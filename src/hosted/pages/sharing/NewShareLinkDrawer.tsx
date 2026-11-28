@@ -203,7 +203,7 @@ function DonePane({ profile, created }: { profile: HostedProfile; created: Share
   const ids = useId();
   const [copied, setCopied] = useState<'link' | 'message' | 'failed' | null>(null);
   const range = rangeLine(created, language);
-  const until = shortDay(created.expiresAt, language, profile.timezone);
+  const until = shortDay(created.expiresAt, language);
   const months = monthsLabel(created.from, created.to, language);
 
   const message = t('hosted.sharing.message.text', {

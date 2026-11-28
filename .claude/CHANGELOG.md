@@ -28,6 +28,23 @@
 
 ---
 
+## 2026-11-29 · Dates in Western digits; instants in the viewer's time zone
+
+- **Instants show in the viewer's own (device) time zone**, never the profile's: `formatInstant` and `formatLongDay` (`src/hosted/format/dates.ts`) lost their zone argument; `shortDay`, `relativeDay`, `grantRow`, `linkRow` (`pages/sharing/sharingRules.ts`) too; `closingDayLabel` (`data/closeAccount.ts`) too, and its `personalTimeZoneOf` helper is gone. Callers in billing, passkeys, connected apps, Claude connections, the documents list, the share-link pages and the account-closing page follow.
+- **Calendar dates keep their zone**: the billing month, `dayIn` for download periods, `todayInZone` and the usage month stay as they were.
+- **Digits:** every portal date goes through `getLocale`, whose Arabic tag is `ar-PS-u-nu-latn` (Western digits). A test now checks the Arabic output.
+- Tests: `format/__tests__/format.test.tsx` (device zone; Western digits in Arabic), `pages/sharing/__tests__/sharingRules.test.ts`, `components/__tests__/CloseAccountDrawer.test.tsx`, `format/__tests__/levantineDates.test.ts`.
+- Not in this change: the sign-out tests in `session/`, `shell/` and `pages/__tests__/pressFeedback` fail because Sign out moved one screen deeper in the You page (uncommitted work outside this change).
+
+## 2026-11-28 · Profiles: no "Hosted" chip; issuer logo in the profile rows; all times 24-hour
+
+- **Removed** the "Hosted" chip from You › Profiles (`pages/you/YouProfiles.tsx`) and its i18n key `hosted.shell.switcher.hosted` (en, ar).
+- **Added** `components/ProfileLogo.tsx`: the profile's issuer logo (MUT-646) shown before its name in You › Profiles and Manage profiles, when `HostedProfile.hasLogo` is true (not signed out). The bytes come from `GET /v1/issuer/logo` as before.
+- **API (1.146.0):** `HostedProfile` gains `hasLogo: boolean`. `hostedProfileFor` takes it; `/v1/me` and `/v1/profiles` read it through one batched `store.issuing.logoOrganizationIds(ids)` (memory, Prisma, store guard `read: issuing`), never one query per profile. OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Flutter counterpart: `mutaba3a-flutter` CHANGELOG 0.3.0 (Settings › Profiles logo; 24-hour times already held).
+- **24-hour time:** `operator/time.ts` `instantText` and `clockText` now use `hourCycle: 'h23'`, so no am/pm in English or Arabic. Server formatters already used `h23`.
+- Tests: updated the chip assertions in `pages/__tests__/views.test.tsx` and `pages/you/__tests__/YouPage.test.tsx`; added `operator/__tests__/time.test.ts`.
+
 ## 2026-11-28 · MUT-782: yearly VAT period due 31 March; reminders on in production.tfvars
 
 ### Changed
@@ -194,6 +211,15 @@
 - `src/hosted/shell/youRoutes.ts`: `end` joins `YOU_PARTS` (not a tab). `src/hosted/pages/you/YouEnd.tsx` is the new screen; `YouAccount.tsx` takes `search` to carry `from`/`back`.
 - Tests: `YouPage.test.tsx` (the row and the second screen), `CloseAccountDrawer.test.tsx` (opens from the second screen).
 - Not updated: the QA specs that sign out or close from the Account part (`qa/specs/portal/account.spec.ts`, `session.spec.ts`, `usage-analytics.spec.ts`, `terms`, `shell`) still expect the old place.
+
+## [Unreleased] - 2026-11-28 — MUT-710 (portal): two-step setup survives the trip to the authenticator app
+
+### Fixed
+- You › Account › Two-step sign-in: the setup step (QR code and key, or the emailed code) is kept for three minutes after the page was left, so a reload while switching to the app that shows the code resumes it instead of returning to the settings.
+
+### Technical
+- `src/hosted/twoFactor/enrolmentResume.ts`: keeps the enrolment in sessionStorage per person, cleared on Cancel, on success and on any other step change; not restored past the server's `expiresAt`.
+- Tests: `enrolmentResume.test.ts`, and a reload case in `TwoFactorDrawer.test.tsx`.
 
 ## [Unreleased] - 2026-11-28 — TD-371: the self-service QA API runs Starter and open sign-up
 

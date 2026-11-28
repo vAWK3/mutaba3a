@@ -604,7 +604,7 @@ function PaidDocumentsLine({ usage, canUpgrade }: { usage: PlanUsage; canUpgrade
   if (meter.graceUntil) {
     return (
       <p className="hp-issue-usage" data-paid="" data-level="grace" data-testid="issue-usage">
-        {t('hosted.billing.usage.graceUntil', { date: formatInstant(meter.graceUntil, language, 'Asia/Jerusalem') })}
+        {t('hosted.billing.usage.graceUntil', { date: formatInstant(meter.graceUntil, language) })}
       </p>
     );
   }

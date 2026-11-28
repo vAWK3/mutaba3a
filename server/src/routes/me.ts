@@ -89,7 +89,12 @@ export async function buildMe(
   // MUT-358: one billing read for all the profiles (billing/coverage.ts), never one per profile. MUT-373 (eng review
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
-  const [billingRead, ownerEntries] = await Promise.all([billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null, store.memberships.listOwnersOf(ownedIds)]);
+  // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
+  const [billingRead, ownerEntries, logoIds] = await Promise.all([
+    billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
+    store.memberships.listOwnersOf(ownedIds),
+    store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
+  ]);
   const entitlements = billingRead?.entitlements ?? null;
   // MUT-565: the Accountant plan from the facts just read (no query of its own). Without that read (billing off), the
   // same resolution as the accountant door, so `readable` never disagrees with what opens.
@@ -102,7 +107,7 @@ export async function buildMe(
   const profiles = loaded.map(({ organization, membership, malafatConnected }) => {
     const entitlement = entitlements?.get(organization.id);
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries),
+      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id)),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
     };
   });

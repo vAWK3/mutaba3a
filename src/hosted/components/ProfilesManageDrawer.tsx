@@ -14,6 +14,7 @@ import { LockIcon } from './Icons';
 import { ProfileBanner } from './ProfileBanner';
 import { ProfileEditForm } from './ProfileEditForm';
 import { ProfileKindLine } from './ProfileKindLine';
+import { ProfileLogo } from './ProfileLogo';
 import type { ProfileBanner as Banner } from './profileApiErrors';
 import { useToast } from './Toast';
 
@@ -149,6 +150,7 @@ function ProfileRow({ profile, viewerId, open, onEdit }: { profile: HostedProfil
   const opens = opensInManage(profile);
   const body = (
     <>
+      <ProfileLogo profile={profile} />
       <span className="hp-profile-row-text">
         <span className="hp-profile-row-line">
           <span className="hp-profile-row-name" dir="auto" title={profile.name}>

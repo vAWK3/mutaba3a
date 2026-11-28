@@ -236,7 +236,6 @@
     "shell": {
       "sections": "Sections",
       "switcher": {
-        "hosted": "Hosted",
         "sourceMalafat": "Income recorded by Malafat",
         "sourceExpensesOnly": "Expenses only",
         "newProfile": "+ New profile",

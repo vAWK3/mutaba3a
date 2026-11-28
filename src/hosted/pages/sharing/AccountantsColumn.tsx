@@ -112,7 +112,7 @@ function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, 
   }, [flash]);
   // "viewed 2 days ago" against the clock when the row appeared; a refetch on focus brings a fresh row
   const [now] = useState(() => new Date());
-  const row = grantRow(grant, now, language, profile.timezone);
+  const row = grantRow(grant, now, language);
   const name = row.label;
 
   const cancelConfirm = () => {
