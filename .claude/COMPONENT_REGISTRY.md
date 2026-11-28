@@ -2705,3 +2705,4 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/vat-periods/pack.ts` | `vatPackFor(country)` (MUT-782) | the sweep and the VAT period routes: the pack by the profile's country |
 | `server/src/routes/vat-periods.ts` | `periodView`, `effectiveKind` (MUT-782) | the client's Done and read, the accountant's period, review and desk read |
 | `server/src/jurisdictions/il/vat-periods.ts` | `latestEndedVatPeriod`, `vatFilingDueDate`, `defaultVatPeriodKind` (MUT-782) | `pack.vat.periods`: what a country's clients file and when |
+- Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.

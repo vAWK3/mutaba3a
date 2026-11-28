@@ -2313,6 +2313,23 @@
         "presetDays": "{count} days",
         "dayInvalid": "Choose a day after today, or No end date."
       },
+      "provisioning": {
+        "title": "Accountant customers",
+        "approve": "Create customer accounts",
+        "notApproved": "Not approved",
+        "today": "Today · {created} of {createLimit} created · {lookups} of {lookupLimit} looked up",
+        "createLimit": "Created per day",
+        "lookupLimit": "Lookups per day",
+        "defaultValue": "{count} (default)",
+        "edit": "Edit",
+        "save": "Save",
+        "hint": "1 to 1000. Blank uses the default.",
+        "invalid": "A whole number from 1 to 1000.",
+        "withdrawQ": "Stop {email} creating customer accounts?",
+        "withdraw": "Withdraw",
+        "withdrawWithPasskey": "Withdraw with passkey",
+        "tapAgain": "Tap again to confirm with your passkey."
+      },
       "features": {
         "title": "Features",
         "turnOff": "Turn off",

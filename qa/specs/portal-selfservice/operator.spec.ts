@@ -485,6 +485,45 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
   });
 });
 
+test('Approve a person to create customer accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const person = await targetWithId('approval');
+  const group = () => page.getByRole('region', { name: 'Accountant customers' });
+  const flag = () => group().getByRole('switch', { name: /Create customer accounts/ });
+  await step('Open their account: Accountant customers shows Create customer accounts, off', async () => {
+    await openAccount(page, person.email);
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
+  });
+  await step('Turn it on, confirming with the passkey: it reads on with today’s counts, and still after a reload', async () => {
+    await flag().click();
+    await expect(flag()).toHaveAttribute('aria-checked', 'true');
+    await expect(flag()).toContainText('0 of 50 created');
+    await page.reload();
+    await expect(flag()).toHaveAttribute('aria-checked', 'true');
+  });
+  await step('Set Created per day to 25: it reads 25, Lookups per day stays the default, and both survive a reload', async () => {
+    await group().getByRole('button', { name: /Created per day/ }).click();
+    const input = page.getByRole('spinbutton', { name: 'Created per day' });
+    await input.fill('25');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(group().getByRole('button', { name: /Created per day/ })).toContainText('25');
+    await page.reload();
+    await expect(group().getByRole('button', { name: /Created per day/ })).toContainText('25');
+    await expect(group().getByRole('button', { name: /Lookups per day/ })).toContainText('100 (default)');
+  });
+  await step('Turn it off: it asks first; confirm, and it reads off, also after a reload', async () => {
+    await flag().click();
+    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating customer accounts?`);
+    await expectNoHorizontalOverflow(page, 'the withdraw confirm at 375 px');
+    await page.getByRole('button', { name: 'Withdraw' }).click();
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
+    await page.reload();
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
 test('Enable firm features for a waiting request from the Firms tab', { tag: '@portal-selfservice.operator.firm-request-enable' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   const op = await operator(page);

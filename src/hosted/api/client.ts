@@ -251,6 +251,8 @@ export type OperatorAccountList = Schemas['OperatorAccountList'];
 export type OperatorAccountSearch = Schemas['OperatorAccountSearch'];
 export type OperatorAccountListItem = Schemas['OperatorAccountListItem'];
 export type OperatorAccount = Schemas['OperatorAccount'];
+export type OperatorProvisioningApproval = Schemas['OperatorProvisioningApproval'];
+export type OperatorProvisioningRequest = Schemas['OperatorProvisioningRequest'];
 export type OperatorAccountView = Schemas['OperatorAccountView'];
 export type OperatorAccountStatusResponse = Schemas['OperatorAccountStatusResponse'];
 export type RevokeSessionsResponse = Schemas['RevokeSessionsResponse'];
@@ -720,6 +722,15 @@ export const api = {
   /** MUT-462: a feature flag on or off for the person (idempotent). */
   setOperatorFeature: (userId: string, feature: string, on: boolean) =>
     request<Schemas['FeatureGrantResponse'] | Schemas['FeatureRevokeResponse']>(on ? 'PUT' : 'DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/features/${encodeURIComponent(feature)}`),
+  /** MUT-764: whether the person may create customer accounts, their two daily limits and today's counts. */
+  operatorProvisioning: (userId: string, signal?: AbortSignal) =>
+    request<OperatorProvisioningApproval>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { signal }),
+  /** MUT-764: approve (a full replace: a null limit is the default); needs a fresh step-up. */
+  approveOperatorProvisioning: (userId: string, body: OperatorProvisioningRequest) =>
+    request<OperatorProvisioningApproval>('PUT', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { body }),
+  /** MUT-764: withdraw the approval; the limits are kept. */
+  withdrawOperatorProvisioning: (userId: string) =>
+    request<OperatorProvisioningApproval>('DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`),
   /** MUT-462: pending firm requests, oldest first (one page of the most the server gives). */
   operatorFirmRequests: (signal?: AbortSignal) => request<OperatorFirmRequestList>('GET', '/v1/operator/firm-requests', { query: { limit: OPERATOR_LIST_LIMIT }, signal }),
   /** MUT-462: one request and its members, for the owner picker; 404 FIRM_REQUEST_NOT_FOUND once decided. */
