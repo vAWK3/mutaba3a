@@ -28,6 +28,19 @@
 
 ---
 
+## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
+
+### Added
+- The card above Home's Receipts & to-dos lanes: "n / total", a progress bar and a row per step the server says applies (`GetStartedCard`, `GetStartedRows`); a row opens its guide or the feature; Hide is for good, on every device. `src/hosted/data/{getStarted,getStartedQueries}.ts`, `api.getStarted` / `api.dismissGetStarted`.
+- You › Get started: a fourth You part (`/p/:id/you/get-started`, `YouGetStarted`), offered when the person has steps, listing every step whether or not the card was hidden.
+- i18n `hosted.getStarted.*` and `hosted.you.parts.getStarted` (ar and en); `.hp-getstarted*` in `hosted.css`.
+- Release-QA: `portal.get-started.{card-appears,step-opens-guide,completed-step-ticks,dismiss-removes}`; FakeApi seeds the state (`getStarted`), the invoicing step follows the setup the person finishes.
+- Tests: `getStarted.test.ts` (pure rules), `HomeGetStarted.test.tsx` (card and hub), `youRoutes.test.ts`.
+- ADR-345. No API change, no migration, no analytics.
+
+### Files
+`src/hosted/{api/client.ts,data/getStarted*.ts,components/GetStartedRows.tsx,pages/home/{GetStartedCard,HomeTodo}.tsx,pages/views/HomePage.tsx,pages/you/{YouGetStarted,YouPage}.tsx,shell/youRoutes.ts,hosted.css,i18n/{en,ar}.json}`, `qa/{features/portal/get-started.yaml,specs/portal/get-started.spec.ts,support/portalApi.ts}`.
+
 ## 2026-11-28 · MUT-675: the server's Get started state (epic MUT-672)
 
 ### Added

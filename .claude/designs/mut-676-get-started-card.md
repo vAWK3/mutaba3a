@@ -88,3 +88,7 @@ Each one wraps its actions in `step(...)`, ends on the `expect`, tagged `@portal
 - People who set up invoicing, the Tax Authority connection, scanning, an accountant or Claude by themselves finish more of it: the card is the one place that says what is left and opens the right guide, with no cap and no notification.
 - Epic MUT-672's portal half: with the guides (674, 679, 785, 786) and the state (675) already in, this makes them findable; it unblocks QA of the whole flow and MUT-677 can mirror it.
 - Low risk: read-only state, one tiny GET, no migration, no analytics; ships with the next web release alongside the API that carries MUT-675.
+
+## Built (2026-11-29)
+
+Branch `feature/mut-676-get-started`. As planned, with these differences: the hub's tab is offered from the state's own steps (no separate flag), `targetOf` also covers the profile-less You page (first qualifying profile), and `YouGetStarted` sends an arrival by address with no steps (or on this device) to Profiles. Basel approved the five defaults ("Yes, build it"): fourth You tab, a row opens its guide else the feature, the card just disappears when finished, hidden on In & out and signed out, the five labels (copy still to confirm in review). Release-QA: `portal.get-started.{card-appears,step-opens-guide,completed-step-ticks,dismiss-removes}`.

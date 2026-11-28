@@ -7711,3 +7711,16 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 3. The TLV parser fills money only at three decimals (JOD). Two-decimal SAR totals are left out until the API takes SAR (MUT-278).
 
 **Consequences:** the allocation-number test now asserts the QR wins. No allocation-number QR parser is registered yet, so production is unchanged. A future allocation parser inherits this rule.
+
+## ADR-345: The Get Started Card Is One Shared Row List on Home and a Fourth You Part; a Row Opens Its Guide When a Guide File Exists, Else the Feature (MUT-676, epic MUT-672; builds on ADR-341, ADR-344)
+
+**Status**: Accepted (2026-11-29; Basel approved the plan's five defaults, "Yes, build it").
+
+**Decision**:
+1. The card sits above Home's lanes on Receipts & to-dos only (never on In & out, never signed out on this device). It reads `GET /v1/me/get-started` once per Home mount and on focus (`staleTime: 0`, `refetchOnMount: 'always'`), so a step finished on another page shows at the next visit. Hide is optimistic and rolled back if the server refuses.
+2. The card is shown while steps apply, the person has not hidden it and not every step is done; finished means it simply goes (no done state, no celebration; the scene and motion are specified, not built). `cardVisible`, `progressOf` and `targetOf` are pure (`src/hosted/data/getStarted.ts`).
+3. A row opens its guide when the step has one (`GET_STARTED_GUIDES`) and the file exists (`isGuideId`), else its feature: Scan opens the profile's receipts, Claude opens the Connect Claude drawer over the page, the others the setup or Sharing page of the profile that qualifies. When MUT-680 and MUT-681 add guide files, a step gains its guide with one line.
+4. You gains a fourth part, Get started (`YOU_PARTS`), offered only when the person has steps. It lists every step, whether or not the card was hidden. The card and the hub share `GetStartedRows`.
+5. No analytics: nothing about the card is logged (ADR-344 d4); the guide's own events fire when its viewer opens.
+
+**Consequences**: A new step is the server's rule plus a label and, if it has a guide, one line. The accountant with a grant has no card and no part.

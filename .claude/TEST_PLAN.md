@@ -5278,3 +5278,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 
 ## Operator console: accountant approval (2026-11-28)
 `OperatorAccountPage.test.tsx` › "accountant customers": approve at once with the stored limits, counts and default limits, withdraw confirms first and keeps limits, Cancel, set and blank a limit (the other kept), invalid limits send nothing, Cancel the editor, lapsed step-up opens the passkey sheet, a failed save keeps the switch off, own account inert, Arabic. QA: `portal-selfservice.operator.accountant-approval`.
+
+## MUT-676 — the portal's Get started card and hub (2026-11-29)
+- `src/hosted/data/__tests__/getStarted.test.ts` (pure): progress counts, when the card shows (not dismissed, steps, not all done, not signed out, state known), the guide when its file exists else the feature, the profile chosen for each feature route, null when none qualifies.
+- `src/hosted/pages/__tests__/HomeGetStarted.test.tsx`: the card (steps, "2 / 4", progressbar values, above the lanes, no money), Arabic first and right to left, only the steps that apply, a row opens its guide and closing keeps the card, Scan/Claude open their feature, a done row is ticked in words and still opens its guide, the count follows a completed step, Hide removes at once / posts once / returns focus to the heading, a refused Hide brings the card back, no card when hidden / empty / all done / on In & out / unreadable; You › Get started (the fourth part, every step after a Hide, a row opens its guide, not offered with no steps and by address goes to Profiles).
+- `src/hosted/shell/__tests__/youRoutes.test.ts`: the new part's path with and without a profile.
+- Release-QA `portal.get-started.*` (card-appears, step-opens-guide, completed-step-ticks, dismiss-removes).
