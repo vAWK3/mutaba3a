@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 
@@ -8,7 +8,7 @@ type State = { enabled: boolean; method: 'totp' | 'email' | null; recoveryCodesL
 const OFF: State = { enabled: false, method: null, recoveryCodesLeft: 0, requiredForIssuing: false };
 const ON: State = { enabled: true, method: 'totp', recoveryCodesLeft: 8, requiredForIssuing: false };
 const CODES = ['k7mq-2xdp', 'h4vt-9wcn', 'p3rf-6jxa', 'z8bn-4tqe', 'c2wy-7hmk', 'f9ds-3pvr', 'm6ga-8kzt', 'x5ue-2nfb', 'r4jh-9cwq', 'v7tp-6mya'];
-const ENROLMENT = { enrolmentToken: 'enrol-1', method: 'totp', expiresAt: '2026-11-24T10:10:00.000Z', secret: 'JBSWY3DPEHPK3PXP7QMR', otpauthUri: 'otpauth://totp/MTB3A:nour%40firm.ps?secret=JBSWY3DPEHPK3PXP7QMR', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>', emailCodeRequired: false };
+const ENROLMENT = { enrolmentToken: 'enrol-1', method: 'totp', expiresAt: '2099-11-24T10:10:00.000Z', secret: 'JBSWY3DPEHPK3PXP7QMR', otpauthUri: 'otpauth://totp/MTB3A:nour%40firm.ps?secret=JBSWY3DPEHPK3PXP7QMR', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>', emailCodeRequired: false };
 
 function portal(path: string, initial: State, routes: Record<string, Handler> = {}) {
   let state = initial;
@@ -23,6 +23,8 @@ function portal(path: string, initial: State, routes: Record<string, Handler> = 
 }
 
 describe('Two-step sign-in drawer (MUT-710)', () => {
+  beforeEach(() => sessionStorage.clear());
+
   it('You › Account shows it off with what it does, and opens the drawer', async () => {
     const { user, router } = portal(`/p/${ORG_A}/you/account`, OFF);
     const row = await screen.findByRole('button', { name: /^Two-step sign-in/ });
@@ -63,6 +65,20 @@ describe('Two-step sign-in drawer (MUT-710)', () => {
     const sent = (path: string) => api.calls.find((c) => c.url.pathname === path)?.body;
     expect(sent('/v1/me/two-factor/enrolment')).toEqual({ method: 'totp', currentPassword: 'my password' });
     expect(sent('/v1/me/two-factor/enrolment/confirm')).toEqual({ enrolmentToken: 'enrol-1', code: '123456' });
+  });
+
+  it('keeps the setup step when the page is reloaded while the person is in the authenticator app (MUT-710)', async () => {
+    const first = portal(`/p/${ORG_A}?twoFactor=true`, OFF, { 'POST /v1/me/two-factor/enrolment': () => ok(ENROLMENT, 201) });
+    const choose = await screen.findByRole('dialog', { name: 'Turn on two-step sign-in' });
+    await first.user.type(within(choose).getByLabelText('Current password'), 'my password');
+    await first.user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('dialog', { name: 'Authenticator app' });
+    first.unmount();
+
+    portal(`/p/${ORG_A}?twoFactor=true`, OFF);
+    const prove = await screen.findByRole('dialog', { name: 'Authenticator app' });
+    expect(within(prove).getByRole('img', { name: 'QR code for your authenticator app' })).toBeInTheDocument();
+    expect(within(prove).getByText('JBSW Y3DP EHPK 3PXP 7QMR')).toBeInTheDocument();
   });
 
   it('a wrong current password is said, and nothing moves on', async () => {
