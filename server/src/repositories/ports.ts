@@ -5359,6 +5359,8 @@ export interface IssuingRepository {
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
+  /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
+  logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

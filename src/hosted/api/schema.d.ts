@@ -30975,6 +30975,7 @@ export interface components {
                 userId: string;
                 name: string | null;
             } | null;
+            hasLogo: boolean;
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";

@@ -588,6 +588,8 @@ components:
           required:
             - userId
             - name
+        hasLogo:
+          type: boolean
         billing:
           type: object
           nullable: true
@@ -650,6 +652,7 @@ components:
         - role
         - firmRequestedAt
         - firmRequestedBy
+        - hasLogo
     Currency:
       type: string
       enum:

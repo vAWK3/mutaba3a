@@ -240,7 +240,6 @@
     "shell": {
       "sections": "الأقسام",
       "switcher": {
-        "hosted": "مستضاف",
         "sourceMalafat": "الإيرادات تُسجَّل في «ملفات»",
         "sourceExpensesOnly": "المصروفات فقط",
         "newProfile": "+ ملف جديد",
