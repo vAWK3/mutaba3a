@@ -7649,3 +7649,17 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 4. There is no expired-connection banner in the portal; the entry for an ended or ending connection is step 5's own lines, which carry the button.
 
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
+
+## ADR-344: The Get Started State Is Derived From Real Facts and Never Clicked; Its One Stored Answer Is the Person's Dismissal (MUT-675, epic MUT-672)
+
+**Status**: Accepted (2026-11-28; Basel approved the plan's three defaults).
+
+**Context**: The portal's and the phone's Get started cards (MUT-676, MUT-677) must agree on which setup steps are done, and a dismissal must follow the person across devices.
+
+**Decision**:
+1. `GET /v1/me/get-started` returns `{ steps: [{ id, done }], dismissed }`; `POST /v1/me/get-started/dismiss` stores the dismissal. Both are person-level (session or device session, no profile header), on the guarded store, like billing's person reads. Agents and Malafat delegates are refused by the default deny.
+2. The steps are rules over facts (`server/src/get-started/steps.ts`, pure) read by `facts.ts` across every profile the person owns: `invoicing` (any issuing profile has its details and numbering in), `tax_authority` (the connection is good; only on a plan that includes it, ADR-282, and where the server has it configured), `scan` (a scan was ever counted), `accountant` (a pending or active invite on an owned profile; the `accountant_access` feature), `claude` (a live agent grant; the `agent_access` feature). Done follows the fact and un-completes when it reverses. An accountant with a grant gets no steps.
+3. The only stored answer is `users.getStartedDismissedAt` (nullable, first dismissal kept, no backfill). The steps stay listed after a dismissal for the hub.
+4. Nothing about the card is logged and no audit row is written.
+
+**Consequences**: A new step is a rule and a fact, with no migration. The column is named `getStartedDismissedAt` (the users table's camelCase). The API is 1.216.0-mut675 (additive). The Flutter copy of the API contract follows with MUT-677.

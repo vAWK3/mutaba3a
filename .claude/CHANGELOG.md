@@ -28,6 +28,17 @@
 
 ---
 
+## 2026-11-28 · MUT-675: the server's Get started state (epic MUT-672)
+
+### Added
+- `GET /v1/me/get-started` (steps `invoicing`, `tax_authority`, `scan`, `accountant`, `claude`, each with `done`, plus `dismissed`) and `POST /v1/me/get-started/dismiss`: `server/src/routes/get-started.ts`, `server/src/get-started/{steps,facts}.ts`. Person-level, session or device session. Steps come from real facts across the profiles the person owns, each only when its feature is on; they un-complete when the fact reverses; an accountant with a grant gets none. API 1.216.0-mut675.
+- Migration `20261128150000_mut675_get_started_dismissed`: `users.getStartedDismissedAt`, nullable, no default, no backfill. Port `setGetStartedDismissedAt` (the first dismissal's time is kept), in the Prisma and memory stores, classified `{ write: 'identity' }` in the store guard.
+- OpenAPI and the portal's `src/hosted/api/schema.d.ts` regenerated. Both routes are in `route-security.test.ts`'s identity lists.
+- Tests: `steps.test.ts`, `routes-get-started.test.ts`, `routes-get-started-agent.test.ts`, the store contract.
+
+### Files
+`server/src/{routes/get-started,get-started/*,schemas,app,auth/store-guard,records-file/export}.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/prisma/{schema.prisma,migrations/…}`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
 ## 2026-11-28 · MUT-782: VAT period per client, period-end reminders, "all receipts sent" (server, dark)
 
 ### Added

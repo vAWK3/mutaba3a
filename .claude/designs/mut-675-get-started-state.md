@@ -80,3 +80,7 @@ Revealed by the plan, to note on the ticket: (a) "invoicing set up" is defined a
 - Gives the portal and the phone one shared answer to "what is left to set up", remembered across devices, so a person is never shown a step they finished or a card they dismissed.
 - Roadmap: the second story of epic MUT-672; it unblocks the Get started card and hub on both surfaces (MUT-676, MUT-677's second half) and gives MUT-611 the "never repeat a step the card shows" rule.
 - Risk is low and contained: one nullable column, read-only derivation, no notifications, nothing stored about the facts themselves.
+
+## 8. Built (2026-11-28)
+
+Branch `feature/mut-675-get-started`. Differences from the plan: the column is `getStartedDismissedAt` (the table's camelCase), not `get_started_dismissed_at`; the API version is bumped to 1.216.0-mut675 (the repo's convention for an additive route); `facts.ts` reads `invoicingOn(store, org, forAll)` for eligibility, the shared rule the plan asked to extract, so no refactor of the issuing routes was needed. Basel approved the three defaults (any issuing profile; a pending or active invite; scan for everyone).
