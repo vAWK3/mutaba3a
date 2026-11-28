@@ -44,6 +44,11 @@
 - Flutter counterpart: `mutaba3a-flutter` CHANGELOG 0.3.0 (Settings › Profiles logo; 24-hour times already held).
 - **24-hour time:** `operator/time.ts` `instantText` and `clockText` now use `hourCycle: 'h23'`, so no am/pm in English or Arabic. Server formatters already used `h23`.
 - Tests: updated the chip assertions in `pages/__tests__/views.test.tsx` and `pages/you/__tests__/YouPage.test.tsx`; added `operator/__tests__/time.test.ts`.
+## 2026-11-28 · Operator console: approve an accountant to create customer accounts (web 0.5.1)
+
+**What:** Operator › Accounts › one account has a new group, "Accountant customers" (عملاء المحاسب), after Features: a switch to approve or withdraw the person, today's counts, and the two daily limits (Created per day, Lookups per day; whole numbers 1 to 1000, blank is the default of 50 and 100). Approving acts at once (passkey sheet only when the step-up has lapsed); withdrawing confirms in the row first and keeps the limits. The operator's own account shows the switch inert.
+**Why:** MUT-764 shipped the approval as an API only (`PUT/DELETE /v1/operator/accounts/{id}/accountant-provisioning`); the console had no screen for it, so no accountant could be approved from the portal. No server change.
+**Files:** `src/hosted/pages/operator/OperatorProvisioningSection.tsx` (new), `OperatorAccountPage.tsx`, `src/hosted/api/client.ts` (3 calls), `src/hosted/data/operatorQueries.ts` (`useOperatorProvisioning`), `src/hosted/i18n/{en,ar}.json` (`hosted.operator.provisioning`), `src/hosted/hosted.css`, tests in `OperatorAccountPage.test.tsx`, QA feature `portal-selfservice/operator` › `accountant-approval`, wireframes in `.claude/designs/operator-accountant-approval/`.
 
 ## 2026-11-28 · MUT-782: yearly VAT period due 31 March; reminders on in production.tfvars
 

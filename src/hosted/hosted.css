@@ -1187,6 +1187,9 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-account .hp-banner { margin: 0; }
 /* The Access rows sit in wrappers (a row turns into its confirm in place), so the box draws the dividers. */
 .hp-operator-account .hp-you-box > * + * { border-top: 1px solid var(--divider); }
+.hp-you-row-value { flex: none; margin-inline-start: auto; color: var(--muted); }
+.hp-you-row-value .hp-you-row-edit { color: var(--accent-text); }
+.hp-operator-limit .input { max-width: 8rem; }
 .hp-operator-confirm { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .hp-operator-confirm:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-confirm .hp-banner, .hp-operator-confirm .hp-copy-field, .hp-operator-confirm p { margin: 0; }

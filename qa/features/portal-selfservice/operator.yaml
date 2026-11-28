@@ -258,6 +258,21 @@ features:
       - Turning it on needs no confirm beyond the passkey, and the switch reads on
       - The CLI's holders of agent_access include the person
       - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
+  - id: accountant-approval
+    title: Approve a person to create customer accounts, set a daily limit, then withdraw
+    tickets: [MUT-764]
+    paths:
+      - src/hosted/pages/operator/OperatorProvisioningSection.tsx
+      - server/src/routes/operator-provisioning.ts
+    steps:
+      - On a 375 px phone, open their account; the Accountant customers group shows Create customer accounts, off
+      - Turn it on (confirming with the passkey)
+      - Set Created per day to 25, then reload the page
+      - Turn it off and confirm
+    expect:
+      - The switch reads on at once, with today's counts "0 of 50 created"; after a reload it still reads on
+      - Created per day reads 25 and Lookups per day reads "100 (default)", also after a reload
+      - Turning it off asks first with no sideways scroll; after confirming the switch reads off, and after a reload it still does
   - id: firm-request-enable
     title: Enable firm features for a waiting request from the Firms tab
     tickets: [MUT-462]
