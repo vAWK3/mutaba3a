@@ -486,6 +486,12 @@ export class PrismaLedgerStore implements LedgerStore {
         return toUser(await tx.user.update({ where: { id }, data: { malafatSuggestions: next as unknown as Prisma.InputJsonValue, updatedAt: at } }));
       }),
     // MUT-418: the same row-lock discipline, so a welcome answered on two devices keeps the first
+    // MUT-675: the first dismissal's time stays (a conditional update), a null clears it
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      if (dismissedAt === null) await this.prisma.user.updateMany({ where: { id }, data: { getStartedDismissedAt: null, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -6042,6 +6048,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     closure: closureOf(row),
     operatorAt: row.operatorAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
+    getStartedDismissedAt: row.getStartedDismissedAt,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

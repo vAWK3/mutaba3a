@@ -741,6 +741,13 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { malafatSuggestions: applyMalafatChange(u.malafatSuggestions, change), updatedAt: at });
       return { ...u, malafatSuggestions: u.malafatSuggestions && { ...u.malafatSuggestions, dismissed: [...u.malafatSuggestions.dismissed] } };
     },
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      if (dismissedAt === null) Object.assign(u, { getStartedDismissedAt: null, updatedAt: at });
+      else if (u.getStartedDismissedAt === null) Object.assign(u, { getStartedDismissedAt: dismissedAt, updatedAt: at });
+      return { ...u };
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -2650,6 +2657,7 @@ export class MemoryLedgerStore implements LedgerStore {
       closure: null,
       operatorAt: null,
       monthlySummaryMail: null,
+      getStartedDismissedAt: null,
       offerMail: null,
       createdAt: input.at,
       updatedAt: input.at,
