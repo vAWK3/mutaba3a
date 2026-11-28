@@ -7697,4 +7697,4 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 3. The only stored answer is `users.getStartedDismissedAt` (nullable, first dismissal kept, no backfill). The steps stay listed after a dismissal for the hub.
 4. Nothing about the card is logged and no audit row is written.
 
-**Consequences**: A new step is a rule and a fact, with no migration. The column is named `getStartedDismissedAt` (the users table's camelCase). The API is 1.216.0-mut675 (additive). The Flutter copy of the API contract follows with MUT-677.
+**Consequences**: A new step is a rule and a fact, with no migration. The column is named `getStartedDismissedAt` (the users table's camelCase). The API is 1.217.0-mut675 (additive). The Flutter copy of the API contract follows with MUT-677.

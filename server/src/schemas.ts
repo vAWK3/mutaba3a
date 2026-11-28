@@ -1134,7 +1134,7 @@ export const MonthlySummaryMailSchema = z.object({ on: z.boolean() }).openapi('M
 export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).strict().openapi('MonthlySummaryMailChange');
 /** MUT-535 (D8): the opt-out page's request; the token comes from the mail link's fragment. */
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
-/** MUT-675 (ADR-344): the Get started card's state. Steps in display order; `done` follows real facts. */
+/** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
 export const GetStartedStepSchema = z
   .object({ id: z.enum(['invoicing', 'tax_authority', 'scan', 'accountant', 'claude']), done: z.boolean() })
   .openapi('GetStartedStep');

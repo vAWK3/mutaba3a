@@ -83,4 +83,4 @@ Revealed by the plan, to note on the ticket: (a) "invoicing set up" is defined a
 
 ## 8. Built (2026-11-28)
 
-Branch `feature/mut-675-get-started`. Differences from the plan: the column is `getStartedDismissedAt` (the table's camelCase), not `get_started_dismissed_at`; the API version is bumped to 1.216.0-mut675 (the repo's convention for an additive route); `facts.ts` reads `invoicingOn(store, org, forAll)` for eligibility, the shared rule the plan asked to extract, so no refactor of the issuing routes was needed. Basel approved the three defaults (any issuing profile; a pending or active invite; scan for everyone).
+Branch `feature/mut-675-get-started`. Differences from the plan: the column is `getStartedDismissedAt` (the table's camelCase), not `get_started_dismissed_at`; the API version is bumped to 1.217.0-mut675 (the repo's convention for an additive route); `facts.ts` reads `invoicingOn(store, org, forAll)` for eligibility, the shared rule the plan asked to extract, so no refactor of the issuing routes was needed. Basel approved the three defaults (any issuing profile; a pending or active invite; scan for everyone).
