@@ -7698,3 +7698,16 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 4. Nothing about the card is logged and no audit row is written.
 
 **Consequences**: A new step is a rule and a fact, with no migration. The column is named `getStartedDismissedAt` (the users table's camelCase). The API is 1.217.0-mut675 (additive). The Flutter copy of the API contract follows with MUT-677.
+
+## ADR-353: A QR's Exact Fields Win Over the Printed Text (Override of MUT-557 D6; MUT-490)
+
+**Status:** Accepted (2026-11-29, Basel confirmed; MUT-490, epic MUT-298). Overrides MUT-557's D6 ("the text's own reading wins a field"). Plan and code: `server/src/receipts/extract/extract.ts`, `qr-tlv.ts`.
+
+**Context:** the sidecar decodes an e-invoice's QR (MUT-557). A ZATCA or JoFotara QR holds the seller, VAT number, time, total and VAT exactly, so it is more reliable than OCR. MUT-490's acceptance criteria say the QR value wins when it disagrees with the OCR total.
+
+**Decision:**
+1. For each field, a QR reading wins over the printed text's reading of the same field. The reader still never changes a stored field (fill-absent, AC3 of MUT-441).
+2. A QR money reading (currency, total, VAT) replaces the printed money group whole, so no currency or VAT rate from the text stays beside a total it does not describe.
+3. The TLV parser fills money only at three decimals (JOD). Two-decimal SAR totals are left out until the API takes SAR (MUT-278).
+
+**Consequences:** the allocation-number test now asserts the QR wins. No allocation-number QR parser is registered yet, so production is unchanged. A future allocation parser inherits this rule.
