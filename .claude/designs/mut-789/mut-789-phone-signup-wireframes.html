@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-789 · Phone signup wireframes</title>
+<style>
+:root {
+  --page: #EDE8F2;
+  --canvas: #FCF6ED;
+  --surface: #FFFCF7;
+  --line: #E6E2ED;
+  --field: #F4F2FB;
+  --ink: #392F4B;
+  --ink2: #564E68;
+  --primary: #795DBA;
+  --primary-hover: #5E439E;
+  --on-primary: #FDF8F0;
+  --lav: #E0D7FF;
+  --lav-ink: #4D387E;
+  --peach: #E89960;
+  --focus: #866EC5;
+  --device: #1B1624;
+}
+body.dark {
+  --page: #120E18;
+  --canvas: #221B2D;
+  --surface: #2E273C;
+  --line: #4B435A;
+  --field: #3B334C;
+  --ink: #F4EEE4;
+  --ink2: #BAB3C8;
+  --primary: #BCA9F7;
+  --primary-hover: #C8B7FF;
+  --on-primary: #2B1F3F;
+  --lav: #453A64;
+  --lav-ink: #DBCEFF;
+  --peach: #EEA471;
+  --focus: #B39EF2;
+  --device: #050408;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header.top {
+  position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px;
+  align-items: center; justify-content: space-between; padding: 14px 24px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+header.top h1 { font-size: 17px; margin: 0; }
+.ctrls { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button {
+  min-height: 36px; padding: 0 14px; border: 0; background: transparent; color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--primary-hover); color: var(--on-primary); }
+main { padding: 24px; display: grid; gap: 40px; }
+section h2 { font-size: 15px; margin: 0 0 12px; color: var(--ink2); font-weight: 600; }
+.proto { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+.side { max-width: 440px; display: grid; gap: 20px; }
+.side ol, .side ul { margin: 0; padding-inline-start: 20px; }
+.side li { margin: 4px 0; }
+.side button.jump {
+  display: block; width: 100%; text-align: start; min-height: 40px; padding: 6px 12px; margin: 2px 0;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+.side button.jump[aria-current="true"] { border-color: var(--primary); }
+.note { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.note h3 { font-size: 14px; margin: 0 0 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 28px; }
+.grid figure { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.grid figcaption { font-size: 13px; color: var(--ink2); }
+.grid .phone { pointer-events: none; }
+
+/* device + phone, 390 x 844 */
+.device {
+  width: 410px; height: 864px; padding: 10px; border-radius: 58px; background: var(--device); flex: none;
+}
+.phone {
+  width: 390px; height: 844px; border-radius: 48px; overflow: hidden; position: relative;
+  background: var(--canvas); color: var(--ink); display: flex; flex-direction: column;
+  font-family: "SF Arabic", "Geeza Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.phone[dir="ltr"] { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.scr { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 62px 20px 28px; }
+.topbar { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.iconbtn {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent;
+  color: var(--ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer;
+}
+.stepno { font-size: 13px; color: var(--ink2); }
+h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 12px 0 20px; }
+.lead { font-size: 17px; color: var(--ink2); margin: 0 0 24px; }
+.field {
+  width: 100%; height: 52px; border: 1px solid transparent; border-radius: 14px; padding: 0 16px;
+  background: var(--field); color: var(--ink); font: inherit; font-size: 17px;
+}
+.field:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.cta {
+  width: 100%; height: 52px; margin-top: auto; border: 0; border-radius: 14px;
+  background: var(--primary-hover); color: var(--on-primary); font: inherit; font-size: 17px; font-weight: 600;
+  cursor: pointer;
+}
+.cta:disabled { opacity: .4; cursor: default; }
+.cta:active:not(:disabled) { transform: scale(.96); }
+.choice {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 96px; padding: 18px;
+  border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 18px; font-weight: 600; text-align: start; cursor: pointer; margin-bottom: 12px;
+}
+.ico {
+  width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center;
+  background: var(--lav); color: var(--lav-ink);
+}
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  min-height: 56px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); background: transparent;
+  color: var(--ink); font: inherit; font-size: 17px; text-align: start; cursor: pointer;
+}
+.row:first-child { border-top: 0; }
+.row[aria-checked="true"] { background: var(--lav); color: var(--lav-ink); }
+.amt { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+.art {
+  border: 1.5px dashed var(--focus); border-radius: 20px; display: grid; place-items: center;
+  color: var(--ink2); font: 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace; text-align: center; padding: 6px;
+}
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px; position: relative; }
+.card h2 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+.kv { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+.kv:first-of-type { border-top: 0; }
+.kv span:first-child { color: var(--ink2); font-size: 15px; }
+.gsrow { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 17px; }
+.dot { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid var(--primary); }
+.skel { height: 14px; border-radius: 7px; background: var(--line); margin: 12px 0; }
+.tabs {
+  margin-top: auto; display: flex; justify-content: space-around; padding: 10px 0 22px; margin-inline: -20px;
+  border-top: 1px solid var(--line); background: var(--surface);
+}
+.tab { display: grid; justify-items: center; gap: 4px; min-width: 64px; font-size: 12px; color: var(--ink2); }
+.tab i { width: 24px; height: 24px; border-radius: 8px; background: var(--line); display: block; }
+.tab.on { color: var(--lav-ink); }
+.tab.on i { background: var(--primary); }
+.center { flex: 1; display: grid; place-items: center; }
+.body-text { font-size: 17px; color: var(--ink2); margin: 0; }
+.desk {
+  width: 760px; max-width: 100%; padding: 32px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line); font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.desk .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.desk .choice { min-height: 120px; margin: 0; }
+.desk p.ref { font-size: 13px; color: var(--ink2); margin: 0 0 16px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>MUT-789 · Phone signup: business or private</h1>
+  <div class="ctrls">
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-act="lang" data-v="ar" aria-pressed="true">العربية</button>
+      <button type="button" data-act="lang" data-v="en" aria-pressed="false">English</button>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-act="theme" data-v="light" aria-pressed="true">Light</button>
+      <button type="button" data-act="theme" data-v="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Prototype · tap through the flow</h2>
+    <div class="proto">
+      <div class="device"><div id="proto"></div></div>
+      <div class="side">
+        <div class="note">
+          <h3>Flow</h3>
+          <ol>
+            <li>Choice: business → name → currency → country → Home with Get started</li>
+            <li>Choice: private → scan intro → check details → saved → Scan a receipt (restarts)</li>
+          </ol>
+        </div>
+        <div class="note">
+          <h3>Jump to a frame</h3>
+          <div id="jumps"></div>
+        </div>
+        <div class="note">
+          <h3>Open questions</h3>
+          <ol>
+            <li>Does the choice come before the one-time welcome (MUT-407), or replace it? Where does the Starter step (MUT-731) land after the choice?</li>
+            <li>Business flag: this choice sets it (MUT-787). Can a person change the answer later? No frame yet.</li>
+            <li>Private path's last button restarts the scan flow. Should it open the capture screen instead?</li>
+            <li>Get started card: three steps are a draft. Should it hide itself when all are done (card-hide motion)?</li>
+            <li>Currency and country: short lists here. Full list with search, or default from the device's locale?</li>
+            <li>Arabic copy is a first draft for a Levantine-register review. Thmanyah (bundled in the app) is replaced here by the system Arabic face.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>All frames · static, phone size 390 × 844</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section>
+    <h2>Desktop · reference for parity only (the portal version is MUT-788)</h2>
+    <div class="desk">
+      <p class="ref">Not a phone frame. Same two choices, same words.</p>
+      <div class="pair">
+        <button class="choice" type="button" tabindex="-1"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M9 21v-6h6v6"/></svg></span><span id="d1"></span></button>
+        <button class="choice" type="button" tabindex="-1"><span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span id="d2"></span></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const STR = {
+  ar: {
+    back: 'رجوع', close: 'إغلاق', next: 'متابعة',
+    choiceQ: 'لمن هذا الحساب؟', forBiz: 'لعمل تجاري', forMe: 'لمصاريفي الشخصية',
+    bizName: 'اسم النشاط', curT: 'العملة الأساسية', countryT: 'البلد',
+    currencies: [['ILS', '₪', 'شيكل'], ['USD', '$', 'دولار أمريكي'], ['JOD', 'د.أ', 'دينار أردني']],
+    countries: ['فلسطين', 'الأردن', 'مصر', 'لبنان', 'السعودية'],
+    homeT: 'الرئيسية', gsT: 'ابدأ من هنا', gs: ['أضف أول عميل', 'سجّل أول دفعة', 'أنشئ أول فاتورة'],
+    tabs: ['الرئيسية', 'المصاريف', 'العملاء', 'المزيد'],
+    p1T: 'المصروف لا ينتظر ذاكرتك', p1B: 'صوّر الإيصال، ونحفظ المبلغ والتاريخ.',
+    p2T: 'راجع التفاصيل', fV: 'المورّد', fA: 'المبلغ', fD: 'التاريخ',
+    vendor: 'مكتبة النور', date: '28 تشرين الثاني 2026', save: 'احفظ المصروف',
+    p3T: 'تم الحفظ', p3B: 'أُضيف المصروف إلى مصاريفك.', scan: 'امسح إيصالًا',
+    of: n => `${n} من 3`, chev: '›'
+  },
+  en: {
+    back: 'Back', close: 'Close', next: 'Continue',
+    choiceQ: 'Who is this for?', forBiz: 'For a business', forMe: 'For my own expenses',
+    bizName: 'Business name', curT: 'Base currency', countryT: 'Country',
+    currencies: [['ILS', '₪', 'Israeli shekel'], ['USD', '$', 'US dollar'], ['JOD', 'JD', 'Jordanian dinar']],
+    countries: ['Palestine', 'Jordan', 'Egypt', 'Lebanon', 'Saudi Arabia'],
+    homeT: 'Home', gsT: 'Get started', gs: ['Add your first client', 'Record your first payment', 'Create your first invoice'],
+    tabs: ['Home', 'Expenses', 'Clients', 'More'],
+    p1T: 'Log it before you forget it.', p1B: 'Snap the receipt. We read the amount and date.',
+    p2T: 'Check the details', fV: 'Vendor', fA: 'Amount', fD: 'Date',
+    vendor: 'Al Noor Stationery', date: '28 Nov 2026', save: 'Save expense',
+    p3T: 'Saved', p3B: 'The expense is in your list.', scan: 'Scan a receipt',
+    of: n => `${n} of 3`, chev: '‹'
+  }
+};
+
+const IDS = [
+  ['choice', '1 · Choice', 'no art'],
+  ['biz-name', '2 · Business: name', 'no art'],
+  ['biz-currency', '3 · Business: currency', 'no art'],
+  ['biz-country', '4 · Business: country', 'no art'],
+  ['biz-home', '5 · Business: Home + Get started', 'art: getstarted-card 120×96'],
+  ['priv-1', '6 · Private: scan intro', 'art: private-intro 200 (square)'],
+  ['priv-2', '7 · Private: check details', 'art: private-review 120×96'],
+  ['priv-3', '8 · Private: saved', 'art: private-saved 160 (square)']
+];
+const NAMES = Object.fromEntries(IDS.map(([id, label]) => [id, label]));
+
+const state = {
+  lang: 'ar', cur: 'choice', stack: [],
+  name: '', currency: 'ILS', country: null, gsHidden: false
+};
+
+const BIZ_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M9 21v-6h6v6"/></svg>';
+const PERSON_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
+
+function esc(v) {
+  return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function valid(id) {
+  if (id === 'biz-name') return state.name.trim().length > 0;
+  if (id === 'biz-currency') return !!state.currency;
+  if (id === 'biz-country') return !!state.country;
+  return true;
+}
+
+function stepBar(id, s) {
+  const n = { 'biz-name': 1, 'biz-currency': 2, 'biz-country': 3 }[id];
+  return n ? `<span class="stepno">${s.of(n)}</span>` : '<span></span>';
+}
+
+function backBtn(live, s) {
+  if (!live || !state.stack.length) return '<span></span>';
+  return `<button class="iconbtn" type="button" data-act="back" aria-label="${s.back}">${s.chev}</button>`;
+}
+
+function topbar(id, live, s) {
+  if (id === 'choice' || id === 'biz-home' || id === 'priv-3') return '<div class="topbar"><span></span></div>';
+  const left = backBtn(live, s);
+  return `<div class="topbar">${left}${stepBar(id, s)}</div>`;
+}
+
+function ctaAttrs(id, to, live) {
+  const off = !valid(id) ? ' disabled' : '';
+  return live ? ` data-act="go" data-to="${to}"${off}` : off;
+}
+
+function screen(id, live) {
+  const s = STR[state.lang];
+  if (id === 'choice') {
+    return `<div class="scr">${topbar(id, live, s)}
+      <h1>${s.choiceQ}</h1>
+      <button class="choice" type="button"${live ? ' data-act="go" data-to="biz-name"' : ''}><span class="ico">${BIZ_ICON}</span><span>${s.forBiz}</span></button>
+      <button class="choice" type="button"${live ? ' data-act="go" data-to="priv-1"' : ''}><span class="ico">${PERSON_ICON}</span><span>${s.forMe}</span></button>
+    </div>`;
+  }
+  if (id === 'biz-name') {
+    return `<div class="scr">${topbar(id, live, s)}
+      <h1>${s.bizName}</h1>
+      <input class="field" type="text" value="${esc(state.name)}" aria-label="${s.bizName}" data-input="name"${live ? '' : ' tabindex="-1"'}>
+      <button class="cta" type="button"${ctaAttrs(id, 'biz-currency', live)}>${s.next}</button>
+    </div>`;
+  }
+  if (id === 'biz-currency') {
+    const rows = s.currencies.map(([code, sym, name]) => {
+      const sel = state.currency === code;
+      return `<button class="row" type="button" role="radio" aria-checked="${sel}"${live ? ` data-act="cur" data-v="${code}"` : ''}>
+        <span><bdi class="amt">${sym}</bdi> ${name}</span><span aria-hidden="true">${sel ? '✓' : ''}</span></button>`;
+    }).join('');
+    return `<div class="scr">${topbar(id, live, s)}
+      <h1>${s.curT}</h1>
+      <div class="group" role="radiogroup" aria-label="${s.curT}">${rows}</div>
+      <button class="cta" type="button"${ctaAttrs(id, 'biz-country', live)}>${s.next}</button>
+    </div>`;
+  }
+  if (id === 'biz-country') {
+    const rows = s.countries.map(name => {
+      const sel = state.country === name;
+      return `<button class="row" type="button" role="radio" aria-checked="${sel}"${live ? ` data-act="country" data-v="${esc(name)}"` : ''}>
+        <span>${name}</span><span aria-hidden="true">${sel ? '✓' : ''}</span></button>`;
+    }).join('');
+    return `<div class="scr">${topbar(id, live, s)}
+      <h1>${s.countryT}</h1>
+      <div class="group" role="radiogroup" aria-label="${s.countryT}">${rows}</div>
+      <button class="cta" type="button"${ctaAttrs(id, 'biz-home', live)}>${s.next}</button>
+    </div>`;
+  }
+  if (id === 'biz-home') {
+    const card = state.gsHidden ? '' : `<div class="card">
+        <button class="iconbtn" type="button" style="position:absolute;top:6px;inset-inline-end:6px" aria-label="${s.close}"${live ? ' data-act="dismiss"' : ''}>×</button>
+        <div class="art" style="width:120px;height:96px;margin:0 auto 12px">art: getstarted-card</div>
+        <h2>${s.gsT}</h2>
+        ${s.gs.map(t => `<div class="gsrow"><span class="dot"></span><span>${t}</span></div>`).join('')}
+      </div>`;
+    const tabs = s.tabs.map((t, i) => `<div class="tab${i === 0 ? ' on' : ''}"><i></i>${t}</div>`).join('');
+    return `<div class="scr" style="padding-bottom:0">
+      ${topbar(id, live, s)}
+      <h1 style="margin-top:4px">${s.homeT}</h1>
+      ${card}
+      <div class="skel" style="width:70%"></div><div class="skel"></div><div class="skel" style="width:85%"></div>
+      <nav class="tabs" aria-label="${s.homeT}">${tabs}</nav>
+    </div>`;
+  }
+  if (id === 'priv-1') {
+    return `<div class="scr">${topbar(id, live, s)}
+      <div class="center"><div class="art" style="width:200px;height:200px">art: private-intro</div></div>
+      <h1>${s.p1T}</h1>
+      <p class="body-text">${s.p1B}</p>
+      <button class="cta" type="button"${live ? ' data-act="go" data-to="priv-2"' : ''} style="margin-top:24px">${s.next}</button>
+    </div>`;
+  }
+  if (id === 'priv-2') {
+    return `<div class="scr">${topbar(id, live, s)}
+      <h1>${s.p2T}</h1>
+      <div class="art" style="width:120px;height:96px;margin:0 auto 20px">art: private-review</div>
+      <div class="card" style="padding:4px 20px">
+        <div class="kv"><span>${s.fV}</span><span>${s.vendor}</span></div>
+        <div class="kv"><span>${s.fA}</span><span class="amt"><bdi>48.00 ₪</bdi></span></div>
+        <div class="kv"><span>${s.fD}</span><span>${s.date}</span></div>
+      </div>
+      <button class="cta" type="button"${live ? ' data-act="go" data-to="priv-3"' : ''}>${s.save}</button>
+    </div>`;
+  }
+  if (id === 'priv-3') {
+    return `<div class="scr">${topbar(id, live, s)}
+      <div class="center"><div class="art" style="width:160px;height:160px">art: private-saved</div></div>
+      <h1>${s.p3T}</h1>
+      <p class="body-text">${s.p3B}</p>
+      <button class="cta" type="button"${live ? ' data-act="restart"' : ''} style="margin-top:24px">${s.scan}</button>
+    </div>`;
+  }
+  return '';
+}
+
+function phone(id, live) {
+  return `<div class="phone" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${state.lang}">${screen(id, live)}</div>`;
+}
+
+function render() {
+  document.getElementById('proto').innerHTML = phone(state.cur, true);
+  document.getElementById('grid').innerHTML = IDS.map(([id, label, art]) =>
+    `<figure><figcaption>${label} · ${art}</figcaption>${phone(id, false)}</figure>`).join('');
+  document.getElementById('jumps').innerHTML = IDS.map(([id, label]) =>
+    `<button class="jump" type="button" data-act="jump" data-to="${id}" aria-current="${state.cur === id}">${label}</button>`).join('');
+  document.getElementById('d1').textContent = STR[state.lang].forBiz;
+  document.getElementById('d2').textContent = STR[state.lang].forMe;
+  document.querySelectorAll('[data-act="lang"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.lang)));
+  document.documentElement.dir = 'ltr';
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (act === 'go') { state.stack.push(state.cur); state.cur = el.dataset.to; }
+  else if (act === 'back') { state.cur = state.stack.pop() || 'choice'; }
+  else if (act === 'restart') { state.stack = ['choice']; state.cur = 'priv-1'; }
+  else if (act === 'jump') { state.stack = []; state.cur = el.dataset.to; }
+  else if (act === 'cur') { state.currency = el.dataset.v; }
+  else if (act === 'country') { state.country = el.dataset.v; }
+  else if (act === 'dismiss') { state.gsHidden = true; }
+  else if (act === 'lang') { state.lang = el.dataset.v; }
+  else if (act === 'theme') {
+    document.body.classList.toggle('dark', el.dataset.v === 'dark');
+    document.querySelectorAll('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === el.dataset.v)));
+    return;
+  }
+  render();
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.input !== 'name') return;
+  state.name = el.value;
+  const btn = document.querySelector('#proto .cta');
+  if (btn) btn.disabled = !valid('biz-name');
+});
+
+render();
+</script>
+</body>
+</html>
