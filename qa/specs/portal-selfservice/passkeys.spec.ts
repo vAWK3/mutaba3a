@@ -4,7 +4,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { address, chooseLanguage, lapsePasskeyPromptHide, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * MUT-115: passkeys on the portal, against the live dev API's real WebAuthn checks (support/selfservice-live.mjs:
@@ -41,7 +41,7 @@ async function addPasskey(page: Page) {
 async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
   await page.goto('/');
-  await openYou(page, 'account');
+  await openYouEnd(page);
   await youRow(page, 'Sign out').click();
   await expect(page).toHaveURL(/\/sign-in/);
 }

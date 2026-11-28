@@ -20,6 +20,16 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
   await expect(tabs.getByRole('link').nth(PART_INDEX[part])).toHaveAttribute('aria-current', 'page');
 }
 
+/**
+ * Sign out and Close my account live on the second screen of Account: its one row, then the page it opens.
+ * The row is a link, so it is found by its label, not as a button.
+ */
+export async function openYouEnd(page: Page): Promise<void> {
+  await openYou(page, 'account');
+  await page.getByRole('link', { name: /^Sign out or close account/ }).click();
+  await expect(page).toHaveURL(/\/you\/account\/end/);
+}
+
 /** A row on the You page by its title: rows also carry a second line, so the name starts with the title. */
 export const youRow = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
 

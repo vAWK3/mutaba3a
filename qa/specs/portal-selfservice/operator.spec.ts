@@ -156,7 +156,7 @@ test('Someone who isn’t an operator never sees the console', { tag: '@portal-s
   await expect(page).toHaveURL(HOME);
   await step('You › Account has no Operator row', async () => {
     await openYou(page, 'account');
-    await expect(youRow(page, 'Sign out')).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Operator/ })).toHaveCount(0);
   });
   await step('/operator/signups goes to Home, and the server refuses the list with 404', async () => {

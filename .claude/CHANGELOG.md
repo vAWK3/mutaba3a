@@ -185,6 +185,16 @@
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
 
+## [Unreleased] - 2026-11-28 — You › Account: sign out and close one screen deeper
+
+### Changed
+- You › Account shows one row, "Sign out or close account", that opens a second screen (`/you/account/end`, the You part `end`) with Sign out and Close my account (the close drawer is unchanged). Both were on the Account part before.
+
+### Technical
+- `src/hosted/shell/youRoutes.ts`: `end` joins `YOU_PARTS` (not a tab). `src/hosted/pages/you/YouEnd.tsx` is the new screen; `YouAccount.tsx` takes `search` to carry `from`/`back`.
+- Tests: `YouPage.test.tsx` (the row and the second screen), `CloseAccountDrawer.test.tsx` (opens from the second screen).
+- Not updated: the QA specs that sign out or close from the Account part (`qa/specs/portal/account.spec.ts`, `session.spec.ts`, `usage-analytics.spec.ts`, `terms`, `shell`) still expect the old place.
+
 ## [Unreleased] - 2026-11-28 — TD-371: the self-service QA API runs Starter and open sign-up
 
 ### Changed

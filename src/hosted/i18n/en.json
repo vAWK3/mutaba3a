@@ -271,6 +271,7 @@
         "account": "Account",
         "app": "App"
       },
+      "endRow": "Sign out or close account",
       "groups": {
         "preferences": "Preferences",
         "more": "More"

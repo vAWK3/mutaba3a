@@ -7,6 +7,7 @@ import { initialsOf } from '../../shell/initials';
 import { youPath, type YouPart, type YouSearch } from '../../shell/youRoutes';
 import { YouAccount } from './YouAccount';
 import { YouApp } from './YouApp';
+import { YouEnd } from './YouEnd';
 import { YouProfiles } from './YouProfiles';
 
 /**
@@ -30,7 +31,8 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
       <YouHeader />
       <SectionTabs variant="segmented" label={t('hosted.you.title')} tabs={tabs} />
       {part === 'profiles' && <YouProfiles active={profile} />}
-      {part === 'account' && <YouAccount profile={profile} />}
+      {part === 'account' && <YouAccount profile={profile} search={search} />}
+      {part === 'end' && <YouEnd />}
       {part === 'app' && <YouApp profile={profile} />}
     </div>
   );

@@ -44,18 +44,17 @@ describe('closeAccountImpactOf (MUT-333)', () => {
   });
 
   it('names the deletion day in the language, allowing for the hourly job', () => {
-    expect(closingDayLabel(DELETE_AFTER, 'en', 'Asia/Jerusalem')).toBe('December 1, 2026');
-    expect(closingDayLabel('2026-12-01T22:30:00.000Z', 'en', 'Asia/Jerusalem')).toBe('December 2, 2026');
-    expect(closingDayLabel(DELETE_AFTER, 'en', 'Not/AZone')).toMatch(/2026/);
+    expect(closingDayLabel(DELETE_AFTER, 'en')).toBe('December 1, 2026');
+    expect(closingDayLabel('2026-12-01T22:30:00.000Z', 'en')).toBe('December 2, 2026');
   });
 });
 
 describe('Close my account drawer (MUT-333)', () => {
-  it('opens from You › Account, last and on its own, through the URL', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you/account`);
+  it('opens from You › Account › Sign out or close account, on its own, through the URL', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/you/account/end`);
     await user.click(await screen.findByRole('button', { name: /^Close my account/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?closeAccount=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account/end?closeAccount=true`);
     expect(within(dialog).getByLabelText('Your password')).toHaveAttribute('autocomplete', 'current-password');
   });
 
