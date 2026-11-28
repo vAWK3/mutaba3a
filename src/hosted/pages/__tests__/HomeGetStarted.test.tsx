@@ -182,6 +182,15 @@ describe('You › Get started (MUT-676)', () => {
     expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
   });
 
+  it('reads in Arabic, right to left, with the Arabic tab and step names', async () => {
+    localStorage.clear();
+    portal({ 'GET /v1/me': () => ok(me([OWN], 'ar')), [STATE]: () => ok(state(FOUR)) }, YOU);
+    const tabs = within(await screen.findByRole('navigation', { name: 'أنت' }));
+    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toContain('ابدأ'));
+    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول إيصال تم', 'ربط Claude']);
+    expect(document.documentElement.dir).toBe('rtl');
+  });
+
   it('the other parts show no Get started tab until the state says there are steps', async () => {
     portal({}, `/p/${ORG_A}/you/app`);
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
