@@ -3853,6 +3853,35 @@
       },
       "empty": {
         "title": "لا حركات بعد"
+      },
+      "statement": {
+        "button": "تنزيل كشف الحساب",
+        "title": "كشف حساب",
+        "range": "من {from} إلى {to}",
+        "download": "تنزيل",
+        "done": "تم تنزيل كشف الحساب.",
+        "failed": "تعذّر تجهيز كشف الحساب. حاول مرة ثانية.",
+        "tooLarge": "حركات كثيرة لملف واحد. اختر فترة أقصر.",
+        "csv": {
+          "title": "كشف حساب",
+          "period": "الفترة",
+          "generated": "تاريخ الإصدار",
+          "currency": "العملة",
+          "cols": {
+            "date": "التاريخ",
+            "type": "النوع",
+            "number": "الرقم",
+            "matter": "الملف",
+            "details": "التفاصيل",
+            "billed": "المطلوب",
+            "received": "المستلم",
+            "balance": "الرصيد"
+          },
+          "opening": "الرصيد الافتتاحي",
+          "total": "المجموع",
+          "inCredit": "العميل دائن",
+          "installment": "{position} من {of}"
+        }
       }
     },
     "twoFactor": {

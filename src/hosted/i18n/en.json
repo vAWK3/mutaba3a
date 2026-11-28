@@ -3602,6 +3602,35 @@
       },
       "empty": {
         "title": "No movements yet"
+      },
+      "statement": {
+        "button": "Download statement",
+        "title": "Statement",
+        "range": "{from} to {to}",
+        "download": "Download",
+        "done": "Statement downloaded.",
+        "failed": "Couldn't prepare the statement. Try again.",
+        "tooLarge": "Too many movements for one file. Choose a shorter period.",
+        "csv": {
+          "title": "Statement",
+          "period": "Period",
+          "generated": "Generated",
+          "currency": "Currency",
+          "cols": {
+            "date": "Date",
+            "type": "Type",
+            "number": "Number",
+            "matter": "Matter",
+            "details": "Details",
+            "billed": "Billed",
+            "received": "Received",
+            "balance": "Balance"
+          },
+          "opening": "Opening balance",
+          "total": "Total",
+          "inCredit": "Client in credit",
+          "installment": "{position} of {of}"
+        }
       }
     },
     "twoFactor": {

@@ -2037,6 +2037,11 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* MUT-664: the client's ledger card (layout A) */
 .hp-ledger { display: grid; gap: var(--space-3); }
 .hp-ledger-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.hp-ledger-export { margin-inline-start: auto; }
+.hp-statement-range { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); }
+.hp-statement-range span { color: var(--muted); font-size: var(--text-label); }
+.hp-statement-currencies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-statement-currencies li { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-ledger-period { display: inline-flex; gap: var(--space-2); align-items: center; font-size: var(--text-label); color: var(--muted); }
 .hp-ledger-closing { margin: 0; font-size: var(--text-body); }
 .hp-ledger-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
