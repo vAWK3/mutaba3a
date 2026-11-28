@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { SETUP_PASSKEY, address, chooseLanguage, operatorAccount } from '../../support/selfService';
 import { addVirtualAuthenticator, dismissNextPasskeySheet, type VirtualAuthenticator } from '../../support/passkeys';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * MUT-619: the passkey step at the end of /setup, against the live dev API's real WebAuthn checks
@@ -39,7 +39,7 @@ async function expectHome(page: Page, language: 'en' | 'ar' = 'en') {
 
 async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
-  await openYou(page, 'account');
+  await openYouEnd(page);
   await youRow(page, 'Sign out').click();
   await expect(page).toHaveURL(/\/sign-in/);
 }

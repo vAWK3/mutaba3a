@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 import { EVENT_PATH, actAsPerson, type AnalyticsSpy, type SentEvent } from '../../support/posthog';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * The portal's opt-in anonymous usage counts (MUT-155, ADR-090). The QA build
@@ -150,7 +150,7 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
   let before = 0;
   await step('Sign out from You › Account: nothing is sent and the accepted choice stays on the browser', async () => {
     before = analytics.requestCount();
-    await openYou(page, 'account');
+    await openYouEnd(page);
     await youRow(page, 'Sign out').click();
     await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
     await page.waitForTimeout(1_000);

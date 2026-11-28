@@ -404,6 +404,7 @@ export const STORE_ACCESS: StoreAccess = {
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.
     getSetup: { read: 'issuing' },
+    logoOrganizationIds: { read: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },

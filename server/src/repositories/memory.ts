@@ -1372,6 +1372,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.issuingSetupMap.get(organizationId);
       return r ? { ...r } : null;
     },
+    logoOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => !!this.issuingSetupMap.get(id)?.logoId)),
     markSetup: async (organizationId, mark, at) => {
       const r = this.setupRow(organizationId);
       r[mark] ??= at;

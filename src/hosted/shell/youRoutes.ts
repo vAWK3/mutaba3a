@@ -8,7 +8,11 @@
  * (MUT-426 D7). Only the island reads it: a profile switch keeps the section, never the record.
  */
 
-export const YOU_PARTS = ['profiles', 'account', 'app'] as const;
+/**
+ * The You page's parts. `end` is the second screen of Account (Sign out and Close my account): its own route, under
+ * the Account tab, and not a tab of its own.
+ */
+export const YOU_PARTS = ['profiles', 'account', 'app', 'end'] as const;
 export type YouPart = (typeof YOU_PARTS)[number];
 
 /**
@@ -20,7 +24,7 @@ export type SectionSegment = (typeof SECTION_SEGMENTS)[number];
 
 const SECTION_SEGMENT_INDEX = 3; // '' / 'p' / ':id' / section
 const YOU_SEGMENT = 'you';
-const PART_SUFFIX: Record<YouPart, string> = { profiles: '', account: '/account', app: '/app' };
+const PART_SUFFIX: Record<YouPart, string> = { profiles: '', account: '/account', app: '/app', end: '/account/end' };
 
 function isSection(value: unknown): value is SectionSegment {
   return typeof value === 'string' && (SECTION_SEGMENTS as readonly string[]).includes(value);

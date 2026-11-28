@@ -5275,3 +5275,6 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `routes-get-started-agent.test.ts`: the Claude step follows a live grant and `agent_access`; an agent token is refused.
 - The store contract (`store-contract-billing.ts`, memory and Prisma, run against Postgres with `test:db`): the dismissal setter.
 - `route-security.test.ts`: both routes are identity operations.
+
+## Operator console: accountant approval (2026-11-28)
+`OperatorAccountPage.test.tsx` › "accountant customers": approve at once with the stored limits, counts and default limits, withdraw confirms first and keeps limits, Cancel, set and blank a limit (the other kept), invalid limits send nothing, Cancel the editor, lapsed step-up opens the passkey sheet, a failed save keeps the switch off, own account inert, Arabic. QA: `portal-selfservice.operator.accountant-approval`.

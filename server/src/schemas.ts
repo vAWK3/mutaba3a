@@ -1341,6 +1341,8 @@ export const HostedProfileSchema = z
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
+    /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
+    hasLogo: z.boolean(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles

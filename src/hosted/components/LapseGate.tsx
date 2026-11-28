@@ -7,7 +7,6 @@ import { eligibleOfferOf, isSellable } from '../data/billingView';
 import { lapseNoticeOf, type LapseNotice } from '../data/trialPrompt';
 import { billingStarterOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { AlertIcon, LockIcon } from './Icons';
@@ -112,7 +111,7 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
 
   const body =
     notice.source === 'TRIAL' && notice.locksAt
-      ? t('hosted.billing.gate.readOnlyTrial', { date: formatInstant(notice.locksAt, language, browserTimezone()) })
+      ? t('hosted.billing.gate.readOnlyTrial', { date: formatInstant(notice.locksAt, language) })
       : t(notice.source === 'STRIPE' ? 'hosted.billing.gate.readOnlyPaid' : 'hosted.billing.gate.readOnlyNone');
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
@@ -193,7 +192,7 @@ function PausedNote({ notice, resumable }: { notice: Extract<LapseNotice, { kind
       <LockIcon />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.chip.paused')}</p>
-        <p>{t('hosted.billing.gate.readOnlyPaused', { date: notice.until ? formatInstant(notice.until, language, browserTimezone()) : '' })}</p>
+        <p>{t('hosted.billing.gate.readOnlyPaused', { date: notice.until ? formatInstant(notice.until, language) : '' })}</p>
         <div className="hp-lapse-banner-actions">
           {/* Only the person whose plan it is can resume it (a co-owner's profile is paid by its creator). */}
           {resumable && (
