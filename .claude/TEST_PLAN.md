@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## VAT period in the portal (MUT-783, 2026-11-28)
+
+- **Rules** (`client-books/__tests__/vatPeriodRules.test.ts`): period words (Levantine months in Arabic, the year for a yearly period), the filing day, when home shows a period (a confirmed one for a month), who may say Done and who may review, the filter counts.
+- **Home** (`pages/__tests__/HomeVatPeriod.test.tsx`): the open period with its day and Done inside the Waiting lane; Done once (one POST, the button gone); yearly names no day; confirmed shows quietly then goes after a month; more needed shows the note and Done again; a failed Done keeps the button; no period, switch off (404) and not-an-owner (403) draw nothing; Arabic; no money.
+- **Desk** (`client-books/__tests__/DeskVatPeriod.test.tsx`): the column with period, day and state word; "VAT period" when none and nothing for an ended client; chip counts and filtering; All confirmed; no column while the switch is off; Arabic; the drawer opens on `?vat=`; Confirm posts and the row moves; Ask for more has its own pane and note (200) and Cancel sends nothing; a confirmed period offers no review; the period select posts the kind and a failed save shows a banner.
+- After review: the drawer does not open from the URL while the switch is off; Confirm cannot be sent twice (the list updates at once); a Done that meets 409 re-reads and shows the truth; a filter does not outlive its chips.
+- **Release-QA:** `portal.vat-period.client-done`, `.desk-confirm`, `.desk-ask-more`, `.client-result` (recorded).
+- Not covered: the motions (TD-377), the phone (MUT-784).
+
 ## VAT period reminders (MUT-782, 2026-11-28)
 
 - **Pack** (`jurisdictions/il/__tests__/vat-periods.test.ts`): defaults by business type; the latest ended period across month, year and leap edges for each kind; keys round-trip and malformed keys are refused; the filing day (none for yearly).
@@ -100,6 +109,12 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 ## Unclaimed-account sweep (MUT-767, 2026-11-27)
 
 `routes-accountant-sweep.test.ts` (clock-injected): `reminderDayDue` rules; day-3 reminder once, the fresh link claims with the same code, one digest with counts only, a claimed customer drops out; one digest for several customers and none on a quiet day; day 59 digest says one goes within a week; day 60 removes the unpaid one (closure, audit, then the hourly purge deletes the user and the grant) and keeps and flags the paid one, idempotent on a rerun; a claimed account is never removed; job token and 404 with the flag off. Store contract: keep-code reissue, `sweepRows` paging and filters, `remindedStages`, `expireUnclaimed` refusals and effect. `routes-operator-provisioning.test.ts`: `flagged` for a paid account past 60 days.
+
+---
+
+## Checkout's email on an unclaimed account (TD-361, 2026-11-28)
+
+`billing/stripe/__tests__/sync.test.ts` (TD-361 block): a completed Checkout for an account with no password and a provisioned origin clears the customer's email; a claimed or self-made account, and a Checkout that collected no email, write nothing; a failed clear is an error and the redelivery succeeds. `checkout-gateway.test.ts`: the clear sends an empty `email`. Not in a QA flow (Stripe's own page is outside the specs): checked once against the sandbox by replaying the event.
 
 ---
 
@@ -5236,6 +5251,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/analytics/__tests__/portalAnalytics.test.ts`, `src/lib/analytics/__tests__/guard.test.ts`, `scripts/__tests__/analytics-taxonomy.test.ts`: `trackGuide` for opted-in people only, the guard keeps a listed guide and drops an unlisted one, contract 2.15.0 pinned.
 - QA `portal.guides.guide-open-read-close` (Arabic then English, the page kept, Done).
 
+## MUT-780: phone push (server)
+- `server/src/push/__tests__/push.test.ts`: ar/en copy and the Arabic counted noun; the service sends to every live device, removes tokens the platform refuses, keeps the ones that failed, survives a throwing sender, does nothing for no device; FCM sender: service-account parse, RS256 assertion verifies, access token reused and renewed, error mapping.
+- `server/src/__tests__/routes-push-devices.test.ts`: dark 404, 401, register (idempotent, replaces on rotation, two phones, a handed-over token moves), 422, remove, sign-out removes, a revoked session never receives; the sweep pushes once on the digest day with counts only and the customer in the data, ar copy, no push when dark or no device, failure and invalid tokens.
+- `server/src/repositories/__tests__/store-contract-push-devices.ts` on memory and Postgres; `config.test.ts` pair rule.
 ## MUT-679 — the Tax Authority guide (2026-11-28)
 - `guideSchema.test.ts`, `GuideDrawer.test.tsx`: `ifStuck` optional, validated, rendered after the note.
 - `guides.test.ts`: no `%`, currency symbol or `NIS`/`ILS` in any guide's copy; scenes need an `-rtl` twin unless declared neutral.
