@@ -827,6 +827,10 @@ export const api = {
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),
+  /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
+  getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
+  /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
+  dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */

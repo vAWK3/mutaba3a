@@ -558,6 +558,12 @@ export interface FakeApiSeed {
   periodDownloads?: boolean;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details';
+  /**
+   * MUT-676 (ADR-344): the Get started state. `steps` are the ones that apply, in the server's order; `done` are those
+   * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
+   * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
+   */
+  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
   /** MUT-647: what reading an invoice issued elsewhere answers (default: a read invoice 3381 of 1,500.00). */
@@ -976,6 +982,8 @@ export class FakeApi {
   private readonly invoicingReady: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
+  /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
@@ -1029,6 +1037,7 @@ export class FakeApi {
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1470,6 +1479,8 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -1794,6 +1805,16 @@ export class FakeApi {
   }
 
   /** MUT-646: the invoicing setup's routes, the way the server answers them (the gate's own rules: details and numbering). */
+  /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
+  private getStartedAnswer(method: string, sub: string | undefined) {
+    const state = this.getStarted;
+    if (!state) return notFound();
+    if (method === 'POST' && sub === 'dismiss') state.dismissed = true;
+    else if (!(method === 'GET' && !sub)) return notFound();
+    const invoicingDone = [...(this.issuing?.values() ?? [])].some((setup) => !!setup.issuer && setup.numbering) || (this.issuing?.size === 0 && this.invoicingReady);
+    return json({ steps: state.steps.map((id) => ({ id, done: id === 'invoicing' ? invoicingDone : state.done.has(id) })), dismissed: state.dismissed });
+  }
+
   private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string) {
     const profileId = e.headers['x-mutaba3a-profile'];
     const profile = this.profiles.find((p) => p.stub.id === profileId);

@@ -268,7 +268,8 @@
       "parts": {
         "profiles": "Profiles",
         "account": "Account",
-        "app": "App"
+        "app": "App",
+        "getStarted": "Get started"
       },
       "endRow": "Sign out or close account",
       "groups": {
@@ -2014,6 +2015,19 @@
       "done": "Done",
       "needHelp": "Need help?",
       "opensInNewTab": "opens in a new tab"
+    },
+    "getStarted": {
+      "title": "Get started",
+      "hide": "Hide",
+      "progress": "{done} of {total} done",
+      "done": "Done",
+      "steps": {
+        "invoicing": "Invoicing details",
+        "tax_authority": "Connect the Tax Authority",
+        "scan": "Scan your first receipt",
+        "accountant": "Share with your accountant",
+        "claude": "Connect Claude"
+      }
     },
     "connect": {
       "title": "Connect Claude",

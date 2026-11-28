@@ -1,6 +1,7 @@
 import { useT } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
 import { SectionTabs } from '../../components/SectionTabs';
+import { useGetStarted } from '../../data/getStartedQueries';
 import { useMe } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { initialsOf } from '../../shell/initials';
@@ -8,6 +9,7 @@ import { youPath, type YouPart, type YouSearch } from '../../shell/youRoutes';
 import { YouAccount } from './YouAccount';
 import { YouApp } from './YouApp';
 import { YouEnd } from './YouEnd';
+import { YouGetStarted } from './YouGetStarted';
 import { YouProfiles } from './YouProfiles';
 
 /**
@@ -15,15 +17,19 @@ import { YouProfiles } from './YouProfiles';
  * time so no part is ever long. Each part is its own route, so the tabs are links that carry `from` (eng D2/D3) and
  * the island's `back` (MUT-426 D7), and every row opens the shell's existing drawer by its URL key (ProfileDrawers,
  * AccountDrawers): no drawer of its own.
+ * MUT-676: a fourth part, Get started, when the person has steps (`YouGetStarted`).
  * `profile` is null on the profile-less `/you` (no profile yet, or one the person lost: eng D3).
  */
 export function YouPage({ part, profile, search }: { part: YouPart; profile: HostedProfile | null; search: YouSearch }) {
   const t = useT();
   const profileId = profile?.id ?? null;
+  // MUT-676: Get started is offered only where it has steps to list (never on this device, never to an accountant with a grant)
+  const getStarted = (useGetStarted().data?.steps.length ?? 0) > 0;
   const tabs = [
     { to: youPath(profileId, 'profiles'), label: t('hosted.you.parts.profiles'), exact: true },
     { to: youPath(profileId, 'account'), label: t('hosted.you.parts.account') },
     { to: youPath(profileId, 'app'), label: t('hosted.you.parts.app') },
+    ...(getStarted ? [{ to: youPath(profileId, 'get-started'), label: t('hosted.you.parts.getStarted') }] : []),
   ].map((tab) => ({ ...tab, search: { ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) } }));
 
   return (
@@ -34,6 +40,7 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
       {part === 'account' && <YouAccount profile={profile} search={search} />}
       {part === 'end' && <YouEnd />}
       {part === 'app' && <YouApp profile={profile} />}
+      {part === 'get-started' && <YouGetStarted profileId={profileId} />}
     </div>
   );
 }

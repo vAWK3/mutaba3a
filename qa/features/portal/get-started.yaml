@@ -1,0 +1,60 @@
+app: portal
+area: get-started
+title: Get started, the card on Home and the hub under You (MUT-676, epic MUT-672)
+tier: secondary
+# MUT-676 (ADR-345): the setup steps that wait, as one card above Home's lanes and as You › Get started. The steps and
+# which are done come from the server (MUT-675); a row opens its guide or its feature; Hide is for good.
+paths:
+  - src/hosted/data/getStarted.ts
+  - src/hosted/data/getStartedQueries.ts
+  - src/hosted/components/GetStartedRows.tsx
+  - src/hosted/pages/home/GetStartedCard.tsx
+  - src/hosted/pages/you/YouGetStarted.tsx
+features:
+  - id: card-appears
+    title: Home shows the Get started card with the steps that apply and how far along the person is, in Arabic and in English
+    tier: secondary
+    tickets: [MUT-676]
+    steps:
+      - Open Home in Arabic for a business with invoicing and the Tax Authority
+      - Read the card in Arabic, right to left
+      - Open Home in English
+    expect:
+      - The card sits above the lanes with the title, "1 / 4", a progress bar and one row per step that applies, and nothing about money
+      - In Arabic it reads right to left with the Arabic step names and Hide
+      - In English it shows the same four rows
+  - id: step-opens-guide
+    title: A step opens its guide over Home, and closing the guide leaves the card as it was
+    tier: secondary
+    tickets: [MUT-676]
+    steps:
+      - Open Home in Arabic
+      - Press the Tax Authority row
+      - Close the guide
+    expect:
+      - The Tax Authority guide opens as a drawer over Home
+      - Closing it leaves Home and the card exactly as they were, still at 1 / 4
+  - id: completed-step-ticks
+    title: Finishing the invoicing setup ticks its step on Home and the count goes up
+    tier: secondary
+    tickets: [MUT-676]
+    paths:
+      - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+    steps:
+      - Open Home in English; Invoicing details is not done
+      - Open the invoicing setup at Numbering, answer it and finish
+      - Go back to Home
+    expect:
+      - Before, the card says 1 / 4 and the invoicing row has no tick
+      - After, the card says 2 / 4 and the invoicing row is ticked and read as Done
+  - id: dismiss-removes
+    title: Hide removes the card for good, and You › Get started still lists every step
+    tier: secondary
+    tickets: [MUT-676]
+    steps:
+      - Open Home in English and press Hide
+      - Reload Home
+      - Open You › Get started
+    expect:
+      - The card is gone at once and stays gone after a reload
+      - You › Get started lists all four steps, the finished ones ticked

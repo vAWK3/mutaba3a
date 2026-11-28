@@ -272,7 +272,8 @@
       "parts": {
         "profiles": "الملفات",
         "account": "الحساب",
-        "app": "التطبيق"
+        "app": "التطبيق",
+        "getStarted": "ابدأ"
       },
       "endRow": "تسجيل الخروج أو إغلاق الحساب",
       "groups": {
@@ -2146,6 +2147,19 @@
       "done": "تم",
       "needHelp": "تحتاج مساعدة؟",
       "opensInNewTab": "يفتح في تبويب جديد"
+    },
+    "getStarted": {
+      "title": "ابدأ",
+      "hide": "إخفاء",
+      "progress": "{done} من {total} مكتمل",
+      "done": "تم",
+      "steps": {
+        "invoicing": "تفاصيل الفوترة",
+        "tax_authority": "ربط سلطة الضرائب",
+        "scan": "امسح أول إيصال",
+        "accountant": "شارك مع محاسبك",
+        "claude": "ربط Claude"
+      }
     },
     "connect": {
       "title": "ربط Claude",
