@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-788 · Signup path wireframes · phone</title>
+<style>
+  :root {
+    --field-bg: #F4F2FB; --surface: #FFFFFF; --ink: #392F4B; --ink2: #564E68;
+    --line: #E6E2ED; --primary: #795DBA; --primary-hover: #553F99;
+    --lavender: #EEE9FA; --lavender-ink: #4B3A8A; --peach: #E89960; --mint: #E4F4EA; --mint-ink: #1F6B43;
+    --page: #E9E6F3; --note: #6B6480;
+    --font: "Thmanyah Sans", "Geeza Pro", system-ui, -apple-system, sans-serif;
+    --serif: "Thmanyah Serif Display", "Geeza Pro", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5; }
+  button, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  /* Outside the phone: navigation for the reviewer */
+  .outside { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .outside h1 { font-size: 15px; margin: 0 0 4px; }
+  .outside .meta { font-size: 13px; color: var(--note); margin: 0 0 12px; }
+  .toolrow { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 12px; min-height: 36px; font-size: 13px; cursor: pointer; }
+  .chip[aria-current="step"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; min-height: 36px; }
+  .btn:disabled { opacity: .4; }
+  .tag { font-size: 13px; color: var(--note); }
+  .ann { font-size: 13px; color: var(--note); border-inline-start: 3px solid var(--peach); padding: 4px 12px; margin: 12px 0 0; }
+
+  /* Device: Flutter phone, 390 x 844 (QA iPhone); small: 375 x 667 (QA iPhone Small) */
+  .device { width: 390px; height: 844px; margin: 8px auto 0; background: var(--surface); border-radius: 44px; border: 10px solid #1F1A2B; overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(57,47,75,.18); }
+  .device.small { width: 375px; height: 667px; border-radius: 32px; border-width: 8px; }
+  .status { height: 44px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 14px; font-weight: 600; background: var(--surface); direction: ltr; }
+  .status .island { width: 110px; height: 30px; background: #1F1A2B; border-radius: 20px; }
+  .appbar { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .appbar .brand { font-family: var(--serif); font-weight: 700; font-size: 20px; }
+  .appbar .back { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--lavender-ink); font-weight: 600; cursor: pointer; }
+  .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .screen[hidden] { display: none !important; }
+  .content { flex: 1; overflow: auto; padding: 20px 16px; }
+  .foot { flex: none; padding: 12px 16px 24px; border-top: 1px solid var(--line); background: var(--surface); display: grid; gap: 10px; }
+  h1.title { font-family: var(--serif); font-size: 28px; font-weight: 700; line-height: 1.2; margin: 0 0 14px; }
+  h1.title.center { text-align: center; }
+  h2.home { font-family: var(--serif); font-size: 26px; font-weight: 700; margin: 0 0 14px; }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 14px; color: var(--ink2); }
+  .field .input { height: 48px; border: 1px solid var(--line); border-radius: 14px; background: var(--field-bg); padding: 0 14px; display: flex; align-items: center; }
+  .field .input.empty { color: #8A829C; }
+  .num { font-family: var(--mono); direction: ltr; }
+  .btn-primary, .btn-secondary { width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid transparent; cursor: pointer; font-size: 16px; font-weight: 600; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  .choices { display: grid; gap: 12px; }
+  .choice { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); cursor: pointer; font-size: 17px; font-weight: 600; text-align: start; width: 100%; }
+  .choice:active { background: var(--lavender); border-color: var(--primary); }
+  .choice .art { width: 48px; height: 48px; border-radius: 12px; background: var(--field-bg); border: 1px dashed var(--primary); flex: none; display: grid; place-items: center; font-size: 10px; color: var(--note); }
+  .art-slot { width: 160px; height: 160px; margin: 8px auto 20px; border: 1.5px dashed var(--primary); border-radius: 24px; display: grid; place-items: center; color: var(--note); font-size: 12px; background: var(--lavender); }
+  .dots-steps { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .dots-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+  .dots-steps i.on { background: var(--primary); }
+  .read { border: 1px solid var(--line); border-radius: 18px; padding: 4px 14px; margin-bottom: 16px; }
+  .read div { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+  .read div:first-child { border-top: 0; }
+  .read span { color: var(--ink2); font-size: 14px; }
+  .read b { font-weight: 600; }
+  .amount { font-family: var(--mono); font-weight: 500; direction: ltr; }
+  .getstarted { border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--surface); margin-bottom: 14px; }
+  .getstarted header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .getstarted h3 { font-size: 18px; margin: 0; font-weight: 600; }
+  .getstarted .close { border: 0; background: none; font-size: 18px; color: var(--note); min-width: 44px; min-height: 44px; cursor: pointer; }
+  .progress { height: 6px; background: var(--field-bg); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--primary); }
+  .step-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); }
+  .step-row .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--primary); flex: none; }
+  .step-row .go { margin-inline-start: auto; color: var(--lavender-ink); font-weight: 600; font-size: 14px; }
+  .ph { border: 1px dashed var(--line); border-radius: 14px; padding: 20px; color: var(--note); font-size: 14px; text-align: center; }
+  .month .row { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+  .month .row:first-child { border-top: 0; }
+  .camera { height: 100%; min-height: 380px; border-radius: 18px; background: #1F1A2B; color: #C9C2DC; display: grid; place-items: center; font-size: 14px; padding: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="outside">
+  <h1 data-en="MUT-788 · Signup path · phone" data-ar="MUT-788 · مسار التسجيل · الهاتف">MUT-788 · مسار التسجيل · الهاتف</h1>
+  <p class="meta" data-en="Flutter phone, 390 × 844. Same screens as the desktop wireframe." data-ar="هاتف Flutter، 390 × 844. الشاشات نفسها في إطار سطح المكتب.">هاتف Flutter، 390 × 844. الشاشات نفسها في إطار سطح المكتب.</p>
+  <div class="toolrow">
+    <span class="tag" id="pathTag">المسار: لم يُختر بعد</span>
+    <span>
+      <button class="btn" id="size" data-en="Show 375 × 667" data-ar="عرض 375 × 667">عرض 375 × 667</button>
+      <button class="btn" id="lang" data-en="English" data-ar="English">English</button>
+    </span>
+  </div>
+  <nav class="chips" aria-label="Wireframe screens">
+    <button class="chip" data-jump="choice" aria-current="step" data-en="1 · Choice" data-ar="١ · الاختيار">١ · الاختيار</button>
+    <button class="chip" data-jump="password" data-en="2 · Password" data-ar="٢ · كلمة المرور">٢ · كلمة المرور</button>
+    <button class="chip" data-jump="passkey" data-en="3 · Passkey" data-ar="٣ · مفتاح المرور">٣ · مفتاح المرور</button>
+    <button class="chip" data-jump="business" data-path="business" data-en="4 · Business" data-ar="٤ · العمل">٤ · العمل</button>
+    <button class="chip" data-jump="home" data-path="business" data-en="5 · Home" data-ar="٥ · الرئيسية">٥ · الرئيسية</button>
+    <button class="chip" data-jump="scan1" data-path="private" data-en="6 · Scan 1" data-ar="٦ · المسح ١">٦ · المسح ١</button>
+    <button class="chip" data-jump="scan2" data-path="private" data-en="7 · Scan 2" data-ar="٧ · المسح ٢">٧ · المسح ٢</button>
+    <button class="chip" data-jump="scan3" data-path="private" data-en="8 · Scan 3" data-ar="٨ · المسح ٣">٨ · المسح ٣</button>
+    <button class="chip" data-jump="capture" data-path="private" data-en="9 · Capture" data-ar="٩ · الالتقاط">٩ · الالتقاط</button>
+  </nav>
+</div>
+
+<div class="device" id="device">
+  <div class="status" aria-hidden="true"><span>9:41</span><span class="island"></span><span>100%</span></div>
+  <div class="appbar">
+    <button class="back" id="back" disabled data-en="Back" data-ar="رجوع">رجوع</button>
+    <span class="brand">متابعة</span>
+    <span style="min-width:44px"></span>
+  </div>
+
+  <!-- 1. The one question -->
+  <section class="screen" data-screen="choice" aria-labelledby="t-choice">
+    <div class="content">
+      <h1 class="title" id="t-choice" data-en="What will you track?" data-ar="ماذا ستتابع؟">ماذا ستتابع؟</h1>
+      <div class="choices">
+        <button class="choice" data-path="business" data-next="password"><span class="art" aria-hidden="true">ILL</span><span data-en="For a business" data-ar="لعمل تجاري">لعمل تجاري</span></button>
+        <button class="choice" data-path="private" data-next="password"><span class="art" aria-hidden="true">ILL</span><span data-en="For my own expenses" data-ar="لمصروفاتي الشخصية">لمصروفاتي الشخصية</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Password -->
+  <section class="screen" data-screen="password" hidden aria-labelledby="t-pass">
+    <div class="content">
+      <h1 class="title" id="t-pass" data-en="Finish creating your account" data-ar="أكمل إنشاء حسابك">أكمل إنشاء حسابك</h1>
+      <div class="field">
+        <label data-en="New password" data-ar="كلمة المرور الجديدة">كلمة المرور الجديدة</label>
+        <div class="input empty" aria-hidden="true">••••••••••</div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn-primary" data-next="passkey" data-en="Create account" data-ar="أنشئ الحساب">أنشئ الحساب</button>
+    </div>
+  </section>
+
+  <!-- 3. Passkey offer -->
+  <section class="screen" data-screen="passkey" hidden aria-labelledby="t-pk">
+    <div class="content">
+      <h1 class="title" id="t-pk" data-en="Create a passkey" data-ar="أنشئ مفتاح مرور">أنشئ مفتاح مرور</h1>
+    </div>
+    <div class="foot">
+      <button class="btn-primary" data-next="auto" data-en="Create" data-ar="إنشاء">إنشاء</button>
+      <button class="btn-secondary" data-next="auto" data-en="Not now" data-ar="ليس الآن">ليس الآن</button>
+    </div>
+  </section>
+
+  <!-- 4. Business details -->
+  <section class="screen" data-screen="business" hidden aria-labelledby="t-biz">
+    <div class="content">
+      <h1 class="title" id="t-biz" data-en="Your business" data-ar="عملك">عملك</h1>
+      <div class="field"><label data-en="Business name" data-ar="اسم العمل">اسم العمل</label><div class="input empty" aria-hidden="true">&nbsp;</div></div>
+      <div class="field"><label data-en="Currency" data-ar="العملة">العملة</label><div class="input"><span class="num">ILS ▾</span></div></div>
+      <div class="field"><label data-en="Country" data-ar="البلد">البلد</label><div class="input empty" aria-hidden="true">&nbsp;</div></div>
+    </div>
+    <div class="foot">
+      <button class="btn-primary" data-next="home" data-en="Continue" data-ar="متابعة">متابعة</button>
+    </div>
+  </section>
+
+  <!-- 5. Home with Get started -->
+  <section class="screen" data-screen="home" hidden aria-labelledby="t-home">
+    <div class="content">
+      <h2 class="home" id="t-home" data-en="Home" data-ar="الرئيسية">الرئيسية</h2>
+      <div class="getstarted" role="region" aria-labelledby="gs-title">
+        <header>
+          <h3 id="gs-title" data-en="Get started" data-ar="ابدأ">ابدأ</h3>
+          <button class="close" data-en-aria="Close" data-ar-aria="إغلاق" aria-label="إغلاق">✕</button>
+        </header>
+        <div class="progress" aria-hidden="true"><i style="width:0"></i></div>
+        <div class="step-row"><span class="check" aria-hidden="true"></span><span data-en="Add a client" data-ar="أضف عميلًا">أضف عميلًا</span><span class="go" data-en="Add" data-ar="أضف">أضف</span></div>
+        <div class="step-row"><span class="check" aria-hidden="true"></span><span data-en="Record an expense" data-ar="سجّل مصروفًا">سجّل مصروفًا</span><span class="go" data-en="Add" data-ar="أضف">أضف</span></div>
+        <div class="step-row"><span class="check" aria-hidden="true"></span><span data-en="Create an invoice" data-ar="أنشئ فاتورة">أنشئ فاتورة</span><span class="go" data-en="Create" data-ar="أنشئ">أنشئ</span></div>
+      </div>
+      <div class="ph" data-en="Home as it is today (receipts and to-dos)" data-ar="الرئيسية كما هي اليوم (الإيصالات والمهام)">الرئيسية كما هي اليوم (الإيصالات والمهام)</div>
+    </div>
+  </section>
+
+  <!-- 6. Scan 1 -->
+  <section class="screen" data-screen="scan1" hidden aria-labelledby="t-s1">
+    <div class="content">
+      <div class="dots-steps" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      <div class="art-slot" aria-hidden="true">Scene 160×160</div>
+      <h1 class="title center" id="t-s1" data-en="Photograph a receipt" data-ar="صوّر إيصالًا">صوّر إيصالًا</h1>
+    </div>
+    <div class="foot"><button class="btn-primary" data-next="scan2" data-en="Next" data-ar="التالي">التالي</button></div>
+  </section>
+
+  <!-- 7. Scan 2 -->
+  <section class="screen" data-screen="scan2" hidden aria-labelledby="t-s2">
+    <div class="content">
+      <div class="dots-steps" aria-hidden="true"><i></i><i class="on"></i><i></i></div>
+      <h1 class="title" id="t-s2" data-en="The amount and date are read for you" data-ar="المبلغ والتاريخ يُقرآن لك">المبلغ والتاريخ يُقرآن لك</h1>
+      <div class="read">
+        <div><span data-en="Merchant" data-ar="المتجر">المتجر</span><b data-en="Supermarket" data-ar="سوبرماركت">سوبرماركت</b></div>
+        <div><span data-en="Date" data-ar="التاريخ">التاريخ</span><b data-en="12 Nov" data-ar="12 تشرين الثاني">12 تشرين الثاني</b></div>
+        <div><span data-en="Amount" data-ar="المبلغ">المبلغ</span><b class="amount">₪ 84.50</b></div>
+      </div>
+    </div>
+    <div class="foot"><button class="btn-primary" data-next="scan3" data-en="Next" data-ar="التالي">التالي</button></div>
+  </section>
+
+  <!-- 8. Scan 3 + CTA -->
+  <section class="screen" data-screen="scan3" hidden aria-labelledby="t-s3">
+    <div class="content">
+      <div class="dots-steps" aria-hidden="true"><i></i><i></i><i class="on"></i></div>
+      <h1 class="title" id="t-s3" data-en="Every receipt lands in your month" data-ar="كل إيصال يدخل شهرك">كل إيصال يدخل شهرك</h1>
+      <div class="read month">
+        <div class="row"><span data-en="Groceries" data-ar="البقالة">البقالة</span><span class="amount">₪ 312</span></div>
+        <div class="row"><span data-en="Fuel" data-ar="الوقود">الوقود</span><span class="amount">₪ 180</span></div>
+        <div class="row"><span data-en="Health" data-ar="الصحة">الصحة</span><span class="amount">₪ 95</span></div>
+      </div>
+    </div>
+    <div class="foot"><button class="btn-primary" data-next="capture" data-en="Scan a receipt" data-ar="صوّر إيصالًا">صوّر إيصالًا</button></div>
+  </section>
+
+  <!-- 9. Capture handoff -->
+  <section class="screen" data-screen="capture" hidden aria-labelledby="t-cap">
+    <div class="content">
+      <h1 class="title" id="t-cap" data-en="Camera" data-ar="الكاميرا">الكاميرا</h1>
+      <div class="camera" aria-hidden="true" data-en="Existing capture flow, not redesigned here" data-ar="مسار الالتقاط القائم، لا يُعاد تصميمه هنا">مسار الالتقاط القائم، لا يُعاد تصميمه هنا</div>
+    </div>
+  </section>
+</div>
+
+<p class="outside ann" data-en="Art slots are 160×160 scenes (see claude-design-brief.md). Primary action is pinned to the foot, as on the phone." data-ar="فتحات الرسوم مشاهد 160×160 (انظر claude-design-brief.md). الإجراء الأساسي مثبّت في الأسفل، كما في الهاتف.">فتحات الرسوم مشاهد 160×160 (انظر claude-design-brief.md). الإجراء الأساسي مثبّت في الأسفل، كما في الهاتف.</p>
+
+<script>
+(function () {
+  var ORDER = ['choice', 'password', 'passkey', 'business', 'home', 'scan1', 'scan2', 'scan3', 'capture'];
+  var path = '';
+  var history = [];
+  var current = 'choice';
+  var lang = 'ar';
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  function nextFrom(id) {
+    if (id === 'passkey') return path === 'business' ? 'business' : 'scan1';
+    if (id === 'choice') return 'password';
+    var i = ORDER.indexOf(id);
+    return i >= 0 && i < ORDER.length - 1 ? ORDER[i + 1] : null;
+  }
+
+  function show(id, pushHistory) {
+    if (!ORDER.includes(id)) return;
+    if (pushHistory !== false && current !== id) history.push(current);
+    current = id;
+    $$('[data-screen]').forEach(function (s) { s.hidden = s.dataset.screen !== id; });
+    $$('[data-jump]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.jump === id ? 'step' : 'false'); });
+    $('#back').disabled = history.length === 0;
+    $('#pathTag').textContent = path === 'business'
+      ? (lang === 'ar' ? 'المسار: لعمل تجاري' : 'Path: for a business')
+      : path === 'private'
+        ? (lang === 'ar' ? 'المسار: لمصروفاتي الشخصية' : 'Path: for my own expenses')
+        : (lang === 'ar' ? 'المسار: لم يُختر بعد' : 'Path: not chosen yet');
+    var scroller = $('[data-screen]:not([hidden]) .content');
+    if (scroller) scroller.scrollTop = 0;
+  }
+
+  function prime() {
+    $$('[data-en]').forEach(function (el) {
+      if (el.dataset.ar === undefined) el.dataset.ar = el.textContent;
+    });
+  }
+  function setLang(next) {
+    lang = next;
+    document.documentElement.lang = next === 'ar' ? 'ar' : 'en';
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+    $$('[data-en]').forEach(function (el) {
+      el.textContent = next === 'ar' ? el.dataset.ar : el.dataset.en;
+    });
+    $$('[data-en-aria]').forEach(function (el) {
+      el.setAttribute('aria-label', next === 'ar' ? el.dataset.arAria : el.dataset.enAria);
+    });
+    $('#lang').textContent = next === 'ar' ? 'English' : 'عربي';
+    sizeLabel();
+    show(current, false);
+  }
+
+  function sizeLabel() {
+    var small = $('#device').classList.contains('small');
+    $('#size').textContent = small
+      ? (lang === 'ar' ? 'عرض 390 × 844' : 'Show 390 × 844')
+      : (lang === 'ar' ? 'عرض 375 × 667' : 'Show 375 × 667');
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.path && b.closest('[data-screen="choice"]')) path = b.dataset.path;
+    if (b.dataset.jump) {
+      if (b.dataset.path) path = b.dataset.path;
+      show(b.dataset.jump);
+      return;
+    }
+    if (b.dataset.next) {
+      var to = b.dataset.next === 'auto' ? nextFrom(current) : b.dataset.next;
+      if (to) show(to);
+    }
+  });
+  $('#back').addEventListener('click', function () {
+    if (history.length) show(history.pop(), false);
+  });
+  $('#lang').addEventListener('click', function () { setLang(lang === 'ar' ? 'en' : 'ar'); });
+  $('#size').addEventListener('click', function () {
+    $('#device').classList.toggle('small');
+    sizeLabel();
+  });
+
+  prime();
+  setLang('ar');
+  show('choice', false);
+})();
+</script>
+</body>
+</html>
