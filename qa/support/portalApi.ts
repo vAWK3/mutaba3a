@@ -479,6 +479,8 @@ export interface FakeApiSeed {
   vatPeriod?: StubVatPeriod;
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
+  /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
+  clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
   projects?: ReturnType<typeof project>[];
@@ -1001,7 +1003,7 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
-    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
+    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -1596,14 +1598,19 @@ export class FakeApi {
   private statementAnswer(customerId: string, q: (key: string) => string | undefined) {
     const currency = q('currency') ?? 'ILS';
     const toAmount = (minor: number) => toDecimal(minor);
-    const raw = this.statementRaw(customerId, currency);
-    let running = 0;
+    const all = this.statementRaw(customerId, currency);
+    // MUT-9: the asked range, both ends inclusive, as the server's: what came before `from` is the opening balance.
+    const from = q('from');
+    const to = q('to');
+    const raw = all.filter((x) => (!from || x.date >= from) && (!to || x.date <= to));
+    let running = all.filter((x) => from && x.date < from).reduce((s, x) => s + x.debit - x.credit, 0);
+    const opening = toAmount(running);
     const lines = raw.map((x) => {
       running += x.debit - x.credit;
-      return { ...x.line, id: x.id, date: x.date, projectId: null, debit: toAmount(x.debit), credit: toAmount(x.credit), runningBalance: toAmount(running), documents: [], due: null };
+      return { ...x.line, id: x.id, date: x.date, projectId: x.projectId ?? null, debit: toAmount(x.debit), credit: toAmount(x.credit), runningBalance: toAmount(running), documents: [], due: null };
     });
     const closing = toAmount(running);
-    return json({ customerId, currency, projectId: null, from: q('from') ?? null, to: q('to') ?? null, asOf: '2026-10-15', openingBalance: '0.00', totals: { debit: toAmount(raw.reduce((s, x) => s + x.debit, 0)), credit: toAmount(raw.reduce((s, x) => s + x.credit, 0)) }, closingBalance: closing, lines: q('order') === 'desc' ? lines.reverse() : lines, nextCursor: null });
+    return json({ customerId, currency, projectId: null, from: from ?? null, to: to ?? null, asOf: '2026-10-15', openingBalance: opening, totals: { debit: toAmount(raw.reduce((s, x) => s + x.debit, 0)), credit: toAmount(raw.reduce((s, x) => s + x.credit, 0)) }, closingBalance: closing, lines: q('order') === 'desc' ? lines.reverse() : lines, nextCursor: null });
   }
 
   /** MUT-774: GET /v1/customer-balances: each client's closing balance per currency; a client with no movement is absent. */
@@ -1624,8 +1631,8 @@ export class FakeApi {
   /** The ledger's lines for one client and currency, oldest first (the server's same-day order). */
   private statementRaw(customerId: string, currency: string) {
     return [
-      ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding } })),
-      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number } })),
+      ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, projectId: r.projectId as string | null, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding, origin: { type: 'ADJUSTMENT', title: r.title ?? null } } })),
+      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: (p as { reference?: string | null }).reference ?? null } })),
       ...this.issuedLines(customerId),
     ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : LINE_RANK[a.line.kind as string]! - LINE_RANK[b.line.kind as string]!));
   }
@@ -1635,7 +1642,7 @@ export class FakeApi {
    * an Owed's charge, a 320's payment, a credit note's credit, a refund's debit.
    */
   private issuedLines(customerId: string) {
-    type Raw = { id: string; date: string; debit: number; credit: number; line: Record<string, Json> };
+    type Raw = { id: string; date: string; projectId?: string | null; debit: number; credit: number; line: Record<string, Json> };
     const out: Raw[] = [];
     for (const state of this.issuing?.values() ?? []) {
       for (const d of [...state.docs].reverse()) {

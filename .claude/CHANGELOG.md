@@ -28,6 +28,19 @@
 
 ---
 
+## 2026-11-29 · MUT-9: download a client's statement as a CSV (ADR-354)
+
+### Added
+- **Download statement** on the client's ledger card (`LedgerCard`, `onExport`) opens the `StatementDrawer` over the page (`?statement=true`, beside the filters, never in them). Download fetches every page of every currency of the card's Period (`fetchFullStatement`, oldest first, 500 a page, one currency after another, refused past 20,000 lines, cancelled quietly when the drawer closes), builds the file on the device (`buildStatementCsv`: UTF-8 BOM, CRLF, one block per currency, never summed, the server's `totals` and `closingBalance` copied, never recomputed) and saves it through `saveBlobAs` as `statement-<client>-<from>_<to>.csv`.
+- `src/lib/csv.ts`: a copy of the server's period-pack CSV writer (the portal cannot import server code; TD-381 tracks the duplicate), with the server test's vectors.
+- i18n `hosted.ledger.statement.*` (ar and en). QA `portal.client-statement.*` (six flows); `FakeApi` answers the statement with the asked range, an opening balance, the matter and the Owed title, and accepts `clientNames`.
+
+### Technical
+- No API change, no migration, no contract bump: it reads `GET /v1/customers/{id}/statement`, which local mode already serves.
+- Files: `src/lib/csv.ts`, `src/hosted/format/statementCsv.ts`, `src/hosted/data/statementExport.ts`, `src/hosted/components/ledger/{StatementDrawer,LedgerCard}.tsx`, `src/hosted/pages/views/ClientDetailPage.tsx`, `src/hosted/data/filters.ts`, `src/hosted/i18n/{en,ar}.json`, `src/hosted/hosted.css`, `qa/features/portal/client-statement.yaml`, `qa/specs/portal/client-statement.spec.ts`, `qa/support/portalApi.ts`, `qa/qa.config.mjs`.
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed

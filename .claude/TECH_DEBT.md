@@ -3510,3 +3510,9 @@ When resolving debt:
 **Where**: `server/infrastructure/terraform` (no `push.tf`): the cross-project grant `roles/firebasecloudmessaging.admin` to the API's service account on `mtb3a-barmajiyat`, and `FCM_PROJECT_ID` on the Cloud Run service.
 **Why deferred**: the grant is applied by an operator against another project, and push is dark until `FCM_PROJECT_ID` is set, so the first release needs neither. Exact `gcloud` lines are in `docs/operations/before-release.md`.
 **Cost**: until a `push.tf` (a `google_project_iam_member`, an env entry behind a `push_project_id` variable, a tftest) lands, the env is added to the service by hand and a later `make release server` would drop it. Do it in the release that turns push on.
+
+### TD-381: The client statement's CSV writer is a copy of the server's (MUT-9, ADR-354 D4)
+**Where**: `src/lib/csv.ts` and `server/src/period-pack/csv.ts` (MUT-314). The vectors in `src/lib/__tests__/csv.test.ts` are the server test's.
+**Why deferred**: `src/hosted` may not import `server/src`, and moving the server's writer to a shared place touches the server build and MUT-314's tests.
+**Cost**: a fix to one writer (quoting, the formula guard) must be made in both. Pay it by having the server import the shared file, in a server change that runs `period-pack` tests.
+

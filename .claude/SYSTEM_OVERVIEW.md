@@ -711,3 +711,7 @@ mini-crm/
 - **Document stamp (MUT-742):** every `issued_documents` row carries `jurisdiction` and `jurisdictionPackVersion` (what it was issued under; rows from before read IL and 1.0.0) next to `coreVersion`; the issuer has a `vatIdScheme` and the document's issuer snapshot freezes `country` and `vatIdScheme`. A clearance record per document and a customer's country and tax ID scheme come with MUT-743 and MUT-667 (TD-351).
 
 - **Rules read (MUT-743):** `GET /v1/issuing/rules` serves the clients what to show and ask for from the issuer's jurisdiction pack (business types, document types and what each form asks, currency, languages, tax-ID mask, per-line VAT exemption, clearance kind); `live: false` is "not available yet". The portal and phone read it in follow-up pieces; until then they keep their compiled-in Israeli values.
+
+## MUT-9 — client statement download (2026-11-29, ADR-354)
+- The client page's ledger card has **Download statement** (`?statement=true`): a CSV of the card's Period, built in the browser from `GET /v1/customers/{id}/statement` (one block per currency, never summed; billed, received and balance are the server's totals). Signed in and signed out run the same code. No API change.
+

@@ -7684,3 +7684,20 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 4. There is no expired-connection banner in the portal; the entry for an ended or ending connection is step 5's own lines, which carry the button.
 
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
+
+## ADR-354: A Client's Statement Downloads as a CSV Built in the Browser From the Existing Statement Endpoint; the Drawer Shows the Period, the File Has One Block Per Currency (MUT-9)
+
+**Status**: Accepted (2026-11-29; the brief `.claude/designs/mut-9-client-statement-export.md` was approved by the founder with the recommended answers to D1 to D7).
+
+**Decision**:
+1. **D1: the CSV is built on the device from `GET /v1/customers/{id}/statement`**, not by a new server route. No API change, no migration, no contract bump; one code path signed in and signed out (local mode answers the same route, ADR-217 D9). Billed, received and balance are the server's `totals.debit`, `totals.credit` and `closingBalance`, copied, never recomputed, so they are the figures the ledger card shows and reconcile with Owed by construction (ADR-218). Revisit with a server path when the PDF follow-up needs the archival route.
+2. **D2: the range is the ledger card's Period** (All, This month, Last 3 months, This year); no range picker. A custom From and To is a follow-up.
+3. **D3: Billed is `totals.debit`, Received is `totals.credit`**, as the card does; credit lines read "Credit" in the Type column.
+4. **D4: the CSV writer is duplicated** into `src/lib/csv.ts` (the portal may not import `server/src`), with the server test's vectors copied; TD-381 tracks making the server import the shared file.
+5. **D5: a drawer** (`?statement=true`), not a one-tap download: it shows the period and the currencies the file will hold and hosts the error banner.
+6. **D6: Details** is built from what a statement line has: the origin (installment "2 of 4", retainer month, an Owed's title), the payment method and reference, a credit's or reversal's reason. A richer line title is a separate contract change.
+7. **D7: the phone** export is its own ticket, on the same endpoint and file layout.
+8. **File rules**: UTF-8 BOM, CRLF, RFC 4180 quoting, the OWASP formula guard on text only (amounts stay raw so a negative stays a number); ASCII digits and ISO dates in the data and the same column order in Arabic and English, headers translated; one file with a block per currency, one currency fetched after another; at most 20,000 lines per currency (the period pack's ceiling), else "Choose a shorter period".
+
+**Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
+

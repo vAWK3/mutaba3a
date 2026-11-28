@@ -2645,6 +2645,13 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 - `ClientBalance` (`src/hosted/components/ledger/ClientBalance.tsx`): one client balance in one currency (owes / "Client in credit · …" / "Settled"), the ledger card's words. `useCustomerBalances(profileId)` (`src/hosted/data/statementQueries.ts`) groups `GET /v1/customer-balances` by client.
 
+## MUT-9 — client statement download (ADR-354)
+
+- `StatementDrawer` (`src/hosted/components/ledger/StatementDrawer.tsx`): the drawer over the client's ledger card (`?statement=true`): the period, one row per currency, Download (busy while fetching, a banner on failure, quiet cancel on close). Opened by `LedgerCard`'s optional `onExport` ("Download statement"; absent, no button).
+- `buildStatementCsv`, `statementFileName`, `FullStatement` (`src/hosted/format/statementCsv.ts`): pure; the caller passes resolved labels, today's date and a matter-name lookup.
+- `fetchFullStatement`, `StatementTooLargeError` (`src/hosted/data/statementExport.ts`): every page of one currency, oldest first, abortable, capped at 20,000 lines.
+- `csvDocument`, `guardFormula` (`src/lib/csv.ts`): the CSV writer (a copy of the server's, TD-381).
+
 ## MUT-768 — the accountant's desk (ADR-325)
 
 | Where | Exports | Used by |

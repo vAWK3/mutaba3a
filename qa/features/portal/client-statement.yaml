@@ -1,0 +1,85 @@
+app: portal
+area: client-statement
+title: Client statement download (CSV)
+tier: secondary
+# MUT-9 (ADR-354): "Download statement" on a client's ledger card opens a drawer (`?statement=true`); Download builds a CSV on
+# the device from the statement endpoint's pages (one block per currency, never summed) and saves it. Nobody is stopped
+# when it breaks, so none of it is core.
+paths:
+  - src/hosted/components/ledger/StatementDrawer.tsx
+  - src/hosted/components/ledger/LedgerCard.tsx
+  - src/hosted/format/statementCsv.ts
+  - src/hosted/data/statementExport.ts
+  - src/lib/csv.ts
+features:
+  - id: export-csv
+    title: A client's statement for the chosen period downloads as one CSV with its movements and billed, received and balance totals
+    tier: secondary
+    paths:
+      - src/hosted/pages/views/ClientDetailPage.tsx
+      - src/hosted/data/filters.ts
+      - src/hosted/data/download.ts
+    steps:
+      - Open a client who has two charges and a payment
+      - Choose Last 3 months on the ledger card
+      - Press Download statement, then Download
+    expect:
+      - The drawer shows the client, the period's range and the currency
+      - A statement-<client>-<from>_<to>.csv is saved, starting with the UTF-8 byte-order mark
+      - The file holds both charges and the payment, and billed, received and balance totals; the balance is the one the ledger card shows
+      - The drawer closes and "Statement downloaded." appears
+  - id: export-multicurrency
+    title: A client who pays in two currencies gets one file with a block per currency and no total that adds them
+    tier: secondary
+    steps:
+      - Open a client with shekel and dollar movements
+      - Press Download statement, then Download
+    expect:
+      - The drawer lists ILS and USD
+      - The file has an ILS block and a USD block, each with its own billed, received and balance totals
+      - No row or total in the file adds the two currencies
+  - id: export-empty-range
+    title: A period with no movements still downloads a valid file, with zero rows and zero totals
+    tier: secondary
+    steps:
+      - Open a client whose only movement is older than this month
+      - Choose This month on the ledger card
+      - Press Download statement, then Download
+    expect:
+      - The ledger card shows no movements, and the button is still there
+      - The file has the opening balance, no movement rows, zero billed and received, and a balance equal to the opening balance
+      - No error is shown
+  - id: export-arabic
+    title: An Arabic client and matter survive in the file, with Arabic headers, correct quoting and the byte-order mark
+    tier: secondary
+    paths:
+      - src/hosted/i18n/ar.json
+    steps:
+      - Open a client with an Arabic name and an Arabic matter containing a comma, a quote and a line break, in Arabic
+      - Press the download button, then Download
+    expect:
+      - The file name keeps the Arabic name
+      - The headers are Arabic and the data cells keep Western digits and ISO dates
+      - The matter's text round-trips inside quotes, and the file starts with the UTF-8 byte-order mark
+  - id: export-local
+    title: Signed out, on this device, the same download works and nothing is sent to a server
+    tier: secondary
+    paths:
+      - src/hosted/local/**
+    steps:
+      - Open the portal signed out and add a client with 900.00 owed and 400.00 paid
+      - Open the client, press Download statement, then Download
+    expect:
+      - A CSV is saved with the client's name, the charge, the payment and the totals
+      - No request reached the server
+  - id: export-error
+    title: A statement that cannot be prepared says so, saves nothing, and a retry works
+    tier: secondary
+    steps:
+      - Open a client and press Download statement
+      - Make the statement request fail, then press Download
+      - Press Download again
+    expect:
+      - A banner says "Couldn't prepare the statement. Try again." and the drawer stays open
+      - No file was saved, and Download is available again
+      - The retry saves the file and the drawer closes

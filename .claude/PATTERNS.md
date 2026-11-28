@@ -3011,3 +3011,8 @@ ADR-245 refuses an accountant every write through a profile. When an accountant 
 ## Pattern: a push is a nudge sent through one service behind an interface (MUT-780, ADR-350..352)
 **Where**: `server/src/push/` (`ports.ts` `PushSender`, `fcm-sender.ts`, `fake-sender.ts`, `messages.ts`, `service.ts`).
 **Rule**: a feature never talks to FCM. It calls `PushService.notifyUser(userId, { kind, vars, data })`; the copy for each kind (ar and en, counts only, never a name) lives in `messages.ts`; devices come from live sessions only; a failure is logged and never fails the job. Push is dark until its env is set.
+
+## Pattern: a client-side export builds a pure string from the API's pages and saves it through `saveBlobAs` (MUT-9, ADR-354)
+**Where**: `src/hosted/data/statementExport.ts` (all the pages, abortable, capped), `src/hosted/format/statementCsv.ts` (pure builder), `StatementDrawer` (fetch, build, save), `src/hosted/data/download.ts` `saveBlobAs`.
+**Rule**: when the bytes are the person's own data from a route the portal already reads, build the file in the page: no new route, and local mode works for free. The builder takes resolved labels and today's date and never calls `Number()`; amounts are the API's decimal strings. The drawer shows what the file will hold, cancels in-flight requests when closed, and keeps the drawer open with a banner on failure.
+
