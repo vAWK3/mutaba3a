@@ -207,6 +207,21 @@
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
 
+## [Unreleased] - 2026-11-29 — MUT-490: a receipt's ZATCA / JoFotara QR gives exact fields (server reader)
+
+**Why:** a QR on an e-invoice holds the seller, VAT no., time, total and VAT exactly; reading it beats OCR guesses. The sidecar already returned QR payloads (MUT-557), but no parser was registered.
+
+### Added
+- `server/src/receipts/extract/qr-tlv.ts`: `parseTlvQr`, the base64 TLV of tags 1–5 (seller, VAT no., time, total, VAT; long-form lengths and Phase 2 tags skipped). Registered in `QR_PARSERS`.
+- Money only when the decimals name the currency: three decimals is JOD (JoFotara); a two-decimal SAR total is left out until the API takes SAR (MUT-278).
+
+### Changed
+- `extract.ts`: a QR's field wins over the printed text's reading of that field (MUT-490 AC). A QR money reading replaces the printed money group whole (currency, total, VAT, VAT rate).
+- Override: MUT-557 D6 said the text wins. Its allocation-number test now asserts the QR wins. No allocation QR parser is registered yet, so nothing changes in production. Basel to confirm.
+
+### Files
+- `server/src/receipts/extract/{qr-tlv,qr,extract}.ts`, tests in `server/src/receipts/extract/__tests__/{qr-tlv,qr,allocation}.test.ts`.
+
 ## [Unreleased] - 2026-11-28 — You › Account: sign out and close one screen deeper
 
 ### Changed
