@@ -1045,7 +1045,8 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.user.updateMany({
           where: { id: userId },
-          data: { accountantProvisioningEnabledAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
+          // MUT-787: the accountant role follows the approval in this same write.
+          data: { accountantProvisioningEnabledAt: enabled ? at : null, accountantAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
         });
         if (count === 0) return null;
         if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
@@ -6070,6 +6071,8 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     trialPrompt: row.trialPrompt === null ? null : resolveTrialPrompt(row.trialPrompt),
     closure: closureOf(row),
     operatorAt: row.operatorAt,
+    businessAt: row.businessAt,
+    accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,

@@ -305,6 +305,16 @@ components:
                 - true
             twoFactor:
               $ref: "#/components/schemas/TwoFactorState"
+            roles:
+              type: object
+              properties:
+                business:
+                  type: boolean
+                accountant:
+                  type: boolean
+              required:
+                - business
+                - accountant
           required:
             - id
             - email
@@ -319,6 +329,7 @@ components:
             - closure
             - features
             - twoFactor
+            - roles
         profiles:
           type: array
           items:
