@@ -37,7 +37,7 @@ function portal(routes: Record<string, Handler> = {}, path = HOME) {
   return { ...renderPortal(path), api };
 }
 /** A row's words: the trailing › is a mirrored mark, not part of the name. */
-const words = (buttons: HTMLElement[]) => buttons.map((button) => (button.textContent ?? '').replace(/›$/, ''));
+const words = (buttons: HTMLElement[]) => buttons.map((button) => (button.textContent ?? '').replace(/›$/, '').trim());
 const card = () => screen.findByRole('region', { name: 'Get started' });
 
 describe('home: the Get started card (MUT-676)', () => {
@@ -49,7 +49,7 @@ describe('home: the Get started card (MUT-676)', () => {
     expect(bar).toHaveAttribute('aria-valuenow', '2');
     expect(bar).toHaveAttribute('aria-valuemax', '4');
     expect(bar).toHaveAttribute('aria-valuetext', '2 of 4 done');
-    expect(words(within(region).getAllByRole('button'))).toEqual(['Hide', 'Invoicing details, Done', 'Connect the Tax Authority', 'Scan your first receipt, Done', 'Connect Claude']);
+    expect(words(within(region).getAllByRole('button'))).toEqual(['Hide', 'Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
     // above the lanes, and no money anywhere on it
     const lanes = document.querySelector('.hp-home-lanes')!;
     expect(region.compareDocumentPosition(lanes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -91,7 +91,7 @@ describe('home: the Get started card (MUT-676)', () => {
 
   it('a finished step is ticked in words, keeps its row and still opens its guide', async () => {
     const { user } = portal({ [STATE]: () => ok(state(steps(['invoicing', true], ['scan', false]))) });
-    const row = within(await card()).getByRole('button', { name: 'Invoicing details, Done' });
+    const row = within(await card()).getByRole('button', { name: 'Invoicing details Done' });
     await user.click(row);
     expect(await screen.findByRole('dialog', { name: 'Issue your first invoice' })).toBeInTheDocument();
   });
@@ -158,7 +158,7 @@ describe('You › Get started (MUT-676)', () => {
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
     await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App', 'Get started']));
     const rows = within(screen.getByRole('main')).getAllByRole('button');
-    expect(words(rows)).toEqual(['Invoicing details, Done', 'Connect the Tax Authority', 'Scan your first receipt, Done', 'Connect Claude']);
+    expect(words(rows)).toEqual(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
   });
 
   it('still lists everything after the card was hidden', async () => {

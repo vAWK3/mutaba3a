@@ -33,7 +33,9 @@ export function GetStartedRows({ steps }: { steps: readonly GetStartedStepView[]
             label={
               <>
                 {t(`hosted.getStarted.steps.${step.id}`)}
-                {step.done && <span className="sr-only">{`, ${t('hosted.getStarted.done')}`}</span>}
+                {/* a space beside the span, not a comma and not inside it: a browser puts a space around a clipped span (a comma then reads "receipt , Done"), a test engine trims one inside it */}
+                {step.done && ' '}
+                {step.done && <span className="sr-only">{t('hosted.getStarted.done')}</span>}
               </>
             }
             lead={
