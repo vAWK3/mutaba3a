@@ -28,6 +28,14 @@
 
 ---
 
+## 2026-11-28 · MUT-782: yearly VAT period due 31 March; reminders on in production.tfvars
+
+### Changed
+- Basel confirmed the 15th as the filing day and 31 March of the following year as a yearly period's due date. `vatFilingDueDate` (`server/src/jurisdictions/il/vat-periods.ts`) now returns it for YEARLY, so the exempt dealer's mail names the day. Tests: `jurisdictions/il/__tests__/vat-periods.test.ts`, `vat-periods/__tests__/run.test.ts`.
+- `vat_period_reminders = true` set in the local, gitignored `production.tfvars` (not applied; the migration goes first, `docs/operations/before-release.md`).
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed
