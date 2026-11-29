@@ -43,6 +43,8 @@ if (!url) {
     'usage_counters', 'route_usage_daily',
     // MUT-532: a person's pauses, stay offer and cancels go with them (PURGE_USER_COLUMNS).
     'billing_retention_events',
+    // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).
+    'billing_plan_changes',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
     'share_link_viewers']);
 

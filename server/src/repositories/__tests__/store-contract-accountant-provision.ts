@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { closureDeadline } from '../../accounts/closure.js';
 import type { AuditEventInput, CreateUserInput, LedgerStore, ProvisionCustomerInput, ProvisionCustomerResult } from '../ports.js';
 
 /**
@@ -339,6 +340,18 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect((await store.provision.customersOf(a.userId, { limit: 10, before: at(20) })).map((r) => r.userId)).toEqual([first.user.id]);
         expect(await store.provision.customersOf(a.userId, { limit: 1 })).toHaveLength(1);
       });
+    });
+    it('purging the accountant leaves the customer’s account with no accountant on record (MUT-333)', async () => {
+      const store = await makeStore();
+      const acct = await accountant(store);
+      const input = provisionInput(acct.userId);
+      const r = created(await store.provision.create(input));
+      const session = await store.sessions.create({ userId: acct.userId, tokenDigest: `s-${unique()}`, kind: 'cookie', at: at(10), idleExpiresAt: at(40), absoluteExpiresAt: at(40), userAgent: null });
+      expect(await store.users.requestClosure({ userId: acct.userId, at: at(10), deleteAfter: closureDeadline(at(10)), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] })).not.toBeNull();
+      const due = new Date(closureDeadline(at(10)).getTime() + 60_000);
+      expect(await store.accountPurge.claim(acct.userId, due)).not.toBeNull();
+      expect(await store.accountPurge.purge(acct.userId, due)).not.toBeNull();
+      expect(await store.provision.originOf(r.user.id)).toEqual({ accountantUserId: null, provisionedAt: input.at });
     });
   });
 }

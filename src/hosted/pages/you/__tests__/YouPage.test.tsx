@@ -35,6 +35,14 @@ describe('the You page (MUT-425)', () => {
     expect(part('Profiles')).toBe(true);
   });
 
+  it('still opens when Get started answers without steps (a page of items from a stub), with no Get started part', async () => {
+    stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([personal, studio])), 'GET /v1/me/get-started': () => ok({ items: [], nextCursor: null }) });
+    renderPortal(`/p/${ORG_A}/you`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+  });
+
   it('Profiles lists each profile with its kind, and marks the open one', async () => {
     portal(`/p/${ORG_B}/you`);
     const open = await screen.findByRole('button', { name: /Nour Studio/ });

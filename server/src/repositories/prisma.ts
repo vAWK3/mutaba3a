@@ -5000,6 +5000,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.userIdempotencyKey.deleteMany({ where: { userId } });
         await tx.entitlementGrant.deleteMany({ where: { userId } });
         await tx.billingRetentionEvent.deleteMany({ where: { userId } });
+        // MUT-734: the person's plan changes (also ON DELETE CASCADE).
+        await tx.billingPlanChange.deleteMany({ where: { userId } });
         await tx.billingSubscription.deleteMany({ where: { billingAccount: { userId } } });
         await tx.billingAccount.deleteMany({ where: { userId } });
         await tx.signupReview.deleteMany({ where: { userId } });

@@ -5470,6 +5470,11 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     // MUT-560: links the person created on profiles that survive stay, revocable by the remaining owners (SET NULL).
     for (const link of this.shareLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    // MUT-665: statement links the person made on profiles that survive stay with no creator (SET NULL).
+    for (const link of this.statementLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
+    for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
+    this.provisionOrigins.delete(id);
     // MUT-434: grants and decided requests cascade with the person; codes and tokens with their grant.
     for (const [key, g] of this.oauthGrants) {
       if (g.userId !== id) continue;

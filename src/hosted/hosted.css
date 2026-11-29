@@ -173,6 +173,9 @@
   font-size: var(--text-body);
 }
 .hp-toast .hp-banner-icon { color: var(--error); }
+/* No toast covers an open drawer's action row. The drawer sits at the inline-end, so its footer is where the toast
+   would land: the toast takes the other side (the Undo stays above the overlay, pressable). */
+body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--space-5); }
 /* MUT-133 (3A): the quiet "Saved · …" status. Same slot, success tokens. */
 .hp-toast.hp-toast-info { border-color: var(--success-muted); border-inline-start-color: var(--success); }
 .hp-toast.hp-toast-info .hp-banner-icon { color: var(--success); }
@@ -680,6 +683,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-stat { padding: 0 var(--space-3); }
   .hp-filter { min-width: calc(50% - var(--space-3)); }
   .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: var(--hp-chrome-bottom); max-width: none; }
+  /* The drawer fills the phone, footer included: the toast sits under its header instead (header: 32px close + 2 x space-4). */
+  body:has(.drawer) .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: auto; inset-block-start: calc(var(--space-4) * 2 + 32px + var(--space-2)); }
 }
 
 /* eng C2: Arabic's four words beside the island fit 320 px; labels tighten, never truncate */
