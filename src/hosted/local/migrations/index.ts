@@ -285,6 +285,16 @@ function addGetStartedDismissedAt(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, getStartedDismissedAt: null }])) } };
 }
 
+/**
+ * MUT-787 (ADR-363), 24 → 25: a person gains the account roles `businessAt`, `accountantAt` and `privateChosenAt`. They
+ * are the hosted account's (the records file writes null); a device keeps none: null. Without this a snapshot from 24
+ * would read `undefined`, which /v1/me's `!== null` would report as a role.
+ */
+function addAccountRoles(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, businessAt: null, accountantAt: null, privateChosenAt: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -343,6 +353,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 21, to: 22, migrate: addDocumentsFields },
   { from: 22, to: 23, migrate: addOfferMail },
   { from: 23, to: 24, migrate: addGetStartedDismissedAt },
+  { from: 24, to: 25, migrate: addAccountRoles },
 ];
 
 /**

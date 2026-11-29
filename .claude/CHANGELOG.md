@@ -32,7 +32,10 @@
 
 ### Added
 - `User.businessAt` and `User.accountantAt` (migration `20261128170000_mut787_account_roles`, additive, backfill from `accountantProvisioningEnabledAt`). `/v1/me` `user.roles = { business, accountant }`, now the named schema `AccountRoles`.
-- `PATCH /v1/me/roles` `{ business: boolean }`: You › Account's business switch (session or device session). Strict body: `accountant` is refused (422); only the operator's desk approval changes it. On keeps the first time; off clears it.
+- `User.privateChosenAt` (migration `20261129140000_mut787_private_choice`, additive) and `roles.choiceMade` on `/v1/me`: the signup choice was made (business or private). Signup redeem with `business: false` records it.
+- `POST /v1/me/signup-choice` `{ choice: "business" | "private" }`: records the choice on an existing account (the phone after a phone-first signup). Repeatable; private never clears business.
+- Local mode: snapshot format 24 → 25 (`addAccountRoles`: the three role times null on a device); fingerprint updated.
+- `PATCH /v1/me/roles` `{ business: boolean }`: You › Account's business switch (session or device session). Strict body: `accountant` is refused (422); only the operator's desk approval changes it. On keeps the first time; off clears it and records the private choice.
 - Portal: `BusinessRoleSwitchRow` in You › Account ("A business" / «عمل تجاري»); the saved answer goes straight into `/v1/me`'s cache. Keys `hosted.businessRole.{row,saveFailed}` (ar, en).
 - `users.setBusinessRole(id, business, at)` on the store port (memory and Prisma; identity write in the store guard).
 
@@ -45,7 +48,7 @@
 
 ### Technical
 - `isAccountantRole()` in `clientBooksRules.ts`; `AccountantPlanOffer` gates itself on `useMeOrNull()`; `accountRolesOf()` in `routes/me.ts`.
-- Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (12 cases), `src/hosted/components/__tests__/BusinessRoleSwitchRow.test.tsx`, `clientBooksRules.test.ts`; QA `portal.account-roles.business-switch`.
+- Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `src/hosted/components/__tests__/BusinessRoleSwitchRow.test.tsx`, `clientBooksRules.test.ts`; QA `portal.account-roles.business-switch`.
 - Phone gating: MUT-789 in `mutaba3a-flutter` reads the same `roles`.
 
 ## 2026-11-29 · Repo: no elMokhtbr left (Mutaba3a is Barmajiyat's)

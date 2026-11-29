@@ -7,6 +7,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile, Schemas } from '../../api/client';
 import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
 import { MonthlySummarySwitchRow } from '../../components/MonthlySummarySwitchRow';
+import { BusinessRoleSwitchRow } from '../../components/BusinessRoleSwitchRow';
 import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { useMe } from '../../session/me';
 import { useHasFeature, useIsOperator } from '../../session/features';
@@ -59,6 +60,8 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
+      {/* MUT-787 (ADR-363): the person's own business role */}
+      <BusinessRoleSwitchRow />
       {/* MUT-535: the monthly summary mail, in a group of its own (shown once the server answers) */}
       <MonthlySummarySwitchRow />
       {/* MUT-460 (6A): the operator console's way in, for operators only */}

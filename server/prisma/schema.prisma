@@ -376,6 +376,10 @@ model User {
   /// MUT-787: the operator's accountant role (partners who create customers). Set and cleared with desk approval
   /// (setApproval); backfilled from accountantProvisioningEnabledAt. NULL = not an accountant. Gates the accountant plan.
   accountantAt                    DateTime?
+  /// MUT-787 (ADR-363): when the person chose "for my own expenses" at the signup choice (portal or phone), or turned the
+  /// business role off under You; NULL = no private choice recorded. Never clears businessAt. /v1/me roles.choiceMade is
+  /// businessAt or this.
+  privateChosenAt                 DateTime?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?

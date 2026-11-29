@@ -105,6 +105,19 @@ Written first (TDD), **not run yet**: the building session ran nothing; a separa
 - Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
 - Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
 
+## Account roles (MUT-787, ADR-363, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Server `server/src/__tests__/account-roles.test.ts`: approval sets and clears `accountantAt`; neither role at first; `/v1/me` `roles`; a client-book grant holder is not an accountant; a BUSINESS profile (create, or retype from PERSONAL) sets `business` and a second one keeps the first time; a PERSONAL profile and a rename don't; `PATCH /v1/me/roles` on/off with `accountant` untouched, repeat keeps the first time, 422 for `accountant` or an empty body, 401 without a session; clearing the approval keeps grants and `business`.
+- Portal `src/hosted/components/__tests__/BusinessRoleSwitchRow.test.tsx`: shows `/v1/me`'s role, on and off write the answer into `/v1/me`'s cache, a failed save says so and keeps the role, hidden without `roles`, Arabic label, never an accountant switch. `clientBooksRules.test.ts`: `isAccountantRole`.
+- Store contract `store-contract-signup.ts` (memory and Postgres): `setBusinessRole` keeps the first time, off clears it and stamps `privateChosenAt`, null for an unknown person; redeem with `privateChosenAt`; `recordSignupChoice` keeps each side's first time and private never clears business.
+- Signup choice: `account-roles.test.ts` › "the signup choice" (private, business, business after private, repeat, accountant untouched, 422/401, a business profile makes the choice); `routes-signup-review.test.ts` (redeem `business: false` → `choiceMade: true`, absent → false).
+- Local mode: `migrations.test.ts` 24 → 25 (`addAccountRoles`), `format-fingerprint.test.ts` people row (`accountantAt`, `businessAt`, `privateChosenAt`), `helpers/everyRecord.ts` fills them.
+- API version pins moved to 1.223.0-mut787 (`routes-m6.test.ts`, `payments-correct.test.ts`).
+- Release QA: `qa/features/portal/account-roles.yaml` (four features, `business-switch` new) and `qa/specs/portal/account-roles.spec.ts`; the stub `qa/support/clientBooksApi.ts` answers `PATCH /v1/me/roles`.
+- `route-security.test.ts`: `PATCH /v1/me/roles` and `POST /v1/me/signup-choice` in SESSION_OPERATIONS and both identity lists (session and device, never an API key).
+
 ## Signup choice and paths (MUT-788, 2026-11-29)
 
 - `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.

@@ -311,7 +311,7 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 23 (ADR-279): `people` gained `offerMail`.
  * 24 (MUT-675): `people` gained `getStartedDismissedAt`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 24;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 25;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -770,6 +770,20 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!u) return null;
       if (dismissedAt === null) Object.assign(u, { getStartedDismissedAt: null, updatedAt: at });
       else if (u.getStartedDismissedAt === null) Object.assign(u, { getStartedDismissedAt: dismissedAt, updatedAt: at });
+      return { ...u };
+    },
+    setBusinessRole: async (id, business, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      if (!business) Object.assign(u, { businessAt: null, privateChosenAt: u.privateChosenAt ?? at, updatedAt: at });
+      else if (u.businessAt === null) Object.assign(u, { businessAt: at, updatedAt: at });
+      return { ...u };
+    },
+    recordSignupChoice: async (id, choice, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      if (choice === 'business' && u.businessAt === null) Object.assign(u, { businessAt: at, updatedAt: at });
+      if (choice === 'private' && u.privateChosenAt === null) Object.assign(u, { privateChosenAt: at, updatedAt: at });
       return { ...u };
     },
     setMonthlySummaryMail: async (id, choice, at) => {
@@ -2658,7 +2672,7 @@ export class MemoryLedgerStore implements LedgerStore {
    * `redeemSignup` write them. Every check runs before the first write, so a refusal leaves nothing behind (the
    * Prisma transaction's guarantee).
    */
-  private insertPerson(input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; businessAt?: Date | null }) {
+  private insertPerson(input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; businessAt?: Date | null; privateChosenAt?: Date | null }) {
     for (const u of this.people.values()) {
       if (u.email === input.email) throw new UniqueViolation('users.email');
     }
@@ -2684,6 +2698,7 @@ export class MemoryLedgerStore implements LedgerStore {
       closure: null,
       operatorAt: null,
       businessAt: input.businessAt ?? null,
+      privateChosenAt: input.privateChosenAt ?? null,
       accountantAt: null,
       monthlySummaryMail: null,
       getStartedDismissedAt: null,
@@ -2802,6 +2817,7 @@ export class MemoryLedgerStore implements LedgerStore {
         status: input.status,
         emailVerifiedAt: input.at,
         businessAt: input.businessAt ?? null,
+        privateChosenAt: input.privateChosenAt ?? null,
       });
       link.usedAt = input.at;
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);

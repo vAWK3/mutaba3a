@@ -1,4 +1,4 @@
-import { PERSON_OR_MALAFAT } from './security.js';
+import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 import type { DelegatedVia } from '../auth/delegation.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -14,7 +14,7 @@ import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, UserRecord } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, MeSchema } from '../schemas.js';
+import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, SignupChoiceRequestSchema, UpdateAccountRolesRequestSchema } from '../schemas.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -23,8 +23,15 @@ import { clientBooksOf } from '../accountants/grants.js';
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
 
-/** GET /v1/me, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
-export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me']);
+/** GET /v1/me and the person's roles, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
+export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'PATCH /v1/me/roles', 'POST /v1/me/signup-choice']);
+
+/** MUT-787 (ADR-363): the roles `/v1/me` reports, from the person's stored times. A choice is made once either side is recorded. */
+export const accountRolesOf = (user: Pick<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>) => ({
+  business: user.businessAt !== null,
+  accountant: user.accountantAt !== null,
+  choiceMade: user.businessAt !== null || user.privateChosenAt !== null,
+});
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -55,6 +62,55 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
       const { user, via } = c.get('identity');
       const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/me/roles',
+      tags: ['Sessions'],
+      summary: 'Turn your business role on or off (MUT-787)',
+      description:
+        'You › Account. Only `business`: the accountant role is the operator’s (an `accountant` field is refused, 422 VALIDATION_FAILED). On keeps the first time it was set, so a repeat changes nothing; off clears it and records the private choice, so `roles.choiceMade` stays true. Creating or retyping a business profile turns it on again. Idempotent, so no Idempotency-Key. Writes no audit row: a preference, not an event a firm sees. Not open to a delegated token.',
+      security: PERSON,
+      request: { body: { content: { 'application/json': { schema: UpdateAccountRolesRequestSchema } }, required: true } },
+      responses: {
+        200: { description: 'The account’s roles, as /v1/me now reports them', content: { 'application/json': { schema: AccountRolesSchema } } },
+        422: errorResponse('VALIDATION_FAILED: a body other than { business }'),
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { business } = c.req.valid('json');
+      const updated = await store.users.setBusinessRole(user.id, business, c.get('now')());
+      return c.json(accountRolesOf(updated ?? user), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/me/signup-choice',
+      tags: ['Sessions'],
+      summary: 'Record the signup choice, business or private, for your account (MUT-787)',
+      description:
+        'For a client that asks the choice after the account exists (the phone after a phone-first signup). `business` gives the business role when you don’t have it; `private` records the private choice and never takes the business role away. Either way `roles.choiceMade` is true from then on. Idempotent and repeatable, so no Idempotency-Key: the first time of each side is kept, and choosing business after private adds the role. Writes no audit row. Not open to a delegated token.',
+      security: PERSON,
+      request: { body: { content: { 'application/json': { schema: SignupChoiceRequestSchema } }, required: true } },
+      responses: {
+        200: { description: 'The account’s roles, as /v1/me now reports them', content: { 'application/json': { schema: AccountRolesSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+        422: errorResponse('VALIDATION_FAILED: a choice other than business or private'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const updated = await store.users.recordSignupChoice(user.id, c.req.valid('json').choice, c.get('now')());
+      return c.json(accountRolesOf(updated ?? user), 200);
     },
   );
 
@@ -158,9 +214,9 @@ export async function buildMe(
       // MUT-459: only an operator's /v1/me names it; the console's link and pages hang off this.
       ...(user.operatorAt ? { operator: true as const } : {}),
       twoFactor,
-      // MUT-787 (ADR-353): the account's roles, stored. `business` is the person's own choice (signup or a business
-      // profile); `accountant` is the operator's. A client-book grant alone gives neither.
-      roles: { business: user.businessAt !== null, accountant: user.accountantAt !== null },
+      // MUT-787 (ADR-363): the account's roles, stored. `business` is the person's own choice (signup, a business
+      // profile or You); `accountant` is the operator's. A client-book grant alone gives neither.
+      roles: accountRolesOf(user),
     },
     profiles,
     limits: { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },

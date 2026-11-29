@@ -1761,6 +1761,8 @@ export interface UserRecord {
   businessAt: Date | null;
   /** MUT-787: the operator's accountant role; null = not an accountant. Set and cleared with desk approval. */
   accountantAt: Date | null;
+  /** MUT-787 (ADR-363): when the person chose "for my own expenses" (signup choice) or turned business off; null = none recorded. */
+  privateChosenAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
@@ -1891,6 +1893,18 @@ export interface UserRepository {
    * kept, so a repeat or a second device changes nothing); null clears it. Null for an unknown user.
    */
   setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-787 (ADR-363): the person's business role (`businessAt`). `true` stores `at` only while none is stored (the
+   * first time is kept, so a repeat, a second business profile or a second device changes nothing); `false` clears it
+   * and records the private choice (`privateChosenAt`, first time kept), so the choice stays made. Null for an unknown user.
+   */
+  setBusinessRole(id: string, business: boolean, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-787 (ADR-363): the signup choice for an existing account (POST /v1/me/signup-choice). `business` sets
+   * `businessAt` when unset; `private` sets `privateChosenAt` when unset and never clears `businessAt`. Idempotent.
+   * Null for an unknown user.
+   */
+  recordSignupChoice(id: string, choice: SignupChoice, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
@@ -1941,6 +1955,9 @@ export interface UserRepository {
    */
   listForOperator(input: { q: string | null; limit: number; cursor: OperatorAccountCursor | null; pilot?: boolean | undefined }): Promise<{ items: OperatorAccountListItem[]; nextCursor: OperatorAccountCursor | null }>;
 }
+
+/** MUT-787 (ADR-363): the signup choice: "For a business" or "For my own expenses". */
+export type SignupChoice = 'business' | 'private';
 
 /** MUT-527: where the operator's account list continues: the last row's sort key. */
 export interface OperatorAccountCursor {
@@ -2432,6 +2449,8 @@ export interface RedeemSignupLinkInput {
   trialStartsAt: Date | null;
   /** MUT-788: the business role (`User.businessAt`) when the person chose "For a business"; null otherwise. */
   businessAt?: Date | null;
+  /** MUT-787 (ADR-363): the private choice (`User.privateChosenAt`) when the person chose "For my own expenses"; null otherwise. */
+  privateChosenAt?: Date | null;
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];

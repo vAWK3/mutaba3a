@@ -114,6 +114,41 @@ export function describeLedgerStoreSignupContract(name: string, makeStore: () =>
       expect(chosen!.user.businessAt?.toISOString()).toBe(at(3).toISOString());
       const plain = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null }));
       expect(plain!.user.businessAt).toBeNull();
+      expect(plain!.user.privateChosenAt).toBeNull();
+    });
+
+    it('MUT-787: redeem records the private choice only when privateChosenAt is given', async () => {
+      const store = await makeStore();
+      const chosen = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null, privateChosenAt: at(3) }));
+      expect(chosen!.user.privateChosenAt?.toISOString()).toBe(at(3).toISOString());
+      expect(chosen!.user.businessAt).toBeNull();
+    });
+
+    it('MUT-787: recordSignupChoice keeps the first time of each side and private never clears business', async () => {
+      const store = await makeStore();
+      const created = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null }));
+      const id = created!.user.id;
+      expect((await store.users.recordSignupChoice(id, 'private', at(4)))!.privateChosenAt?.toISOString()).toBe(at(4).toISOString());
+      const both = (await store.users.recordSignupChoice(id, 'business', at(5)))!;
+      expect(both.businessAt?.toISOString()).toBe(at(5).toISOString());
+      expect(both.privateChosenAt?.toISOString()).toBe(at(4).toISOString());
+      const again = (await store.users.recordSignupChoice(id, 'private', at(6)))!;
+      expect(again.businessAt?.toISOString()).toBe(at(5).toISOString());
+      expect(again.privateChosenAt?.toISOString()).toBe(at(4).toISOString());
+      expect(await store.users.recordSignupChoice('00000000-0000-4000-8000-000000000000', 'business', at(7))).toBeNull();
+    });
+
+    it('MUT-787: setBusinessRole keeps the first time on, clears it off, and is null for an unknown person', async () => {
+      const store = await makeStore();
+      const created = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null }));
+      const id = created!.user.id;
+      expect((await store.users.setBusinessRole(id, true, at(4)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
+      expect((await store.users.setBusinessRole(id, true, at(5)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
+      const off = (await store.users.setBusinessRole(id, false, at(6)))!;
+      expect(off.businessAt).toBeNull();
+      expect(off.privateChosenAt?.toISOString()).toBe(at(6).toISOString());
+      expect((await store.users.getById(id))!.accountantAt).toBeNull();
+      expect(await store.users.setBusinessRole('00000000-0000-4000-8000-000000000000', true, at(7))).toBeNull();
     });
 
     describe('a refused redeem returns null and writes nothing', () => {

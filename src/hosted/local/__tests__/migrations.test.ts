@@ -419,6 +419,22 @@ describe('local snapshot migrations', () => {
     expect(() => new MemoryLedgerStore().restore(after)).not.toThrow();
   });
 
+  it('24 → 25 (MUT-787): a person gains businessAt, accountantAt and privateChosenAt, none on a device (null), and the store restores', async () => {
+    const store = new MemoryLedgerStore();
+    await store.users.create({ email: 'lina@studio.ps', displayName: 'Lina', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: 'p-lina', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: AT });
+    const { maps } = store.snapshot();
+    const roles = new Set(['businessAt', 'accountantAt', 'privateChosenAt']);
+    const people = new Map([...maps.people].map(([id, p]) => [id, Object.fromEntries(Object.entries(p).filter(([field]) => !roles.has(field)))]));
+    const before: StoredSnapshot = { formatVersion: 24, stateVersion: 4, savedAt: AT, maps: { ...maps, people } as unknown as StoredSnapshot['maps'] };
+
+    const after = migrate(before);
+
+    expect(after.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect([...after.maps.people.values()]).toEqual([...maps.people.values()]);
+    expect([...after.maps.people.values()][0]).toMatchObject({ businessAt: null, accountantAt: null, privateChosenAt: null });
+    expect(() => new MemoryLedgerStore().restore(after)).not.toThrow();
+  });
+
   it("leaves the snapshot it was given untouched", async () => {
     const before = await formatOneSnapshot();
     const orgs = JSON.stringify([...before.maps.orgs.values()]);

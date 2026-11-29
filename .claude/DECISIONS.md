@@ -7651,20 +7651,6 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ---
 
-## ADR-353: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
-
-**Status:** Accepted (2026-11-28).
-
-**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
-
-**Decision:**
-1. `User.businessAt` (nullable): set by the person's own choice (signup, or creating a business profile); changeable under You. A grant never sets it.
-2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
-3. `/v1/me` `user.roles = { business, accountant }`, read from the two timestamps. No grant reads.
-4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk.
-
-**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).
-
 ## ADR-350: Phone Push Goes Through Firebase Cloud Messaging on Both Platforms, One Sender Behind an Interface; APNs Is FCM's Transport on iOS (MUT-780, epic MUT-762; extends ADR-300 d5)
 
 **Status:** Accepted (2026-11-28; Basel approved going ahead with the recommended defaults).
@@ -7822,3 +7808,22 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
+
+**Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).
+
+**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
+
+**Decision:**
+1. `User.businessAt` (nullable): set by the person's own choice (signup, or creating a business profile); changeable under You. A grant never sets it.
+2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
+3. `/v1/me` `user.roles = { business, accountant, choiceMade }`, read from the stored timestamps. No grant reads. `choiceMade` is `businessAt` or `privateChosenAt` set.
+4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk.
+5. Creating a BUSINESS profile (`POST /v1/profiles`) or retyping one to BUSINESS (`PATCH /v1/profiles/{id}`) sets `businessAt` when it is unset; the first time is kept. It is written after the profile's own transaction, idempotently (`users.setBusinessRole`), not inside it: a lost write only leaves the role off, which the person's next business profile or the You switch sets, and Get started already counts owned business profiles (MUT-788).
+6. `PATCH /v1/me/roles` `{ business: boolean }` (session or device session, never a delegated token) is You › Account's switch; it answers `AccountRoles`. On keeps the first time; off clears it. The body is strict: `accountant` is refused (422), since only the operator's desk approval changes it. No audit row (a preference, like the monthly summary switch). Turning it off does not touch business profiles.
+7. Portal and phone read the same `roles` from `/v1/me`; the phone (MUT-789) consumes the same contract. The names `choiceMade` and `POST /v1/me/signup-choice` are the ones the phone already codes against (coordinator, 2026-11-29).
+8. The private choice is stored too: `User.privateChosenAt` (nullable, migration `20261129140000_mut787_private_choice`), so the server tells "chose private" from "never chose" and the phone asks the choice only while `choiceMade` is false. It is set by a signup redeem with `business: false` (absent records nothing, for older clients), by `POST /v1/me/signup-choice` `{ choice: "private" }`, and by the You switch turned off. It never clears `businessAt`.
+9. `POST /v1/me/signup-choice` `{ choice: "business" | "private" }` (session or device session; strict body; 422 otherwise) records the choice on an existing account, for the phone after a phone-first signup. Repeatable and idempotent: each side keeps its first time; business after private adds the role; private after business keeps it. Answers `AccountRoles`. No audit row.
+10. Signed-out local mode: the local snapshot goes 24 → 25 with `businessAt`, `accountantAt` and `privateChosenAt` null on every person, so an older device snapshot never reads `undefined` as a role.
+
+**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).

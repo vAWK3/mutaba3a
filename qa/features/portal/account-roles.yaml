@@ -2,7 +2,7 @@ app: portal
 area: account-roles
 title: Account roles on /v1/me (MUT-787)
 tier: secondary
-# MUT-787 (ADR-353, .claude/designs/mut-787-account-roles.md): `user.roles = { business, accountant }`. A client-book grant
+# MUT-787 (ADR-363, .claude/designs/mut-787-account-roles.md): `user.roles = { business, accountant }`. A client-book grant
 # is a relationship; the accountant role is the operator's flag (set and cleared with the desk approval). The corner, the
 # desk's plan prompt and the Accountant plan offer show only for the role. In-memory API (qa/support/clientBooksApi.ts, `roles`);
 # the operator's side on a live API is portal-selfservice's operator.accountant-role.
@@ -11,6 +11,7 @@ paths:
   - src/hosted/pages/client-books/ClientBooksPage.tsx
   - src/hosted/components/AccountantPlanOffer.tsx
   - src/hosted/shell/HostedShell.tsx
+  - src/hosted/components/BusinessRoleSwitchRow.tsx
 features:
   - id: grant-without-role
     title: A client-book grant without the accountant role sees no Client books corner and no Accountant plan offer
@@ -43,3 +44,15 @@ features:
     expect:
       - The invite offers no plan once the role is gone
       - Home has no Client books corner, while the person still holds the client book
+  - id: business-switch
+    title: The person turns their business role on and off under You › Account; the accountant role is untouched
+    tier: secondary
+    tickets: [MUT-787]
+    steps:
+      - As an accountant who is not marked a business, open You › Account
+      - Turn "A business" on
+      - Turn it off again and go back to Home
+    expect:
+      - The switch shows the role from /v1/me, off at first
+      - On, the switch is on and the account is a business, still an accountant
+      - Off, the switch is off, the accountant role stays and the Client books corner is still on Home

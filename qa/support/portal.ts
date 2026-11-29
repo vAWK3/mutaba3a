@@ -53,6 +53,8 @@ export interface StubProfile {
 export interface StubRoles {
   business: boolean;
   accountant: boolean;
+  /** MUT-787 (ADR-363): the signup choice was made; a stub person has made it unless a spec says otherwise. */
+  choiceMade?: boolean;
 }
 
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
@@ -141,7 +143,7 @@ export function meBody(
       closure: null as { requestedAt: string; deleteAfter: string } | null,
       // MUT-433: no operator-granted features.
       features: [] as string[],
-      roles,
+      roles: { choiceMade: true, ...roles },
     },
     profiles: profiles.map(hostedProfile),
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
