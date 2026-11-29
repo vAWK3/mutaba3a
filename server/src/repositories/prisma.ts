@@ -1,4 +1,5 @@
 import { userSubjectKey } from '../usage/subject.js';
+import { addressColumnsFor } from '../organization-address.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
@@ -305,8 +306,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ownerUserId, createdAt: at } });
+          const { at, address, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.
           await tx.auditEvent.createMany({ data: auditRows(ownedProfileCreatedAudit(organization, audit), at) });
@@ -491,6 +492,12 @@ export class PrismaLedgerStore implements LedgerStore {
         return toUser(await tx.user.update({ where: { id }, data: { malafatSuggestions: next as unknown as Prisma.InputJsonValue, updatedAt: at } }));
       }),
     // MUT-418: the same row-lock discipline, so a welcome answered on two devices keeps the first
+    // MUT-675: the first dismissal's time stays (a conditional update), a null clears it
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      if (dismissedAt === null) await this.prisma.user.updateMany({ where: { id }, data: { getStartedDismissedAt: null, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -1047,7 +1054,8 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.user.updateMany({
           where: { id: userId },
-          data: { accountantProvisioningEnabledAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
+          // MUT-787: the accountant role follows the approval in this same write.
+          data: { accountantProvisioningEnabledAt: enabled ? at : null, accountantAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
         });
         if (count === 0) return null;
         if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
@@ -1251,6 +1259,11 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
+    logoOrganizationIds: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Set();
+      const rows = await this.prisma.issuingSetup.findMany({ where: { organizationId: { in: [...organizationIds] }, logoId: { not: null } }, select: { organizationId: true } });
+      return new Set(rows.map((row) => row.organizationId));
+    },
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -2298,6 +2311,7 @@ export class PrismaLedgerStore implements LedgerStore {
               status: input.status,
               emailVerifiedAt: input.at,
               trialStartedAt: input.trialStartsAt,
+              businessAt: input.businessAt ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
@@ -6015,7 +6029,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
  */
 async function insertPerson(
   tx: Prisma.TransactionClient,
-  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null },
+  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null },
 ) {
   const user = await tx.user.create({
     data: {
@@ -6028,6 +6042,7 @@ async function insertPerson(
       passwordChosen: input.passwordChosen ?? true,
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
+      businessAt: input.businessAt ?? null,
       createdAt: input.at,
       updatedAt: input.at,
     },
@@ -6113,7 +6128,10 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     trialPrompt: row.trialPrompt === null ? null : resolveTrialPrompt(row.trialPrompt),
     closure: closureOf(row),
     operatorAt: row.operatorAt,
+    businessAt: row.businessAt,
+    accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
+    getStartedDismissedAt: row.getStartedDismissedAt,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

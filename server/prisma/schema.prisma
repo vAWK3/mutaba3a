@@ -203,6 +203,12 @@ model Organization {
   firmRequestedByUserId String?      @db.Uuid
   /// MUT-333 (D7): SET NULL, so a pending request outlives its requester's account (the pair CHECK allows it).
   firmRequestedBy       User?        @relation("FirmRequests", fields: [firmRequestedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-788: the business's full address, set at signup on a BUSINESS profile; null on every other profile.
+  addressLine1          String?
+  city                  String?
+  postalCode            String?
+  /// ISO 3166-1 alpha-2.
+  addressCountry        String?      @db.VarChar(2)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -333,6 +339,9 @@ model User {
   operatorAt                      DateTime?
   /// MUT-535 (D6): the monthly summary mail: 'OFF' | 'ON_ALL'; NULL = the default (on, without Malafat-covered profiles).
   monthlySummaryMail              String?    @db.VarChar(8)
+  /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
+  /// dismissal's time is kept. The steps themselves are derived from real facts and never stored.
+  getStartedDismissedAt           DateTime?
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-735 (ADR-281, Basel 2026-11-25): MUT-733's over-cap gift is one per account, ever. When it was used, and on
@@ -358,6 +367,12 @@ model User {
   accountantProvisioningEnabledAt DateTime?
   provisionCreateLimitPerDay      Int?
   provisionLookupLimitPerDay      Int?
+  /// MUT-787: when the person chose "a business" at signup, or created a business profile; NULL = not set. Changeable
+  /// under You. A role, not a grant: a grant holder without it is not a business by that alone.
+  businessAt                      DateTime?
+  /// MUT-787: the operator's accountant role (partners who create customers). Set and cleared with desk approval
+  /// (setApproval); backfilled from accountantProvisioningEnabledAt. NULL = not an accountant. Gates the accountant plan.
+  accountantAt                    DateTime?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?

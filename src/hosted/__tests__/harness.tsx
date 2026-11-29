@@ -60,6 +60,9 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     firmRequestedBy: null,
     // MUT-358/361: no billing in a test unless it says so (the signed-out shape; the lapse gate off).
     billing: null,
+    // MUT-788: when the profile was created (the Get started card's 14-day window); a test sets its own.
+    createdAt: '2026-10-01T09:00:00.000Z',
+    address: null,
     ...overrides,
   };
 }

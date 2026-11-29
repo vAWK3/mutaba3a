@@ -11,6 +11,8 @@ import { Banner, BuyerChoice } from './billingParts';
 import { countryName, countryOptions } from '../data/countries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { countPublicPage, trackPortal } from '../analytics/portalAnalytics';
+import { useMeOrNull } from '../session/me';
+import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 
 /**
  * MUT-562 over MUT-565's contract (ADR-251): the Accountant plan's offer (SL6): the monthly price from GET /v1/billing
@@ -58,7 +60,13 @@ function checkoutRefusal(error: unknown): 'contactUs' | 'failed' {
   return error instanceof ApiError && apiErrorReason(error) === 'COUNTRY_NEEDS_BUSINESS' ? 'contactUs' : 'failed';
 }
 
+/** MUT-787: the offer shows only to an account with the accountant role; everyone else never sees the plan. */
 export function AccountantPlanOffer({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
+  const me = useMeOrNull();
+  return isAccountantRole(me) ? <AccountantPlanOfferBody returnPath={returnPath} place={place} /> : null;
+}
+
+function AccountantPlanOfferBody({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
   const { t, language } = useLanguage();
   const ids = useId();
   const billing = useQuery(billingQuery);

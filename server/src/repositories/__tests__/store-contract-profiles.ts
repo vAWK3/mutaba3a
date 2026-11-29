@@ -293,5 +293,15 @@ export function describeLedgerStoreProfilesContract(name: string, makeStore: () 
         store.expenses.create({ organizationId: personalOrganization.id, occurredOn: '2026-10-10', amountMinor: 1000n, currency: 'ILS', title: null, vendor: null, categoryId: '00000000-0000-4000-8000-000000000000', customerId: null, projectId: null, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id }, at(1)),
       ).rejects.toMatchObject({ constraint: expect.stringContaining('categoryId') }); // the exact predicate withCategoryForeignKey matches
     });
+
+    it('stores a business address on the new profile and reads it back, and leaves it null without one (MUT-788)', async () => {
+      const store = await makeStore();
+      const { user } = await owner(store);
+      const withAddress = await store.organizations.createOwned(user.id, { ...owned('Studio'), profileType: 'BUSINESS', address: { line1: 'Main St 1', city: 'Nablus', postalCode: null, country: 'PS' } }, CAP, by(user.id));
+      const withoutAddress = await store.organizations.createOwned(user.id, { ...owned('Plain'), profileType: 'BUSINESS' }, CAP, by(user.id));
+      if (withAddress.kind !== 'created' || withoutAddress.kind !== 'created') throw new Error('cap');
+      expect(await store.organizations.getById(withAddress.organization.id)).toMatchObject({ addressLine1: 'Main St 1', city: 'Nablus', postalCode: null, addressCountry: 'PS' });
+      expect(await store.organizations.getById(withoutAddress.organization.id)).toMatchObject({ addressLine1: null, city: null, postalCode: null, addressCountry: null });
+    });
   });
 }

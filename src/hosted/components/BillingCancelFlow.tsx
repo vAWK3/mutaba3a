@@ -5,7 +5,6 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import type { CancellationReason } from '../api/client';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { Amount, Banner } from './billingParts';
 import { formatMinor, sentence } from './billingText';
 import { InPlaceConfirm } from './InPlaceConfirm';
@@ -75,7 +74,7 @@ function PauseStep({ flow, headingRef }: { flow: CancelFlow; headingRef: Heading
   const tp = useTp();
   const { language } = useLanguage();
   const ids = useId();
-  const day = (iso: string) => formatInstant(iso, language, browserTimezone());
+  const day = (iso: string) => formatInstant(iso, language);
   const options = flow.retention?.pause?.options ?? [];
   const from = options[0]?.from;
   return (
@@ -113,7 +112,7 @@ function StayStep({ flow, headingRef }: { flow: CancelFlow; headingRef: HeadingR
         {tp('hosted.billing.stay.title', offer.months, { percent: String(offer.percentOff) })}
       </h3>
       <p>{sentence(t, 'hosted.billing.stay.body', { price: amount(offer.monthlyAmount), list: amount(offer.listAmount) })}</p>
-      {endsOn && <p className="hp-billing-fine">{t('hosted.billing.stay.onceNote', { date: formatInstant(endsOn, language, browserTimezone()) })}</p>}
+      {endsOn && <p className="hp-billing-fine">{t('hosted.billing.stay.onceNote', { date: formatInstant(endsOn, language) })}</p>}
     </div>
   );
 }
@@ -128,7 +127,7 @@ function ConfirmStep({ flow, headingRef, onKeep, onMoveToStarter }: { flow: Canc
         {t('hosted.billing.cancel.confirmTitle')}
       </h3>
       <InPlaceConfirm
-        message={t('hosted.billing.cancel.confirmBody', { date: endsOn ? formatInstant(endsOn, language, browserTimezone()) : '' })}
+        message={t('hosted.billing.cancel.confirmBody', { date: endsOn ? formatInstant(endsOn, language) : '' })}
         cancelLabel={t('hosted.billing.cancel.keep')}
         confirmLabel={t('hosted.billing.cancel.confirm')}
         busy={flow.busy}

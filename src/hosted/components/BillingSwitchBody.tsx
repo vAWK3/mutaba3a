@@ -2,7 +2,6 @@ import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { stripeNavigation } from '../data/billingQueries';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { Amount, Banner } from './billingParts';
 import { formatMinor, sentence } from './billingText';
 import type { SwitchStep } from './useSwitchStep';
@@ -42,7 +41,7 @@ export function SwitchBody({ step }: { step: SwitchStep }) {
           <p>
             {sentence(t, 'hosted.billing.switch.body', {
               yearly: <Amount minor={data.yearlyAmount} currency={data.currency} language={language} />,
-              date: formatInstant(data.renewsOn, language, browserTimezone()),
+              date: formatInstant(data.renewsOn, language),
             })}
           </p>
           <p className="hp-billing-switch-due">{sentence(t, 'hosted.billing.switch.dueToday', { due: <Amount minor={data.amountDue} currency={data.currency} language={language} /> })}</p>

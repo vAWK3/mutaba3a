@@ -67,8 +67,9 @@ describe('vatFilingDueDate', () => {
   it('a period ending in December is due in January of the next year', () => {
     expect(vatFilingDueDate(latestEndedVatPeriod('BIMONTHLY', '2027-01-01')!)).toBe('2027-01-15');
   });
-  it('yearly has no stated date until it is confirmed', () => {
-    expect(vatFilingDueDate(latestEndedVatPeriod('YEARLY', '2027-01-01')!)).toBeNull();
+  it('yearly is due by 31 March of the year after (Basel, 2026-11-28)', () => {
+    expect(vatFilingDueDate(latestEndedVatPeriod('YEARLY', '2027-01-01')!)).toBe('2027-03-31');
+    expect(vatFilingDueDate(latestEndedVatPeriod('YEARLY', '2028-02-10')!)).toBe('2028-03-31');
   });
 });
 

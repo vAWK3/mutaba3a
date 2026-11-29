@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.217.0-mut305
+  version: 1.218.0-mut305
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -305,6 +305,16 @@ components:
                 - true
             twoFactor:
               $ref: "#/components/schemas/TwoFactorState"
+            roles:
+              type: object
+              properties:
+                business:
+                  type: boolean
+                accountant:
+                  type: boolean
+              required:
+                - business
+                - accountant
           required:
             - id
             - email
@@ -319,6 +329,7 @@ components:
             - closure
             - features
             - twoFactor
+            - roles
         profiles:
           type: array
           items:
@@ -588,6 +599,29 @@ components:
           required:
             - userId
             - name
+        createdAt:
+          type: string
+          format: date-time
+        address:
+          type: object
+          nullable: true
+          properties:
+            line1:
+              type: string
+            city:
+              type: string
+            postalCode:
+              type: string
+              nullable: true
+            country:
+              type: string
+          required:
+            - line1
+            - city
+            - postalCode
+            - country
+        hasLogo:
+          type: boolean
         billing:
           type: object
           nullable: true
@@ -650,6 +684,9 @@ components:
         - role
         - firmRequestedAt
         - firmRequestedBy
+        - createdAt
+        - address
+        - hasLogo
     Currency:
       type: string
       enum:
@@ -1712,6 +1749,8 @@ components:
         claimCode:
           type: string
           pattern: ^\s*\d{3}\s?\d{3}\s*$
+        business:
+          type: boolean
       required:
         - token
         - password
@@ -12053,6 +12092,8 @@ components:
           minLength: 1
         carriedOver:
           type: boolean
+        address:
+          $ref: "#/components/schemas/OrganizationAddress"
       required:
         - name
         - type
@@ -12064,6 +12105,29 @@ components:
       enum:
         - PERSONAL
         - BUSINESS
+    OrganizationAddress:
+      type: object
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+      required:
+        - line1
+        - city
+        - country
+      additionalProperties: false
     UpdateProfileResponse:
       type: object
       properties:
@@ -17000,6 +17064,36 @@ components:
             - true
       required:
         - unsubscribed
+    GetStarted:
+      type: object
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/GetStartedStep"
+        dismissed:
+          type: boolean
+      required:
+        - steps
+        - dismissed
+    GetStartedStep:
+      type: object
+      properties:
+        id:
+          type: string
+          enum:
+            - client
+            - expense
+            - invoicing
+            - tax_authority
+            - scan
+            - accountant
+            - claude
+        done:
+          type: boolean
+      required:
+        - id
+        - done
     TaxAuthorityReminderSummary:
       type: object
       properties:
@@ -19652,6 +19746,7 @@ paths:
       tags:
         - Sessions
       summary: Set your password through a setup link (signs out every session; does not sign in)
+      description: For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.
       security: []
       requestBody:
         required: true
@@ -37633,6 +37728,62 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/get-started:
+    get:
+      tags:
+        - Sessions
+      summary: The Get started steps for this person (MUT-675)
+      description: Which setup steps apply to you and which are finished, in the order the card shows them, and whether you dismissed the card. Done follows real facts and un-completes if the fact reverses (the Tax Authority connection ends, the last accountant invite is stopped). A step appears only when its feature is on for the account; an accountant with a grant gets none.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The steps and the dismissal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/get-started/dismiss:
+    post:
+      tags:
+        - Sessions
+      summary: Dismiss the Get started card (MUT-675)
+      description: "Per person, so every device sees it. Idempotent, so no Idempotency-Key: a repeat keeps the first time. The steps stay listed for the hub. Writes no audit row."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The steps and the dismissal, now dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
           content:
             application/json:
               schema:

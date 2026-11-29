@@ -51,9 +51,9 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? list.data.map((a: Attachment) => shape(a, customers.data as Map<string, Customer>, language, profile.timezone, (k) => t(`hosted.documents.kind.${k}`)))
+        ? list.data.map((a: Attachment) => shape(a, customers.data as Map<string, Customer>, language, (k) => t(`hosted.documents.kind.${k}`)))
         : undefined,
-    [list.data, customers.data, language, profile.timezone, t],
+    [list.data, customers.data, language, t],
   );
 
   const download = useCallback(
@@ -145,14 +145,14 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
   );
 }
 
-function shape(a: Attachment, customers: Map<string, Customer>, language: 'en' | 'ar', timeZone: string, kindLabel: (kind: string) => string): DocumentRow {
+function shape(a: Attachment, customers: Map<string, Customer>, language: 'en' | 'ar', kindLabel: (kind: string) => string): DocumentRow {
   return {
     id: a.id,
     filename: a.filename,
     kind: kindLabel(a.kind),
     client: (a.customerId && customers.get(a.customerId)?.name) || '—',
     invoice: a.invoiceNumber ?? '—',
-    added: formatInstant(a.createdAt, language, timeZone),
+    added: formatInstant(a.createdAt, language),
     size: formatSize(a.sizeBytes, language),
     ready: a.status === 'READY',
   };

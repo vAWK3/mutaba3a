@@ -9,7 +9,6 @@ import { assertStripeUrl, billingReturnPath, stripeNavigation, useOpenBillingPor
 import { useLimitsLine } from '../data/billingPlans';
 import { pendingChangeOf, scheduledChangeOf, UNDO_COLLAPSE_MS, useUndoPlanChange, type ChangePlanState } from '../data/planChangeQueries';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { Amount, Banner } from './billingParts';
 import { formatMinor } from './billingText';
 import { BusinessChecklist } from './BusinessChecklist';
@@ -24,7 +23,7 @@ import { useToast } from './Toast';
  */
 
 type Interval = 'month' | 'year';
-const day = (iso: string, language: Language) => formatInstant(iso, language, browserTimezone());
+const day = (iso: string, language: Language) => formatInstant(iso, language);
 
 function usePlanName() {
   const t = useT();

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-277 Expense Currency</title>
+<style>
+:root{--bg:#f4f4f2;--surface:#fff;--ink:#1c1c1a;--muted:#6b6b66;--line:#d9d9d4;--accent:#1f5f4a;--danger:#b3261e;--danger-bg:#fdecea;--note:#fff6d6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121211;--surface:#1d1d1b;--ink:#eeeeea;--muted:#a3a39c;--line:#3a3a36;--accent:#6fc2a2;--danger:#ff8a80;--danger-bg:#3a1d1b;--note:#3a3420}}
+:root[data-theme="dark"]{--bg:#121211;--surface:#1d1d1b;--ink:#eeeeea;--muted:#a3a39c;--line:#3a3a36;--accent:#6fc2a2;--danger:#ff8a80;--danger-bg:#3a1d1b;--note:#3a3420}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;padding:16px}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+.bar button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.bar button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.frame{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.frame-label{font-size:12px;color:var(--muted);margin:0 0 6px}
+.desktop{width:min(760px,100%);display:flex;min-height:520px}
+.desktop .page{flex:1;padding:16px;background:repeating-linear-gradient(0deg,transparent 0 38px,var(--line) 38px 39px);opacity:.5}
+.desktop .drawer{width:380px;max-width:100%;border-inline-end:1px solid var(--line);display:flex;flex-direction:column}
+.phone{width:360px;max-width:100%;min-height:640px;display:flex;flex-direction:column}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.dh .x{color:var(--muted);font-weight:400}
+.db{padding:16px;flex:1;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.input,.select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);font:inherit;width:100%}
+.num{direction:ltr;text-align:end;font-family:ui-monospace,Menlo,monospace}
+.select{appearance:auto}
+.err .input{border-color:var(--danger);background:var(--danger-bg)}
+.form-error{color:var(--danger);font-size:13px;margin:4px 0 0}
+.ghost{height:36px;border:1px dashed var(--line);border-radius:8px}
+.df{display:flex;justify-content:space-between;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.btn{border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--danger)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.toast{position:relative;margin:0 16px 12px;padding:10px 12px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:13px}
+.notes{margin-top:24px;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:13px}
+.notes li{margin:4px 0}
+.changed{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+</head>
+<body>
+<h1>MUT-277 · تعديل عملة المصروف</h1>
+<p class="sub">Portal expense edit drawer. Desktop and phone width. The only change: the Currency select is enabled on edit.</p>
+
+<div class="bar" role="group" aria-label="State">
+  <button data-state="default" aria-pressed="true">1 · فتح التعديل</button>
+  <button data-state="changed">2 · ILS → USD</button>
+  <button data-state="decimals">3 · JOD ‎3 خانات → USD</button>
+  <button data-state="conflict">4 · تغيّر في مكان آخر</button>
+  <button data-state="saved">5 · حُفظ</button>
+  <span style="flex:1"></span>
+  <button id="lang">EN</button>
+</div>
+
+<div class="stage">
+  <div><p class="frame-label">Desktop · drawer over the Expenses page</p><div class="frame desktop"><div class="drawer" data-slot></div><div class="page"></div></div></div>
+  <div><p class="frame-label">Phone width (portal) · drawer full screen</p><div class="frame phone" data-slot></div></div>
+</div>
+
+<div class="notes">
+  <strong>Rules shown</strong>
+  <ul>
+    <li>Currency is a normal select on edit (it was disabled). Options: USD, ILS, EUR, JOD.</li>
+    <li>The typed number is kept as is; it is read in the new currency's digits. Changing amount or currency sends both together.</li>
+    <li>Too many decimals for the new currency: the existing amount error under Amount; nothing is rounded.</li>
+    <li>Stale version: the existing "changed elsewhere" toast; the drawer stays open and refills with the latest version.</li>
+    <li>No new copy, no hint text. Income currency stays locked (out of scope).</li>
+    <li>Phone app: already shipped in MUT-272, same behaviour.</li>
+  </ul>
+</div>
+
+<template id="drawer">
+  <div class="dh"><span data-t="editTitle"></span><span class="x">✕</span></div>
+  <div class="db">
+    <div class="row">
+      <div class="amt"><label data-t="amount"></label><input class="input num" data-amount></div>
+      <div style="max-width:120px"><label><span data-t="currency"></span> *</label>
+        <select class="select" data-currency><option>USD</option><option>ILS</option><option>EUR</option><option>JOD</option></select></div>
+    </div>
+    <p class="form-error" data-amount-err hidden></p>
+    <div><label data-t="date"></label><input class="input num" value="2026-11-20"></div>
+    <div><label data-t="title"></label><input class="input" data-title></div>
+    <div><label data-t="vendor"></label><div class="ghost"></div></div>
+    <div class="ghost"></div>
+  </div>
+  <div class="toast" data-toast hidden></div>
+  <div class="df">
+    <div><button class="btn danger" data-t="delete"></button></div>
+    <div style="display:flex;gap:8px"><button class="btn" data-t="cancel"></button><button class="btn primary" data-save data-t="save"></button></div>
+  </div>
+</template>
+
+<script>
+const T={
+ ar:{editTitle:'تعديل مصروف',amount:'المبلغ',currency:'العملة',date:'التاريخ',title:'العنوان',vendor:'المورّد',delete:'حذف',cancel:'إلغاء',save:'حفظ',amountInvalid:'أدخل مبلغاً صالحاً',conflict:'تغيّر هذا المصروف في مكان آخر — يُعرض الآن أحدث إصدار',saved:'حُفظ',titleVal:'استضافة'},
+ en:{editTitle:'Edit expense',amount:'Amount',currency:'Currency',date:'Date',title:'Title',vendor:'Vendor',delete:'Delete',cancel:'Cancel',save:'Save',amountInvalid:'Enter a valid amount',conflict:'This expense changed elsewhere — showing the latest version',saved:'Saved',titleVal:'Hosting'}
+};
+const S={
+ default:{amount:'86.40',cur:'ILS'},
+ changed:{amount:'86.40',cur:'USD',changed:true},
+ decimals:{amount:'12.345',cur:'USD',changed:true,err:true},
+ conflict:{amount:'90.00',cur:'ILS',toast:'conflict'},
+ saved:{amount:'86.40',cur:'USD',toast:'saved'}
+};
+let lang='ar',state='default';
+const tpl=document.getElementById('drawer');
+function render(){
+ document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ document.getElementById('lang').textContent=lang==='ar'?'EN':'عربي';
+ const t=T[lang],s=S[state];
+ document.querySelectorAll('[data-slot]').forEach(slot=>{
+  slot.replaceChildren(tpl.content.cloneNode(true));
+  slot.querySelectorAll('[data-t]').forEach(n=>n.textContent=t[n.dataset.t]);
+  slot.querySelector('[data-title]').value=t.titleVal;
+  const a=slot.querySelector('[data-amount]'),c=slot.querySelector('[data-currency]'),e=slot.querySelector('[data-amount-err]');
+  a.value=s.amount;c.value=s.cur;c.classList.toggle('changed',!!s.changed);
+  const check=()=>{const d=({JOD:3})[c.value]||2;const bad=!new RegExp('^\\d+(\\.\\d{1,'+d+'})?$').test(a.value);e.hidden=!bad;e.textContent=t.amountInvalid;a.parentElement.classList.toggle('err',bad);};
+  if(s.err)check();
+  c.addEventListener('change',()=>{c.classList.add('changed');e.hidden=true;a.parentElement.classList.remove('err');});
+  slot.querySelector('[data-save]').addEventListener('click',check);
+  const toast=slot.querySelector('[data-toast]');if(s.toast){toast.hidden=false;toast.textContent=t[s.toast];}
+ });
+ document.querySelectorAll('[data-state]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.state===state));
+}
+document.querySelectorAll('[data-state]').forEach(b=>b.onclick=()=>{state=b.dataset.state;render();});
+document.getElementById('lang').onclick=()=>{lang=lang==='ar'?'en':'ar';render();};
+render();
+</script>
+</body>
+</html>

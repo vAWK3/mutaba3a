@@ -1,6 +1,7 @@
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
+import type { OrganizationAddress } from '../organization-address.js';
 import type { SessionKind } from '../auth/sessions.js';
 import type { TermsLocale, TermsSurface } from '../legal.js';
 import type { IsoDate, IsoMonth, PaymentTerms } from '../dates.js';
@@ -54,6 +55,11 @@ export interface Organization {
   firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-788: the business's address (four nullable columns); all null when it has none. */
+  addressLine1: string | null;
+  city: string | null;
+  postalCode: string | null;
+  addressCountry: string | null;
   createdAt: Date;
 }
 
@@ -181,6 +187,8 @@ export interface CreateOwnedOrganizationInput {
   defaultCurrency: string;
   timezone: string;
   profileType: ProfileType;
+  /** MUT-788: a BUSINESS profile's address, from signup; absent or null leaves the columns null. */
+  address?: OrganizationAddress | null;
   at: Date;
 }
 
@@ -1749,8 +1757,14 @@ export interface UserRecord {
   closure: AccountClosureRecord | null;
   /** MUT-459 (ADR-212): when the CLI made this person an operator; null when they are not one. */
   operatorAt: Date | null;
+  /** MUT-787: when the person chose "a business" (signup or a business profile); null = not set. A role, not a grant. */
+  businessAt: Date | null;
+  /** MUT-787: the operator's accountant role; null = not an accountant. Set and cleared with desk approval. */
+  accountantAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
+  /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
+  getStartedDismissedAt: Date | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
   offerMail: OfferMailChoice | null;
   createdAt: Date;
@@ -1872,6 +1886,11 @@ export interface UserRepository {
    * devices or tabs never undo each other's dismissals. Null for an unknown user.
    */
   updateMalafatSuggestions(id: string, change: MalafatSuggestionsChange, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-675: the Get started card's dismissal. A time is stored only while none is (the first dismissal's time is
+   * kept, so a repeat or a second device changes nothing); null clears it. Null for an unknown user.
+   */
+  setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
@@ -2411,6 +2430,8 @@ export interface RedeemSignupLinkInput {
   review: { domain: string; classification: EmailDomainClass; reasons: string[] } | null;
   /** D1: the 14-day trial (ADR-160) starts with the account: the same column `billing.setTrialStart` writes. Null = no trial yet (MUT-367: at approval). */
   trialStartsAt: Date | null;
+  /** MUT-788: the business role (`User.businessAt`) when the person chose "For a business"; null otherwise. */
+  businessAt?: Date | null;
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
@@ -5408,6 +5429,8 @@ export interface IssuingRepository {
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
+  /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
+  logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

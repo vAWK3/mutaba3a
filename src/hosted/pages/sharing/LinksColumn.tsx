@@ -51,7 +51,7 @@ export function LinksColumn({ profile, query, onCreate }: { profile: HostedProfi
   const list = query.data?.off === false ? query.data : undefined;
   const atLimit = list ? liveLinks(list.items, now) >= list.limit : false;
 
-  const shaped = useMemo<Shaped[]>(() => (list?.items ?? []).map((link) => ({ link, row: linkRow(link, now, language, profile.timezone) })), [list, now, language, profile.timezone]);
+  const shaped = useMemo<Shaped[]>(() => (list?.items ?? []).map((link) => ({ link, row: linkRow(link, now, language) })), [list, now, language]);
 
   const periodText = (row: LinkRow) => t(row.period.key, row.period.vars);
 

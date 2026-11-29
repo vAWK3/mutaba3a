@@ -278,6 +278,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.users.setMonthlySummaryMail(other.id, 'OFF', LATER);
   // ADR-279: the promotional-mail opt-out, so the fingerprint sees offerMail with a value
   await store.users.setOfferMail(other.id, 'OFF', LATER);
+  // MUT-675: the Get started card's dismissal, so the fingerprint sees getStartedDismissedAt with a value
+  await store.users.setGetStartedDismissedAt(other.id, LATER, LATER);
 
   // ints: a connection that was later disconnected (on the other person's profile: one connection per profile and provider)
   const [otherMembership] = await store.memberships.listByUser(other.id);

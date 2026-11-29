@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -10,6 +10,7 @@ import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/r
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
+import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
@@ -24,13 +25,17 @@ import { VatPeriodGroup } from './VatPeriodGroup';
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
  * mirrored in Arabic. Nothing here is a total: receipts show status and day, clients show how late, never how much.
  */
-export function HomeTodo({ profile, onAddIncome }: { profile: HostedProfile; onAddIncome: (() => void) | undefined }) {
+export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedProfile; onAddIncome: (() => void) | undefined; heading?: RefObject<HTMLHeadingElement | null> }) {
   const { availability, toReview } = useReceiptsAvailability(profile.id);
   return (
-    <div className="hp-home-lanes">
-      <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
-      <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
-    </div>
+    <>
+      {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
+      <GetStartedCard onHidden={() => heading?.current?.focus()} />
+      <div className="hp-home-lanes">
+        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
+        <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
+      </div>
+    </>
   );
 }
 

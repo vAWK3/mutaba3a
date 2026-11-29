@@ -348,7 +348,7 @@ export function offerEndsToday(endsAt: string, now: Date): boolean {
 
 /** An offer date (its end, a first charge, a renewal) as a Jerusalem calendar day, the pay page's and the mails' rule. */
 export function offerDay(iso: string, language: Language): string {
-  return formatInstant(iso, language, OFFER_TIME_ZONE);
+  return formatInstant(iso, language);
 }
 
 /** D10: the analytics contract's enum value for an offer id (snake_case: `launch-2026` → `launch_2026`). */

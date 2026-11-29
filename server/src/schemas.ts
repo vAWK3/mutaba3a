@@ -1134,6 +1134,11 @@ export const MonthlySummaryMailSchema = z.object({ on: z.boolean() }).openapi('M
 export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).strict().openapi('MonthlySummaryMailChange');
 /** MUT-535 (D8): the opt-out page's request; the token comes from the mail link's fragment. */
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
+/** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
+export const GetStartedStepSchema = z
+  .object({ id: z.enum(['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude']), done: z.boolean() })
+  .openapi('GetStartedStep');
+export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema), dismissed: z.boolean() }).openapi('GetStarted');
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
@@ -1336,6 +1341,12 @@ export const HostedProfileSchema = z
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
+    /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
+    createdAt: z.string().datetime(),
+    /** MUT-788: the business address entered at signup; null on a profile without one (personal profiles always). */
+    address: z.object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }).nullable(),
+    /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
+    hasLogo: z.boolean(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
@@ -1574,6 +1585,8 @@ export const MeSchema = z
       operator: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
+      /** MUT-787 (ADR-353): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
+      roles: z.object({ business: z.boolean(), accountant: z.boolean() }),
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
@@ -1639,6 +1652,20 @@ export const MeSchema = z
 const profileName = z.string().trim().min(1).max(80);
 
 /** MUT-182: POST /v1/profiles — a standalone profile the caller will own. Never a Malafat organization; nothing here can link one. */
+/**
+ * MUT-788: a business's full address, entered at signup. The country is ISO 3166-1 alpha-2 in capitals; the server keeps no
+ * country list yet, so any two capitals are accepted.
+ */
+export const OrganizationAddressSchema = z
+  .object({
+    line1: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    postalCode: z.string().trim().min(1).max(20).optional(),
+    country: z.string().regex(/^[A-Z]{2}$/),
+  })
+  .strict()
+  .openapi('OrganizationAddress');
+
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -1651,8 +1678,11 @@ export const CreateProfileRequestSchema = z
      * Additive since 1.145.0-mut731.
      */
     carriedOver: z.boolean().optional(),
+    /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
+    address: OrganizationAddressSchema.optional(),
   })
   .strict()
+  .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .openapi('CreateProfileRequest');
 
 /** MUT-182: PATCH /v1/profiles/{id}. A changed `type` replaces the profile's expense categories (preview it first). */
@@ -1835,6 +1865,8 @@ export const SetupLinkRedeemRequestSchema = z
     recoveryCode: z.string().min(8).max(20).optional(),
     /** MUT-765: required on the link of an account an accountant created (the check's `claim`): the six digits he said. */
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
+    /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. Absent means false; ignored for other links. */
+    business: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 

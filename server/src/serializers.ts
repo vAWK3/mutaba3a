@@ -1,4 +1,5 @@
 import { maskApiKey } from './auth/api-key.js';
+import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
 import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
@@ -87,7 +88,7 @@ export function serializeAdminOrganization(o: Organization) {
  * One hosted profile as GET /v1/me lists it, and as POST and PATCH
  * /v1/profiles return it (MUT-182, eng review D1: one builder, so the three
  * can never drift). `writerOfRecord` is MALAFAT when a CONNECTED Malafat
- * integration feeds the organization; an owned profile never has one.
+ * integration feeds the organization; an owned profile never has one. `hasLogo` says whether its issuer logo is set.
  */
 export function hostedProfileFor(
   organization: Organization,
@@ -96,6 +97,8 @@ export function hostedProfileFor(
   membership: Pick<MembershipRecord, 'role'> | null,
   /** MUT-373: `memberships.listOwnersOf` for this profile (or more); read for owned profiles only. */
   ownerEntries: readonly ProfileOwnerEntry[],
+  /** MUT-646: the profile has a current issuer logo (`issuing.logoOrganizationIds`, batched by the caller). */
+  hasLogo: boolean,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id)) : null;
@@ -128,6 +131,10 @@ export function hostedProfileFor(
     role: firm ? (membership?.role ?? null) : null,
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
+    // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
+    createdAt: organization.createdAt.toISOString(),
+    address: addressOf(organization),
+    hasLogo,
   };
 }
 

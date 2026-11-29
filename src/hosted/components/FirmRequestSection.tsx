@@ -35,7 +35,7 @@ export function FirmRequestSection({ profileId }: { profileId: string }) {
         {t('hosted.profiles.firm.title')}
       </h3>
       {state === 'requested' ? (
-        <p className="form-hint">{requestedLine(profile, me.user.id, (key, vars) => t(key, vars), formatInstant(profile.firmRequestedAt, language, profile.timezone))}</p>
+        <p className="form-hint">{requestedLine(profile, me.user.id, (key, vars) => t(key, vars), formatInstant(profile.firmRequestedAt, language))}</p>
       ) : (
         <>
           <p className="form-hint">{t('hosted.profiles.firm.body')}</p>
