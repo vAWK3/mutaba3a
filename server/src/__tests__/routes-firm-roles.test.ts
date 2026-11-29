@@ -219,3 +219,40 @@ describe('PUT /admin/v1/organizations/{organizationId}/members/{userId}/role (R7
     expect((await h.app.request(`/admin/v1/organizations/${firm.id}/members/00000000-0000-4000-8000-000000000000/role`, json({ role: 'OWNER' }, {}, 'PUT'))).status).toBe(401);
   });
 });
+
+/** MUT-801 (TD-391): the `bills` row of the role matrix (firm-books.md §4.2): OWNER and BOOKKEEPER read-write, SUBMITTER none. */
+describe('bills and payables by role (MUT-801)', () => {
+  const REFUSED: Array<[string, string, (p: Person) => RequestInit]> = [
+    ['GET /v1/bills', '/v1/bills', (p) => ({ headers: p.on() })],
+    ['POST /v1/bills', '/v1/bills', (p) => json({ vendorName: 'Supplier', currency: 'ILS', grossAmount: '10.00', issuedOn: '2026-11-20', dueOn: '2026-12-20' }, p.on(idem()))],
+    ['GET /v1/bills/{id}', '/v1/bills/00000000-0000-4000-8000-000000000001', (p) => ({ headers: p.on() })],
+    ['PATCH /v1/bills/{id}', '/v1/bills/00000000-0000-4000-8000-000000000001', (p) => json({ notes: 'x' }, { ...p.on(), 'if-match': '"1"' }, 'PATCH')],
+    ['DELETE /v1/bills/{id}', '/v1/bills/00000000-0000-4000-8000-000000000001', (p) => ({ method: 'DELETE', headers: p.on() })],
+    ['GET /v1/bill-payments', '/v1/bill-payments', (p) => ({ headers: p.on() })],
+    ['POST /v1/bill-payments', '/v1/bill-payments', (p) => json({ vendorId: '00000000-0000-4000-8000-000000000002', currency: 'ILS', amount: '1.00', paidOn: '2026-11-20' }, p.on(idem()))],
+    ['GET /v1/bill-payments/{id}', '/v1/bill-payments/00000000-0000-4000-8000-000000000003', (p) => ({ headers: p.on() })],
+    ['POST /v1/bill-payments/{id}/reverse', '/v1/bill-payments/00000000-0000-4000-8000-000000000003/reverse', (p) => json({}, p.on(idem()))],
+    ['GET /v1/summaries/payables', '/v1/summaries/payables', (p) => ({ headers: p.on() })],
+  ];
+
+  it.each(REFUSED)('refuses a SUBMITTER on %s with ROLE_NOT_PERMITTED, naming bills', async (_name, path, init) => {
+    const { h, omar } = await setup();
+    await expectRole(await h.app.request(path, init(omar)), { domain: 'bills', role: 'SUBMITTER' });
+  });
+
+  it('lets an OWNER and a BOOKKEEPER read bills and payables', async () => {
+    const { h, rana, lina } = await setup();
+    for (const person of [rana, lina]) {
+      expect((await h.app.request('/v1/bills', { headers: person.on() })).status).toBe(200);
+      expect((await h.app.request('/v1/bill-payments', { headers: person.on() })).status).toBe(200);
+      expect((await h.app.request('/v1/summaries/payables', { headers: person.on() })).status).toBe(200);
+    }
+  });
+
+  it('GET /v1/me shows access.bills: none for a submitter and read-write for a bookkeeper', async () => {
+    const { h, firm, lina, omar } = await setup();
+    const accessOf = async (p: Person) => (await read(await h.app.request('/v1/me', { headers: p.me() }))).profiles.find((x: { id: string }) => x.id === firm.id).access;
+    expect(await accessOf(omar)).toMatchObject({ bills: 'none' });
+    expect(await accessOf(lina)).toMatchObject({ bills: 'read-write' });
+  });
+});
