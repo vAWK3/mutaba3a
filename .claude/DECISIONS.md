@@ -7932,3 +7932,13 @@ Date: 2026-11-29. Status: accepted (Basel, "Start the person-token follow-up for
 3. A person's payment is `origin INTEGRATION` (made in Malafat) with `createdByUserId` the person; the audit is `USER` via Malafat. A key's payment is unchanged.
 4. A person's catch-up posting of due items runs as SYSTEM on the unguarded store, as for a session read; the call site is listed in the unguarded-store guard test.
 5. Still key-only: `PUT /v1/payments/{id}/receipt-number` (an integration label), agreements, retainers and fee proposals (Malafat-only domains, a separate ticket). The `MALAFAT_REFUSE_KEY_MONEY_WRITES` switch therefore still catches only `payments:write`.
+
+## ADR-369: Malafat Acting as a Partner May Write Fee Agreements and Retainers; Sessions Still Never (MUT-718 follow-up; extends ADR-367 d5, ADR-368)
+
+Date: 2026-11-30. Status: proposed, built; **Basel to confirm "Partner only"**.
+
+1. Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, and their previews) accept the delegated person token as well as the key. `POST /v1/retainers/reconcile` (an integration job) stays key only; fee proposals are a separate ticket.
+2. On a Malafat firm, a session reached through the delegated token (`via`) holds `agreements:write` only for a Partner (`mayWriteAgreements`, `money-roles.ts`); a Bookkeeper previews but does not create (the Bookkeeper is money-only and sees no client files, MUT-713). A cookie or device session never holds it: agreements stay Malafat-only for the portal and phone (ADR-037 row, ADR-367).
+3. `sessionAccessFor`, `sessionScopesFor`, `mayWriteFor`, `storeRefusal` and `principalStoreGuard` take a `viaMalafat` flag; MUT-305's firm-role matrix then narrows as before.
+4. A person's write audits USER (their id) via Malafat (`writeActorOf`); the key's audits API_KEY. `PostingActor` gains USER; a person's catch-up posting stays SYSTEM.
+5. The route-security exception list grows by `PERSON_AGREEMENT_OPERATIONS` (delegated without a session route).

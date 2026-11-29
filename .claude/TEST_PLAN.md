@@ -5410,3 +5410,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-718 follow-up: payments through the person token (2026-11-29)
 - `server/src/__tests__/routes-delegated-payments.test.ts`: a Partner previews, records and corrects as themself (audit USER via malafat, payment names them); a Bookkeeper allocates later; a Submitter is 403 with the role; an invoiced payment is 409 HAS_DOCUMENT; the key is unchanged.
 - `route-security.test.ts`: the five engine routes are the only delegated routes a session does not reach.
+
+## MUT-718 follow-up: agreements and retainers through the person token (2026-11-30)
+- `server/src/__tests__/routes-delegated-agreements.test.ts`: a Partner previews, creates and cancels an agreement and a retainer as themself (audit USER via malafat); a Bookkeeper previews but is refused on create; a portal session of the same Partner still can't; the key is unchanged.
+- `route-security.test.ts`: `PERSON_AGREEMENT_OPERATIONS` are the only delegated routes besides the allocation engine that no session reaches.

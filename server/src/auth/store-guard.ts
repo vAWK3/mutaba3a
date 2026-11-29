@@ -714,14 +714,14 @@ export function accountantExpenseView(repo: string, method: string, args: readon
 }
 
 /** The decision for one classified method, for a principal on a profile whose writer of record is `profileWriter`. */
-export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, moneyRole?: MembershipRole | null): ApiError | null {
+export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, moneyRole?: MembershipRole | null, viaMalafat = false): ApiError | null {
   if (access === 'read' || access === 'control') return null;
   if (access === 'sessionOnly' || access === 'provision') return principal === 'session' ? null : principalNotAccepted();
   if (access === 'operator' || ('read' in access && !mayRead(principal, access.read))) {
     return principalNotAccepted();
   }
   if ('read' in access) return null;
-  return mayWriteFor(principal, access.write, profileWriter, null, moneyRole) ? null : writeRefusal(access.write, profileWriter, moneyRole);
+  return mayWriteFor(principal, access.write, profileWriter, null, moneyRole, viaMalafat) ? null : writeRefusal(access.write, profileWriter, moneyRole);
 }
 
 function principalNotAccepted(): ApiError {
@@ -740,14 +740,14 @@ export interface FirmMember {
  * role whose expenses cell is `own` has its reads and expense writes narrowed to its own rows (`ownRowsView`).
  * MUT-712: `moneyRole` is the membership role that decides money (`payments`, `capture`) on a Malafat firm.
  */
-export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null, moneyRole?: MembershipRole | null): StoreGuard {
+export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): StoreGuard {
   const guard: StoreGuard = {
     assertCanCall(repo, method) {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
-      const refusal = storeRefusal(principal, profileWriter, access, moneyRole);
+      const refusal = storeRefusal(principal, profileWriter, access, moneyRole, viaMalafat);
       if (refusal) throw refusal;
-      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, moneyRole), repo, method, access) : null;
+      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, moneyRole, viaMalafat), repo, method, access) : null;
       if (byRole) throw byRole;
     },
   };

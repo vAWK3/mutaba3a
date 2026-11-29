@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { keyAuth, lazyPostingOf, postingActorOf, requireScope, type AppEnv } from '../auth/middleware.js';
+import { actorOf, lazyPostingOf, postingActorOf, requireScope, writeActorOf, type AppEnv } from '../auth/middleware.js';
 import {
   assertIsoDate,
   installmentDueDate,
@@ -57,7 +57,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Preview a fixed-fee or contingency agreement: totals, installments, due dates, preview token',
       description: 'Writes nothing. The token covers the body and the VAT rate in force on agreementDate, so a rate change before create is refused with 409 PREVIEW_STALE.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read')] as const,
       request: { body: jsonBody(AgreementPreviewRequestSchema) },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: AgreementPreviewResponseSchema } } }, ...validationResponse, ...errorResponses },
@@ -79,7 +79,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Create a fixed-fee or contingency agreement from a preview',
       description: 'Same body as the preview plus its previewToken. IMMEDIATE installments and DATE installments whose date has arrived are posted as receivables at once.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'agreements.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(AgreementCreateRequestSchema) },
       responses: { 201: { description: 'Created', content: { 'application/json': { schema: AgreementDetailSchema } } }, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -93,7 +93,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (!verifyPreviewToken(token, [organization.id, 'agreement', body, preview.vatRateBasisPoints])) {
         throw new ApiError('CONFLICT', 'previewToken does not match this body and the VAT rate in force; preview again', { reason: 'PREVIEW_STALE' });
       }
-      const created = await createAgreementFromPreview(store, organization, postingActorOf(c), body, preview, today, now);
+      const created = await createAgreementFromPreview(store, organization, writeActorOf(c), body, preview, today, now);
       return c.json(await agreementDetail(store, organization, created.agreement, today), 201);
     },
   );
@@ -151,13 +151,14 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Change the contractual amount (positive or negative) on a fixed-fee agreement',
       description: 'Uses the agreement’s frozen VAT rate. Positive: added to the last unposted installment, prorated across unposted ones, or a new installment. Negative: only within the unposted capacity; otherwise 422 SUPPLEMENT_EXCEEDS_UNPOSTED names the posted receivables (adjustments against them arrive with payments in M4).',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'agreements.supplement')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(SupplementRequestSchema) },
       responses: { 200: { description: 'Applied', content: { 'application/json': { schema: SupplementResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -231,14 +232,14 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such agreement');
       if (result.kind === 'stale') throw new ApiError('CONFLICT', 'The agreement changed concurrently; retry', { reason: 'VERSION_MISMATCH', currentVersion: result.record.agreement.version });
 
-      await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'agreement.supplemented', entityType: 'agreement', entityId: agreement.id, metadata: { supplementId: result.record.supplement.id, amount: body.amount, distribution: body.distribution }, requestId: c.get('requestId') });
+      await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'agreement.supplemented', entityType: 'agreement', entityId: agreement.id, metadata: { supplementId: result.record.supplement.id, amount: body.amount, distribution: body.distribution }, requestId: c.get('requestId') });
       const createdIds = result.record.installments.filter((i) => !installments.some((x) => x.id === i.id)).map((i) => i.id);
       // A new IMMEDIATE installment posts now, exactly as it would on an agreement's creation (found by the e2e run: it used to stay PENDING forever).
       for (const i of result.record.installments) {
         if (!createdIds.includes(i.id) || i.triggerType !== 'IMMEDIATE') continue;
         const postingDate = postingDateFor(i, result.record.agreement.agreementDate, today);
         const posted = await store.agreements.postInstallment(organization.id, i.id, { postingDate, dueDate: installmentDueDate(i, result.record.agreement, postingDate), at: now });
-        if (posted?.created) await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'installment.posted', entityType: 'installment', entityId: i.id, metadata: { agreementId: agreement.id, receivableId: posted.receivable.id, trigger: 'IMMEDIATE', supplementId: result.record.supplement.id }, requestId: c.get('requestId') });
+        if (posted?.created) await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'installment.posted', entityType: 'installment', entityId: i.id, metadata: { agreementId: agreement.id, receivableId: posted.receivable.id, trigger: 'IMMEDIATE', supplementId: result.record.supplement.id }, requestId: c.get('requestId') });
       }
       const afterPosting = createdIds.length > 0 ? await store.agreements.listInstallments(organization.id, agreement.id) : result.record.installments;
       const paidByReceivable = await paidMap(store, organization.id, afterPosting);
@@ -263,13 +264,13 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Preview lowering a fixed fee: unbilled installments first, then credits',
       description:
         'Give `by` (the gross to take off) or `to` (the new effective total = live installments’ gross − credits on their receivables). Due installments are billed first, as on any read. The plan voids unbilled installments latest first and lowers at most one partly; anything beyond the unbilled amount is credited on this agreement’s open receivables, latest posting first. On a VAT-exclusive agreement a gross that can’t be hit exactly is reported in `roundedBy` (applied = requested − roundedBy). 422 NOT_FIXED (retainers, contingency), AMOUNT_INVALID, REDUCTION_EXCEEDS_OPEN {unbilled, outstanding, maximum}, USE_CANCEL (nothing billed and the whole fee); 409 AGREEMENT_CANCELLED. The token covers the amount and the ledger (agreement, installment and receivable versions), not the reason.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read')] as const,
       request: { params: AgreementIdParamSchema, body: jsonBody(ReducePreviewRequestSchema) },
       responses: { 200: { description: 'The plan', content: { 'application/json': { schema: ReducePreviewResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = keyAuth(c);
+      const { organization } = c.get('auth');
       const body = c.req.valid('json');
       const agreement = await reducibleAfterPosting(c, organization, c.req.valid('param').agreementId, c.get('now')());
       const composed = await composeReduction(store, organization.id, agreement, body);
@@ -285,13 +286,14 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Lower a fixed fee in one atomic write',
       description:
         'The previewed plan, written at once: installments lowered or voided, credits on the open receivables (reasonCode on each), the totals, and a REDUCTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a posting, another change) is 409 PREVIEW_STALE with nothing written. Its credits sit under agreements:write, like the contingency correction’s. Audits agreement.reduced and one receivable.credited (source REDUCTION) per credit.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'agreements.reduce')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ReduceRequestSchema) },
       responses: { 200: { description: 'Lowered', content: { 'application/json': { schema: ReduceResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -307,7 +309,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const currency = agreement.currency as Currency;
       const money = (minor: bigint) => formatMoney({ minor, currency });
-      const actor = { organizationId: organization.id, actorType: 'API_KEY' as const, actorId: apiKey.id, requestId };
+      const actor = { organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, requestId };
       for (const credit of result.record.credits) {
         const receivable = await store.receivables.getById(organization.id, credit.receivableId);
         await store.audit.append({ ...actor, action: 'receivable.credited', entityType: 'receivable', entityId: credit.receivableId, metadata: { creditId: credit.id, amount: money(credit.amountMinor), reason: credit.reason, reasonCode: body.reasonCode, source: 'REDUCTION', agreementId: agreement.id, settled: receivable?.status === 'SETTLED' } });
@@ -346,13 +348,13 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Preview correcting an agreement’s terms after posting: the new lines, the credits, the payments that move, the balance change',
       description: `The only write is the lazy billing every read does. Every live line is replaced: each billed charge is credited for its remainder on its own posting date and the matching new line is billed on that same date; payments on the old charges move to the new ones oldest first, and what doesn’t fit stays unallocated. \`balanceChange\` is the change in the client’s balance (outstanding − unallocated). reasonCode and note are optional here and not part of the token. The token covers the resolved terms, the rate, today, the agreement’s lines and charges and the payments that move, so anything that moves in between is 409 PREVIEW_STALE at correct. Needs agreements:read and payments:read. ${CORRECT_RULES}`,
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read'), requireScope('payments:read')] as const,
       request: { params: AgreementIdParamSchema, body: jsonBody(CorrectAgreementPreviewRequestSchema) },
       responses: { 200: { description: 'The plan', content: { 'application/json': { schema: CorrectAgreementPreviewResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = keyAuth(c);
+      const { organization } = c.get('auth');
       const now = c.get('now')();
       const today = todayFor(organization, now);
       const agreement = await correctableAfterPosting(c, organization, c.req.valid('param').agreementId, now);
@@ -369,13 +371,14 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Correct an agreement’s terms after posting, in one atomic write',
       description: `The previewed plan, written at once or not at all: every live line voided; each billed charge credited for its remainder, dated its own posting date (reasonCode on each, source CORRECTION); the new lines added at the next positions, a billed one reposted on its original date with the next CHG number of that year; the payments’ allocations on the old charges released and placed on the new ones oldest first (the rest unallocated); the new totals; and a CORRECTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a billing, another change, or midnight) is 409 PREVIEW_STALE with nothing written. A replay with the same Idempotency-Key returns the stored answer. Needs agreements:write and payments:write. Audits agreement.corrected (before and after), receivable.credited per credit, installment.posted per repost (trigger CORRECTION) and receivable.settled per charge it settles. ${CORRECT_RULES}`,
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), requireScope('payments:write'), idempotent(store, 'agreements.correct')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(CorrectAgreementRequestSchema) },
       responses: { 200: { description: 'Corrected', content: { 'application/json': { schema: CorrectAgreementResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const { previewToken: token, reasonCode, note: rawNote, ...body } = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -388,7 +391,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const result = await store.agreements.correct(organization.id, agreement.id, correctionWrite(composed, agreement, { reasonCode, note }, today, requestId), now);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such agreement');
       if (result.kind === 'stale') throw staleCorrection();
-      await auditCorrection(organization, { actorId: apiKey.id, requestId }, agreement, composed, result.record, { reasonCode, note });
+      await auditCorrection(organization, { ...who, requestId }, agreement, composed, result.record, { reasonCode, note });
       const currency = agreement.currency;
       const money = (minor: bigint) => formatMoney({ minor, currency: currency as Currency });
       const fresh = await agreementDetail(store, organization, result.record.agreement, today);
@@ -414,10 +417,10 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   }
 
   /** D7 (R13): agreement.corrected with the before and after terms, one event per credit, repost and newly settled charge. */
-  async function auditCorrection(organization: Organization, who: { actorId: string; requestId: string | null }, agreement: AgreementRecord, composed: ComposedTermsCorrection, record: Extract<CorrectAgreementResult, { kind: 'updated' }>['record'], reason: { reasonCode: string; note: string | null }): Promise<void> {
+  async function auditCorrection(organization: Organization, who: { actorType: 'API_KEY' | 'USER'; actorId: string; requestId: string | null }, agreement: AgreementRecord, composed: ComposedTermsCorrection, record: Extract<CorrectAgreementResult, { kind: 'updated' }>['record'], reason: { reasonCode: string; note: string | null }): Promise<void> {
     const currency = agreement.currency as Currency;
     const money = (minor: bigint) => formatMoney({ minor, currency });
-    const append = (action: string, entityType: string, entityId: string, metadata: JsonObject) => store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: who.actorId, action, entityType, entityId, metadata, requestId: who.requestId });
+    const append = (action: string, entityType: string, entityId: string, metadata: JsonObject) => store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action, entityType, entityId, metadata, requestId: who.requestId });
     const f = composed.plan.figures;
     const numberOf = new Map([...composed.oldReceivables, ...record.receivables].map((r) => [r.id, r.number]));
     const newLines = record.installments.filter((i) => i.voidedAt === null && !i.isCommission);
@@ -465,13 +468,14 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Agreements'],
       summary: 'Cancel a fixed-fee or contingency agreement while nothing is posted',
       description: 'Idempotent. Refused with 409 AGREEMENT_HAS_POSTED_RECEIVABLES once any installment has posted (to fix a fee saved with the wrong amount, basis or treatment, use POST /v1/agreements/{agreementId}/correct), and for a contingency agreement with 409 OUTCOME_ALREADY_RECORDED once its outcome is recorded. The cancel is conditional on the agreement as read: if another write lands first, it is answered by the state found (those two, or 409 VERSION_MISMATCH: read and retry). Retainers cancel through POST /v1/retainers/{id}/cancel.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'agreements.cancel')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: { required: false, content: { 'application/json': { schema: CancelAgreementRequestSchema } } } },
       responses: { 200: { description: 'Cancelled (or already was)', content: { 'application/json': { schema: AgreementDetailSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const now = c.get('now')();
       const today = todayFor(organization, now);
       const agreement = await mustGet(store, organization.id, c.req.valid('param').agreementId);
@@ -483,7 +487,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // MUT-444 (R11): only on the version read, so a cancel never lands on an agreement a correction just reposted.
         const cancelled = await store.agreements.cancel(organization.id, agreement.id, { cancelEffectiveMonth: null, finalMonth: null, expectedVersion: agreement.version }, now);
         if (cancelled?.status === 'ACTIVE') throw await cancelRefusal(organization.id, agreement.id);
-        await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'agreement.cancelled', entityType: 'agreement', entityId: agreement.id, requestId: c.get('requestId') });
+        await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'agreement.cancelled', entityType: 'agreement', entityId: agreement.id, requestId: c.get('requestId') });
       }
       const fresh = await mustGet(store, organization.id, agreement.id);
       return c.json(await agreementDetail(store, organization, fresh, today), 200);

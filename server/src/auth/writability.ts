@@ -2,7 +2,7 @@ import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { MembershipRole } from '../repositories/ports.js';
 import { narrowByRole, roleCell, type FirmRole } from './firm-roles.js';
-import { mayWritePayments } from './money-roles.js';
+import { mayWriteAgreements, mayWritePayments } from './money-roles.js';
 import { isScope, type Scope } from './scopes.js';
 
 /**
@@ -127,11 +127,16 @@ function malafatMoneyAccess(domain: Domain, moneyRole: MembershipRole | null | u
  * the member's firm role (`firmRoleOf`; null where roles don't apply, which is exactly the answer before MUT-305). The
  * route check, the store guard and GET /v1/me all ask here.
  */
-export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): Access {
+export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): Access {
   const base: Access =
     profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)
       ? malafatMoneyAccess(domain, moneyRole)
-      : PROFILE_DEPENDENT_DOMAINS.has(domain)
+      : profileWriter === 'MALAFAT' && viaMalafat && domain === 'agreements'
+        ? // MUT-718 (ADR-369): Malafat acting as a Partner writes agreements and retainers; a cookie or device session never does.
+          mayWriteAgreements(moneyRole ?? null)
+          ? 'read-write'
+          : 'read'
+        : PROFILE_DEPENDENT_DOMAINS.has(domain)
         ? profileWriter === null
           ? 'read-write'
           : 'read'
@@ -140,13 +145,13 @@ export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, r
 }
 
 /** `sessionScopes()`, but correct for a specific profile and (MUT-305) the member's firm role: the scopes a session actually holds there. */
-export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role, moneyRole), s))).filter(isScope);
+export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): readonly Scope[] {
+  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role, moneyRole, viaMalafat), s))).filter(isScope);
 }
 
 /** `mayWrite`, but correct for a session on a specific profile; unchanged for every other case. */
-export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): boolean {
-  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role, moneyRole) === 'read-write';
+export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): boolean {
+  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role, moneyRole, viaMalafat) === 'read-write';
   return mayWrite(principal, domain);
 }
 

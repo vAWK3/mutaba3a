@@ -28,6 +28,14 @@ export function mayRecordMoney(role: MembershipRole | null, kind: MoneyKind): bo
   return moneyRulesOf(role)[kind];
 }
 
+/**
+ * MUT-718 (ADR-369): who may write a fee agreement or retainer, and only through Malafat acting as them (the delegated
+ * token). A Partner's act, as Owed is; the Bookkeeper is money-only and the rest submit. The one place to change it.
+ */
+export function mayWriteAgreements(role: MembershipRole | null): boolean {
+  return role === 'OWNER';
+}
+
 /** Whether the role can touch the `payments` domain at all (the store guard's question; routes refine per kind). */
 export function mayWritePayments(role: MembershipRole | null): boolean {
   const rules = moneyRulesOf(role);

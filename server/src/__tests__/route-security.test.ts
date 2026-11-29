@@ -568,13 +568,32 @@ describe('route security declarations', () => {
  */
 const PERSON_ENGINE_OPERATIONS = ['POST /v1/allocations/preview', 'POST /v1/payments', 'POST /v1/payments/{paymentId}/allocations', 'POST /v1/payments/{paymentId}/correct/preview', 'POST /v1/payments/{paymentId}/correct'];
 
+/** MUT-718 (ADR-369): Malafat's fee agreements and retainers, written as a Partner. Malafat-only for any session. */
+const PERSON_AGREEMENT_OPERATIONS = [
+  'POST /v1/agreements/preview',
+  'POST /v1/agreements',
+  'POST /v1/agreements/{agreementId}/supplements',
+  'POST /v1/agreements/{agreementId}/reduce/preview',
+  'POST /v1/agreements/{agreementId}/reduce',
+  'POST /v1/agreements/{agreementId}/correct/preview',
+  'POST /v1/agreements/{agreementId}/correct',
+  'POST /v1/agreements/{agreementId}/cancel',
+  'POST /v1/installments/{installmentId}/trigger',
+  'POST /v1/retainers/preview',
+  'POST /v1/retainers',
+  'POST /v1/retainers/{agreementId}/changes/preview',
+  'POST /v1/retainers/{agreementId}/changes',
+  'POST /v1/retainers/{agreementId}/cancel/preview',
+  'POST /v1/retainers/{agreementId}/cancel',
+];
+
 describe('Malafat’s delegated token (MUT-593, ADR-254)', () => {
   const delegated = () => operations.filter((op) => (op.security ?? []).some((req) => 'delegated' in req));
 
   it('is opted into the brief’s person features, and only where a person may already go', () => {
     expect(delegated().length).toBeGreaterThan(40);
     const withoutPerson = delegated().filter((op) => !accepts(op, 'session') || !accepts(op, 'deviceSession')).map((op) => op.key);
-    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS].sort());
+    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS, ...PERSON_AGREEMENT_OPERATIONS].sort());
   });
 
   it('never reaches a credential, session, account, billing, agent, operator or cross-profile route', () => {

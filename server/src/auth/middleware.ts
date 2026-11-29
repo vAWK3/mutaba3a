@@ -313,7 +313,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole));
+  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
 }
 
 /**
@@ -535,7 +535,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role),
+      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role, identity.via != null),
       writerOfRecord,
       membershipRole: membership.role,
       firmRole,
@@ -655,7 +655,7 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
       }
       // MUT-305 (R3): the profile would allow it; the member's firm role takes it away. A refusal the profile makes
       // itself falls through to READ_ONLY_PROFILE below, as before.
-      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole).includes(scope)) {
+      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, auth.via != null).includes(scope)) {
         throw roleNotPermitted(auth.firmRole, { domain });
       }
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && matrixRow(domain).writerOfRecord === 'MALAFAT') {
@@ -733,6 +733,15 @@ export interface AuditActor {
 export function actorOf(c: AuthReader): AuditActor {
   const auth = c.get('auth');
   return auth.kind === 'apiKey' ? { actorType: 'API_KEY', actorId: auth.apiKey.id } : { actorType: 'USER', actorId: auth.user.id };
+}
+
+/**
+ * MUT-718: who a write is credited to when a route takes the key or Malafat as the person: the key, or the person
+ * (USER). Unlike `postingActorOf` it is never SYSTEM, so what the write audits says who asked for it.
+ */
+export function writeActorOf(c: AuthReader): PostingActor {
+  const auth = c.get('auth');
+  return auth.kind === 'apiKey' ? { actorType: 'API_KEY', actorId: auth.apiKey.id, requestId: c.get('requestId') } : { actorType: 'USER', actorId: auth.user.id, requestId: c.get('requestId') };
 }
 
 /**
