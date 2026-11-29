@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import './LandingPage.css';
+import './LandingRefresh.css';
 import { useLanguage, useT } from '../../lib/i18n';
 import { useInView } from '../../hooks/useInView';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -15,16 +16,29 @@ import {
   MalafatSection,
   FAQSection,
   LandingFooter,
+  AccountantSection,
+  SoonSection,
 } from './components';
-import { ClientProfileMock, ProfileSwitcherMock, RecordPaymentMock } from './components/mocks';
+import { LandingScene } from './components/LandingScene';
+import { PhoneCapture } from './components/PhoneCapture';
+import {
+  ClientProfileMock,
+  InvoiceDocMock,
+  ProfileSwitcherMock,
+  ReceiptScanMock,
+  RecordPaymentMock,
+} from './components/mocks';
 
 /** At least the bar's height (≈60px wide, ≈68px on phones with 44px tap targets). */
 const HERO_CTA_ROOT_MARGIN = '-72px 0px 0px 0px';
 
 /**
  * One idea per chapter (MUT-75, brief L7): the job, then the client page,
- * recording a payment, many businesses, privacy said once, how to get it,
- * the phone and the portal (MUT-173), Malafat (MUT-174), FAQ.
+ * recording a payment, receipts read, invoices (only while the free Starter plan
+ * is on: MUT-736 ships with it), many businesses, the accountant (small), what is
+ * Soon, privacy said once, how to get it, the phone and the portal (MUT-173),
+ * Malafat (MUT-174), FAQ. The 2026-11 refresh added receipts, invoices, the
+ * accountant card and the Soon strip.
  */
 export function LandingPage() {
   const t = useT();
@@ -45,7 +59,7 @@ export function LandingPage() {
       <a href="#main-content" className="landing-skip-link">
         {t('landing.skipToContent')}
       </a>
-      <LandingHeader showCta={heroCtaGone} signupUrl={signupUrl} />
+      <LandingHeader showCta={heroCtaGone} signupUrl={signupUrl} starter={starter} />
       <main id="main-content">
         <HeroSection ctaRef={heroCtaRef} signupUrl={signupUrl} starter={starter} />
         <ChapterSection
@@ -64,14 +78,43 @@ export function LandingPage() {
           flip
         />
         <ChapterSection
+          part="chapter-receipts"
+          title={t('landing.chapters.receipts.title')}
+          body={t('landing.chapters.receipts.body')}
+          art={<LandingScene name="receipts" size={96} />}
+          visual={
+            <div className="landing-duo">
+              <PhoneCapture id="receipt" />
+              <ReceiptScanMock />
+            </div>
+          }
+        />
+        {starter && (
+          <ChapterSection
+            part="chapter-invoices"
+            title={t('landing.chapters.invoices.title')}
+            body={t('landing.chapters.invoices.body')}
+            art={<LandingScene name="invoices" size={96} />}
+            visual={
+              <div className="landing-duo">
+                <PhoneCapture id="invoice" />
+                <InvoiceDocMock />
+              </div>
+            }
+            flip
+          />
+        )}
+        <ChapterSection
           part="chapter-businesses"
           title={t('landing.chapters.businesses.title')}
           body={t('landing.chapters.businesses.body')}
           visual={<ProfileSwitcherMock />}
         />
+        <AccountantSection />
+        <SoonSection />
         <PrivacyBand />
         <GetItSection signupUrl={signupUrl} starter={starter} />
-        <PhoneSection signupUrl={signupUrl} />
+        <PhoneSection />
         <MalafatSection />
         <FAQSection signupUrl={signupUrl} starter={starter} />
       </main>

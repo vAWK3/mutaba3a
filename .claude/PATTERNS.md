@@ -3025,3 +3025,8 @@ A drawer's starting choice that should follow the person (the Statement drawer's
 
 ### A server-made file's wait in a drawer
 `useStatementMaking` arms the wait on the tap: nothing for `LOADER_DELAY_MS`, the status line and an indeterminate bar, a "still making it" line at `LOADER_SLOW_MS` after the tap; on ready the bar fills and holds a frame before the hand-over, and a file ready before the delay animates nothing. The `role="status"` region is always rendered (empty until the wait shows) so its words are announced.
+
+### Pattern: A website scene is imported by name, never through the generated barrel (2026-11-29)
+`src/components/illustrations/generated/index.ts` pulls in every scene (about 140). The portal's `Scene` takes it whole; the website imports the few scenes it draws straight from their files (`LandingScene`), so its bundle carries those and not the set. A scene with a reading direction has a `-rtl` file; the component picks it by `useDirection()` and nothing is mirrored with CSS.
+**Instances**: `src/pages/landing/components/LandingScene.tsx`.
+

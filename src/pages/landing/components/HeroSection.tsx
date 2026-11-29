@@ -42,7 +42,7 @@ export function HeroSection({ ctaRef, signupUrl = null, starter = false }: HeroS
             <div className="hero-cta">
               {signupUrl ? (
                 <a ref={ctaRef} href={signupUrl} target="_blank" rel="noopener noreferrer" className="hero-cta-primary">
-                  <span className="hero-cta-label">{t('landing.hero.ctaCreate')}</span>
+                  <span className="hero-cta-label">{t(starter ? 'landing.hero.ctaStarter' : 'landing.hero.ctaCreate')}</span>
                   <span className="sr-only"> {t('common.opensInNewTab')}</span>
                 </a>
               ) : (

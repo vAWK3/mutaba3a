@@ -19,17 +19,19 @@ interface LandingHeaderProps {
   homeHref?: string;
   /** MUT-369: while signup is open the bar's button mirrors the hero's "Create an account". */
   signupUrl?: string | null;
+  /** MUT-731: the free Starter plan is on, so the bar's button says "Start free". */
+  starter?: boolean;
 }
 
 /** The hero's primary button, mirrored in the bar once the hero's own has scrolled away. */
-function HeaderCta({ visible, signupUrl }: { visible: boolean; signupUrl: string | null }) {
+function HeaderCta({ visible, signupUrl, starter }: { visible: boolean; signupUrl: string | null; starter: boolean }) {
   const t = useT();
   if (signupUrl) {
     return (
       <a href={signupUrl} target="_blank" rel="noopener noreferrer" className="landing-header-cta" data-part="header-cta" data-visible={visible}>
-        <span className="landing-header-cta-label">{t('landing.hero.ctaCreate')}</span>
+        <span className="landing-header-cta-label">{t(starter ? 'landing.hero.ctaStarter' : 'landing.hero.ctaCreate')}</span>
         <span className="landing-header-cta-short" aria-hidden="true">
-          {t('landing.header.ctaCreateShort')}
+          {t(starter ? 'landing.header.ctaStarterShort' : 'landing.header.ctaCreateShort')}
         </span>
         <span className="sr-only"> {t('common.opensInNewTab')}</span>
       </a>
@@ -53,7 +55,7 @@ function HeaderCta({ visible, signupUrl }: { visible: boolean; signupUrl: string
  * sentinel at the very top of the page tells the bar when to show its
  * scroll-edge fade, so nothing listens to scroll events.
  */
-export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null }: LandingHeaderProps) {
+export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null, starter = false }: LandingHeaderProps) {
   const t = useT();
   const { language, setLanguage } = useLanguage();
   const topRef = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null }: 
                   {t('landing.header.signIn')} <span className="sr-only">{t('common.opensInNewTab')}</span>
                 </a>
               )}
-              {showCta !== undefined && <HeaderCta visible={showCta} signupUrl={signupUrl} />}
+              {showCta !== undefined && <HeaderCta visible={showCta} signupUrl={signupUrl} starter={starter} />}
             </span>
             <button type="button" className="landing-lang-toggle" onClick={toggleLanguage}>
               <span className={language === 'en' ? 'active' : ''}>{t('landing.langToggle.en')}</span>

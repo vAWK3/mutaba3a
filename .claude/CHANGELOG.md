@@ -28,6 +28,35 @@
 
 ---
 
+## 2026-11-29 · Landing refresh: receipts, invoices (Starter), the accountant card, the Soon strip (branch `feature/landing-refresh-2026-11`)
+
+Claude Design's handoff (`landing-refresh-2026-11`) ported to the React website. Audience is businesses and growing freelancers; the accountant's own desk is sold directly to accountants and has no place on the landing or the stores (ADR-365). Not merged: mini-crm main was in release freeze when this was built.
+
+### Added
+- **Receipts chapter** (`chapter-receipts`) with `ReceiptScanMock`, and a small **accountant card** (`chapter-accountant`: the owner shares read-only or by PIN link; no desk, customers or claim codes).
+- **Invoices chapter** (`chapter-invoices`, `InvoiceDocMock`) **only while the free Starter plan is on**, because invoicing for everyone (MUT-736) ships with Starter and the page may not name invoicing before then.
+- **Soon strip** (`soon`): supplier bills, bank and card statements, client statements, each tagged Soon (`BillsMock`, `StatementImportMock`, `ClientStatementMock`). All three are built and merged but unreleased.
+- Privacy band: "Two-step sign-in and passkeys."
+- Four chapter scenes (`landing-receipts|invoices|accountant-share|soon`, each with `-rtl`) through the scene pipeline; `LandingScene` imports them by name so the website bundle carries four, not the portal's set.
+- `PhoneCapture` + `captures.ts`: the named slot for real phone captures (empty; the 0.3.0 captures register there).
+- i18n: handoff patch merged into `landing.json` (ar, en) plus `landing.mock.*` and `landing.sample.{fuel,hosting}`.
+
+### Changed
+- Hero, header and Get it say "Start free" / «ابدأ مجانًا» while Starter is on; the Arabic hero headline is now «سجّلها قبل أن تنساها»; shorter copy across the page (handoff).
+- FAQ order: free, invoices (Starter), receipts, accountant, businesses, currencies, **sign-in (new)**, data, phone. "Try it without an account" and "back up" are no longer asked (their keys stay).
+- Phone chapter: body is "One account for both."; the link into Get it and the request hint are gone. The store list stays.
+- The Malafat band keeps the existing body (it ties the claim to a linked firm account and the phone app, which the honesty tests pin); only its title is the handoff's «Your firm on Malafat?».
+
+### Corrected from the handoff
+- The invoices chapter and its mock are Starter-gated (the handoff showed them to everyone).
+- The client statement mock's balances are derived from its rows (the prototype's did not add up); VAT in the invoice mock is derived from the net.
+
+### Technical
+- `ChapterSection` gains `art`; `LandingHeader` gains `starter`; `PhoneSection` no longer takes `signupUrl`.
+- QA: `web.landing.refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month` and `malafat` re-specced.
+
+---
+
 ## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
 
 Basel's decisions of 2026-11-29 on the built drawer. Build-only session: tests written first, not run (only `tsc`).

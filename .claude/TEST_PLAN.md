@@ -5366,3 +5366,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
 - Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
 
+## Landing refresh (2026-11-29, ADR-365)
+- `LandingPage.test.tsx`: the twelve parts in order (Starter off) and the invoices chapter after receipts only while Starter is on; receipts, accountant, Soon and the sign-in line; no bill, statement or live link in the live chapters; FAQ order and counts (8, 9 with Starter); Start free buttons; Arabic reads; no banned claim or price in the new parts.
+- `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.
+- `qa/features/web/landing.yaml`: `refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month`, `malafat` updated. Playwright specs written, run only if the queue allowed (see the build report).
+
