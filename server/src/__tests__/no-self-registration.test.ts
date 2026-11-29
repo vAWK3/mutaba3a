@@ -90,6 +90,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-571 (ADR-264): the Tax Authority sends the browser back here after sign-in; it trusts only its signed state
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
+      'GET /v1/plans', // MUT-950: the plans' limits, public data
       'GET /v1/public/fx-rates',
       'GET /v1/self-service',
       'POST /v1/account-recovery',

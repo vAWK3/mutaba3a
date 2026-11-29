@@ -21,7 +21,11 @@ import type {
  */
 export class MemoryUsage implements UsageRepository {
   /** MUT-950: the limits in force, for the operator's near-cap lists. Default: the code values. */
-  constructor(private readonly limits: () => Promise<LimitsTable> = async () => PLAN_LIMITS) {}
+  readonly #limits: () => Promise<LimitsTable>;
+
+  constructor(limits: () => Promise<LimitsTable> = async () => PLAN_LIMITS) {
+    this.#limits = limits;
+  }
 
   private readonly events = new Map<string, UsageEventInput>();
   private readonly counters = new Map<string, UsageCounterRecord>();
@@ -74,7 +78,7 @@ export class MemoryUsage implements UsageRepository {
   }
 
   readonly standing: UsageRepository['standing'] = async (month) => {
-    const table = await this.limits();
+    const table = await this.#limits();
     const per = new Map<string, { plan: UsageCounterRecord['plan']; near: boolean; capped: boolean; over: boolean }>();
     for (const c of this.monthCounters(month)) {
       const p = per.get(c.subjectKey) ?? { plan: c.plan, near: false, capped: false, over: false };
@@ -97,7 +101,7 @@ export class MemoryUsage implements UsageRepository {
   };
 
   readonly people: UsageRepository['people'] = async (query) => {
-    const table = await this.limits();
+    const table = await this.#limits();
     const counters = this.monthCounters(query.month).filter((c) => !query.plan || c.plan === query.plan);
     const keys = [...new Set(counters.filter((c) => !query.filter || matches(c, query.filter, table)).map((c) => c.subjectKey))]
       .filter((k) => query.after === null || k > query.after)
