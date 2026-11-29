@@ -12,7 +12,6 @@ import {
   profile,
   renderPortal,
   stubApi,
-  openYou,
   openYouEnd,
 } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
