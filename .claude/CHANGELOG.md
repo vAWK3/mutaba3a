@@ -5,6 +5,21 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Receipt reading fixes (MUT-632, MUT-633 server, MUT-636, MUT-637)
+
+### Fixed
+- MUT-632: `בשח` and `בש"ח` ("in shekels") name the shekel, so a fuel slip's `סהכ בשח 317.19` reads ILS; the pre-VAT labels `לפני מעמ`, `ללא מעמ`, `המחיר לפני מעמ`, `חייב מעמ` match without their quotes. Not reproduced here: the four production receipts' OCR misses (the receipt bench is not in the repo); the Alon, Arkan and Paz Afek misses are still open until re-read with the sidecar.
+- MUT-636: a Latin brand word between Hebrew words (`פז yellow`, `רשת ACE`, `חברת HOT`, `H&M`) is a vendor name, not OCR junk; `MAN`, `Aya`, `dina` runs still give none (`BRAND_WORDS`, `normalize.ts`).
+- MUT-637: rows from a detail-section heading (`פירוט שיחות`, `פירוט חשבון`, `call details`, `تفاصيل`) to the end are billed lines, never the vendor's phone; a row labelled `טל`/`טלפון`/`tel`/`phone` under it is still read.
+
+### Added
+- MUT-633 (server): `ReceiptSuggestion.unsupportedCurrency`, the ISO code of a currency MTB3A doesn't take (GBP, SAR, AED, QAR, BHD, OMR, KWD, EGP), set instead of `currency`. Only ISO codes and one-currency symbols (£, ر.س, د.إ) name one; `ريال` and `درهم` alone name none. API 1.224.0-mut633, no migration (suggestions are JSON). Clients show the note: portal and phone follow.
+
+### Files
+`server/src/receipts/extract/{currency,extract,fields,keywords,merge,normalize}.ts`, `server/src/{schemas,app}.ts`, `server/src/repositories/ports.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, tests `mut632-637-reading.test.ts` and `unsupported-currency.test.ts`.
+
+---
+
 ## Format
 
 ```markdown
@@ -28,7 +43,7 @@
 
 ---
 
-## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me` (ADR-363, API 1.223.0-mut787)
+## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me` (ADR-363, API 1.225.0-mut787)
 
 ### Added
 - `User.businessAt` and `User.accountantAt` (migration `20261128170000_mut787_account_roles`, additive, backfill from `accountantProvisioningEnabledAt`). `/v1/me` `user.roles = { business, accountant }`, now the named schema `AccountRoles`.
@@ -49,6 +64,54 @@
 - `isAccountantRole()` in `clientBooksRules.ts`; `AccountantPlanOffer` gates itself on `useMeOrNull()`; `accountRolesOf()` in `routes/me.ts`.
 - Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `clientBooksRules.test.ts`.
 - Phone gating: MUT-789 in `mutaba3a-flutter` reads the same `roles`.
+
+## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
+
+Basel's decisions of 2026-11-29 on the built drawer. Build-only session: tests written first, not run (only `tsc`).
+
+### Fixed (QA, 2026-11-29)
+- **Toast above the drawer:** `.hp-toast` z-index 50 → 210 (drawer 200/201, BlockingDialog 300). The link turn-off Undo toast sat under the open Statement drawer and could not be pressed (release-qa `live-link-undo` caught it). File: `src/hosted/hosted.css`.
+
+### Changed
+- **Opening balance only:** Open PDF works when the period has no movements but an opening balance (the statement is that balance alone). It stays off with "No movements in this period" only when there are no movements and the opening balance is zero. The server route already printed this case; two route tests now pin it (both layouts, and the zero case still 200).
+- **Remembered format:** the Statement drawer opens on the format last picked or used for this profile (`src/hosted/data/statementFormat.ts`, localStorage per person and profile, the FirmOnBanner precedent), within what the viewer is offered; nothing kept, an unknown value or a storage that throws gives the role's default (owner For the client, others For the accountant). Signed out: Spreadsheet only, nothing read or kept.
+- **Making wait:** `useStatementMaking` + the drawer's `MakingStatus` (motion-statement-making, portal bar): nothing for 400 ms, then "Making the statement…" with the thin indeterminate bar, "Long statement, still making it…" at 3 s, the bar fills on ready and holds a frame before the tab opens; a quick PDF animates nothing. The region is always present (`role="status"`), the bar `aria-hidden`; reduced motion rests the bar.
+- **Undo drain bar:** `ToastOptions.drain` on the portal toast (`Toast.tsx`): a 60 × 3 bar empties over the 6 s, pauses while hovered or focused, and the toast then runs out only the time it had left; hidden under reduced motion. The link's Turn off toast uses it. No drain-bar undo existed in the registry to reuse.
+
+### Added
+- i18n `hosted.ledger.statement.{making,makingSlow}` (ar, en; the portal has no Hebrew file yet).
+- QA: `portal.client-statement.{pdf-opening-only,pdf-empty-period,pdf-remember-format,pdf-making-wait,live-link-undo}`; `FakeApi.hold()` for a slow answer.
+
+### Files
+`src/hosted/components/ledger/{StatementDrawer,StatementLinkSection,useStatementMaking}.tsx|ts`, `src/hosted/data/statementFormat.ts`, `src/hosted/components/Toast.tsx`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en}.json`, tests under `src/hosted/{components,components/ledger,data}/__tests__/`, `server/src/__tests__/routes-statements.test.ts`, `qa/features/portal/client-statement.yaml`, `qa/specs/portal/client-statement.spec.ts`, `qa/support/portalApi.ts`.
+
+## 2026-11-29 · MUT-665 build: client and accountant statement PDFs, the live link and its public page (API 1.222.0-mut665)
+
+### Added
+- **Server:** `server/src/statements/pdf/` (model, labels in he/ar/en with Levantine months, client layout A4 portrait, accountant layout A4 landscape with carried-forward rows and the QR only while a live link exists). `POST /v1/customers/{id}/statement/pdf` (figures from `buildStatement`, so they match the ledger card; over 3000 lines 422 `STATEMENT_TOO_LONG`). Owner-only `GET|POST /v1/customers/{id}/statement-links`, `DELETE /v1/statement-links/{id}`, `POST …/{id}/restore` (10 minutes). Public `POST /v1/statement-links/view` and `/pdf` (410 `STATEMENT_LINK_OFF` once turned off, 404 for unknown; noindex, no-store, same-origin, IP limit). `StatementLink` table, migration `20261129130000_mut665_statement_links` (partial unique index: one live link per client and currency). The issued-document Kit (`issuing/pdf/layout.ts`) is generic (`KitView`). ADR-364.
+- **Portal:** the Statement drawer grows per ADR-355 point 9: format at the top (For the client, For the accountant, Spreadsheet), the card's period shared, currency, statement language (ar/he/en, the UI's by default) and a note (client layout only) for the PDFs, the live link section for the owner on the PDF formats (`StatementLinkSection`, `data/statementLinks.ts`), signed out only the spreadsheet. The public page `/s#token` (`pages/statement-link/`), its ar/he/en copy, and the share page's private-page hooks moved to `share-link/privatePage.ts`. `RadioCards` gains an `art` slot; the two layout glyphs join the scene set.
+- **QA:** `portal.client-statement.{pdf-client,pdf-accountant,live-link}`; MUT-9's six flows press Statement and pick Spreadsheet.
+
+### Changed
+- The ledger card's button reads **Statement** (was Download statement), ADR-355 point 9.
+
+### Not run
+- Built in a build-only session: no test suite and no QA flow has run on this branch (only `tsc` on the portal, local and server programs).
+
+### Files
+- `server/src/statements/**`, `server/src/routes/statements.ts`, `server/src/app.ts`, `server/src/errors.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/**`, `server/openapi/openapi.yaml`; `src/hosted/components/ledger/{StatementDrawer,StatementLinkSection}.tsx`, `src/hosted/components/RadioCards.tsx`, `src/hosted/data/statementLinks.ts`, `src/hosted/pages/statement-link/**`, `src/hosted/i18n/{ar,en}.json`, `src/hosted/api/{client.ts,schema.d.ts,serverErrorCodes.ts}`, `assets/illustrations/source/statement-layout-*.svg`, `qa/**`.
+
+## 2026-11-29 · MUT-665 design: client statement wireframes and Claude Design brief (no code)
+
+### Added
+- Design brief and test plan: `.claude/designs/mut-665-statement.md`, `mut-665-statement-tests.md`. Basel's decisions: full scope; public page on `app.mtb3a.com/s/$token`; the accountant layout hides the QR block when no live link exists; QA fixture and boards use the P1 dataset (balance 4,500 ₪).
+- Wireframes `.claude/designs/mut-665-statement/wireframes.html`: print / send (portal dialog beside the phone sheet, 12 states, owner and accountant), the client PDF (logo, no logo, two pages, blue ink), the accountant PDF (with and without a live link), and the live page (desktop, phone, off). Statement language ar / he / en; UI ar / en. Adds the phone sheet's statement-language row (D17), which the canvas board lacked.
+- Claude Design brief `claude-design-prompt.md` and assets zip `mtb3a-client-statement-2026-11-29.zip`: two layout glyphs, the making-the-statement wait, link motion specs; the undo toast and the off page reuse existing art and motion.
+
+- Claude Design art: the two layout glyphs (quiet and selected, each with `-rtl`) in `.claude/designs/mut-665-statement/art/illustrations/`, converted from `fill-opacity` / `stroke-opacity` to the generator's `opacity` with identical painting; they move into `assets/illustrations/source/` at build. Motion specs and frames in `docs/design/motion/2026-11-29/{statement-making,statement-link}/`. The off page reuses `link-closed`.
+
+### Files
+`.claude/designs/mut-665-statement.md`, `.claude/designs/mut-665-statement-tests.md`, `.claude/designs/mut-665-statement/{wireframes.html,claude-design-prompt.md,mtb3a-client-statement-2026-11-29.zip,art/}`, `docs/design/motion/2026-11-29/`
 
 ## 2026-11-29 · Tech debt moves to Jira; TECH_DEBT.md removed (epic MUT-804)
 

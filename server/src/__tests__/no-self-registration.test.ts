@@ -139,6 +139,9 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/share-links/unlock',
       'POST /v1/sign-in-codes',
       'POST /v1/signups',
+      // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
+      'POST /v1/statement-links/pdf',
+      'POST /v1/statement-links/view',
       // MUT-710 (D5): resends the second step's emailed code for a challenge token; mails only that challenge's person.
       'POST /v1/two-factor/email-code',
     ]);

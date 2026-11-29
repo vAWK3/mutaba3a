@@ -99,6 +99,8 @@ import type {
   CreateShareLinkResult,
   ShareLinkRecord,
   ShareLinkRepository,
+  StatementLinkRecord,
+  StatementLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -1659,6 +1661,66 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   /** MUT-560 (ADR-247). The link's row lock serialises the viewer cap; the failed-PIN count is one conditional UPDATE. */
+  readonly statementLinks: StatementLinkRepository = {
+    create: async (input) => {
+      const live = () => this.prisma.statementLink.findFirst({ where: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, revokedAt: null } });
+      const existing = await live();
+      if (existing) return { kind: 'existing', link: toStatementLink(existing) };
+      try {
+        const row = await translate(() =>
+          this.prisma.statementLink.create({
+            data: { id: input.id, organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, language: input.language, tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at },
+          }),
+        );
+        return { kind: 'created', link: toStatementLink(row) };
+      } catch (err) {
+        // A racing create for the same client and currency won (the partial unique index): answer its link.
+        if (err instanceof UniqueViolation) {
+          const winner = await live();
+          if (winner) return { kind: 'existing', link: toStatementLink(winner) };
+        }
+        throw err;
+      }
+    },
+    listLive: async (organizationId, customerId) =>
+      (await this.prisma.statementLink.findMany({ where: { organizationId, customerId, revokedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toStatementLink),
+    getById: async (organizationId, id) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { id, organizationId } });
+      return row ? toStatementLink(row) : null;
+    },
+    findLive: async (organizationId, customerId, currency) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { organizationId, customerId, currency, revokedAt: null } });
+      return row ? toStatementLink(row) : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const row = await this.prisma.statementLink.findUnique({ where: { tokenDigest } });
+      return row ? toStatementLink(row) : null;
+    },
+    revoke: async ({ organizationId, id, at }) => {
+      const { count } = await this.prisma.statementLink.updateMany({ where: { id, organizationId, revokedAt: null }, data: { revokedAt: at } });
+      if (count === 0) return null;
+      const row = await this.prisma.statementLink.findUnique({ where: { id } });
+      return row ? toStatementLink(row) : null;
+    },
+    restore: async ({ organizationId, id }) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { id, organizationId } });
+      if (!row || row.revokedAt === null) return { kind: 'gone' };
+      try {
+        const { count } = await translate(() => this.prisma.statementLink.updateMany({ where: { id, organizationId, revokedAt: { not: null } }, data: { revokedAt: null } }));
+        if (count === 0) return { kind: 'gone' };
+      } catch (err) {
+        // A newer live link holds the client and currency (the partial unique index).
+        if (err instanceof UniqueViolation) return { kind: 'conflict' };
+        throw err;
+      }
+      const restored = await this.prisma.statementLink.findUnique({ where: { id } });
+      return restored ? { kind: 'restored', link: toStatementLink(restored) } : { kind: 'gone' };
+    },
+    recordOpen: async ({ id, at }) => {
+      await this.prisma.statementLink.updateMany({ where: { id }, data: { openCount: { increment: 1 }, lastOpenedAt: at } });
+    },
+  };
+
   readonly shareLinks: ShareLinkRepository = {
     create: (input) =>
       translate(() =>
@@ -5363,6 +5425,22 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
     data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null },
   });
   return count === 0 ? null : toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: found.id } }));
+}
+
+function toStatementLink(row: Prisma.StatementLinkGetPayload<object>): StatementLinkRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    customerId: row.customerId,
+    currency: row.currency,
+    language: row.language,
+    tokenDigest: row.tokenDigest,
+    createdByUserId: row.createdByUserId,
+    createdAt: row.createdAt,
+    revokedAt: row.revokedAt,
+    openCount: row.openCount,
+    lastOpenedAt: row.lastOpenedAt,
+  };
 }
 
 function toShareLink(row: Prisma.ShareLinkGetPayload<object>): ShareLinkRecord {

@@ -28,7 +28,7 @@ Desk approval (`accountantProvisioningEnabledAt`) keeps its meaning: may create 
 ## Added 2026-11-29 (the ticket's remaining scope)
 - `POST /v1/profiles` with `type: BUSINESS` and `PATCH /v1/profiles/{id}` to `BUSINESS` call `users.markBusiness(user, now)`; the first time is kept.
 - No `PATCH /v1/me/roles` and no You switch: the business role is never turned off (Basel, 2026-11-29).
-- API 1.223.0-mut787.
+- API 1.225.0-mut787.
 - Coordinator 2026-11-29 (from the phone's MUT-789 build): `roles.choiceMade` and `POST /v1/me/signup-choice` `{ choice: "business" | "private" }`, backed by `User.privateChosenAt` (migration `20261129140000_mut787_private_choice`). Redeem with `business: false` records the private choice. Local snapshot 24 → 25.
 
 ## QA scenarios

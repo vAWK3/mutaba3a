@@ -1555,12 +1555,12 @@ export const TwoFactorStateSchema = z
  * MUT-787 (ADR-363): the account's roles, stored on the person. `business`: the person chose "For a business" at
  * signup, created or retyped a business profile (never turned off). `accountant`: the
  * operator's flag, set and cleared with desk approval; only the operator changes it. A client-book grant gives neither.
- * `choiceMade` (since 1.223.0-mut787): the person has made the signup choice, business or private, on any client
+ * `choiceMade` (since 1.225.0-mut787): the person has made the signup choice, business or private, on any client
  * (signup, POST /v1/me/signup-choice, or a business profile). The phone asks the choice only while false.
  */
 export const AccountRolesSchema = z.object({ business: z.boolean(), accountant: z.boolean(), choiceMade: z.boolean() }).openapi('AccountRoles');
 
-/** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.223.0-mut787. "business" or "private" ("For my own expenses"). */
+/** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.225.0-mut787. "business" or "private" ("For my own expenses"). */
 export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 'private']) }).strict().openapi('SignupChoiceRequest');
 
 export const MeSchema = z
@@ -4623,7 +4623,7 @@ export const ExpenseSchema = z
     postedBy: z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
-      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.219.0-mut308.' }),
+      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -4658,6 +4658,8 @@ export const ReceiptSuggestionSchema = z
     email: suggestedField(z.string().min(1).max(254)).optional(),
     /** MUT-557: nine digits, read only beside its label (every reader sends the bare digits). Since 1.106.0-mut557. */
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
+    /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.225.0-mut787. */
+    unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4676,7 +4678,7 @@ export const ExpenseReceiptSchema = z
     id: uuid,
     /** MUT-255: null while the receipt waits in the library. */
     expenseId: uuid.nullable(),
-    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.219.0-mut308.' }),
+    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.' }),
     filename: z.string(),
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),

@@ -122,6 +122,9 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               clientName={client.name}
               currencies={currencies}
               period={search.period ?? 'all'}
+              currency={search.currency as Currency | undefined}
+              // MUT-665: the live link is the owner's to publish (the server answers 403 to anyone else).
+              owner={profile.owned}
               onClose={() => setSearch(rest)}
             />
           )}

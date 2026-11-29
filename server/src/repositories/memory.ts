@@ -84,6 +84,8 @@ import type {
   ProvisionedSetupLink,
   ShareLinkRecord,
   ShareLinkRepository,
+  StatementLinkRecord,
+  StatementLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -473,6 +475,8 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-560 (ADR-247): share links and their viewers by id, outside the snapshot too (local mode shares nothing). */
   private readonly shareLinkMap = new Map<string, ShareLinkRecord>();
   private readonly shareLinkViewerMap = new Map<string, ShareLinkViewerRecord>();
+  /** MUT-665. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links. */
+  private readonly statementLinkMap = new Map<string, StatementLinkRecord>();
   /**
    * MUT-568 (ADR-260): the issuing core, outside the snapshot too: the signed-out portal can't issue (its profiles are
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
@@ -2125,6 +2129,58 @@ export class MemoryLedgerStore implements LedgerStore {
       return deleted;
     },
   };
+
+  readonly statementLinks: StatementLinkRepository = {
+    create: async (input) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('statement_links.organizationId');
+      const live = this.liveStatementLink(input.organizationId, input.customerId, input.currency);
+      if (live) return { kind: 'existing', link: { ...live } };
+      if ([...this.statementLinkMap.values()].some((l) => l.tokenDigest === input.tokenDigest)) throw new UniqueViolation('statement_links.tokenDigest');
+      const link: StatementLinkRecord = {
+        id: input.id, organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, language: input.language,
+        tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at, revokedAt: null, openCount: 0, lastOpenedAt: null,
+      };
+      this.statementLinkMap.set(link.id, link);
+      return { kind: 'created', link: { ...link } };
+    },
+    listLive: async (organizationId, customerId) =>
+      [...this.statementLinkMap.values()].filter((l) => l.organizationId === organizationId && l.customerId === customerId && l.revokedAt === null).sort(compareByCreatedAtThenId).map((l) => ({ ...l })),
+    getById: async (organizationId, id) => {
+      const link = this.statementLinkMap.get(id);
+      return link && link.organizationId === organizationId ? { ...link } : null;
+    },
+    findLive: async (organizationId, customerId, currency) => {
+      const link = this.liveStatementLink(organizationId, customerId, currency);
+      return link ? { ...link } : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const link = [...this.statementLinkMap.values()].find((l) => l.tokenDigest === tokenDigest);
+      return link ? { ...link } : null;
+    },
+    revoke: async ({ organizationId, id, at }) => {
+      const link = this.statementLinkMap.get(id);
+      if (!link || link.organizationId !== organizationId || link.revokedAt !== null) return null;
+      link.revokedAt = at;
+      return { ...link };
+    },
+    restore: async ({ organizationId, id }) => {
+      const link = this.statementLinkMap.get(id);
+      if (!link || link.organizationId !== organizationId || link.revokedAt === null) return { kind: 'gone' };
+      if (this.liveStatementLink(link.organizationId, link.customerId, link.currency)) return { kind: 'conflict' };
+      link.revokedAt = null;
+      return { kind: 'restored', link: { ...link } };
+    },
+    recordOpen: async ({ id, at }) => {
+      const link = this.statementLinkMap.get(id);
+      if (!link) return;
+      link.openCount += 1;
+      link.lastOpenedAt = at;
+    },
+  };
+
+  private liveStatementLink(organizationId: string, customerId: string, currency: string): StatementLinkRecord | undefined {
+    return [...this.statementLinkMap.values()].find((l) => l.organizationId === organizationId && l.customerId === customerId && l.currency === currency && l.revokedAt === null);
+  }
 
   private shareLinkViewerCount(linkId: string): number {
     return [...this.shareLinkViewerMap.values()].filter((v) => v.shareLinkId === linkId).length;
@@ -5351,6 +5407,8 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-560: ON DELETE CASCADE, links and then their viewers.
     for (const [key, link] of this.shareLinkMap) if (deleted.has(link.organizationId)) this.shareLinkMap.delete(key);
     for (const [key, viewer] of this.shareLinkViewerMap) if (!this.shareLinkMap.has(viewer.shareLinkId)) this.shareLinkViewerMap.delete(key);
+    // MUT-665: ON DELETE CASCADE, the profile's statement links.
+    for (const [key, link] of this.statementLinkMap) if (deleted.has(link.organizationId)) this.statementLinkMap.delete(key);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
     for (const key of this.counters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.counters.delete(key);

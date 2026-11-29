@@ -116,6 +116,9 @@ import { operationRoutes } from './routes/operations.js';
 import { PORTAL_ROUTES, type PortalRouteDependencies } from './routes/portal-routes.js';
 import { billRoutes } from './routes/bills.js';
 import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
+import { renderStatementPdf } from './statements/pdf/render.js';
+import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
+import { statementRoutes } from './routes/statements.js';
 import { signatureDetailsOf, type DocumentSigner } from './issuing/pdf/sign/index.js';
 import { defaultPack, type RegistryLookup, type TaxAuthorityDeps, type UniformFileHouse } from './jurisdictions/index.js';
 import { businessLookupRoutes } from './routes/business-lookup.js';
@@ -355,6 +358,10 @@ export interface AppDependencies {
   shareLinkViewLimiter?: RateLimiter;
   /** MUT-560 review: view requests per client address per minute. Defaults to SHARE_LINK_VIEW_IP_POLICY. */
   shareLinkViewIpLimiter?: RateLimiter;
+  /** MUT-665: statement links created per owner per hour. Defaults to STATEMENT_LINK_CREATE_POLICY. */
+  statementLinkCreateLimiter?: RateLimiter;
+  /** MUT-665: public statement page requests per client address per minute. Defaults to STATEMENT_LINK_VIEW_IP_POLICY. */
+  statementLinkViewIpLimiter?: RateLimiter;
   /** MUT-560 review: summaries per viewer per minute. Defaults to SHARE_LINK_SUMMARY_POLICY. */
   shareLinkSummaryLimiter?: RateLimiter;
   /**
@@ -461,7 +468,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.223.0-mut787';
+export const API_VERSION = '1.225.0-mut787';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -749,6 +756,19 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantPlan,
       shareLinks: deps.shareLinks ?? false,
       logger: deps.logger,
+    }),
+  );
+  // MUT-665: the statement PDF and live statement links. Hosted only (pdfmake), so outside PORTAL_ROUTES; the public page
+  // reads on the base store, like the share links' visitor routes.
+  app.route(
+    '/',
+    statementRoutes({
+      store,
+      baseStore: deps.store,
+      settings: sessions,
+      render: renderStatementPdf,
+      createLimiter: deps.statementLinkCreateLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
+      viewIpLimiter: deps.statementLinkViewIpLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
     }),
   );
   const billingLimiter = deps.billingSessionLimiter ?? new SlidingWindowRateLimiter(BILLING_SESSION_POLICY.perMinute);

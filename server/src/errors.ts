@@ -130,6 +130,13 @@ export const ERROR_CODES = {
   /** MUT-434 (AC6): the person doesn't hold the per-user feature this needs (MUT-433, e.g. `agent_access`); `details.feature`. */
   FEATURE_NOT_ENABLED: 403,
   NOT_FOUND: 404,
+  /**
+   * MUT-665: a live statement link its owner turned off. The visitor sees the same calm page as for an unknown link
+   * (404 NOT_FOUND, reason STATEMENT_LINK_UNAVAILABLE); the code differs for the owner's tools and the logs only.
+   */
+  STATEMENT_LINK_OFF: 410,
+  /** MUT-665: a statement PDF over the line cap (MAX_STATEMENT_PDF_LINES); pick a shorter period. */
+  STATEMENT_TOO_LONG: 422,
   ORGANIZATION_MISMATCH: 409,
   CONFLICT: 409,
   /**

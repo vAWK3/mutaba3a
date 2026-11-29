@@ -124,6 +124,14 @@ import { SignupScan2RtlScene } from './SignupScan2RtlScene';
 import { SignupScan2Scene } from './SignupScan2Scene';
 import { SignupScan3RtlScene } from './SignupScan3RtlScene';
 import { SignupScan3Scene } from './SignupScan3Scene';
+import { StatementLayoutAccountantRtlScene } from './StatementLayoutAccountantRtlScene';
+import { StatementLayoutAccountantSelectedRtlScene } from './StatementLayoutAccountantSelectedRtlScene';
+import { StatementLayoutAccountantSelectedScene } from './StatementLayoutAccountantSelectedScene';
+import { StatementLayoutAccountantScene } from './StatementLayoutAccountantScene';
+import { StatementLayoutClientRtlScene } from './StatementLayoutClientRtlScene';
+import { StatementLayoutClientSelectedRtlScene } from './StatementLayoutClientSelectedRtlScene';
+import { StatementLayoutClientSelectedScene } from './StatementLayoutClientSelectedScene';
+import { StatementLayoutClientScene } from './StatementLayoutClientScene';
 
 export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
@@ -251,6 +259,14 @@ export const SCENE_ART = {
   'signup-scan-2': SignupScan2Scene,
   'signup-scan-3-rtl': SignupScan3RtlScene,
   'signup-scan-3': SignupScan3Scene,
+  'statement-layout-accountant-rtl': StatementLayoutAccountantRtlScene,
+  'statement-layout-accountant-selected-rtl': StatementLayoutAccountantSelectedRtlScene,
+  'statement-layout-accountant-selected': StatementLayoutAccountantSelectedScene,
+  'statement-layout-accountant': StatementLayoutAccountantScene,
+  'statement-layout-client-rtl': StatementLayoutClientRtlScene,
+  'statement-layout-client-selected-rtl': StatementLayoutClientSelectedRtlScene,
+  'statement-layout-client-selected': StatementLayoutClientSelectedScene,
+  'statement-layout-client': StatementLayoutClientScene,
 } as const;
 
 export type SceneArtName = keyof typeof SCENE_ART;
