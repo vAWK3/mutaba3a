@@ -49,8 +49,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 3 }, // owner and profile names (D)
   'src/hosted/pages/client-books/ClientReceiptPane.tsx': { auto: 1 }, // the expense's title (D)
   'src/hosted/pages/share-link/ShareLinkView.tsx': { auto: 4 }, // owner, profile and entry names (D)
-  // MUT-557 (on main without its entry): the allocation number, digits left to right (B)
-  'src/hosted/components/expenseForm/ExpenseAllocationNumberRow.tsx': { ltr: 1 }, // MUT-426: the open profile's name on the island (D)
   'src/hosted/pages/you/YouProfiles.tsx': { auto: 1 }, // MUT-425: each profile's name (D)
   'src/hosted/components/ProfilesManageDrawer.tsx': { ltr: 1, auto: 1 }, // currency code; the profile name (D)
   'src/hosted/components/MoveToProfileDrawer.tsx': { auto: 1 }, // MUT-503/589: each profile's name in the Move drawer (D)
