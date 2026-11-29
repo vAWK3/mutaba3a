@@ -762,6 +762,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-791: bank statements (bank_statements.tf); BANK_STATEMENTS=false until bank_statements_enabled.
+        dynamic "env" {
+          for_each = local.statements_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-558: accountant access, share links, period downloads and the (dormant) Accountant plan.
         dynamic "env" {
           for_each = local.accountant_env

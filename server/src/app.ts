@@ -128,6 +128,8 @@ import { PERIOD_DOWNLOAD_POLICY, PERIOD_PACK_CONCURRENCY_DEFAULT, PERIOD_PACK_MA
 import { RECEIPT_UPLOAD_POLICY, receiptRoutes } from './routes/receipts.js';
 import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
+import { createStatementReader } from './bank-statements/job.js';
+import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
@@ -308,6 +310,12 @@ export interface AppDependencies {
   receiptReading?: { ocr: OcrClient; dispatcher: ReadDispatcher } | null;
   /** MUT-441 (R8): checks the read job's Google OIDC token. Null or absent = POST /jobs/v1/receipts/read answers 503. */
   receiptReadVerifier?: ReadJobVerifier | null;
+  /**
+   * MUT-791 (BANK_STATEMENTS): statements read on the receipts' OCR service (`receiptReading.ocr`), scheduled by their own
+   * `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and `attachments`. Null or
+   * absent = the /v1/bank-statements routes are not mounted. The job checks the same OIDC token as the receipt read's.
+   */
+  bankStatements?: { dispatcher: ReadDispatcher } | null;
   /**
    * MUT-559 (ACCOUNTANT_ACCESS, ADR-245): accountant grants. Absent or false = every accountant route answers 404,
    * /v1/me has no `clients`, and selectProfile never reads a grant (the server deploys dark).
@@ -590,7 +598,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.use('/admin/*', adminAuth(deps.adminToken));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
-  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH ? next() : sharedJobAuth(c, next)));
+  // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
+  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH ? next() : sharedJobAuth(c, next)));
 
   // MUT-61: register CaptureSource as itself before any route references it. The generator otherwise takes the first
   // use it meets as the component; Payment's nullable response field made the shared component nullable, and every
@@ -816,6 +825,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id) => receiptReader.readOne(id));
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
+  if (deps.bankStatements && deps.receiptReading && deps.attachments) {
+    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
+    if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
+    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null }));
+  }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.

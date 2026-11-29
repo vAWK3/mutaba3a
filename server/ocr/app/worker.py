@@ -34,6 +34,14 @@ def _load(factory: str) -> Callable[[Settings], Any]:
     return getattr(importlib.import_module(module), name)
 
 
+def _read(reader: Any, body: bytes, content_type: str, hint: str, time_left: float | None, first_page: int) -> dict[str, Any]:
+    """MUT-791: `first_page` goes to the reader only past page 1, so a reader that predates it (the tests' fakes) still
+    reads whole receipts as before."""
+    if first_page == 1:
+        return reader.read(body, content_type, hint, time_left=time_left)
+    return reader.read(body, content_type, hint, time_left=time_left, first_page=first_page)
+
+
 def _serve(conn, settings: Settings, factory: str) -> None:  # runs in the child
     from .logs import configure
 
@@ -46,9 +54,9 @@ def _serve(conn, settings: Settings, factory: str) -> None:  # runs in the child
             msg = conn.recv()
         except EOFError:
             return
-        _, body, content_type, hint, time_left = msg
+        _, body, content_type, hint, time_left, first_page = msg
         try:
-            conn.send(("ok", reader.read(body, content_type, hint, time_left=time_left)))
+            conn.send(("ok", _read(reader, body, content_type, hint, time_left, first_page)))
         except Refusal as refusal:
             conn.send(("refused", refusal.code))
         except Exception as exc:  # noqa: BLE001 - the type only; its message may quote the file
@@ -98,7 +106,7 @@ class ProcessWorker:
             self._proc.join(5)
         self._start_locked()
 
-    def run(self, body: bytes, content_type: str, hint: str, timeout: float) -> dict[str, Any]:
+    def run(self, body: bytes, content_type: str, hint: str, timeout: float, first_page: int = 1) -> dict[str, Any]:
         """Never waits past `timeout` (MUT-441 review): not even on a restart, which can take START_TIMEOUT_S. A read
         that arrives while the child is being replaced waits for it only within its own deadline; one that finds no
         child at all answers `timeout` at once and starts the replacement in the background."""
@@ -112,7 +120,7 @@ class ProcessWorker:
             assert self._conn is not None
             try:
                 # MUT-540 (D10): the reader learns the time left, so an orientation retry never runs into the deadline.
-                self._conn.send(("read", body, content_type, hint, max(0.0, deadline - time.monotonic())))
+                self._conn.send(("read", body, content_type, hint, max(0.0, deadline - time.monotonic()), first_page))
                 remaining = deadline - time.monotonic()
                 if not self._conn.poll(max(0.0, remaining)):
                     log.warning("read timed out; restarting the worker", extra={"stats": {"timeoutS": round(timeout, 2)}})
@@ -169,13 +177,13 @@ class InlineWorker:
     def start(self) -> None:
         return None
 
-    def run(self, body: bytes, content_type: str, hint: str, timeout: float) -> dict[str, Any]:
+    def run(self, body: bytes, content_type: str, hint: str, timeout: float, first_page: int = 1) -> dict[str, Any]:
         result: dict[str, Any] = {}
         error: list[BaseException] = []
 
         def work() -> None:
             try:
-                result.update(self._reader.read(body, content_type, hint, time_left=timeout))
+                result.update(_read(self._reader, body, content_type, hint, timeout, first_page))
             except BaseException as exc:  # noqa: BLE001
                 error.append(exc)
 

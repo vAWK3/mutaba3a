@@ -252,6 +252,8 @@ model Organization {
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting VatPeriodSetting?
   vatPeriodRecords VatPeriodRecord[]
+  /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
+  bankStatementReads BankStatementRead[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills            Bill[]
   billPayments     BillPayment[]
@@ -435,6 +437,7 @@ model User {
   planChanges         BillingPlanChange[]
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants       UserFeatureGrant[]
+  bankStatementReads  BankStatementRead[]
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
   signupReview        SignupReview?
 
@@ -2979,4 +2982,48 @@ model VatPeriodRecord {
   @@unique([organizationId, periodKey])
   @@index([state, followUpDueAt])
   @@map("vat_period_records")
+}
+
+/// MUT-791: a bank or card statement being read into its transactions (epic MUT-790). The file is read two pages at a
+/// time (each window's OCR lines kept in `windows` until the last one is read), then `result` holds the rows and the rows
+/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; MUT-793's
+/// Confirm deletes them too. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
+model BankStatementRead {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// SET NULL when the account is deleted; the read stays the profile's until it expires.
+  uploadedByUserId String?      @db.Uuid
+  uploadedBy       User?        @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  /// The file in the attachments bucket; NULL once the file is gone.
+  storageKey       String?
+  /// The file's SHA-256 (hex): the same file uploaded again to the same profile is the same read.
+  fileSha256       String       @db.Char(64)
+  mimeType         String       @db.VarChar(64)
+  sizeBytes        Int
+  /// 'PENDING' (being read) | 'DONE' | 'FAILED'
+  status           String       @default("PENDING") @db.VarChar(16)
+  /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.
+  failReason       String?      @db.VarChar(32)
+  /// How many pages the file has, once the first window is read.
+  pagesTotal       Int?
+  pagesDone        Int          @default(0)
+  /// Claims on the current window; reset when a window is saved.
+  attempts         Int          @default(0)
+  leaseUntil       DateTime?
+  /// The current window's first claim (the give-up clock); reset when a window is saved.
+  firstClaimedAt   DateTime?
+  /// The windows read so far (OCR lines), emptied when the read ends.
+  windows          Json         @default("[]")
+  /// The reading (bank-statements/types.ts StatementReading) once DONE.
+  result           Json?
+  expiresAt        DateTime
+  version          Int          @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  @@index([organizationId, fileSha256])
+  @@index([status, leaseUntil])
+  @@index([expiresAt])
+  @@map("bank_statement_reads")
 }

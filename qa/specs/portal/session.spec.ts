@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment, receivable } from '../../support/portalApi';
-import { openYou, openYouEnd, youRow } from '../../support/you';
+import { openYouEnd, youRow } from '../../support/you';
 
 /**
  * The portal session (mut-43-auth-states.md): AuthGate sends a signed-out
