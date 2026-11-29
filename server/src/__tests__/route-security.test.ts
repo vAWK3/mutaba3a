@@ -22,14 +22,17 @@ const PLACEHOLDER = '00000000-0000-4000-8000-0000000000aa';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** MUT-42: a hosted profile's expenses — sessions only, never a key. */
+/** MUT-717: the four expense reads Malafat's key makes too, on its connected firm (the handlers check that). */
+const EXPENSE_KEY_READS = ['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
+
 const EXPENSE_OPERATIONS = [
+  'GET /v1/expenses',
+  'GET /v1/expenses/{expenseId}',
+  'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',
   'PATCH /v1/expense-categories/{categoryId}',
   'DELETE /v1/expenses/{expenseId}',
   'DELETE /v1/expenses/{expenseId}/receipts/{receiptId}',
   'GET /v1/expense-categories',
-  'GET /v1/expenses',
-  'GET /v1/expenses/{expenseId}',
-  'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',
   // MUT-339: a personal profile's logging streak.
   'GET /v1/expenses/streak',
   'GET /v1/summaries/expenses',
@@ -599,7 +602,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -609,7 +612,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

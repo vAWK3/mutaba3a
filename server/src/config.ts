@@ -311,6 +311,12 @@ const envSchema = z.object({
    */
   MALAFAT_DELEGATION: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-718 (ADR-353 d5): Malafat's firm-wide key may no longer write money (scope payments:write) on a firm whose
+   * members it syncs; it writes as the person (delegated token) so the role table applies. Off by default: Malafat
+   * moves first (MAL-1604), then this turns on. Reads through the key are never affected.
+   */
+  MALAFAT_REFUSE_KEY_MONEY_WRITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-596 (local QA): a confidential client's JWKS and redirect URIs may be plain http on a loopback or *.lvh.me
    * host, so the Malafat QA stub can stand in for Malafat. Refused on production and staging.
    */

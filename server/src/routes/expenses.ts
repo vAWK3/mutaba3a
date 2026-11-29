@@ -2,6 +2,7 @@ import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { profileWriterOf } from '../auth/writability.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
@@ -17,7 +18,7 @@ import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
-import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
+import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
   AttachmentDownloadSchema,
   CreateExpenseRequestSchema,
@@ -44,7 +45,7 @@ import {
 } from '../schemas.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt } from '../serializers.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, ledgerPageStart, notFoundResponse, requestLanguage, validationResponse, versionMismatch } from './shared.js';
-import { PERSON, PERSON_OR_MALAFAT } from './security.js';
+import { PERSON, PERSON_OR_MALAFAT, PERSON_OR_MALAFAT_KEY_READ } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
 
 /** MUT-339: how far back a streak is read; past a year it is shown as a year and more. */
@@ -102,19 +103,30 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     return receipt;
   }
 
+  /**
+   * MUT-717 (ADR-353): the organization a read answers for. A session is its own profile's; Malafat's key reads only the
+   * firm its integration is connected to (never a profile that merely holds a key), and only through `expenses:read`.
+   */
+  async function readerOrganization(c: Context<AppEnv>): Promise<Organization> {
+    const auth = c.get('auth');
+    if (auth.kind === 'session') return auth.organization;
+    if ((await profileWriterOf(store, auth.organization.id)) !== 'MALAFAT') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
+    return auth.organization;
+  }
+
   app.openapi(
     createRoute({
       method: 'get',
       path: '/v1/expenses',
       tags: ['Expenses'],
       summary: 'List expenses, newest first',
-      security: PERSON_OR_MALAFAT,
+      security: PERSON_OR_MALAFAT_KEY_READ,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ListExpensesQuerySchema },
       responses: { 200: { description: 'A page', content: { 'application/json': { schema: ExpensePageSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const organization = await readerOrganization(c);
       const q = c.req.valid('query');
       const filter: ExpenseFilter = {
         ...(q.from ? { from: expenseDate(q.from) } : {}),
@@ -170,13 +182,13 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}',
       tags: ['Expenses'],
       summary: 'An expense with its receipts',
-      security: PERSON_OR_MALAFAT,
+      security: PERSON_OR_MALAFAT_KEY_READ,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ExpenseIdParamSchema },
       responses: { 200: { description: 'The expense', content: { 'application/json': { schema: ExpenseDetailSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const organization = await readerOrganization(c);
       const expense = await mustGet(organization.id, c.req.valid('param').expenseId);
       const receipts = await store.expenseReceipts.listByExpense(organization.id, expense.id);
       return c.json({ ...serializeExpense(expense, expenseContextOf(organization)), receipts: receipts.map(serializeExpenseReceipt) }, 200);
@@ -372,7 +384,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}/receipts/{receiptId}/download',
       tags: ['Expenses'],
       summary: 'A short-lived signed download URL for a READY receipt',
-      security: PERSON_OR_MALAFAT,
+      security: PERSON_OR_MALAFAT_KEY_READ,
       description: '`disposition=inline` (MUT-575, as the library route since MUT-260) signs a URL that displays the file instead of saving it, for the desk\'s preview. The default `attachment` saves it.',
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ExpenseReceiptParamSchema, query: ReceiptDownloadQuerySchema },
@@ -380,7 +392,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     }),
     async (c) => {
       const s = storage();
-      const { organization } = sessionAuth(c);
+      const organization = await readerOrganization(c);
       const { expenseId, receiptId } = c.req.valid('param');
       const receipt = await mustGetReceipt(organization.id, expenseId, receiptId);
       if (receipt.status !== 'READY') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
@@ -421,14 +433,14 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/summaries/expenses',
       tags: ['Expenses'],
       summary: 'Expenses per currency for a date range, by category and by client',
-      description: 'Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client.',
-      security: PERSON_OR_MALAFAT,
+      description: 'Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read).',
+      security: PERSON_OR_MALAFAT_KEY_READ,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ExpenseSummaryQuerySchema },
       responses: { 200: { description: 'Summary', content: { 'application/json': { schema: ExpenseSummarySchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const organization = await readerOrganization(c);
       const q = c.req.valid('query');
       const today = todayFor(organization, c.get('now')());
       const from = q.from ? expenseDate(q.from) : `${monthOf(today)}-01`;
@@ -437,7 +449,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const expenses: ExpenseRecord[] = [];
       let cursor = null;
       do {
-        const page = await store.expenses.list(organization.id, { from, to }, { limit: 200, cursor });
+        const page = await store.expenses.list(organization.id, { from, to, ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}) }, { limit: 200, cursor });
         expenses.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);

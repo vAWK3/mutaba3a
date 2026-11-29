@@ -209,6 +209,8 @@ export interface AuthenticateOptions {
   accountantPlan?: AccountantPlanConfig;
   /** MUT-593 (MALAFAT_DELEGATION): the authorization server that issued delegated tokens; absent or off = refused. */
   delegation?: { service: OAuthService | null; on: boolean };
+  /** MUT-718: see AppDeps.refuseKeyMoneyWrites. */
+  refuseKeyMoneyWrites?: boolean;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -245,6 +247,10 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
       }
       const auth = await authenticateApiKey(c, bearer, options);
       if (access && !access.principals.has('apiKey')) throw principalNotAccepted();
+      // MUT-718 (ADR-353 d5): on a firm whose members Malafat syncs, money is written as the person, not with the firm-wide key.
+      if (options.refuseKeyMoneyWrites && access?.scopes.includes('payments:write') && auth.kind === 'apiKey' && auth.organization.memberSyncAt !== null) {
+        throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'Money on this firm is written as the person: use the delegated token, not the firm-wide key', { reason: 'USE_PERSON_TOKEN' });
+      }
       c.set('auth', auth);
       c.set('storeGuard', principalStoreGuard('apiKey', null));
       return next();

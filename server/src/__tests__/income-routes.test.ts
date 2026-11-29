@@ -328,7 +328,7 @@ describe('POST /v1/income on a Malafat-fed profile (M) — MUT-61', () => {
   });
 
   it('MUT-712: Received with no client is saved unsorted (a Partner), to be linked later', async () => {
-    const { h, m, create } = await setup();
+    const { m, create } = await setup();
     const res = await create(BASE_RECEIVED, m.id);
     expect(res.status).toBe(201);
     expect(await read(res)).toMatchObject({ kind: 'received', customerId: null, status: 'unallocated' });
@@ -1011,5 +1011,79 @@ describe('MUT-712: money on a Malafat firm by role', () => {
       expect(res.status, path).toBe(403);
       expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { writerOfRecord: 'MALAFAT' } });
     }
+  });
+});
+
+describe('MUT-717: Malafat’s key reads a connected firm’s expenses, read-only', () => {
+  const EXPENSE = { amount: '120.50', currency: 'ILS', occurredOn: '2026-10-08', title: 'Court fees' };
+
+  it('lists, reads and summarises a client’s and a matter’s expenses per currency; every write is refused', async () => {
+    const { h, m, mAuth, u } = await setup();
+    const c = await malafatClient(h, mAuth);
+    const matter = await malafatMatter(h, mAuth, c.id);
+    const make = async (body: Record<string, unknown>) => read(await h.app.request('/v1/expenses', json(body, { ...u.as(m.id), ...idem() })));
+    const onMatter = await make({ ...EXPENSE, projectId: matter.id });
+    await make({ ...EXPENSE, amount: '10.00', currency: 'USD' });
+
+    const list = await read(await h.app.request(`/v1/expenses?projectId=${matter.id}`, { headers: mAuth }));
+    expect(list, JSON.stringify([list, onMatter])).toHaveProperty('items');
+    expect(list.items.map((e: Loose) => e.id)).toEqual([onMatter.id]);
+    const byClient = await read(await h.app.request(`/v1/expenses?customerId=${c.id}`, { headers: mAuth }));
+    expect(byClient.items).toHaveLength(1);
+    expect((await h.app.request(`/v1/expenses/${onMatter.id}`, { headers: mAuth })).status).toBe(200);
+
+    const summary = await read(await h.app.request(`/v1/summaries/expenses?from=2026-10-01&to=2026-10-31&projectId=${matter.id}`, { headers: mAuth }));
+    expect(summary.currencies).toHaveLength(1);
+    const all = await read(await h.app.request('/v1/summaries/expenses?from=2026-10-01&to=2026-10-31', { headers: mAuth }));
+    expect(all.currencies.map((x: Loose) => x.currency).sort()).toEqual(['ILS', 'USD']);
+
+    for (const [method, path] of [['POST', '/v1/expenses'], ['PATCH', `/v1/expenses/${onMatter.id}`], ['DELETE', `/v1/expenses/${onMatter.id}`]] as const) {
+      const res = await h.app.request(path, { ...json(EXPENSE, { ...mAuth, ...idem(), 'if-match': '1' }, method) });
+      expect(res.status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it('a key whose scopes lack expenses:read reads nothing', async () => {
+    const { h, m } = await setup();
+    const key = (await read(await h.app.request(`/admin/v1/organizations/${m.id}/api-keys`, json({ name: 'old', scopes: ['payments:read'] }, admin)))) as { secret: string };
+    expect((await h.app.request('/v1/expenses', { headers: { authorization: `Bearer ${key.secret}` } })).status).toBe(403);
+  });
+});
+
+describe('MUT-718: money on a firm with synced members is written as the person, not with the firm-wide key', () => {
+  const PAYMENT = (customerId: string) => ({ customerId, currency: 'ILS', amount: '100.00', receivedOn: '2026-10-08' });
+
+  async function syncedFirm(refuse: boolean) {
+    const { h, m, mAuth } = await setup();
+    const integration = (await h.store.integrations.findByOrganizationAndProvider(m.id, 'MALAFAT'))!;
+    await h.store.externalIdentities.syncMembers({ organizationId: m.id, tenantId: integration.externalTenantId, members: [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }], at: h.clock.now, audit: [] });
+    const app = createApp({
+      store: h.store,
+      logger: pino({ level: 'silent' }),
+      rateLimiter: new SlidingWindowRateLimiter(1_000_000),
+      adminToken: ADMIN_TOKEN,
+      keyEnvironment: 'test',
+      version: '0.1.0-test',
+      now: () => h.clock.now,
+      refuseKeyMoneyWrites: refuse,
+      sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60, absoluteHours: 24, secureCookie: true, trustedProxyHops: 1 },
+    });
+    const c = await malafatClient(h, mAuth);
+    return { app, mAuth, c };
+  }
+
+  it('with the switch on, a key money write is refused with USE_PERSON_TOKEN; reads and non-money writes still work', async () => {
+    const { app, mAuth, c } = await syncedFirm(true);
+    const res = await app.request('/v1/payments', json(PAYMENT(c.id), { ...mAuth, ...idem() }));
+    expect(res.status).toBe(403);
+    expect((await read(res)).error).toMatchObject({ code: 'PRINCIPAL_NOT_ACCEPTED', details: { reason: 'USE_PERSON_TOKEN' } });
+    expect((await app.request('/v1/payments', { headers: mAuth })).status).toBe(200);
+    expect((await app.request('/v1/customers', json({ name: 'Another' }, { ...mAuth, ...idem() }))).status).toBe(201);
+  });
+
+  it('with the switch off (the default), the key still writes money', async () => {
+    const { app, mAuth, c } = await syncedFirm(false);
+    // Past the gate (the body here is not a complete payment, so validation answers, never the refusal).
+    expect((await app.request('/v1/payments', json(PAYMENT(c.id), { ...mAuth, ...idem() }))).status).toBe(422);
   });
 });

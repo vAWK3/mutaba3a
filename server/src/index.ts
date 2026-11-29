@@ -256,6 +256,7 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   malafatDelegation: config.MALAFAT_DELEGATION,
+  refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, API_VERSION } from '../app.js';
 import { generateApiKey } from '../auth/api-key.js';
-import { SCOPES } from '../auth/scopes.js';
+import { MALAFAT_REQUIRED_SCOPES, SCOPES } from '../auth/scopes.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 
@@ -83,7 +83,7 @@ describe('operations', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(doc.info.version).toBe(API_VERSION);
     // MUT-560: share links (ADR-247).
-    expect(API_VERSION).toBe('1.216.0-mut780');
+    expect(API_VERSION).toBe('1.217.0-mut712');
     for (const s of SCOPES) expect(doc.info.description).toContain(s);
     expect(doc.info.description).toContain('IDEMPOTENCY_KEY_REUSED');
     expect(Object.keys(doc.paths)).toEqual(
@@ -231,7 +231,8 @@ describe('API key authentication', () => {
   it('reports missing scopes for Malafat on a narrow key', async () => {
     const { key } = await provision(h, ['integration:read']);
     const body = await read(await h.app.request('/v1/integration', bearer(key.secret)));
-    expect(body.missingScopes).toEqual(SCOPES.filter((s) => s !== 'integration:read'));
+    expect(body.missingScopes).toEqual(MALAFAT_REQUIRED_SCOPES.filter((s) => s !== 'integration:read'));
+    expect(body.missingOptionalScopes).toEqual(['expenses:read']);
   });
 
   it('rate limits per key with headers and Retry-After', async () => {

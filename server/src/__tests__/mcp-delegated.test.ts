@@ -48,7 +48,7 @@ describe('Malafat’s connector on /mcp (AC1)', () => {
   it('acts only for a partner (the OWNER role Malafat’s sync gives, D3)', async () => {
     const h = await delegatedHarness();
     const firm = await malafatFirm(h);
-    const bookkeeper = await lawyer(h, firm, 'OFFICE_ADMIN');
+    const bookkeeper = await lawyer(h, firm, 'BOOKKEEPER');
     expect((await h.store.memberships.find(bookkeeper.userId, firm.organizationId))?.role).toBe('BOOKKEEPER');
     expect((await h.app.request(`/admin/v1/users/${bookkeeper.userId}/features/agent_access`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
     const conn = await connectDelegated(h, bookkeeper, firm);

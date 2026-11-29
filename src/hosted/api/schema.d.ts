@@ -4515,7 +4515,7 @@ export interface paths {
         get?: never;
         /**
          * Sync the firm’s members and roles from Malafat (MUT-594)
-         * @description The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER. A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A.
+         * @description The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), BOOKKEEPER → BOOKKEEPER (money only, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712). A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A.
          */
         put: {
             parameters: {
@@ -4661,7 +4661,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) */
+                /** @description Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -13260,7 +13260,7 @@ export interface paths {
         };
         /**
          * Expenses per currency for a date range, by category and by client
-         * @description Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client.
+         * @description Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read).
          */
         get: {
             parameters: {
@@ -13269,6 +13269,10 @@ export interface paths {
                     from?: string;
                     /** @description Inclusive; defaults to the last of this month */
                     to?: string;
+                    /** @description MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency */
+                    customerId?: string;
+                    /** @description MUT-717: only this matter’s expenses */
+                    projectId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -30994,7 +30998,8 @@ export interface components {
             received: boolean;
             owed: boolean;
             /** @enum {string} */
-            customer: "optional" | "linked-required";
+            customer: "optional" | "linked-required" | "linked-or-none";
+            owedNeedsMatter: boolean;
         };
         ProfileOwner: {
             /** Format: uuid */
@@ -31616,6 +31621,8 @@ export interface components {
             apiKey: components["schemas"]["ApiKeySummary"];
             requiredScopes: components["schemas"]["Scope"][];
             missingScopes: components["schemas"]["Scope"][];
+            optionalScopes: components["schemas"]["Scope"][];
+            missingOptionalScopes: components["schemas"]["Scope"][];
             integration: components["schemas"]["Integration"];
             server: {
                 version: string;
@@ -31659,7 +31666,7 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read";
         Integration: {
             /** Format: uuid */
             id: string;
@@ -31689,7 +31696,7 @@ export interface components {
                 /** Format: email */
                 email: string;
                 /**
-                 * @description PARTNER → OWNER, OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER
+                 * @description PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)
                  * @enum {string}
                  */
                 role: "PARTNER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN";
@@ -35384,7 +35391,7 @@ export interface components {
              */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
             /** @enum {string|null} */
-            malafatRole: "PARTNER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN" | null;
+            malafatRole: "PARTNER" | "BOOKKEEPER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN" | null;
             /** @description Malafat lists them, but they have not signed in to MTB3A yet */
             pending: boolean;
             you: boolean;

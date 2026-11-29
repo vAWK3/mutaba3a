@@ -75,7 +75,8 @@ describe('STORE_ACCESS', () => {
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
       expect(typeof access === 'object' && ('read' in access ? access.read : access.write), `${repo}.${method}`).toBe('expenses');
-      expect(outcome(principalStoreGuard('apiKey', null), repo, method), `${repo}.${method}`).toBe('PRINCIPAL_NOT_ACCEPTED:null');
+      // MUT-717: Malafat's key reads a connected firm's expenses (the routes decide which); every write stays refused.
+      expect(outcome(principalStoreGuard('apiKey', null), repo, method), `${repo}.${method}`).toBe(typeof access === 'object' && 'read' in access ? 'allowed' : 'PRINCIPAL_NOT_ACCEPTED:null');
       expect(outcome(principalStoreGuard('session', 'MALAFAT'), repo, method), `${repo}.${method}`).toBe('allowed');
     }
   });
@@ -453,8 +454,8 @@ describe('storeRefusal on the expenses row', () => {
     expect(storeRefusal('apiKey', null, { write: 'expenses' })?.code).toBe('PRINCIPAL_NOT_ACCEPTED');
   });
 
-  it('refuses Malafat’s key even an expense read, and lets a session read (MUT-42)', () => {
-    expect(storeRefusal('apiKey', null, { read: 'expenses' })?.code).toBe('PRINCIPAL_NOT_ACCEPTED');
+  it('lets Malafat’s key read expenses (MUT-717) and a session read too', () => {
+    expect(storeRefusal('apiKey', null, { read: 'expenses' })).toBeNull();
     expect(storeRefusal('session', null, { read: 'expenses' })).toBeNull();
     expect(storeRefusal('apiKey', null, { read: 'summaries' })).toBeNull();
   });

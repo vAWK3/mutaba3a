@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
-import { MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
+import { profileTypeOf } from '../personal-profile.js';
+import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -53,6 +54,8 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
           apiKey: serializeApiKey(apiKey),
           requiredScopes: [...MALAFAT_REQUIRED_SCOPES],
           missingScopes: missingScopes(apiKey.scopes, MALAFAT_REQUIRED_SCOPES),
+          optionalScopes: [...MALAFAT_OPTIONAL_SCOPES],
+          missingOptionalScopes: missingScopes(apiKey.scopes, MALAFAT_OPTIONAL_SCOPES),
           integration: integration ? serializeIntegration(integration) : null,
           server: { version, apiVersion: 'v1' as const, time: c.get('now')().toISOString() },
         },
@@ -135,7 +138,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         200: { description: 'Already bound to this tenant', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         201: { description: 'Bound', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         409: {
-          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE)',
+          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)',
           content: { 'application/json': { schema: ErrorEnvelopeSchema } },
         },
         422: { description: 'Validation or idempotency-key failure', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -155,6 +158,12 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
           });
         }
         return c.json({ integration: serializeIntegration(existing), created: false }, 200);
+      }
+
+      // MUT-721 (ADR-353 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
+      // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
+      if (!existing && profileTypeOf(organization) !== null) {
+        throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);

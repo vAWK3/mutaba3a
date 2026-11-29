@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.216.0-mut780
+  version: 1.217.0-mut712
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
     Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
@@ -669,10 +669,14 @@ components:
           enum:
             - optional
             - linked-required
+            - linked-or-none
+        owedNeedsMatter:
+          type: boolean
       required:
         - received
         - owed
         - customer
+        - owedNeedsMatter
     ProfileOwner:
       type: object
       properties:
@@ -2349,6 +2353,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Scope"
+        optionalScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        missingOptionalScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
         integration:
           $ref: "#/components/schemas/Integration"
         server:
@@ -2372,6 +2384,8 @@ components:
         - apiKey
         - requiredScopes
         - missingScopes
+        - optionalScopes
+        - missingOptionalScopes
         - integration
         - server
     Organization:
@@ -2477,6 +2491,7 @@ components:
         - attachments:write
         - summaries:read
         - audit:read
+        - expenses:read
     Integration:
       type: object
       nullable: true
@@ -2554,7 +2569,7 @@ components:
                   - OFFICE_ADMIN
                   - ASSOCIATE
                   - INTERN
-                description: PARTNER → OWNER, OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER
+                description: "PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)"
             required:
               - subject
               - email
@@ -12178,6 +12193,7 @@ components:
           nullable: true
           enum:
             - PARTNER
+            - BOOKKEEPER
             - OFFICE_ADMIN
             - ASSOCIATE
             - INTERN
@@ -20868,7 +20884,7 @@ paths:
       tags:
         - Integration
       summary: Sync the firm’s members and roles from Malafat (MUT-594)
-      description: "The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER. A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A."
+      description: "The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), BOOKKEEPER → BOOKKEEPER (money only, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712). A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A."
       security:
         - apiKey: []
       parameters:
@@ -20974,7 +20990,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE)
+          description: Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)
           content:
             application/json:
               schema:
@@ -26474,6 +26490,7 @@ paths:
         - session: []
         - deviceSession: []
         - delegated: []
+        - apiKey: []
       parameters:
         - schema:
             type: integer
@@ -26709,6 +26726,7 @@ paths:
         - session: []
         - deviceSession: []
         - delegated: []
+        - apiKey: []
       parameters:
         - schema:
             type: string
@@ -27156,6 +27174,7 @@ paths:
         - session: []
         - deviceSession: []
         - delegated: []
+        - apiKey: []
       description: "`disposition=inline` (MUT-575, as the library route since MUT-260) signs a URL that displays the file instead of saving it, for the desk's preview. The default `attachment` saves it."
       parameters:
         - schema:
@@ -27290,11 +27309,12 @@ paths:
       tags:
         - Expenses
       summary: Expenses per currency for a date range, by category and by client
-      description: Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client.
+      description: "Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read)."
       security:
         - session: []
         - deviceSession: []
         - delegated: []
+        - apiKey: []
       parameters:
         - schema:
             type: string
@@ -27311,6 +27331,22 @@ paths:
           required: false
           description: Inclusive; defaults to the last of this month
           name: to
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency"
+          required: false
+          description: "MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency"
+          name: customerId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-717: only this matter’s expenses"
+          required: false
+          description: "MUT-717: only this matter’s expenses"
+          name: projectId
           in: query
       responses:
         "200":

@@ -322,6 +322,8 @@ export interface AppDependencies {
    * refused, the token endpoint serves no confidential client, and Connected apps and the operator switch answer 404.
    */
   malafatDelegation?: boolean;
+  /** MUT-718 (MALAFAT_REFUSE_KEY_MONEY_WRITES): refuse Malafat's key a money write on a firm with synced members. Absent or false = allowed. */
+  refuseKeyMoneyWrites?: boolean;
   /** MUT-596 (OAUTH_CLIENT_LOCAL_HTTP): a confidential client may publish its keys over http on this machine (local QA). */
   oauthClientLocalHttp?: boolean;
   /** MUT-595 (MALAFAT_SIGN_IN): Sign in with Malafat; null or absent = its routes answer 404. */
@@ -451,7 +453,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.216.0-mut780';
+export const API_VERSION = '1.217.0-mut712';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -574,6 +576,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       delegation: { service: oauthService, on: malafatDelegation },
+      ...(deps.refuseKeyMoneyWrites ? { refuseKeyMoneyWrites: true } : {}),
     }),
   );
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.

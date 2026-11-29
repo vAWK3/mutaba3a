@@ -94,8 +94,8 @@ describe('the organization key (AC2)', () => {
     const minted = await h.app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: h.clientId, refresh_token: 'mrt_x', client_assertion_type: ASSERTION_TYPE, client_assertion: firm.orgKey }));
     expect(minted.status).toBe(401);
     expect((await read(minted)).error).toBe('invalid_client');
-    // On the person's routes: it was never one of the principals.
-    const expenses = await h.app.request('/v1/expenses', { headers: { authorization: `Bearer ${firm.orgKey}` } });
+    // On the person's routes: it was never one of the principals (MUT-717: expenses are readable by the key, never writable).
+    const expenses = await h.app.request('/v1/expenses', { method: 'POST', headers: { authorization: `Bearer ${firm.orgKey}`, 'content-type': 'application/json' }, body: '{}' });
     expect(expenses.status).toBe(403);
   });
 

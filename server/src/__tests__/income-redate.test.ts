@@ -358,15 +358,14 @@ describe('what may not be touched (AC5)', () => {
     expect(await s.h.store.payments.getById(s.plain.id, received.id)).toMatchObject({ receivedOn: '2026-10-08', version: received.version });
   });
 
-  it("a Malafat-fed profile's capture → 404 via /v1/income, 403 READ_ONLY_PROFILE via /v1/payments (D2)", async () => {
+  it("a Malafat-fed profile's capture: a Partner re-dates it by role via /v1/income and /v1/payments (MUT-712, was 404 and 403)", async () => {
     const s = await setup();
     const capture = (await s.h.store.payments.capture({ organizationId: s.m.id, customerId: null, projectId: null, currency: 'ILS', amountMinor: 1000n, receivedOn: '2026-10-08', method: 'CASH', notes: null, requestId: null, createdByUserId: s.u.id, captureSource: 'app' }, s.h.clock.now)).payment;
 
-    expect((await s.h.app.request(`/v1/income/${capture.id}`, patch({ occurredOn: '2026-10-01' }, s.u.as(s.m.id), 1))).status).toBe(404);
-    const viaPayments = await s.h.app.request(`/v1/payments/${capture.id}`, patch({ receivedOn: '2026-10-01' }, s.u.as(s.m.id), 1));
-    expect(viaPayments.status).toBe(403);
-    expect(await errorOf(viaPayments)).toMatchObject({ code: 'READ_ONLY_PROFILE' });
-    expect(await s.h.store.payments.getById(s.m.id, capture.id)).toMatchObject({ receivedOn: '2026-10-08', version: 1 });
+    expect((await s.h.app.request(`/v1/income/${capture.id}`, patch({ occurredOn: '2026-10-01' }, s.u.as(s.m.id), 1))).status).toBe(200);
+    const viaPayments = await s.h.app.request(`/v1/payments/${capture.id}`, patch({ receivedOn: '2026-09-30' }, s.u.as(s.m.id), 2));
+    expect(viaPayments.status).toBe(200);
+    expect(await s.h.store.payments.getById(s.m.id, capture.id)).toMatchObject({ receivedOn: '2026-09-30', version: 3 });
   });
 
   it('an INTEGRATION payment and an INSTALLMENT receivable on the person’s own profile → 404', async () => {

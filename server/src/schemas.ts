@@ -165,6 +165,9 @@ export const IntegrationStatusResponseSchema = z
     /** Scopes Malafat needs for the full Money experience, and which of them this key lacks. */
     requiredScopes: z.array(ScopeSchema),
     missingScopes: z.array(ScopeSchema),
+    /** MUT-717: scopes Malafat uses when held (expenses:read, to show a firm’s costs); never required. */
+    optionalScopes: z.array(ScopeSchema),
+    missingOptionalScopes: z.array(ScopeSchema),
     integration: IntegrationSchema.nullable(),
     server: z.object({ version: z.string(), apiVersion: z.literal('v1'), time: z.string().datetime() }),
   })
@@ -4988,6 +4991,8 @@ const expenseBucket = { total: AmountSchema, count: z.number().int() };
 export const ExpenseSummaryQuerySchema = z.object({
   from: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to the first of this month in the organization timezone' }),
   to: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to the last of this month' }),
+  customerId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency' }),
+  projectId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this matter’s expenses' }),
 });
 export const ExpenseSummarySchema = z
   .object({
