@@ -33,6 +33,15 @@ describe('faqFor', () => {
     expect(ids({ signupOpen: true, starter: true })).toHaveLength(FAQ_ENTRIES.length);
   });
 
+  it('asks in the page order, and no longer asks about trying it or backing up', () => {
+    expect(ids({ signupOpen: true, starter: true })).toEqual([
+      'free', 'invoices', 'receipts', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
+    ]);
+    expect(ids({ signupOpen: true, starter: false })).toEqual([
+      'free', 'receipts', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
+    ]);
+  });
+
   it('answers the free-plan question for closed signup, open signup and Starter', () => {
     expect(answer({ signupOpen: false, starter: false }, 'free')).toBe('landing.faq.free.a');
     expect(answer({ signupOpen: true, starter: false }, 'free')).toBe('landing.faq.free.aOpen');
