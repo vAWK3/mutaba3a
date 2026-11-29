@@ -112,8 +112,9 @@ test('A new person signs up in Arabic and lands signed in on their personal prof
     const mail = await mailTo(arabic, 'finish-signup');
     expect(mail.locale).toBe('ar');
     await page.goto(setupLinkIn(mail));
-    await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
+    // MUT-788: the choice is the first screen; the password comes after it
     await expect(page.getByRole('heading', { level: 1, name: CHOICE.ar.title })).toBeVisible();
+    await expect(page.getByLabel(COPY.ar.password)).toHaveCount(0);
     await page.getByRole('button', { name: CHOICE.ar.business }).click();
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
     await expect(page.getByLabel('الحساب')).toHaveValue(arabic);
@@ -307,8 +308,11 @@ test('At 375 px in Arabic, every signup screen fits with nothing scrolling sidew
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.sent })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'check your email at 375 px');
   });
-  await step('/setup for the new account fits', async () => {
+  await step('/setup for the new account fits: the choice first, then the password', async () => {
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await expect(page.getByRole('heading', { level: 1, name: CHOICE.ar.title })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'the signup choice at 375 px');
+    await page.getByRole('button', { name: CHOICE.ar.business }).click();
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
     await expectNoHorizontalOverflow(page, '/setup at 375 px');
   });

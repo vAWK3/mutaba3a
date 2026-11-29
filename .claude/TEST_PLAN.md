@@ -88,6 +88,14 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Release-QA specs written, not yet run (2026-11-29, web v0.5.0 → main)
+
+Written under the "build only, no tests today" rule; one QA session runs them. Order of risk: the live ones need the
+`portal-selfservice` env (Docker `mutaba3a-test-pg`, Tesseract, and an OCR venv with zxing-cpp).
+- Never run before: `portal-selfservice.signup-path.*` (six flows), `portal.account-roles.*`, `portal.you.{account-end,account-end-arabic,profile-logos,get-started-tab}`, `portal.sharing.viewer-timezone`, `portal-selfservice.operator.{accountant-approval,accountant-role,times-24h,times-24h-arabic}`, `portal-selfservice.receipts.qr-einvoice`, `portal-selfservice.statement.live-csv`, `portal-selfservice.two-factor.enrol-resume`, `portal.get-started.*`, `portal.client-statement.*`, `portal.expenses.edit-currency`.
+- Edited so they still hold after MUT-787/788 and the You second screen (re-run these too): `portal-selfservice.{signup.create,signup.375,mail.mail-frame,mail.mail-directional-art,passkeys.suggest-first-sign-in}`, `portal-live.*` (they sign up through `finishSignupInPage`), and every desk spec (`client-books`, `accountant-desk`, `accountant-invite`, `vat-period`, `direction`, `share-link`: the stub is an approved accountant now).
+- Not covered by a flow: VAT yearly due date 31 March (server unit tests only), "Add a business" (no such entry exists on main).
+
 ## Signup choice and paths (MUT-788, 2026-11-29)
 
 - `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.

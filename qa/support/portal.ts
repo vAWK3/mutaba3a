@@ -45,6 +45,14 @@ export interface StubProfile {
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
   billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'FREELANCER' | 'FIRM' | null; until: string | null };
+  /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
+  hasLogo?: boolean;
+}
+
+/** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
+export interface StubRoles {
+  business: boolean;
+  accountant: boolean;
 }
 
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
@@ -73,6 +81,7 @@ export function hostedProfile(p: StubProfile) {
     role: p.firm ? (p.role ?? 'OWNER') : null,
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
+    ...(p.hasLogo ? { hasLogo: true } : {}),
   };
 }
 
@@ -115,6 +124,8 @@ export function meBody(
   language: 'en' | 'ar' = 'en',
   suggestions = { off: false, dismissed: [] as string[] },
   terms: { version: string; accepted: boolean } | null = { version: QA_TERMS_VERSION, accepted: true },
+  /** MUT-787: a plain business owner by default; the accountant surfaces need `accountant: true` (the operator's flag). */
+  roles: StubRoles = { business: true, accountant: false },
 ) {
   return {
     user: {
@@ -130,6 +141,7 @@ export function meBody(
       closure: null as { requestedAt: string; deleteAfter: string } | null,
       // MUT-433: no operator-granted features.
       features: [] as string[],
+      roles,
     },
     profiles: profiles.map(hostedProfile),
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },

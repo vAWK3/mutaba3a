@@ -28,6 +28,19 @@
 
 ---
 
+## 2026-11-29 · Release-QA specs for the work since web v0.5.0 (nothing run; a QA session runs them)
+
+### Added
+- Release-QA features and specs: `portal.account-roles.{grant-without-role,accountant-sees-both,approval-cleared}` (MUT-787), `portal.you.{account-end,account-end-arabic,profile-logos,get-started-tab}`, `portal.sharing.viewer-timezone`, `portal-selfservice.signup-path.{signup-business-required,signup-private-arabic,get-started-dismiss-everywhere}` (MUT-788/675), `portal-selfservice.operator.{accountant-role,times-24h,times-24h-arabic}` (MUT-787, 24-hour times), `portal-selfservice.receipts.qr-einvoice` (MUT-490, fixture `qa/fixtures/receipts/syn-qr-jofotara.png`), `portal-selfservice.statement.live-csv` (MUT-9 on the live API), `portal-selfservice.two-factor.enrol-resume` (MUT-710).
+
+### Changed
+- `signup-path` moved from the stubbed `portal` app to `portal-selfservice` (it reads the live outbox); tags are `@portal-selfservice.signup-path.*`.
+- Stale specs fixed for a signup link's choice screen (`signup.spec`, `mail.spec`, `passkeys.spec`, `support/livePortal.ts`) and for the roles flag: the stub `/v1/me` carries `user.roles` (`meBody`, `ClientBooksApi` defaults to an approved accountant, `roles` option).
+- `qa.config.mjs`: the new signup files, Get started, MUT-9 and MUT-490 code join the `portal-selfservice` watch and leave `portal`'s.
+
+### Technical
+- Support: `chooseSignupPath`, `passReceiptTour` (`support/selfService.ts`); `StubProfile.hasLogo`, `StubRoles` (`support/portal.ts`).
+
 ## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
 
 ### Added

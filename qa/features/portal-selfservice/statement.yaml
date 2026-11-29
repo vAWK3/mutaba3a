@@ -1,0 +1,26 @@
+app: portal-selfservice
+area: statement
+title: Client statement download on a live API (MUT-9)
+tier: secondary
+# MUT-9 (ADR-355): the stubbed flows (portal/client-statement.yaml) prove the file's layout; this one proves it against the
+# real server's statement route (range, opening balance, running balance, totals) on the live dev API.
+paths:
+  - src/hosted/components/ledger/StatementDrawer.tsx
+  - src/hosted/format/statementCsv.ts
+  - src/hosted/data/statementExport.ts
+  - src/lib/csv.ts
+  - server/src/routes/customers.ts
+features:
+  - id: live-csv
+    title: On a live API a client's statement for Last 3 months opens at the earlier balance and closes at the ledger card's balance
+    tier: secondary
+    tickets: [MUT-9]
+    steps:
+      - A business owner has a client with an old 800.00 charge, then 1,200.00 and 300.00 owed and 500.00 received in the last month
+      - Open the client and choose Last 3 months
+      - Press Download statement, then Download
+    expect:
+      - The ledger card shows the closing balance 1,800.00
+      - The file starts with the byte-order mark and opens at "Opening balance" 800.00, with no line for the old charge
+      - Its three movements are oldest first with running balances 2000.00, 1500.00 and 1800.00
+      - Its total row reads 1500.00 billed, 500.00 received, 1800.00 balance, the card's balance

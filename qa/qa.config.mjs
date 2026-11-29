@@ -108,6 +108,8 @@ export default {
         '!src/hosted/components/PasskeySuggestion.tsx', '!src/hosted/data/{passkeyPrompt,passkeyPromptQueries}.ts',
         // MUT-619: the setup page's passkey step too (the rest of /setup stays here: portal.setup is the no-passkey device).
         '!src/hosted/pages/auth/SetupPasskeyStep.tsx',
+        // MUT-788: a signup link's choice, business screen and receipt tour need a real signup mail and the live API: portal-selfservice's.
+        '!src/hosted/pages/auth/{SignupChoiceStep,SignupBusinessStep,SignupScanTour,signupPath,signupBusiness}.*', '!src/hosted/components/AddClientDrawer.tsx',
         // MUT-434: connecting an agent needs the live API's OAuth server and /mcp: the portal-selfservice app's.
         '!src/hosted/pages/connect/**', '!src/hosted/components/{ConnectClaudeDrawer,CopyField}.tsx', '!src/hosted/data/oauthQueries.ts', '!src/hosted/session/features.ts',
         // MUT-460: the operator console needs the live API's operator gate and a real passkey step-up.
@@ -115,7 +117,7 @@ export default {
         // MUT-596: Sign in with Malafat and its account screens need the live API and the Malafat stub: portal-selfservice's.
         '!src/hosted/pages/auth/malafat/**', '!src/hosted/components/{ConnectedAppsDrawer,MalafatMembersSection,MalafatMark,SecondWayIn}.tsx',
         // MUT-710: the two-step drawer, its code fields and the sign-in's second step need the live API: portal-selfservice's.
-        '!src/hosted/twoFactor/{TwoFactorDrawer,TwoFactorFields,TwoFactorStep}.tsx',
+        '!src/hosted/twoFactor/{TwoFactorDrawer,TwoFactorFields,TwoFactorStep,enrolmentResume}.*',
         // MUT-535: the monthly summary's switch and turn-it-off page are read through the live API's job and outbox: portal-live's.
         '!src/hosted/components/MonthlySummarySwitchRow.tsx', '!src/hosted/pages/mail-off/**',
         // MUT-759: the pilot needs a real pilot grant, its Welcome flag and the usage firsts on the live API: portal-selfservice's.
@@ -242,6 +244,24 @@ export default {
         // MUT-619: the passkey step at the end of /setup, offered on the same relying party.
         'src/hosted/pages/auth/SetupPage.tsx',
         'src/hosted/pages/auth/SetupPasskeyStep.tsx',
+        // MUT-788: the signup choice, the business screen (and its address) and the private path's receipt tour, then the
+        // Get started facts the new business reads (MUT-675) and the roles /v1/me carries (MUT-787).
+        'src/hosted/pages/auth/{SignupChoiceStep,SignupBusinessStep,SignupScanTour,signupPath,signupBusiness}.*',
+        'src/hosted/components/AddClientDrawer.tsx',
+        'src/components/illustrations/generated/Signup*',
+        'src/components/icons/generated/Choice*',
+        'server/src/get-started/**',
+        'server/src/routes/get-started.ts',
+        'server/src/organization-address.ts',
+        'server/src/routes/me.ts',
+        // MUT-9: the client statement's CSV against the live statement route.
+        'src/hosted/components/ledger/StatementDrawer.tsx',
+        'src/hosted/format/statementCsv.ts',
+        'src/hosted/data/statementExport.ts',
+        'src/lib/csv.ts',
+        'server/src/routes/customers.ts',
+        // MUT-490: the QR on an e-invoice (ZATCA, JoFotara) is read on the receipt-ocr sidecar and the API's own TLV reader.
+        'server/src/receipts/extract/qr*.ts',
         // MUT-434: OAuth for MCP agents needs the live API (its issuer, tokens and /mcp).
         'server/src/oauth/**',
         'server/src/routes/oauth.ts',
