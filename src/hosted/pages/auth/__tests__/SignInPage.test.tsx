@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { fail, ok, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import { MODE_KEY } from '../../../session/mode';
 
 /** `/sign-in` and the self-service doors (MUT-368): what shows depends on what the server opens (D1, D14). */
 
@@ -74,5 +75,15 @@ describe('an account waiting for review (MUT-367)', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("That email and password don't match.");
     expect(screen.queryByText("We're reviewing your account")).toBeNull();
+  });
+});
+
+describe('the session check on the way to sign-in', () => {
+  it('a 401 from the first check opens the form at once; sign-in does not ask /v1/me and show a second loader', async () => {
+    localStorage.setItem(MODE_KEY, 'remote');
+    const api = stubApi(routes(null));
+    renderPortal('/');
+    await screen.findByLabelText('Email');
+    expect(api.count('GET /v1/me')).toBe(1);
   });
 });

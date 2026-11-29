@@ -5,6 +5,19 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Portal release-QA specs green on preview builds
+
+### Fixed
+- Sign-in no longer shows a second "Checking your session" loader after a 401: `SignInPage` and `SignedOutOnly` read the session with `retryOnMount: false`, so an already-failed check isn't asked again on mount (unit test in `SignInPage.test.tsx`).
+- `portal.signin.boot-slow-session` (both variants): the slow-session delay is 6 s, so "Still connecting…" stays visible long enough to be seen (it was a sub-second window at 4 s).
+- `portal.expenses.edit-receipts`: waits for the storage PUT and the complete call (the row shows before they finish), and asserts the MUT-277 edit body (amount and currency only when changed).
+- `portal.shell.navigate`: a profile route (`/v1/profiles/{id}/vat-periods/current`, MUT-782/783) names its profile in the path, which counts as this profile.
+
+### Added
+- QA feature `portal-selfservice.operator.admin-signup-reviews-retired` and its spec: maps `server/src/routes/admin-signup-reviews.ts` (MUT-956). Needs the live API; not run here.
+
+---
+
 ## [Unreleased] - 2026-11-29 - Release blockers from the final release QA
 
 ### Fixed

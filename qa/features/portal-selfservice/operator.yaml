@@ -22,6 +22,7 @@ paths:
   - server/src/auth/step-up.ts
   - server/src/email/review-digest.ts
   - server/src/routes/admin-billing.ts
+  - server/src/routes/admin-signup-reviews.ts
   - server/src/routes/admin.ts
   - server/src/routes/admin-users.ts
   - src/hosted/components/YouRows.tsx
@@ -56,6 +57,20 @@ features:
     expect:
       - The page reads right to left with no sideways scroll
       - The history reads "لا سجل"
+  - id: admin-signup-reviews-retired
+    title: With open sign-up, the admin token's signup-review routes still list the history and refuse approve and decline
+    tickets: [MUT-367, MUT-737]
+    paths:
+      - server/src/routes/admin-signup-reviews.ts
+      - server/src/operator/actions/signupReviews.ts
+    steps:
+      - Ask the admin signup-review list for the pending and the decided reviews, with the admin token
+      - Ask it again with no token
+      - Try to approve, then decline, a signup
+    expect:
+      - Both lists answer 200 with a data list and no next page
+      - Without the token it answers 401
+      - Approve and decline each answer 409 SIGNUP_REVIEW_RETIRED
   - id: step-up-passkey
     title: A stale step-up asks for the passkey on the same tap; cancelling it changes nothing
     tickets: [MUT-460, TD-371]
