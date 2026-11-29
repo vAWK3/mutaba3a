@@ -38,8 +38,10 @@ export const PLACEHOLDER_SCENE: SceneArtName = 'empty-state';
  * `drop-in`: the empty states' one-shot (minimal tier, under a second): the nuqta drops onto the art.
  * `plan-upgraded` (MUT-734) and `gift-month` (MUT-733): the 2026-11-27 moments, each built in CSS from its spec in
  * `docs/design/motion/2026-11-27/<moment>/`; they play once on mount and reduced motion shows the still (the art).
+ * `bill-paid` (MUT-309): the paper rises, the stamp lands and the check draws, done by 600 ms; reduced motion fades the
+ * still in. A page tunes the drop-in with `--scene-drop-distance`, `--scene-drop-duration` and `--scene-drop-ease`.
  */
-export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'none';
+export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'bill-paid' | 'none';
 
 function isDrawn(name: string): name is SceneArtName {
   return Object.hasOwn(SCENE_ART, name);

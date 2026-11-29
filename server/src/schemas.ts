@@ -1551,6 +1551,18 @@ export const TwoFactorStateSchema = z
   })
   .openapi('TwoFactorState');
 
+/**
+ * MUT-787 (ADR-363): the account's roles, stored on the person. `business`: the person chose "For a business" at
+ * signup, created or retyped a business profile (never turned off). `accountant`: the
+ * operator's flag, set and cleared with desk approval; only the operator changes it. A client-book grant gives neither.
+ * `choiceMade` (since 1.225.0-mut787): the person has made the signup choice, business or private, on any client
+ * (signup, POST /v1/me/signup-choice, or a business profile). The phone asks the choice only while false.
+ */
+export const AccountRolesSchema = z.object({ business: z.boolean(), accountant: z.boolean(), choiceMade: z.boolean() }).openapi('AccountRoles');
+
+/** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.225.0-mut787. "business" or "private" ("For my own expenses"). */
+export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 'private']) }).strict().openapi('SignupChoiceRequest');
+
 export const MeSchema = z
   .object({
     user: z.object({
@@ -1585,8 +1597,8 @@ export const MeSchema = z
       operator: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
-      /** MUT-787 (ADR-353): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
-      roles: z.object({ business: z.boolean(), accountant: z.boolean() }),
+      /** MUT-787 (ADR-363): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
+      roles: AccountRolesSchema,
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
@@ -1865,7 +1877,7 @@ export const SetupLinkRedeemRequestSchema = z
     recoveryCode: z.string().min(8).max(20).optional(),
     /** MUT-765: required on the link of an account an accountant created (the check's `claim`): the six digits he said. */
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
-    /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. Absent means false; ignored for other links. */
+    /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. MUT-787: false records the private choice (`roles.choiceMade`); absent records no choice. Ignored for other links. */
     business: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
@@ -4646,6 +4658,8 @@ export const ReceiptSuggestionSchema = z
     email: suggestedField(z.string().min(1).max(254)).optional(),
     /** MUT-557: nine digits, read only beside its label (every reader sends the bare digits). Since 1.106.0-mut557. */
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
+    /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.225.0-mut787. */
+    unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
   })
   .openapi('ReceiptSuggestion');
 

@@ -1,13 +1,15 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import type { BillDetail, HostedProfile } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useRecordBillPayment } from '../../data/billQueries';
 import { billPaymentBody, leftAfter, payAmountError } from '../../data/billRules';
-import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
+import { formatDecimal, isZeroDecimal } from '../../format/DecimalAmount';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
+import { CountingAmount } from '../CountingAmount';
 import { AlertIcon } from '../Icons';
 import { billRefusal, endsAttempt } from './billApiErrors';
 import { BillAmounts } from './BillAmounts';
@@ -17,7 +19,13 @@ import { BillAmounts } from './BillAmounts';
  * to what is left, the date to the profile's today, the method to Bank transfer; "Left after this" follows the typed
  * amount. More than what is left is refused at the field, by the rule and by the server (another payment may have
  * landed). Done returns to the details with what is left said (`onDone`).
+ *
+ * "Left after this" counts to its new value once typing pauses for 120 ms (Claude Design motion note 1, 2026-11-29),
+ * and a confirmed payment is counted as `bill_payment_recorded` (contract 2.17.0): the currency, whether it paid the
+ * bill in full, which payment it is on the bill and where; never the amount or the vendor.
  */
+/** How long typing must pause before "Left after this" counts (motion note 1). */
+const COUNT_AFTER_TYPING_MS = 120;
 const FORM_ID = 'hosted-bill-pay-form';
 const METHODS = ['BANK', 'CASH'] as const;
 type Method = (typeof METHODS)[number];
@@ -61,7 +69,9 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
     try {
       await record.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
-      onDone(after ?? '0');
+      const left = after ?? '0';
+      void trackPortal('bill_payment_recorded', { currency: bill.currency, paid_in_full: isZeroDecimal(left), part_number: partNumber(bill), place: 'drawer' });
+      onDone(left);
     } catch (error) {
       if (endsAttempt(error)) attempt.succeeded();
       const refusal = billRefusal(error, 'payment', money);
@@ -160,9 +170,14 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
           <input id={ids.reference} type="text" className="input" dir="ltr" value={reference} onChange={(event) => setReference(event.target.value)} />
         </div>
         <p className="hp-bill-after">
-          <span>{t('hosted.bills.pay.leftAfter')}</span> {after === null ? <span aria-hidden="true">—</span> : <DecimalAmount value={after} currency={bill.currency} />}
+          <span>{t('hosted.bills.pay.leftAfter')}</span> <CountingAmount value={after} currency={bill.currency} delayMs={COUNT_AFTER_TYPING_MS} />
         </p>
       </form>
     </Drawer>
   );
+}
+
+/** Which payment this is on the bill: the ones not reversed, plus this one. */
+function partNumber(bill: BillDetail): number {
+  return bill.payments.filter((payment) => payment.status !== 'REVERSED').length + 1;
 }

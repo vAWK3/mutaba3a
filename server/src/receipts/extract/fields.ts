@@ -1,5 +1,5 @@
 import { type Buyer, EMAIL, isTableHeader, PHONE_NUMBER, REGISTRATION_NUMBER, startsBody } from './buyer.js';
-import { ALLOCATION, COMPANY, CUSTOMER_NUMBER, DATE_LABEL, hasKeyword, NOT_TOTAL, NOT_VENDOR, PHONE, REGISTRATION, STREET, TOTAL } from './keywords.js';
+import { ALLOCATION, COMPANY, CUSTOMER_NUMBER, DATE_LABEL, DETAIL_SECTION, hasKeyword, NOT_TOTAL, NOT_VENDOR, PHONE, REGISTRATION, STREET, TOTAL, VENDOR_PHONE_LABEL } from './keywords.js';
 import { countMatches, foldForMatch, hasEmbeddedLatin } from './normalize.js';
 import type { Row } from './types.js';
 
@@ -119,6 +119,10 @@ function itemBody(rows: readonly Row[]): Set<Row> {
     for (const row of rows.slice(start, end)) body.add(row);
     start = Math.max(start, end - 1);
   }
+  // MUT-637: a detail section a bill prints after its total, with no table header: its rows are billed lines too, unless
+  // one is labelled as the vendor's own phone.
+  const detail = rows.findIndex((row) => hasKeyword(row.folded, DETAIL_SECTION));
+  if (detail >= 0) for (const row of rows.slice(detail)) if (!hasKeyword(row.folded, VENDOR_PHONE_LABEL)) body.add(row);
   return body;
 }
 

@@ -58,6 +58,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.15.0': '6ac51fbff81d3a073da666a30e0b27a3a39ee97c722237d17a6f1c008cd2eb4f',
   // MUT-785 and MUT-786: two more portal guides in the `guide` enum (issue_first_invoice, accountant_access).
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
+  // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
+  '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -241,6 +243,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
       payment_recorded: ['portal', 'ios', 'android'],
+      // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
+      bill_payment_recorded: ['portal', 'ios', 'android'],
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],
@@ -306,6 +310,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
     expect(shape('guide_opened')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
     expect(shape('guide_finished')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
+  });
+
+  it('MUT-309: bill_payment_recorded carries the currency, whether it paid in full, which payment it is and where; never the amount or the vendor', () => {
+    const props = contract.events?.bill_payment_recorded?.properties ?? {};
+    const shape = Object.fromEntries(Object.entries(props).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+    expect(shape).toEqual({ currency: 'currency', paid_in_full: 'boolean', part_number: 'integer', place: ['drawer'] });
   });
 
   it('MUT-575: the accountant and share-link events carry exactly their agreed properties', () => {

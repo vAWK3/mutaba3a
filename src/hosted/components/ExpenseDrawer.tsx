@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { expenseKey, useCreateExpense, useDeleteExpense, useExpense, useUpdateExpense } from '../data/expenseQueries';
 import { useToast } from './Toast';
+import { AlertIcon } from './Icons';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { QueuedReceipts } from './ReceiptPickButton';
@@ -101,6 +102,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const createdId = useRef<string | null>(null);
   // Save is one step from the click until the create settles; a second click or Enter in between must not POST again.
   const saving = useRef(false);
+  // MUT-277: "changed elsewhere" is a bar in the drawer above the footer buttons, never a toast over them. It stays until the next Save.
+  const [conflict, setConflict] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -136,6 +139,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const onSubmit = async (values: HostedExpenseFormValues) => {
     if (saving.current) return;
     saving.current = true;
+    setConflict(false);
     try {
       if (mode === 'edit' && existingExpense) {
         // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
@@ -180,6 +184,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       // A stale version: refetch, so the form refills at the new version and the next Save carries it.
       if (existingExpense && error instanceof ApiError && error.code === 'CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) });
+        setConflict(true);
+        return;
       }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
@@ -236,6 +242,12 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
+          {conflict && (
+            <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
+              <AlertIcon />
+              <span>{errorLabels.conflict}</span>
+            </div>
+          )}
           <div className="drawer-footer-left">
             {mode === 'edit' && (
               <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={askDelete}>

@@ -513,6 +513,17 @@ export class PrismaLedgerStore implements LedgerStore {
       else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
       return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
+    markBusiness: async (id, at) => {
+      // MUT-787 (ADR-363): a conditional write, so a repeat, a second business profile or a second device keeps the first time.
+      await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
+    recordSignupChoice: async (id, choice, at) => {
+      // MUT-787 (ADR-363): conditional writes, so a repeat or a second device keeps the first time; private never clears business.
+      if (choice === 'business') await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, privateChosenAt: null }, data: { privateChosenAt: at, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -2387,6 +2398,7 @@ export class PrismaLedgerStore implements LedgerStore {
               emailVerifiedAt: input.at,
               trialStartedAt: input.trialStartsAt,
               businessAt: input.businessAt ?? null,
+              privateChosenAt: input.privateChosenAt ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
@@ -6370,7 +6382,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
  */
 async function insertPerson(
   tx: Prisma.TransactionClient,
-  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null },
+  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null; privateChosenAt?: Date | null },
 ) {
   const user = await tx.user.create({
     data: {
@@ -6384,6 +6396,7 @@ async function insertPerson(
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
       businessAt: input.businessAt ?? null,
+      privateChosenAt: input.privateChosenAt ?? null,
       createdAt: input.at,
       updatedAt: input.at,
     },
@@ -6470,6 +6483,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     closure: closureOf(row),
     operatorAt: row.operatorAt,
     businessAt: row.businessAt,
+    privateChosenAt: row.privateChosenAt,
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,

@@ -45,7 +45,7 @@ async function fillBusiness(page: Page, language: Language, postal?: string) {
 
 /** The signed-in person's /v1/me and Get started, read as the page reads them (the page's own session cookie). */
 async function meOf(page: Page) {
-  return (await (await page.request.get('/v1/me')).json()) as { user: { roles: { business: boolean; accountant: boolean } } };
+  return (await (await page.request.get('/v1/me')).json()) as { user: { roles: { business: boolean; accountant: boolean; choiceMade: boolean } } };
 }
 const stepsOf = async (page: Page) => (await (await page.request.get('/v1/me/get-started')).json()) as { steps: Array<{ id: string; done: boolean }>; dismissed: boolean };
 
@@ -70,7 +70,7 @@ test('A person chooses a business, fills the business screen with a full address
     await expect(page.getByRole('button', { name: c.addExpense })).toBeVisible();
   });
   await step('The account has the business role and no accountant role (MUT-787)', async () => {
-    expect((await meOf(page)).user.roles).toEqual({ business: true, accountant: false });
+    expect((await meOf(page)).user.roles).toEqual({ business: true, accountant: false, choiceMade: true });
   });
 });
 
@@ -100,7 +100,7 @@ test('A person chooses for their own expenses and walks the three receipt screen
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
   });
   await step('The account has no business role, and its Get started steps have no client or expense step', async () => {
-    expect((await meOf(page)).user.roles).toEqual({ business: false, accountant: false });
+    expect((await meOf(page)).user.roles).toEqual({ business: false, accountant: false, choiceMade: true });
     const ids = (await stepsOf(page)).steps.map((s) => s.id);
     expect(ids).not.toContain('client');
     expect(ids).not.toContain('expense');
