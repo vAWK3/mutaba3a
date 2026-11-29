@@ -240,6 +240,12 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
 
   const onSubmit = async (values: HostedExpenseFormValues) => {
     setBanner(null);
+    // MUT-633: a receipt in a currency MTB3A doesn't take is never filed in the form's default currency unseen: the currency is picked by hand.
+    const currencyState = form.getFieldState('currency');
+    if ((prefill.unsupported ?? late?.unsupported) && !currencyState.isDirty && !currencyState.isTouched) {
+      setBanner(t('hosted.receipts.review.pickCurrency'));
+      return;
+    }
     // A1: no `suggested` (approve would replace the stored one, and the portal reads nothing); A13: no captureSource.
     const body = createExpenseBody(values, { firm: profile.firm });
     // A13: the next receipt from the list as it stands, before approving invalidates it.
