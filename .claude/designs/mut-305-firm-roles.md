@@ -12,7 +12,7 @@ Acceptance (ticket + Jira comments 12081, 12097, 12253, 13308):
 - [ ] Existing single-member profiles, and every profile with firm features off, behave exactly as before.
 - [ ] Audit events record the acting member (already true: `actorOf` credits the session's user; a test pins it for a submitter).
 - [ ] A submitter sees only their own expenses and receipts, on the profile and in the cross-profile feed, and no firm totals (MUT-596 scenario 4).
-- [ ] The records export of a firm is the OWNER's only (comment 12253).
+- [ ] The records export of a firm is the OWNER's and BOOKKEEPER's, never a SUBMITTER's (comment 12253; R6).
 - [ ] `GET /v1/me` `access` comes from the same derivation as the route and store checks (D1).
 - [ ] Server tests including `test:db`. Portal and phone hiding are follow-ups (§8).
 
@@ -70,7 +70,7 @@ A SUBMITTER holds `expenses:read` and `expenses:write`, and the store guard narr
 
 ### 2.7 Records export (R6)
 
-`GET /v1/records-export` and its receipt route: on a profile where roles apply, OWNER only; BOOKKEEPER and SUBMITTER get 403 `ROLE_NOT_PERMITTED` `{ action: 'records-export', role }`. Elsewhere unchanged (ADR-156).
+`GET /v1/records-export` and its receipt route: on a profile where roles apply, OWNER and BOOKKEEPER; a SUBMITTER gets 403 `ROLE_NOT_PERMITTED` `{ action: 'records-export', role }`. Elsewhere unchanged (ADR-156).
 
 ### 2.8 `/v1/members` (members row)
 
@@ -88,7 +88,7 @@ ADR-163 (MUT-373 D7) left role changes to MUT-305, and the operator's grant answ
 
 Every writability domain must have a role row (a test enforces it), so:
 - `integration`: none / none / none (a session never has it).
-- `issuing`: as session / read / none (MUT-723 decisions 1 and 3, Basel 2026-11-23: only owners issue; documents are seen by owners and bookkeepers).
+- `issuing`: as session / as session / none. Basel (2026-11-29): owners and bookkeepers both issue. This overrides MUT-723 decisions 1 and 3 ("only partners issue") for MTB3A's roles; MUT-723's brief must follow it.
 
 ## 3. API contract
 
@@ -115,7 +115,7 @@ No user-facing strings on the server. No new infrastructure or cost. The portal'
 
 1. **Submitter sees only their own expenses** (portal, Malafat firm): Rana (partner) records an expense; Omar (associate) records one; Omar opens Expenses and sees only his. Outcome: one row, his. (Extends MUT-596's `submitter-expense` flow.)
 2. **Submitter has no firm totals:** Omar opens the firm's Overview. Outcome: no money figures (the summaries read is refused; the portal's empty state is the portal follow-up's).
-3. **Bookkeeper can't take the firm's records:** a bookkeeper's records export is refused; the owner's works.
+3. **Submitter can't take the firm's records:** a submitter's records export is refused; the owner's and the bookkeeper's work.
 4. **Owner's firm unchanged:** a single-owner firm's owner adds, edits and deletes an expense and sees every expense, exactly as before.
 
 Scenario 1 is observable on the portal today (the server filters). Scenarios 2–3 need the portal follow-up to show a deliberate state, so they're specced as server route tests here and as Release-QA features with the portal ticket.
@@ -127,6 +127,6 @@ Scenario 1 is observable on the portal today (the server filters). Scenarios 2�
 - MUT-307: `expenses:approve`, "own until approved". MUT-312: `close:write`. MUT-308: a `bills` matrix row picks up its role row automatically.
 - MUT-716: money writes by role on Malafat firms.
 
-## 9. Decisions for Basel to confirm
+## 9. Decisions
 
-R1 (roles apply on Malafat-synced firms), R2 (issuing row), R6 (records export OWNER only, bookkeeper refused), R7 (operator role change route + creator stays OWNER).
+**Decided by Basel, 2026-11-29:** R1 approved (roles apply on Malafat-synced firms). R2: owners and bookkeepers both issue. R6: bookkeepers may export too; submitters can't. R7 approved (operator role route, creator stays OWNER).

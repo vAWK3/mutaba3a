@@ -49,7 +49,7 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       tags: ['Your data'],
       summary: "The profile's records file",
       description:
-        'Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat\'s connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported. On a firm, the OWNER\'s only (MUT-305): another role gets 403 ROLE_NOT_PERMITTED { action: records-export }.',
+        'Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat\'s connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported. On a firm, not for a SUBMITTER (MUT-305): 403 ROLE_NOT_PERMITTED { action: records-export }.',
       security: SESSION_ONLY,
       responses: { 200: { description: 'The records file', content: { 'application/json': { schema: RecordsFileSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
@@ -124,8 +124,8 @@ function respond(c: Context<AppEnv>, body: ReadableStream<Uint8Array>, headers: 
 }
 
 /**
- * MUT-305 (R6, Jira comment 12253): on a profile where roles apply, the records file (which makes the profile the
- * device's own) is the OWNER's alone. Elsewhere any member, as ADR-156.
+ * MUT-305 (R6, Jira comment 12253; Basel, 2026-11-29): on a profile where roles apply, the records file (which makes the
+ * profile the device's own) is an OWNER's or a BOOKKEEPER's, never a SUBMITTER's. Elsewhere any member, as ADR-156.
  */
 function assertMayExport(role: FirmRole | null): void {
   if (role && !RECORDS_EXPORT_ROLES.has(role)) throw roleNotPermitted(role, { action: 'records-export' });

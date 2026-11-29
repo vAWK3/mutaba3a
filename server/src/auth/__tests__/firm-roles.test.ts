@@ -111,10 +111,9 @@ describe('sessionAccessFor / sessionScopesFor with a role (D1, D6)', () => {
     }
   });
 
-  it('a BOOKKEEPER reads issued documents but never issues (MUT-723 D1, D3)', () => {
+  it('a BOOKKEEPER issues like an OWNER (R2, Basel 2026-11-29)', () => {
     const scopes = sessionScopesFor(null, 'BOOKKEEPER');
-    expect(scopes).toContain('issuing:read');
-    expect(scopes).not.toContain('issuing:write');
+    expect(scopes).toEqual(expect.arrayContaining(['issuing:read', 'issuing:write']));
     expect(scopes).toEqual(expect.arrayContaining(['payments:write', 'expenses:write', 'summaries:read', 'conversions:write']));
   });
 
@@ -204,12 +203,13 @@ describe('roleStoreRefusal and the role-aware store guard', () => {
     }
   });
 
-  it('lets a BOOKKEEPER do everything on expenses and payments, and refuses issuing writes', () => {
+  it('lets a BOOKKEEPER do everything on expenses, payments and issuing', () => {
     for (const [repo, method] of [['expenseGroups', 'create'], ['expenseCategories', 'create'], ['payments', 'create']] as const) {
       expect(codeOf(() => bookkeeper.assertCanCall(repo, method)), `${repo}.${method}`).toBeNull();
     }
     const issuingWrite = Object.entries(STORE_ACCESS.issuing).find(([, a]) => typeof a === 'object' && 'write' in a)![0];
-    expect(codeOf(() => bookkeeper.assertCanCall('issuing', issuingWrite))).toBe('ROLE_NOT_PERMITTED');
+    expect(codeOf(() => bookkeeper.assertCanCall('issuing', issuingWrite))).toBeNull();
+    expect(codeOf(() => submitter.assertCanCall('issuing', issuingWrite))).toBe('ROLE_NOT_PERMITTED');
   });
 
   it('a guard without a role is today’s guard (no narrowing)', () => {

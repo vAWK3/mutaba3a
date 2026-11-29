@@ -128,6 +128,7 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
     await expectRole(await h.app.request('/v1/conversions', { headers: omar.on() }), { domain: 'conversions', role: 'SUBMITTER' });
     await expectRole(await h.app.request('/v1/income', json({ kind: 'received', occurredOn: '2026-11-20', amount: '10.00', currency: 'ILS' }, omar.on(idem()))), { domain: 'capture', role: 'SUBMITTER' });
     await expectRole(await h.app.request('/v1/members', { headers: omar.on() }), { domain: 'members', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/records-export', { headers: omar.on() }), { action: 'records-export', role: 'SUBMITTER' });
   });
 
   it('sees only their own expenses of the firm in the cross-profile feed, and everything on their own profile', async () => {
@@ -151,14 +152,16 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
 });
 
 describe('a BOOKKEEPER', () => {
-  it('sees every expense and manages tagging data, reads members, and can’t export the firm (R6)', async () => {
+  it('sees every expense, manages tagging data, reads members and exports the firm (R6)', async () => {
     const { h, rana, lina, omar, addExpense } = await setup();
     await addExpense(rana, 'Court fee');
     await addExpense(omar, 'Taxi');
     expect((await read(await h.app.request('/v1/expenses', { headers: lina.on() }))).items).toHaveLength(2);
     expect((await h.app.request('/v1/expense-categories', json({ name: 'Couriers', color: null }, lina.on(idem())))).status).toBe(201);
     expect((await h.app.request('/v1/members', { headers: lina.on() })).status).toBe(200);
-    await expectRole(await h.app.request('/v1/records-export', { headers: lina.on() }), { action: 'records-export', role: 'BOOKKEEPER' });
+    expect((await h.app.request('/v1/records-export', { headers: lina.on() })).status).toBe(200);
+    const me = await read(await h.app.request('/v1/me', { headers: lina.me() }));
+    expect(me.profiles.find((p: { role: string | null }) => p.role === 'BOOKKEEPER').access).toMatchObject({ issuing: 'read-write', payments: 'read-write' });
   });
 });
 

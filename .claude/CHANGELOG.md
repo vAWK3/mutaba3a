@@ -40,7 +40,7 @@
 - `requireScope` answers `ROLE_NOT_PERMITTED` for a scope the role removes; a refusal the profile makes keeps `READ_ONLY_PROFILE`.
 - `principalStoreGuard` takes `{ role, userId }`: role refusals below the routes, and a SUBMITTER's expense and receipt reads and expense writes narrowed to their own rows.
 - Store: `ExpenseFilter.createdByUserId`, `expenses.getById/update/softDelete` own-rows scope, `ReceiptLibraryFilter.uploadedByUserId`, `expenseReceipts.getById/countByFilingStatus` scope, `FeedPageRequest.ownExpensesOnly` (memory and Prisma).
-- `GET /v1/entries`: on a firm where the person is a SUBMITTER, only their own expenses. `GET /v1/records-export` (and its receipts): on a firm, OWNER only. `GET /v1/members`: not for a SUBMITTER.
+- `GET /v1/entries`: on a firm where the person is a SUBMITTER, only their own expenses. `GET /v1/records-export` (and its receipts): on a firm, OWNER and BOOKKEEPER, not a SUBMITTER. `GET /v1/members`: not for a SUBMITTER. Owners and bookkeepers both issue documents (Basel, 2026-11-29, overriding MUT-723 D1/D3).
 - API `1.217.0-mut305`.
 
 ### Technical

@@ -44,9 +44,10 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
   { domain: 'bills', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
   { domain: 'close', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
   { domain: 'members', OWNER: 'read-write', BOOKKEEPER: 'read', SUBMITTER: 'none' },
-  // MUT-305 R2: every writability domain has a row. A session never holds `integration`; `issuing` follows MUT-723 D1/D3.
+  // MUT-305 R2: every writability domain has a row. A session never holds `integration`. Owners and bookkeepers issue
+  // (Basel, 2026-11-29; overrides MUT-723 D1/D3's "only partners issue" for MTB3A's roles).
   { domain: 'integration', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
-  { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'read', SUBMITTER: 'none' },
+  { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
 ];
 
 /**
@@ -91,8 +92,8 @@ export function roleNotPermitted(role: FirmRole, target: { domain: RoleDomain } 
   return new ApiError('ROLE_NOT_PERMITTED', `Your role on this profile (${role}) can't do this: ${what}`, { ...target, role });
 }
 
-/** R6 (Jira MUT-305 comment 12253): who may take a firm's whole records file away. */
-export const RECORDS_EXPORT_ROLES: ReadonlySet<FirmRole> = new Set(['OWNER']);
+/** R6 (Jira MUT-305 comment 12253; Basel, 2026-11-29): who may take a firm's whole records file away. Never a SUBMITTER. */
+export const RECORDS_EXPORT_ROLES: ReadonlySet<FirmRole> = new Set(['OWNER', 'BOOKKEEPER']);
 
 /**
  * O7 (§2.4): the `{ write: 'expenses' }` store methods a SUBMITTER's `own` cell allows: recording and changing their
