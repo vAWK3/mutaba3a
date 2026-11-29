@@ -28,6 +28,29 @@
 
 ---
 
+## 2026-11-29 · MUT-305: firm roles checked on every write (server)
+
+### Added
+- `server/src/auth/firm-roles.ts`: `FIRM_ROLE_MATRIX`, the code twin of `firm-books.md` §4.2 (drift-tested), `firmRoleOf` (roles apply where firm features are on or Malafat syncs the members), `narrowByRole`, `roleStoreRefusal`, `ownRowsView`, `SUBMITTER_OWN_WRITES` / `SUBMITTER_REFUSED_WRITES`, `ownOnlyProfilesOf`, `RECORDS_EXPORT_ROLES`.
+- Error code `ROLE_NOT_PERMITTED` (403, `{ domain | action, role }`), mirrored in the portal's `serverErrorCodes.ts`.
+- `memberships.setRole` (both stores, under the organization's lock; `setRoleRefusal` and `roleChangedAudit` in `firm.ts`) and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role` (operator action `firms.setRole`): 409 `NOT_FIRM`, `MANAGED_IN_MALAFAT`, `PROFILE_CREATOR`, `LAST_OWNER`; audited `membership.role_changed { from, to }`.
+
+### Changed
+- `sessionAccessFor` / `sessionScopesFor` take the firm role (null = unchanged), so `requireScope`, the store guard and `GET /v1/me` `access` come from one derivation (ADR-099 D1).
+- `requireScope` answers `ROLE_NOT_PERMITTED` for a scope the role removes; a refusal the profile makes keeps `READ_ONLY_PROFILE`.
+- `principalStoreGuard` takes `{ role, userId }`: role refusals below the routes, and a SUBMITTER's expense and receipt reads and expense writes narrowed to their own rows.
+- Store: `ExpenseFilter.createdByUserId`, `expenses.getById/update/softDelete` own-rows scope, `ReceiptLibraryFilter.uploadedByUserId`, `expenseReceipts.getById/countByFilingStatus` scope, `FeedPageRequest.ownExpensesOnly` (memory and Prisma).
+- `GET /v1/entries`: on a firm where the person is a SUBMITTER, only their own expenses. `GET /v1/records-export` (and its receipts): on a firm, OWNER only. `GET /v1/members`: not for a SUBMITTER.
+- API `1.217.0-mut305`.
+
+### Technical
+- Why: a firm member could edit and delete everything, read client money and take the firm's records (MUT-305, comments 12081, 12253, 13308).
+- Brief `.claude/designs/mut-305-firm-roles.md`; `firm-books.md` §4.2 gains `integration` and `issuing` rows (R2).
+- Tests (written first, not run in the build session): `server/src/auth/__tests__/firm-roles.test.ts`, `server/src/repositories/__tests__/store-contract-firm-roles.ts` (+ memory and Prisma runners), `server/src/__tests__/routes-firm-roles.test.ts`.
+- Not in this change: portal and phone hiding (DR2, DR8), MUT-306 invites and the owner's role change, MUT-307 approval. `openapi.yaml` needs regenerating (`openapi:generate`).
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed

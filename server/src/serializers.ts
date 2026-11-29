@@ -1,5 +1,6 @@
 import { maskApiKey } from './auth/api-key.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
+import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownsProfile, profileTypeOf } from './personal-profile.js';
@@ -108,7 +109,8 @@ export function hostedProfileFor(
     timezone: organization.timezone,
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord)])),
+    // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, firmRoleOf(organization, membership?.role ?? null))])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     income: incomeCaptureRulesFor(writerOfRecord),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.

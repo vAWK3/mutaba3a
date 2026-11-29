@@ -2060,6 +2060,30 @@ export type RemoveOwnerResult =
   /** Only the creator removes someone else. */
   | { kind: 'not_creator' };
 
+/** MUT-305 (§2.9): what `memberships.setRole` writes. */
+export interface SetRoleInput {
+  organizationId: string;
+  userId: string;
+  role: MembershipRole;
+  at: Date;
+  /** `membership.role_changed`; its metadata gets `{ from, to }`. Written in the same transaction, only when the role changes. */
+  audit: AuditEventInput;
+}
+
+export type SetRoleResult =
+  | { kind: 'updated'; membership: MembershipRecord; from: MembershipRole }
+  | { kind: 'unchanged'; membership: MembershipRecord }
+  /** No such organization, or the person isn't a member of it. */
+  | { kind: 'not_found' }
+  /** Roles don't apply here: firm features are off and Malafat doesn't sync its members. */
+  | { kind: 'not_firm' }
+  /** Malafat syncs this firm's members, and their roles with them (MUT-594). */
+  | { kind: 'managed_in_malafat' }
+  /** An owned profile's creator stays OWNER (no ownership transfer, MUT-373 D3). */
+  | { kind: 'creator' }
+  /** The firm would be left with no OWNER (ADR-099 D4). */
+  | { kind: 'last_owner' };
+
 export interface MembershipRepository {
   /**
    * Idempotent: an existing membership is returned unchanged with `created: false`. ForeignKeyViolation on an unknown user or organization.
@@ -2082,6 +2106,11 @@ export interface MembershipRepository {
    * metadata.reason left|removed) in the same transaction (eng review A6).
    */
   removeOwner(input: RemoveOwnerInput): Promise<RemoveOwnerResult>;
+  /**
+   * MUT-305 (§2.9, operator): changes a member's role where roles apply, under the organization's row lock, so two
+   * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
+   */
+  setRole(input: SetRoleInput): Promise<SetRoleResult>;
   /** MUT-373: the OWNER members of these organizations, with their names, in one read; oldest membership first. */
   listOwnersOf(organizationIds: readonly string[]): Promise<ProfileOwnerEntry[]>;
   find(userId: string, organizationId: string): Promise<MembershipRecord | null>;
@@ -4138,6 +4167,18 @@ export interface ExpenseFilter {
    * (store-guard.ts `accountantExpenseView`): an expense with no receipt is not a book entry they can use.
    */
   withReceipt?: boolean;
+  /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
+  createdByUserId?: string;
+}
+
+/** MUT-305 (O7): a write or one-row read limited to the rows this person created; absent = any row of the profile. */
+export interface OwnRows {
+  createdByUserId?: string;
+}
+
+/** MUT-305 (O7): a receipt read limited to the receipts this person uploaded; absent = any receipt of the profile. */
+export interface UploadedRows {
+  uploadedByUserId?: string;
 }
 
 /** What `withReceipt` reads as a receipted expense: one READY receipt on it, not deleted. */
@@ -4205,10 +4246,11 @@ export type MoveExpenseResult =
 
 export interface ExpenseRepository {
   create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
-  /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`. */
-  getById(organizationId: string, id: string, options?: { withReceipt?: boolean }): Promise<ExpenseRecord | null>;
+  /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
+  getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date): Promise<UpdateResult<ExpenseRecord>>;
+  /** MUT-305: under `own`, another person's expense is `not_found` and nothing changes. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
   /**
    * Null for an id the organization never had; `changed: false` when it was already deleted.
    * In the same transaction, the expense's receipts (MUT-255): with `'unlink'` (where the receipts library is on:
@@ -4217,7 +4259,7 @@ export interface ExpenseRepository {
    * default, and signed-out local mode) every one is soft-deleted, as before MUT-255. `removedReceipts` are the soft-deleted ones, whose objects the caller
    * removes; empty when `changed` is false.
    */
-  softDelete(organizationId: string, id: string, at: Date, receipts: 'unlink' | 'remove'): Promise<{ record: ExpenseRecord; changed: boolean; removedReceipts: ExpenseReceiptRecord[] } | null>;
+  softDelete(organizationId: string, id: string, at: Date, receipts: 'unlink' | 'remove', own?: OwnRows): Promise<{ record: ExpenseRecord; changed: boolean; removedReceipts: ExpenseReceiptRecord[] } | null>;
   /** MUT-267: live expenses matching `filter`, summed per currency (sorted by code). One aggregate query, no rows returned. */
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /**
@@ -4543,6 +4585,8 @@ export interface CreateExpenseReceiptInput {
 
 export interface ReceiptLibraryFilter {
   filingStatus?: ReceiptFilingStatus;
+  /** MUT-305 (O7): only receipts this person uploaded (a firm SUBMITTER's library). */
+  uploadedByUserId?: string;
   /** Inclusive, on `receivedOn`. */
   from?: string;
   to?: string;
@@ -4617,8 +4661,8 @@ export interface ExpenseReceiptRepository {
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
   setKey(organizationId: string, id: string, storageKey: string): Promise<ExpenseReceiptRecord | null>;
-  /** Live receipts only. */
-  getById(organizationId: string, id: string): Promise<ExpenseReceiptRecord | null>;
+  /** Live receipts only; MUT-305: under `uploadedByUserId`, another person's reads null. */
+  getById(organizationId: string, id: string, scope?: UploadedRows): Promise<ExpenseReceiptRecord | null>;
   /** READY, live receipts of one expense, oldest first. */
   listByExpense(organizationId: string, expenseId: string): Promise<ExpenseReceiptRecord[]>;
   /**
@@ -4684,7 +4728,7 @@ export interface ExpenseReceiptRepository {
   /** MUT-255: READY, live receipts of the profile's library, newest upload first. */
   list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null }): Promise<ReceiptPage>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
-  countByFilingStatus(organizationId: string): Promise<{ toReview: number; filed: number }>;
+  countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
   /**
@@ -4770,6 +4814,11 @@ export interface FeedPageRequest {
   kinds?: ReadonlyArray<EntryRow['kind']>;
   /** Only expenses with a READY receipt (ExpenseFilter `withReceipt`); the other kinds are unaffected. An accountant's feed. */
   expensesWithReceipt?: boolean;
+  /**
+   * MUT-305 (§2.5): on these profiles (where the person is a firm SUBMITTER), only expenses `userId` created, and no
+   * other kind. Every other profile in the list is read as usual.
+   */
+  ownExpensesOnly?: { organizationIds: readonly string[]; userId: string };
 }
 
 export interface FeedPage<T> {

@@ -1,5 +1,6 @@
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import { narrowByRole, roleCell, type FirmRole } from './firm-roles.js';
 import { isScope, type Scope } from './scopes.js';
 
 /**
@@ -103,15 +104,19 @@ export function mayWrite(principal: Principal, domain: Domain): boolean {
  */
 export const PROFILE_DEPENDENT_DOMAINS: ReadonlySet<Domain> = new Set(['customers', 'projects', 'payments']);
 
-/** The session column for `domain`, as a function of the profile rather than the static matrix, for the three profile-dependent rows. */
-export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter): Access {
-  if (!PROFILE_DEPENDENT_DOMAINS.has(domain)) return matrixRow(domain).session;
-  return profileWriter === null ? 'read-write' : 'read';
+/**
+ * The session column for `domain`, as a function of the profile rather than the static matrix, for the three
+ * profile-dependent rows. MUT-305 (ADR-099 D1): narrowed by the member's firm role (`firmRoleOf`; null where roles
+ * don't apply, which is exactly the answer before MUT-305). The route check, the store guard and GET /v1/me all ask here.
+ */
+export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null): Access {
+  const base: Access = PROFILE_DEPENDENT_DOMAINS.has(domain) ? (profileWriter === null ? 'read-write' : 'read') : matrixRow(domain).session;
+  return role ? narrowByRole(base, roleCell(domain, role)) : base;
 }
 
-/** `sessionScopes()`, but correct for a specific profile: the scopes a session actually holds there. */
-export function sessionScopesFor(profileWriter: ProfileWriter): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter), s))).filter(isScope);
+/** `sessionScopes()`, but correct for a specific profile and (MUT-305) the member's firm role: the scopes a session actually holds there. */
+export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null): readonly Scope[] {
+  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role), s))).filter(isScope);
 }
 
 /** `mayWrite`, but correct for a session on a specific profile (the three profile-dependent rows); unchanged for every other case. */

@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { RECORDS_EXPORT_ROLES, roleNotPermitted, type FirmRole } from '../auth/firm-roles.js';
 import { lazyPostingOf, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
@@ -48,7 +49,7 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       tags: ['Your data'],
       summary: "The profile's records file",
       description:
-        'Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat\'s connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported.',
+        'Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat\'s connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported. On a firm, the OWNER\'s only (MUT-305): another role gets 403 ROLE_NOT_PERMITTED { action: records-export }.',
       security: SESSION_ONLY,
       responses: { 200: { description: 'The records file', content: { 'application/json': { schema: RecordsFileSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
@@ -56,6 +57,7 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       const { organization, user } = sessionAuth(c);
       const membership = await store.memberships.find(user.id, organization.id);
       if (!membership) throw new ApiError('NOT_FOUND', 'Profile not found');
+      assertMayExport(sessionAuth(c).firmRole ?? null);
       const now = c.get('now')();
       // ADR-037 decision 8: the file holds what any read would show, so a device never posts the same item again.
       const posting = lazyPostingOf(c, store);
@@ -86,7 +88,8 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
     }),
     async (c) => {
       if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
-      const { organization } = sessionAuth(c);
+      const { organization, firmRole } = sessionAuth(c);
+      assertMayExport(firmRole ?? null);
       const receipt = await store.recordsExport.findExportableReceipt(organization.id, c.req.valid('param').receiptId);
       const bytes = receipt ? await options.storage.read(receipt.storageKey) : null;
       if (!bytes) throw new ApiError('NOT_FOUND', 'No such receipt');
@@ -118,4 +121,12 @@ function respond(c: Context<AppEnv>, body: ReadableStream<Uint8Array>, headers: 
   const out = gzip ? body.pipeThrough(new CompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>) : body;
   for (const [name, value] of Object.entries({ ...headers, ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}) })) c.header(name, value);
   return c.body(out, 200) as never;
+}
+
+/**
+ * MUT-305 (R6, Jira comment 12253): on a profile where roles apply, the records file (which makes the profile the
+ * device's own) is the OWNER's alone. Elsewhere any member, as ADR-156.
+ */
+function assertMayExport(role: FirmRole | null): void {
+  if (role && !RECORDS_EXPORT_ROLES.has(role)) throw roleNotPermitted(role, { action: 'records-export' });
 }

@@ -24,6 +24,9 @@ import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
 import { isLiveGrant } from '../accountants/grants.js';
 import type {
+  FeedPageRequest,
+  OwnRows,
+  UploadedRows,
   IncomeContextRecord,
   IssueDocumentInput,
   IssueResult,
@@ -255,7 +258,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleForNewMembership } from '../firm.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
@@ -2833,6 +2836,22 @@ export class MemoryLedgerStore implements LedgerStore {
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
       return decision;
     },
+    // MUT-305 (§2.9): single-threaded, so the owner count read here can't change before the write.
+    setRole: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const key = membershipKey(input.userId, input.organizationId);
+      const existing = this.members.get(key) ?? null;
+      const owners = [...this.members.values()].filter((m) => m.organizationId === input.organizationId && m.role === 'OWNER').length;
+      const refusal = setRoleRefusal(organization, input.userId, existing?.role ?? null, input.role, owners);
+      if (refusal) return refusal;
+      if (!existing) return { kind: 'not_found' };
+      if (existing.role === input.role) return { kind: 'unchanged', membership: { ...existing } };
+      const membership: MembershipRecord = { ...existing, role: input.role };
+      this.members.set(key, membership);
+      this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
+      return { kind: 'updated', membership: { ...membership }, from: existing.role };
+    },
     listOwnersOf: async (organizationIds) => {
       const wanted = new Set(organizationIds);
       return [...this.members.values()]
@@ -4118,7 +4137,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     getById: async (organizationId, id, options) => {
       const e = this.exps.get(id);
-      return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) ? { ...e } : null;
+      return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
     },
     list: async (organizationId, filter: ExpenseFilter, page) => {
       const rows = [...this.exps.values()]
@@ -4129,9 +4148,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at) => {
+    update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own) => {
       const e = this.exps.get(id);
-      if (!e || e.organizationId !== organizationId || e.deletedAt) return { kind: 'not_found' };
+      if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
@@ -4142,9 +4161,9 @@ export class MemoryLedgerStore implements LedgerStore {
       e.updatedAt = at;
       return { kind: 'updated', record: { ...e } };
     },
-    softDelete: async (organizationId, id, at, receipts) => {
+    softDelete: async (organizationId, id, at, receipts, own) => {
       const e = this.exps.get(id);
-      if (!e || e.organizationId !== organizationId) return null;
+      if (!e || e.organizationId !== organizationId || !ownsRow(e, own)) return null;
       if (e.deletedAt) return { record: { ...e }, changed: false, removedReceipts: [] };
       e.deletedAt = at;
       // MUT-255: READY receipts go back to the library ('unlink'); everything left goes with the expense.
@@ -4492,9 +4511,9 @@ export class MemoryLedgerStore implements LedgerStore {
       r.storageKey = storageKey;
       return { ...r };
     },
-    getById: async (organizationId, id) => {
+    getById: async (organizationId, id, scope) => {
       const r = this.expReceipts.get(id);
-      return r && r.organizationId === organizationId && !r.deletedAt ? { ...r } : null;
+      return r && r.organizationId === organizationId && !r.deletedAt && uploadedBy(r, scope) ? { ...r } : null;
     },
     listByExpense: async (organizationId, expenseId) =>
       [...this.expReceipts.values()]
@@ -4610,6 +4629,7 @@ export class MemoryLedgerStore implements LedgerStore {
             r.status === 'READY' &&
             !r.deletedAt &&
             (!filter.filingStatus || r.filingStatus === filter.filingStatus) &&
+            uploadedBy(r, filter) &&
             (!filter.from || r.receivedOn >= filter.from) &&
             (!filter.to || r.receivedOn <= filter.to) &&
             (!page.cursor || r.createdAt < page.cursor.createdAt || (r.createdAt.getTime() === page.cursor.createdAt.getTime() && r.id < page.cursor.id)),
@@ -4624,10 +4644,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
     },
-    countByFilingStatus: async (organizationId) => {
+    countByFilingStatus: async (organizationId, scope) => {
       const counts = { toReview: 0, filed: 0 };
       for (const r of this.expReceipts.values()) {
-        if (r.organizationId !== organizationId || r.status !== 'READY' || r.deletedAt) continue;
+        if (r.organizationId !== organizationId || r.status !== 'READY' || r.deletedAt || !uploadedBy(r, scope)) continue;
         if (r.filingStatus === 'TO_REVIEW') counts.toReview += 1;
         else counts.filed += 1;
       }
@@ -5528,6 +5548,7 @@ export class MemoryLedgerStore implements LedgerStore {
         return (
           (page.kinds === undefined || page.kinds.includes(row.kind)) &&
           organizationIds.includes(row.record.organizationId) &&
+          ownExpenseRow(row, page.ownExpensesOnly) &&
           (page.occurredFrom === undefined || day >= page.occurredFrom) &&
           (page.occurredBefore === undefined || day < page.occurredBefore) &&
           (page.loggedSince === undefined || row.record.createdAt.getTime() >= page.loggedSince.getTime())
@@ -5964,8 +5985,26 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     (f.amountMinor === undefined || e.amountMinor === f.amountMinor) &&
     (!f.categoryId || e.categoryId === f.categoryId) &&
     customerMatches &&
-    (!f.projectId || e.projectId === f.projectId)
+    (!f.projectId || e.projectId === f.projectId) &&
+    // MUT-305 (O7): a firm SUBMITTER's own rows.
+    (!f.createdByUserId || e.createdByUserId === f.createdByUserId)
   );
+}
+
+/** MUT-305 (§2.5): on a profile named in `ownExpensesOnly`, only the person's own expenses pass; elsewhere every row. */
+function ownExpenseRow(row: EntryRow, restrict: FeedPageRequest['ownExpensesOnly']): boolean {
+  if (!restrict || !restrict.organizationIds.includes(row.record.organizationId)) return true;
+  return row.kind === 'expense' && row.record.createdByUserId === restrict.userId;
+}
+
+/** MUT-305 (O7): whether a receipt passes an uploaded-by scope (absent = any receipt). Prisma: `uploadedByUserId` in the where. */
+function uploadedBy(r: { uploadedByUserId: string | null }, scope: UploadedRows | undefined): boolean {
+  return !scope?.uploadedByUserId || r.uploadedByUserId === scope.uploadedByUserId;
+}
+
+/** MUT-305 (O7): whether a row passes an own-rows scope (absent = any row). Prisma: `createdByUserId` in the where. */
+function ownsRow(e: { createdByUserId: string | null }, own: OwnRows | undefined): boolean {
+  return !own?.createdByUserId || e.createdByUserId === own.createdByUserId;
 }
 
 /** (occurredOn, id) descending. ISO dates compare as strings. */
