@@ -2075,8 +2075,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-statement-making:empty { display: none; }
 .hp-statement-making { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text-secondary); font-size: var(--text-label); }
 .hp-statement-making-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); animation: hp-making-in var(--duration-fade) linear both; }
-.hp-statement-making-bar { position: relative; flex: none; width: 160px; max-width: 40%; height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
-.hp-statement-making-bar i { position: absolute; inset-block: 0; inset-inline-start: -40%; inline-size: 40%; border-radius: 3px; background: var(--accent); animation: hp-making-travel 1600ms var(--ease-spring) infinite; }
+.hp-statement-making-bar { position: relative; flex: none; width: 160px; max-width: 40%; height: 5px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.hp-statement-making-bar i { position: absolute; inset-block: 0; inset-inline-start: -40%; inline-size: 40%; border-radius: var(--radius-pill); background: var(--accent); animation: hp-making-travel 1600ms var(--ease-spring) infinite; }
 .hp-statement-making-bar--ready i { animation: none; inset-inline-start: 0; inline-size: 100%; transition: inline-size var(--duration-press) var(--ease-spring); }
 .hp-statement-making-slow { overflow: hidden; animation: hp-making-fold var(--duration-toggle) var(--ease-spring) both; }
 @keyframes hp-making-in { from { opacity: 0; } to { opacity: 1; } }
@@ -2300,7 +2300,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* MUT-665 (docs/design/motion/2026-11-29/statement-link): the undo toast's 60 × 3 drain bar empties over the toast's
    6 s toward inline-start, linear; it stops while the toast is hovered or focused (the toast's clock stops with it).
    Reduced motion: hidden. */
-.hp-toast-drain { flex: none; align-self: center; width: 60px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.hp-toast-drain { flex: none; align-self: center; width: 60px; height: 3px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
 .hp-toast-drain i { display: block; height: 100%; inline-size: 100%; background: var(--accent); animation: hp-toast-drain 6000ms linear both; }
 .hp-toast:is(:hover, :focus-within) .hp-toast-drain i { animation-play-state: paused; }
 @keyframes hp-toast-drain { from { inline-size: 100%; } to { inline-size: 0; } }
