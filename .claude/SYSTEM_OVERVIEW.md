@@ -718,3 +718,8 @@ mini-crm/
 ## MUT-9 — client statement download (2026-11-29, ADR-355)
 - The client page's ledger card has **Download statement** (`?statement=true`): a CSV of the card's Period, built in the browser from `GET /v1/customers/{id}/statement` (one block per currency, never summed; billed, received and balance are the server's totals). Signed in and signed out run the same code. No API change.
 
+## MUT-665 — client statement PDFs and the live link (2026-11-29, ADR-364; ADR-355 point 9)
+- The ledger card's one **Statement** button opens the drawer with three formats: For the client (A4 portrait, letterhead, balance box, note), For the accountant (A4 landscape, every column, the QR to the live link only while one exists, checked-by line) and Spreadsheet (MUT-9's CSV). PDFs come from `POST /v1/customers/{id}/statement/pdf` in Arabic, Hebrew or English, figures from `buildStatement` so they match the card. Signed out only the spreadsheet shows.
+- The owner can publish one **live statement link** per client and currency (`app.mtb3a.com/s#<token>`, the token derived from the link id with the session pepper, never stored). The public page shows the latest 500 movements and a client-layout PDF; turned off it answers 410 and the page says the link is no longer active; Undo within 10 minutes.
+- The phone's send sheet is the Flutter repo's.
+

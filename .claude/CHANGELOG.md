@@ -28,6 +28,22 @@
 
 ---
 
+## 2026-11-29 · MUT-665 build: client and accountant statement PDFs, the live link and its public page (API 1.222.0-mut665)
+
+### Added
+- **Server:** `server/src/statements/pdf/` (model, labels in he/ar/en with Levantine months, client layout A4 portrait, accountant layout A4 landscape with carried-forward rows and the QR only while a live link exists). `POST /v1/customers/{id}/statement/pdf` (figures from `buildStatement`, so they match the ledger card; over 3000 lines 422 `STATEMENT_TOO_LONG`). Owner-only `GET|POST /v1/customers/{id}/statement-links`, `DELETE /v1/statement-links/{id}`, `POST …/{id}/restore` (10 minutes). Public `POST /v1/statement-links/view` and `/pdf` (410 `STATEMENT_LINK_OFF` once turned off, 404 for unknown; noindex, no-store, same-origin, IP limit). `StatementLink` table, migration `20261129130000_mut665_statement_links` (partial unique index: one live link per client and currency). The issued-document Kit (`issuing/pdf/layout.ts`) is generic (`KitView`). ADR-364.
+- **Portal:** the Statement drawer grows per ADR-355 point 9: format at the top (For the client, For the accountant, Spreadsheet), the card's period shared, currency, statement language (ar/he/en, the UI's by default) and a note (client layout only) for the PDFs, the live link section for the owner on the PDF formats (`StatementLinkSection`, `data/statementLinks.ts`), signed out only the spreadsheet. The public page `/s#token` (`pages/statement-link/`), its ar/he/en copy, and the share page's private-page hooks moved to `share-link/privatePage.ts`. `RadioCards` gains an `art` slot; the two layout glyphs join the scene set.
+- **QA:** `portal.client-statement.{pdf-client,pdf-accountant,live-link}`; MUT-9's six flows press Statement and pick Spreadsheet.
+
+### Changed
+- The ledger card's button reads **Statement** (was Download statement), ADR-355 point 9.
+
+### Not run
+- Built in a build-only session: no test suite and no QA flow has run on this branch (only `tsc` on the portal, local and server programs).
+
+### Files
+- `server/src/statements/**`, `server/src/routes/statements.ts`, `server/src/app.ts`, `server/src/errors.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/**`, `server/openapi/openapi.yaml`; `src/hosted/components/ledger/{StatementDrawer,StatementLinkSection}.tsx`, `src/hosted/components/RadioCards.tsx`, `src/hosted/data/statementLinks.ts`, `src/hosted/pages/statement-link/**`, `src/hosted/i18n/{ar,en}.json`, `src/hosted/api/{client.ts,schema.d.ts,serverErrorCodes.ts}`, `assets/illustrations/source/statement-layout-*.svg`, `qa/**`.
+
 ## 2026-11-29 · MUT-665 design: client statement wireframes and Claude Design brief (no code)
 
 ### Added

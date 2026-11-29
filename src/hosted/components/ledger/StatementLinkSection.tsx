@@ -4,12 +4,13 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type Currency } from '../../api/client';
 import { useStatementLinkActions, useStatementLinks, type StatementLanguage, type StatementLink } from '../../data/statementLinks';
 import { formatDay } from '../../format/dates';
+import { InPlaceConfirm } from '../InPlaceConfirm';
 import { useToast } from '../Toast';
 
 /**
  * MUT-665 (ADR-355 point 9): the live statement link for this client in the chosen currency. Owner only and on the
  * PDF formats only; the drawer decides when it shows. No link: Create link. On: its open count and date, Copy link,
- * and Turn off behind a short confirm, then an Undo toast (the server allows it for 10 minutes while no newer link
+ * and Turn off behind the in-place confirm (DESIGN.md › Destructive confirm), then an Undo toast (the server allows it for 10 minutes while no newer link
  * exists). Printing never makes a link.
  */
 
@@ -79,17 +80,15 @@ export function StatementLinkSection({ profileId, customerId, currency, language
         </div>
       )}
       {link && confirming && (
-        <div className="hp-statement-link-row">
-          <span className="hp-statement-link-status">{t('hosted.ledger.statement.link.confirm')}</span>
-          <span className="hp-statement-link-actions">
-            <Button type="button" variant="secondary" size="sm" onClick={() => setConfirming(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="button" variant="danger" size="sm" isLoading={actions.turnOff.isPending} onClick={() => turnOff(link)}>
-              {t('hosted.ledger.statement.link.off')}
-            </Button>
-          </span>
-        </div>
+        <InPlaceConfirm
+          appearance="row"
+          message={t('hosted.ledger.statement.link.confirm')}
+          cancelLabel={t('common.cancel')}
+          confirmLabel={t('hosted.ledger.statement.link.off')}
+          busy={actions.turnOff.isPending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => turnOff(link)}
+        />
       )}
     </section>
   );

@@ -2239,6 +2239,10 @@ Since MUT-325 its Restore confirm also says when the file came from an account (
 
 ### RadioCards — `src/hosted/components/RadioCards.tsx` (new, MUT-362 DR9)
 **Purpose**: native radio cards (label + one-line note, arrow keys, optional disabled-with-reason card) on the `hp-type-card` styles. `ProfileTypeCards` wraps it for Personal | Business; Billing uses it for For yourself | For a business. Use it for any two-to-four-way choice that needs a note per option.
+MUT-665: an option may carry `art` (a small drawing at the card's start, decoration only), as the Statement drawer's layout glyphs do.
+
+### StatementLinkSection — `src/hosted/components/ledger/StatementLinkSection.tsx` (new, MUT-665)
+**Purpose**: the Statement drawer's live link for one client and currency: No active link + Create link, or On with the open count and date, Copy link and Turn off (an `InPlaceConfirm` row, then an Undo toast that calls restore). Owner only; the drawer shows it on the PDF formats. Data: `src/hosted/data/statementLinks.ts` (`useStatementLinks`, `useStatementLinkActions`, writing the list in place). Tests: `components/ledger/__tests__/StatementDrawerPdf.test.tsx`.
 
 ### exportHostedRecords — `src/hosted/local/hostedExport.ts` (new, MUT-325)
 **Purpose**: builds the local-mode records file from the signed-in export routes: per-profile `records.json` merged, receipts fetched 4 at a time (429 waited out, two failed tries or a wrong size → left out and counted), zipped by `zipRecordsArchive`. Typed by `session/recordsExportContract.ts`. Tests: `local/__tests__/hostedExport.test.ts`, `hosted-export-parity.test.ts`, `hosted-export-large.test.ts`.

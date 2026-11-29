@@ -7808,3 +7808,18 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+
+---
+
+## ADR-364: A Client's Statement Prints as Two Server-Made PDFs, and Its Live Link Is One Owner-Made Link per Client and Currency Whose Token Is Derived, Never Stored (MUT-665)
+
+**Status**: Accepted (2026-11-29; brief `.claude/designs/mut-665-statement.md`, approved by the founder; the portal entry follows ADR-355 point 9).
+
+**Decision**:
+1. **The PDFs are made on the server** (`POST /v1/customers/{id}/statement/pdf`, the MUT-640 engine), from `buildStatement`, so their figures are the ledger card's by construction. Two layouts: CLIENT (A4 portrait, letterhead or the name as type, balance box, an optional note of up to 500 characters) and ACCOUNTANT (A4 landscape, every column, carried-forward rows, a checked-by line, and the QR to the live link only while one exists; no "no link" text). Arabic, Hebrew and English, Levantine months in Arabic; Hebrew lives in the PDF labels and the live page only. Over 3000 lines: 422 `STATEMENT_TOO_LONG`. Nothing is stored; printing never makes a link. Signed out (local mode) has no PDF route, so the portal offers only the spreadsheet.
+2. **One live link per client and currency**, owner only (an accountant or other member gets 403 and never sees the section). Creating again returns the live one. A partial unique index (`… WHERE "revokedAt" IS NULL`) makes it race-safe.
+3. **The token is `base64url(HMAC-SHA256(pepper, "statement-link:" + id))`, 22 characters, never stored**; the row keeps its digest. The owner can copy the same URL any time, and a database leak reveals no URL. Rotating `SESSION_TOKEN_PEPPER` turns every statement link off (INFRA.md).
+4. **The URL is `app.mtb3a.com/s#<token>`**: the token travels in the fragment (no server log, no Referer), the portal strips it from the address bar and posts it in the body to `POST /v1/statement-links/view` and `/pdf`. This replaces the brief's `/s/$token` and `GET /v1/public/statement-links/{token}`. Public answers are noindex and no-store, same-origin only, IP rate-limited; the live page shows the latest 500 movements with the opening balance carrying the rest, and its PDF is the client layout without the note.
+5. **Turned off answers 410 `STATEMENT_LINK_OFF`; unknown, archived client or a closing account answer 404 `STATEMENT_LINK_UNAVAILABLE`.** The visitor sees one calm page for both. Undo (`POST …/restore`) works for 10 minutes and only while no newer live link exists (409 `STATEMENT_LINK_REPLACED` / `RESTORE_WINDOW_PASSED`).
+
+**Consequences**: API 1.222.0-mut665, migration `20261129130000_mut665_statement_links`. The issued-document Kit became generic (`KitView`), so issued-document PDF tests guard the change. The phone's send sheet (Flutter) calls the same routes. Hebrew PDF wording needs a Hebrew reader's check before release (D16).
