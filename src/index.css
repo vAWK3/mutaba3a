@@ -2382,6 +2382,16 @@ div.input-with-prefix {
   background: var(--bg);
 }
 
+/* MUT-277: an error bar above the footer's buttons (the footer wraps only when it carries one). */
+.drawer-footer:has(> .drawer-footer-banner) {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+
+.drawer-footer-banner {
+  flex: 0 0 100%;
+}
+
 .drawer-footer-left {
   display: flex;
   gap: var(--space-3);
