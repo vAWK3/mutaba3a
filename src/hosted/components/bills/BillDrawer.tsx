@@ -1,0 +1,242 @@
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { BrandLoader } from '../../../components/brand/BrandLoader';
+import { useLanguage } from '../../../lib/i18n/core';
+import { ApiError, type BillDetail, type HostedProfile } from '../../api/client';
+import type { BillPane } from '../../data/filters';
+import { useBill, useDeleteBill } from '../../data/billQueries';
+import { basisPointsToPercent } from '../../lib/expenseVat';
+import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
+import { formatDay, todayInZone } from '../../format/dates';
+import { BillStatusBadge } from '../BillStatusBadge';
+import { Drawer } from '../Drawer';
+import { AlertIcon } from '../Icons';
+import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
+import { useToast } from '../Toast';
+import { billRefusal } from './billApiErrors';
+import { BillAmounts } from './BillAmounts';
+import { BillEditPane } from './BillEditPane';
+import { BillPaymentRow } from './BillPaymentRow';
+import { BillPayPane } from './BillPayPane';
+
+/**
+ * One bill (MUT-309, S3), `?bill=<id>`. Its panes swap inside this one drawer (DESIGN.md: no drawer on a drawer):
+ * details, Record payment (`billPane=pay`, S4) and Edit (`billPane=edit`, S5). Details: the state pill, Total · Paid ·
+ * Left, dates, VAT, the payments (each with Reverse, S6) and the receipt. Delete only while nothing is paid (B308-12).
+ * `canWrite` false (a role that reads bills, a lapsed profile) shows everything and offers nothing.
+ */
+export interface BillDrawerProps {
+  profile: HostedProfile;
+  billId: string;
+  pane: BillPane | undefined;
+  canWrite: boolean;
+  /** MUT-361: the lapse gate holds the profile read-only (the drawer's lock note). */
+  readOnly: boolean;
+  onPane: (pane: BillPane | undefined) => void;
+  onClose: () => void;
+  onDeleted: (billId: string) => void;
+}
+
+export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, onClose, onDeleted }: BillDrawerProps) {
+  const { t } = useLanguage();
+  const query = useBill(profile.id, billId);
+  const [recorded, setRecorded] = useState<string | null>(null);
+  const reread = () => void query.refetch();
+
+  if (query.isError) {
+    const gone = query.error instanceof ApiError && query.error.status === 404;
+    return (
+      <Drawer title={t('hosted.bills.tab')} onClose={onClose} closeLabel={t('common.close')}>
+        <div className="hp-banner hp-banner-error" role="alert">
+          <AlertIcon />
+          <span>{t(gone ? 'hosted.bills.errors.gone' : 'hosted.bills.errors.unreachable')}</span>
+        </div>
+        {!gone && (
+          <Button variant="secondary" size="sm" onClick={reread}>
+            {t('hosted.states.unreachable.retry')}
+          </Button>
+        )}
+      </Drawer>
+    );
+  }
+  const bill = query.data;
+  if (!bill) {
+    return (
+      <Drawer title={t('common.loading')} onClose={onClose} closeLabel={t('common.close')}>
+        <div className="loading loading--section">
+          <BrandLoader size={40} />
+        </div>
+      </Drawer>
+    );
+  }
+
+  const open = bill.status === 'OPEN' && /[1-9]/.test(bill.outstanding);
+  if (pane === 'pay' && canWrite && open) {
+    return (
+      <BillPayPane
+        profile={profile}
+        bill={bill}
+        onBack={() => onPane(undefined)}
+        onClose={onClose}
+        onReread={reread}
+        onDone={(left) => {
+          setRecorded(left);
+          onPane(undefined);
+        }}
+      />
+    );
+  }
+  if (pane === 'edit' && canWrite) return <BillEditPane profile={profile} bill={bill} onBack={() => onPane(undefined)} onClose={onClose} onReread={reread} />;
+  return <BillDetails profile={profile} bill={bill} canWrite={canWrite} readOnly={readOnly} open={open} recorded={recorded} onPane={onPane} onClose={onClose} onDeleted={onDeleted} onReread={reread} />;
+}
+
+interface BillDetailsProps {
+  profile: HostedProfile;
+  bill: BillDetail;
+  canWrite: boolean;
+  readOnly: boolean;
+  open: boolean;
+  recorded: string | null;
+  onPane: (pane: BillPane | undefined) => void;
+  onClose: () => void;
+  onDeleted: (billId: string) => void;
+  onReread: () => void;
+}
+
+function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, onPane, onClose, onDeleted, onReread }: BillDetailsProps) {
+  const { t, language } = useLanguage();
+  const showToast = useToast();
+  const remove = useDeleteBill(profile.id);
+  const { open: confirming, ask, cancel, triggerRef: deleteTriggerRef } = useConfirmStep();
+  const [banner, setBanner] = useState<string | null>(null);
+  const today = todayInZone(profile.timezone);
+  const unpaid = !/[1-9]/.test(bill.paid);
+  const amount = formatDecimal(bill.amount, bill.currency, language);
+
+  const handleDelete = async () => {
+    setBanner(null);
+    try {
+      await remove.mutateAsync(bill.id);
+      showToast(t('hosted.bills.deleted'), { tone: 'info' });
+      onDeleted(bill.id);
+    } catch (error) {
+      cancel();
+      const refusal = billRefusal(error, 'bill');
+      setBanner(refusal.key);
+      if (refusal.at === 'banner' && refusal.reread) onReread();
+    }
+  };
+
+  const footer = !canWrite ? undefined : confirming ? (
+    <InPlaceConfirm
+      message={t('hosted.bills.delete.confirm', { vendor: bill.vendor, amount })}
+      cancelLabel={t('common.cancel')}
+      confirmLabel={t('common.delete')}
+      busy={remove.isPending}
+      onCancel={cancel}
+      onConfirm={() => void handleDelete()}
+    />
+  ) : (
+    <>
+      <div className="drawer-footer-left">
+        {unpaid && (
+          <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={ask}>
+            {t('common.delete')}
+          </Button>
+        )}
+      </div>
+      <div className="drawer-footer-right">
+        <Button type="button" variant="secondary" onClick={() => onPane('edit')}>
+          {t('hosted.bills.edit.action')}
+        </Button>
+        {open && (
+          <Button type="button" onClick={() => onPane('pay')}>
+            {t('hosted.bills.pay.submit')}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <Drawer title={bill.vendor} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
+      {banner && (
+        <div className="hp-banner hp-banner-error" role="alert">
+          <AlertIcon />
+          <span>{t(banner)}</span>
+        </div>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {recorded !== null ? t('hosted.bills.pay.recorded', { amount: formatDecimal(recorded, bill.currency, language) }) : ''}
+      </p>
+      <div className="hp-bill-head">
+        <BillStatusBadge bill={bill} today={today} always />
+        {bill.title && (
+          <span className="hp-bill-title" dir="auto">
+            {bill.title}
+          </span>
+        )}
+      </div>
+      <BillAmounts bill={bill} />
+      <dl className="hp-bill-facts">
+        <div>
+          <dt>{t('hosted.bills.fields.issueDate')}</dt>
+          <dd>{formatDay(bill.issueDate, language)}</dd>
+        </div>
+        <div>
+          <dt>{t('hosted.bills.fields.dueDate')}</dt>
+          <dd>{formatDay(bill.dueDate, language)}</dd>
+        </div>
+        {bill.vat && (
+          <div>
+            <dt>{t('hosted.bills.detail.vat')}</dt>
+            <dd>
+              <DecimalAmount value={bill.vat.vat} currency={bill.currency} />
+              {bill.vat.treatment === 'STANDARD_RATED' ? ` · ${basisPointsToPercent(bill.vat.rateBasisPoints)}%` : ` · ${t(`hosted.expenses.vat.treatments.${bill.vat.treatment}`)}`}
+            </dd>
+          </div>
+        )}
+        {bill.reference && (
+          <div>
+            <dt>{t('hosted.bills.fields.reference')}</dt>
+            <dd>
+              <bdi dir="ltr">{bill.reference}</bdi>
+            </dd>
+          </div>
+        )}
+        {bill.notes && (
+          <div>
+            <dt>{t('hosted.bills.fields.notes')}</dt>
+            <dd dir="auto">{bill.notes}</dd>
+          </div>
+        )}
+      </dl>
+      {bill.payments.length > 0 && (
+        <section className="hp-bill-section">
+          <h3 id={`bill-payments-${bill.id}`}>{t('hosted.bills.detail.payments')}</h3>
+          <ul className="hp-bill-payments" aria-labelledby={`bill-payments-${bill.id}`}>
+            {bill.payments.map((payment) => (
+              <BillPaymentRow key={payment.billPaymentId} profile={profile} payment={payment} currency={bill.currency} canWrite={canWrite} onReversed={onReread} onReread={onReread} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {bill.receipts.length > 0 && (
+        <section className="hp-bill-section">
+          <h3>{t('hosted.bills.detail.receipt')}</h3>
+          <ul className="hp-bill-receipts">
+            {bill.receipts.map((receipt) => (
+              <li key={receipt.id}>
+                <span dir="auto">{receipt.filename}</span>
+                <Link to={`/p/${profile.id}/expenses/receipts/${receipt.id}`} className="hp-link-button press">
+                  {t('hosted.bills.detail.openReceipt')}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Drawer>
+  );
+}

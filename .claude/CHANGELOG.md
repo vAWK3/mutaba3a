@@ -30,6 +30,48 @@
 
 ## 2026-11-29 · MUT-791: read a bank or card statement into transactions (server; epic MUT-790)
 
+## 2026-11-29 · MUT-305: portal and phone hide what a firm role can't do
+
+### Added
+- Portal `data/roleAccess.ts`: a firm SUBMITTER's pill is Spent alone, `ProfileLayout` sends them from any other page to `/p/:id/expenses` (DR2), Expenses has no Groups tab, receipt Move is hidden, You › Profiles shows them no members list, and Your data lists only profiles the person may export.
+- `ROLE_NOT_PERMITTED` in the portal: the expense drawer and receipt review toast "Your role on this profile can't do this."; any role refusal re-reads `/v1/me` (`isRoleRefusal`). Keys `hosted.roleNotPermitted` (en, ar).
+- QA: `qa/features/portal/firm-roles.yaml` + `qa/specs/portal/firm-roles.spec.ts` (submitter Expenses only, bookkeeper keeps everything); the in-memory API's stub profile narrows `access` and `income` for a SUBMITTER. Not run.
+
+### Changed
+- `GET /v1/me`: `role` is published wherever roles apply (a Malafat-synced firm too, R1), and `income` has `received` and `owed` false where the role has no capture. API `1.220.0-mut305`.
+
+### Technical
+- Why: Basel asked for the portal and phone hiding after the server enforcement (MUT-305). The phone half is in `mutaba3a-flutter` on `feature/mut-305-role-hiding`.
+- Tests (written first, not run): `src/hosted/data/__tests__/roleAccess.test.ts`, `src/hosted/pages/__tests__/firmRoles.test.tsx`, `src/hosted/__tests__/queryClient.test.ts`, `src/hosted/components/__tests__/expenseApiErrors.test.ts`, `server/src/__tests__/routes-firm-roles.test.ts` (income).
+
+## 2026-11-29 · MUT-309: vendor bills in the portal (ADR-361; consumes MUT-308's API)
+
+### Added
+- Spent › Bills (`/p/$id/expenses/bills`), the last Expenses tab on a firm profile whose role reads bills: We owe · Overdue and the four aging buckets for one currency (switch when more than one), Open · Overdue · Paid, the list (vendor and title, due, state pill, amount, left).
+- The bill drawer (`?bill=`): details (state, Total · Paid · Left, dates, VAT, the vendor's invoice no., payments, receipt) with panes for Record payment (`billPane=pay`: defaults to what is left and today, Bank transfer or Cash, "Left after this", over-amount refused at the field) and Edit (`billPane=edit`: money, vendor and bill date locked once paid in part); Reverse payment confirms in the row with a required reason; Delete only while unpaid. New bill (`?newBill=1`) with the due date at bill date + 30 days and 0/30/60-day chips.
+- Review receipt on a firm profile: Expense · Bill (`?as=bill`); Save bill creates the bill and files the receipt in one call. A receipt filed on a bill says so and opens it.
+- Owed on a firm profile: Owed to us and We owe side by side for one currency, one switch over both; We owe links to Bills.
+- Home's Waiting lane: Bills due (overdue, then due within seven days), by vendor and days, no amounts.
+- An expense a bill payment posted opens read-only with "From bill · vendor" and Open bill; the Expenses list marks it Bill.
+- en/ar strings under `hosted.bills.*` (names shared with MUT-310).
+
+### Changed
+- `OverviewPage` draws its strip with the new `MoneyStrip` (lifted out unchanged); `SegmentedTabs` takes an optional `label`; `expenseVat.ts` exports `amountToMinor` and `minorToDecimal`.
+- QA stub: firm profiles carry `access.bills` (none for SUBMITTER); `FakeApi` answers the bills routes (`qa/support/billsApi.ts`).
+
+### Technical
+- Not run: no tests, typecheck, lint, build or QA in the building session (Basel's rule, 2026-11-29); a Sonnet QA session runs them.
+- Files: `src/hosted/api/client.ts`, `data/{billRules,billQueries,filters}.ts`, `router.tsx`, `pages/views/{BillsList,OverviewPage,ExpensesList,ExpenseGroupsList,ReceiptReview}.tsx`, `pages/home/{BillsDueGroup,HomeTodo}.tsx`, `components/{MoneyStrip,BillStatusBadge,ExpenseDrawer}.tsx`, `components/bills/*`, `components/billForm/*`, `lib/expenseVat.ts`, `src/components/filters/SegmentedTabs.tsx`, `hosted.css`, `i18n/{en,ar}.json`; tests `data/__tests__/billRules.test.ts`, `pages/__tests__/{Bills,BillsElsewhere}.test.tsx`, `pages/__tests__/billFixtures.ts`; QA `qa/features/portal/bills.yaml`, `qa/specs/portal/bills.spec.ts`, `qa/support/{billsApi,portalApi,portal}.ts`; brief `.claude/designs/mut-309-portal-bills.md`.
+
+## 2026-11-29 · Repo: no elMokhtbr left (Mutaba3a is Barmajiyat's)
+
+- **Why:** the repo lives under `~/Work/Barmajiyat/Mutaba3a`; `~/Work/elMokhtbr/Mutaba3a` was only a leftover symlink from the move, and Barmajiyat Ltd owns the IP (ADR-286).
+- **Changed:** paths in design notes and `server/ocr/bench/run.py` point at `~/Work/Barmajiyat/Mutaba3a`; LICENSE copyright and README maintainer are Barmajiyat Ltd, security reports go to info@mtb3a.com; the website footer and README drop the elMokhtbr Buy Me a Coffee and Ko-fi links (keys `landing.footer.buyMeACoffee`/`kofi` removed); the verdict-glance fixture profile "elMokhtbr" is "Studio Noor" (contract JSON regenerated-equivalent, `--check` passes; the phone repo's copy updates on its next `tool/sync_verdict_fixtures.sh`); the retired desktop bundle ID reads `<desktop-app-id>` in history notes.
+- **Files:** LICENSE.md, README.md, src/pages/landing/components/LandingFooter.tsx, src/lib/i18n/translations/{ar,en}/landing.json, scripts/verdict-glance-fixtures.ts, docs/contracts/verdict-glance/*.json, src/hosted/data/__tests__/verdict.test.ts, qa/specs/portal/reports-glance.spec.ts, server/ocr/bench/run.py, .claude/{PATTERNS,TEST_PLAN}.md, .claude/designs/*.
+- **Checks:** landing + verdict suites 430/430, i18n 67/67, eslint on changed TS clean.
+
+## 2026-11-29 · MUT-789: phone signup art, motion and wireframe decisions (design only)
+
 ### Added
 - `POST /v1/bank-statements/reads` (raw PDF/JPEG/PNG, 202), `GET /v1/bank-statements/reads/{readId}` (progress, then the reading), `DELETE …/{readId}` (read and file now), `POST /jobs/v1/bank-statements/read` (one window per task; no body = the sweep). `server/src/routes/bank-statements.ts`.
 - The reader, pure: `server/src/bank-statements/{types,layout,columns,tokens,read}.ts`; the job: `bank-statements/job.ts`. Cards and bank statements in Hebrew, Arabic and English; signed amounts in their own currency; unreadable rows with a reason; section totals checked; row keys for MUT-792.
@@ -41,6 +83,67 @@
 
 ### Files
 `server/src/bank-statements/**`, `server/src/routes/bank-statements.ts`, `server/src/{app,index,config}.ts`, `server/src/receipts/{ocr-client.ts,extract/types.ts,reading/cloud-tasks.ts}`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/src/usage/kinds.ts`, `server/src/scripts/export-openapi.ts`, `server/prisma/{schema.prisma,migrations/20261129120000_mut791_bank_statement_reads}`, `server/ocr/{app,tests}`, `server/infrastructure/terraform/{bank_statements,main,variables}.tf`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+### Changed
+- 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 were held because that re-export dropped named groups the motion specs animate.
+- The 44 held scenes now come from Claude Design's second re-export, which keeps every named group (69 in all) and fixes the dashed rings in seven `-rtl` files. Each file was checked against its original: equal id set, no transforms, three colours, same `viewBox`.
+- `more-needed-rtl.svg` and `receipts-sent-rtl.svg` no longer mirror with a `matrix(-1 …)` group. The mirror is written into their coordinates, and the part rotations stay as base poses, as in the LTR files. Ids and colours are unchanged, and a 4× render matches the originals pixel for pixel.
+- The dashed rects in `guide-claude-1-rtl`, `guide-invoice-1-rtl`, `guide-tax-1-rtl` and `help-not-found-rtl` are now paths drawn in the mirrored direction. Baked as plain rects, their dashes had moved. A 4× render now matches the pre-correction originals pixel for pixel.
+- The brief records Basel's decisions: terms → choice → paths, the welcome leaves the signup path, the business answer never changes, the Arabic copy is confirmed. It also fixes two errors: the card hide reuses the existing `card-hide`, and the screen push enters from the left in Arabic.
+
+### Technical
+- Design artifacts only. No app code, no generated Dart; the Flutter illustration generator still has to be run for the new scenes.
+
+---
+
+## 2026-11-29 · Release-QA specs for the work since web v0.5.0 (nothing run; a QA session runs them)
+
+### Added
+- Release-QA features and specs: `portal.account-roles.{grant-without-role,accountant-sees-both,approval-cleared}` (MUT-787), `portal.you.{account-end,account-end-arabic,profile-logos,get-started-tab}`, `portal.sharing.viewer-timezone`, `portal-selfservice.signup-path.{signup-business-required,signup-private-arabic,get-started-dismiss-everywhere}` (MUT-788/675), `portal-selfservice.operator.{accountant-role,times-24h,times-24h-arabic}` (MUT-787, 24-hour times), `portal-selfservice.receipts.qr-einvoice` (MUT-490, fixture `qa/fixtures/receipts/syn-qr-jofotara.png`), `portal-selfservice.statement.live-csv` (MUT-9 on the live API), `portal-selfservice.two-factor.enrol-resume` (MUT-710).
+
+### Changed
+- `signup-path` moved from the stubbed `portal` app to `portal-selfservice` (it reads the live outbox); tags are `@portal-selfservice.signup-path.*`.
+- Stale specs fixed for a signup link's choice screen (`signup.spec`, `mail.spec`, `passkeys.spec`, `support/livePortal.ts`) and for the roles flag: the stub `/v1/me` carries `user.roles` (`meBody`, `ClientBooksApi` defaults to an approved accountant, `roles` option).
+- `qa.config.mjs`: the new signup files, Get started, MUT-9 and MUT-490 code join the `portal-selfservice` watch and leave `portal`'s.
+
+### Technical
+- Support: `chooseSignupPath`, `passReceiptTour` (`support/selfService.ts`); `StubProfile.hasLogo`, `StubRoles` (`support/portal.ts`).
+
+## 2026-11-29 · MUT-308: hosted API for vendor bills, bill payments and payables (ADR-360; API 1.219.0-mut308)
+
+### Added
+- Firm profiles record what they owe vendors: `GET/POST /v1/bills`, `GET/PATCH/DELETE /v1/bills/{billId}`; pay them: `GET/POST /v1/bill-payments`, `GET /v1/bill-payments/{id}`, `POST /v1/bill-payments/{id}/reverse`; and read payables aged per currency: `GET /v1/summaries/payables`. Session only (`PERSON`), firm only (409 `NOT_A_FIRM`), new writability row `bills` (`bills:read`, `bills:write`).
+- A bill payment is fully allocated to one vendor's bills (explicit, or `vendorId` oldest due first through `payments/allocate.ts`), numbered `BILLPAY-YYYY-NNNN`, and posts one read-only expense per allocation with its share of the bill's VAT (D9, rounded on the running total). Reversal reopens the bills and removes the posted expenses in the same transaction.
+- A bill can file a READY To-review receipt (`receiptId`); deleting the bill frees it (D8).
+- `Expense.postedBy` (`{ billId, billPaymentId }` or null) and `ExpenseReceipt.billId` in responses; PATCH, DELETE and move of a posted expense answer 409 `POSTED_BY_BILL`.
+
+### Technical
+- Migration `20261129100000_mut308_bills`: `bills`, `bill_payments`, `bill_allocations`, `bill_payment_counters`, `BillStatus`; `expenses.billPaymentId`/`billId` (pair CHECK), `expense_receipts.billId` (one-record CHECK, filed CHECK widened). Purge order and user columns updated.
+- New pure modules `server/src/bills/` (`vat-share`, `allocate`, `posting`, `state`, `aging`, `compose`, `cursor`, `posted`); `BillRepository` on both stores (`store-contract-bills.ts`); `routes/bills.ts`.
+- No local snapshot change (format stays 23): bills live outside the snapshot, and the new expense/receipt link fields are optional, set only on posted rows (B308-16).
+- Not verified in the building session: no tests, typecheck, lint or build were run (Basel's rule, 2026-11-29: a separate session verifies). OpenAPI and `src/hosted/api/schema.d.ts` were regenerated with their generators.
+- Files: `server/prisma/schema.prisma`, the migration, `server/src/{app,schemas,serializers}.ts`, `auth/{scopes,writability,store-guard}.ts`, `repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `routes/{bills,expenses}.ts`, `expenses/expense-move.ts`, `payments/numbering.ts`, `bills/*`, tests (`bills/__tests__/*`, `store-contract-bills.ts` + memory/Prisma runners, `routes-bills.test.ts`; route-security, expense shape and version pins updated), `.claude/designs/hosted-portal.md` (matrix row), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-11-29 · MUT-305: firm roles checked on every write (server)
+
+### Added
+- `server/src/auth/firm-roles.ts`: `FIRM_ROLE_MATRIX`, the code twin of `firm-books.md` §4.2 (drift-tested), `firmRoleOf` (roles apply where firm features are on or Malafat syncs the members), `narrowByRole`, `roleStoreRefusal`, `ownRowsView`, `SUBMITTER_OWN_WRITES` / `SUBMITTER_REFUSED_WRITES`, `ownOnlyProfilesOf`, `RECORDS_EXPORT_ROLES`.
+- Error code `ROLE_NOT_PERMITTED` (403, `{ domain | action, role }`), mirrored in the portal's `serverErrorCodes.ts`.
+- `memberships.setRole` (both stores, under the organization's lock; `setRoleRefusal` and `roleChangedAudit` in `firm.ts`) and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role` (operator action `firms.setRole`): 409 `NOT_FIRM`, `MANAGED_IN_MALAFAT`, `PROFILE_CREATOR`, `LAST_OWNER`; audited `membership.role_changed { from, to }`.
+
+### Changed
+- `sessionAccessFor` / `sessionScopesFor` take the firm role (null = unchanged), so `requireScope`, the store guard and `GET /v1/me` `access` come from one derivation (ADR-099 D1).
+- `requireScope` answers `ROLE_NOT_PERMITTED` for a scope the role removes; a refusal the profile makes keeps `READ_ONLY_PROFILE`.
+- `principalStoreGuard` takes `{ role, userId }`: role refusals below the routes, and a SUBMITTER's expense and receipt reads and expense writes narrowed to their own rows.
+- Store: `ExpenseFilter.createdByUserId`, `expenses.getById/update/softDelete` own-rows scope, `ReceiptLibraryFilter.uploadedByUserId`, `expenseReceipts.getById/countByFilingStatus` scope, `FeedPageRequest.ownExpensesOnly` (memory and Prisma).
+- `GET /v1/entries`: on a firm where the person is a SUBMITTER, only their own expenses. `GET /v1/records-export` (and its receipts): on a firm, OWNER and BOOKKEEPER, not a SUBMITTER. `GET /v1/members`: not for a SUBMITTER. Owners and bookkeepers both issue documents (Basel, 2026-11-29, overriding MUT-723 D1/D3).
+- API `1.218.0-mut305`.
+
+### Technical
+- Why: a firm member could edit and delete everything, read client money and take the firm's records (MUT-305, comments 12081, 12253, 13308).
+- Brief `.claude/designs/mut-305-firm-roles.md`; `firm-books.md` §4.2 gains `integration` and `issuing` rows (R2).
+- Tests (written first, not run in the build session): `server/src/auth/__tests__/firm-roles.test.ts`, `server/src/repositories/__tests__/store-contract-firm-roles.ts` (+ memory and Prisma runners), `server/src/__tests__/routes-firm-roles.test.ts`.
+- Not in this change: portal and phone hiding (DR2, DR8), MUT-306 invites and the owner's role change, MUT-307 approval. `openapi.yaml` needs regenerating (`openapi:generate`).
 
 ## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
 

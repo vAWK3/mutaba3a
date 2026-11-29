@@ -4095,7 +4095,8 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **R4/R5, `own` (O7).** A SUBMITTER holds `expenses:read/write`; the store guard allows only `SUBMITTER_OWN_WRITES` (their expenses, receipts, the resolved vendor, the lazy category seed) and narrows reads and the two expense writes to their rows in the store (`ExpenseFilter.createdByUserId`, receipts by `uploadedByUserId`). Groups, categories and moves are refused. The upload cap (`countPendingSince`) stays per profile. `GET /v1/entries` keeps only their own expenses on such a firm.
 - **R6, records export (comment 12253).** On a profile where roles apply, the OWNER and the BOOKKEEPER (Basel, 2026-11-29); a SUBMITTER is refused. Elsewhere ADR-156 is unchanged.
 - **R7, role changes.** `memberships.setRole` under the organization's lock and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role`: a firm keeps one OWNER (`LAST_OWNER`, D4), an owned profile's creator stays OWNER (`PROFILE_CREATOR`), Malafat-synced firms are refused (`MANAGED_IN_MALAFAT`), and so are profiles without firm features (`NOT_FIRM`). This replaces the operator grant's `ROLE_CHANGE_NOT_SUPPORTED` path for firms (ADR-163 D7); the owner's own role change is MUT-306's `PATCH /v1/members/{userId}`, reusing `setRole`.
-- **Not here:** the portal and phone hiding (DR2, DR8), invites (MUT-306), approval and `expenses:approve` (MUT-307), `close:write` (MUT-312). The Membership fingerprint (decision 11) already landed with MUT-300's merge.
+- **Portal and phone hiding (2026-11-29, brief §10, DR2 as approved):** a submitter's portal is Expenses only and opens there (`src/hosted/data/roleAccess.ts`, the `ProfileLayout` redirect); the phone hides Income, Convert, money summaries, Clients, Groups and firm-wide actions by `access` and `role`. Two server additions: `/v1/me` `role` is published wherever roles apply (R1), and `income` has nothing to record where capture is `none` (API 1.220.0-mut305). *Override log, MUT-300 C6 ("`role` null while not a firm"):* *What:* role published only when `firm`. *Replaced by:* published wherever roles apply. *Why:* R1 (Basel approved). *Date:* 2026-11-29.
+- **Not here:** DR8's approval queue, invites (MUT-306), approval and `expenses:approve` (MUT-307), `close:write` (MUT-312). The Membership fingerprint (decision 11) already landed with MUT-300's merge.
 
 ---
 
@@ -7710,6 +7711,23 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
 
 ---
+
+## ADR-361: The Portal Shows Bills Under Spent, One Currency and One Bill per Payment at a Time; a Receipt Becomes a Bill on Its Review Page; Due Soon Is Butter (MUT-309, epic MUT-298; consumes ADR-360)
+
+**Status**: Accepted (2026-11-29; Basel approved the brief's D1–D7 as recommended, "Yes, build it"). Built, not yet run.
+**Context**: MUT-309 puts MUT-308's bills API in the portal. Brief: `.claude/designs/mut-309-portal-bills.md`; wireframe `mut-309-portal-bills-wireframe.html`.
+
+**Decision**:
+1. **Who sees bills**: `profile.firm` and `access.bills` read or read-write, signed in (`billsVisible`); writing needs read-write on a writable profile (`billsWritable`). Nothing else asks the server (no 409 `NOT_A_FIRM` in normal use).
+2. **D1**: a To-review receipt becomes a bill through an Expense · Bill switch on its review page (`?as=bill`), not a drawer over it, so the receipt stays beside the form. Save bill sends `receiptId` (one call, B308-13).
+3. **D2**: Bills is the last Expenses tab (after Receipts), overriding DR1's order, written before the Receipts tab existed.
+4. **D3, override of DR7 on the web**: due soon (today and the next seven days) is butter (`badge-warning`), not peach: DESIGN.md gives peach no web role. Overdue rose, partly paid neutral, paid mint, unpaid-and-later no pill. MUT-310 follows.
+5. **D4**: the portal pays one bill per payment (explicit allocation to that bill). Paying several of one vendor's bills (the API's `vendorId`) is a follow-up.
+6. **D5/D6**: a new bill is due 30 days after its bill date unless changed; "due soon" is seven days.
+7. **D7**: Home's Waiting lane lists bills due, by vendor and days, never amounts (home shows no totals).
+8. **We owe** sits beside Owed to us on the Owed page for the currency the switch shows; the switch covers both sides' currencies; a failed payables read never blanks Owed to us.
+
+**Consequences**: no server change. The VAT row of the expense form is reused by the bill form through a type cast (TD-393). MUT-312 adds the closed-month banner in the same banner slots.
 
 ## ADR-360: Vendor Bills Are Firm-Only, Session-Only Liabilities; a Bill Payment Is Fully Allocated to One Vendor and Posts One Read-Only Expense per Allocation; the VAT Share Is Rounded on the Running Total (MUT-308, epic MUT-298; builds ADR-099 d4/d5)
 

@@ -22,8 +22,8 @@ function digitsToInt(digits: string): number {
   return n;
 }
 
-/** A typed amount in minor units at the currency's exponent, or null when it can't be read without guessing. */
-function amountToMinor(amount: string, exponent: number): bigint | null {
+/** A typed amount in minor units at the currency's exponent, or null when it can't be read without guessing. MUT-309: bills reuse it. */
+export function amountToMinor(amount: string, exponent: number): bigint | null {
   const match = GROUPED_AMOUNT.exec(normalizeNumerals(amount).trim());
   if (!match) return null;
   const [, whole = '', fraction = ''] = match;
@@ -31,7 +31,8 @@ function amountToMinor(amount: string, exponent: number): bigint | null {
   return BigInt(whole.replace(/,/g, '') + fraction.padEnd(exponent, '0'));
 }
 
-function minorToDecimal(minor: bigint, exponent: number): string {
+/** Non-negative minor units back to a canonical decimal string at the exponent (MUT-309: bills reuse it). */
+export function minorToDecimal(minor: bigint, exponent: number): string {
   if (exponent === 0) return minor.toString();
   const digits = minor.toString().padStart(exponent + 1, '0');
   return `${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;

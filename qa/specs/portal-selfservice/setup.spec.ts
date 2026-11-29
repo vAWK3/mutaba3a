@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { SETUP_PASSKEY, address, chooseLanguage, operatorAccount } from '../../support/selfService';
 import { addVirtualAuthenticator, dismissNextPasskeySheet, type VirtualAuthenticator } from '../../support/passkeys';
-import { openYou, openYouEnd, youRow } from '../../support/you';
+import { openYouEnd, youRow } from '../../support/you';
 
 /**
  * MUT-619: the passkey step at the end of /setup, against the live dev API's real WebAuthn checks
