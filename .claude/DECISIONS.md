@@ -7798,6 +7798,14 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 6. **D6: Details** is built from what a statement line has: the origin (installment "2 of 4", retainer month, an Owed's title), the payment method and reference, a credit's or reversal's reason. A richer line title is a separate contract change.
 7. **D7: the phone** export is its own ticket, on the same endpoint and file layout.
 8. **File rules**: UTF-8 BOM, CRLF, RFC 4180 quoting, the OWASP formula guard on text only (amounts stay raw so a negative stays a number); ASCII digits and ISO dates in the data and the same column order in Arabic and English, headers translated; one file with a block per currency, one currency fetched after another; at most 20,000 lines per currency (the period pack's ceiling), else "Choose a shorter period".
+9. **One statement entry point for CSV and PDF** (Basel, 2026-11-29, added after MUT-665's design). The ledger card carries one "Statement" button, never a second "Print / Save PDF" beside it. MUT-665 grows this drawer instead of adding a `StatementPrintDialog`:
+   - **Format, at the top:** For the client (PDF), For the accountant (PDF), Spreadsheet (CSV).
+   - **Period, shared by every format:** the card's Period by default; MUT-803's range goes here.
+   - **PDF only:** currency, language and note. The CSV holds every currency.
+   - **Live link section:** owner only, and only on the PDF formats.
+   - **Signed out:** only Spreadsheet shows, so the drawer is today's.
+   - **Phone:** the same idea applies to MUT-665's send sheet. The CSV (MUT-802) is a third format there, not a separate action.
+   - **What changes for MUT-9:** its button label and its six QA flows change only when MUT-665 ships (one extra step: pick Spreadsheet).
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 

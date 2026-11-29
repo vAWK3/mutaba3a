@@ -127,7 +127,7 @@ There is no end-to-end Malafat sign-in: the client has no UI caller (brief §2.1
 | R2 | `retired_sync` unit tests (tempfile) | removes `paired_devices.json` and `paired_devices.tmp`; both absent is success with no error; unrelated files and the directory are untouched; a **directory** named `paired_devices.json` is reported as an error, not a panic; a missing config dir counts as success (nothing to remove) |
 | R3 | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | clean. **Prerequisite:** `rustup component add clippy` is not installed here and needs the owner's OK; if declined, record the gate as waived |
 | R4 | `cargo tree -i rustls -e features` | no `aws-lc-rs` / `aws_lc_rs` feature; `ring` only via `tauri-plugin-updater` |
-| R5 | `npm run tauri build -- --debug --no-bundle --config '{"identifier":"com.elmokhtbr.mutaba3a.mut73"}'` | builds green (the "Tauri build is green" AC) |
+| R5 | `npm run tauri build -- --debug --no-bundle --config '{"identifier":"<desktop-app-id>.mut73"}'` | builds green (the "Tauri build is green" AC) |
 
 ## 7. Unit and static gates
 
@@ -167,9 +167,9 @@ The committed `playwright.config.ts` pins 5173 (TD-004), so use a throwaway conf
 
 ## 10. Desktop smoke (isolated identifier only)
 
-**Safety rule (brief R6):** never launch a debug build under `com.elmokhtbr.mutaba3a`. It shares the installed app's config directory and WebView storage, so it would upgrade the owner's real database and delete his real `paired_devices.json`.
+**Safety rule (brief R6):** never launch a debug build under `<desktop-app-id>`. It shares the installed app's config directory and WebView storage, so it would upgrade the owner's real database and delete his real `paired_devices.json`.
 
-Build with R5's `--config` override, then confirm before the first launch that `~/Library/Application Support/com.elmokhtbr.mutaba3a.mut73/` is the directory in use.
+Build with R5's `--config` override, then confirm before the first launch that `~/Library/Application Support/<desktop-app-id>.mut73/` is the directory in use.
 
 | # | Steps | Expect |
 |---|---|---|

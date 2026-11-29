@@ -218,7 +218,7 @@ Plan is design-complete. Run `/design-review` after implementation for visual QA
 
 | Screen/Section | Mockup Path | Direction | Notes |
 |---|---|---|---|
-| Overview, link view, approve dialog | `/Users/basel/Work/elMokhtbr/Mutaba3a/mini-crm/.claude/designs/money-v1-m8-overview-wireframe.html` | HTML wireframe, stone palette, no cards | State switcher and RTL toggle inside the file; 375px panel is screen 1b |
+| Overview, link view, approve dialog | `/Users/basel/Work/Barmajiyat/Mutaba3a/mini-crm/.claude/designs/money-v1-m8-overview-wireframe.html` | HTML wireframe, stone palette, no cards | State switcher and RTL toggle inside the file; 375px panel is screen 1b |
 
 ## Engineering review (2026-10-10, `/plan-eng-review`)
 
