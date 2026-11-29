@@ -65,6 +65,8 @@
 ### Changed
 - 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 were held because that re-export dropped named groups the motion specs animate.
 - The 44 held scenes now come from Claude Design's second re-export, which keeps every named group (69 in all) and fixes the dashed rings in seven `-rtl` files. Each file was checked against its original: equal id set, no transforms, three colours, same `viewBox`.
+- `more-needed-rtl.svg` and `receipts-sent-rtl.svg` no longer mirror with a `matrix(-1 …)` group. The mirror is written into their coordinates, and the part rotations stay as base poses, as in the LTR files. Ids and colours are unchanged, and a 4× render matches the originals pixel for pixel.
+- The dashed rects in `guide-claude-1-rtl`, `guide-invoice-1-rtl`, `guide-tax-1-rtl` and `help-not-found-rtl` are now paths drawn in the mirrored direction. Baked as plain rects, their dashes had moved. A 4× render now matches the pre-correction originals pixel for pixel.
 - The brief records Basel's decisions: terms → choice → paths, the welcome leaves the signup path, the business answer never changes, the Arabic copy is confirmed. It also fixes two errors: the card hide reuses the existing `card-hide`, and the screen push enters from the left in Arabic.
 
 ### Technical

@@ -4,7 +4,7 @@
 <path d="M 106,54 l -40,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="116" cy="106" r="4" fill="#795DBA" stroke="none"/>
 <path d="M 106,106 l -30,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="35" y="66" width="90" height="28" rx="9" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5"/>
+<path d="M116 66H44A9 9 0 0 0 35 75V85A9 9 0 0 0 44 94H116A9 9 0 0 0 125 85V75A9 9 0 0 0 116 66Z" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5"/>
 <rect x="39" y="70" width="82" height="20" rx="7" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="106" y="76" width="10" height="8" rx="2" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 113.5,76 l 0,-3.5 M 108.5,76 l 0,-3.5 M 111,84 l 0,3" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

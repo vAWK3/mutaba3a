@@ -2,7 +2,7 @@
 <path d="M 146,120 l -84,0 M 136,120 l 0,8 M 72,120 l 0,8" id="shelf" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="116" y="56" width="22" height="64" rx="5" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 138,70 l -22,0 M 138,106 l -22,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="90" y="62" width="22" height="58" rx="5" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7"/>
+<path d="M107 62H95A5 5 0 0 0 90 67V115A5 5 0 0 0 95 120H107A5 5 0 0 0 112 115V67A5 5 0 0 0 107 62Z" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7"/>
 <rect x="64" y="50" width="22" height="70" rx="5" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 86,64 l -22,0 M 86,106 l -22,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 100,50 q -10,-26 -44,-24 q -18,2 -20,22" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
