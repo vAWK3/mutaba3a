@@ -5386,3 +5386,5 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
 - Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
 
+## MUT-596 + MUT-305 — second way in on Spent (2026-11-29)
+- `MalafatAccountScreens.test.tsx` › "for a firm submitter, who lands on Spent": the card shows on Spent, Not now hides it, and a person who can see Home does not get it on Spent. QA `first-sign-in` and `second-way-in` (portal-selfservice) cover it live.

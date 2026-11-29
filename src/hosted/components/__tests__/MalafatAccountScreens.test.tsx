@@ -180,4 +180,32 @@ describe('the second way in', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByText('Add a second way to sign in')).not.toBeInTheDocument();
   });
+
+  // MUT-596 + MUT-305: a submitter cannot see Home, so the card sits at the top of Spent for them, and only there.
+  describe('for a firm submitter, who lands on Spent', () => {
+    const submitterRoutes: Record<string, Handler> = { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }), 'GET /v1/customers': () => ok({ items: [], nextCursor: null }) };
+    const submitterMade = (): Me => {
+      const person = me([profile({ firm: true, role: 'SUBMITTER', access: { expenses: 'read-write', customers: 'read', payments: 'none', capture: 'none', summaries: 'none' } })]);
+      person.user.ownSignIn = false;
+      person.user.ownPassword = false;
+      return person;
+    };
+
+    it('shows the card on Spent', async () => {
+      portal(`/p/${ORG_A}`, submitterRoutes, submitterMade());
+      expect(await screen.findByText('Add a second way to sign in')).toBeInTheDocument();
+    });
+
+    it('Not now hides it on Spent', async () => {
+      const { user } = portal(`/p/${ORG_A}/expenses`, submitterRoutes, submitterMade());
+      await user.click(await screen.findByRole('button', { name: 'Not now' }));
+      expect(screen.queryByText('Add a second way to sign in')).not.toBeInTheDocument();
+    });
+
+    it('is not on Spent for a person who can see Home (it stays on Home, once)', async () => {
+      portal(`/p/${ORG_A}/expenses`, submitterRoutes, malafatMade());
+      await screen.findByRole('heading', { level: 1, name: 'Spent' });
+      expect(screen.queryByText('Add a second way to sign in')).not.toBeInTheDocument();
+    });
+  });
 });
