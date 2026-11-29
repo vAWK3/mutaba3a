@@ -13,6 +13,28 @@
 - `migration-mut107`: runs the later migrations in one prisma process (each still its own transaction) instead of about 100 CLI spawns; timed out at 60 s under load before; the whole file now runs in about 3 s.
 - Files: `server/src/repositories/__tests__/{store-contract-billing,store-contract-operator,store-contract-accountant-provision}.ts`, `migration-mut107.test.ts`, `server/src/__tests__/routes-bank-statements.test.ts`. TODOS #8 note updated.
 
+## [Unreleased] - 2026-11-29 - Portal release-QA specs green on preview builds
+
+### Fixed
+- Sign-in no longer shows a second "Checking your session" loader after a 401: `SignInPage` and `SignedOutOnly` read the session with `retryOnMount: false`, so an already-failed check isn't asked again on mount (unit test in `SignInPage.test.tsx`).
+- `portal.signin.boot-slow-session` (both variants): the slow-session delay is 6 s, so "Still connecting…" stays visible long enough to be seen (it was a sub-second window at 4 s).
+- `portal.expenses.edit-receipts`: waits for the storage PUT and the complete call (the row shows before they finish), and asserts the MUT-277 edit body (amount and currency only when changed).
+- `portal.shell.navigate`: a profile route (`/v1/profiles/{id}/vat-periods/current`, MUT-782/783) names its profile in the path, which counts as this profile.
+
+### Added
+- QA feature `portal-selfservice.operator.admin-signup-reviews-retired` and its spec: maps `server/src/routes/admin-signup-reviews.ts` (MUT-956). Needs the live API; not run here.
+
+---
+
+## [Unreleased] - 2026-11-29 - Release blockers from the final release QA
+
+### Fixed
+- Account purge (MUT-333): the catalog knows `statement_links` (deleted with the profile, before `customers`; MUT-665), `billing_plan_changes` (the person's own rows, deleted in the purge and by cascade; MUT-734), and the user columns `statement_links.createdByUserId`, `entitlement_grants.referredByUserId` (MUT-752) and `users.provisionedByUserId` (MUT-763), all `anonymize` (set to null on rows that survive). The memory store does the same. No retention rule applies: plan changes follow `billing_retention_events` (deleted with the person), statement links are live-page links, not issued documents. Files: `server/src/repositories/prisma-purge-tables.ts`, `prisma.ts`, `memory.ts`, the catalog test, `prisma-purge-tables.test.ts`, store contracts for share links and accountant provision.
+- `migration-mut742.test.ts` no longer assumes MUT-742 is the last migration; it builds the scratch database from the migrations before it and applies MUT-742 itself.
+- Toast covering a drawer's Save (after MUT-665 raised `.hp-toast` to 210): with a drawer open the toast moves to the inline-start side, clear of the drawer; on a phone, where the drawer fills the screen, it sits under the drawer header. The statement-link Undo toast and its drain bar stay above the overlay, visible and pressable. `hosted.css`, `ToastPlacement.test.ts`, DESIGN.md Toasts.
+- You page: `useGetStarted().data?.steps?.length`, so an answer without `steps` no longer crashes it. The QA stub (`qa/support/portal.ts`) answers `/v1/me/get-started` with `{ steps: [], dismissed: false }` (fixes malafat.menu, malafat.created, malafat.none, shell.mtb3a-name).
+- QA spec `bills.pay-in-two-parts`: the "Paid" locator is scoped to the status pill (`.hp-bill-pill-in`), not the stat label.
+
 ## [Unreleased] - 2026-11-29 - Bills by firm role pinned by route tests (MUT-801)
 
 ### Added

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PURGE_PROFILE_TABLES, PURGE_PROFILE_TABLES_EXEMPT, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from '../prisma-purge-tables.js';
+import { PURGE_PROFILE_TABLES, PURGE_PROFILE_TABLES_EXEMPT, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from '../prisma-purge-tables.js';
 
 describe('MUT-644: the retention sweep’s tables (ADR-277 D4)', () => {
   it('are exactly the tables the purge keeps 7 years', () => {
@@ -18,5 +18,22 @@ describe('MUT-644: the retention sweep’s tables (ADR-277 D4)', () => {
     for (const table of perDocument) expect(PURGE_PROFILE_TABLES_EXEMPT[table]).toMatch(/^kept 7 years from each document/);
     for (const table of RETAINED_ISSUING_PROFILE_TABLES) expect(PURGE_PROFILE_TABLES_EXEMPT[table]).toMatch(/^kept 7 years, until its last document goes/);
     expect(new Set(RETAINED_ISSUING_TABLES).size).toBe(perDocument.length + RETAINED_ISSUING_PROFILE_TABLES.length);
+  });
+});
+
+describe('MUT-333 catalog: tables and user columns added since', () => {
+  it('statement links (MUT-665) go with their profile, before the customers they name', () => {
+    const tables = PURGE_PROFILE_TABLES as readonly string[];
+    expect(tables).toContain('statement_links');
+    expect(tables.indexOf('statement_links')).toBeLessThan(tables.indexOf('customers'));
+  });
+
+  it('knows what each user reference does', () => {
+    expect(PURGE_USER_COLUMNS).toMatchObject({
+      'statement_links.createdByUserId': 'anonymize',
+      'billing_plan_changes.userId': 'delete',
+      'entitlement_grants.referredByUserId': 'anonymize',
+      'users.provisionedByUserId': 'anonymize',
+    });
   });
 });

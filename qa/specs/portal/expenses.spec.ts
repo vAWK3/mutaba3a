@@ -199,8 +199,9 @@ test('Edit an expense: attach a receipt, download and remove it, and save a chan
     await fileInput.setInputFiles({ name: 'taxi-receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 receipt') });
     await expect(drawer.getByText('taxi-receipt.pdf')).toBeVisible();
     expect(api.last('POST', /\/receipts$/)?.body).toEqual({ filename: 'taxi-receipt.pdf', mimeType: 'application/pdf', sizeBytes: 16 });
-    expect(api.storage.some((r) => r.method === 'PUT' && r.url.startsWith(`${STORAGE}/upload/`))).toBe(true);
-    expect(api.calls('POST', /\/complete$/)).toHaveLength(1);
+    // The row shows as soon as the receipt is created; the bytes go up and the upload is completed after that.
+    await expect.poll(() => api.storage.some((r) => r.method === 'PUT' && r.url.startsWith(`${STORAGE}/upload/`))).toBe(true);
+    await expect.poll(() => api.calls('POST', /\/complete$/).length).toBe(1);
   });
 
   await step('Download it: the browser saves it from the signed link', async () => {
@@ -220,7 +221,10 @@ test('Edit an expense: attach a receipt, download and remove it, and save a chan
     await expect(drawer).toHaveCount(0);
     const patch = api.last('PATCH', /^\/v1\/expenses\//);
     expect(patch?.headers['if-match']).toBe('1');
-    expect(patch?.body).toMatchObject({ amount: '45.00', title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    expect(patch?.body).toMatchObject({ title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    // MUT-277: amount and currency travel only when one of them changed; here neither did, so the server keeps both.
+    expect(patch?.body).not.toHaveProperty('amount');
+    expect(patch?.body).not.toHaveProperty('currency');
     await expect(page.getByRole('table', { name: 'Expenses' })).toContainText('Taxi to the district court');
   });
 });
