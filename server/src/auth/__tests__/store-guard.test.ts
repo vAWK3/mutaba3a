@@ -252,6 +252,9 @@ describe('STORE_ACCESS', () => {
       'signupReviews.findByUser',
       'signupReviews.list',
       'signupReviews.markNotified',
+      // MUT-665: the public statement page reads a link by digest and counts opens beneath any guard.
+      'statementLinks.findByTokenDigest',
+      'statementLinks.recordOpen',
       // MUT-710: expired two-step challenges, pruned by the server's timer.
       'twoFactor.pruneChallenges',
       // MUT-735 (ADR-281): the usage reports, the prune job and account closure's purge.

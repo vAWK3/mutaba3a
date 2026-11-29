@@ -6,7 +6,7 @@ import type { Row } from './types.js';
 /** MUT-441: the currency a receipt names, by symbol, code or word. Only the API's currencies are ever suggested. */
 
 const SUPPORTED: ReadonlyArray<[Currency, readonly string[], KeywordSet]> = [
-  ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
+  ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', /* MUT-632: "in shekels", with or without its quotes */ 'בש"ח', 'בשח', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
   ['USD', ['$'], wordSet('usd', 'dollar', 'دولار', 'דולר')],
   ['EUR', ['€'], wordSet('eur', 'euro', 'יורו', 'يورو')],
   // The dinar and dirham abbreviations differ only in their alef (د.أ, د.إ), which folding merges: matched unfolded.
@@ -32,6 +32,47 @@ export function currenciesOn(row: Row): { supported: Currency[]; unsupported: bo
   const supported = SUPPORTED.filter(([, symbols, words]) => symbols.some((s) => row.text.includes(s)) || hasKeyword(row.folded, words)).map(([code]) => code);
   // `$` inside "US$" or a dollar sign next to a dinar marker still counts once each; a row naming two is ambiguous.
   return { supported, unsupported: hasKeyword(row.folded, UNSUPPORTED) || UNSUPPORTED_SYMBOLS.some((s) => row.text.includes(s)) };
+}
+
+/**
+ * MUT-633: the codes of unsupported currencies a receipt can name without doubt: an ISO code, or a symbol only one
+ * currency uses. A word that fits several (`ريال` is a riyal of Saudi Arabia, Qatar or Oman) names none.
+ */
+const UNSUPPORTED_CODES: ReadonlyArray<[string, KeywordSet, readonly string[]]> = [
+  ['SAR', wordSet('sar'), ['ر.س']],
+  ['AED', wordSet('aed'), ['د.إ']],
+  ['QAR', wordSet('qar'), []],
+  ['BHD', wordSet('bhd'), []],
+  ['OMR', wordSet('omr'), []],
+  ['KWD', wordSet('kwd'), []],
+  ['GBP', wordSet('gbp'), ['£']],
+  ['EGP', wordSet('egp'), []],
+];
+
+export interface UnsupportedCurrencyReading {
+  code: string;
+  rule: number;
+  conf: number;
+}
+
+const RULE_UNSUPPORTED_NAMED = 0.88;
+
+/**
+ * MUT-633: the ISO code of an unsupported currency the receipt names, when `readCurrency` found none to suggest: the
+ * clearest row naming one speaks for it (as in `readCurrency`). Two different ones, or one named only by a word that
+ * fits several, name nothing.
+ */
+export function readUnsupportedCurrency(rows: readonly Row[]): UnsupportedCurrencyReading | null {
+  const found = new Map<string, Row>();
+  for (const row of rows) {
+    for (const [code, words, symbols] of UNSUPPORTED_CODES) {
+      if (!hasKeyword(row.folded, words) && !symbols.some((s) => row.text.includes(s))) continue;
+      if (row.conf > (found.get(code)?.conf ?? -1)) found.set(code, row);
+    }
+  }
+  if (found.size !== 1) return null;
+  const [[code, row]] = [...found] as [[string, Row]];
+  return { code, rule: RULE_UNSUPPORTED_NAMED, conf: row.conf };
 }
 
 export interface CurrencyReading {
