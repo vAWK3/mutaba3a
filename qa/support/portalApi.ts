@@ -71,6 +71,9 @@ export type OnceAnswer = { status: number; body?: unknown } | 'abort';
 /** Two-decimal currencies only (ILS/USD/EUR), which is all these fixtures use. */
 const toMinor = (decimal: string) => Math.round(Number(decimal) * 100);
 const toDecimal = (minor: number) => (minor / 100).toFixed(2);
+/** What the live statement route answers: amounts grouped as the PDF prints them, dates as day/month/year. */
+const shown = (minor: number) => (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
 
 export function project(n: number, customerId: string, name: string, currency: Currency = 'ILS') {
   return {
@@ -1686,7 +1689,7 @@ export class FakeApi {
     let running = 0;
     const lines = raw.map((x) => {
       running += x.debit - x.credit;
-      return { date: x.date, movement: x.debit > 0 ? 'Charge' : 'Payment', document: '', debit: x.debit ? toDecimal(x.debit) : '', credit: x.credit ? toDecimal(x.credit) : '', balance: toDecimal(Math.abs(running)) };
+      return { date: dayMonthYear(x.date), movement: x.debit > 0 ? 'Charge' : 'Payment', document: '', debit: x.debit ? shown(x.debit) : '', credit: x.credit ? shown(x.credit) : '', balance: shown(Math.abs(running)) };
     });
     const client = this.customers.find((c) => c.id === link.customerId);
     return json({
@@ -1696,7 +1699,7 @@ export class FakeApi {
       currency: link.currency,
       asOf: todayInJerusalem(),
       opening: '0.00',
-      closing: toDecimal(Math.abs(running)),
+      closing: `₪${shown(Math.abs(running))}`,
       inCredit: running < 0,
       truncatedBefore: false,
       lines,
