@@ -1,6 +1,6 @@
 # MUT-665: print, save or send a client's statement
 
-Status: design brief, awaiting Basel's approval (2026-11-29).
+Status: approved; built 2026-11-29 on `feature/mut-665-statement` (not yet run). ADR-364 records the decisions; the portal entry follows ADR-355 point 9 (below).
 Jira: MUT-665 (Planned). Blocked by MUT-664 (Done). Relates MUT-640 (PDF engine), MUT-646 (letterhead and logo), MUT-560 (share links), MUT-478 (statement build).
 Full plan: `~/.gstack/projects/vAWK3-mutaba3a/mut-665-plan.md`. Design: canvas `M4eNpADUeUzannZb18FGa9` (pages MUT-665 · Statement, Gap-HebrewPDFs, Decisions); P1/P3 artifact `ALywGybLFmhydHpKECjAx2`.
 Test plan: `.claude/designs/mut-665-statement-tests.md`.
@@ -40,13 +40,13 @@ A business hands a client "here is what's open" and gives the accountant the ful
   - `GET|POST /v1/customers/{id}/statement-links`: list, and create (returns the existing live link if one exists). Owner only.
   - `DELETE /v1/statement-links/{id}`: turn off. Owner only.
   - `POST /v1/statement-links/{id}/restore`: undo within 10 minutes, and only if no newer live link exists. Otherwise 409.
-  - Public: `GET /v1/public/statement-links/{token}` (JSON) and `…/pdf` (client layout, no note). noindex, IP rate limit, open count.
+  - Public: `POST /v1/statement-links/view` (JSON) and `POST /v1/statement-links/pdf` (client layout, no note), the token in the body (ADR-364; replaces `GET /v1/public/statement-links/{token}`). noindex, same-origin, IP rate limit, open count.
 - Data: `StatementLink` table. The token is never stored; it is an HMAC of the link id, looked up by digest. A partial unique index on `(organizationId, customerId, currency) WHERE revokedAt IS NULL` makes creation race-safe.
 
 ### Portal (`src/hosted`)
-- "Print / Save PDF" on the ledger card opens `StatementPrintDialog`: layout, period, currency, language, note (hidden for the accountant layout). Opens the PDF via the existing `openPdf`.
-- `StatementLinkSection` in the dialog footer: create, copy, open count, turn off with a 6 s Undo. Hidden for accountants.
-- Public route `/s/$token` in `router.tsx`, served from `app.mtb3a.com`. Local strings for ar, he and en; noindex.
+- **Superseded by ADR-355 point 9 (built):** no "Print / Save PDF" and no `StatementPrintDialog`. The ledger card's one **Statement** button opens MUT-9's drawer, which now starts with the format: For the client (PDF), For the accountant (PDF), Spreadsheet (CSV). The period is the card's, for every format. Currency, statement language and note (client layout only) show for the PDFs; Open PDF uses `openPdf`. Signed out only Spreadsheet shows.
+- `StatementLinkSection` under the PDF fields: create, copy, open count, turn off (in-place confirm) with an Undo toast. Owner only, PDF formats only.
+- Public route `/s#<token>` (token in the fragment, ADR-364) in `router.tsx`, served from `app.mtb3a.com`. Local strings for ar, he and en; noindex.
 
 ### Phone (Flutter)
 - `statement_repository.dart`: pdf bytes, links, create, turn off, restore.
@@ -71,7 +71,7 @@ A business hands a client "here is what's open" and gives the accountant the ful
 - Touches `documentFrame` in `issuing/pdf`. Run `issuing/pdf/__tests__`.
 - New table and migration `…_mut665_statement_links`. Warn before merge: a migration restarts the main dev server.
 - Pepper rotation turns every statement link off; document in INFRA.md.
-- Signed-out local mode does not register the PDF or link routes; the portal hides Print / Save PDF when signed out.
+- Signed-out local mode does not register the PDF or link routes; signed out the drawer offers only Spreadsheet (ADR-355 point 9).
 
 ## i18n and l10n
 
@@ -91,7 +91,7 @@ A business hands a client "here is what's open" and gives the accountant the ful
 
 ## QA scenarios (release-QA)
 
-- Portal `qa/features/portal/ledger.yaml`: Print / Save PDF in both layouts; create link, open `/s/…`, turn off, see the off page.
+- Portal `qa/features/portal/client-statement.yaml` (built): `pdf-client`, `pdf-accountant`, `live-link` (create, copy, open `/s#…`, turn off, the off page). MUT-9's six `export-*` flows gain one step: pick Spreadsheet.
 - iOS `qa/features/ios/clients.yaml`: `ios.clients.statement`, share the PDF through `RecordingShareOut`, flow `integration_test/qa/clients_statement_test.dart`.
 - Fixture: one dataset, agreed before recording (see the open decision above).
 

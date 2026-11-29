@@ -18,7 +18,7 @@ Brief: `.claude/designs/mut-665-statement.md`. Written before implementation (TD
 
 ## Server, routes
 
-- `__tests__/statement-pdf.test.ts`:
+- `__tests__/routes-statements.test.ts` (built as one file for PDF and links):
   - PDF totals equal `GET …/statement` (AC1);
   - accountant can print, gets 403 on link routes;
   - 422 `STATEMENT_TOO_LONG` above 3000 lines.
@@ -31,7 +31,7 @@ Brief: `.claude/designs/mut-665-statement.md`. Written before implementation (TD
 
 ## Portal
 
-- `StatementPrintDialog.test.tsx`: language defaults to the UI language; note hidden for the accountant layout; PDF blob is opened.
+- `components/ledger/__tests__/StatementDrawerPdf.test.tsx` (ADR-355 point 9, the one drawer): three formats; language defaults to the UI language; note hidden for the accountant layout; PDF blob is opened; owner-only link section, PDF formats only; signed out CSV only.
 - `StatementLinkPage.test.tsx`: table renders; off and unknown show the same page; phone layout; local strings in ar, he and en.
 
 ## Phone (Flutter)
@@ -41,7 +41,7 @@ Brief: `.claude/designs/mut-665-statement.md`. Written before implementation (TD
 
 ## Release-QA
 
-- Portal: Print / Save PDF in both layouts; live link create → open → turn off → off page.
+- Portal: `portal.client-statement.pdf-client`, `pdf-accountant`, `live-link`; MUT-9's `export-*` re-run (pick Spreadsheet).
 - iOS: share the PDF (`ios.clients.statement`).
 - Run each once until it passes: `release-qa run --attach --only <id>`.
 - Fixture: the P1 dataset (opening 0, billed 9,400, credited 4,900, balance 4,500; invoices 1031 and 1044, receipts 2205 and 2210, credit note 3, and a cheque payment of 1,000 with no receipt yet).

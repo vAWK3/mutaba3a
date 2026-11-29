@@ -254,19 +254,19 @@ const P = {
 // app strings: ar / en (neither app has a Hebrew UI; Hebrew lives in the statement only)
 const U = {
   ar: { dir: 'rtl', profile: 'استوديو نور', tabs: ['الرئيسية', 'المستحق', 'المقبوض', 'المصروف', 'العملاء'], client: 'شركة الأفق', clientSub: 'ח.פ. 514392817', ledger: 'بطاقة الحساب', docs: 'المستندات', details: 'التفاصيل',
-    printBtn: 'طباعة / حفظ PDF', dlgTitle: 'كشف حساب · شركة الأفق', forClient: 'للعميل', forClientSub: 'A4 عمودي · ترويسة عملك', forAcc: 'للمحاسب', forAccSub: 'A4 أفقي · كل الأعمدة',
+    printBtn: 'كشف الحساب', dlgTitle: 'كشف حساب · شركة الأفق', forClient: 'للعميل', forClientSub: 'A4 عمودي · ترويسة عملك', forAcc: 'للمحاسب', forAccSub: 'A4 أفقي · كل الأعمدة',
     period: 'الفترة', periodVal: '1 تشرين الأول – 30 تشرين الثاني 2026', periodShort: '1 تشرين الأول – 30 تشرين الثاني', emptyPeriod: '1 – 31 آب 2026', currency: 'العملة', lang: 'لغة الكشف',
     note: 'ملاحظة للعميل', noteVal: 'يرجى إبلاغنا خلال 14 يوماً بأي ملاحظة.', cancel: 'إلغاء', open: 'فتح PDF', make: 'إنشاء PDF', making: 'يُنشأ الكشف…', slow: 'الكشف طويل، ما زال يُنشأ…',
     failed: 'تعذّر إنشاء الكشف.', retry: 'حاول مجدداً', popup: 'منع المتصفح فتح التبويب.', download: 'تنزيل PDF', empty: 'لا حركات في هذه الفترة', offline: 'يحتاج اتصالاً',
-    linkT: 'رابط الكشف الحي', linkB: 'أي شخص لديه الرابط يفتح الكشف.', none: 'لا رابط مفعّل', create: 'إنشاء رابط', on: 'مفعّل', meta: 'فُتح 3 مرات · أُنشئ 22 تشرين الثاني', copy: 'نسخ', share: 'مشاركة', off: 'إطفاء الرابط',
+    linkT: 'رابط الكشف الحي', linkB: '', none: 'لا رابط مفعّل', create: 'إنشاء رابط', on: 'مفعّل', meta: 'فُتح 3 مرات · أُنشئ 22 تشرين الثاني', copy: 'نسخ', share: 'مشاركة', off: 'إطفاء الرابط',
     copied: 'نُسخ الرابط', offToast: 'أُطفئ الرابط', undo: 'تراجع', confirmOff: 'إطفاء الرابط؟', confirmBtn: 'إطفاء', send: 'إرسال كشف حساب', menu: ['تسجيل دفعة', 'مستحق جديد', 'إرسال كشف حساب', 'تعديل'],
     back: '‹ العملاء', edit: 'تعديل', owes: 'المستحق', file: 'كشف-حساب-شركة-الأفق-2026-11.pdf', fileMeta: 'PDF · صفحة واحدة', apps: ['WhatsApp', 'Mail', 'Messages', 'Files'], acts: ['Print', 'Save to Files', 'Copy'] },
   en: { dir: 'ltr', profile: 'Nour Studio', tabs: ['Home', 'Owed', 'Paid', 'Spent', 'Clients'], client: 'Horizon Ltd', clientSub: 'Co. 514392817', ledger: 'Ledger card', docs: 'Documents', details: 'Details',
-    printBtn: 'Print / Save PDF', dlgTitle: 'Statement · Horizon Ltd', forClient: 'For the client', forClientSub: 'A4 portrait · your letterhead', forAcc: 'For the accountant', forAccSub: 'A4 landscape · all columns',
+    printBtn: 'Statement', dlgTitle: 'Statement · Horizon Ltd', forClient: 'For the client', forClientSub: 'A4 portrait · your letterhead', forAcc: 'For the accountant', forAccSub: 'A4 landscape · all columns',
     period: 'Period', periodVal: '1 Oct – 30 Nov 2026', periodShort: '1 Oct – 30 Nov', emptyPeriod: '1 – 31 Aug 2026', currency: 'Currency', lang: 'Statement language',
     note: 'Note to the client', noteVal: 'Please let us know within 14 days of any remark.', cancel: 'Cancel', open: 'Open PDF', make: 'Make PDF', making: 'Making the statement…', slow: 'Long statement, still making it…',
     failed: 'The statement couldn’t be made.', retry: 'Try again', popup: 'The browser blocked the new tab.', download: 'Download PDF', empty: 'No movements in this period', offline: 'Needs a connection',
-    linkT: 'Live statement link', linkB: 'Anyone with the link can open the statement.', none: 'No active link', create: 'Create link', on: 'On', meta: 'Opened 3 times · created 22 Nov', copy: 'Copy', share: 'Share', off: 'Turn off the link',
+    linkT: 'Live statement link', linkB: '', none: 'No active link', create: 'Create link', on: 'On', meta: 'Opened 3 times · created 22 Nov', copy: 'Copy', share: 'Share', off: 'Turn off the link',
     copied: 'Link copied', offToast: 'Link turned off', undo: 'Undo', confirmOff: 'Turn off the link?', confirmBtn: 'Turn off', send: 'Send statement', menu: ['Record payment', 'New Owed', 'Send statement', 'Edit'],
     back: '‹ Clients', edit: 'Edit', owes: 'Owed', file: 'statement-horizon-ltd-2026-11.pdf', fileMeta: 'PDF · 1 page', apps: ['WhatsApp', 'Mail', 'Messages', 'Files'], acts: ['Print', 'Save to Files', 'Copy'] }
 };
@@ -276,7 +276,7 @@ const LANG_NAMES = { ar: 'العربية', he: 'עברית', en: 'English' };
 // Each "send" step is one state, drawn twice: the portal dialog and the phone sheet.
 const FLOWS = [
   { id: 'send', name: 'Print / send', steps: [
-    { t: 'Entry points', s: { entry: true }, n: 'Portal: "Print / Save PDF" on the client page\'s ledger card. Phone: the ledger card ⋯ menu › "Send statement" (also from the client screen, MUT-663 A). Signed out (local mode), the portal hides the button.' },
+    { t: 'Entry points', s: { entry: true }, n: 'Portal (ADR-355 point 9): the ledger card\'s one "Statement" button opens MUT-9\'s drawer, which starts with the format (For the client, For the accountant, Spreadsheet); no separate Print / Save PDF. Phone: the ledger card ⋯ menu › "Send statement" (also from the client screen, MUT-663 A). Signed out (local mode), the drawer shows only Spreadsheet.' },
     { t: 'Pick: for the client', s: { layout: 'client', link: 'on' }, n: 'Layout radio cards, period and currency prefilled from the card, statement language (defaults to the UI language; Hebrew is pickable here only, D17), note. Portal dialog 200 ms fade; phone sheet rises (MMotion.nav 420 ms). Focus lands on the first layout card. The phone sheet gains the language row the canvas board lacked.' },
     { t: 'Pick: for the accountant', s: { layout: 'acc', link: 'on' }, n: 'The note folds away (MMotion.toggle 350 ms) because the accountant layout never prints it. The last layout picked is remembered per profile.' },
     { t: 'Making', s: { layout: 'client', link: 'on', making: true }, n: 'Nothing changes for 400 ms (loaderDelay), then the status line with a progress bar; after 3 s the "still making it" line. role=status. Reduce Motion: a static bar. The server renders with the MUT-640 engine; figures come from buildStatement, so they match the card.' },
