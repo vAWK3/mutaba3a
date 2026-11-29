@@ -107,6 +107,8 @@ export function hostedProfileFor(
   hasLogo: boolean,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
+  // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
+  const role = firmRoleOf(organization, membership?.role ?? null);
   const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id)) : null;
   const requester = owned && organization.firmRequestedByUserId ? organization.firmRequestedByUserId : null;
   const firm = organization.firmEnabledAt !== null;
@@ -119,9 +121,10 @@ export function hostedProfileFor(
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
     // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, firmRoleOf(organization, membership?.role ?? null))])),
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, role)])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
-    income: incomeCaptureRulesFor(writerOfRecord),
+    // MUT-305: a role without capture (a firm SUBMITTER) records no income, so the app offers none.
+    income: incomeRulesFor(writerOfRecord, role),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.
     isPersonalDefault: organization.personalOwnerUserId === userId,
     // MUT-182: the caller's own (theirs to rename and retype), its type, and the If-Match for doing so.
@@ -134,7 +137,8 @@ export function hostedProfileFor(
     // means something while they are; the request is the owner's to see.
     firm,
     managedInMalafat: organization.memberSyncAt !== null,
-    role: firm ? (membership?.role ?? null) : null,
+    // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
+    role,
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
     // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
@@ -1008,4 +1012,10 @@ export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurren
       };
     }),
   };
+}
+
+/** MUT-305: the profile's income rules (MUT-61/65), with nothing to record where the member's role has no capture. */
+function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>) {
+  const rules = incomeCaptureRulesFor(writerOfRecord);
+  return sessionAccessFor('capture', writerOfRecord, role) === 'read-write' ? rules : { ...rules, received: false, owed: false };
 }

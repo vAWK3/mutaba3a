@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { createPortalQueryClient, isClosingRefusal, isLapseRefusal } from '../queryClient';
+import { createPortalQueryClient, isClosingRefusal, isLapseRefusal, isRoleRefusal } from '../queryClient';
 import { ME_KEY } from '../session/me';
 
 /** MUT-361: a lapse-gate refusal anywhere makes the portal read /v1/me again, so the gate's UI takes over. */
@@ -40,6 +40,23 @@ describe('the portal query client and a closing account', () => {
     expect(isClosingRefusal(closing)).toBe(true);
     expect(isClosingRefusal(new ApiError(403, 'CURRENT_PASSWORD_WRONG', 'nope'))).toBe(false);
     await client.fetchQuery({ queryKey: ['p', 'x', 'expenses'], queryFn: () => Promise.reject(closing) }).catch(() => undefined);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ME_KEY }, { cancelRefetch: false });
+  });
+});
+
+/** MUT-305: a role refusal means the role changed under the page; /v1/me is read again so the nav and pages follow it. */
+describe('the portal query client and firm roles', () => {
+  const refused = new ApiError(403, 'ROLE_NOT_PERMITTED', 'role', { domain: 'payments', role: 'SUBMITTER' });
+
+  it('recognises only ROLE_NOT_PERMITTED', () => {
+    expect(isRoleRefusal(refused)).toBe(true);
+    expect(isRoleRefusal(new ApiError(403, 'READ_ONLY_PROFILE', 'nope'))).toBe(false);
+  });
+
+  it('invalidates /v1/me after a role refusal', async () => {
+    const client = createPortalQueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await client.getMutationCache().build(client, { mutationFn: () => Promise.reject(refused) }).execute(undefined).catch(() => undefined);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ME_KEY }, { cancelRefetch: false });
   });
 });

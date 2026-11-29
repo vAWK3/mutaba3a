@@ -5337,3 +5337,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/pages/__tests__/BillsElsewhere.test.tsx`: Review receipt › Bill (prefill, one POST with `receiptId`, no approve, toast), no switch without bills, filed on a bill, RECEIPT_ALREADY_FILED; Owed (side by side, one switch over both, We owe with nothing owed to us, non-firm unchanged and never asks); Home (order, days, no amounts, link, query; absent and never asked without bills); posted expense (Bill badge, read-only drawer with From bill and Open bill, the link opens the bill).
 - Release-QA `portal.bills.{add-by-hand,from-receipt,pay-in-two-parts,reverse-reopens,posted-expense-read-only,overdue-marked,we-owe,home-due,not-on-personal,arabic-rtl}`.
 
+## MUT-305 — portal hiding (2026-11-29, written first, not yet run)
+- `src/hosted/data/__tests__/roleAccess.test.ts`: a submitter's destinations (Spent only), the pages they may open (Expenses, its Receipts, You) and where they land; every other role and a null role unchanged; groups, receipt move, members and export.
+- `src/hosted/pages/__tests__/firmRoles.test.tsx`: through the real router, a submitter's pill, the redirect from nine pages to Expenses, no summaries read on the way in, no Groups tab; a bookkeeper's whole pill and home.
+- `src/hosted/__tests__/queryClient.test.ts` (role refusal re-reads `/v1/me`), `components/__tests__/expenseApiErrors.test.ts` (role refusal toast), `server/src/__tests__/routes-firm-roles.test.ts` (`income` false for a submitter, true for a bookkeeper).
+- QA `@portal.firm-roles.submitter-expenses-only`, `@portal.firm-roles.bookkeeper-keeps-everything`.
+

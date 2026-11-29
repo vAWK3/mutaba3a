@@ -16,6 +16,7 @@ import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
+import { maySeeExpenseGroups } from '../../data/roleAccess';
 import { useIsLocalMode } from '../../session/mode';
 import { billsVisible } from '../../data/billRules';
 import { PageHeader } from './shared';
@@ -40,7 +41,8 @@ export function useExpensesTabs() {
     label: t('hosted.groups.sectionsLabel'),
     tabs: [
       { to: `/p/${profile.id}/expenses`, label: t('hosted.groups.tabExpenses'), exact: true },
-      { to: `/p/${profile.id}/expenses/groups`, label: t('hosted.groups.tabGroups') },
+      // MUT-305 (DR2): a firm submitter's tabs are Expenses and Receipts; groups total everyone's spending.
+      ...(maySeeExpenseGroups(profile) ? [{ to: `/p/${profile.id}/expenses/groups`, label: t('hosted.groups.tabGroups') }] : []),
       ...(receipts.availability === 'on'
         ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
         : []),

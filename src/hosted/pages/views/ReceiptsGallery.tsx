@@ -9,6 +9,7 @@ import { ReceiptCard } from '../../components/ReceiptCard';
 import { SectionTabs } from '../../components/SectionTabs';
 import { DEFAULT_RECEIPT_STATUS, type ReceiptStatusFilter, type ReceiptsPageSearch } from '../../data/filters';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
+import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
 import { useReceiptCounts, useReceipts, useReceiptsAvailability, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
@@ -70,7 +71,8 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const navigate = useNavigate();
   const movedToast = useMovedToast();
   // MUT-503 (DR2): no Move where there is nowhere to move to, or nothing may be written here.
-  const canMove = writable && hasOtherProfiles(me, profile.id);
+  // MUT-305: a firm submitter's receipts stay on the firm.
+  const canMove = writable && hasOtherProfiles(me, profile.id) && mayMoveReceiptsFrom(profile);
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const reviewPath = (id: string) => `/p/${profile.id}/expenses/receipts/${id}`;
   const closeMove = () => setSearch({ ...search, move: undefined });

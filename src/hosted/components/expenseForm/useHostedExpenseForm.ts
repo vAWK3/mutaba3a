@@ -195,6 +195,7 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
     dateInvalid: t('hosted.expenses.errors.dateInvalid'),
     dateTooOld: t('hosted.expenses.errors.dateTooOld'),
     dateTooFar: t('hosted.expenses.errors.dateTooFar'),
+    roleNotPermitted: t('hosted.roleNotPermitted'),
     conflict: t('hosted.expenses.errors.conflict'),
     network: t('hosted.expenses.errors.network'),
     lapsed: t('hosted.billing.gate.refused'),
