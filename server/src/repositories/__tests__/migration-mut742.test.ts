@@ -65,7 +65,7 @@ if (!url) {
     clients.push(db);
     const dirs = migrationDirs();
     expect(dirs).toContain(MUT742);
-    expect(dirs.indexOf(MUT742), 'sorts after the last migration it follows').toBe(dirs.length - 1);
+    // Only the migrations before MUT-742 here; the test applies MUT-742 itself, so later migrations never matter.
     execute(dbUrl, inTransactions(dirs.slice(0, dirs.indexOf(MUT742))));
     const firm = await insertFirmRow(db, 'Studio');
     await db.$executeRawUnsafe(
