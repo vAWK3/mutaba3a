@@ -131,6 +131,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/bills/BillDrawer.tsx': { auto: 3, ltr: 1 },
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2 },
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
+  'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter
   // E: Arabic text
