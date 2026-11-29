@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Navigate, Outlet, useLocation, useMatches, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { Navigate, Outlet, useLocation, useMatches, useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
@@ -177,6 +177,8 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   // MUT-305 (DR2): a firm submitter opens on Expenses, and a page their role doesn't have sends them there. A boolean
   // select, as above.
   const roleBlocked = useLocation({ select: (location) => (profile ? !mayOpenPath(profile, location.pathname) : false) });
+  // While the redirect loads, the router still shows the page it left: keep that page unmounted, so it asks for nothing.
+  const showsBlocked = useRouterState({ select: (s) => (profile ? !mayOpenPath(profile, (s.resolvedLocation ?? s.location).pathname) : false) });
   const open = useLostAccess((s) => s.open);
   const remember = useLostAccess((s) => s.remember);
   useEffect(() => {
@@ -197,6 +199,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   // the other profiles are exactly what a locked person needs.
   const locked = billingGateOf(me, profile) === 'locked' && !onYouPage;
   if (roleBlocked) return <Navigate to={roleLandingPath(profile)} replace />;
+  if (showsBlocked) return null;
   return (
     <ProfileProvider profile={profile}>
       <HostedShell profile={profile}>

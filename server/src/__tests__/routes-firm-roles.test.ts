@@ -118,7 +118,7 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
   it('reads categories but can’t change the firm’s tagging data', async () => {
     const { h, omar } = await setup();
     expect((await h.app.request('/v1/expense-categories', { headers: omar.on() })).status).toBe(200);
-    await expectRole(await h.app.request('/v1/expense-categories', json({ name: 'Mine', color: null }, omar.on(idem()))), { domain: 'expenses', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/expense-categories', json({ name: 'Mine' }, omar.on(idem()))), { domain: 'expenses', role: 'SUBMITTER' });
   });
 
   it('is refused client money, summaries and conversions with ROLE_NOT_PERMITTED, naming the domain and role', async () => {
@@ -159,7 +159,7 @@ describe('a BOOKKEEPER', () => {
     await addExpense(rana, 'Court fee');
     await addExpense(omar, 'Taxi');
     expect((await read(await h.app.request('/v1/expenses', { headers: lina.on() }))).items).toHaveLength(2);
-    expect((await h.app.request('/v1/expense-categories', json({ name: 'Couriers', color: null }, lina.on(idem())))).status).toBe(201);
+    expect((await h.app.request('/v1/expense-categories', json({ name: 'Couriers' }, lina.on(idem())))).status).toBe(201);
     expect((await h.app.request('/v1/members', { headers: lina.on() })).status).toBe(200);
     expect((await h.app.request('/v1/records-export', { headers: lina.on() })).status).toBe(200);
     const me = await read(await h.app.request('/v1/me', { headers: lina.me() }));
@@ -184,7 +184,7 @@ describe('roles are inert when firm features are off (firm-books-tests.md row 19
     await addExpense(rana, 'Court fee');
     expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: false }, admin, 'PATCH'))).status).toBe(200);
     expect((await read(await h.app.request('/v1/expenses', { headers: omar.on() }))).items).toHaveLength(1);
-    expect((await h.app.request('/v1/expense-categories', json({ name: 'Mine', color: null }, omar.on(idem())))).status).toBe(201);
+    expect((await h.app.request('/v1/expense-categories', json({ name: 'Mine' }, omar.on(idem())))).status).toBe(201);
     expect((await h.app.request('/v1/records-export', { headers: omar.on() })).status).toBe(200);
   });
 });
