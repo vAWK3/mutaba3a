@@ -28,6 +28,22 @@
 
 ---
 
+## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me`
+
+### Added
+- `User.businessAt` and `User.accountantAt` (migration `20261128170000_mut787_account_roles`, additive, backfill from `accountantProvisioningEnabledAt`). `/v1/me` `user.roles = { business, accountant }` (ADR-353).
+
+### Changed
+- Desk approval (`setApproval`) sets and clears `accountantAt` in the same write.
+- Portal: the Client books corner, the accountant plan offer (`AccountantPlanOffer`) and the desk's plan prompt show only to `roles.accountant`. Grant reads are unchanged.
+
+### Technical
+- `isAccountantRole()` in `clientBooksRules.ts`; `AccountantPlanOffer` gates itself on `useMeOrNull()`.
+- Tests: `server/src/__tests__/account-roles.test.ts`, `clientBooksRules.test.ts`.
+- Phone gating: pending in `mutaba3a-flutter` (not in this repo).
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed

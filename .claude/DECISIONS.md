@@ -7640,6 +7640,20 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ---
 
+## ADR-353: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
+
+**Status:** Accepted (2026-11-28).
+
+**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
+
+**Decision:**
+1. `User.businessAt` (nullable): set by the person's own choice (signup, or creating a business profile); changeable under You. A grant never sets it.
+2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
+3. `/v1/me` `user.roles = { business, accountant }`, read from the two timestamps. No grant reads.
+4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk.
+
+**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).
+
 ## ADR-350: Phone Push Goes Through Firebase Cloud Messaging on Both Platforms, One Sender Behind an Interface; APNs Is FCM's Transport on iOS (MUT-780, epic MUT-762; extends ADR-300 d5)
 
 **Status:** Accepted (2026-11-28; Basel approved going ahead with the recommended defaults).
