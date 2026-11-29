@@ -285,6 +285,24 @@ function addGetStartedDismissedAt(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, getStartedDismissedAt: null }])) } };
 }
 
+/**
+ * MUT-788, 24 → 25: an organization gains its address (four columns) and a person gains the roles `businessAt` (chose
+ * "For a business" at signup) and `accountantAt` (approved Accountant). Both belong to the hosted account; a device
+ * keeps the defaults: null.
+ */
+function addAddressAndRoles(snapshot: StoredSnapshot): StoredSnapshot {
+  const orgs = snapshot.maps.orgs as Map<string, Omit<Organization, 'addressLine1' | 'city' | 'postalCode' | 'addressCountry'>>;
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'businessAt' | 'accountantAt'>>;
+  return {
+    ...snapshot,
+    maps: {
+      ...snapshot.maps,
+      orgs: new Map([...orgs].map(([id, o]) => [id, { ...o, addressLine1: null, city: null, postalCode: null, addressCountry: null }])),
+      people: new Map([...people].map(([id, p]) => [id, { ...p, businessAt: null, accountantAt: null }])),
+    },
+  };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -343,6 +361,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 21, to: 22, migrate: addDocumentsFields },
   { from: 22, to: 23, migrate: addOfferMail },
   { from: 23, to: 24, migrate: addGetStartedDismissedAt },
+  { from: 24, to: 25, migrate: addAddressAndRoles },
 ];
 
 /**
