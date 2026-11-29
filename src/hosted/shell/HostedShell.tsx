@@ -8,7 +8,7 @@ import { ChartIcon } from '../components/Icons';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
 import { UsagePrompt } from '../components/UsagePrompt';
 import { billingGateOf } from '../data/trialPrompt';
-import { showsClientBooks } from '../pages/client-books/clientBooksRules';
+import { isAccountantRole, showsClientBooks } from '../pages/client-books/clientBooksRules';
 import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { AccountDrawers } from './AccountDrawers';
@@ -55,7 +55,8 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
-  const clientBooks = !local && showsClientBooks(me.clients);
+  // MUT-787: the corner needs the accountant role too; a grant alone does not open the desk.
+  const clientBooks = !local && showsClientBooks(me.clients) && isAccountantRole(me);
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   useEffect(() => {
     if (!local) void syncPortalUsage(userId);

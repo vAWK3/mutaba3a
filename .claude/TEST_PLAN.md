@@ -97,6 +97,15 @@ Written first (TDD), **not run yet**: the building session ran nothing; a separa
 - Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
 - Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
 
+## Signup choice and paths (MUT-788, 2026-11-29)
+
+- `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.
+- `src/hosted/data/__tests__/getStarted.test.ts`: the `client` and `expense` steps open their drawers on the person's own business, and are inert without one. Server: `server/src/get-started/__tests__/steps.test.ts` and `routes-get-started.test.ts` (the business steps, ordered first, ticked by a real client).
+- `src/hosted/pages/views/__tests__/AddClientDrawer.test.tsx`: the add-client drawer (E).
+- `src/hosted/pages/auth/__tests__/SetupPage.test.tsx`: the signup block, with the choice first and the redeem defaults.
+- Server: `routes-signup-review.test.ts` ("MUT-788 business role at signup") and `store-contract-signup.ts`.
+- Release QA: `qa/features/portal/signup-path.yaml` (three features) and `qa/specs/portal/signup-path.spec.ts`.
+
 ## VAT period in the portal (MUT-783, 2026-11-28)
 
 - **Rules** (`client-books/__tests__/vatPeriodRules.test.ts`): period words (Levantine months in Arabic, the year for a yearly period), the filing day, when home shows a period (a confirmed one for a month), who may say Done and who may review, the filter counts.
@@ -3313,6 +3322,14 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | `server/src/repositories/__tests__/store-contract-expenses.ts` › MUT-280 | BHD 12_345n round-trips in both stores (Postgres via `test:db`) |
 | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 1.2.0 pinned by sha256; its currencies equal the server list |
 
+### MUT-277 — expense currency edit (portal, 2026-11-29)
+
+| Test | Layer | Covers |
+|---|---|---|
+| `hostedExpenseSchema.test.ts` › digits, `updateExpenseMoney` | Unit | 12.345 passes in JOD and fails in USD on `amount`; amount + currency sent together when either changed, neither when both unchanged |
+| `ExpenseDrawer.test.tsx` › `ExpenseDrawer currency on edit (MUT-277)` | Component | AC1 ILS → USD sends `86.40` + `USD` with `If-Match: 3`; a new amount alone carries its currency; AC2 JOD 12.345 → USD shows the amount error and sends nothing; AC3 409 shows the changed-elsewhere toast and stays open. The older edit test now asserts the select is enabled and an untouched amount is not sent |
+| `qa/specs/portal/expenses.spec.ts` › `@portal.expenses.edit-currency` | Release-QA | The three ACs in the portal against the fake API (written; not yet run, QA runs in a separate session) |
+
 ### MUT-272 — expense currency edit (server half, 2026-10-18)
 
 | Test | Covers |
@@ -5277,3 +5294,33 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `SharingPage.test.tsx`: How to invite in the Accountants column and in the empty page, each opening the accountant guide through the real portal.
 - `analytics-taxonomy.test.ts`: contract 2.16.0 pinned, the three-value `guide` enum.
 - The Issued list and the ready setup are proven by QA `portal.guides.invoice-from-issued-and-setup` (both pages need most of the issuing API stubbed, which the flows already do); `portal.guides.accountant-from-sharing`; `portal.guides.tax-guide-ended-state`.
+
+## MUT-305 — firm roles on every write (2026-11-29, written first, not yet run)
+- `server/src/auth/__tests__/firm-roles.test.ts`: the role table equals `firm-books.md` between the `firm-role-matrix` markers, cell by cell; every writability domain has a row; `firmRoleOf` only on firms (flag or Malafat sync); `narrowByRole` never widens; a null role is today's access and scopes; SUBMITTER/BOOKKEEPER scopes (a bookkeeper issues); `/v1/me` access and scopes agree for every role, writer and domain; every `{ write: 'expenses' }` store method is classified for a SUBMITTER; role refusals and `ownRowsView` argument narrowing in the guard; a profile refusal wins.
+- `server/src/repositories/__tests__/store-contract-firm-roles.ts` on memory and Postgres: own expenses in list, totals, getById, update and softDelete; own receipts in the library, getById and filing counts; the feed's `ownExpensesOnly`; `memberships.setRole` updated/unchanged/last_owner/not_firm/creator/not_found with one audit row.
+- `server/src/__tests__/routes-firm-roles.test.ts`: a SUBMITTER records and sees only their own expenses (404 on another's read, edit, delete), own total only, reads categories but can't add one, gets `ROLE_NOT_PERMITTED` on payments, summaries, conversions, income and members, sees only their own firm expenses in `/v1/entries`, and `/v1/me` publishes the narrowed access; a SUBMITTER's records export is refused; a BOOKKEEPER sees everything, issues and exports; the OWNER exports; firm off ⇒ roles inert; the admin role route (audit, LAST_OWNER, NOT_FIRM, 404, 422, 401).
+- QA: scenario 1 of the brief extends MUT-596's `submitter-expense` flow; scenarios 2–3 come with the portal follow-up.
+
+## MUT-675 — the Get started state (2026-11-28)
+- `server/src/get-started/__tests__/steps.test.ts` (pure): features gate the steps, a fixed order, any-profile rule for invoicing, the Tax Authority step follows the connection and is absent without the plan or the configuration, scan, accountant and Claude by their own facts, an accountant with a grant gets none.
+- `server/src/__tests__/routes-get-started.test.ts` (real app, memory store): 401 without a session, the steps for a fresh account, features, invoicing follows the setup, the Tax Authority step follows the connection and un-completes when the consent ends and is gone on Starter, scan, the accountant invite pending/active/stopped, an accountant with a grant, dismissal per person and on a second device, the first time kept, nothing logged.
+- `routes-get-started-agent.test.ts`: the Claude step follows a live grant and `agent_access`; an agent token is refused.
+- The store contract (`store-contract-billing.ts`, memory and Prisma, run against Postgres with `test:db`): the dismissal setter.
+- `route-security.test.ts`: both routes are identity operations.
+
+## Operator console: accountant approval (2026-11-28)
+`OperatorAccountPage.test.tsx` › "accountant customers": approve at once with the stored limits, counts and default limits, withdraw confirms first and keeps limits, Cancel, set and blank a limit (the other kept), invalid limits send nothing, Cancel the editor, lapsed step-up opens the passkey sheet, a failed save keeps the switch off, own account inert, Arabic. QA: `portal-selfservice.operator.accountant-approval`.
+
+## MUT-676 — the portal's Get started card and hub (2026-11-29)
+- `src/hosted/data/__tests__/getStarted.test.ts` (pure): progress counts, when the card shows (not dismissed, steps, not all done, not signed out, state known), the guide when its file exists else the feature, the profile chosen for each feature route, null when none qualifies.
+- `src/hosted/pages/__tests__/HomeGetStarted.test.tsx`: the card (steps, "2 / 4", progressbar values, above the lanes, no money), Arabic first and right to left, only the steps that apply, a row opens its guide and closing keeps the card, Scan/Claude open their feature, a done row is ticked in words and still opens its guide, the count follows a completed step, Hide removes at once / posts once / returns focus to the heading, a refused Hide brings the card back, no card when hidden / empty / all done / on In & out / unreadable; You › Get started (the fourth part, every step after a Hide, a row opens its guide, not offered with no steps and by address goes to Profiles).
+- `src/hosted/shell/__tests__/youRoutes.test.ts`: the new part's path with and without a profile.
+- Release-QA `portal.get-started.*` (card-appears, step-opens-guide, completed-step-ticks, dismiss-removes).
+## MUT-9 — client statement download (2026-11-29, ADR-355)
+- `src/lib/__tests__/csv.test.ts`: the server writer's vectors (BOM, CRLF, quoting, formula guard, negatives raw).
+- `src/hosted/format/__tests__/statementCsv.test.ts`: layout, totals reconcile with the rows in BigInt minor units, the server's totals copied as given, two currencies never summed, empty range, escaping (comma, quote, newline), Arabic headers and BOM bytes, Details per line kind, file name (Arabic kept, unsafe characters stripped, 60 cap, all-range).
+- `src/hosted/data/__tests__/statementExport.test.ts`: cursor chain, ascending 500 a page with the range, an empty range, the 20,000-line refusal, abort.
+- `src/hosted/components/ledger/__tests__/StatementDrawer.test.tsx`: through the real portal: opens from the button and the URL, one CSV per client with matter names, currencies in order, toast and close, the ledger card's balance, Arabic, a failed fetch with retry, too large, quiet cancel.
+- `LedgerCard.test.tsx`: the button only where `onExport` is wired; none for a client with no currency. `filters.test.ts`: `?statement=true`.
+- QA `portal.client-statement.{export-csv,export-multicurrency,export-empty-range,export-arabic,export-local,export-error}`.
+

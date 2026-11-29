@@ -30,6 +30,13 @@
 
 ---
 
+## Signup and Home (MUT-788)
+
+- `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
+- `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
+- `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`): the clients page's add-client drawer (`?newClient=true`), opened by the Get started `client` step. Get started itself is MUT-676's `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`); MUT-788 adds steps, not a card.
+
 ## Layout Components
 
 ### AppShell
@@ -1822,7 +1829,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/Toast.tsx` | `ToastProvider`, `useToast` (one `role="alert"` message) | sign-out failure, download failure, expense save conflicts/network errors (MUT-44) |
 | `components/Drawer.tsx` (MUT-44) | `Drawer` (title/onClose/children/footer/closeLabel; Escape + overlay-click close) on the app's `.drawer`/`.drawer-overlay` classes from shared `src/index.css` — not an import of `src/components/drawers/Drawer.tsx` | `ExpenseDrawer` |
 | `components/ExpenseDrawer.tsx` (MUT-44) | `ExpenseDrawer` (create/edit; since MUT-260 on `useHostedExpenseForm` + `HostedExpenseFields`, i.e. `ExpenseFormFields` + pickers + `VendorPicker` (MUT-254) + `ReceiptUploader`, MUT-42 error-code → field/toast mapping). MUT-491: create offers `QueuedReceipts` when the caller passes `onCreated`; Save creates once (saving ref), seeds the cache and hands the files to the edit drawer (ADR-221) | `ExpensesList` |
-| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
+| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `updateExpenseMoney(existing, values)` (MUT-277: an edit's amount + currency, together or not at all), `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/expenseForm/HostedExpenseFields.tsx` (MUT-260) | `HostedExpenseFields` (`ExpenseFormFields` + `VendorPicker`/`ClientPicker`/`ProjectPicker`; `idPrefix`, optional `hints` incl. vendor). The caller owns the `<form>` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/ReceiptPreview.tsx` (MUT-260) | `ReceiptPreview` (a receipt's original from one inline signed URL: image with Fit/Actual size, PDF iframe, Open full size; one refetch on an expired URL) | `ReceiptReview` |
 | `components/ReceiptCard.tsx` (MUT-260) | `ReceiptCard` (gallery card: lazy signed thumbnail via IntersectionObserver, PDF tile, status chip, upload day, filed expense's vendor + amount) | `ReceiptsGallery` |
@@ -1849,6 +1856,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `pages/you/` (MUT-425, ADR-187) | `YouPage({ part, profile, search })` with `YouProfiles`, `YouAccount`, `YouApp`: the page that replaced the switcher and the account menu; every row opens the shell's drawers by URL key | router (`/p/:id/you…`, `/you…`) |
 | `components/YouRows.tsx` (MUT-425) | `RowGroup`, `RowButton` (`inert` = focusable but does nothing, `current`, `tone`), `RowLink` (new tab), `RowNavLink` (MUT-424: a router link row with a bidi-mirrored ›; MUT-527: `search` for deep links), `RowSwitch` (`role=switch`; MUT-462: `sub`, `busy`, `inert`), `RowNote` | You page, `MalafatRows`, `UsageSwitchRow`, `AppDownloadRows`, the operator account page (MUT-461/462) |
 | `components/ProfileKindLine.tsx` (MUT-425, eng D9) | the kind and shared cue under a profile's name (`useProfileKind`) | You › Profiles, Manage profiles |
+| `components/ProfileLogo.tsx` (2026-11-28) | the profile's issuer logo (MUT-646) at 28px before its name; reads `GET /v1/issuing/setup` `hasLogo`; nothing when signed out, personal, or without a logo | You › Profiles, Manage profiles |
 | `session/` | `meQuery`, `profileKey(id, …)`, `useMe`, `useProfile`, `AuthGate`, `HomeRedirect`, `CaptureRedirect` (MUT-111, shares `FirstProfileRedirect` with `HomeRedirect`), `ProfileLayout`, `SessionBridge`, `endSession`, `useSignOut`, `safeNext`, `announceSignedOut` / `onSignedOutElsewhere` | router |
 | `data/queries.ts` | query hooks (`useOrganizationSummary`, `useCustomerSummary`, `useCustomer`, `useCustomerDirectory`, `useProjectDirectory`, `useReceivables`, `usePayments`, `useAttachments`), `useCursorList` (exported for reuse), filter models and parsers | views, router, `data/expenseQueries.ts` |
 | `components/ConversionDrawer.tsx` (MUT-161, edit/delete MUT-194) | `ConversionDrawer` (`mode?: 'create' \| 'edit'`, `conversionId`, `onDeleted`; two legs + implied rate; edit prefills from `useConversion`, PATCHes both legs at the loaded version, on 409 refetches and refills via a reset effect keyed on id + version; Delete confirms with `hosted.conversions.drawer.deleteConfirm` naming both legs via `formatDecimal`; a load error shows `Unreachable`) | `ConversionsList` |
@@ -2635,6 +2643,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `billingPilotOf`, `billingPilotEndedOf`, `pilotCurrencyOf`, `PILOT_LAST_DAYS` (`src/hosted/data/pilot.ts`).
 - `PilotWelcomeDrawer` (`src/hosted/components/PilotWelcomeDrawer.tsx`, MUT-755, ADR-331): the once-per-account Welcome, by URL key `pilotWelcome`; opened by `PilotWelcomeOpener` (`src/hosted/shell/`).
 - `GuideDrawer` (`src/hosted/components/GuideDrawer.tsx`, MUT-674, ADR-341): a guide in a drawer by URL key `guide`, mounted by `AccountDrawers` on every page, both modes; loads `src/content/guides/<id>.json` through `loadGuide`. `GuideButton` (same folder) is the button a feature's screen carries: `<GuideButton guide="tax-authority" label="…" />`, it calls `useAccountDrawers().openGuide`. Placed (MUT-679, ADR-342) beside Connect in `TaxAuthorityStep` and in `ManualAllocationPanel` (label `hosted.invoicing.taxAuthority.guide`). Also placed (MUT-785, MUT-786): under the empty Issued list and in the invoicing setup's ready block (`hosted.issue.guide`), in the Sharing page's empty state and the Accountants column (`hosted.sharing.guide`).
+- `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`, MUT-676, ADR-345): Home's progress card (title, `n / total`, bar, Hide, rows). `GetStartedRows` (`src/hosted/components/GetStartedRows.tsx`) is the row list the card and You › Get started (`pages/you/YouGetStarted.tsx`) share, on `RowButton`; `data/getStarted.ts` holds the pure rules (`progressOf`, `cardVisible`, `targetOf`, `GET_STARTED_GUIDES`), `data/getStartedQueries.ts` the read and the optimistic Hide.
 - `src/content/guides/` (MUT-674): the guide format (`types.ts`, `parseGuide` in `guideSchema.ts`), the lazy registry (`index.ts`: `GUIDE_IDS`, `isGuideId`, `loadGuide`) and the guide files. Shared by the portal now, the website and the phone later; it imports no portal code.
 - `usePilot()` (`src/hosted/data/pilotQueries.ts`): the pilot for shell-level features (Welcome, milestones); reads billing only when `mayBeOnPilot(me)`.
 - `PilotMilestones` (`src/hosted/shell/PilotMilestones.tsx`, ADR-332): the first-scan / first-invoice celebration card; `usePilotMilestones` is its queue (zustand, ephemeral).
@@ -2644,6 +2653,13 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 ## MUT-774 — client balances on the clients list
 
 - `ClientBalance` (`src/hosted/components/ledger/ClientBalance.tsx`): one client balance in one currency (owes / "Client in credit · …" / "Settled"), the ledger card's words. `useCustomerBalances(profileId)` (`src/hosted/data/statementQueries.ts`) groups `GET /v1/customer-balances` by client.
+
+## MUT-9 — client statement download (ADR-355)
+
+- `StatementDrawer` (`src/hosted/components/ledger/StatementDrawer.tsx`): the drawer over the client's ledger card (`?statement=true`): the period, one row per currency, Download (busy while fetching, a banner on failure, quiet cancel on close). Opened by `LedgerCard`'s optional `onExport` ("Download statement"; absent, no button).
+- `buildStatementCsv`, `statementFileName`, `FullStatement` (`src/hosted/format/statementCsv.ts`): pure; the caller passes resolved labels, today's date and a matter-name lookup.
+- `fetchFullStatement`, `StatementTooLargeError` (`src/hosted/data/statementExport.ts`): every page of one currency, oldest first, abortable, capped at 20,000 lines.
+- `csvDocument`, `guardFormula` (`src/lib/csv.ts`): the CSV writer (a copy of the server's, TD-381).
 
 ## MUT-768 — the accountant's desk (ADR-325)
 
@@ -2712,3 +2728,5 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/bills/aging.ts` | `payablesSummary` (MUT-308) | `GET /v1/summaries/payables`; MUT-309's "We owe" |
 | `server/src/bills/posted.ts` | `assertNotPostedByBill` (MUT-308, D7) | expense PATCH, DELETE and move |
 | `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |
+
+- Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.

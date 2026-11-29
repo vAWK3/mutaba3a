@@ -626,3 +626,151 @@ describe('the pilot on Accounts (MUT-757)', () => {
     expect(api.count(`POST /v1/operator/accounts/${SARA}/billing-grants`)).toBe(0);
   });
 });
+
+/** The server's answer for one person's approval (OperatorProvisioningApproval). */
+const approvalOf = (overrides: Record<string, unknown> = {}) => ({
+  userId: SARA,
+  enabled: false,
+  createLimitPerDay: null,
+  lookupLimitPerDay: null,
+  defaults: { createLimitPerDay: 50, lookupLimitPerDay: 100 },
+  createdToday: 0,
+  lookupsToday: 0,
+  ...overrides,
+});
+
+/** Stubs the three approval routes over one mutable approval; PUT is a full replace, DELETE keeps the limits. */
+function approvalRoutes(start: Record<string, unknown>, userId = SARA) {
+  let current = approvalOf(start);
+  const path = `/v1/operator/accounts/${userId}/accountant-provisioning`;
+  return {
+    [`GET ${path}`]: () => ok(current),
+    [`PUT ${path}`]: (request: { body: unknown }) => {
+      const body = request.body as { createLimitPerDay?: number | null; lookupLimitPerDay?: number | null };
+      current = { ...current, enabled: true, createLimitPerDay: body.createLimitPerDay ?? null, lookupLimitPerDay: body.lookupLimitPerDay ?? null };
+      return ok(current);
+    },
+    [`DELETE ${path}`]: () => {
+      current = { ...current, enabled: false };
+      return ok(current);
+    },
+  } satisfies Record<string, Handler>;
+}
+
+const customers = async () => within(await screen.findByRole('region', { name: 'Accountant customers' }));
+const PROVISIONING = `/v1/operator/accounts/${SARA}/accountant-provisioning`;
+
+describe('accountant customers: the approval (design operator-accountant-approval)', () => {
+  it('a person who is not approved shows the switch off, and turning it on approves them at once', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({}) });
+    const group = await customers();
+    const flag = await group.findByRole('switch', { name: /Create customer accounts/ });
+    expect(flag).toHaveAttribute('aria-checked', 'false');
+    expect(flag).toHaveTextContent('Not approved');
+    await user.click(flag);
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'true'));
+    const put = api.calls.find((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING)!;
+    expect(put.body).toEqual({ createLimitPerDay: null, lookupLimitPerDay: null });
+  });
+
+  it('an approved person shows today’s counts and both limits, the default until one is set', async () => {
+    portal({ extra: approvalRoutes({ enabled: true, createdToday: 3, lookupsToday: 12 }) });
+    const group = await customers();
+    expect(await group.findByRole('switch', { name: /Create customer accounts/ })).toHaveTextContent('Today · 3 of 50 created · 12 of 100 looked up');
+    expect(group.getByRole('button', { name: /Created per day/ })).toHaveTextContent('50 (default)');
+    expect(group.getByRole('button', { name: /Lookups per day/ })).toHaveTextContent('100 (default)');
+  });
+
+  it('withdrawing confirms in the row first, then removes the approval and keeps the limits', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({ enabled: true, createLimitPerDay: 25 }) });
+    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    expect(screen.getByText(sentence('Stop sara@studio.example creating customer accounts?'))).toBeInTheDocument();
+    expect(api.count(`DELETE ${PROVISIONING}`)).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(api.count(`DELETE ${PROVISIONING}`)).toBe(1));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('Cancel on the withdraw confirm leaves them approved', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({ enabled: true }) });
+    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(api.count(`DELETE ${PROVISIONING}`)).toBe(0);
+    expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('setting a limit saves it with the other limit kept; a blank limit goes back to the default', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({ enabled: true, lookupLimitPerDay: 40 }) });
+    const group = await customers();
+    await user.click(await group.findByRole('button', { name: /Created per day/ }));
+    const input = screen.getByRole('spinbutton', { name: 'Created per day' });
+    await user.clear(input);
+    await user.type(input, '25');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Created per day/ })).toHaveTextContent('25'));
+    expect(api.calls.filter((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING).at(-1)!.body).toEqual({ createLimitPerDay: 25, lookupLimitPerDay: 40 });
+
+    await user.click(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Lookups per day/ }));
+    await user.clear(screen.getByRole('spinbutton', { name: 'Lookups per day' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Lookups per day/ })).toHaveTextContent('100 (default)'));
+    expect(api.calls.filter((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING).at(-1)!.body).toEqual({ createLimitPerDay: 25, lookupLimitPerDay: null });
+  });
+
+  it('a limit that is not a whole number from 1 to 1000 says so and sends nothing', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({ enabled: true }) });
+    await user.click(await (await customers()).findByRole('button', { name: /Created per day/ }));
+    const input = screen.getByRole('spinbutton', { name: 'Created per day' });
+    await user.clear(input);
+    await user.type(input, '0');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('A whole number from 1 to 1000.')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    await user.clear(input);
+    await user.type(input, '1001');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('A whole number from 1 to 1000.')).toBeInTheDocument();
+    expect(api.count(`PUT ${PROVISIONING}`)).toBe(0);
+  });
+
+  it('Cancel closes the limit editor without saving', async () => {
+    const { user, api } = portal({ extra: approvalRoutes({ enabled: true }) });
+    await user.click(await (await customers()).findByRole('button', { name: /Created per day/ }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(api.count(`PUT ${PROVISIONING}`)).toBe(0);
+  });
+
+  it('a lapsed step-up opens the passkey sheet, then approves', async () => {
+    browser.startAuthentication.mockResolvedValue(ASSERTION);
+    const { user, api } = portal({ stepUpUntil: STALE, extra: approvalRoutes({}) });
+    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    await waitFor(() => expect(api.count(`PUT ${PROVISIONING}`)).toBe(1));
+    expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed save shows the failure in the group and the switch stays off', async () => {
+    const routes = approvalRoutes({});
+    const { user } = portal({ extra: { ...routes, [`PUT ${PROVISIONING}`]: () => fail(500, 'INTERNAL') } });
+    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    expect(await screen.findByText("That didn't go through. Try again.")).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('the operator’s own account shows the switch but cannot be toggled', async () => {
+    const own = account({ id: OPERATOR_ID, operator: true });
+    const { user, api } = portal({ view: own, path: `/operator/accounts/${OPERATOR_ID}`, extra: approvalRoutes({ userId: OPERATOR_ID }, OPERATOR_ID) });
+    const flag = await (await customers()).findByRole('switch', { name: /Create customer accounts/ });
+    expect(flag).toHaveAttribute('aria-disabled', 'true');
+    await user.click(flag);
+    expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/accountant-provisioning`)).toBe(0);
+  });
+
+  it('reads in Arabic: عملاء المحاسب, with the counts and limits in Arabic words', async () => {
+    localStorage.clear();
+    portal({ me: operator('ar'), extra: approvalRoutes({ enabled: true, createdToday: 3, lookupsToday: 12 }) });
+    const group = within(await screen.findByRole('region', { name: 'عملاء المحاسب' }));
+    expect(await group.findByRole('switch', { name: /إنشاء حسابات للعملاء/ })).toHaveTextContent('اليوم');
+    expect(group.getByRole('button', { name: /الإنشاء في اليوم/ })).toBeInTheDocument();
+  });
+});

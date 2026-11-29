@@ -1,7 +1,8 @@
 import { ApiError } from '../../errors.js';
 import { decodeCursor, encodeCursor, parseLimit } from '../../pagination.js';
 import { profileOwnerOf } from '../../personal-profile.js';
-import type { LedgerStore, Organization, SetFirmInput, SetFirmResult } from '../../repositories/ports.js';
+import { ROLE_CHANGED_ACTION } from '../../firm.js';
+import type { LedgerStore, MembershipRecord, MembershipRole, Organization, SetFirmInput, SetFirmResult, SetRoleResult } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
 
 /**
@@ -34,6 +35,25 @@ export function firmUpdated(result: SetFirmResult): Organization {
       throw new ApiError('VALIDATION_FAILED', 'Name at least one owner (ownerUserIds) when enabling firm features on an operator firm', { field: 'ownerUserIds' });
     case 'not_a_member':
       throw new ApiError('CONFLICT', 'Every owner must already be a member of the organization', { reason: 'NOT_A_MEMBER', userIds: result.userIds });
+  }
+}
+
+/** MUT-305 (§2.9): the membership a role change left, or the refusal as the operator should read it. */
+export function roleSet(result: SetRoleResult): MembershipRecord {
+  switch (result.kind) {
+    case 'updated':
+    case 'unchanged':
+      return result.membership;
+    case 'not_found':
+      throw new ApiError('NOT_FOUND', 'No such member of this organization');
+    case 'not_firm':
+      throw new ApiError('CONFLICT', 'Roles apply only where firm features are on', { reason: 'NOT_FIRM' });
+    case 'managed_in_malafat':
+      throw new ApiError('CONFLICT', 'Malafat sets the roles of this firm\'s members', { reason: 'MANAGED_IN_MALAFAT' });
+    case 'creator':
+      throw new ApiError('CONFLICT', 'The person who created this profile stays its OWNER', { reason: 'PROFILE_CREATOR' });
+    case 'last_owner':
+      throw new ApiError('CONFLICT', 'A firm keeps at least one OWNER', { reason: 'LAST_OWNER' });
   }
 }
 
@@ -102,5 +122,11 @@ export function firmActions({ store }: FirmActionOptions) {
     return result.organization;
   }
 
-  return { list, detail, setFirm, enableRequest, decline };
+  /** MUT-305 (§2.9): a member's role, under the organization's lock; audited membership.role_changed { from, to } when it changes. */
+  async function setRole(organizationId: string, userId: string, role: MembershipRole, ctx: ActionContext): Promise<MembershipRecord> {
+    const audit = { organizationId, actorType: 'ADMIN' as const, actorId: auditActorIdOf(ctx.actor), action: ROLE_CHANGED_ACTION, entityType: 'user', entityId: userId, requestId: ctx.requestId };
+    return roleSet(await store.memberships.setRole({ organizationId, userId, role, at: ctx.at, audit }));
+  }
+
+  return { list, detail, setFirm, enableRequest, decline, setRole };
 }

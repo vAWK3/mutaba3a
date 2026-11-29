@@ -219,6 +219,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       path: '/v1/account-setup',
       tags: ['Sessions'],
       summary: 'Set your password through a setup link (signs out every session; does not sign in)',
+      description:
+        'For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: SetupLinkRedeemRequestSchema } } } },
       responses: {
@@ -277,7 +279,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return grant ? [grantAudit(grant, 'accountant.customer_claimed', person.id, c.get('requestId'))] : [];
   }
 
-  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined };
+  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
   type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW' };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');
@@ -353,6 +355,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       status: outcome.status,
       review: outcome.review,
       trialStartsAt: outcome.trialStartsAt,
+      businessAt: body.business ? at : null,
       terms: acceptance,
       auditFor: ({ userId, personalOrganizationId }) => [
         { organizationId: personalOrganizationId, actorType: 'USER', actorId: userId, action: 'organization.created', entityType: 'organization', entityId: personalOrganizationId, metadata: { personal: true, ownerUserId: userId }, requestId },

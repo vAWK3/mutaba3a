@@ -16,7 +16,7 @@ Brief: `.claude/designs/mut-308-bills-api.md`. ADR-360. Written before the code 
 
 - `route-security.test.ts`: `BILL_OPERATIONS` (session and device sessions only, never a key or delegated token).
 - `routes-expenses.test.ts`: `postedBy: null` in the full expense shape.
-- API version pins `1.216.0-mut780` → `1.217.0-mut308` (11 files).
+- API version pins `1.216.0-mut780` → `1.219.0-mut308` (11 files).
 
 ## Not covered here
 

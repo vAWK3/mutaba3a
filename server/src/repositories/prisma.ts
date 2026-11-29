@@ -1,4 +1,5 @@
 import { userSubjectKey } from '../usage/subject.js';
+import { addressColumnsFor } from '../organization-address.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
@@ -31,7 +32,7 @@ import { applyPasskeyNotNow, resolvePasskeyPrompt } from '../auth/passkey-prompt
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleForNewMembership } from '../firm.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -221,6 +222,8 @@ import type {
   ClientActivity,
   EntryRow,
   FeedPageRequest,
+  OwnRows,
+  UploadedRows,
   MoneyDateCursor,
   PageCursor,
   AcceptAccountantResult,
@@ -313,8 +316,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ownerUserId, createdAt: at } });
+          const { at, address, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.
           await tx.auditEvent.createMany({ data: auditRows(ownedProfileCreatedAudit(organization, audit), at) });
@@ -499,6 +502,12 @@ export class PrismaLedgerStore implements LedgerStore {
         return toUser(await tx.user.update({ where: { id }, data: { malafatSuggestions: next as unknown as Prisma.InputJsonValue, updatedAt: at } }));
       }),
     // MUT-418: the same row-lock discipline, so a welcome answered on two devices keeps the first
+    // MUT-675: the first dismissal's time stays (a conditional update), a null clears it
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      if (dismissedAt === null) await this.prisma.user.updateMany({ where: { id }, data: { getStartedDismissedAt: null, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -1055,7 +1064,8 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.user.updateMany({
           where: { id: userId },
-          data: { accountantProvisioningEnabledAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
+          // MUT-787: the accountant role follows the approval in this same write.
+          data: { accountantProvisioningEnabledAt: enabled ? at : null, accountantAt: enabled ? at : null, provisionCreateLimitPerDay: createLimitPerDay, provisionLookupLimitPerDay: lookupLimitPerDay, updatedAt: at },
         });
         if (count === 0) return null;
         if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
@@ -1259,6 +1269,11 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
+    logoOrganizationIds: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Set();
+      const rows = await this.prisma.issuingSetup.findMany({ where: { organizationId: { in: [...organizationIds] }, logoId: { not: null } }, select: { organizationId: true } });
+      return new Set(rows.map((row) => row.organizationId));
+    },
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -2306,6 +2321,7 @@ export class PrismaLedgerStore implements LedgerStore {
               status: input.status,
               emailVerifiedAt: input.at,
               trialStartedAt: input.trialStartsAt,
+              businessAt: input.businessAt ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
@@ -2385,6 +2401,25 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
           await tx.auditEvent.createMany({ data: auditRows([ownerRemovedAudit(input, decision.reason)], input.at) });
           return decision;
+        }),
+      ),
+    // MUT-305 (§2.9): the row lock queues two role changes (and a grant or removal), so the owner count can't be raced past.
+    setRole: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          if (!organization) return { kind: 'not_found' as const };
+          const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
+          const current = members.find((m) => m.userId === input.userId)?.role ?? null;
+          const refusal = setRoleRefusal(organization, input.userId, current, input.role, members.filter((m) => m.role === 'OWNER').length);
+          if (refusal) return refusal;
+          const key = { userId_organizationId: { userId: input.userId, organizationId: input.organizationId } };
+          if (!current) return { kind: 'not_found' as const };
+          if (current === input.role) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
+          const row = await tx.membership.update({ where: key, data: { role: input.role } });
+          await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
+          return { kind: 'updated' as const, membership: toMembership(row), from: current };
         }),
       ),
     listOwnersOf: async (organizationIds) => {
@@ -3506,7 +3541,7 @@ export class PrismaLedgerStore implements LedgerStore {
     // The row insert itself lives in createExpenseRow so MUT-66's filing can run it inside its own transaction.
     create: (input, at) => createExpenseRow(this.prisma, input, at),
     getById: (organizationId, id, options) =>
-      this.prisma.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...(options?.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}) } }),
+      this.prisma.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...(options?.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}), ...ownWhere(options) } }),
     list: async (organizationId, filter, page) => {
       const rows: ExpenseRecord[] = await this.prisma.expense.findMany({
         // One AND array (MUT-267 Q1): the group clause and the cursor each need their own OR, and spread keys would overwrite each other.
@@ -3518,18 +3553,19 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: async (organizationId, id, expectedVersion, patch, at) => {
+    update: async (organizationId, id, expectedVersion, patch, at, own) => {
       const data: Prisma.ExpenseUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
       for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
-      const { count } = await translate(() => this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion }, data }));
-      const record = await this.prisma.expense.findFirst({ where: { id, organizationId, deletedAt: null } });
+      // MUT-305 (O7): the own-rows scope sits in the same where as the version check, so another person's row is never written.
+      const { count } = await translate(() => this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion, ...ownWhere(own) }, data }));
+      const record = await this.prisma.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
-    softDelete: (organizationId, id, at, receipts) =>
+    softDelete: (organizationId, id, at, receipts, own) =>
       this.prisma.$transaction(async (tx) => {
-        const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null }, data: { deletedAt: at } });
-        const record = await tx.expense.findFirst({ where: { id, organizationId } });
+        const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) }, data: { deletedAt: at } });
+        const record = await tx.expense.findFirst({ where: { id, organizationId, ...ownWhere(own) } });
         if (!record) return null;
         if (count !== 1) return { record, changed: false, removedReceipts: [] };
         // MUT-255: READY receipts go back to the library ('unlink'); everything left goes with the expense.
@@ -4043,7 +4079,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, organizationId }, data: { storageKey } });
       return count === 1 ? toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })) : null;
     },
-    getById: async (organizationId, id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } })),
+    getById: async (organizationId, id, scope) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null, ...uploadedWhere(scope) } })),
     listByExpense: async (organizationId, expenseId) =>
       (await this.prisma.expenseReceipt.findMany({ where: { organizationId, expenseId, status: 'READY', deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseReceipt),
     complete: async (organizationId, id, at, read, usage) => {
@@ -4183,6 +4219,7 @@ export class PrismaLedgerStore implements LedgerStore {
           status: 'READY',
           deletedAt: null,
           ...(filter.filingStatus ? { filingStatus: filter.filingStatus } : {}),
+          ...uploadedWhere(filter),
           ...(filter.from || filter.to ? { receivedOn: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
           ...(page.cursor ? { OR: [{ createdAt: { lt: page.cursor.createdAt } }, { createdAt: page.cursor.createdAt, id: { lt: page.cursor.id } }] } : {}),
         },
@@ -4201,8 +4238,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
     },
-    countByFilingStatus: async (organizationId) => {
-      const groups = await this.prisma.expenseReceipt.groupBy({ by: ['filingStatus'], where: { organizationId, status: 'READY', deletedAt: null }, _count: { _all: true } });
+    countByFilingStatus: async (organizationId, scope) => {
+      const groups = await this.prisma.expenseReceipt.groupBy({ by: ['filingStatus'], where: { organizationId, status: 'READY', deletedAt: null, ...uploadedWhere(scope) }, _count: { _all: true } });
       const of = (status: 'TO_REVIEW' | 'FILED') => groups.find((g) => g.filingStatus === status)?._count._all ?? 0;
       return { toReview: of('TO_REVIEW'), filed: of('FILED') };
     },
@@ -5031,27 +5068,35 @@ export class PrismaLedgerStore implements LedgerStore {
         byMoneyDate ? [{ [dateColumn]: 'desc' as const }, { createdAt: 'desc' as const }, { id: 'desc' as const }] : [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
       // MUT-560: a kind left out of `page.kinds` is never queried.
       const wanted = (kind: EntryRow['kind']) => page.kinds === undefined || page.kinds.includes(kind);
+      // MUT-305 (§2.5): on a profile where the person is a firm SUBMITTER, only their own expenses, and no other kind.
+      const ownOnly = (organizationId: string) => page.ownExpensesOnly?.organizationIds.includes(organizationId) ?? false;
       const branchesOf = (organizationId: string): Array<Promise<EntryRow[]>> => [
         wanted('expense')
           ? this.prisma.expense
               .findMany({
-                where: { organizationId, deletedAt: null, ...(page.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}), ...bounds('occurredOn') },
+                where: {
+                  organizationId,
+                  deletedAt: null,
+                  ...(page.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}),
+                  ...(ownOnly(organizationId) ? { createdByUserId: page.ownExpensesOnly!.userId } : {}),
+                  ...bounds('occurredOn'),
+                },
                 orderBy: orderBy('occurredOn'),
                 take,
               })
               .then((rows) => rows.map((record): EntryRow => ({ kind: 'expense', record })))
           : Promise.resolve([]),
-        wanted('payment')
+        wanted('payment') && !ownOnly(organizationId)
           ? this.prisma.payment
               .findMany({ where: { organizationId, OR: [{ reversalReason: null }, { reversalReason: { not: CAPTURE_UNDO_REASON } }], ...bounds('receivedOn') }, orderBy: orderBy('receivedOn'), take })
               .then((rows) => rows.map((record): EntryRow => ({ kind: 'payment', record })))
           : Promise.resolve([]),
-        wanted('receivable')
+        wanted('receivable') && !ownOnly(organizationId)
           ? this.prisma.receivable
               .findMany({ where: { organizationId, origin: 'ADJUSTMENT', deletedAt: null, ...bounds('postingDate') }, orderBy: orderBy('postingDate'), take })
               .then((rows) => rows.map((record): EntryRow => ({ kind: 'receivable', record })))
           : Promise.resolve([]),
-        wanted('conversion')
+        wanted('conversion') && !ownOnly(organizationId)
           ? this.prisma.conversion
               .findMany({ where: { organizationId, deletedAt: null, ...bounds('occurredOn') }, orderBy: orderBy('occurredOn'), take })
               .then((rows) => rows.map((record): EntryRow => ({ kind: 'conversion', record })))
@@ -5597,7 +5642,19 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     ...(f.unlinked ? { customerId: null } : {}),
     ...(f.group ? { AND: [expenseGroupWhere(f.group)] } : {}),
     ...(f.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}),
+    // MUT-305 (O7): a firm SUBMITTER's own rows.
+    ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),
   };
+}
+
+/** MUT-305 (O7): an own-rows scope as a where fragment (absent = any row). */
+function ownWhere(own: OwnRows | undefined): { createdByUserId?: string } {
+  return own?.createdByUserId ? { createdByUserId: own.createdByUserId } : {};
+}
+
+/** MUT-305 (O7): an uploaded-by scope as a where fragment (absent = any receipt). */
+function uploadedWhere(scope: UploadedRows | undefined): { uploadedByUserId?: string } {
+  return scope?.uploadedByUserId ? { uploadedByUserId: scope.uploadedByUserId } : {};
 }
 
 /**
@@ -6143,7 +6200,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
  */
 async function insertPerson(
   tx: Prisma.TransactionClient,
-  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null },
+  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null },
 ) {
   const user = await tx.user.create({
     data: {
@@ -6156,6 +6213,7 @@ async function insertPerson(
       passwordChosen: input.passwordChosen ?? true,
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
+      businessAt: input.businessAt ?? null,
       createdAt: input.at,
       updatedAt: input.at,
     },
@@ -6241,7 +6299,10 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     trialPrompt: row.trialPrompt === null ? null : resolveTrialPrompt(row.trialPrompt),
     closure: closureOf(row),
     operatorAt: row.operatorAt,
+    businessAt: row.businessAt,
+    accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
+    getStartedDismissedAt: row.getStartedDismissedAt,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

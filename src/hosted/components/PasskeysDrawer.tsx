@@ -5,7 +5,6 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { api, ApiError, type Passkey, type Schemas } from '../api/client';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { StepUpFailureBanner, type RunFailure } from '../operator/OperatorStepUp';
 import { prefetchStepUpOptions, stepUpWithPasskey } from '../operator/stepUp';
 import { addPasskeyFlow, PASSKEYS_KEY, passkeysChanged } from '../passkeys/addPasskey';
@@ -414,10 +413,9 @@ function sameLocalDay(a: Date, b: Date): boolean {
 }
 
 function metaLine(passkey: Passkey, language: Language, t: ReturnType<typeof useT>): string {
-  const zone = browserTimezone();
-  const added = t('hosted.account.passkeys.addedOn', { date: formatInstant(passkey.createdAt, language, zone) });
+  const added = t('hosted.account.passkeys.addedOn', { date: formatInstant(passkey.createdAt, language) });
   if (!passkey.lastUsedAt) return `${added} · ${t('hosted.account.passkeys.neverUsed')}`;
   const used = new Date(passkey.lastUsedAt);
-  const when = sameLocalDay(used, new Date()) ? t('hosted.account.passkeys.today') : formatInstant(passkey.lastUsedAt, language, zone);
+  const when = sameLocalDay(used, new Date()) ? t('hosted.account.passkeys.today') : formatInstant(passkey.lastUsedAt, language);
   return `${added} · ${t('hosted.account.passkeys.lastUsed', { when })}`;
 }

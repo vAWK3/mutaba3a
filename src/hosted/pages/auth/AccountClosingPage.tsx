@@ -5,7 +5,7 @@ import { api, type Me } from '../../api/client';
 import { LanguageSwitch, Wordmark } from '../../components/Brand';
 import { AlertIcon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
-import { closingDayLabel, personalTimeZoneOf } from '../../data/closeAccount';
+import { closingDayLabel } from '../../data/closeAccount';
 import { ME_KEY } from '../../session/me';
 import { useSignOut } from '../../session/useSignOut';
 
@@ -25,7 +25,7 @@ export function AccountClosingPage({ me }: { me: Me }) {
   const [failed, setFailed] = useState(false);
   const closure = me.user.closure;
   if (!closure) return null;
-  const day = closingDayLabel(closure.deleteAfter, language, personalTimeZoneOf(me));
+  const day = closingDayLabel(closure.deleteAfter, language);
 
   async function keep() {
     if (keeping) return;
