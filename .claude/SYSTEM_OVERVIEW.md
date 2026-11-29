@@ -557,8 +557,7 @@ mini-crm/
 │   ├── DECISIONS.md           # Architectural decisions
 │   ├── COMPONENT_REGISTRY.md  # Reusable components
 │   ├── PATTERNS.md            # Code patterns
-│   ├── CHANGELOG.md           # Change history
-│   └── TECH_DEBT.md           # Known issues
+│   └── CHANGELOG.md           # Change history (tech debt: Jira, label tech-debt, epic MUT-804)
 │
 ├── src/
 │   ├── components/            # Reusable UI components

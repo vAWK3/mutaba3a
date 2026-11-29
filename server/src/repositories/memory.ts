@@ -314,8 +314,9 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  *    MUT-643 (same unreleased version): a new `refunds` map.
  * 23 (ADR-279): `people` gained `offerMail`.
  * 24 (MUT-675): `people` gained `getStartedDismissedAt`.
+ * 25 (MUT-788, MUT-787 accountantAt): `orgs` gained `addressLine1`, `city`, `postalCode`, `addressCountry`; `people` gained `businessAt` and `accountantAt`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 24;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 25;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every

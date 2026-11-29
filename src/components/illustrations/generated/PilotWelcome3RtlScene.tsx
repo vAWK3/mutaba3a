@@ -4,13 +4,11 @@ import type { SceneArtProps } from './types';
 export function PilotWelcome3RtlScene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 120 0)"}>
-        <rect x={"30"} y={"10"} width={"50"} height={"72"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M40 23h18M40 34h30M40 45h25M40 68h10M58 68h12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"82"} cy={"68"} r={"13"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="seal" />
-        <circle cx={"82"} cy={"68"} r={"5.50"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        <path d={"M100 52l6-6M102 64h8"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="motion" />
-      </g>
+      <rect x={"40"} y={"10"} width={"50"} height={"72"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 80,23 l -18,0 M 80,34 l -30,0 M 80,45 l -25,0 M 80,68 l -10,0 M 62,68 l -12,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"38"} cy={"68"} r={"13"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="seal" />
+      <circle cx={"38"} cy={"68"} r={"5.5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <path d={"M 20,52 l -6,-6 M 18,64 l -8,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="motion" />
     </svg>
   );
 }

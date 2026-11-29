@@ -49,9 +49,10 @@ Claude is responsible for maintaining its own project memory to prevent contradi
 ├── CHANGELOG.md
 ├── COMPONENT_REGISTRY.md
 ├── PATTERNS.md
-├── TECH_DEBT.md
 ├── TEST_PLAN.md
 └── INFRA.md
+
+**Tech debt is not a file.** It lives in Jira (project MUT, label `tech-debt`, epic MUT-804). When a change introduces debt, leaves a known gap, or finds one, create a Task there (child of MUT-804, label `tech-debt` plus area labels, Problem / Fix / Acceptance criteria, the ticket that introduced it). When a change fixes debt, close its ticket. Never create or edit a `TECH_DEBT.md` or any local debt list; older `TD-NNN` mentions in the changelog and designs are history (the old registry is in git before its deletion).
 
 ### Design & Roadmap Documentation (Authoritative Source)
 
@@ -93,7 +94,7 @@ After completing ANY change, Claude MUST:
 3. Update `DECISIONS.md` if a new decision was made
 4. Update `COMPONENT_REGISTRY.md` if reusable components changed/added
 5. Update `PATTERNS.md` if a new pattern was introduced
-6. Update `TECH_DEBT.md` if debt introduced/resolved
+6. File a Jira `tech-debt` Task (epic MUT-804) if debt was introduced or found; close the ticket if debt was resolved
 7. Update `TEST_PLAN.md` with coverage updates
 
 ### Conflict Prevention Rules
@@ -342,7 +343,8 @@ Before considering ANY task complete:
 □ Release-QA: feature in qa/features/<app>/*.yaml with paths covering the new code, a passing tagged spec in qa/specs/<app>/, release-qa lint clean
 □ CHANGELOG updated
 □ SYSTEM_OVERVIEW updated (if needed)
-□ DECISIONS/PATTERNS/TECH_DEBT/TEST_PLAN updated (if needed)
+□ DECISIONS/PATTERNS/TEST_PLAN updated (if needed)
+□ Tech debt introduced or resolved is a Jira ticket (label `tech-debt`, epic MUT-804), not a file
 □ No regressions
 
 

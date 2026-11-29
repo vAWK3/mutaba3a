@@ -4,11 +4,11 @@ import type { SceneArtProps } from './types';
 export function PilotWelcome2Scene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M26 24v-8a6 6 0 0 1 6-6h8M80 10h8a6 6 0 0 1 6 6v8M94 72v8a6 6 0 0 1-6 6h-8M40 86h-8a6 6 0 0 1-6-6v-8"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="frame" />
-      <path d={"M42 20h36v52l-3.00-4l-3.00 4l-3.00-4l-3.00 4l-3.00-4l-3.00 4l-3.00-4l-3.00 4l-3.00-4l-3.00 4l-3.00-4l-3.00 4z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      <path d={"M51 32h18M51 42h10.8M51 52h15.3"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      <path d={"M32 58h50"} fill={"none"} stroke={"var(--m-peach-strong)"} strokeWidth={3} strokeLinecap={"round"} data-part="scan" />
-      <circle cx={"88"} cy={"58"} r={"5.00"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <path d={"M 26,24 l 0,-8 a 6,6 0 0,1 6,-6 l 8,0 M 80,10 l 8,0 a 6,6 0 0,1 6,6 l 0,8 M 94,72 l 0,8 a 6,6 0 0,1 -6,6 l -8,0 M 40,86 l -8,0 a 6,6 0 0,1 -6,-6 l 0,-8"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="frame" />
+      <path d={"M 42,20 l 36,0 l 0,52 l -3,-4 l -3,4 l -3,-4 l -3,4 l -3,-4 l -3,4 l -3,-4 l -3,4 l -3,-4 l -3,4 l -3,-4 l -3,4 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 51,32 l 18,0 M 51,42 l 10.8,0 M 51,52 l 15.3,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 32,58 l 50,0"} fill={"none"} stroke={"var(--m-peach-strong)"} strokeWidth={3} strokeLinecap={"round"} data-part="scan" />
+      <circle cx={"88"} cy={"58"} r={"5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
     </svg>
   );
 }

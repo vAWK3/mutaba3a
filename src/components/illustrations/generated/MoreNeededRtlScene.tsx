@@ -4,23 +4,21 @@ import type { SceneArtProps } from './types';
 export function MoreNeededRtlScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 160 0)"}>
-        <path d={"M32 74V64a5 5 0 0 1 5-5h15l9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
-        <rect x={"30"} y={"72"} width={"100"} height={"54"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
-        <g transform={"rotate(-4 54.0 68.0)"} data-part="receipt-a">
-          <path d={"M40 46h28v44L65.67 86L63.33 90L61.00 86L58.67 90L56.33 86L54.00 90L51.67 86L49.33 90L47.00 86L44.67 90L42.33 86L40.00 90z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        </g>
-        <g transform={"rotate(2 78.0 64.0)"} data-part="receipt-b">
-          <path d={"M64 42h28v44L89.67 82L87.33 86L85.00 82L82.67 86L80.33 82L78.00 86L75.67 82L73.33 86L71.00 82L68.67 86L66.33 82L64.00 86z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-          <path d={"M72 54h12M72 64h6"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        </g>
-        <g data-part="slot">
-          <rect x={"96"} y={"40"} width={"26"} height={"52"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} />
-          <circle cx={"109"} cy={"54"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        </g>
-        <rect x={"30"} y={"88"} width={"100"} height={"38"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
-        <path d={"M42 108h22"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="label" />
+      <path d={"M128 74V64a5 5 0 0 0-5-5h-15l-9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
+      <rect x={"30"} y={"72"} width={"100"} height={"54"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
+      <g transform={"rotate(4 106.0 68.0)"} data-part="receipt-a">
+        <path d={"M120 46h-28v44L94.33 86L96.67 90L99.00 86L101.33 90L103.67 86L106.00 90L108.33 86L110.67 90L113.00 86L115.33 90L117.67 86L120.00 90z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
+      <g transform={"rotate(-2 82.0 64.0)"} data-part="receipt-b">
+        <path d={"M96 42h-28v44L70.33 82L72.67 86L75.00 82L77.33 86L79.67 82L82.00 86L84.33 82L86.67 86L89.00 82L91.33 86L93.67 82L96.00 86z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M88 54h-12M88 64h-6"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      </g>
+      <g data-part="slot">
+        <path d={"M60 40H42A4 4 0 0 0 38 44V88A4 4 0 0 0 42 92H60A4 4 0 0 0 64 88V44A4 4 0 0 0 60 40Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} />
+        <circle cx={"51"} cy={"54"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      </g>
+      <rect x={"30"} y={"88"} width={"100"} height={"38"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
+      <path d={"M118 108h-22"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="label" />
     </svg>
   );
 }

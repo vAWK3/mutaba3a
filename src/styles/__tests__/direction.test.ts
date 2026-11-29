@@ -72,6 +72,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating
   'src/hosted/components/CodeReveal.tsx': { ltr: 1 }, // MUT-770: the claim code, LTR in both languages (codes are LTR)
+  'src/hosted/components/AddClientDrawer.tsx': { auto: 1 }, // MUT-788: the new client's name, typed in either script
   'src/hosted/components/AttachExternalInvoiceDrawer.tsx': { ltr: 3 }, // MUT-647: the invoice's number, date and total (B)
   'src/hosted/components/ManualAllocationPanel.tsx': { ltr: 2 }, // MUT-711: the invoice facts to copy (number, date, amount, VAT id) and the 9-digit number field (B)
   'src/hosted/pages/operator/SignupHistory.tsx': { ltr: 1 }, // MUT-737: the sign-up's email address
@@ -89,7 +90,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 2 }, // MUT-783: the owner's note, and a client's name
   'src/hosted/pages/views/PaymentsList.tsx': { ltr: 1 }, // payment number
   'src/hosted/pages/auth/SignInPage.tsx': { ltr: 2 }, // email, password
-  'src/hosted/pages/auth/SetupPage.tsx': { ltr: 2, auto: 1 }, // account email, password; the new account's name (D, MUT-368)
+  'src/hosted/pages/auth/SetupPage.tsx': { ltr: 2 }, // account email, password (the name moved to SignupBusinessStep, MUT-788)
+  'src/hosted/pages/auth/SignupBusinessStep.tsx': { auto: 3, ltr: 1 }, // MUT-788: business name, address line and city; the postal code
   'src/hosted/pages/auth/EmailLinkForm.tsx': { ltr: 1 }, // the email on /signup and /recover (MUT-368)
   'src/hosted/pages/auth/SignInCodeStep.tsx': { ltr: 1 }, // the emailed sign-in code's digits (MUT-618)
   'src/hosted/components/ChangePasswordDrawer.tsx': { ltr: 2 }, // passwords
@@ -131,6 +133,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/bills/BillDrawer.tsx': { auto: 3, ltr: 1 },
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2 },
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
+  'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter
   // E: Arabic text
