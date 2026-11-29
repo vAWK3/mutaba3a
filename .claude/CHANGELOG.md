@@ -43,6 +43,28 @@
 
 ---
 
+## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me` (ADR-363, API 1.225.0-mut787)
+
+### Added
+- `User.businessAt` and `User.accountantAt` (migration `20261128170000_mut787_account_roles`, additive, backfill from `accountantProvisioningEnabledAt`). `/v1/me` `user.roles = { business, accountant }`, now the named schema `AccountRoles`.
+- `User.privateChosenAt` (migration `20261129140000_mut787_private_choice`, additive) and `roles.choiceMade` on `/v1/me`: the signup choice was made (business or private). Signup redeem with `business: false` records it.
+- `POST /v1/me/signup-choice` `{ choice: "business" | "private" }`: records the choice on an existing account (the phone after a phone-first signup). Repeatable; private never clears business.
+- Local mode: snapshot format 25 → 26 (`addPrivateChosenAt`: `privateChosenAt` null on a device); 24 → 25 (MUT-788's `addAddressAndRoles`) already carries `businessAt` and `accountantAt`; fingerprint updated.
+- `users.markBusiness(id, at)` on the store port (memory and Prisma; identity write in the store guard): the first time is kept; the role is never turned off.
+- Removed before merge (Basel, 2026-11-29, mut-789 brief Q3): the `PATCH /v1/me/roles` route, the You › Account "A business" switch (`BusinessRoleSwitchRow`, keys `hosted.businessRole.*`) and its QA feature `portal.account-roles.business-switch`.
+
+### Changed
+- Creating a BUSINESS profile, or retyping one to BUSINESS, sets the business role when it is unset.
+- Desk approval (`setApproval`) sets and clears `accountantAt` in the same write.
+- Portal: the Client books corner, the accountant plan offer (`AccountantPlanOffer`) and the desk's plan prompt show only to `roles.accountant`. Grant reads are unchanged.
+- ADR renumbered 353 → 363 (main's ADR-353 is MUT-490's QR decision).
+- `openapi.yaml` regenerated: it also picks up MUT-305's firm-roles text and `ROLE_NOT_PERMITTED`, which main's source had and its yaml did not.
+
+### Technical
+- `isAccountantRole()` in `clientBooksRules.ts`; `AccountantPlanOffer` gates itself on `useMeOrNull()`; `accountRolesOf()` in `routes/me.ts`.
+- Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `clientBooksRules.test.ts`.
+- Phone gating: MUT-789 in `mutaba3a-flutter` reads the same `roles`.
+
 ## 2026-11-29 · MUT-309: Claude Design's bills art and motion, and `bill_payment_recorded`
 - **Added** four scenes from Claude Design: `bills-empty` (+`-rtl`, 160x160) and `bill-paid` (+`-rtl`, 120x96) in `assets/illustrations/source/`, normalised to the scene dialect (the c2pa `<metadata>` stripped, root attributes trimmed, `<line>` drawn as `<path>`, `#D8953D` recoloured to the generator's peach-strong `#E89960`; `bill-paid`'s parts named `paper`, `stamp`, `check`). Both in `MOMENTS` (minimal, rtl). Only these four generated components and their barrel lines are committed: main's other generated output is stale and fix/main-red-tests regenerates it.
 - **Added** the three motions from `.claude/designs/mut-309-motion-notes.md`: (1) Record payment's "Left after this" counts on the spring (380/34/1) once typing pauses 120 ms, a dash cross-fades in when over what's left (`CountingAmount`); (2) after the last payment the pill turns to Paid in place (`BillStatePill`: ground cross-fade, 4 px word slide, width spring, 260 ms), Left counts to 0.00 and the `bill-paid` spot plays once (paper rise, stamp overshoot, check draw; done by 600 ms; not after Edit and back, not on a reopened drawer); focus returns to the drawer title and the polite live region says "Payment recorded · ₪0.00 left"; (3) the empty Bills list shows `bills-empty` with its nuqta dropping 18 px on the spring in 600 ms. Reduced motion: 150 ms fades, the still spot, the drop-in's final frame.

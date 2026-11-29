@@ -535,7 +535,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     const { origin } = liveState();
     const res = await fetch(`${origin}/v1/me`, { headers: { cookie: await liveSession(person.email, TARGET_PASSWORD) } });
     expect(res.status).toBe(200);
-    return ((await res.json()) as { user: { roles: { business: boolean; accountant: boolean } } }).user.roles;
+    return ((await res.json()) as { user: { roles: { business: boolean; accountant: boolean; choiceMade: boolean } } }).user.roles;
   };
   let business = false;
   await step('Before the approval: the person has no accountant role', async () => {
@@ -549,7 +549,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
   });
   await step('Their /v1/me now says accountant, and their business role is as it was', async () => {
-    expect(await rolesOf()).toEqual({ business, accountant: true });
+    expect(await rolesOf()).toMatchObject({ business, accountant: true });
   });
   await step('Turn it off and confirm the withdrawal', async () => {
     await flag().click();
@@ -558,7 +558,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
   await step('Their /v1/me says no accountant role again, with the business role unchanged', async () => {
-    expect(await rolesOf()).toEqual({ business, accountant: false });
+    expect(await rolesOf()).toMatchObject({ business, accountant: false });
   });
 });
 

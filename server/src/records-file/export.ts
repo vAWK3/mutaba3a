@@ -37,6 +37,7 @@ export function localPersonOf(person: UserRecord): UserRecord {
     // MUT-787: roles are hosted-account facts, not part of a records file.
     businessAt: null,
     accountantAt: null,
+    privateChosenAt: null,
     // MUT-535: the monthly summary mail is the hosted account's.
     monthlySummaryMail: null,
     // MUT-675: the Get started card is the hosted account's; a device has no card.

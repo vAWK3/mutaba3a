@@ -98,7 +98,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/profiles',
       tags: ['Profiles'],
       summary: 'Create a standalone profile you own',
-      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`.`,
+      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateProfileRequestSchema) },
@@ -128,6 +128,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'limit') {
         throw new ApiError('CONFLICT', `You already have ${result.count} profiles, the most one person can own`, { reason: 'PROFILE_LIMIT', limit: cap });
       }
+      // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
+      if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       return c.json(await profileView(result.organization, user, result.membership), 201);
     },
   );
@@ -139,7 +141,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Profiles'],
       summary: 'Rename a profile you own, change its default currency or its type',
       description:
-        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373).',
+        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don\'t have it.',
       security: SESSION_ONLY,
       middleware: [ifMatch()] as const,
       request: { params: ProfileIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateProfileRequestSchema) },
@@ -173,6 +175,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
+      // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
+      if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
       // MUT-300: an owned profile can have firm features on (eng review D4); its owner's role comes with it.
       const membership = await store.memberships.find(user.id, result.record.id);

@@ -2509,7 +2509,7 @@ export interface paths {
         put?: never;
         /**
          * Set your password through a setup link (signs out every session; does not sign in)
-         * @description For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.
+         * @description For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); false leaves it off and records the private choice (MUT-787: `roles.choiceMade`); absent records no choice. Setup and reset links ignore it.
          */
         post: {
             parameters: {
@@ -18457,7 +18457,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         post: {
             parameters: {
@@ -18552,7 +18552,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a profile you own, change its default currency or its type
-         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373).
+         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         patch: {
             parameters: {
@@ -19032,6 +19032,76 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/signup-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the signup choice, business or private, for your account (MUT-787)
+         * @description For a client that asks the choice after the account exists (the phone after a phone-first signup). `business` gives the business role when you don’t have it; `private` records the private choice and never takes the business role away. Either way `roles.choiceMade` is true from then on. Idempotent and repeatable, so no Idempotency-Key: the first time of each side is kept, and choosing business after private adds the role. Writes no audit row. Not open to a delegated token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignupChoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description The account’s roles, as /v1/me now reports them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountRoles"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a choice other than business or private */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -32900,10 +32970,7 @@ export interface components {
                 /** @enum {boolean} */
                 operator?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
-                roles: {
-                    business: boolean;
-                    accountant: boolean;
-                };
+                roles: components["schemas"]["AccountRoles"];
             };
             profiles: components["schemas"]["HostedProfile"][];
             limits: components["schemas"]["ProfileLimits"];
@@ -32976,6 +33043,11 @@ export interface components {
             method: "totp" | "email" | null;
             recoveryCodesLeft: number;
             requiredForIssuing: boolean;
+        };
+        AccountRoles: {
+            business: boolean;
+            accountant: boolean;
+            choiceMade: boolean;
         };
         HostedProfile: {
             /** Format: uuid */
@@ -37455,6 +37527,10 @@ export interface components {
             /** @description Malafat lists them, but they have not signed in to MTB3A yet */
             pending: boolean;
             you: boolean;
+        };
+        SignupChoiceRequest: {
+            /** @enum {string} */
+            choice: "business" | "private";
         };
         RecordsFile: {
             /** @enum {string} */

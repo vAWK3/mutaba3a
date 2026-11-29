@@ -289,6 +289,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
     personal: { name: 'Personal', slug: 'personal-dana', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     terms: { version: '2026-10-19', locale: 'ar', textSha256: 'e'.repeat(64), surface: 'portal', clientRelease: null }, auditFor: () => [],
   });
+  // MUT-787 (ADR-363): the private choice, so the fingerprint sees privateChosenAt with a value
+  await store.users.recordSignupChoice(other.id, 'private', LATER);
 
   // ints: a connection that was later disconnected (on the other person's profile: one connection per profile and provider)
   const [otherMembership] = await store.memberships.listByUser(other.id);
