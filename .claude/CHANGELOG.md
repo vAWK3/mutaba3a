@@ -126,6 +126,14 @@
 ### Files
 `server/src/{routes/get-started,get-started/*,schemas,app,auth/store-guard,records-file/export}.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/prisma/{schema.prisma,migrations/…}`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 
+## 2026-11-29 · Profile logo, device-local instants: merge QA (MUT-646)
+
+- `ProfileLogo` asks for a logo only when `hasLogo === true` (an absent flag used to enable the query and request every profile's logo).
+- `server/openapi/openapi.yaml` and `src/hosted/api/schema.d.ts` regenerated after merging main (MUT-305's role route and text were not yet in them); `openapi:check` clean.
+- Unused `openYou` imports dropped from `qa/specs/portal/session.spec.ts` and `portal-selfservice/setup.spec.ts` (lint).
+- Release-QA: `portal.you.profile-logos` and `portal.sharing.viewer-timezone` pass on a preview build. `portal-selfservice.operator.times-24h*` need Docker and the live API: not run; `operator/__tests__/time.test.ts` covers the format.
+- Known failures that are on main too (same 23 root and 15 server tests fail on main): MUT-305/MUT-308 server tests, illustration set, local format fingerprint, brand and direction tests, accountant-plan and sign-out portal tests.
+
 ## 2026-11-29 · Dates in Western digits; instants in the viewer's time zone
 
 - **Instants show in the viewer's own (device) time zone**, never the profile's: `formatInstant` and `formatLongDay` (`src/hosted/format/dates.ts`) lost their zone argument; `shortDay`, `relativeDay`, `grantRow`, `linkRow` (`pages/sharing/sharingRules.ts`) too; `closingDayLabel` (`data/closeAccount.ts`) too, and its `personalTimeZoneOf` helper is gone. Callers in billing, passkeys, connected apps, Claude connections, the documents list, the share-link pages and the account-closing page follow.
