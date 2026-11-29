@@ -101,6 +101,33 @@ test('With open sign-up the console has no Signups tab; Accounts › Signups is 
   });
 });
 
+/** MUT-367 / MUT-737: the CLI's token route (`signups:review`) beside the console; OPEN_SIGNUP is on in this API. */
+test('With open sign-up, the admin token\'s signup-review routes still list the history and refuse approve and decline', { tag: '@portal-selfservice.operator.admin-signup-reviews-retired' }, async ({ step }) => {
+  const { origin, adminToken } = liveState();
+  const asAdmin = { 'x-admin-token': adminToken, 'content-type': 'application/json' };
+  const anyone = '00000000-0000-4000-8000-000000000001';
+
+  await step('List pending and decided reviews with the admin token', async () => {
+    for (const state of ['pending', 'decided']) {
+      const res = await fetch(`${origin}/admin/v1/signup-reviews?state=${state}`, { headers: asAdmin });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { data: unknown[]; nextCursor: string | null };
+      expect(Array.isArray(body.data)).toBe(true);
+      expect(body.nextCursor).toBeNull();
+    }
+  });
+  await step('Without the token the list is refused', async () => {
+    expect((await fetch(`${origin}/admin/v1/signup-reviews?state=pending`)).status).toBe(401);
+  });
+  await step('Approve and decline answer 409 SIGNUP_REVIEW_RETIRED', async () => {
+    for (const action of ['approve', 'decline']) {
+      const res = await fetch(`${origin}/admin/v1/signup-reviews/${anyone}/${action}`, { method: 'POST', headers: asAdmin });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('SIGNUP_REVIEW_RETIRED');
+    }
+  });
+});
+
 test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operator.signups-history-arabic' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');

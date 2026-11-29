@@ -24,7 +24,7 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
   const t = useT();
   const profileId = profile?.id ?? null;
   // MUT-676: Get started is offered only where it has steps to list (never on this device, never to an accountant with a grant)
-  const getStarted = (useGetStarted().data?.steps.length ?? 0) > 0;
+  const getStarted = (useGetStarted().data?.steps?.length ?? 0) > 0;
   const tabs = [
     { to: youPath(profileId, 'profiles'), label: t('hosted.you.parts.profiles'), exact: true },
     { to: youPath(profileId, 'account'), label: t('hosted.you.parts.account') },

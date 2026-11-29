@@ -69,7 +69,8 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       const unlinked = `cus_${unique()}`;
       await store.billing.saveAccount(account(unlinked, null));
       await store.billing.saveSubscription({ ...subscription(unlinked), offerId: 'launch-2026', currentPeriodEnd: at(20) });
-      const found = await store.billing.offerRenewalCandidates({ endsAfter: at(10), endsUpTo: at(30) });
+      // Only this test's own payer: other files' offer subscriptions renew in the same window in the shared database.
+      const found = (await store.billing.offerRenewalCandidates({ endsAfter: at(10), endsUpTo: at(30) })).filter((c) => c.userId === user.id);
       expect(found).toEqual([{ stripeSubscriptionId: due.stripeSubscriptionId, offerId: 'launch-2026', currentPeriodEnd: at(20), userId: user.id, email: user.email, locale: user.locale }]);
     });
 
@@ -229,7 +230,8 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.markPilotWatchConsent(user.id, at(9))).toEqual(at(3));
       expect(await store.billing.pilotWatchConsentOf(user.id)).toEqual(at(3));
       expect(await store.billing.markPilotWatchConsent(randomUUID(), at(3))).toBeNull();
-      const page = await store.users.listForOperator({ q: null, limit: 50, cursor: null });
+      // Scoped to this person's own email: the unscoped latest-50 page misses them when other files add accounts.
+      const page = await store.users.listForOperator({ q: user.email, limit: 50, cursor: null });
       expect(page.items.find((i) => i.user.id === user.id)?.pilotWatchConsentAt).toEqual(at(3));
     });
 
