@@ -43,6 +43,18 @@
 
 ---
 
+## 2026-11-29 · MUT-277 release fix: Matter is «الملف», the expense drawer's conflict bar and field order
+
+Basel approved all three on 2026-11-29 after comparing the built expense edit drawer with its design.
+
+### Fixed
+- **Arabic Matter label:** the portal's Arabic says «الملف» (never «القضية»; MTB3A is for everyone, not only lawyers): 18 strings in `src/hosted/i18n/ar.json` (the Matter label and picker, Matters on a client, "إضافة ملف", "تعذّرت إضافة الملف", the not-found, mismatch and currency refusals), with gender agreement («هذا الملف لم يعد متاحاً», «اختر ملفاً آخر»). Hebrew and English untouched. A parity test now refuses any `قضي`/`قضا` in the dictionary.
+- **"Changed elsewhere":** the expense edit drawer shows it as a `.hp-banner-error` bar inside the drawer's footer, above Cancel and Save, not a toast over them. Same copy; the form still refills at the latest version, and the bar clears on the next Save (`ExpenseDrawer.tsx`, `.drawer-footer-banner` in `index.css`).
+- **Field order (add and edit):** Category now follows Vendor, then Client and Matter, then Notes (`ExpenseFormFields.tsx`, shared by both drawers).
+
+### Files
+`src/hosted/i18n/ar.json`, `src/hosted/components/ExpenseDrawer.tsx`, `src/components/expenses/ExpenseFormFields.tsx`, `src/index.css`, tests (`ExpenseDrawer`, `ExpenseFormFields`, `i18n/parity`), `qa/specs/portal/expenses.spec.ts` (`portal.expenses.edit-currency`).
+
 ## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
 
 Basel's decisions of 2026-11-29 on the built drawer. Build-only session: tests written first, not run (only `tsc`).
