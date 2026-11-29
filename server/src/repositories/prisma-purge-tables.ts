@@ -33,6 +33,8 @@ export const PURGE_PROFILE_TABLES = [
   'audit_events',
   'idempotency_keys',
   'external_references',
+  // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
+  'statement_links',
   'customers',
   'vat_rates',
   'receivables',
@@ -118,6 +120,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'account_setup_tokens.userId': 'delete',
   'billing_accounts.userId': 'delete',
   'entitlement_grants.userId': 'delete',
+  // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).
+  'entitlement_grants.referredByUserId': 'anonymize',
   // MUT-532: the person's pauses, stay offer, cancels and switches (also ON DELETE CASCADE).
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).
@@ -149,6 +153,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
+  // MUT-665: a statement link the person made on a profile that survives stays, revocable by the remaining owners.
+  'statement_links.createdByUserId': 'anonymize',
+  // MUT-763: accounts an accountant provisioned for customers stay, with no accountant on record (SET NULL).
+  'users.provisionedByUserId': 'anonymize',
   // MUT-560: links the person created on profiles that survive stay, revocable by the remaining owners.
   'share_links.createdByUserId': 'anonymize',
   // MUT-791: a statement the person uploaded stays the profile's until it expires (7 days).
