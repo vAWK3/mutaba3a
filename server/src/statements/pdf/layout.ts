@@ -117,7 +117,8 @@ function chunkTables(k: K, opts: { cells: (line: StatementPdfLine) => Node[]; he
     const first = index === 0;
     const last = index === chunks.length - 1;
     const before = first ? null : chunks[index - 1]!.at(-1)!.balance;
-    const body: Node[][] = [opts.head];
+    // A copy per table: pdfmake lays a node out once, so a header shared between tables prints on the first only.
+    const body: Node[][] = [structuredClone(opts.head)];
     body.push(first ? spanRow(k, `${vm.openingDate}  ${l.opening}`, vm.opening, columns) : spanRow(k, l.carriedForward, before!, columns, { italics: true }));
     for (const line of chunk) body.push(opts.cells(line));
     body.push(last ? totalsRow(k, opts.totalsLabel, columns) : spanRow(k, l.carriedNext, chunk.at(-1)!.balance, columns, { italics: true }));

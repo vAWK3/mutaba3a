@@ -235,8 +235,9 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       responses: { 200: { description: 'The live links', content: { 'application/json': { schema: z.object({ links: z.array(StatementLinkSchema) }) } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
+      // Look up first, then ask for ownership: a missing client is 404 for everyone (the profile's other routes answer in this order).
+      const customer = await customerOf(store, sessionAuth(c).organization.id, c.req.valid('param').customerId);
       const { organization } = ownerOf(c);
-      const customer = await customerOf(store, organization.id, c.req.valid('param').customerId);
       const links = await store.statementLinks.listLive(organization.id, customer.id);
       return c.json({ links: links.map((l) => serializeLink(c, l)) }, 200);
     },
@@ -293,6 +294,8 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       responses: { 200: { description: 'Turned off', content: { 'application/json': { schema: StatementLinkSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
+      const found = await store.statementLinks.getById(sessionAuth(c).organization.id, c.req.valid('param').linkId);
+      if (!found) throw new ApiError('NOT_FOUND', 'No live statement link');
       const { organization } = ownerOf(c);
       const link = await store.statementLinks.revoke({ organizationId: organization.id, id: c.req.valid('param').linkId, at: c.get('now')() });
       if (!link) throw new ApiError('NOT_FOUND', 'No live statement link');
@@ -318,10 +321,10 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       },
     }),
     async (c) => {
-      const { organization } = ownerOf(c);
       const id = c.req.valid('param').linkId;
-      const link = await store.statementLinks.getById(organization.id, id);
+      const link = await store.statementLinks.getById(sessionAuth(c).organization.id, id);
       if (!link || link.revokedAt === null) throw new ApiError('NOT_FOUND', 'No statement link to bring back');
+      const { organization } = ownerOf(c);
       if (!canRestore(link, c.get('now')())) throw new ApiError('CONFLICT', 'This link was turned off more than 10 minutes ago; make a new one', { reason: 'RESTORE_WINDOW_PASSED' });
       const result = await store.statementLinks.restore({ organizationId: organization.id, id });
       if (result.kind === 'conflict') throw new ApiError('CONFLICT', 'A newer link for this client and currency is on; use that one', { reason: 'STATEMENT_LINK_REPLACED' });

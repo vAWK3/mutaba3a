@@ -338,6 +338,8 @@ describe('the escape hatch', () => {
       'routes/receivables.ts',
       'routes/records-export.ts',
       'routes/retainers.ts',
+      // MUT-665: POST /v1/customers/{id}/statement/pdf (a read; an accountant prints it too).
+      'routes/statements.ts',
       'routes/summaries.ts',
       'routes/summaries.ts',
       'routes/summaries.ts',

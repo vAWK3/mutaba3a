@@ -29,9 +29,9 @@ async function fixture(h: AccountantHarness): Promise<Fixture> {
 }
 
 async function pay(h: AccountantHarness, f: Fixture, amount: string, receivedOn = '2026-10-20') {
-  const p = await read(await h.app.request('/v1/allocations/preview', json({ customerId: f.customer.id, currency: 'ILS', amount, allocations: [] }, f.auth)));
-  const res = await h.app.request('/v1/payments', json({ customerId: f.customer.id, currency: 'ILS', amount, receivedOn, method: 'BANK', reference: 'TR-1', allocations: [], previewToken: p.previewToken }, { ...f.auth, ...idem() }));
-  if (res.status !== 201) throw new Error(`payment failed: ${res.status} ${await res.text()}`);
+  // A session records money handed over through /v1/income (the payments domain is read-only to a session).
+  const res = await h.app.request('/v1/income', json({ kind: 'received', amount, currency: 'ILS', occurredOn: receivedOn, customerId: f.customer.id }, { ...f.auth, ...idem() }));
+  if (res.status !== 201) throw new Error(`income failed: ${res.status} ${await res.text()}`);
 }
 
 const pdfOf = (h: AccountantHarness, f: Fixture, body: Record<string, unknown>, auth = f.auth) =>
@@ -97,8 +97,10 @@ describe('the statement PDF (AC1–AC4)', () => {
     const h = accountantHarness();
     const f = await fixture(h);
     const accountant = await shared(h, f.owner, f.profileId);
-    expect((await pdfOf(h, f, { layout: 'CLIENT' }, accountant.on(f.profileId))).status).toBe(200);
-    expect((await pdfOf(h, f, { layout: 'ACCOUNTANT' }, accountant.on(f.profileId))).status).toBe(200);
+    for (const layout of ['CLIENT', 'ACCOUNTANT']) {
+      const res = await pdfOf(h, f, { layout }, accountant.on(f.profileId));
+      expect(res.status, await res.clone().text()).toBe(200);
+    }
   });
 });
 
@@ -209,7 +211,8 @@ describe('live statement links: the visitor (D23)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/pdf');
     const text = norm((await inspectPdf(new Uint8Array(await res.arrayBuffer()))).pages.map(pageText).join(''));
-    expect(text).toContain(norm('כרטסת לקוח'));
+    // pdfjs returns right-to-left words in drawn order, so the title is checked word by word.
+    for (const word of ['כרטסת', 'לקוח']) expect(text).toContain(norm(word));
   });
 
   it('a link turned off answers 410; an unknown or malformed token 404 (the page reads the same)', async () => {

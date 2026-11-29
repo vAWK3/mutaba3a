@@ -6,7 +6,8 @@ import { STATEMENT_LABELS } from '../labels.js';
 import { renderStatementPdf } from '../render.js';
 import { input, longLines, page } from './fixtures.js';
 
-const norm = (s: string) => s.replace(/\s+/g, '').normalize('NFC');
+// Arabic vowel marks are drawn as their own runs, so they are left out of the comparison.
+const norm = (s: string) => s.replace(/[\s\u064B-\u065F]+/g, '').normalize('NFC');
 
 describe('pageChunks', () => {
   it('keeps a short statement on one page', () => {
@@ -26,7 +27,9 @@ describe.each(['ar', 'he', 'en'] as const)('%s', (language) => {
     expect(pdf.notdefGlyphs).toEqual([]);
     const l = STATEMENT_LABELS[language];
     const text = norm(pdf.pages.map(pageText).join(''));
-    for (const word of [l.title, l.notTaxShort, '4,500.00', '9,400.00', '4,900.00']) expect(text).toContain(norm(word));
+    // pdfjs hands back a right-to-left line in drawn (visual) order, so a phrase is checked word by word.
+    const words = [...l.title.split(/\s+/), ...l.notTaxShort.split(/\s+/), '4,500.00', '9,400.00', '4,900.00'].filter((w) => /[\p{L}\d]/u.test(w));
+    for (const word of words) expect(text).toContain(norm(word));
     if (language !== 'en') {
       // Right to left: the date column (first in logical order) sits right of the balance column.
       const items = pdf.pages[0]!;
