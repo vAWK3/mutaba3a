@@ -6,6 +6,7 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { PlanLimitRow } from '../billing/plan-limits.js';
 import { randomUUID } from 'node:crypto';
 import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { KeyedQueue } from './keyed-queue.js';
@@ -37,6 +38,7 @@ import type {
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
+  PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
   VatSweepPerson,
@@ -1056,6 +1058,27 @@ export class MemoryLedgerStore implements LedgerStore {
     if (!u || u.status !== 'ACTIVE' || u.passwordHash === null || u.closure !== null) return null;
     return { userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale };
   }
+
+  private readonly planLimitRows: PlanLimitRow[] = [];
+  private readonly planLimitsSeen = new Map<string, Date>();
+
+  /** MUT-950: plan-limit changes. */
+  readonly planLimits: PlanLimitsRepository = {
+    rows: async () => this.planLimitRows.map((r) => ({ ...r })),
+    apply: async ({ changes, cancel, createdBy, batchId, at }) => {
+      for (const row of this.planLimitRows) {
+        if (row.cancelledAt === null && row.effectiveFrom.getTime() > at.getTime() && cancel.some((c) => c.plan === row.plan && c.field === row.field)) row.cancelledAt = at;
+      }
+      const appended = changes.map((c): PlanLimitRow => ({ ...c, id: randomUUID(), createdAt: at, createdBy, batchId, cancelledAt: null }));
+      this.planLimitRows.push(...appended);
+      return appended.map((r) => ({ ...r }));
+    },
+    seenAtOf: async (userId) => this.planLimitsSeen.get(userId) ?? null,
+    markSeen: async (userId, at) => {
+      const seen = this.planLimitsSeen.get(userId);
+      if (!seen || seen.getTime() < at.getTime()) this.planLimitsSeen.set(userId, at);
+    },
+  };
 
   readonly vatPeriods: VatPeriodRepository = {
     settingOf: async (organizationId) => this.vatKinds.get(organizationId) ?? null,

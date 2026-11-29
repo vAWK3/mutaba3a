@@ -579,6 +579,14 @@ export const STORE_ACCESS: StoreAccess = {
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
   },
+  // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
+  // "change seen" is a signed-in person's own state.
+  planLimits: {
+    rows: 'read',
+    apply: 'operator',
+    seenAtOf: 'sessionOnly',
+    markSeen: 'sessionOnly',
+  },
   vatPeriods: {
     settingOf: 'sessionOnly',
     setKind: 'sessionOnly',

@@ -36,8 +36,10 @@ import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChang
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
 import type {
   VatClientView,
+  PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
   VatSweepPerson,
@@ -898,6 +900,27 @@ export class PrismaLedgerStore implements LedgerStore {
    * profile, the provisioning stamp, the setup link with the claim code's digest, the owned BUSINESS profile and its
    * membership, the ACTIVE read grant and the audit rows. Any failure rolls everything back.
    */
+  /** MUT-950: plan-limit changes. The appended rows and the cancellations go in one transaction. */
+  readonly planLimits: PlanLimitsRepository = {
+    rows: async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow),
+    apply: ({ changes, cancel, createdBy, batchId, at }) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          for (const c of cancel) {
+            await tx.planLimitChange.updateMany({ where: { plan: c.plan, field: c.field, cancelledAt: null, effectiveFrom: { gt: at } }, data: { cancelledAt: at } });
+          }
+          const appended: PlanLimitRow[] = [];
+          for (const c of changes) appended.push(toPlanLimitRow(await tx.planLimitChange.create({ data: { ...c, createdAt: at, createdBy, batchId } })));
+          return appended;
+        }),
+      ),
+    seenAtOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { planLimitsSeenAt: true } }))?.planLimitsSeenAt ?? null,
+    markSeen: async (userId, at) => {
+      // Only forward: a late request never moves the cursor back.
+      await this.prisma.user.updateMany({ where: { id: userId, OR: [{ planLimitsSeenAt: null }, { planLimitsSeenAt: { lt: at } }] }, data: { planLimitsSeenAt: at } });
+    },
+  };
+
   /** MUT-782 (ADR-343): VAT periods. Transitions are guarded updates (`updateMany` on the allowed states), so a race can't skip one. */
   readonly vatPeriods: VatPeriodRepository = {
     settingOf: async (organizationId) => (await this.prisma.vatPeriodSetting.findUnique({ where: { organizationId }, select: { kind: true } }))?.kind ?? null,
@@ -5374,6 +5397,10 @@ function toShareLink(row: Prisma.ShareLinkGetPayload<object>): ShareLinkRecord {
 
 function toShareLinkViewer(row: Prisma.ShareLinkViewerGetPayload<object>): ShareLinkViewerRecord {
   return { id: row.id, shareLinkId: row.shareLinkId, tokenDigest: row.tokenDigest, accessExpiresAt: row.accessExpiresAt, lastViewedAt: row.lastViewedAt, createdAt: row.createdAt };
+}
+
+function toPlanLimitRow(row: Prisma.PlanLimitChangeGetPayload<object>): PlanLimitRow {
+  return { id: row.id, plan: row.plan as LimitedPlan, field: row.field as LimitField, value: row.value, previousValue: row.previousValue, effectiveFrom: row.effectiveFrom, createdAt: row.createdAt, createdBy: row.createdBy, batchId: row.batchId, cancelledAt: row.cancelledAt };
 }
 
 function toVatPeriodRecord(row: Prisma.VatPeriodRecordGetPayload<object>): VatPeriodRecord {
