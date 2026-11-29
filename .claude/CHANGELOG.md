@@ -37,7 +37,8 @@
 - A Claude Design prompt and input zip to re-export 44 scenes with their named groups kept (`.claude/designs/mut-789/claude-design-prompt-reexport-ids.md`).
 
 ### Changed
-- 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 stay as they are (`held-corrections.txt`): their re-export dropped named groups that the motion specs animate.
+- 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 were held because that re-export dropped named groups the motion specs animate.
+- The 44 held scenes now come from Claude Design's second re-export, which keeps every named group (69 in all) and fixes the dashed rings in seven `-rtl` files. Each file was checked against its original: equal id set, no transforms, three colours, same `viewBox`.
 - The brief records Basel's decisions: terms → choice → paths, the welcome leaves the signup path, the business answer never changes, the Arabic copy is confirmed. It also fixes two errors: the card hide reuses the existing `card-hide`, and the screen push enters from the left in Arabic.
 
 ### Technical

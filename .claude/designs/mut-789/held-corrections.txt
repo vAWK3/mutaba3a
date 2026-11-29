@@ -1,3 +1,6 @@
+# Resolved 2026-11-29: all 44 applied from Claude Design's re-export that keeps named groups
+# (source: claude-design-reexport-44, checked against the originals: ids equal, no transforms, three colours, same viewBox).
+# The list below is kept as a record.
 code-locked.svg
 getstarted-done-rtl.svg
 getstarted-done.svg

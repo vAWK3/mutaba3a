@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
-<g transform="matrix(-1 0 0 1 160 0)">
-<g transform="translate(5 20) scale(1.25)"><rect x="24" y="8" width="46" height="70" rx="6" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 20h14M33 30h22M33 40h17M33 50h20" fill="none" stroke="#795DBA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><g id="authority"><circle cx="78" cy="62" r="17" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="78" cy="62" r="11.7" fill="none" stroke="#795DBA" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><g transform="matrix(-1 0 0 1 155.256 0)"><path d="M70.5625 62l5.05 5.05 10.09-10.09" fill="none" stroke="#795DBA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></g><circle id="nuqta" cx="98" cy="30" r="5" fill="#E89960"/></g>
+<rect x="67.5" y="30" width="57.5" height="87.5" rx="7.5" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 113.75,45 l -17.5,0 M 113.75,57.5 l -27.5,0 M 113.75,70 l -21.25,0 M 113.75,82.5 l -25,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="authority">
+  <circle cx="57.5" cy="97.5" r="21.25" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 42.875,97.5 A 14.625,14.625 0 0,0 72.125,97.5 A 14.625,14.625 0 0,0 42.875,97.5 Z" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.5 6.25"/>
+  <path d="M 49.133125,97.5 l 6.3125,6.3125 l 12.6125,-12.6125" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
+<circle cx="32.5" cy="57.5" r="6.25" id="nuqta" fill="#E89960" stroke="none"/>
 </svg>
