@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, me, ok, renderPortal, stubApi, openYou } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, me, ok, renderPortal, stubApi, openYou, openYouEnd } from '../../__tests__/harness';
 import { USAGE_RECORD_KEY, resetPortalUsageForTests } from '../../analytics/portalAnalytics';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
@@ -133,8 +133,8 @@ describe('Sign-out (MUT-155, README rule 6)', () => {
     localStorage.setItem('ph_phc_test_posthog', '{"distinct_id":"x"}');
     const { user } = renderPortal(`/p/${ORG_A}`);
     await waitFor(() => expect(captured()).toEqual(['portal_opened']));
-    await openYou(user, 'account');
-    await user.click(await screen.findByRole('button', { name: /^Sign out/ }));
+    await openYouEnd(user);
+    await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     await screen.findByRole('button', { name: /^Sign in/ });
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'on' });
     expect(localStorage.getItem('ph_phc_test_posthog')).not.toBeNull();

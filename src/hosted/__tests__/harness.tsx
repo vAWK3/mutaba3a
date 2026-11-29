@@ -155,3 +155,10 @@ export async function openYou(user: ReturnType<typeof renderPortal>['user'], par
   if (part === 'account') await user.click(screen.getByRole('link', { name: 'Account' }));
   if (part === 'app') await user.click(screen.getByRole('link', { name: 'App' }));
 }
+
+/** 8523c99f: Sign out and Close my account are on Account's second screen, one row away. */
+export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) {
+  await openYou(user, 'account');
+  await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
+  await screen.findByRole('button', { name: /^Sign out$/ });
+}

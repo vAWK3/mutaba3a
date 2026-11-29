@@ -13,6 +13,7 @@ import {
   renderPortal,
   stubApi,
   openYou,
+  openYouEnd,
 } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { SESSION_CHANNEL } from '../channel';
@@ -312,10 +313,10 @@ describe('S13 / E2 sign out', () => {
   it('keeps the person in place with a toast when DELETE fails', async () => {
     signedIn({ 'DELETE /v1/sessions/current': () => Promise.reject(new TypeError('offline')) });
     const { user, router } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user, 'account');
-    await user.click(await screen.findByRole('button', { name: /^Sign out/ }));
+    await openYouEnd(user);
+    await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Check your connection and try again.");
-    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you/account`);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you/account/end`);
   });
 
   it('clears the cache, broadcasts and lands on the signed-out note', async () => {
@@ -332,8 +333,8 @@ describe('S13 / E2 sign out', () => {
       },
     });
     const { user, router, queryClient } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user, 'account');
-    await user.click(await screen.findByRole('button', { name: /^Sign out/ }));
+    await openYouEnd(user);
+    await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(await screen.findByText("You've signed out.")).toBeInTheDocument();
     expect(locationOf(router)).toBe('/sign-in?reason=signed_out');
     expect(queryClient.getQueryCache().findAll({ queryKey: ['p'] })).toHaveLength(0);
