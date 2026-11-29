@@ -1,7 +1,7 @@
 # MUT-9: Client statement export (CSV) for a date range (design brief, Phase 1)
 
-Status: PLAN, awaiting Basel's approval. Not built. Jira MUT-9 (Backlog, epic MUT-1, optional).
-Claims at build (renumber if taken): **ADR-355**, **no API change** (no contract bump), **no migration**.
+Status: approved 2026-11-29 (D1 to D7 as recommended) and built on main: code `50360661`, QA flows `2bdb6504`. Release-QA run pending; not released. Jira MUT-9 (In Progress, epic MUT-1). Follow-ups: MUT-802 (phone, D7), MUT-803 (custom range, D2).
+Decision: **ADR-355** (commit `50360661` cites ADR-354 by mistake; ADR-354 is portal Hebrew). **No API change** (no contract bump), **no migration**.
 Note: the repo has no `docs/` folder (CLAUDE.md names `docs/admin-panel/*` and `docs/roadmap/ROADMAP.md`); nothing there to consult or update. The sources used: `.claude/designs/mut-478-customer-statement.md`, ADR-217, ADR-218, `MUT-314-period-download.md`, `DESIGN.md`.
 
 ## 1. Problem and acceptance criteria
