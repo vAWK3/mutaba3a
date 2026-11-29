@@ -148,17 +148,16 @@ Design rule DR2 (MUT-299 plan, approved with the brief on 2026-10-19) decides wh
 - `ROLE_NOT_PERMITTED`: the expense drawer and receipt review toast "Your role on this profile can't do this."; any role refusal re-reads `/v1/me`, so a role changed under the page takes effect at once.
 
 ### 10.3 Phone (`mutaba3a-flutter`, `HostedProfile.role` and access getters)
-- `HostedProfile` parses `role` (unknown or absent: none, never a throw, as MUT-787's `AccountRoles`) and gains access getters (`canWrite(domain)`, `canRead(domain)`, `isSubmitter`).
-- Capture: Income is not offered where `income` allows neither kind (already driven by `incomeRules`, now false for a submitter); Convert is hidden where conversions aren't writable.
-- Recent: no summary card where summaries aren't readable; no To issue strip where issuing isn't readable; no Clients segment, no Groups entry for a submitter; Record payment, New Owed, corrections, Move expense and Move receipt hidden where the role lacks them.
-- Settings: Manage categories hidden where the role can't change them (a submitter).
-- Reports: no firm figures for a submitter (the verdict already leaves out firms a person staffs).
-- `403 ROLE_NOT_PERMITTED` maps to its own error kind, terminal for the outbox (a refused write is never retried), with copy "Your role on this profile can't do this." in English and Arabic.
+- `HostedProfile` parses `role` (`FirmRole`; unknown or absent is none, never a throw, as MUT-787's `AccountRoles`) and gains `isSubmitter`, `canRead(domain)` / `canWrite(domain)` over `access` (an unlisted domain reads as read-write), `showsGroups`, `movesReceipts`, `managesCategories`.
+- Hidden for a submitter: Income (the server's `income` is now false), Convert in the currency sheet, Groups (Recent's button, the trip row, Add to group), Manage categories, receipt Move, and New Owed and Record payment on a client screen.
+- Already hidden for anyone who doesn't own the profile, a submitter included: To issue, Record payment on Recent, Move expense, Owed corrections (`access.payments`).
+- Kept: Recent's summary card (`/v1/summaries/expenses`, which the server narrows to the submitter's own expenses).
+- `403 ROLE_NOT_PERMITTED` maps to the existing `readOnlyProfile` kind with reason `ROLE_NOT_PERMITTED` (no new kind, so no exhaustive switch changes): terminal, never retried by the outbox, stored as `readOnlyProfile:ROLE_NOT_PERMITTED` and labelled "Your role on this profile can't do this." (en, ar).
 
 ### 10.4 QA scenarios
 5. **Portal: a submitter's portal is their Expenses.** Sign in as a firm submitter. Outcome: the pill shows Spent only; opening the profile, Owed or Clients lands on Expenses; Expenses has no Groups tab.
 6. **Portal: a bookkeeper keeps everything.** Sign in as a firm bookkeeper. Outcome: all five pill items and home.
-7. **Phone: a submitter records an expense only.** Open the app as a firm submitter. Outcome: Expense and Receipt only (no Income, no Convert), Recent shows no summary card and no Clients or Groups.
+7. **Phone: a submitter is offered expenses only.** Open the app as a firm submitter. Outcome: no income to record, no Convert, no Groups on Recent, no Manage categories in Settings.
 
-Specced in `qa/features/portal/firm-roles.yaml` (portal) and the phone's `qa/features/ios/capture.yaml` and `recent.yaml`; none has run (Basel's rule: one Sonnet QA session runs all finished work).
+Specced in `qa/features/portal/firm-roles.yaml` (portal) and the phone's `qa/features/ios/capture.yaml` (`firm-submitter`); none has run (Basel's rule: one Sonnet QA session runs all finished work).
 
