@@ -2474,7 +2474,7 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }
 .hp-bills-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
 /* 1. Left after this, and Left after the last payment: steady width while the digits count */
-.hp-counting { font-variant-numeric: tabular-nums; }
+.hp-counting { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 /* 2. The pill turns to Paid: ground cross-fades, words slide 4 px, width springs, all 260 ms */
 .hp-bill-pill-holder { display: inline-flex; }
 .hp-bill-pill { position: relative; overflow: hidden; transition: background-color 260ms var(--ease-spring), color 260ms var(--ease-spring), inline-size 260ms var(--ease-spring); }
