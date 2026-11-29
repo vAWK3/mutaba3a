@@ -87,6 +87,8 @@ export function me(profiles: HostedProfile[] = [profile()], locale: 'en' | 'ar' 
       closure: null,
       // MUT-433: no operator-granted features unless a test says so.
       features: [] as string[],
+      // MUT-787: neither role unless a test says so.
+      roles: { business: false, accountant: false },
     },
     profiles,
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
