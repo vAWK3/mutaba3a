@@ -203,6 +203,12 @@ model Organization {
   firmRequestedByUserId String?      @db.Uuid
   /// MUT-333 (D7): SET NULL, so a pending request outlives its requester's account (the pair CHECK allows it).
   firmRequestedBy       User?        @relation("FirmRequests", fields: [firmRequestedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-788: the business's full address, set at signup on a BUSINESS profile; null on every other profile.
+  addressLine1          String?
+  city                  String?
+  postalCode            String?
+  /// ISO 3166-1 alpha-2.
+  addressCountry        String?      @db.VarChar(2)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 

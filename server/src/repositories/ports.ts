@@ -1,6 +1,7 @@
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
+import type { OrganizationAddress } from '../organization-address.js';
 import type { SessionKind } from '../auth/sessions.js';
 import type { TermsLocale, TermsSurface } from '../legal.js';
 import type { IsoDate, IsoMonth, PaymentTerms } from '../dates.js';
@@ -54,6 +55,11 @@ export interface Organization {
   firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-788: the business's address (four nullable columns); all null when it has none. */
+  addressLine1: string | null;
+  city: string | null;
+  postalCode: string | null;
+  addressCountry: string | null;
   createdAt: Date;
 }
 
@@ -181,6 +187,8 @@ export interface CreateOwnedOrganizationInput {
   defaultCurrency: string;
   timezone: string;
   profileType: ProfileType;
+  /** MUT-788: a BUSINESS profile's address, from signup; absent or null leaves the columns null. */
+  address?: OrganizationAddress | null;
   at: Date;
 }
 
@@ -2386,6 +2394,8 @@ export interface RedeemSignupLinkInput {
   review: { domain: string; classification: EmailDomainClass; reasons: string[] } | null;
   /** D1: the 14-day trial (ADR-160) starts with the account: the same column `billing.setTrialStart` writes. Null = no trial yet (MUT-367: at approval). */
   trialStartsAt: Date | null;
+  /** MUT-788: the business role (`User.businessAt`) when the person chose "For a business"; null otherwise. */
+  businessAt?: Date | null;
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];

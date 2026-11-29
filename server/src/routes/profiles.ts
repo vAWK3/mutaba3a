@@ -119,7 +119,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const cap = ownedProfileCap(c);
       const result = await store.organizations.createOwned(
         user.id,
-        { name: body.name, slug: `p-${randomUUID()}`, defaultCurrency: body.defaultCurrency, timezone: body.timezone, profileType: body.type, at: c.get('now')() },
+        { name: body.name, slug: `p-${randomUUID()}`, defaultCurrency: body.defaultCurrency, timezone: body.timezone, profileType: body.type, address: body.address ? { ...body.address, postalCode: body.address.postalCode ?? null } : null, at: c.get('now')() },
         cap,
         // Written inside the create's transaction (qa-reconcile D3): no profile without its record, no duplicate on retry.
         { actorId: user.id, requestId: c.get('requestId') },

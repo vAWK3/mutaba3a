@@ -1336,6 +1336,10 @@ export const HostedProfileSchema = z
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
+    /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
+    createdAt: z.string().datetime(),
+    /** MUT-788: the business address entered at signup; null on a profile without one (personal profiles always). */
+    address: z.object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }).nullable(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
@@ -1641,6 +1645,20 @@ export const MeSchema = z
 const profileName = z.string().trim().min(1).max(80);
 
 /** MUT-182: POST /v1/profiles — a standalone profile the caller will own. Never a Malafat organization; nothing here can link one. */
+/**
+ * MUT-788: a business's full address, entered at signup. The country is ISO 3166-1 alpha-2 in capitals; the server keeps no
+ * country list yet, so any two capitals are accepted.
+ */
+export const OrganizationAddressSchema = z
+  .object({
+    line1: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    postalCode: z.string().trim().min(1).max(20).optional(),
+    country: z.string().regex(/^[A-Z]{2}$/),
+  })
+  .strict()
+  .openapi('OrganizationAddress');
+
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -1653,8 +1671,11 @@ export const CreateProfileRequestSchema = z
      * Additive since 1.145.0-mut731.
      */
     carriedOver: z.boolean().optional(),
+    /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
+    address: OrganizationAddressSchema.optional(),
   })
   .strict()
+  .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .openapi('CreateProfileRequest');
 
 /** MUT-182: PATCH /v1/profiles/{id}. A changed `type` replaces the profile's expense categories (preview it first). */
@@ -1837,6 +1858,8 @@ export const SetupLinkRedeemRequestSchema = z
     recoveryCode: z.string().min(8).max(20).optional(),
     /** MUT-765: required on the link of an account an accountant created (the check's `claim`): the six digits he said. */
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
+    /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. Absent means false; ignored for other links. */
+    business: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 

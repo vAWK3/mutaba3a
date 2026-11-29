@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Signup choice and paths (MUT-788, 2026-11-29)
+
+- `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.
+- `src/hosted/components/__tests__/GetStartedCard.test.tsx`: the card's items, ticks, the 14-day window, close and persistence across reloads (D, G).
+- `src/hosted/pages/views/__tests__/AddClientDrawer.test.tsx`: the add-client drawer (E).
+- `src/hosted/pages/auth/__tests__/SetupPage.test.tsx`: the signup block, with the choice first and the redeem defaults.
+- Server: `routes-signup-review.test.ts` ("MUT-788 business role at signup") and `store-contract-signup.ts`.
+- Release QA: `qa/features/portal/signup-path.yaml` (three features) and `qa/specs/portal/signup-path.spec.ts`.
+
 ## VAT period in the portal (MUT-783, 2026-11-28)
 
 - **Rules** (`client-books/__tests__/vatPeriodRules.test.ts`): period words (Levantine months in Arabic, the year for a yearly period), the filing day, when home shows a period (a confirmed one for a month), who may say Done and who may review, the filter counts.

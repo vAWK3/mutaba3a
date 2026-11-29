@@ -2362,3 +2362,53 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @media (prefers-reduced-motion: no-preference) {
   .hp-vat-row, .hp-vat-badge { transition: opacity 200ms cubic-bezier(0, 0, 0.2, 1); }
 }
+
+/* MUT-788: the signup choice, the business screen, the receipt tour and Home's Get started card.
+   Motion per docs/design/motion/2026-11-29-mut-788: --ease-spring; reduced motion shows the final frame (a 150 ms fade). */
+.hp-signup-choice .hp-signup-tiles { display: grid; gap: 12px; margin-top: 8px; }
+.hp-signup-tile { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--m-border, var(--line)); border-radius: 18px; background: var(--surface); color: inherit; font: inherit; font-size: 17px; font-weight: 600; text-align: start; width: 100%; cursor: pointer; transition: transform 200ms var(--ease-spring), border-color 160ms var(--ease-spring), background-color 160ms var(--ease-spring); }
+.hp-signup-tile:active { transform: scale(0.98); transition-duration: 120ms; }
+.hp-signup-tile:hover, .hp-signup-tile:focus-visible, .hp-signup-tile[aria-pressed="true"] { border-color: var(--m-primary); background: var(--m-lavender); outline: none; }
+.hp-signup-tile-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--m-field-bg); display: grid; place-items: center; flex: none; color: var(--m-primary); }
+.hp-signup-scene { display: grid; place-items: center; margin: 0 auto 12px; width: 160px; max-width: 100%; }
+.hp-signup-scene svg { width: 160px; height: auto; max-width: 100%; }
+.hp-signup-count { color: var(--m-lavender-ink); font-weight: 600; margin: 0 0 12px; }
+.hp-signup-dots { display: flex; gap: 8px; justify-content: center; margin: 4px 0 16px; }
+.hp-signup-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m-border, var(--line)); transition: background-color 200ms var(--ease-spring); }
+.hp-signup-dot[data-active="true"] { background: var(--m-primary); }
+.hp-signup-choice, .hp-signup-business, .hp-signup-scan { animation: hp-signup-in 240ms var(--ease-spring) both; }
+@keyframes hp-signup-in { from { opacity: 0; transform: translate(-14px, 0); } to { opacity: 1; transform: none; } }
+html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir="rtl"] .hp-signup-scan { animation-name: hp-signup-in-rtl; }
+@keyframes hp-signup-in-rtl { from { opacity: 0; transform: translate(14px, 0); } to { opacity: 1; transform: none; } }
+/* Scene 1: brackets draw in (absolute dash, the generator takes no pathLength), the receipt drops 12 px. */
+[data-scene="signup-scan-1"] [data-part="brackets"] { stroke-dasharray: 112; stroke-dashoffset: 112; animation: hp-scan-brackets 300ms var(--ease-spring) 120ms forwards; }
+[data-scene="signup-scan-1"] [data-part="receipt"] { transform: translateY(-12px); animation: hp-scan-drop 480ms var(--ease-spring) 120ms forwards; }
+@keyframes hp-scan-brackets { to { stroke-dashoffset: 0; } }
+@keyframes hp-scan-drop { to { transform: translateY(0); } }
+/* Scene 2: the three field rows rise in 140 ms apart; the arrow draws last. */
+.hp-signup-scan [data-part^="row-"] { opacity: 0; transform: translateY(8px); animation: hp-scan-row 320ms var(--ease-spring) forwards; }
+.hp-signup-scan [data-part="row-date"] { animation-delay: 140ms; }
+.hp-signup-scan [data-part="row-amount"] { animation-delay: 280ms; }
+.hp-signup-scan [data-part="arrow"] { stroke-dasharray: 80; stroke-dashoffset: 80; animation: hp-scan-brackets 300ms var(--ease-spring) 420ms forwards; }
+@keyframes hp-scan-row { to { opacity: 1; transform: translateY(0); } }
+/* Scene 3: bars grow from the baseline 90 ms apart; the nuqta fades in last. */
+.hp-signup-scan [data-part^="bar-"] { transform: scaleY(0); transform-box: fill-box; transform-origin: bottom; animation: hp-scan-bar 520ms var(--ease-spring) forwards; }
+.hp-signup-scan [data-part="bar-2"] { animation-delay: 90ms; }
+.hp-signup-scan [data-part="bar-3"] { animation-delay: 180ms; }
+.hp-signup-scan [data-part="nuqta"] { opacity: 0; animation: hp-scan-fade 240ms var(--ease-spring) 700ms forwards; }
+@keyframes hp-scan-bar { to { transform: scaleY(1); } }
+@keyframes hp-scan-fade { to { opacity: 1; } }
+/* Get started card */
+.hp-getstarted { margin-bottom: 16px; }
+.hp-getstarted-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.hp-getstarted-head h2 { font-size: 18px; margin: 0; font-weight: 600; }
+.hp-getstarted-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.hp-getstarted-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line); }
+.hp-getstarted-done { color: var(--m-lavender-ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-signup-choice, .hp-signup-business, .hp-signup-scan { animation: hp-fade-150 150ms linear both; }
+  .hp-signup-scan [data-part] { animation: none !important; opacity: 1; transform: none; stroke-dashoffset: 0; }
+  .hp-signup-tile, .hp-signup-dot { transition: none; }
+  .hp-signup-tile:active { transform: none; }
+}
+@keyframes hp-fade-150 { from { opacity: 0; } to { opacity: 1; } }

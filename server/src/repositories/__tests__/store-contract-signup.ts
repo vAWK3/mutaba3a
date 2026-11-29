@@ -108,6 +108,14 @@ export function describeLedgerStoreSignupContract(name: string, makeStore: () =>
       expect((await store.billing.summaryOf(created!.user.id)).trialStartedAt).toBeNull();
     });
 
+    it('MUT-788: redeem sets the business role only when businessAt is given', async () => {
+      const store = await makeStore();
+      const chosen = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: at(3) }));
+      expect(chosen!.user.businessAt?.toISOString()).toBe(at(3).toISOString());
+      const plain = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null }));
+      expect(plain!.user.businessAt).toBeNull();
+    });
+
     describe('a refused redeem returns null and writes nothing', () => {
       /** The redeem is refused, and no account exists for the address beyond the one `prepare` may have made. */
       async function refused(prepare: (store: LedgerStore, address: string) => Promise<RedeemSignupLinkInput>) {

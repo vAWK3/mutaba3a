@@ -7673,6 +7673,19 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 2. The unclaimed sweep calls it once per accountant on exactly the days the digest mail is due (a customer of his was reminded today, or an unpaid one goes within a week), after the digest. Body: counts only, never a name or address. The sweep summary gains `pushed`.
 3. Payload `data`: `{ kind: 'unclaimed_digest', customerUserId }`, the customer reminded today, else the one nearest removal. The phone finds that customer in the desk list (`GET /v1/accountant/customers`) and opens its book; when it is not found (claimed or removed meanwhile) it opens the desk.
 4. The phone asks for permission once, after the first customer is added through Add customer, with a short sheet before the system dialog. Not now or a refusal registers nothing and is remembered; nothing else changes. A person who allowed earlier registers silently at launch.
+## ADR-353: The Signup Choice Comes Before the Password and Sets the Business Role; the Business Screen Takes the Full Address (MUT-788, extends ADR-287 and MUT-787)
+
+**Status**: Accepted (2026-11-29; Basel's decisions on the wireframes, plus the full-address and Get-started persistence follow-up the same day).
+
+**Decision**:
+1. A SIGNUP link asks the path first: "For a business" or "For my own expenses", required, no default. Then the password, the passkey offer (MUT-619, when offerable), then the path.
+2. The choice is sent with the redeem as `business`; `User.businessAt` is set in the redeem's transaction (MUT-787's flag, never the accountant flag).
+3. The redeem sends the defaults (ILS, the browser's zone). Name, currency and zone are not asked on the password step.
+4. The business screen asks name, currency, a full address (line, city, optional postal code, country) and creates a BUSINESS profile beside the personal one (MUT-731: Starter allows one).
+5. Home's Get started card is due for a business profile for 14 days after it was created, until both items (a client, an expense) are done or the person closes it on that browser. The window is the server's clock (`createdAt`).
+
+**Consequences**: The signup choice is the only place `businessAt` is set at signup. A business created later sets it through the profile route (MUT-787). The card's close is per browser; the 14-day window is the real limit.
+
 ## ADR-342: A Guide's Button Sits Only Where the Person Can Do What It Teaches, and a Guide May Open Over a Page Drawer (MUT-679, epic MUT-672; extends ADR-341)
 
 **Status**: Accepted (2026-11-28; the plan was reviewed by the founder, who asked for the build).

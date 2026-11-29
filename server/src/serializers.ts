@@ -1,4 +1,5 @@
 import { maskApiKey } from './auth/api-key.js';
+import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
@@ -126,6 +127,9 @@ export function hostedProfileFor(
     role: firm ? (membership?.role ?? null) : null,
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
+    // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
+    createdAt: organization.createdAt.toISOString(),
+    address: addressOf(organization),
   };
 }
 

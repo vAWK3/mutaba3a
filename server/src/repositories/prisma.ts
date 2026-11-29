@@ -1,4 +1,5 @@
 import { userSubjectKey } from '../usage/subject.js';
+import { addressColumnsFor } from '../organization-address.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
@@ -303,8 +304,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ownerUserId, createdAt: at } });
+          const { at, address, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.
           await tx.auditEvent.createMany({ data: auditRows(ownedProfileCreatedAudit(organization, audit), at) });
@@ -2297,6 +2298,7 @@ export class PrismaLedgerStore implements LedgerStore {
               status: input.status,
               emailVerifiedAt: input.at,
               trialStartedAt: input.trialStartsAt,
+              businessAt: input.businessAt ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
@@ -5973,7 +5975,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
  */
 async function insertPerson(
   tx: Prisma.TransactionClient,
-  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null },
+  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null },
 ) {
   const user = await tx.user.create({
     data: {
@@ -5986,6 +5988,7 @@ async function insertPerson(
       passwordChosen: input.passwordChosen ?? true,
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
+      businessAt: input.businessAt ?? null,
       createdAt: input.at,
       updatedAt: input.at,
     },

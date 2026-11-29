@@ -177,6 +177,18 @@
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
 
+## [Unreleased] - 2026-11-29 — MUT-788: signup choice and its two paths
+
+- `/setup` (signup link): "What will you track?" before the password. "For a business" sends `business: true` on the redeem and sets `User.businessAt` (MUT-787); "For my own expenses" sends `false`. Required, no default.
+- Redeem sends the defaults (ILS, browser zone); the name, currency and time zone fields are gone from the password step.
+- Business path: "Your business" (name, currency, full address: line, city, optional postal code, country) creates a BUSINESS profile and opens its Home.
+- Private path: three receipt screens (Arabic right-to-left drawings for 2 and 3, "12 scans a month") ending in capture.
+- Home Get started card for a new business: two items, ticked when a client or an expense exists; shown for 14 days after the business is created, closable per browser, gone when both are done. Add a client opens a name-only drawer.
+- Server: SIGNUP redeem `business`; profile create takes `address`; `HostedProfile` returns `createdAt` and `address`. Migration additive.
+- Files: `src/hosted/pages/auth/{SignupChoiceStep,SignupBusinessStep,SignupScanTour,signupPath,signupBusiness,SetupPage}.tsx|ts`, `src/hosted/components/{GetStartedCard,AddClientDrawer}.tsx`, `src/hosted/data/getStartedRules.ts`, `src/hosted/hosted.css`, `server/src/routes/account-setup.ts`, `server/src/routes/profiles.ts`.
+- Tests: `SignupPath.test.tsx`, `GetStartedCard.test.tsx`, `AddClientDrawer.test.tsx`, `SetupPage.test.tsx` (signup block), server signup and store contract tests.
+- QA: `qa/features/portal/signup-path.yaml`, `qa/specs/portal/signup-path.spec.ts`, and the `create` tests in `qa/specs/portal-selfservice/signup.spec.ts`.
+
 ## [Unreleased] - 2026-11-28 — TD-371: the self-service QA API runs Starter and open sign-up
 
 ### Changed

@@ -30,6 +30,13 @@
 
 ---
 
+## Signup and Home (MUT-788)
+
+- `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
+- `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
+- `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `GetStartedCard` (`src/hosted/components/GetStartedCard.tsx`) and `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`) on Home and the clients page. Visibility rule in `src/hosted/data/getStartedRules.ts`.
+
 ## Layout Components
 
 ### AppShell

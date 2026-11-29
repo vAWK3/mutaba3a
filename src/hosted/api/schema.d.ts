@@ -2507,7 +2507,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Set your password through a setup link (signs out every session; does not sign in) */
+        /**
+         * Set your password through a setup link (signs out every session; does not sign in)
+         * @description For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -30979,6 +30982,14 @@ export interface components {
                 userId: string;
                 name: string | null;
             } | null;
+            /** Format: date-time */
+            createdAt: string;
+            address: {
+                line1: string;
+                city: string;
+                postalCode: string | null;
+                country: string;
+            } | null;
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
@@ -31371,6 +31382,7 @@ export interface components {
             code?: string;
             recoveryCode?: string;
             claimCode?: string;
+            business?: boolean;
         };
         SelfServiceDoors: {
             signup: boolean;
@@ -35342,9 +35354,16 @@ export interface components {
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
             carriedOver?: boolean;
+            address?: components["schemas"]["OrganizationAddress"];
         };
         /** @enum {string} */
         ProfileType: "PERSONAL" | "BUSINESS";
+        OrganizationAddress: {
+            line1: string;
+            city: string;
+            postalCode?: string;
+            country: string;
+        };
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {

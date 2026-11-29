@@ -73,8 +73,10 @@ export const parseGlance = (raw: Raw): GlanceSearch => compact({ period: oneOf(r
 
 export interface ClientsFilters {
   q?: string;
+  /** MUT-788: the add-client drawer, opened from Get started (`?newClient=1`). */
+  newClient?: true;
 }
-export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q) });
+export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q), newClient: flag(raw.newClient) });
 
 export const RECEIVABLE_STATUSES = ['OPEN', 'SETTLED', 'ALL'] as const;
 export type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];

@@ -1,3 +1,4 @@
+import { AddClientDrawer } from '../../components/AddClientDrawer';
 import { useMemo, useState, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { SearchInput } from '../../../components/filters/SearchInput';
@@ -85,6 +86,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
       </QueryView>
       {/* MUT-423 D2: every document, including the ones with no client, one level in */}
       <DeeperLinks destination="clients" links={[{ key: 'documents', to: `/p/${profile.id}/documents` }]} />
+      {filters.newClient && <AddClientDrawer profileId={profile.id} onClose={() => setFilters({ ...filters, newClient: undefined })} />}
     </>
   );
 }
