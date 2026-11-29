@@ -370,3 +370,28 @@ test("the owner downloads a period's receipts from the bottom of the Sharing pag
   });
 });
 
+
+/**
+ * Basel, 2026-11-29: an instant is shown on the viewer's own day, never the profile's zone. Studio's profile is in
+ * Asia/Jerusalem (UTC+2 in November); this browser is in Los Angeles (UTC-8), so 23:30 UTC on 20 November is the 20th
+ * here and the 21st in Jerusalem.
+ */
+test.describe('on the viewer’s own day', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('an invite’s sent and end days are the viewer’s days, not the profile’s', { tag: '@portal.sharing.viewer-timezone' }, async ({ page, step }) => {
+    const late: StubGrant = { ...MAYA, invitedAt: '2026-11-20T23:30:00.000Z', expiresAt: '2026-12-04T23:30:00.000Z' };
+
+    await step('Open Sharing on Studio (Asia/Jerusalem) from a browser in Los Angeles', async () => {
+      await openSharing(page, seeded([late]));
+    });
+
+    await step('The pending invite says Sent Nov 20 and ends Dec 4, the days where the viewer is', async () => {
+      const maya = row(page, 'maya@ledger.co');
+      await expect(maya).toContainText('Sent Nov 20');
+      await expect(maya).toContainText('ends Dec 4');
+      await expect(maya).not.toContainText('Nov 21');
+      await expect(maya).not.toContainText('Dec 5');
+    });
+  });
+});

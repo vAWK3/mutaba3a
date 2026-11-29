@@ -8,6 +8,8 @@ export { BadgeIcon } from './BadgeIcon';
 export { CalendarIcon } from './CalendarIcon';
 export { CheckIcon } from './CheckIcon';
 export { ChevronIcon } from './ChevronIcon';
+export { ChoiceBusinessIcon } from './ChoiceBusinessIcon';
+export { ChoicePrivateIcon } from './ChoicePrivateIcon';
 export { ClientBooksIcon } from './ClientBooksIcon';
 export { ClientIcon } from './ClientIcon';
 export { CloseIcon } from './CloseIcon';

@@ -11,20 +11,6 @@ export function LandingFooter() {
           <div className="landing-footer-links">
             <a href="/privacy">{t('landing.footer.privacy')}</a>
             <a href="/terms">{t('landing.footer.terms')}</a>
-            <a
-              href="https://buymeacoffee.com/elmokhtbr"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('landing.footer.buyMeACoffee')}
-            </a>
-            <a
-              href="https://ko-fi.com/elmokhtbr"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('landing.footer.kofi')}
-            </a>
           </div>
         </div>
       </div>

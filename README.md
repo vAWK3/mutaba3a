@@ -274,7 +274,6 @@ This repository includes a license file that reflects the terms above. See `LICE
 If privacy-first tools matter to you and Mutaba3a helps your work, support keeps it alive:
 <!-- • GitHub Sponsors: <LINK> -->
 <!-- • Open Collective: <LINK> -->
-• Buy Me a Coffee: https://buymeacoffee.com/elmokhtbr [<LINK>](https://buymeacoffee.com/elmokhtbr)
 <!-- • Ko-fi:  -->
 <!-- • Stripe monthly/yearly support: <LINK> -->
 
@@ -283,5 +282,5 @@ If privacy-first tools matter to you and Mutaba3a helps your work, support keeps
 ## Contact & security
 
     •	Issues / feature requests: GitHub Issues
-    •	Security reports: m@elmokhtbr.com
-    •	Maintainer: elMokhtbr
+    •	Security reports: info@mtb3a.com
+    •	Maintainer: Barmajiyat Ltd

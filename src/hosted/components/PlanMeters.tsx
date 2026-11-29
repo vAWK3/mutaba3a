@@ -5,7 +5,6 @@ import { formatDay, formatInstant } from '../format/dates';
 import { UpgradeTo } from './PlanLimitNotice';
 
 /** The meters count by the Asia/Jerusalem month (MUT-735), so the gift's end is that month's first day there. */
-const METER_ZONE = 'Asia/Jerusalem';
 
 /**
  * MUT-705 / MUT-733 / MUT-754 (wireframe mut-733 "meters", variant A): a plan's monthly meters in Billing. One row per
@@ -43,7 +42,7 @@ function MeterRow({ meter, next }: { meter: StarterMeter; next: ReturnType<typeo
   const name = t(`hosted.billing.usage.meter.${meter.meter}`);
   const count = t('hosted.billing.usage.ofCap', { used: String(meter.used), cap: String(meter.limit) });
   const status = meter.graceUntil
-    ? t('hosted.billing.usage.graceUntil', { date: formatInstant(meter.graceUntil, language, METER_ZONE) })
+    ? t('hosted.billing.usage.graceUntil', { date: formatInstant(meter.graceUntil, language) })
     : meter.level === 'at_cap'
       ? t('hosted.billing.usage.limitReached')
       : null;

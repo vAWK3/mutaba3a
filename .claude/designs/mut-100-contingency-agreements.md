@@ -17,7 +17,7 @@
 > - **Pre-landing review (2026-10-13)** added: no posting on a voided line, an agreement row lock and a conditional void in `correctOutcome`, cancel refused after an outcome, the upfront re-checked under lock inside the write (D2), `correctionReason` outside the token (D3), and an explicit `IS NOT NULL` in the CHECK. ADR-059 amendment.
 > - **Status after an award**: with the upfront already paid, a posted unpaid commission makes the project PARTIALLY_PAID (the existing fixed-fee rule), not OUTSTANDING as §9 item 2 assumed; OUTSTANDING is the nothing-paid case.
 
-Repo: `~/Work/elMokhtbr/Mutaba3a/mini-crm`, package `server/` (hosted ledger, Hono + zod-openapi, Prisma/Postgres, Memory + Prisma stores behind `LedgerStore`).
+Repo: `~/Work/Barmajiyat/Mutaba3a/mini-crm`, package `server/` (hosted ledger, Hono + zod-openapi, Prisma/Postgres, Memory + Prisma stores behind `LedgerStore`).
 Ticket: MUT-100 (Story, parent MUT-25, Backlog). Blocks MAL-1077 (Malafat UI). No blockers.
 
 ## Decisions locked

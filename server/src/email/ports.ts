@@ -196,7 +196,7 @@ export interface TemplateVars {
   'accountant-unclaimed-digest': { waiting: number; removingSoon: number; deskLink: string };
   /**
    * MUT-782 (ADR-343): to a client profile's owner when a VAT period ends (and again as a follow-up): are all receipts
-   * sent? `period` names the months; `dueOn` is the filing day, null where none is stated (a yearly period). No amount.
+   * sent? `period` names the months; `dueOn` is the filing day, the filing day. No amount.
    */
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */

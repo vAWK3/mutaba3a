@@ -1,5 +1,7 @@
 import { maskApiKey } from './auth/api-key.js';
+import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
+import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownsProfile, profileTypeOf } from './personal-profile.js';
@@ -14,6 +16,8 @@ import { defaultPack } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { CreditReasonCode } from './payments/credit.js';
+import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
+import type { PayablesCurrency } from './bills/aging.js';
 import type {
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
@@ -56,6 +60,10 @@ import type {
   VatRateRecord,
   VendorRecord,
   VendorSuggestion,
+  BillAllocationRecord,
+  BillPaymentRecord,
+  BillPaymentView,
+  BillRecord,
 } from './repositories/ports.js';
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -86,7 +94,7 @@ export function serializeAdminOrganization(o: Organization) {
  * One hosted profile as GET /v1/me lists it, and as POST and PATCH
  * /v1/profiles return it (MUT-182, eng review D1: one builder, so the three
  * can never drift). `writerOfRecord` is MALAFAT when a CONNECTED Malafat
- * integration feeds the organization; an owned profile never has one.
+ * integration feeds the organization; an owned profile never has one. `hasLogo` says whether its issuer logo is set.
  */
 export function hostedProfileFor(
   organization: Organization,
@@ -95,6 +103,8 @@ export function hostedProfileFor(
   membership: Pick<MembershipRecord, 'role'> | null,
   /** MUT-373: `memberships.listOwnersOf` for this profile (or more); read for owned profiles only. */
   ownerEntries: readonly ProfileOwnerEntry[],
+  /** MUT-646: the profile has a current issuer logo (`issuing.logoOrganizationIds`, batched by the caller). */
+  hasLogo: boolean,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id)) : null;
@@ -108,7 +118,8 @@ export function hostedProfileFor(
     timezone: organization.timezone,
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord)])),
+    // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, firmRoleOf(organization, membership?.role ?? null))])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     income: incomeCaptureRulesFor(writerOfRecord),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.
@@ -126,6 +137,10 @@ export function hostedProfileFor(
     role: firm ? (membership?.role ?? null) : null,
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
+    // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
+    createdAt: organization.createdAt.toISOString(),
+    address: addressOf(organization),
+    hasLogo,
   };
 }
 
@@ -620,6 +635,8 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
     allocationNumberMissing: defaultPack().expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
+    // MUT-308 (D7): "From bill …"; a device's records never carry the link (B308-16).
+    postedBy: e.billPaymentId && e.billId ? { billId: e.billId, billPaymentId: e.billPaymentId } : null,
     version: e.version,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
@@ -654,6 +671,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
   return {
     id: r.id,
     expenseId: r.expenseId,
+    billId: r.billId ?? null,
     filename: r.filename,
     mimeType: r.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png',
     sizeBytes: r.sizeBytes,
@@ -896,4 +914,98 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
 
 export function serializeIssuer(r: IssuerDetailsRecord) {
   return { legalName: r.legalName, vatId: r.vatId, country: r.country, dealerType: r.dealerType, address: r.address, city: r.city, phone: r.phone, email: r.email, website: r.website, ink: r.ink, documentStyle: r.documentStyle, pricesIncludeVat: r.pricesIncludeVat, defaultLanguage: r.defaultLanguage, paymentTermsDays: r.paymentTermsDays, bankDetails: r.bankDetails, footerNote: r.footerNote, offerAfterSave: r.offerAfterSave, defaultDocumentsPreference: r.defaultDocumentsPreference, version: r.version };
+}
+
+
+// ---- MUT-308 (ADR-360): bills and bill payments ---------------------------------------------------------------
+
+/** A bill as GET /v1/bills reads it, with its payment state and overdue days as of the profile's `today`. */
+export function serializeBill(b: BillRecord, today: IsoDate, receiptIds: readonly string[]) {
+  const currency = b.currency as Currency;
+  const money = (minor: bigint) => formatMoney({ minor, currency });
+  const days = daysOverdue(b, today);
+  return {
+    id: b.id,
+    vendorId: b.vendorId,
+    vendor: b.vendor,
+    currency,
+    amount: money(b.grossMinor),
+    vat: b.vatTreatment == null || b.netMinor == null || b.vatMinor == null ? null : { treatment: b.vatTreatment, rateBasisPoints: b.vatRateBasisPoints ?? 0, net: money(b.netMinor), vat: money(b.vatMinor), gross: money(b.grossMinor) },
+    issueDate: b.issueDate,
+    dueDate: b.dueDate,
+    status: b.status,
+    paymentState: billPaymentState(b),
+    paid: money(b.paidMinor),
+    outstanding: money(billOutstanding(b)),
+    overdue: days > 0,
+    daysOverdue: days,
+    title: b.title,
+    reference: b.reference,
+    notes: b.notes,
+    categoryId: b.categoryId,
+    receiptIds: [...receiptIds],
+    createdByUserId: b.createdByUserId,
+    version: b.version,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+/** One payment's share of a bill, for the bill's detail. */
+export function serializeBillPaymentOnBill(entry: { allocation: BillAllocationRecord; payment: BillPaymentRecord }) {
+  const currency = entry.payment.currency as Currency;
+  return {
+    billPaymentId: entry.payment.id,
+    number: entry.payment.number,
+    paidOn: entry.payment.paidOn,
+    method: entry.payment.method,
+    status: entry.payment.status,
+    amount: formatMoney({ minor: entry.allocation.amountMinor, currency }),
+    vat: entry.allocation.vatMinor === null ? null : formatMoney({ minor: entry.allocation.vatMinor, currency }),
+    postedExpenseId: entry.allocation.expenseId,
+  };
+}
+
+/** A bill payment with its allocations. */
+export function serializeBillPayment(view: BillPaymentView) {
+  const { payment, allocations } = view;
+  const currency = payment.currency as Currency;
+  const money = (minor: bigint) => formatMoney({ minor, currency });
+  return {
+    id: payment.id,
+    number: payment.number,
+    vendorId: payment.vendorId,
+    currency,
+    amount: money(payment.amountMinor),
+    paidOn: payment.paidOn,
+    method: payment.method,
+    reference: payment.reference,
+    notes: payment.notes,
+    status: payment.status,
+    reversedAt: iso(payment.reversedAt),
+    reversalReason: payment.reversalReason,
+    allocations: allocations.map((a) => ({ id: a.id, billId: a.billId, amount: money(a.amountMinor), vat: a.vatMinor === null ? null : money(a.vatMinor), postedExpenseId: a.expenseId })),
+    createdByUserId: payment.createdByUserId,
+    version: payment.version,
+    createdAt: payment.createdAt.toISOString(),
+    updatedAt: payment.updatedAt.toISOString(),
+  };
+}
+
+/** The payables summary's money as strings, per currency (AC2). */
+export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurrency[]) {
+  return {
+    asOf,
+    currencies: blocks.map((b) => {
+      const money = (minor: bigint) => formatMoney({ minor, currency: b.currency as Currency });
+      return {
+        currency: b.currency as Currency,
+        outstanding: money(b.outstandingMinor),
+        overdue: money(b.overdueMinor),
+        openBills: b.openBills,
+        overdueBills: b.overdueBills,
+        aging: { notDue: money(b.aging.notDueMinor), days1To30: money(b.aging.days1To30Minor), days31To60: money(b.aging.days31To60Minor), days60Plus: money(b.aging.days60PlusMinor) },
+      };
+    }),
+  };
 }

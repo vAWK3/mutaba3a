@@ -63,7 +63,7 @@ test('Five profiles read as five rows, and the kept figure is the server’s', {
   const lines: StubVerdictLine[] = [
     business,
     { profileId: FIRM, name: 'Sader Law', received: '4200.00' },
-    { profileId: OFFICE_C, name: 'elMokhtbr', shared: true, received: '1850.00' },
+    { profileId: OFFICE_C, name: 'Studio Noor', shared: true, received: '1850.00' },
     { profileId: NEW_PROFILE, name: 'Barmajiyat', received: '650.00', spent: '3750.00' },
     personal,
   ];
@@ -75,8 +75,8 @@ test('Five profiles read as five rows, and the kept figure is the server’s', {
 
   await step('Five rows in the server’s order, one shared, and the server’s kept', async () => {
     await expect(rows(page)).toHaveCount(5);
-    expect(await rows(page).evaluateAll((links) => links.map((l) => l.getAttribute('aria-label')?.split(',')[0]))).toEqual(['Nal Software', 'Sader Law', 'elMokhtbr', 'Barmajiyat', 'Personal']);
-    await expect(rows(page).nth(2)).toHaveAccessibleName(/^elMokhtbr, shared, /);
+    expect(await rows(page).evaluateAll((links) => links.map((l) => l.getAttribute('aria-label')?.split(',')[0]))).toEqual(['Nal Software', 'Sader Law', 'Studio Noor', 'Barmajiyat', 'Personal']);
+    await expect(rows(page).nth(2)).toHaveAccessibleName(/^Studio Noor, shared, /);
     await expect(rows(page).nth(3)).toHaveAccessibleName('Barmajiyat, net −₪3,100');
     await expect(page.getByRole('region', { name: 'Kept' }).locator('.sr-only')).toHaveText('₪4,480');
   });

@@ -57,9 +57,13 @@ describe('dates', () => {
     expect(formatDay('2026-1-1', 'en')).toBe('—');
   });
 
-  it('formats an instant in the organization zone', () => {
-    expect(formatInstant('2026-10-10T22:30:00Z', 'en', 'Asia/Jerusalem')).toBe('Oct 11, 2026');
-    expect(formatInstant('2026-10-10T22:30:00Z', 'en', 'UTC')).toBe('Oct 10, 2026');
+  it('formats an instant in the viewer zone (Asia/Jerusalem under the test TZ), never the profile zone', () => {
+    expect(formatInstant('2026-10-10T22:30:00Z', 'en')).toBe('Oct 11, 2026');
+  });
+
+  it('prints dates in Arabic with Western digits', () => {
+    expect(formatInstant('2026-10-10T22:30:00Z', 'ar')).not.toMatch(/[٠-٩]/);
+    expect(formatDay('2026-10-10', 'ar')).not.toMatch(/[٠-٩]/);
   });
 
   // MUT-227 (ADR-086): the earliest date the server takes, shown by the re-date drawer.
@@ -85,9 +89,9 @@ describe('dates', () => {
   });
 
   it('shows a dash for a missing or unreadable instant', () => {
-    expect(formatInstant(null, 'en', 'UTC')).toBe('—');
-    expect(formatInstant('', 'en', 'UTC')).toBe('—');
-    expect(formatInstant('not a date', 'en', 'UTC')).toBe('—');
+    expect(formatInstant(null, 'en')).toBe('—');
+    expect(formatInstant('', 'en')).toBe('—');
+    expect(formatInstant('not a date', 'en')).toBe('—');
   });
 
   it('formats sizes for people', () => {

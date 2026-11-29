@@ -360,6 +360,51 @@ test('An expense changed on another device: Save is refused, the drawer shows th
   });
 });
 
+test('An expense’s currency is changed in its edit drawer: ILS → USD saves 86.40 USD, a JOD 3-decimal amount is refused in USD, a stale version is refused (MUT-277)', { tag: '@portal.expenses.edit-currency' }, async ({ page, step }) => {
+  const hosting = expense(1, { amount: '86.40', currency: 'ILS', title: 'Hosting', categoryId: travel.id });
+  const visa = expense(2, { amount: '12.345', currency: 'JOD', title: 'Visa fee', categoryId: travel.id });
+  const taxi = expense(3, { amount: '40.00', currency: 'ILS', title: 'Taxi', categoryId: travel.id });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [travel], expenses: [hosting, visa, taxi] });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+  const table = page.getByRole('table', { name: 'Expenses' });
+
+  await step('Open Hosting (86.40 ILS), switch Currency to USD and save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await table.getByRole('row', { name: /Hosting/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('86.40');
+    await drawer.getByLabel('Currency').selectOption('USD');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer).toHaveCount(0);
+    const patch = api.last('PATCH', /^\/v1\/expenses\//);
+    expect(patch?.body).toMatchObject({ amount: '86.40', currency: 'USD' });
+    expect(patch?.headers['if-match']).toBe('1');
+    await expect(table.getByRole('row', { name: /Hosting/ })).toContainText('$');
+  });
+
+  await step('Open Visa fee (12.345 JOD), switch to USD and save: refused at the amount, nothing sent', async () => {
+    const before = api.calls('PATCH', /^\/v1\/expenses\//).length;
+    await table.getByRole('row', { name: /Visa fee/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.345');
+    await drawer.getByLabel('Currency').selectOption('USD');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.345');
+    expect(api.calls('PATCH', /^\/v1\/expenses\//)).toHaveLength(before);
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  await step('Open Taxi; meanwhile it changes elsewhere; switch its currency and save: refused', async () => {
+    await table.getByRole('row', { name: /Taxi/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('40.00');
+    taxi.version = 2;
+    await drawer.getByLabel('Currency').selectOption('EUR');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('alert')).toContainText('This expense changed elsewhere — showing the latest version');
+    await expect(drawer).toBeVisible();
+  });
+});
+
 test('An expense may be dated ahead up to ten years; the server’s ten-year refusal is said at the date (MUT-392)', { tag: '@portal.expenses.date-too-far' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, categories: [office_] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });

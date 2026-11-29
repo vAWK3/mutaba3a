@@ -1,5 +1,5 @@
 import { canCoOwn, profileOwnerOf, profileTypeOf } from './personal-profile.js';
-import type { AuditEventInput, FirmAudit, MembershipRole, Organization, SetFirmInput, SetFirmResult } from './repositories/ports.js';
+import type { AuditEventInput, FirmAudit, MembershipRole, Organization, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
 
 /**
  * MUT-300 (ADR-099, amended by the eng review D3/D4/D6): the firm switch rules
@@ -56,4 +56,35 @@ export function firmAuditRow(organizationId: string, action: FirmAuditAction, au
     ...(metadata ? { metadata } : {}),
     requestId: audit.requestId,
   };
+}
+
+/** MUT-305: the audit action a role change writes (`metadata: { from, to }`). */
+export const ROLE_CHANGED_ACTION = 'membership.role_changed';
+
+type RoleChangeOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'firmEnabledAt' | 'memberSyncAt'>;
+
+/**
+ * MUT-305 (§2.9): why a role change is refused, checked under the organization's lock before any write, or null.
+ * `current` is the member's role (null: not a member); `ownerCount` the OWNER members the organization holds now.
+ * The same role again is not a refusal: the store answers `unchanged` and writes nothing.
+ */
+export function setRoleRefusal(
+  organization: RoleChangeOrganization,
+  userId: string,
+  current: MembershipRole | null,
+  next: MembershipRole,
+  ownerCount: number,
+): Extract<SetRoleResult, { kind: 'not_found' | 'not_firm' | 'managed_in_malafat' | 'creator' | 'last_owner' }> | null {
+  if (!current) return { kind: 'not_found' };
+  if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
+  if (organization.firmEnabledAt === null) return { kind: 'not_firm' };
+  if (current === next) return null;
+  if (next !== 'OWNER' && profileOwnerOf(organization) === userId) return { kind: 'creator' };
+  if (current === 'OWNER' && next !== 'OWNER' && ownerCount <= 1) return { kind: 'last_owner' };
+  return null;
+}
+
+/** The audit row a role change commits with: the caller's row, carrying what changed. */
+export function roleChangedAudit(audit: AuditEventInput, from: MembershipRole, to: MembershipRole): AuditEventInput {
+  return { ...audit, action: ROLE_CHANGED_ACTION, metadata: { ...(audit.metadata ?? {}), from, to } };
 }

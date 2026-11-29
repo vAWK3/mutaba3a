@@ -231,7 +231,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         <p className="hp-settle-context">{context.join(' · ')}</p>
         {pay?.status === 'REVERSED' && (
           <p className="hp-settle-note">
-            {t('hosted.correct.reversedLine', { date: formatInstant(pay.reversedAt, language, profile.timezone), reason: pay.reversalReason ?? '—' })}
+            {t('hosted.correct.reversedLine', { date: formatInstant(pay.reversedAt, language), reason: pay.reversalReason ?? '—' })}
           </p>
         )}
         {!dateEditable && (

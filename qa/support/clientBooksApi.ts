@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile } from './portal';
+import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
 
 /**
@@ -111,6 +111,15 @@ export interface ClientBooksOptions {
   accountExists?: boolean;
   /** MUT-768: the accountant's customers. Absent = the feature is off and every accountant route answers 404. */
   customers?: StubCustomer[];
+  /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
+  freeBooksUsed?: boolean;
+  /** MUT-314: the receipts zip ticket answers too large. */
+  zipTooLarge?: boolean;
+  /**
+   * MUT-787: the account's roles on /v1/me. The default is an operator-approved accountant (`accountant: true`), as every
+   * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
+   */
+  roles?: StubRoles;
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -130,6 +139,8 @@ export class ClientBooksApi {
   private viewExpired: boolean;
   /** MUT-565: set by the Checkout stub; /v1/me reports the plan ACTIVE from the next read. */
   planActive = false;
+  /** MUT-787: /v1/me's `user.roles`; a spec changes `accountant` to play the operator clearing (or giving) the approval. */
+  roles: StubRoles;
   /** MUT-314: every stream form post, as the stream received it. */
   readonly streamed: Record<string, string>[] = [];
   private lastBody: string | null = null;
@@ -137,6 +148,7 @@ export class ClientBooksApi {
 
   constructor(private readonly options: ClientBooksOptions = {}) {
     this.signedIn = options.signedIn ?? true;
+    this.roles = { ...(options.roles ?? { business: false, accountant: true }) };
     this.clients = options.clients ?? [RANA, LINA];
     this.revoked = options.revoked ?? false;
     this.viewExpired = options.expireView ?? false;
@@ -157,7 +169,7 @@ export class ClientBooksApi {
   private me(language: 'en' | 'ar') {
     const plan = { state: this.planActive ? 'ACTIVE' : 'NONE', source: this.planActive ? 'STRIPE' : null, until: null, cancelAtPeriodEnd: false };
     return {
-      ...meBody(this.profiles(), language),
+      ...meBody(this.profiles(), language, undefined, undefined, this.roles),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };

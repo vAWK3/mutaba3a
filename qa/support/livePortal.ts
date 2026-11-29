@@ -300,13 +300,20 @@ export async function requestSignup(locale: 'en' | 'ar', label: string): Promise
 /** Opens the mail's /setup link and finishes the account in the page's language; returns the signed-in person. */
 export async function finishSignupInPage(page: Page, signup: { email: string; setupLink: string }, language: 'en' | 'ar'): Promise<TrialPerson> {
   const copy = language === 'ar'
-    ? { finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب' }
-    : { finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account' };
+    ? { choice: 'ماذا ستتابع؟', own: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', next: 'التالي', scan: 'صوّر إيصالًا' }
+    : { choice: 'What will you track?', own: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', next: 'Next', scan: 'Scan a receipt' };
   await page.goto(signup.setupLink);
+  // MUT-788: the link opens on the choice; "for my own expenses" keeps the person on their personal profile
+  await expect(page.getByRole('heading', { level: 1, name: copy.choice })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: copy.own }).click();
   await expect(page.getByRole('heading', { level: 1, name: copy.finish })).toBeVisible({ timeout: 30_000 });
   await page.getByLabel(copy.password).fill(SIGNUP_PASSWORD);
   await page.getByRole('checkbox', { name: copy.terms }).check();
   await page.getByRole('button', { name: copy.create }).click();
+  // ...then the three receipt screens, the last of which opens capture (the first profile's Expenses)
+  await page.getByRole('button', { name: copy.next }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: copy.next }).click();
+  await page.getByRole('button', { name: copy.scan }).click();
   await page.waitForURL(/\/p\/[0-9a-f-]{36}/, { timeout: 30_000 });
   const me = await (await page.request.get('/v1/me')).json();
   const personal = me.profiles.find((p: { isPersonalDefault: boolean }) => p.isPersonalDefault);

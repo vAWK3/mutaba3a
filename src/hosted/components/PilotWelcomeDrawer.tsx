@@ -4,7 +4,6 @@ import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { usePilot, usePilotWatchConsent, usePilotWelcomeSeen } from '../data/pilotQueries';
 import { formatLongDay } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { useMe, useOptionalProfile } from '../session/me';
 import { Drawer } from './Drawer';
 import { Scene, type SceneName } from './Scene';
@@ -76,7 +75,7 @@ export function PilotWelcomeDrawer({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="hp-pilot-welcome" data-testid="pilot-welcome">
-        <p className="hp-pilot-welcome-lead">{t('hosted.pilotWelcome.lead', { plan: t('hosted.plan.name.business'), date: formatLongDay(shown.endsAt, language, browserTimezone()) })}</p>
+        <p className="hp-pilot-welcome-lead">{t('hosted.pilotWelcome.lead', { plan: t('hosted.plan.name.business'), date: formatLongDay(shown.endsAt, language) })}</p>
         <ol className="hp-pilot-welcome-steps">
           {STEPS.map((step, i) => (
             <li key={step.key} className={`hp-pilot-welcome-step hp-pilot-welcome-step-${i + 1}`}>

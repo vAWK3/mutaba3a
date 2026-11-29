@@ -39,6 +39,8 @@ export function localPersonOf(person: UserRecord): UserRecord {
     accountantAt: null,
     // MUT-535: the monthly summary mail is the hosted account's.
     monthlySummaryMail: null,
+    // MUT-675: the Get started card is the hosted account's; a device has no card.
+    getStartedDismissedAt: null,
     // ADR-279: promotional mail is the hosted account's.
     offerMail: null, createdAt: person.createdAt, updatedAt: person.updatedAt,
   };
@@ -66,6 +68,8 @@ export function localProfileOf(organization: Organization, personId: string): Or
     ownerUserId: own ? organization.ownerUserId : personId,
     profileType: own ? organization.profileType : wasPersonal ? 'PERSONAL' : (organization.profileType ?? 'BUSINESS'),
     firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null,
+    // MUT-788: the business address travels with the profile.
+    addressLine1: organization.addressLine1, city: organization.city, postalCode: organization.postalCode, addressCountry: organization.addressCountry,
     version: organization.version, createdAt: organization.createdAt,
   };
 }

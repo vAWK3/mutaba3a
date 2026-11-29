@@ -18,6 +18,18 @@
 
 ## Open Debt
 
+### TD-392: Bill writes don't check the month close yet (MUT-308, 2026-11-29; fix: MUT-800)
+
+firm-books §9.2 refuses bill creates, edits, deletes, payments and reversals dated in a closed month with `PERIOD_CLOSED`. Month close is MUT-312, not built; when it lands, its check goes into `bills.create/update/softDelete/recordPayment/reversePayment` in both stores, in the transaction (§9.3).
+
+### TD-391: Bills ignore firm roles until MUT-305 (MUT-308, 2026-11-29; fix: MUT-801)
+
+The firm role matrix gives SUBMITTER no access to `bills`; until MUT-305 narrows the session column by role, every member of a firm can read and write bills.
+
+### TD-390: Accountants can't read a client's bills (MUT-308, 2026-11-29; fix: MUT-799)
+
+`bills` is not in `ACCOUNTANT_DOMAINS`, so `/v1/bills*` and `/v1/summaries/payables` are refused to an accountant. Decide with the accountant pack (MUT-314) whether payables belong in what an accountant reads; adding the domain opens the GETs (accountant-route-matrix lists them).
+
 ### TD-378: A confirmed VAT period leaves the client's home 30 days after the announcement, not the confirmation (MUT-783, 2026-11-28)
 
 `clientVatVisible` counts `VAT_CONFIRMED_SHOWN_DAYS` from `announcedAt` because `VatPeriodView` carries no confirmation time. An accountant who confirms more than 30 days after the announcement makes the group vanish at once, so the client never reads "Confirmed by your accountant". Add `reviewedAt` to the server's `VatPeriodView` and count from it.
@@ -3510,3 +3522,14 @@ When resolving debt:
 **Where**: `server/infrastructure/terraform` (no `push.tf`): the cross-project grant `roles/firebasecloudmessaging.admin` to the API's service account on `mtb3a-barmajiyat`, and `FCM_PROJECT_ID` on the Cloud Run service.
 **Why deferred**: the grant is applied by an operator against another project, and push is dark until `FCM_PROJECT_ID` is set, so the first release needs neither. Exact `gcloud` lines are in `docs/operations/before-release.md`.
 **Cost**: until a `push.tf` (a `google_project_iam_member`, an env entry behind a `push_project_id` variable, a tftest) lands, the env is added to the service by hand and a later `make release server` would drop it. Do it in the release that turns push on.
+
+### TD-382: A firm SUBMITTER still sees two firm-wide facts (MUT-305)
+**Where**: `GET /v1/expenses/streak` reads `entries.loggedDays` for the whole profile, so a submitter's streak counts days anyone logged; a receipt someone else attached to the submitter's own expense is listed on it but its download is a 404 (`expenseReceipts.getById` is narrowed to the uploader).
+**Why deferred**: neither shows money or another person's record; the portal hides the streak for a submitter with the portal follow-up (DR2).
+**Cost**: narrow `loggedDays` by creator when the portal shows a submitter a streak; read receipts on an own expense by the expense's owner, not the uploader, if bookkeepers attach receipts to staff expenses.
+
+### TD-381: The client statement's CSV writer is a copy of the server's (MUT-9, ADR-355 D4)
+**Where**: `src/lib/csv.ts` and `server/src/period-pack/csv.ts` (MUT-314). The vectors in `src/lib/__tests__/csv.test.ts` are the server test's.
+**Why deferred**: `src/hosted` may not import `server/src`, and moving the server's writer to a shared place touches the server build and MUT-314's tests.
+**Cost**: a fix to one writer (quoting, the formula guard) must be made in both. Pay it by having the server import the shared file, in a server change that runs `period-pack` tests.
+

@@ -111,7 +111,7 @@ describe('LandingPage structure', () => {
 });
 
 describe('LandingPage honesty', () => {
-  // Scoped to <main>: the footer's "Buy Me a Coffee" is a donation brand, not a price.
+  // Scoped to <main>: the page body, not the footer.
   it('makes no desktop-app or local-storage claim the hosted-only product cannot keep (EN)', () => {
     renderLanding('en');
     const text = document.querySelector('main')?.textContent ?? '';

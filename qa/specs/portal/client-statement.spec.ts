@@ -1,0 +1,273 @@
+import fs from 'node:fs';
+import type { Download, Page } from '@playwright/test';
+import { test, expect } from '../../support/qa';
+import { OFFICE_A, customer, office, signedOutServer } from '../../support/portal';
+import { FakeApi, apiError, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem } from '../../support/portalApi';
+
+/**
+ * MUT-9 (ADR-355): the client statement download. A button on the ledger card opens a drawer (`?statement=true`);
+ * Download fetches the statement endpoint's pages, builds the CSV on the device and saves it. The in-memory API
+ * (qa/support/portalApi.ts) answers the statement with the asked range, the way the server does; dates are relative to
+ * today so the periods hold whenever this runs.
+ */
+
+const C1 = customer(0).id;
+const today = todayInJerusalem();
+const ago = (days: number) => daysAfter(today, -days);
+
+/** The bytes of a saved download, and what they decode to with the BOM kept (so the BOM can be asserted). */
+async function readDownload(download: Download) {
+  const bytes = fs.readFileSync((await download.path())!);
+  return { bytes, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes) };
+}
+const hasBom = (bytes: Buffer) => bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+
+/** One ILS summary block, plus a USD one when the client has both. */
+function summaryFor(currencies: ('ILS' | 'USD')[]) {
+  const base = customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', status: 'DUE', matters: [] });
+  base.currencies = currencies.map((currency) => ({ ...base.currencies[0]!, currency }));
+  return base;
+}
+
+async function openClient(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en') {
+  await api.open(page, `/p/${OFFICE_A}/clients/${C1}`, language);
+  await expect(page.getByTestId('ledger-card')).toBeVisible();
+}
+
+test('A client’s statement for the chosen period downloads as one CSV with its movements and totals', { tag: '@portal.client-statement.export-csv' }, async ({ page, step }) => {
+  const logo = project(1, C1, 'Logo redesign');
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    projects: [logo],
+    customerSummaries: [summaryFor(['ILS'])],
+    receivables: [
+      receivable(1, { customerId: C1, projectId: logo.id, gross: '1200.00', postingDate: ago(20), title: 'Logo design' }),
+      receivable(2, { customerId: C1, gross: '300.00', postingDate: ago(5), title: 'Business cards' }),
+    ],
+    payments: [payment(1, { customerId: C1, amount: '500.00', receivedOn: ago(10), number: 'PAY-0001' })],
+  });
+
+  await step('Open the client and choose Last 3 months', async () => {
+    await openClient(page, api);
+    await page.getByTestId('ledger-period').selectOption('quarter');
+    await expect(page).toHaveURL(/period=quarter/);
+    await expect(page.getByTestId('ledger-line')).toHaveCount(3);
+    // 1,200 + 300 owed, 500 paid: 1,000.00 is what the card calls Balance
+    await expect(page.getByTestId('ledger-closing')).toContainText('1,000.00');
+  });
+
+  await step('Press Download statement: a drawer shows the client, the range and the currency', async () => {
+    await page.getByRole('button', { name: 'Download statement' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(/statement=true/);
+    await expect(drawer).toContainText('Client 1');
+    await expect(drawer).toContainText(' to ');
+    await expect(drawer).toContainText('ILS');
+  });
+
+  await step('Download: one CSV is saved, with the movements and the totals the card shows', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^statement-Client-1-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.csv$/);
+    const { bytes, text } = await readDownload(download);
+    expect(hasBom(bytes)).toBe(true);
+    expect(text).toContain('Statement,Client 1\r\n');
+    expect(text).toContain('Currency,ILS\r\n');
+    expect(text).toContain('Opening balance,,,,,,,0.00\r\n');
+    expect(text).toContain(`${ago(20)},Owed,,Logo redesign,Logo design,1200.00,,1200.00\r\n`);
+    expect(text).toContain(`${ago(10)},Payment,PAY-0001,,Bank transfer,,500.00,`);
+    expect(text).toContain(`${ago(5)},Owed,,,Business cards,300.00,,1000.00\r\n`);
+    expect(text).toContain('Total,,,,,1500.00,500.00,1000.00\r\n');
+  });
+
+  await step('The drawer closes and the toast says it was downloaded', async () => {
+    await expect(page.getByText('Statement downloaded.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/statement=true/);
+    expect(api.last('GET', new RegExp(`^/v1/customers/${C1}/statement$`))?.query.get('currency')).toBe('ILS');
+  });
+});
+
+test('A client who pays in two currencies gets one file with a block per currency and no mixed total', { tag: '@portal.client-statement.export-multicurrency' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS', 'USD'])],
+    receivables: [
+      receivable(1, { customerId: C1, gross: '1200.00', postingDate: ago(20) }),
+      receivable(2, { customerId: C1, gross: '300.00', currency: 'USD', postingDate: ago(15) }),
+    ],
+    payments: [payment(1, { customerId: C1, amount: '500.00', receivedOn: ago(10) })],
+  });
+
+  await step('Open the client and press Download statement: the drawer lists both currencies', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Download statement' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer).toContainText('ILS');
+    await expect(drawer).toContainText('USD');
+  });
+
+  await step('Download: an ILS block and a USD block, each with its own totals', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^statement-Client-1-all_\d{4}-\d{2}-\d{2}\.csv$/);
+    const { text } = await readDownload(download);
+    expect(text).toContain('Period,All movements\r\n');
+    expect(text.indexOf('Currency,ILS')).toBeLessThan(text.indexOf('Currency,USD'));
+    expect(text).toContain('Total,,,,,1200.00,500.00,700.00\r\n');
+    expect(text).toContain('Total,,,,,300.00,0.00,300.00\r\n');
+  });
+
+  await step('Nothing adds a shekel to a dollar', async () => {
+    const asked = api.calls('GET', new RegExp(`^/v1/customers/${C1}/statement$`)).filter((c) => c.query.get('order') === 'asc');
+    expect(asked.map((c) => c.query.get('currency'))).toEqual(['ILS', 'USD']);
+  });
+});
+
+test('A period with no movements still downloads a valid file with zero rows and zero totals', { tag: '@portal.client-statement.export-empty-range' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    // older than the start of this month, whatever the day of the month
+    receivables: [receivable(1, { customerId: C1, gross: '1200.00', postingDate: ago(45) })],
+  });
+
+  await step('Open the client and choose This month: no movements, the button stays', async () => {
+    await openClient(page, api);
+    await page.getByTestId('ledger-period').selectOption('month');
+    await expect(page.getByTestId('ledger-empty')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download statement' })).toBeVisible();
+  });
+
+  await step('Download: opening balance, no rows, zero billed and received, balance equal to the opening', async () => {
+    await page.getByRole('button', { name: 'Download statement' }).click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    const { bytes, text } = await readDownload(download);
+    expect(hasBom(bytes)).toBe(true);
+    expect(text).toContain('Opening balance,,,,,,,1200.00\r\n');
+    expect(text).toContain('Total,,,,,0.00,0.00,1200.00\r\n');
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2},(Owed|Payment)/);
+  });
+
+  await step('No error is shown', async () => {
+    await expect(page.getByText('Statement downloaded.')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
+test('An Arabic client and matter survive in the file, with Arabic headers and correct quoting', { tag: '@portal.client-statement.export-arabic' }, async ({ page, step }) => {
+  const matter = project(1, C1, 'شعار, "الشركة"\nالجديد');
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    clientNames: ['نور الدين'],
+    projects: [matter],
+    customerSummaries: [summaryFor(['ILS'])],
+    receivables: [receivable(1, { customerId: C1, projectId: matter.id, gross: '800.00', postingDate: ago(12), title: 'تصميم, "الهوية"' })],
+  });
+
+  await step('Open the client in Arabic and press the download button', async () => {
+    await openClient(page, api, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByRole('button', { name: 'تنزيل كشف الحساب' }).click();
+    await expect(page.getByRole('dialog', { name: 'كشف حساب' })).toBeVisible();
+  });
+
+  await step('Download: the Arabic name is in the file name and the headers are Arabic', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'كشف حساب' }).getByRole('button', { name: 'تنزيل' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^statement-نور-الدين-all_\d{4}-\d{2}-\d{2}\.csv$/);
+    const { bytes, text } = await readDownload(download);
+    expect(hasBom(bytes)).toBe(true);
+    expect(text).toContain('كشف حساب,نور الدين\r\n');
+    expect(text).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المطلوب,المستلم,الرصيد\r\n');
+    // the matter's comma, quote and line break stay inside one quoted cell; the amounts and the date stay ASCII
+    expect(text).toContain(`${ago(12)},مستحق,,"شعار, ""الشركة""\nالجديد","تصميم, ""الهوية""",800.00,,800.00\r\n`);
+    expect(text).not.toMatch(/[٠-٩]/);
+  });
+});
+
+test('Signed out, on this device, the same download works and nothing is sent to a server', { tag: '@portal.client-statement.export-local' }, async ({ page, step }) => {
+  const server = await signedOutServer(page);
+
+  await step('Open Receivables signed out, add 900.00 owed by a new client, and record 400.00 on it', async () => {
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
+    await page.getByRole('button', { name: '+ Add income' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'New income' });
+    await drawer.getByRole('radio', { name: 'Owed' }).click();
+    await drawer.getByLabel('Amount').fill('900');
+    const client = drawer.getByLabel('Client');
+    await client.fill('Ramallah Bakery');
+    await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    await drawer.getByLabel('What was it for?').fill('Menu design');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await expect(drawer).toBeHidden();
+    const row = page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Ramallah Bakery/ });
+    await row.getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
+    const pay = page.getByRole('dialog', { name: /Record payment/ });
+    await pay.getByLabel('Amount (ILS)').fill('400');
+    await pay.getByRole('button', { name: 'Record payment' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toContainText('Partly paid');
+  });
+
+  await step('Open the client and press Download statement', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('link', { name: 'Ramallah Bakery' }).click();
+    await expect(page.getByTestId('ledger-card')).toBeVisible();
+    await page.getByRole('button', { name: 'Download statement' }).click();
+    await expect(page.getByRole('dialog', { name: 'Statement' })).toBeVisible();
+  });
+
+  await step('Download: the file is built on this device, with the charge, the payment and the totals', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^statement-Ramallah-Bakery-all_\d{4}-\d{2}-\d{2}\.csv$/);
+    const { bytes, text } = await readDownload(download);
+    expect(hasBom(bytes)).toBe(true);
+    expect(text).toContain('Statement,Ramallah Bakery\r\n');
+    expect(text).toContain('Owed');
+    expect(text).toContain('Payment');
+    expect(text).toContain('Total,,,,,900.00,400.00,500.00\r\n');
+  });
+
+  await step('Nothing reached the server', async () => {
+    expect(server.requests).toEqual([]);
+  });
+});
+
+test('A statement that cannot be prepared says so, saves nothing, and a retry works', { tag: '@portal.client-statement.export-error' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    receivables: [receivable(1, { customerId: C1, gross: '1200.00', postingDate: ago(20) })],
+  });
+  let saved = 0;
+  page.on('download', () => (saved += 1));
+
+  await step('Open the client and press Download statement', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Download statement' }).click();
+    await expect(page.getByRole('dialog', { name: 'Statement' })).toBeVisible();
+  });
+
+  await step('The statement request fails: a banner, the drawer stays, nothing is saved, Download is ready again', async () => {
+    api.once('GET', new RegExp(`^/v1/customers/${C1}/statement$`), apiError(503, 'UNAVAILABLE'));
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await drawer.getByRole('button', { name: 'Download' }).click();
+    await expect(drawer.getByRole('alert')).toContainText("Couldn't prepare the statement. Try again.");
+    await expect(drawer.getByRole('button', { name: 'Download' })).toBeEnabled();
+    expect(saved).toBe(0);
+  });
+
+  await step('Download again: the file is saved and the drawer closes', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    const { text } = await readDownload(download);
+    expect(text).toContain('Total,,,,,1200.00,0.00,1200.00\r\n');
+    await expect(page.getByText('Statement downloaded.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});

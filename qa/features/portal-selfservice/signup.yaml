@@ -19,7 +19,7 @@ paths:
   - server/src/auth/turnstile.ts
 features:
   - id: create
-    title: A new person opens /signup in Arabic, asks for a link, opens it, sets a password and lands signed in on their personal profile's Home; the same in English
+    title: A new person opens /signup in Arabic, asks for a link, opens it, chooses a business, sets a password, fills the business screen and lands signed in on Home; the same in English
     tier: core
     paths:
       - src/hosted/session/firstRun.ts
@@ -30,13 +30,15 @@ features:
       - Open /signup with no language chosen
       - Type a new address on a business domain and press Continue
       - Open the link in the mail
+      - Open the link: the choice comes first; press For a business (MUT-788)
       - Type a password, tick the terms and press Create account; on the passkey step (MUT-619) press Not now
+      - Fill the business screen (name, address, city, country) and press Continue
       - Again in English
     expect:
       - The page is Arabic, right to left, and says the terms come with the password
       - '"Check your email" names the address; the mail is in the page''s language'
-      - /setup says "Finish creating your account", with the address read-only and the currency and time zone
-      - The person lands signed in on their personal profile's Home, on Starter with no trial step (TD-371, STARTER_PLAN on)
+      - /setup opens on "What will you track?" (MUT-788); after the choice it says "Finish creating your account", with the address read-only and no name, currency or time zone
+      - The person lands signed in on the new business's Home, on Starter with no trial step (TD-371, STARTER_PLAN on)
   - id: existing-email
     title: Signing up with an address that already has an account shows the same "Check your email", and the mail says how to sign in instead
     steps:

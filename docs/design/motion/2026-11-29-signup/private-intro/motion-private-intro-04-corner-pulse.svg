@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<path d="M 140,30 l 0,10 M 135,35 l 10,0" id="sparkle-1" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="20" cy="104" r="3" id="sparkle-2" fill="#795DBA" stroke="none"/>
+<path d="M 56,50 l 48,0 l 0,74 l -4,-5 l -4,5 l -4,-5 l -4,5 l -4,-5 l -4,5 l -4,-5 l -4,5 l -4,-5 l -4,5 l -4,-5 l -4,5 z" id="receipt" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 66,66 l 19.6,0" id="line-1" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 66,80 l 12.6,0" id="line-2" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 66,94 l 16.8,0" id="line-3" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 31,41 L 31,31 A 8,8 0 0,1 39,23 L 49,23" id="corner-1" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 111,23 L 121,23 A 8,8 0 0,1 129,31 L 129,41" id="corner-2" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 129,103 L 129,113 A 8,8 0 0,1 121,121 L 111,121" id="corner-3" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 49,121 L 39,121 A 8,8 0 0,1 31,113 L 31,103" id="corner-4" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="80" cy="36" r="6" id="nuqta" fill="#E89960" stroke="none"/>
+</svg>

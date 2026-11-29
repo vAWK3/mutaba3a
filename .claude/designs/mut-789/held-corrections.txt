@@ -1,0 +1,47 @@
+# Resolved 2026-11-29: all 44 applied from Claude Design's re-export that keeps named groups
+# (source: claude-design-reexport-44, checked against the originals: ids equal, no transforms, three colours, same viewBox).
+# The list below is kept as a record.
+code-locked.svg
+getstarted-done-rtl.svg
+getstarted-done.svg
+gift-month.svg
+gift-used-rtl.svg
+gift-used.svg
+guide-accountant-3-rtl.svg
+guide-accountant-3.svg
+guide-banktext-2-rtl.svg
+guide-banktext-2.svg
+guide-banktext-hero-rtl.svg
+guide-banktext-hero.svg
+guide-claude-2-rtl.svg
+guide-claude-2.svg
+guide-claude-3-rtl.svg
+guide-claude-3.svg
+guide-claude-hero-rtl.svg
+guide-claude-hero.svg
+guide-invoice-4-rtl.svg
+guide-invoice-4.svg
+guide-tax-2-rtl.svg
+guide-tax-2.svg
+guide-tax-4-rtl.svg
+guide-tax-4.svg
+guide-tax-hero-rtl.svg
+guide-tax-hero.svg
+handover-claimed-rtl.svg
+handover-claimed.svg
+handover-welcome-rtl.svg
+handover-welcome.svg
+help-cluster-allocation-rtl.svg
+help-cluster-allocation.svg
+help-explainer-allocation-rtl.svg
+help-explainer-allocation.svg
+ledger-empty.svg
+link-expired.svg
+milestone-first-invoice-rtl.svg
+milestone-first-invoice.svg
+milestone-first-scan-rtl.svg
+milestone-first-scan.svg
+pilot-ended.svg
+pilot-welcome-1-rtl.svg
+pilot-welcome-1.svg
+plan-upgraded.svg

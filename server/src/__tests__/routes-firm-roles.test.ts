@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import pino from 'pino';
+import { createApp } from '../app.js';
+import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { provisionUser } from './helpers/provision.js';
+
+/**
+ * MUT-305 (ADR-099 decision 2; `.claude/designs/mut-305-firm-roles.md`): on a firm, the member's role narrows every
+ * session domain (firm-books.md §4.2). The role refusal table (firm-books-tests.md row 17) over the routes that exist
+ * today, the own-rows rule, the cross-profile feed, records export, members, /v1/me, and the operator's role change.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
+const read = (res: Response): Promise<Loose> => res.json() as Promise<Loose>;
+let seq = 0;
+
+const ADMIN_TOKEN = 'test-admin-token-with-at-least-32-characters';
+const admin = { 'x-admin-token': ADMIN_TOKEN };
+const COOKIE = '__Host-mut_session';
+const SAME_ORIGIN = { origin: 'http://localhost' };
+const NOW = new Date('2026-11-29T09:00:00Z');
+
+function harness() {
+  const store = new MemoryLedgerStore();
+  const app = createApp({
+    store,
+    logger: pino({ level: 'silent' }),
+    rateLimiter: new SlidingWindowRateLimiter(1_000_000),
+    adminToken: ADMIN_TOKEN,
+    keyEnvironment: 'test',
+    version: '0.1.0-test',
+    now: () => NOW,
+    sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
+  });
+  return { app, store };
+}
+type Harness = ReturnType<typeof harness>;
+
+const json = (body: unknown, headers: Record<string, string> = {}, method = 'POST') => ({
+  method,
+  headers: { 'content-type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
+const idem = () => ({ 'idempotency-key': `key-${++seq}-${Math.random().toString(36).slice(2, 8)}` });
+
+async function person(h: Harness, organizationId: string, displayName: string) {
+  const email = `p${++seq}@firm.ps`;
+  const created = await provisionUser(h.app, { email, displayName, organizationId, locale: 'en' });
+  const res = await h.app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
+  const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
+  const base = { cookie: `${COOKIE}=${token}`, ...SAME_ORIGIN };
+  const on = (extra: Record<string, string> = {}) => ({ ...base, 'x-mutaba3a-profile': organizationId, ...extra });
+  return { userId: created.user.id as string, personalId: created.personalProfile.id as string, me: (extra: Record<string, string> = {}) => ({ ...base, ...extra }), on };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+
+const putRole = (h: Harness, organizationId: string, userId: string, role: string) =>
+  h.app.request(`/admin/v1/organizations/${organizationId}/members/${userId}/role`, json({ role }, admin, 'PUT'));
+
+/** An operator firm with firm features on: Rana OWNER, Lina BOOKKEEPER, Omar SUBMITTER. */
+async function setup() {
+  const h = harness();
+  const firm = (await read(await h.app.request('/admin/v1/organizations', json({ name: `Firm ${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, admin)))) as { id: string };
+  const rana = await person(h, firm.id, 'Rana Saleh');
+  const lina = await person(h, firm.id, 'Lina Odeh');
+  const omar = await person(h, firm.id, 'Omar Haddad');
+  expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: true, ownerUserIds: [rana.userId] }, admin, 'PATCH'))).status).toBe(200);
+  expect((await putRole(h, firm.id, omar.userId, 'SUBMITTER')).status).toBe(200);
+  const addExpense = async (p: Person, title: string, amount = '10.00') => {
+    const res = await h.app.request('/v1/expenses', json({ occurredOn: '2026-11-20', amount, currency: 'ILS', title }, p.on(idem())));
+    expect(res.status).toBe(201);
+    return (await read(res)) as { id: string; version: number };
+  };
+  return { h, firm, rana, lina, omar, addExpense };
+}
+
+const expectRole = async (res: Response, details: Record<string, unknown>) => {
+  expect(res.status).toBe(403);
+  const body = await read(res);
+  expect(body.error.code).toBe('ROLE_NOT_PERMITTED');
+  expect(body.error.details).toMatchObject(details);
+};
+
+describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
+  it('records an expense, audited as themselves, and lists only their own', async () => {
+    const { h, firm, rana, omar, addExpense } = await setup();
+    await addExpense(rana, 'Court fee', '500.00');
+    const mine = await addExpense(omar, 'Taxi', '7.00');
+    const list = await read(await h.app.request('/v1/expenses', { headers: omar.on() }));
+    expect(list.items.map((e: { id: string }) => e.id)).toEqual([mine.id]);
+    const events = await h.store.audit.list(firm.id, {}, { limit: 50, cursor: null });
+    expect(events.items.find((e) => e.action === 'expense.created' && e.entityId === mine.id)).toMatchObject({ actorType: 'USER', actorId: omar.userId });
+  });
+
+  it('can’t read, change or delete another person’s expense (404, as if absent), and can change their own', async () => {
+    const { h, rana, omar, addExpense } = await setup();
+    const hers = await addExpense(rana, 'Court fee');
+    const mine = await addExpense(omar, 'Taxi');
+    expect((await h.app.request(`/v1/expenses/${hers.id}`, { headers: omar.on() })).status).toBe(404);
+    expect((await h.app.request(`/v1/expenses/${hers.id}`, json({ title: 'x' }, omar.on({ 'if-match': String(hers.version) }), 'PATCH'))).status).toBe(404);
+    expect((await h.app.request(`/v1/expenses/${hers.id}`, { method: 'DELETE', headers: omar.on() })).status).toBe(404);
+    expect((await h.app.request(`/v1/expenses/${hers.id}`, { headers: rana.on() })).status).toBe(200);
+    expect((await h.app.request(`/v1/expenses/${mine.id}`, json({ title: 'Taxi to court' }, omar.on({ 'if-match': String(mine.version) }), 'PATCH'))).status).toBe(200);
+    expect((await h.app.request(`/v1/expenses/${mine.id}`, { method: 'DELETE', headers: omar.on() })).status).toBe(204);
+  });
+
+  it('sees only their own expense total', async () => {
+    const { h, rana, omar, addExpense } = await setup();
+    await addExpense(rana, 'Court fee', '500.00');
+    await addExpense(omar, 'Taxi', '7.00');
+    const res = await h.app.request('/v1/summaries/expenses?from=2026-11-01&to=2026-11-30', { headers: omar.on() });
+    expect(res.status).toBe(200);
+    const ils = (await read(res)).currencies.find((c: { currency: string }) => c.currency === 'ILS');
+    expect(ils).toMatchObject({ count: 1 });
+  });
+
+  it('reads categories but can’t change the firm’s tagging data', async () => {
+    const { h, omar } = await setup();
+    expect((await h.app.request('/v1/expense-categories', { headers: omar.on() })).status).toBe(200);
+    await expectRole(await h.app.request('/v1/expense-categories', json({ name: 'Mine', color: null }, omar.on(idem()))), { domain: 'expenses', role: 'SUBMITTER' });
+  });
+
+  it('is refused client money, summaries and conversions with ROLE_NOT_PERMITTED, naming the domain and role', async () => {
+    const { h, omar } = await setup();
+    await expectRole(await h.app.request('/v1/payments', { headers: omar.on() }), { domain: 'payments', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/summaries/organization', { headers: omar.on() }), { domain: 'summaries', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/conversions', { headers: omar.on() }), { domain: 'conversions', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/income', json({ kind: 'received', occurredOn: '2026-11-20', amount: '10.00', currency: 'ILS' }, omar.on(idem()))), { domain: 'capture', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/members', { headers: omar.on() }), { domain: 'members', role: 'SUBMITTER' });
+    await expectRole(await h.app.request('/v1/records-export', { headers: omar.on() }), { action: 'records-export', role: 'SUBMITTER' });
+  });
+
+  it('sees only their own expenses of the firm in the cross-profile feed, and everything on their own profile', async () => {
+    const { h, rana, omar, addExpense } = await setup();
+    const hers = await addExpense(rana, 'Court fee');
+    const mine = await addExpense(omar, 'Taxi');
+    const personal = await read(await h.app.request('/v1/expenses', json({ occurredOn: '2026-11-21', amount: '3.00', currency: 'ILS', title: 'Coffee' }, { ...omar.me(idem()), 'x-mutaba3a-profile': omar.personalId })));
+    const feed = await read(await h.app.request('/v1/entries', { headers: omar.me() }));
+    const ids = feed.items.map((e: { kind: string; expense?: { id: string } }) => e.expense?.id ?? e.kind);
+    expect(ids).toEqual(expect.arrayContaining([mine.id, personal.id]));
+    expect(ids).not.toContain(hers.id);
+  });
+
+  it('GET /v1/me publishes the role’s access, from the same derivation', async () => {
+    const { h, firm, omar } = await setup();
+    const me = await read(await h.app.request('/v1/me', { headers: omar.me() }));
+    const profile = me.profiles.find((p: { id: string }) => p.id === firm.id);
+    expect(profile).toMatchObject({ firm: true, role: 'SUBMITTER' });
+    expect(profile.access).toMatchObject({ expenses: 'read-write', customers: 'read', payments: 'none', summaries: 'none', conversions: 'none', capture: 'none', issuing: 'none' });
+  });
+});
+
+describe('a BOOKKEEPER', () => {
+  it('sees every expense, manages tagging data, reads members and exports the firm (R6)', async () => {
+    const { h, rana, lina, omar, addExpense } = await setup();
+    await addExpense(rana, 'Court fee');
+    await addExpense(omar, 'Taxi');
+    expect((await read(await h.app.request('/v1/expenses', { headers: lina.on() }))).items).toHaveLength(2);
+    expect((await h.app.request('/v1/expense-categories', json({ name: 'Couriers', color: null }, lina.on(idem())))).status).toBe(201);
+    expect((await h.app.request('/v1/members', { headers: lina.on() })).status).toBe(200);
+    expect((await h.app.request('/v1/records-export', { headers: lina.on() })).status).toBe(200);
+    const me = await read(await h.app.request('/v1/me', { headers: lina.me() }));
+    expect(me.profiles.find((p: { role: string | null }) => p.role === 'BOOKKEEPER').access).toMatchObject({ issuing: 'read-write', payments: 'read-write' });
+  });
+});
+
+describe('an OWNER', () => {
+  it('exports the firm and reads everything, as before MUT-305', async () => {
+    const { h, rana, omar, addExpense } = await setup();
+    await addExpense(omar, 'Taxi');
+    expect((await h.app.request('/v1/records-export', { headers: rana.on() })).status).toBe(200);
+    expect((await read(await h.app.request('/v1/expenses', { headers: rana.on() }))).items).toHaveLength(1);
+    expect((await h.app.request('/v1/summaries/organization', { headers: rana.on() })).status).toBe(200);
+  });
+});
+
+describe('roles are inert when firm features are off (firm-books-tests.md row 19)', () => {
+  it('a member whose stored role is SUBMITTER behaves as before once firm features are off', async () => {
+    const { h, firm, rana, omar, addExpense } = await setup();
+    await addExpense(rana, 'Court fee');
+    expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: false }, admin, 'PATCH'))).status).toBe(200);
+    expect((await read(await h.app.request('/v1/expenses', { headers: omar.on() }))).items).toHaveLength(1);
+    expect((await h.app.request('/v1/expense-categories', json({ name: 'Mine', color: null }, omar.on(idem())))).status).toBe(201);
+    expect((await h.app.request('/v1/records-export', { headers: omar.on() })).status).toBe(200);
+  });
+});
+
+describe('PUT /admin/v1/organizations/{organizationId}/members/{userId}/role (R7)', () => {
+  it('changes a role, audited membership.role_changed with from and to; the same role is a no-op', async () => {
+    const { h, firm, lina } = await setup();
+    const res = await putRole(h, firm.id, lina.userId, 'OWNER');
+    expect(res.status).toBe(200);
+    expect((await read(res)).membership).toMatchObject({ organizationId: firm.id, role: 'OWNER' });
+    expect((await putRole(h, firm.id, lina.userId, 'OWNER')).status).toBe(200);
+    const events = (await h.store.audit.list(firm.id, {}, { limit: 50, cursor: null })).items.filter((e) => e.action === 'membership.role_changed' && e.entityId === lina.userId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actorType: 'ADMIN', metadata: { from: 'BOOKKEEPER', to: 'OWNER' } });
+  });
+
+  it('keeps the last OWNER (409 LAST_OWNER) and refuses where roles don’t apply (409 NOT_FIRM)', async () => {
+    const { h, firm, rana } = await setup();
+    const last = await putRole(h, firm.id, rana.userId, 'BOOKKEEPER');
+    expect(last.status).toBe(409);
+    expect((await read(last)).error.details).toMatchObject({ reason: 'LAST_OWNER' });
+    expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: false }, admin, 'PATCH'))).status).toBe(200);
+    const off = await putRole(h, firm.id, rana.userId, 'SUBMITTER');
+    expect(off.status).toBe(409);
+    expect((await read(off)).error.details).toMatchObject({ reason: 'NOT_FIRM' });
+  });
+
+  it('answers 404 for someone who isn’t a member, 422 for an unknown role, and needs the admin token', async () => {
+    const { h, firm } = await setup();
+    expect((await putRole(h, firm.id, '00000000-0000-4000-8000-000000000000', 'SUBMITTER')).status).toBe(404);
+    expect((await putRole(h, firm.id, '00000000-0000-4000-8000-000000000000', 'PARTNER')).status).toBe(422);
+    expect((await h.app.request(`/admin/v1/organizations/${firm.id}/members/00000000-0000-4000-8000-000000000000/role`, json({ role: 'OWNER' }, {}, 'PUT'))).status).toBe(401);
+  });
+});

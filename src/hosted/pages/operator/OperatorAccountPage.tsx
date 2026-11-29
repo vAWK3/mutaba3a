@@ -23,6 +23,7 @@ import { OperatorPlanHistory } from './OperatorPlanHistory';
 import { ChipBadge } from './OperatorSignupsPage';
 import { reviewChips } from '../../data/signupReviews';
 import { OperatorFeaturesSection } from './OperatorFeaturesSection';
+import { OperatorProvisioningSection } from './OperatorProvisioningSection';
 import { OperatorUsageSection } from './OperatorUsageSection';
 
 /**
@@ -99,6 +100,8 @@ function AccountDetail({ account, stepUpUntil, grantOpen, onGrantOpen }: { accou
       {/* MUT-734 (AC12): the person's plan changes. */}
       <OperatorPlanHistory account={account} />
       <OperatorFeaturesSection account={account} stepUpUntil={stepUpUntil} />
+      {/* The accountant channel: who may create customer accounts, and how many a day. */}
+      <OperatorProvisioningSection account={account} stepUpUntil={stepUpUntil} own={own} />
       <OperatorUsageSection userId={account.id} />
       <ProfilesGroup account={account} />
     </div>

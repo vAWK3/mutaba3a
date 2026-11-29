@@ -63,3 +63,67 @@ features:
     expect:
       - The locked screen shows on the section; the You page shows under a banner that says Subscribe or download your records
       - The Billing row reads Locked and opens the Billing drawer
+  - id: account-end
+    title: Sign out and Close my account are one screen deeper than Account, and Back returns to Account (MUT-333, 2026-11-29)
+    tier: secondary
+    tickets: [MUT-425]
+    paths:
+      - src/hosted/pages/you/YouEnd.tsx
+      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/shell/youRoutes.ts
+    steps:
+      - From Payments, open You › Account
+      - Press the row "Sign out or close account"
+      - Press Close my account, then Back
+      - Press Back again
+    expect:
+      - Account has the one row and no Sign out or Close my account of its own
+      - The second screen (/you/account/end) has Sign out and Close my account, with Account still the current tab and from=payments kept
+      - Close my account opens its drawer over the second screen and Back closes it
+      - Back returns to Account
+  - id: account-end-arabic
+    title: On a 375px phone in Arabic the Sign out or close account screen reads right to left and fits
+    tier: secondary
+    tickets: [MUT-425]
+    layout: true
+    paths:
+      - src/hosted/pages/you/YouEnd.tsx
+      - src/hosted/hosted.css
+    steps:
+      - On a 375px phone in Arabic, open You › Account and press the row to the second screen
+    expect:
+      - The page is right to left and shows تسجيل الخروج and إغلاق حسابي
+      - There is no sideways scroll, and a screenshot is attached for review
+  - id: profile-logos
+    title: Each profile shows its invoicing logo in You › Profiles and Manage profiles, and the Hosted chip is gone
+    tier: secondary
+    tickets: [MUT-646]
+    paths:
+      - src/hosted/components/ProfileLogo.tsx
+      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/components/ProfilesManageDrawer.tsx
+      - src/hosted/data/issuingQueries.ts
+      - server/src/routes/me.ts
+    steps:
+      - Open You › Profiles with two profiles, one with a logo set in the invoicing setup
+      - Open Manage profiles
+    expect:
+      - Only the profile with a logo shows a picture before its name, and only it is asked for a logo
+      - No profile row carries a Hosted chip
+      - Manage profiles shows the same logo on the same row
+  - id: get-started-tab
+    title: Get started is a fourth part of You only while the person has steps; without them its address goes to Profiles
+    tier: secondary
+    tickets: [MUT-676]
+    paths:
+      - src/hosted/pages/you/YouPage.tsx
+      - src/hosted/pages/you/YouGetStarted.tsx
+      - src/hosted/data/getStartedQueries.ts
+    steps:
+      - Open You with two Get started steps
+      - Open You/get-started when the person has no steps
+      - Open You on a server without Get started
+    expect:
+      - The parts read Profiles, Account, App, Get started, and the last lists the two steps
+      - With no steps the address goes to You › Profiles and only three parts show
+      - A server without the route shows the same three parts

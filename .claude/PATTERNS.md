@@ -1990,7 +1990,7 @@ The main app has no `DataTable` (see the registry's correction). A page-local ta
 ### Smoke a desktop debug build without touching the owner's data (MUT-73)
 
 A debug build of the Tauri app shares the installed app's config directory (keyed by the identifier) and, when unbundled, a WebView data directory keyed by the executable name (`~/Library/WebKit/app` is the owner's `tauri dev` data). So:
-- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"com.elmokhtbr.mutaba3a.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
+- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"<desktop-app-id>.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
 - copy the binary to a unique name before launching, so WebKit writes to `~/Library/WebKit/<that name>`;
 - record the mtimes of the real and dev WebKit directories before launch and compare after;
 - with no way to drive the webview, let an injected throwaway script report through the app itself: each outcome binds a different loopback port with `bind_oauth_callback`, and the shell reads `lsof -iTCP -sTCP:LISTEN`. Avoid `setTimeout` in that script: an occluded WKWebView throttles timers until they effectively stop;
@@ -3011,3 +3011,8 @@ ADR-245 refuses an accountant every write through a profile. When an accountant 
 ## Pattern: a push is a nudge sent through one service behind an interface (MUT-780, ADR-350..352)
 **Where**: `server/src/push/` (`ports.ts` `PushSender`, `fcm-sender.ts`, `fake-sender.ts`, `messages.ts`, `service.ts`).
 **Rule**: a feature never talks to FCM. It calls `PushService.notifyUser(userId, { kind, vars, data })`; the copy for each kind (ar and en, counts only, never a name) lives in `messages.ts`; devices come from live sessions only; a failure is logged and never fails the job. Push is dark until its env is set.
+
+## Pattern: a client-side export builds a pure string from the API's pages and saves it through `saveBlobAs` (MUT-9, ADR-355)
+**Where**: `src/hosted/data/statementExport.ts` (all the pages, abortable, capped), `src/hosted/format/statementCsv.ts` (pure builder), `StatementDrawer` (fetch, build, save), `src/hosted/data/download.ts` `saveBlobAs`.
+**Rule**: when the bytes are the person's own data from a route the portal already reads, build the file in the page: no new route, and local mode works for free. The builder takes resolved labels and today's date and never calls `Number()`; amounts are the API's decimal strings. The drawer shows what the file will hold, cancels in-flight requests when closed, and keeps the drawer open with a banner on failure.
+

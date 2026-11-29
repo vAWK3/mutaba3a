@@ -1,6 +1,7 @@
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
+import type { OrganizationAddress } from '../organization-address.js';
 import type { SessionKind } from '../auth/sessions.js';
 import type { TermsLocale, TermsSurface } from '../legal.js';
 import type { IsoDate, IsoMonth, PaymentTerms } from '../dates.js';
@@ -54,6 +55,11 @@ export interface Organization {
   firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-788: the business's address (four nullable columns); all null when it has none. */
+  addressLine1: string | null;
+  city: string | null;
+  postalCode: string | null;
+  addressCountry: string | null;
   createdAt: Date;
 }
 
@@ -181,6 +187,8 @@ export interface CreateOwnedOrganizationInput {
   defaultCurrency: string;
   timezone: string;
   profileType: ProfileType;
+  /** MUT-788: a BUSINESS profile's address, from signup; absent or null leaves the columns null. */
+  address?: OrganizationAddress | null;
   at: Date;
 }
 
@@ -1755,6 +1763,8 @@ export interface UserRecord {
   accountantAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
+  /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
+  getStartedDismissedAt: Date | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
   offerMail: OfferMailChoice | null;
   createdAt: Date;
@@ -1876,6 +1886,11 @@ export interface UserRepository {
    * devices or tabs never undo each other's dismissals. Null for an unknown user.
    */
   updateMalafatSuggestions(id: string, change: MalafatSuggestionsChange, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-675: the Get started card's dismissal. A time is stored only while none is (the first dismissal's time is
+   * kept, so a repeat or a second device changes nothing); null clears it. Null for an unknown user.
+   */
+  setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
@@ -2064,6 +2079,30 @@ export type RemoveOwnerResult =
   /** Only the creator removes someone else. */
   | { kind: 'not_creator' };
 
+/** MUT-305 (§2.9): what `memberships.setRole` writes. */
+export interface SetRoleInput {
+  organizationId: string;
+  userId: string;
+  role: MembershipRole;
+  at: Date;
+  /** `membership.role_changed`; its metadata gets `{ from, to }`. Written in the same transaction, only when the role changes. */
+  audit: AuditEventInput;
+}
+
+export type SetRoleResult =
+  | { kind: 'updated'; membership: MembershipRecord; from: MembershipRole }
+  | { kind: 'unchanged'; membership: MembershipRecord }
+  /** No such organization, or the person isn't a member of it. */
+  | { kind: 'not_found' }
+  /** Roles don't apply here: firm features are off and Malafat doesn't sync its members. */
+  | { kind: 'not_firm' }
+  /** Malafat syncs this firm's members, and their roles with them (MUT-594). */
+  | { kind: 'managed_in_malafat' }
+  /** An owned profile's creator stays OWNER (no ownership transfer, MUT-373 D3). */
+  | { kind: 'creator' }
+  /** The firm would be left with no OWNER (ADR-099 D4). */
+  | { kind: 'last_owner' };
+
 export interface MembershipRepository {
   /**
    * Idempotent: an existing membership is returned unchanged with `created: false`. ForeignKeyViolation on an unknown user or organization.
@@ -2086,6 +2125,11 @@ export interface MembershipRepository {
    * metadata.reason left|removed) in the same transaction (eng review A6).
    */
   removeOwner(input: RemoveOwnerInput): Promise<RemoveOwnerResult>;
+  /**
+   * MUT-305 (§2.9, operator): changes a member's role where roles apply, under the organization's row lock, so two
+   * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
+   */
+  setRole(input: SetRoleInput): Promise<SetRoleResult>;
   /** MUT-373: the OWNER members of these organizations, with their names, in one read; oldest membership first. */
   listOwnersOf(organizationIds: readonly string[]): Promise<ProfileOwnerEntry[]>;
   find(userId: string, organizationId: string): Promise<MembershipRecord | null>;
@@ -2386,6 +2430,8 @@ export interface RedeemSignupLinkInput {
   review: { domain: string; classification: EmailDomainClass; reasons: string[] } | null;
   /** D1: the 14-day trial (ADR-160) starts with the account: the same column `billing.setTrialStart` writes. Null = no trial yet (MUT-367: at approval). */
   trialStartsAt: Date | null;
+  /** MUT-788: the business role (`User.businessAt`) when the person chose "For a business"; null otherwise. */
+  businessAt?: Date | null;
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
@@ -3198,7 +3244,8 @@ export interface LedgerStore {
   /** MUT-735 (ADR-281): the usage ledger, its per-payer counters and the route statistics. Written by the server; read by the operator. */
   usage: UsageRepository;
   /** MUT-780 (ADR-351): phone push tokens; the person's own register/remove (sessionOnly), the sender reads them unguarded. */
-  pushDevices: PushDeviceRepository;
+  pushDevices: PushDeviceRepository;  /** MUT-308 (ADR-360): a firm's vendor bills, bill payments and allocations; session only (store guard `bills`). */
+  bills: BillRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -3984,6 +4031,12 @@ export interface ExpenseRecord {
   vatMinor: bigint | null;
   /** MUT-557 (ADR-246): the supplier invoice's Israeli allocation number, nine digits; null = none recorded. */
   allocationNumber: string | null;
+  /**
+   * MUT-308 (ADR-360, D7): set on an expense a bill payment posted, which is read-only; both or neither. Optional: the
+   * memory store sets them only on posted rows, so a device's records (never a firm, B308-16) keep their shape.
+   */
+  billPaymentId?: string | null;
+  billId?: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -4142,6 +4195,18 @@ export interface ExpenseFilter {
    * (store-guard.ts `accountantExpenseView`): an expense with no receipt is not a book entry they can use.
    */
   withReceipt?: boolean;
+  /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
+  createdByUserId?: string;
+}
+
+/** MUT-305 (O7): a write or one-row read limited to the rows this person created; absent = any row of the profile. */
+export interface OwnRows {
+  createdByUserId?: string;
+}
+
+/** MUT-305 (O7): a receipt read limited to the receipts this person uploaded; absent = any receipt of the profile. */
+export interface UploadedRows {
+  uploadedByUserId?: string;
 }
 
 /** What `withReceipt` reads as a receipted expense: one READY receipt on it, not deleted. */
@@ -4209,10 +4274,11 @@ export type MoveExpenseResult =
 
 export interface ExpenseRepository {
   create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
-  /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`. */
-  getById(organizationId: string, id: string, options?: { withReceipt?: boolean }): Promise<ExpenseRecord | null>;
+  /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
+  getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date): Promise<UpdateResult<ExpenseRecord>>;
+  /** MUT-305: under `own`, another person's expense is `not_found` and nothing changes. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
   /**
    * Null for an id the organization never had; `changed: false` when it was already deleted.
    * In the same transaction, the expense's receipts (MUT-255): with `'unlink'` (where the receipts library is on:
@@ -4221,7 +4287,7 @@ export interface ExpenseRepository {
    * default, and signed-out local mode) every one is soft-deleted, as before MUT-255. `removedReceipts` are the soft-deleted ones, whose objects the caller
    * removes; empty when `changed` is false.
    */
-  softDelete(organizationId: string, id: string, at: Date, receipts: 'unlink' | 'remove'): Promise<{ record: ExpenseRecord; changed: boolean; removedReceipts: ExpenseReceiptRecord[] } | null>;
+  softDelete(organizationId: string, id: string, at: Date, receipts: 'unlink' | 'remove', own?: OwnRows): Promise<{ record: ExpenseRecord; changed: boolean; removedReceipts: ExpenseReceiptRecord[] } | null>;
   /** MUT-267: live expenses matching `filter`, summed per currency (sorted by code). One aggregate query, no rows returned. */
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /**
@@ -4509,6 +4575,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState {
   organizationId: string;
   /** MUT-255: null while the receipt waits in the library as To review. */
   expenseId: string | null;
+  /** MUT-308 (D8): the bill it was filed to instead of an expense (at most one of the two). Optional, as `ExpenseRecord.billId`. */
+  billId?: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -4547,6 +4615,8 @@ export interface CreateExpenseReceiptInput {
 
 export interface ReceiptLibraryFilter {
   filingStatus?: ReceiptFilingStatus;
+  /** MUT-305 (O7): only receipts this person uploaded (a firm SUBMITTER's library). */
+  uploadedByUserId?: string;
   /** Inclusive, on `receivedOn`. */
   from?: string;
   to?: string;
@@ -4621,8 +4691,8 @@ export interface ExpenseReceiptRepository {
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
   setKey(organizationId: string, id: string, storageKey: string): Promise<ExpenseReceiptRecord | null>;
-  /** Live receipts only. */
-  getById(organizationId: string, id: string): Promise<ExpenseReceiptRecord | null>;
+  /** Live receipts only; MUT-305: under `uploadedByUserId`, another person's reads null. */
+  getById(organizationId: string, id: string, scope?: UploadedRows): Promise<ExpenseReceiptRecord | null>;
   /** READY, live receipts of one expense, oldest first. */
   listByExpense(organizationId: string, expenseId: string): Promise<ExpenseReceiptRecord[]>;
   /**
@@ -4688,7 +4758,7 @@ export interface ExpenseReceiptRepository {
   /** MUT-255: READY, live receipts of the profile's library, newest upload first. */
   list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null }): Promise<ReceiptPage>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
-  countByFilingStatus(organizationId: string): Promise<{ toReview: number; filed: number }>;
+  countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
   /**
@@ -4774,6 +4844,11 @@ export interface FeedPageRequest {
   kinds?: ReadonlyArray<EntryRow['kind']>;
   /** Only expenses with a READY receipt (ExpenseFilter `withReceipt`); the other kinds are unaffected. An accountant's feed. */
   expensesWithReceipt?: boolean;
+  /**
+   * MUT-305 (§2.5): on these profiles (where the person is a firm SUBMITTER), only expenses `userId` created, and no
+   * other kind. Every other profile in the list is read as usual.
+   */
+  ownExpensesOnly?: { organizationIds: readonly string[]; userId: string };
 }
 
 export interface FeedPage<T> {
@@ -5363,6 +5438,8 @@ export interface IssuingRepository {
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
+  /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
+  logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -5730,4 +5807,212 @@ export interface VatPeriodRepository {
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
   review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-308 (ADR-360): vendor bills, bill payments and their allocations ----------------------------------------
+
+/** A bill is OPEN until what was paid on it equals its gross (CHECK in Postgres). */
+export type BillStatus = 'OPEN' | 'SETTLED';
+
+/**
+ * What the firm owes a vendor (firm-books §8.1). Never spend itself: its payments post the expenses (B5). Session only,
+ * firm profiles only; Malafat's key never reads it (store guard `bills`).
+ */
+export interface BillRecord {
+  id: string;
+  organizationId: string;
+  vendorId: string;
+  /** The vendor as typed. */
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  /** MUT-302's four, split out of the gross; all null = no VAT recorded. */
+  vatTreatment: VatTreatment | null;
+  vatRateBasisPoints: number | null;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  issueDate: IsoDate;
+  dueDate: IsoDate;
+  status: BillStatus;
+  /** Σ allocations of POSTED bill payments. Outstanding = gross − paid. */
+  paidMinor: bigint;
+  title: string | null;
+  /** The vendor's own invoice number. */
+  reference: string | null;
+  notes: string | null;
+  categoryId: string | null;
+  /** Null once that person deleted their account. */
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface CreateBillInput {
+  organizationId: string;
+  vendorId: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  vatTreatment: VatTreatment | null;
+  vatRateBasisPoints: number | null;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  issueDate: IsoDate;
+  dueDate: IsoDate;
+  title: string | null;
+  reference: string | null;
+  notes: string | null;
+  categoryId: string | null;
+  createdByUserId: string;
+  /** A READY To-review receipt of this profile to file to the bill in the same transaction (D8); null for none. */
+  receiptId: string | null;
+}
+
+/** Absent = unchanged; null clears an optional field. */
+export type UpdateBillPatch = Partial<Pick<CreateBillInput, 'vendorId' | 'vendor' | 'currency' | 'grossMinor' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'issueDate' | 'dueDate' | 'title' | 'reference' | 'notes' | 'categoryId'>>;
+
+/** B308-11: the fields a bill keeps once anything is paid on it. */
+export const BILL_MONEY_FIELDS = ['vendorId', 'vendor', 'currency', 'grossMinor', 'vatTreatment', 'vatRateBasisPoints', 'netMinor', 'vatMinor', 'issueDate'] as const satisfies readonly (keyof UpdateBillPatch)[];
+
+export interface BillFilter {
+  status?: BillStatus;
+  vendorId?: string;
+  currency?: string;
+  /** Due on or before this day. */
+  dueOnOrBefore?: IsoDate;
+  /** OPEN and due before this day (overdue as of it). */
+  overdueAsOf?: IsoDate;
+}
+
+/** Soonest due first: (dueDate, id) ascending. */
+export interface BillCursor {
+  dueDate: IsoDate;
+  id: string;
+}
+
+export type CreateBillResult = { kind: 'created'; bill: BillRecord } | { kind: 'receipt_not_found' } | { kind: 'receipt_not_ready' } | { kind: 'receipt_already_filed' };
+
+export type UpdateBillResult = { kind: 'updated'; bill: BillRecord } | { kind: 'stale'; bill: BillRecord } | { kind: 'has_payments'; bill: BillRecord } | { kind: 'not_found' };
+
+export type DeleteBillResult = { kind: 'deleted'; bill: BillRecord; changed: boolean } | { kind: 'has_payments' } | { kind: 'not_found' };
+
+/** BILLPAY-YYYY-NNNN; reversed, never edited (firm-books §8.1). */
+export interface BillPaymentRecord {
+  id: string;
+  organizationId: string;
+  number: string;
+  /** The one vendor every bill it pays shares (B308-5). */
+  vendorId: string;
+  currency: string;
+  amountMinor: bigint;
+  /** = amountMinor while POSTED (B308-4); 0 once REVERSED. */
+  allocatedMinor: bigint;
+  paidOn: IsoDate;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  status: PaymentStatus;
+  reversedAt: Date | null;
+  reversalReason: string | null;
+  requestId: string | null;
+  /** MUT-709's retry rule: sha256 of the recording request's Idempotency-Key. */
+  clientRequestKey: string | null;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One bill's share of one payment. Kept after a reversal (history); live while its payment is POSTED. */
+export interface BillAllocationRecord {
+  id: string;
+  organizationId: string;
+  billPaymentId: string;
+  billId: string;
+  amountMinor: bigint;
+  /** D9's share of the bill's VAT; null when the bill has no VAT recorded. */
+  vatMinor: bigint | null;
+  /** The expense this share posted (B5). */
+  expenseId: string | null;
+  createdAt: Date;
+}
+
+export interface BillPaymentView {
+  payment: BillPaymentRecord;
+  allocations: BillAllocationRecord[];
+}
+
+export interface RecordBillPaymentInput {
+  organizationId: string;
+  currency: string;
+  amountMinor: bigint;
+  paidOn: IsoDate;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  /** Explicit; or null with `vendorId` for oldest due first (bills/allocate.ts). */
+  allocations: { billId: string; amountMinor: bigint }[] | null;
+  vendorId: string | null;
+  createdByUserId: string;
+  requestId: string | null;
+  clientRequestKey: string | null;
+}
+
+export interface BillAllocationRefusal {
+  reason: 'AMOUNT_INVALID' | 'ALLOCATION_DUPLICATE' | 'BILL_NOT_FOUND' | 'BILL_NOT_OPEN' | 'BILL_VENDOR_MISMATCH' | 'CURRENCY_MISMATCH' | 'ALLOCATION_EXCEEDS_OUTSTANDING' | 'ALLOCATION_EXCEEDS_PAYMENT' | 'PAYMENT_NOT_FULLY_ALLOCATED';
+  billId?: string;
+  outstandingMinor?: bigint;
+  excessMinor?: bigint;
+}
+
+export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView } | { kind: 'refused'; error: BillAllocationRefusal };
+
+export type ReverseBillPaymentResult = { kind: 'reversed'; view: BillPaymentView } | { kind: 'already_reversed'; view: BillPaymentView } | { kind: 'not_found' };
+
+export interface BillPaymentFilter {
+  billId?: string;
+  vendorId?: string;
+  status?: PaymentStatus;
+}
+
+/** Newest paid first: (paidOn, id) descending. */
+export interface BillPaymentCursor {
+  paidOn: IsoDate;
+  id: string;
+}
+
+/**
+ * MUT-308 (ADR-360): a firm's bills and what it paid on them. Every write is one transaction under the profile's row
+ * lock (Postgres) and writes the audit rows its `audit` callback returns in it. Session only (store guard `bills`).
+ */
+export interface BillRepository {
+  create(input: CreateBillInput, at: Date, audit: (bill: BillRecord) => AuditEventInput[]): Promise<CreateBillResult>;
+  /** A live bill of this profile, or null. */
+  getById(organizationId: string, id: string): Promise<BillRecord | null>;
+  list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;
+  /** Every live OPEN bill of the profile (the payables summary). */
+  openBills(organizationId: string): Promise<BillRecord[]>;
+  /** Optimistic; B308-11: a money field with anything paid is `has_payments`, nothing written. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateBillPatch, at: Date, audit: AuditEventInput[]): Promise<UpdateBillResult>;
+  /** Soft; refused while a POSTED payment pays it; frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */
+  softDelete(organizationId: string, id: string, at: Date, audit: AuditEventInput[]): Promise<DeleteBillResult>;
+  /** The live receipts filed to the bill. */
+  receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
+  /** The live receipt ids filed to each of these bills, in one read (a list page); a bill with none is absent. */
+  receiptIdsOf(organizationId: string, billIds: readonly string[]): Promise<Map<string, string[]>>;
+  /** Every allocation on the bill with its payment, newest payment first (POSTED and REVERSED). */
+  allocationsOfBill(organizationId: string, billId: string): Promise<{ allocation: BillAllocationRecord; payment: BillPaymentRecord }[]>;
+  /**
+   * Plans the payment on the bills as they are under the lock (bills/allocate.ts), then numbers it, writes it and its
+   * allocations, posts one expense per allocation with its VAT share (bills/posting.ts) and raises each bill's paid.
+   * A refusal writes nothing and uses no number.
+   */
+  recordPayment(input: RecordBillPaymentInput, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<RecordBillPaymentResult>;
+  findPaymentByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<BillPaymentView | null>;
+  getPayment(organizationId: string, id: string): Promise<BillPaymentView | null>;
+  listPayments(organizationId: string, filter: BillPaymentFilter, page: { limit: number; cursor: BillPaymentCursor | null }): Promise<{ items: BillPaymentView[]; nextCursor: BillPaymentCursor | null }>;
+  /** Whole (B308-10): REVERSED, each bill loses that money, each posted expense soft-deleted. */
+  reversePayment(organizationId: string, id: string, reason: string, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<ReverseBillPaymentResult>;
 }

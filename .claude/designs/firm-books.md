@@ -121,7 +121,11 @@ When the firm flag is off, this table does not apply (the MUT-39 matrix alone de
 | bills | read-write | read-write | none |
 | close | read-write | read-write | none |
 | members | read-write | read | none |
+| integration | none | none | none |
+| issuing | as session | as session | none |
 <!-- firm-role-matrix:end -->
+
+*MUT-305 (2026-11-29, `.claude/designs/mut-305-firm-roles.md` R2):* `integration` and `issuing` were added so every writability domain has a role row (a test enforces it). Owners and bookkeepers both issue (Basel, 2026-11-29, overriding MUT-723 decisions 1 and 3 for these roles). Roles also apply on a firm whose members Malafat syncs (R1).
 
 What the cells mean:
 - **as session:** the MUT-39 session column for that profile, unchanged (read on a Malafat-fed firm's MALAFAT rows, read-write otherwise).
