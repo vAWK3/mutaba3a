@@ -27,8 +27,8 @@ test('An owner adds a bill by hand; it is listed unpaid and We owe counts it', {
   await step('Add bill with a vendor and ₪1,170, keeping the due date 30 days after the bill date', async () => {
     await page.getByRole('button', { name: 'Add bill' }).first().click();
     const drawer = drawerOf(page, 'New bill');
-    await drawer.getByLabel(/^Vendor/).fill('Nablus Print House');
-    await drawer.getByLabel(/^Amount/).fill('1170');
+    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Nablus Print House');
+    await drawer.getByLabel(/^Amount\b/).fill('1170');
     await drawer.getByRole('button', { name: 'Save bill' }).click();
     await expect(drawerOf(page, 'Nablus Print House')).toBeVisible();
     expect(api.last('POST', '/v1/bills')?.body).toMatchObject({ vendor: 'Nablus Print House', amount: '1170.00', currency: 'ILS', issueDate: TODAY });
@@ -52,8 +52,8 @@ test('A To-review receipt becomes a bill in one step and leaves To review', { ta
   await step('Open a To-review receipt and choose Bill', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${receipt.id}`);
     await page.getByRole('tablist', { name: 'Save as' }).getByRole('tab', { name: 'Bill' }).click();
-    await expect(page.getByLabel(/^Vendor/)).toHaveValue('Al-Quds Office Supplies');
-    await expect(page.getByLabel(/^Amount/)).toHaveValue('1170.00');
+    await expect(page.getByLabel(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
+    await expect(page.getByLabel(/^Amount\b/)).toHaveValue('1170.00');
     await expect(page.getByLabel(/^Bill date/)).toHaveValue(TODAY);
   });
 
@@ -79,7 +79,7 @@ test('A bill paid in two parts reads Partly paid, then Paid, and Spent lists two
     await api.open(page, `${BILLS}?bill=${bill.id}`);
     await drawerOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
     const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
-    await pane.getByLabel(/^Amount/).fill('500');
+    await pane.getByLabel(/^Amount\b/).fill('500');
     await expect(pane.getByText('Left after this').locator('..')).toContainText('₪670.00');
     await pane.getByRole('button', { name: 'Record payment' }).click();
     const drawer = drawerOf(page, 'Al-Quds Office Supplies');
@@ -110,7 +110,7 @@ test('Reversing a payment, with a reason, makes the bill owe that money again an
   const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
   await api.open(page, `${BILLS}?bill=${bill.id}&billPane=pay`);
   const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
-  await pane.getByLabel(/^Amount/).fill('500');
+  await pane.getByLabel(/^Amount\b/).fill('500');
   await pane.getByRole('button', { name: 'Record payment' }).click();
 
   await step('Open a partly paid bill and choose Reverse payment', async () => {
@@ -139,7 +139,7 @@ test('An expense posted by a bill payment opens read-only and links to its bill'
   const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
   await api.open(page, `${BILLS}?bill=${bill.id}&billPane=pay`);
   const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
-  await pane.getByLabel(/^Amount/).fill('500');
+  await pane.getByLabel(/^Amount\b/).fill('500');
   await pane.getByRole('button', { name: 'Record payment' }).click();
   await expect(drawerOf(page, 'Al-Quds Office Supplies').getByText('Partly paid')).toBeVisible();
 
