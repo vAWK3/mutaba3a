@@ -1,6 +1,7 @@
 import { enforcedBusinessCapsOf } from '../billing/plans.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { stockLimitOf } from '../usage/caps.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -111,7 +112,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
       const plan = body.carriedOver ? null : await personPlanOf(store, user.id, now);
-      const planCap = plan ? stockLimitOf(plan, 'businesses') : null;
+      const planCap = plan ? stockLimitOf(plan, 'businesses', await limitsOf(store, now)) : null;
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on.
       if (plan && planCap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan)) {
         const businesses = (await store.organizations.countOwnedBy(user.id)) - 1;

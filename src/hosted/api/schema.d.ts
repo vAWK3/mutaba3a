@@ -22003,6 +22003,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each plan includes: its limits in force and the changes announced
+         * @description MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plans, Starter first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPlans"];
+                    };
+                };
+                /** @description Unchanged since the `ETag` sent in `If-None-Match` */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/plan-limits-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the plan-limit notices shown up to a point as seen
+         * @description MUT-950: moves the person’s cursor forward to `through` (never past now, never back), so each notice and congratulations in GET /v1/billing `planNotices` shows once. Open in the lapse gate: it is the person’s own state.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanLimitsSeenRequest"];
+                };
+            };
+            responses: {
+                /** @description The cursor now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanLimitsSeen"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/receipts/read": {
         parameters: {
             query?: never;
@@ -29284,6 +29382,96 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/plan-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The plans’ limits in force, the announced changes and the history */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlanLimits"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change plan limits
+         * @description MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminPlanLimitsRequest"];
+                };
+            };
+            responses: {
+                /** @description What was written, and the limits now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlanLimitsApplied"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The limits break the rules */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -37705,6 +37893,7 @@ export interface components {
             /** @enum {string|null} */
             currentPlan: "starter" | "solo" | "business" | "firm" | "freelancer" | null;
             usage: components["schemas"]["BillingUsage"];
+            planNotices?: components["schemas"]["PlanNotice"][];
             starter?: {
                 /** Format: date-time */
                 chosenAt: string | null;
@@ -37852,6 +38041,24 @@ export interface components {
                 available: boolean;
             };
         };
+        PlanNotice: {
+            /** @enum {string} */
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+            from: number;
+            to: number;
+            /** @enum {string} */
+            direction: "increase" | "decrease";
+            /**
+             * Format: date-time
+             * @description Now for an increase; the first of the next Asia/Jerusalem month for a decrease.
+             */
+            effectiveFrom: string;
+            /**
+             * Format: date-time
+             * @description Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.
+             */
+            announcedAt: string;
+        };
         BillingPlan: {
             /** @enum {string} */
             plan: "solo" | "business" | "firm";
@@ -37867,14 +38074,15 @@ export interface components {
                     year: number;
                 } | null;
             };
-            limits: {
-                businesses: number;
-                partners: number;
-                documentsPerMonth: number;
-                scansPerMonth: number;
-            };
+            limits: components["schemas"]["PlanLimits"];
             launch?: components["schemas"]["BillingPlanLaunch"];
             comeback?: components["schemas"]["BillingPlanComeback"];
+        };
+        PlanLimits: {
+            businesses: number;
+            partners: number;
+            documentsPerMonth: number;
+            scansPerMonth: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -38185,6 +38393,32 @@ export interface components {
         SoloTrialOffer: {
             /** Format: date-time */
             offeredAt: string;
+        };
+        PublicPlans: {
+            plans: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                limits: components["schemas"]["PlanLimits"];
+                /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
+                scheduled: {
+                    /** @enum {string} */
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                    value: number;
+                    /** Format: date-time */
+                    effectiveFrom: string;
+                }[];
+            }[];
+        };
+        PlanLimitsSeen: {
+            /** Format: date-time */
+            seenAt: string;
+        };
+        PlanLimitsSeenRequest: {
+            /**
+             * Format: date-time
+             * @description The `announcedAt` of the latest notice the person was shown.
+             */
+            through: string;
         };
         ReceiptReadJobResult: {
             /**
@@ -39283,6 +39517,128 @@ export interface components {
             digests: number;
             failed: number;
             incomplete: boolean;
+        };
+        AdminPlanLimits: {
+            limits: {
+                starter: components["schemas"]["PlanLimits"];
+                solo: components["schemas"]["PlanLimits"];
+                business: components["schemas"]["PlanLimits"];
+                firm: components["schemas"]["PlanLimits"];
+            };
+            scheduled: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+            }[];
+            history: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+        };
+        AdminPlanLimitsApplied: {
+            /** @description The rows written; empty when nothing changed. */
+            changed: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+            /** @description Announced changes the request replaced. */
+            cancelled: number;
+            limits: {
+                starter: components["schemas"]["PlanLimits"];
+                solo: components["schemas"]["PlanLimits"];
+                business: components["schemas"]["PlanLimits"];
+                firm: components["schemas"]["PlanLimits"];
+            };
+            scheduled: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+            }[];
+            history: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+        };
+        AdminPlanLimitsRequest: {
+            limits: {
+                starter?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                solo?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                business?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                firm?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+            };
         };
         CreateEntitlementGrantRequest: {
             /** Format: uuid */

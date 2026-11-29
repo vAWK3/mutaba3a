@@ -12,6 +12,7 @@ import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -3250,6 +3251,8 @@ export interface LedgerStore {
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
   vatPeriods: VatPeriodRepository;
+  /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
+  planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -5634,6 +5637,8 @@ export interface UsageStamp {
   actorUserId: string | null;
   /** MUT-733 (ADR-293): the paid caps and the over-cap gift, decided with the plan (usage/plan-of.ts). Absent = Starter only. */
   caps?: { paidHardCaps: boolean; giftMeter: 'DOCUMENTS' | 'SCANS' | null; giftAvailable: boolean };
+  /** MUT-950: the plans' limits in force when the stamp was made (billing/plan-limits.ts). Absent = the code values. */
+  limits?: LimitsTable;
 }
 
 export interface UsageEventInput extends UsageStamp {
@@ -6175,4 +6180,18 @@ export interface BankStatementReadRepository {
   listExpired(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
   /** Deletes the read; the caller removes its file. Null when there was none (or it is another profile's). */
   remove(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+}
+
+/** MUT-950: stored plan-limit changes (billing/plan-limits.ts decides what they mean). */
+export interface PlanLimitsRepository {
+  /**
+   * Every row, cancelled ones too, oldest first. A few dozen at most: changes are made by hand, a few times a year. The
+   * Prisma store serves them from a one-minute cache (billing/plan-limits-cache.ts); `fresh` reads the database.
+   */
+  rows(options?: { fresh?: boolean }): Promise<PlanLimitRow[]>;
+  /** Appends the changes and cancels the pending rows they replace, in one transaction; returns the rows it appended. */
+  apply(input: { changes: NewPlanLimitChange[]; cancel: { plan: LimitedPlan; field: LimitField }[]; createdBy: string; batchId: string; at: Date }): Promise<PlanLimitRow[]>;
+  /** The instant the person last saw plan-limit changes, or null (never). */
+  seenAtOf(userId: string): Promise<Date | null>;
+  markSeen(userId: string, at: Date): Promise<void>;
 }

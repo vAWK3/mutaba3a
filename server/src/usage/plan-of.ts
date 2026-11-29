@@ -6,8 +6,9 @@ import { doorOf, type DoorPrincipal, type UsagePlan } from './kinds.js';
 import { subjectKeyOf, userIdOfSubject } from './subject.js';
 import { giftAvailable, giftCovers, NO_GIFT } from './gift.js';
 import { usageMonthOf } from './month.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 
-type PlanStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations'>;
+type PlanStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations' | 'planLimits'>;
 
 /**
  * MUT-735 (ADR-281, eng review #17): the payer's plan for an action on `organization`. The counter is the payer's, so
@@ -56,7 +57,8 @@ export async function usageStampFor(
   const plan = byMalafat ? 'malafat' : await payerPlanOf(store, action.organization, now);
   const subjectKey = subjectKeyOf(action.organization);
   const caps = await capRuleOf(store, subjectKey, plan, now);
-  return { subjectKey, plan, door, actorUserId: action.actorUserId, ...(caps ? { caps } : {}) };
+  const limits = await limitsOf(store, now);
+  return { subjectKey, plan, door, actorUserId: action.actorUserId, ...(caps ? { caps } : {}), limits };
 }
 
 /**

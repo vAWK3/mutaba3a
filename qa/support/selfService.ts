@@ -396,6 +396,20 @@ export function codeFromMail(mail: Mail): string {
   return code!;
 }
 
+/** MUT-950: the operator changes plan limits through the admin route (an increase now, a decrease from next month). */
+export async function setPlanLimits(limits: Record<string, Record<string, number>>): Promise<{ limits: Record<string, Record<string, number>>; scheduled: { plan: string; field: string; value: number; effectiveFrom: string }[]; cancelled: number }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/plan-limits`, { method: 'PUT', headers: admin(), body: JSON.stringify({ limits }) });
+  expect(res.status, `plan limits ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as Awaited<ReturnType<typeof setPlanLimits>>;
+}
+
+/** MUT-950: the limits in force, as the operator sees them. */
+export async function planLimitsInForce(): Promise<Record<string, Record<string, number>>> {
+  const res = await fetch(`${liveState().origin}/admin/v1/plan-limits`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { limits: Record<string, Record<string, number>> }).limits;
+}
+
 /** MUT-702/735: the operator grants a person a plan (an operator grant names the tier), as /admin does. */
 export async function grantPlan(userId: string, tier: 'SOLO' | 'BUSINESS' | 'FIRM'): Promise<void> {
   const res = await fetch(`${liveState().origin}/admin/v1/billing/grants`, {

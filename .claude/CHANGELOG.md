@@ -127,6 +127,24 @@ Claude Design's handoff (`landing-refresh-2026-11`) ported to the React website.
 - QA: `web.landing.refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month` and `malafat` re-specced.
 
 ---
+## 2026-11-29 · MUT-950: plan limits are data, with effective dates (server; epic MUT-949; ADR-366)
+
+### Added
+- `plan_limit_changes` (append-only: plan, field, value, previous value, effective-from, created-by, batch, cancelled-at) and `users.planLimitsSeenAt`; migration `20261129150000_mut950_plan_limits`, additive.
+- `billing/plan-limits.ts` (pure): `limitsAt`, `highWaterOf`, `scheduledAfter`, `endStateAt`, `applyPatch`, `planLimitChange` (an increase is effective now, a decrease on the first instant of the next Asia/Jerusalem month, per field), `validateTable` (order Starter ≤ Solo ≤ Business ≤ Firm, 0–1,000,000, at least 1 business/document/scan, Starter partners 0), `noticesOf`. `plan-limits-cache.ts` (one read a minute, last good rows on a failure), `plan-limits-store.ts` (`limitsOf`, `highWaterLimitsOf`, `limitsViewOf`, `planNoticesOf`).
+- `store.planLimits` (`rows`, `apply`, `seenAtOf`, `markSeen`) in memory and Prisma, with a shared store contract.
+- `GET /v1/plans` (public, `Cache-Control: public, max-age=60`, `ETag`/304): every plan's limits in force and the announced changes. `POST /v1/billing/plan-limits-seen` (the person's cursor, open in the lapse gate). `GET /v1/billing` gains `planNotices`.
+- `GET` / `PUT /admin/v1/plan-limits` (admin token) over `operator/actions/planLimits.ts` (name only what changes; 422 lists every broken rule); MUT-951's console calls the same action.
+- QA: `plan-limits-increase` and `plan-limits-decrease` in `qa/features/portal-selfservice/usage.yaml`, specs in `usage.spec.ts`.
+
+### Changed
+- Every reader of `PLAN_LIMITS` reads the limits in force: the usage stamp (`UsageStamp.limits`), `capOf`/`hardCapOf`/`meterView`/`stockLimitOf`/`usageView` (optional `table`, default the code values), the operator near-cap lists, `/v1/billing` (`usage`, `plans[].limits`, `pilot.plans`), `/v1/me`, new-business and partner refusals, the over-cap gift, plan change. API `1.226.0-mut950`.
+- The business lock (`applyBusinessCap`, plan change) enforces the high-water count, so lowering a count blocks new businesses and never makes an existing one read-only.
+
+### Technical
+- Why: a limit was a constant, so every market change needed a release (Basel, 2026-11-29). The change rows are the audit trail: a plan change belongs to no profile, so the per-profile `AuditEvent` cannot hold it.
+- Tests (written first): `billing/__tests__/plan-limits*.test.ts`, `business-cap.test.ts`, `usage/__tests__/pure.test.ts`, `repositories/__tests__/store-contract-plan-limits.ts` (memory and Prisma), `__tests__/plan-limits-routes.test.ts`; `route-security` and `billing-gate-routes` classify the two new routes.
+
 ## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me` (ADR-363, API 1.225.0-mut787)
 
 ### Added

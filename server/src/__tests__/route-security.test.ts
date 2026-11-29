@@ -235,6 +235,8 @@ const BILLING_OPERATIONS = [
   'POST /v1/billing/starter',
   'PUT /v1/billing/active-businesses',
   'POST /v1/billing/solo-trial/offered',
+  // MUT-950: the person's own cursor for plan-limit notices.
+  'POST /v1/billing/plan-limits-seen',
 ];
 
 /** MUT-434: the consent page and Connected apps — the portal's cookie session only (no device session, no key). */
@@ -416,7 +418,7 @@ const SESSION_OPERATIONS = [
 // MUT-434: connecting an agent is the portal's (cookie) alone; the phone has no consent page.
 const DEVICE_SESSION_OPERATIONS = [...SESSION_OPERATIONS.filter((k) => k !== 'DELETE /v1/sessions/current' && !AGENT_CONSENT_OPERATIONS.includes(k) && !OPERATOR_OPERATIONS.includes(k)), 'DELETE /v1/device-sessions/current'].sort();
 /** Sign-in (MUT-38, MUT-64), the setup-link pair (MUT-235), the public FX snapshot (MUT-287), the Stripe webhook (MUT-360, signed by Stripe) and the Resend webhook (MUT-359, signed by Svix): no session or key. */
-const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
+const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
   // MUT-115: passkey sign-in and its challenge, public like the password sign-in.
   'POST /v1/passkey-challenges', 'POST /v1/sessions/passkey', 'POST /v1/device-sessions/passkey',
   // MUT-571: the Tax Authority sends the browser back here; it trusts only its signed state.

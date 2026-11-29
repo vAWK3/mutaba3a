@@ -7826,6 +7826,20 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+## ADR-366: Plan Limits Are Stored Change Rows With Effective Dates; an Increase Applies at Once, a Decrease From the First of Next Month; the Lock Enforces the High-Water Count (MUT-950, epic MUT-949)
+
+**Status**: Accepted (2026-11-29; Basel approved D1 to D3). Brief `.claude/designs/mut-950-plan-limits-data.md`. API 1.226.0-mut950.
+
+**Decision**:
+1. **Rows, not a constant:** `plan_limit_changes` is append-only (plan, field, value, previous value, effective-from, created-by, batch, cancelled-at). The value in force is the live row with the latest effective-from not after now; none means the code value (`PLAN_LIMITS` stays the fallback, so with no rows every limit is today's).
+2. **Increase now, decrease next month:** per field, a value above the one in force is effective at once; below it, from the first instant of the next Asia/Jerusalem month, so a running meter never shrinks. A new change to a field cancels its pending ones (the rows stay as history). The operator names only what changes; the rest keeps the table's end state, so an unrelated edit leaves an announced decrease alone.
+3. **Validation on the timeline:** the table must hold now and at every instant an announced change lands: Starter ≤ Solo ≤ Business ≤ Firm per field, whole numbers 0–1,000,000, at least 1 business, document and scan, Starter partners 0 (D3).
+4. **The history is the audit trail (D1):** a plan change belongs to no profile and `AuditEvent` needs one, so the rows carry who and when, and each change is one log line.
+5. **A decrease never locks (D2):** new businesses and partners are refused at the number in force; the read-only lock (`applyBusinessCap`, plan change) uses the highest count ever in force. Consequence: a raise that is later lowered leaves enforcement at the raised count for good.
+6. **One cached read:** the store serves the rows from a one-minute in-process cache (last good rows on a failure, the code values when there never was one); its own writes drop it. A change shows on every instance within a minute. `GET /v1/plans` is public and cached the same way (`ETag`, 304).
+7. **Seen once:** `users.planLimitsSeenAt` is a cursor over announced changes; `GET /v1/billing.planNotices` lists the person's unseen ones for their own plan (a congratulations for an increase, a notice for a decrease); a new person starts at their creation.
+
+**Consequences**: the hard/soft/never-refused sets, the gift rule and the two switches stay in code and env. The operator console (MUT-951), portal (952), website (953) and phone (954) read `GET /v1/plans`. A limit lowered below what someone already uses refuses only the next addition.
 ## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
 
 **Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).

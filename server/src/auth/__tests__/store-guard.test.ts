@@ -213,6 +213,8 @@ describe('STORE_ACCESS', () => {
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',
       'passkeys.recordUse',
+      // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
+      'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
       // MUT-764: the operator's list of unclaimed accounts.
       'provision.claimOf',

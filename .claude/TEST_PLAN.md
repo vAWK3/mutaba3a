@@ -5379,6 +5379,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/__tests__/queryClient.test.ts` (role refusal re-reads `/v1/me`), `components/__tests__/expenseApiErrors.test.ts` (role refusal toast), `server/src/__tests__/routes-firm-roles.test.ts` (`income` false for a submitter, true for a bookkeeper).
 - QA `@portal.firm-roles.submitter-expenses-only`, `@portal.firm-roles.bookkeeper-keeps-everything`.
 
+## MUT-950 — plan limits as data (2026-11-29, ADR-366)
+- `server/src/billing/__tests__/plan-limits.test.ts`, `plan-limits-notices.test.ts`, `plan-limits-patch.test.ts`, `plan-limits-cache.test.ts`: AC1 code values with no rows, AC2 an increase effective now, AC3 a decrease on the first instant of next month (December rollover, summer offset), per-field split, a new change cancelling a pending one, AC5 validation on the timeline, the high-water mark, the notices cursor, the patch against the end state, the one-minute cache (AC7).
+- `server/src/billing/__tests__/business-cap.test.ts`, `usage/__tests__/pure.test.ts`: the lock and the caps follow a table (AC4).
+- `server/src/repositories/__tests__/store-contract-plan-limits.ts` (memory and Prisma): append, cancel only pending, history, the cursor moves forward only.
+- `server/src/__tests__/plan-limits-routes.test.ts`: public `GET /v1/plans` (shape, 304), `/admin/v1/plan-limits`, Starter's 409 at a raised and a lowered number (AC6), the notice shows once; `route-security` and `billing-gate-routes` classify the new routes.
+- QA: `plan-limits-increase`, `plan-limits-decrease` (`portal-selfservice.usage`).
+
 ## MUT-791 — bank statement reading (2026-11-29, ADR-362)
 - `server/src/bank-statements/__tests__/read.test.ts`: AC1 a two-page card statement (sections, page break with a repeated header, foreign purchase with its own currency, instalment, refund, continuation line, fee note skipped, section totals checked, a missing row reported); AC2 each unreadable reason; an Arabic dinar bank statement by debit/credit column; an English text-only statement signed by minus and balance; year-less dates; date order; money tokens; row keys.
 - `server/src/bank-statements/__tests__/job.test.ts`: AC3 one window per run, a retry resumes at the failed window, exhausted after 3, the sweep's 30-minute give-up and 7-day delete (file and row), the 2,000-row cap, an OCR service without page totals.

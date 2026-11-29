@@ -648,6 +648,23 @@ const BillingAccountantPlanSchema = z
 
 const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ description: 'Null: no limit on this plan (Malafat, no plan, legacy Freelancer, or Starter until MUT-731).' });
 
+/** MUT-950: one plan's four limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
+export const PlanLimitsSchema = z
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int() })
+  .openapi('PlanLimits');
+
+/** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
+export const PlanNoticeSchema = z
+  .object({
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth']),
+    from: z.number().int(),
+    to: z.number().int(),
+    direction: z.enum(['increase', 'decrease']),
+    effectiveFrom: z.string().datetime().openapi({ description: 'Now for an increase; the first of the next Asia/Jerusalem month for a decrease.' }),
+    announcedAt: z.string().datetime().openapi({ description: 'Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.' }),
+  })
+  .openapi('PlanNotice');
+
 /** MUT-735 (ADR-281): this Asia/Jerusalem month's usage against the payer's plan. */
 export const BillingUsageSchema = z
   .object({
@@ -686,12 +703,7 @@ export const BillingPlanSchema = z
   .object({
     plan: z.enum(['solo', 'business', 'firm']),
     catalog: z.object({ ILS: CatalogPairSchema, USD: CatalogPairSchema }),
-    limits: z.object({
-      businesses: z.number().int(),
-      partners: z.number().int(),
-      documentsPerMonth: z.number().int(),
-      scansPerMonth: z.number().int(),
-    }),
+    limits: PlanLimitsSchema,
     /**
      * MUT-703: the launch offer on this plan's yearly price while its coupon runs (whether this person gets it is
      * `offer.eligible`); null otherwise. Additive since 1.210.0-mut703.
@@ -806,6 +818,8 @@ export const BillingOverviewSchema = z
     currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
+    /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
+    planNotices: z.array(PlanNoticeSchema).optional(),
     /**
      * MUT-731 (ADR-284): the free plan. `chosenAt`: when the person chose "Continue free on Starter" (null: never).
      * `canContinueFree`: they are read-only after cancelling a paid plan and may move to Starter now (POST

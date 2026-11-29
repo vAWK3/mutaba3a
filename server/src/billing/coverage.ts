@@ -2,8 +2,15 @@ import { profileOwnerOf } from '../personal-profile.js';
 import type { BillingFactsRecord, LedgerStore, MembershipRecord, Organization } from '../repositories/ports.js';
 import { applyBusinessCap, enforcedBusinessCapOf, type BusinessCapState } from './business-cap.js';
 import { enforcedBusinessCapsOf } from './plans.js';
+import { highWaterLimitsOf } from './plan-limits-store.js';
 import { resolveEntitlement, type Entitlement } from './entitlement.js';
 import { personStanding, type Standing } from './gate.js';
+
+/**
+ * What the coverage reads need: the billing facts, and (MUT-950) the plan-limit rows for the business lock. `planLimits`
+ * is optional so a narrow store (a test double) still compiles; without it the lock uses the code values.
+ */
+export type CoverageStore = Pick<LedgerStore, 'billing'> & Partial<Pick<LedgerStore, 'planLimits'>>;
 
 export interface ProfileForBilling {
   organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId'>;
@@ -15,7 +22,7 @@ export interface ProfileForBilling {
  * MUT-358 (brief §2.3): every profile's entitlement from one `billing.factsFor` call, however many profiles there are.
  * The facts are the owners' subscriptions, grants and trial starts, plus anything tied to the profiles themselves.
  */
-export async function entitlementsFor(store: Pick<LedgerStore, 'billing'>, profiles: readonly ProfileForBilling[], now: Date): Promise<Map<string, Entitlement>> {
+export async function entitlementsFor(store: CoverageStore, profiles: readonly ProfileForBilling[], now: Date): Promise<Map<string, Entitlement>> {
   return (await entitlementsWithFactsFor(store, profiles, now)).entitlements;
 }
 
@@ -25,7 +32,7 @@ export async function entitlementsFor(store: Pick<LedgerStore, 'billing'>, profi
  * the personal profile; the set keeps it to one read either way).
  */
 export async function entitlementsWithFactsFor(
-  store: Pick<LedgerStore, 'billing'>,
+  store: CoverageStore,
   profiles: readonly ProfileForBilling[],
   now: Date,
   personUserId?: string,
@@ -50,19 +57,20 @@ function starterOn(store: Pick<LedgerStore, 'billing'>): boolean {
  * single-profile gate and /v1/me give the same answer. Only the profiles asked about change in `entitlements`.
  */
 async function applyStarterBusinessCap(
-  store: Pick<LedgerStore, 'billing'>,
+  store: CoverageStore,
   profiles: readonly ProfileForBilling[],
   entitlements: Map<string, Entitlement>,
   facts: BillingFactsRecord,
   now: Date,
   enforced: ReadonlySet<string>,
 ): Promise<Map<string, BusinessCapState>> {
+  const table = await highWaterLimitsOf(store, now);
   const owners = new Set<string>();
   for (const { organization } of profiles) {
     const isBusiness = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
     const entitlement = entitlements.get(organization.id);
     // MUT-734: a paid plan's businesses too, once PAID_BUSINESS_CAPS enforces their count.
-    if (isBusiness && entitlement && (entitlement.source === 'STARTER' || enforcedBusinessCapOf(entitlement, enforced) !== null)) owners.add(organization.ownerUserId!);
+    if (isBusiness && entitlement && (entitlement.source === 'STARTER' || enforcedBusinessCapOf(entitlement, enforced, table) !== null)) owners.add(organization.ownerUserId!);
   }
   if (owners.size === 0) return new Map();
   const owned = await store.billing.ownedBusinessesOf([...owners]);
@@ -72,7 +80,7 @@ async function applyStarterBusinessCap(
     const more = await store.billing.factsFor({ ownerUserIds: [...owners], organizationIds: missing.map((b) => b.organization.id) });
     for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, starterOn(store)));
   }
-  const states = applyBusinessCap(all, owned.map((b) => ({ organizationId: b.organization.id, ownerUserId: b.ownerUserId })), facts.activeBusinesses ?? new Map(), enforced);
+  const states = applyBusinessCap(all, owned.map((b) => ({ organizationId: b.organization.id, ownerUserId: b.ownerUserId })), facts.activeBusinesses ?? new Map(), enforced, table);
   for (const id of entitlements.keys()) entitlements.set(id, all.get(id)!);
   return states;
 }

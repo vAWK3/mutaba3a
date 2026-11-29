@@ -1,5 +1,6 @@
 import { HARD_CAP_PLANS } from '../billing/plans.js';
 import { nextPlanFor } from '../billing/plan-limit.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { stockLimitOf } from '../usage/caps.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
@@ -126,7 +127,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
     if (!organization || !creator || organization.personalOwnerUserId !== null || creator === user.id) return;
     if ((await store.memberships.find(user.id, organizationId))?.role === 'OWNER') return;
     const plan = await personPlanOf(store, creator, c.get('now')());
-    const cap = HARD_CAP_PLANS.has(plan) ? stockLimitOf(plan, 'partners') : null;
+    const cap = HARD_CAP_PLANS.has(plan) ? stockLimitOf(plan, 'partners', await limitsOf(store, c.get('now')())) : null;
     if (cap === null) return;
     const partners = (await store.memberships.listOwnersOf([organizationId])).filter((o) => o.userId !== creator).length;
     if (partners >= cap) throw new ApiError('CONFLICT', 'The creator’s plan includes no more partners', { reason: 'PLAN_LIMIT', limit: 'partners', plan, cap, nextPlan: nextPlanFor(plan) });

@@ -27,3 +27,39 @@ features:
       - Before, this Jerusalem month shows 0 of 50 documents and 0 of 100 scans, one business allowed
       - After the upload, scans read 1 of 100, level ok
       - Reloading counts nothing more
+  - id: plan-limits-increase
+    title: An operator's limit increase shows on the public plans list and on a Business person's Billing usage at once
+    tickets: [MUT-950]
+    paths:
+      - server/src/billing/plan-limits.ts
+      - server/src/billing/plan-limits-store.ts
+      - server/src/billing/plan-limits-cache.ts
+      - server/src/routes/plans.ts
+      - server/src/routes/admin-plan-limits.ts
+      - server/src/operator/actions/planLimits.ts
+      - server/src/repositories/memory.ts
+      - server/src/repositories/prisma.ts
+    steps:
+      - A person on the Business plan reads Billing's usage before the change
+      - The operator raises Business's documents a month by one
+      - The person reads Billing's usage again, and anyone opens the public plans list
+    expect:
+      - Before, the documents limit is the Business value in force
+      - After, the person's documents limit is one higher, with no wait and no sign-in again
+      - The public plans list shows the same new Business number
+  - id: plan-limits-decrease
+    title: An operator's limit decrease is announced with its date and leaves today's limit alone
+    tickets: [MUT-950]
+    paths:
+      - server/src/billing/plan-limits.ts
+      - server/src/routes/plans.ts
+      - server/src/routes/admin-plan-limits.ts
+      - server/src/operator/actions/planLimits.ts
+    steps:
+      - The operator lowers Firm's scans a month by one
+      - Anyone opens the public plans list
+      - The operator sets Firm's scans back to the value in force
+    expect:
+      - Firm's scans limit still shows today's number
+      - The change is listed as scheduled, from the first instant of the next Jerusalem month
+      - Setting the value in force again removes the announced change
