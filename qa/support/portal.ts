@@ -72,10 +72,12 @@ export function hostedProfile(p: StubProfile) {
     timezone: 'Asia/Jerusalem',
     writerOfRecord: p.writerOfRecord,
     access: submitter
-      ? SUBMITTER_ACCESS
-      : fed
-        ? { payments: 'read', expenses: 'read-write', capture: 'read-write' }
-        : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
+      ? { ...SUBMITTER_ACCESS, bills: 'none' }
+      : {
+          ...(fed ? { payments: 'read', expenses: 'read-write', capture: 'read-write' } : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
+          // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
+          ...(p.firm ? { bills: 'read-write' } : {}),
+        },
     income: submitter
       ? { received: false, owed: false, customer: 'optional' }
       : fed

@@ -7712,6 +7712,23 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ---
 
+## ADR-361: The Portal Shows Bills Under Spent, One Currency and One Bill per Payment at a Time; a Receipt Becomes a Bill on Its Review Page; Due Soon Is Butter (MUT-309, epic MUT-298; consumes ADR-360)
+
+**Status**: Accepted (2026-11-29; Basel approved the brief's D1–D7 as recommended, "Yes, build it"). Built, not yet run.
+**Context**: MUT-309 puts MUT-308's bills API in the portal. Brief: `.claude/designs/mut-309-portal-bills.md`; wireframe `mut-309-portal-bills-wireframe.html`.
+
+**Decision**:
+1. **Who sees bills**: `profile.firm` and `access.bills` read or read-write, signed in (`billsVisible`); writing needs read-write on a writable profile (`billsWritable`). Nothing else asks the server (no 409 `NOT_A_FIRM` in normal use).
+2. **D1**: a To-review receipt becomes a bill through an Expense · Bill switch on its review page (`?as=bill`), not a drawer over it, so the receipt stays beside the form. Save bill sends `receiptId` (one call, B308-13).
+3. **D2**: Bills is the last Expenses tab (after Receipts), overriding DR1's order, written before the Receipts tab existed.
+4. **D3, override of DR7 on the web**: due soon (today and the next seven days) is butter (`badge-warning`), not peach: DESIGN.md gives peach no web role. Overdue rose, partly paid neutral, paid mint, unpaid-and-later no pill. MUT-310 follows.
+5. **D4**: the portal pays one bill per payment (explicit allocation to that bill). Paying several of one vendor's bills (the API's `vendorId`) is a follow-up.
+6. **D5/D6**: a new bill is due 30 days after its bill date unless changed; "due soon" is seven days.
+7. **D7**: Home's Waiting lane lists bills due, by vendor and days, never amounts (home shows no totals).
+8. **We owe** sits beside Owed to us on the Owed page for the currency the switch shows; the switch covers both sides' currencies; a failed payables read never blanks Owed to us.
+
+**Consequences**: no server change. The VAT row of the expense form is reused by the bill form through a type cast (TD-393). MUT-312 adds the closed-month banner in the same banner slots.
+
 ## ADR-360: Vendor Bills Are Firm-Only, Session-Only Liabilities; a Bill Payment Is Fully Allocated to One Vendor and Posts One Read-Only Expense per Allocation; the VAT Share Is Rounded on the Running Total (MUT-308, epic MUT-298; builds ADR-099 d4/d5)
 
 **Status**: Active (built 2026-11-29, not yet verified or merged; Basel's yes needed to merge).

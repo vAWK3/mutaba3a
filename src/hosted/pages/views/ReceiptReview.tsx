@@ -32,6 +32,10 @@ import { hasOtherProfiles, useMovedToast } from '../../components/useMovedToast'
 import type { ReceiptReviewSearch } from '../../data/filters';
 import { ReceiptsUnavailable } from './ReceiptsGallery';
 import { PageHeader } from './shared';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
+import { billsVisible, billsWritable } from '../../data/billRules';
+import { useIsLocalMode } from '../../session/mode';
 
 /**
  * One receipt's review page (MUT-260 D1, layout B): the original large on one side, the expense form on the other
@@ -80,6 +84,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const me = useMe();
   const navigate = useNavigate();
   const { writable } = useWriteGate();
+  const local = useIsLocalMode();
   const queue = useReceipts(profile.id, 'to_review');
   const movedToast = useMovedToast();
   // MUT-503 (DR2): Move only where there is somewhere to move to and this profile may be written.
@@ -118,6 +123,9 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   }
 
   const filed = receipt.data.filingStatus === 'FILED';
+  // MUT-309 (S7, D1): a firm profile that may write bills chooses Expense or Bill; `?as=bill` keeps the choice.
+  const offerBill = billsVisible(profile, local) && billsWritable(profile, writable);
+  const asBill = offerBill && search.as === 'bill';
   return (
     <>
       {back}
@@ -145,7 +153,19 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   {t('hosted.receipts.review.reading')}
                 </p>
               )}
-              <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} />
+              {offerBill && (
+                <SegmentedTabs<'expense' | 'bill'>
+                  className="hp-receipt-save-as"
+                  label={t('hosted.bills.receipt.saveAs')}
+                  options={[
+                    { value: 'expense', label: t('hosted.bills.receipt.expense') },
+                    { value: 'bill', label: t('hosted.bills.receipt.bill') },
+                  ]}
+                  value={asBill ? 'bill' : 'expense'}
+                  onChange={(choice) => setSearch({ ...search, as: choice === 'bill' ? 'bill' : undefined })}
+                />
+              )}
+              {asBill ? <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} /> : <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} />}
             </>
           )}
         </section>
@@ -426,6 +446,24 @@ function useLateSuggestion(form: HostedExpenseForm['form'], suggested: ExpenseRe
 
 /** D10, A3: the expense a filed receipt sits on, from the gallery's list item when cached, else the expense itself. */
 function FiledSummary({ profile, receipt }: { profile: HostedProfile; receipt: ExpenseReceipt }) {
+  // MUT-309 (B308-13): a receipt filed on a bill says so and opens the bill.
+  if (receipt.billId) return <FiledOnBill profileId={profile.id} billId={receipt.billId} />;
+  return <FiledOnExpense profile={profile} receipt={receipt} />;
+}
+
+function FiledOnBill({ profileId, billId }: { profileId: string; billId: string }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hp-receipt-filed">
+      <h2 className="hp-receipt-filed-title">{t('hosted.bills.receipt.onBill')}</h2>
+      <Link to={`/p/${profileId}/expenses/bills`} search={{ bill: billId }} className="hp-link" data-testid="receipt-open-bill">
+        {t('hosted.bills.posted.open')}
+      </Link>
+    </div>
+  );
+}
+
+function FiledOnExpense({ profile, receipt }: { profile: HostedProfile; receipt: ExpenseReceipt }) {
   const { t, language } = useLanguage();
   const queryClient = useQueryClient();
   const listed = cachedListItem(queryClient, profile.id, receipt.id)?.expense ?? null;

@@ -1,6 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { FakeBills, type StubBill } from './billsApi';
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -231,6 +232,8 @@ export interface StubLibraryReceipt {
   completedAt: string | null;
   /** MUT-503: the profile it is on; absent = every profile sees it (the fixtures before moves existed). */
   profileId?: string;
+  /** MUT-309: the bill it was filed on (B308-13). */
+  billId?: string | null;
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -475,6 +478,8 @@ export interface StubVatPeriod {
 
 export interface FakeApiSeed {
   profiles: StubProfile[];
+  /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
+  bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /** How many customer(i) clients (Client 1, Client 2, …). */
@@ -999,6 +1004,8 @@ export class FakeApi {
 
   /** MUT-783: the owner's VAT period; "Done" moves it to CLIENT_DONE. */
   vatPeriod: StubVatPeriod | null;
+  /** MUT-309: bills, bill payments and payables. */
+  private readonly billsFake: FakeBills;
 
   constructor(seed: FakeApiSeed) {
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
@@ -1033,6 +1040,30 @@ export class FakeApi {
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
+    this.billsFake = new FakeBills(seed.bills ?? [], {
+      today: this.today,
+      postExpense: (x) => {
+        const made = { ...expense(this.serial++, { amount: x.amount, currency: x.currency as Currency, occurredOn: x.occurredOn, vendor: x.vendor, title: x.title, categoryId: x.categoryId }), id: this.nextId(0x9), postedBy: { billId: x.billId, billPaymentId: x.billPaymentId } } as StubExpense;
+        this.expenses.unshift(made);
+        return made.id;
+      },
+      removeExpense: (expenseId) => {
+        const at = this.expenses.findIndex((x) => x.id === expenseId);
+        if (at >= 0) this.expenses.splice(at, 1);
+      },
+      fileReceipt: (receiptId, billId) => {
+        const found = (this.libraryReceipts ?? []).find((r) => r.id === receiptId && r.status === 'READY');
+        if (!found) return 'missing';
+        if (found.filingStatus === 'FILED') return 'filed';
+        found.filingStatus = 'FILED';
+        found.billId = billId;
+        return 'ok';
+      },
+      freeReceipts: (billId) => {
+        for (const r of this.libraryReceipts ?? []) if (r.billId === billId) Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW' });
+      },
+      receiptsOf: (billId) => (this.libraryReceipts ?? []).filter((r) => r.billId === billId),
+    });
     this.accountantAccess = seed.accountantAccess ?? true;
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
@@ -1526,6 +1557,11 @@ export class FakeApi {
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
 
+    // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
+    if (resource === 'bills' || resource === 'bill-payments' || (resource === 'summaries' && id === 'payables')) {
+      const answered = this.billsFake.answer(method, path, query, e.body, e.headers['if-match']);
+      if (answered) return answered;
+    }
     if (resource === 'summaries') {
       if (id === 'organization') return json({ asOf: '2026-10-15', currencies: this.summary });
       if (id === 'activity') return this.activityAnswer(named, q);
