@@ -400,8 +400,14 @@ test('An expense’s currency is changed in its edit drawer: ILS → USD saves 8
     taxi.version = 2;
     await drawer.getByLabel('Currency').selectOption('EUR');
     await drawer.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('This expense changed elsewhere — showing the latest version');
+    // MUT-277: a bar in the drawer above Cancel and Save, not a toast over them
+    const bar = drawer.getByRole('alert');
+    await expect(bar).toContainText('This expense changed elsewhere — showing the latest version');
     await expect(drawer).toBeVisible();
+    const barBox = await bar.boundingBox();
+    const cancelBox = await drawer.getByRole('button', { name: 'Cancel' }).boundingBox();
+    expect(barBox && cancelBox && barBox.y + barBox.height <= cancelBox.y).toBe(true);
+    await expect(page.locator('.hp-toast')).toHaveCount(0);
   });
 });
 

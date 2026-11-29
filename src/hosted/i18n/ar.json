@@ -300,7 +300,7 @@
     "roleNotPermitted": "دورك في هذا الملف لا يسمح بذلك.",
     "filters": {
       "client": "العميل",
-      "matter": "القضية",
+      "matter": "الملف",
       "currency": "العملة",
       "status": "الحالة",
       "kind": "النوع",
@@ -398,16 +398,16 @@
       "dueToday": "مستحق اليوم",
       "notYetDue": "لم يستحق بعد",
       "unallocated": "غير مخصّص بعد",
-      "matters": "القضايا",
+      "matters": "الملفات",
       "matterColumns": {
-        "matter": "القضية",
+        "matter": "الملف",
         "agreed": "المتفق عليه",
         "posted": "المفوتر",
         "paid": "المدفوع",
         "outstanding": "المستحق",
         "status": "الحالة"
       },
-      "noMatters": "لا قضايا بأتعاب لهذا العميل بعد.",
+      "noMatters": "لا ملفات بأتعاب لهذا العميل بعد.",
       "business": {
         "title": "بيانات المنشأة",
         "add": "إضافة بيانات المنشأة",
@@ -461,15 +461,15 @@
       }
     },
     "matters": {
-      "add": "إضافة قضية",
-      "addFailed": "تعذّرت إضافة القضية. حاول مجدداً.",
-      "needsClient": "اختر عميلاً أولاً لإضافة قضية."
+      "add": "إضافة ملف",
+      "addFailed": "تعذّرت إضافة الملف. حاول مجدداً.",
+      "needsClient": "اختر عميلاً أولاً لإضافة ملف."
     },
     "receivables": {
       "title": "المستحقات",
       "columns": {
         "client": "العميل",
-        "matter": "القضية",
+        "matter": "الملف",
         "due": "الاستحقاق",
         "gross": "المبلغ",
         "paid": "المدفوع",
@@ -504,7 +504,7 @@
       "hideAllocations": "إخفاء أين ذهبت هذه الدفعة",
       "allocations": {
         "title": "خُصّصت إلى",
-        "matter": "القضية",
+        "matter": "الملف",
         "amount": "المبلغ",
         "remaining": "المتبقي على ذلك المستحق",
         "none": "لم تُخصَّص لأي مستحق بعد."
@@ -565,8 +565,8 @@
         "vendorAlias": "يطابق «{name}»",
         "client": "العميل",
         "clientPlaceholder": "ابحث عن عميل",
-        "matter": "القضية",
-        "matterPlaceholder": "ابحث عن قضية",
+        "matter": "الملف",
+        "matterPlaceholder": "ابحث عن ملف",
         "category": "الفئة",
         "categoryPlaceholder": "اختر فئة",
         "notes": "ملاحظات",
@@ -600,8 +600,8 @@
       "errors": {
         "categoryArchived": "هذه الفئة لم تعد متاحة — اختر فئة أخرى",
         "customerNotFound": "هذا العميل لم يعد متاحاً",
-        "projectNotFound": "هذه القضية لم تعد متاحة",
-        "projectCustomerMismatch": "هذه القضية تابعة لعميل آخر",
+        "projectNotFound": "هذا الملف لم يعد متاحاً",
+        "projectCustomerMismatch": "هذا الملف تابع لعميل آخر",
         "amountInvalid": "أدخل مبلغاً صالحاً",
         "dateInvalid": "أدخل تاريخاً صالحاً",
         "dateTooOld": "لا يمكن أن يكون التاريخ قبل أكثر من عشر سنوات",
@@ -740,8 +740,8 @@
       "dueDate": "تاريخ الاستحقاق (اختياري)",
       "dueDateHint": "إن تُرك فارغاً: ١٥ من الشهر التالي.",
       "method": "طريقة الدفع",
-      "matter": "القضية (اختياري)",
-      "matterPlaceholder": "اختر قضية",
+      "matter": "الملف (اختياري)",
+      "matterPlaceholder": "اختر ملفاً",
       "notes": "ملاحظات (اختياري)",
       "notesPlaceholder": "أي شيء يستحق التذكّر",
       "saved": {
@@ -761,9 +761,9 @@
         "clientRequiredOwed": "المستحق يحتاج إلى عميل",
         "clientRequired": "اختر عميلاً",
         "clientNotFound": "هذا العميل غير موجود في هذا الملف",
-        "matterNotFound": "هذه القضية غير موجودة في هذا الحساب",
-        "matterMismatch": "هذه القضية تابعة لعميل آخر",
-        "matterCurrency": "هذه القضية بعملة {currency}. سجّل الدخل بعملة {currency} أو اختر قضية أخرى.",
+        "matterNotFound": "هذا الملف غير موجود في هذا الحساب",
+        "matterMismatch": "هذا الملف تابع لعميل آخر",
+        "matterCurrency": "هذا الملف بعملة {currency}. سجّل الدخل بعملة {currency} أو اختر ملفاً آخر.",
         "saveFailed": "تعذّر حفظ هذا القيد. حاول مرة أخرى.",
         "network": "تعذّر الاتصال. حاول مرة أخرى."
       }

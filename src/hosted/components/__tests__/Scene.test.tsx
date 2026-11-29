@@ -128,6 +128,37 @@ describe('Scene', () => {
     expect(container.querySelector('svg')).toHaveAttribute('height', '160');
   });
 
+  describe('MUT-309 bills scenes (Claude Design, 2026-11-29)', () => {
+    afterEach(() => {
+      document.documentElement.dir = '';
+    });
+
+    it.each(['bills-empty', 'bill-paid'] as const)('%s is drawn, with its own -rtl drawing', (name) => {
+      expect(SCENE_NAMES).toContain(name);
+      expect(sceneArtFor(name)).toEqual({ name, placeholder: false });
+      expect(sceneArtFor(name, 'rtl')).toEqual({ name: `${name}-rtl`, placeholder: false });
+    });
+
+    it('paints with the three tokens only, peach-strong included', () => {
+      const { container } = render(<Scene name="bills-empty" />);
+      expect(container.innerHTML).not.toMatch(/#[0-9a-f]{6}/i);
+      expect(container.querySelector('[data-part="nuqta"]')).toHaveAttribute('fill', 'var(--m-peach-strong)');
+    });
+
+    it("bill-paid names its parts for the motion (paper, stamp, check) and takes the bill-paid motion's class", () => {
+      const { container } = render(<Scene name="bill-paid" motion="bill-paid" />);
+      for (const part of ['paper', 'stamp', 'check']) expect(container.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+      expect(container.firstElementChild).toHaveClass('hp-scene--bill-paid');
+    });
+
+    it('the bills drop-in and the bill-paid spot use the motion tokens, and rest on the still under reduced motion', () => {
+      const css = readFileSync(join(process.cwd(), 'src/hosted/hosted.css'), 'utf8');
+      expect(css).toMatch(/\.hp-bills-empty \{[^}]*--scene-drop-ease: var\(--ease-spring\)/);
+      expect(css).toMatch(/\.hp-scene--bill-paid \[data-part="stamp"\] \{[^}]*var\(--ease-overshoot\)/);
+      expect(css).toMatch(/\.hp-scene--bill-paid \*[^{]*\{ animation: none !important; \}/);
+    });
+  });
+
   it('rests the drop-in on its final frame under reduced motion', () => {
     const css = readFileSync(join(process.cwd(), 'src/hosted/hosted.css'), 'utf8');
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.hp-scene--drop-in \[data-part="nuqta"\] \{ animation: none; \}/);

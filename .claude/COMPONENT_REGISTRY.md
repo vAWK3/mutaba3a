@@ -2767,4 +2767,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
 | `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
 | `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
+| `src/hosted/components/CountingAmount.tsx` | `CountingAmount({ value, currency, delayMs? })`: a money figure that counts on the spring (minor units), a dash for null, a 150 ms fade under reduced motion; digits aria-hidden, the final figure in `.sr-only`, no live region (2026-11-29 art) | Record payment's Left after this, the bill drawer's Left |
+| `src/hosted/components/bills/BillStatePill.tsx` | `BillStatePill({ bill, today, swap? })`: the drawer's pill that turns to Paid in place after a payment (`.hp-bill-pill`) | `BillDrawer` |
+| `src/hosted/components/BillStatusBadge.tsx` | also `useBillBadge(bill, today, always?)`: variant, tone and words | `BillStatusBadge`, `BillStatePill` |
+| `src/hosted/components/QueryView.tsx` | `Empty` gains `art?` (a scene above the title) and `className?` | Bills' No bills yet |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStat` gains `figure?` (drawn instead of the plain amount) | `BillAmounts({ countLeft })` |
+| `src/hosted/components/Scene.tsx` | `SceneMotion` gains `bill-paid`; the drop-in reads `--scene-drop-distance`, `--scene-drop-duration`, `--scene-drop-ease` | the bill drawer's spot, `.hp-bills-empty` |
 

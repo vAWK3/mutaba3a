@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { Badge, type BadgeVariant } from '../../components/ui/Badge';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
@@ -11,17 +12,12 @@ import { billTone, daysBetween, type BillTone } from '../data/billRules';
  */
 const VARIANT: Record<Exclude<BillTone, 'open'>, BadgeVariant> = { overdue: 'overdue', dueToday: 'warning', dueSoon: 'warning', partial: 'neutral', paid: 'paid' };
 
-export function BillStatusBadge({ bill, today, always = false }: { bill: Pick<Bill, 'status' | 'dueDate' | 'paid' | 'outstanding'>; today: string; always?: boolean }) {
+/** The pill's variant, tone and words for a bill, or null where it has none (an unpaid bill due later, unless `always`). */
+export function useBillBadge(bill: Pick<Bill, 'status' | 'dueDate' | 'paid' | 'outstanding'>, today: string, always = false): { variant: BadgeVariant; tone: BillTone; label: string } | null {
   const { t } = useLanguage();
   const tp = useTp();
   const tone = billTone(bill, today);
-  if (tone === 'open') {
-    return always ? (
-      <Badge variant="neutral" size="sm">
-        {t('hosted.bills.state.UNPAID')}
-      </Badge>
-    ) : null;
-  }
+  if (tone === 'open') return always ? { variant: 'neutral', tone, label: t('hosted.bills.state.UNPAID') } : null;
   const days = daysBetween(today, bill.dueDate);
   const label =
     tone === 'overdue'
@@ -33,9 +29,15 @@ export function BillStatusBadge({ bill, today, always = false }: { bill: Pick<Bi
           : tone === 'partial'
             ? t('hosted.bills.state.PARTIAL')
             : t('hosted.bills.state.SETTLED');
+  return { variant: VARIANT[tone], tone, label };
+}
+
+export function BillStatusBadge({ bill, today, always = false }: { bill: Pick<Bill, 'status' | 'dueDate' | 'paid' | 'outstanding'>; today: string; always?: boolean }) {
+  const badge = useBillBadge(bill, today, always);
+  if (!badge) return null;
   return (
-    <Badge variant={VARIANT[tone]} size="sm" data-tone={tone}>
-      {label}
+    <Badge variant={badge.variant} size="sm" data-tone={badge.tone === 'open' ? undefined : badge.tone}>
+      {badge.label}
     </Badge>
   );
 }

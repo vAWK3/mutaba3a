@@ -65,6 +65,26 @@
 - Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `clientBooksRules.test.ts`.
 - Phone gating: MUT-789 in `mutaba3a-flutter` reads the same `roles`.
 
+## 2026-11-29 · MUT-309: Claude Design's bills art and motion, and `bill_payment_recorded`
+- **Added** four scenes from Claude Design: `bills-empty` (+`-rtl`, 160x160) and `bill-paid` (+`-rtl`, 120x96) in `assets/illustrations/source/`, normalised to the scene dialect (the c2pa `<metadata>` stripped, root attributes trimmed, `<line>` drawn as `<path>`, `#D8953D` recoloured to the generator's peach-strong `#E89960`; `bill-paid`'s parts named `paper`, `stamp`, `check`). Both in `MOMENTS` (minimal, rtl). Only these four generated components and their barrel lines are committed: main's other generated output is stale and fix/main-red-tests regenerates it.
+- **Added** the three motions from `.claude/designs/mut-309-motion-notes.md`: (1) Record payment's "Left after this" counts on the spring (380/34/1) once typing pauses 120 ms, a dash cross-fades in when over what's left (`CountingAmount`); (2) after the last payment the pill turns to Paid in place (`BillStatePill`: ground cross-fade, 4 px word slide, width spring, 260 ms), Left counts to 0.00 and the `bill-paid` spot plays once (paper rise, stamp overshoot, check draw; done by 600 ms; not after Edit and back, not on a reopened drawer); focus returns to the drawer title and the polite live region says "Payment recorded · ₪0.00 left"; (3) the empty Bills list shows `bills-empty` with its nuqta dropping 18 px on the spring in 600 ms. Reduced motion: 150 ms fades, the still spot, the drop-in's final frame.
+- **Added** `bill_payment_recorded` (contract 2.17.0; portal, ios, android): `currency`, `paid_in_full`, `part_number`, `place: drawer`; never the amount or vendor. Sent by `BillPayPane` through `trackPortal` (release-only and opt-in, ADR-236/ADR-090) once the server confirms.
+- **Changed** `Empty` takes `art` and `className`; `MoneyStat` takes `figure`; `BillStatusBadge` exposes `useBillBadge`; the shared drop-in reads `--scene-drop-distance/-duration/-ease` (defaults unchanged).
+- Hebrew: the portal has no `he.json` yet (MUT-686), so the live-region copy exists in ar and en only; it joins with MUT-686.
+- Files: `assets/illustrations/source/bill*.svg`, `src/components/illustrations/generated/{Bill*Scene.tsx,index.ts}`, `scripts/validate_illustrations.mjs`, `src/hosted/components/{CountingAmount,Scene,QueryView,MoneyStrip,BillStatusBadge}.tsx`, `src/hosted/components/bills/{BillStatePill,BillDrawer,BillPayPane,BillAmounts}.tsx`, `src/hosted/pages/views/BillsList.tsx`, `src/hosted/hosted.css`, `src/hosted/analytics/portalAnalytics.ts`, `docs/analytics/events.json`, tests, `qa/features/portal/bills.yaml`, `qa/specs/portal/bills.spec.ts`.
+
+## 2026-11-29 · MUT-277 release fix: Matter is «الملف», the expense drawer's conflict bar and field order
+
+Basel approved all three on 2026-11-29 after comparing the built expense edit drawer with its design.
+
+### Fixed
+- **Arabic Matter label:** the portal's Arabic says «الملف» (never «القضية»; MTB3A is for everyone, not only lawyers): 18 strings in `src/hosted/i18n/ar.json` (the Matter label and picker, Matters on a client, "إضافة ملف", "تعذّرت إضافة الملف", the not-found, mismatch and currency refusals), with gender agreement («هذا الملف لم يعد متاحاً», «اختر ملفاً آخر»). Hebrew and English untouched. A parity test now refuses any `قضي`/`قضا` in the dictionary.
+- **"Changed elsewhere":** the expense edit drawer shows it as a `.hp-banner-error` bar inside the drawer's footer, above Cancel and Save, not a toast over them. Same copy; the form still refills at the latest version, and the bar clears on the next Save (`ExpenseDrawer.tsx`, `.drawer-footer-banner` in `index.css`).
+- **Field order (add and edit):** Category now follows Vendor, then Client and Matter, then Notes (`ExpenseFormFields.tsx`, shared by both drawers).
+
+### Files
+`src/hosted/i18n/ar.json`, `src/hosted/components/ExpenseDrawer.tsx`, `src/components/expenses/ExpenseFormFields.tsx`, `src/index.css`, tests (`ExpenseDrawer`, `ExpenseFormFields`, `i18n/parity`), `qa/specs/portal/expenses.spec.ts` (`portal.expenses.edit-currency`).
+
 ## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
 
 Basel's decisions of 2026-11-29 on the built drawer. Build-only session: tests written first, not run (only `tsc`).

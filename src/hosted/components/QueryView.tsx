@@ -109,9 +109,11 @@ export function Skeleton({ strip = false, rows = SKELETON_ROWS }: { strip?: bool
   );
 }
 
-export function Empty({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+/** `art` (MUT-309): a scene above the title, e.g. `<Scene name="bills-empty" motion="drop-in" />`; `className` places it. */
+export function Empty({ title, body, action, art, className }: { title: string; body?: string; action?: ReactNode; art?: ReactNode; className?: string }) {
   return (
-    <div className="hp-empty">
+    <div className={className ? `hp-empty ${className}` : 'hp-empty'}>
+      {art}
       <h2>{title}</h2>
       {body && <p>{body}</p>}
       {action}
