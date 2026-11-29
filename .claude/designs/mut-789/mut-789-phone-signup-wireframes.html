@@ -154,6 +154,17 @@ h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 12px 0 20px; 
 .desk .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .desk .choice { min-height: 120px; margin: 0; }
 .desk p.ref { font-size: 13px; color: var(--ink2); margin: 0 0 16px; }
+.chip {
+  align-self: flex-start; min-height: 32px; margin: -4px 0 16px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--lav); color: var(--lav-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.overlay { position: absolute; inset: 0; background: rgba(20, 14, 28, .35); display: flex; align-items: flex-end; }
+.sheet {
+  width: 100%; padding: 16px 20px 32px; border-radius: 28px 28px 0 0; background: var(--surface);
+  display: grid; gap: 8px;
+}
+.sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheet-title { font-size: 20px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -182,6 +193,7 @@ h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 12px 0 20px; 
           <ol>
             <li>Choice: business → name → currency → country → Home with Get started</li>
             <li>Choice: private → scan intro → check details → saved → Scan a receipt (restarts)</li>
+            <li>Later, private only: You → Add a business → name → currency → country → Home</li>
           </ol>
         </div>
         <div class="note">
@@ -192,7 +204,7 @@ h1 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 12px 0 20px; 
           <h3>Open questions</h3>
           <ol>
             <li>Does the choice come before the one-time welcome (MUT-407), or replace it? Where does the Starter step (MUT-731) land after the choice?</li>
-            <li>Business flag: this choice sets it (MUT-787). Can a person change the answer later? No frame yet.</li>
+            <li>Business flag: this choice sets it (MUT-787). It never changes. A private person can add a business later (no frame yet); a business keeps its personal account as is.</li>
             <li>Private path's last button restarts the scan flow. Should it open the capture screen instead?</li>
             <li>Get started card: three steps are a draft. Should it hide itself when all are done (card-hide motion)?</li>
             <li>Currency and country: short lists here. Full list with search, or default from the device's locale?</li>
@@ -234,7 +246,10 @@ const STR = {
     p2T: 'راجع التفاصيل', fV: 'المورّد', fA: 'المبلغ', fD: 'التاريخ',
     vendor: 'مكتبة النور', date: '28 تشرين الثاني 2026', save: 'احفظ المصروف',
     p3T: 'تم الحفظ', p3B: 'أُضيف المصروف إلى مصاريفك.', scan: 'امسح إيصالًا',
-    of: n => `${n} من 3`, chev: '›'
+    of: n => `${n} من 3`, chev: '›',
+    chip: 'خطة البداية', sheetT: 'أنت على خطة البداية المجانية',
+    sheetRows: ['ملف تجاري واحد وملفك الشخصي', '3 مستندات و12 مسحًا في الشهر', 'الربط مع سلطة الضرائب: من خطة مستقل وأعلى'],
+    close: 'إغلاق', youT: 'حسابك', planRow: 'الخطة', settings: 'الإعدادات', addBiz: 'أضف نشاطًا تجاريًا'
   },
   en: {
     back: 'Back', close: 'Close', next: 'Continue',
@@ -248,7 +263,10 @@ const STR = {
     p2T: 'Check the details', fV: 'Vendor', fA: 'Amount', fD: 'Date',
     vendor: 'Al Noor Stationery', date: '28 Nov 2026', save: 'Save expense',
     p3T: 'Saved', p3B: 'The expense is in your list.', scan: 'Scan a receipt',
-    of: n => `${n} of 3`, chev: '‹'
+    of: n => `${n} of 3`, chev: '‹',
+    chip: 'Starter', sheetT: "You're on Starter, free",
+    sheetRows: ['1 business and your personal profile', '3 documents and 12 scans a month', 'Tax Authority connection: Solo and above'],
+    close: 'Close', youT: 'You', planRow: 'Plan', settings: 'Settings', addBiz: 'Add a business'
   }
 };
 
@@ -260,7 +278,11 @@ const IDS = [
   ['biz-home', '5 · Business: Home + Get started', 'art: getstarted-card 120×96'],
   ['priv-1', '6 · Private: scan intro', 'art: private-intro 200 (square)'],
   ['priv-2', '7 · Private: check details', 'art: private-review 120×96'],
-  ['priv-3', '8 · Private: saved', 'art: private-saved 160 (square)']
+  ['priv-3', '8 · Private: saved', 'art: private-saved 160 (square)'],
+  ['plan-sheet', '9 · Starter sheet (from Home or You)', 'no art'],
+  ['priv-home', '10 · Private: Home with Starter chip', 'no art'],
+  ['you', '11 · You: Plan row', 'no art'],
+  ['you-private', '12 · You (private): Add a business', 'no art']
 ];
 const NAMES = Object.fromEntries(IDS.map(([id, label]) => [id, label]));
 
@@ -306,6 +328,22 @@ function ctaAttrs(id, to, live) {
 
 function screen(id, live) {
   const s = STR[state.lang];
+  if (id === 'plan-sheet') return screen(state.sheetFrom || 'biz-home', live) + planSheet(s, live);
+  if (id === 'you' || id === 'you-private') {
+    const addBiz = id !== 'you-private' ? '' :
+      `<button class="row" type="button"${live ? ' data-act="go" data-to="biz-name"' : ''}><span>${s.addBiz}</span><span aria-hidden="true">${s.chev}</span></button>`;
+    const tabs = s.tabs.map((t, i) => `<div class="tab${i === 3 ? ' on' : ''}"><i></i>${t}</div>`).join('');
+    return `<div class="scr" style="padding-bottom:0">
+      ${topbar(id, live, s)}
+      <h1 style="margin-top:4px">${s.youT}</h1>
+      <div class="group">
+        <button class="row" type="button"${live ? ' data-act="go" data-to="plan-sheet"' : ''}><span>${s.planRow}</span><span>${s.chip} ${s.chev}</span></button>
+        ${addBiz}
+        <div class="row"><span>${s.settings}</span><span aria-hidden="true">${s.chev}</span></div>
+      </div>
+      <nav class="tabs" aria-label="${s.youT}">${tabs}</nav>
+    </div>`;
+  }
   if (id === 'choice') {
     return `<div class="scr">${topbar(id, live, s)}
       <h1>${s.choiceQ}</h1>
@@ -344,8 +382,8 @@ function screen(id, live) {
       <button class="cta" type="button"${ctaAttrs(id, 'biz-home', live)}>${s.next}</button>
     </div>`;
   }
-  if (id === 'biz-home') {
-    const card = state.gsHidden ? '' : `<div class="card">
+  if (id === 'biz-home' || id === 'priv-home') {
+    const card = (id !== 'biz-home' || state.gsHidden) ? '' : `<div class="card">
         <button class="iconbtn" type="button" style="position:absolute;top:6px;inset-inline-end:6px" aria-label="${s.close}"${live ? ' data-act="dismiss"' : ''}>×</button>
         <div class="art" style="width:120px;height:96px;margin:0 auto 12px">art: getstarted-card</div>
         <h2>${s.gsT}</h2>
@@ -355,7 +393,7 @@ function screen(id, live) {
     return `<div class="scr" style="padding-bottom:0">
       ${topbar(id, live, s)}
       <h1 style="margin-top:4px">${s.homeT}</h1>
-      ${card}
+      <button class="chip" type="button"${live ? ' data-act="go" data-to="plan-sheet"' : ''}>${s.chip}</button>      ${card}
       <div class="skel" style="width:70%"></div><div class="skel"></div><div class="skel" style="width:85%"></div>
       <nav class="tabs" aria-label="${s.homeT}">${tabs}</nav>
     </div>`;
@@ -391,6 +429,15 @@ function screen(id, live) {
   return '';
 }
 
+function planSheet(s, live) {
+  const rows = s.sheetRows.map(t => `<div class="gsrow"><span class="dot"></span><span>${t}</span></div>`).join('');
+  return `<div class="overlay"><div class="sheet" role="dialog" aria-label="${s.sheetT}">
+    <div class="sheet-top"><span class="sheet-title">${s.sheetT}</span>
+      <button class="iconbtn" type="button" aria-label="${s.close}"${live ? ' data-act="back"' : ''}>×</button></div>
+    ${rows}
+  </div></div>`;
+}
+
 function phone(id, live) {
   return `<div class="phone" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${state.lang}">${screen(id, live)}</div>`;
 }
@@ -411,7 +458,10 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (act === 'go') { state.stack.push(state.cur); state.cur = el.dataset.to; }
+  if (act === 'go') {
+    if (el.dataset.to === 'plan-sheet') state.sheetFrom = state.cur;
+    state.stack.push(state.cur); state.cur = el.dataset.to;
+  }
   else if (act === 'back') { state.cur = state.stack.pop() || 'choice'; }
   else if (act === 'restart') { state.stack = ['choice']; state.cur = 'priv-1'; }
   else if (act === 'jump') { state.stack = []; state.cur = el.dataset.to; }

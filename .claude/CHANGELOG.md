@@ -28,6 +28,23 @@
 
 ---
 
+## 2026-11-29 · MUT-789: phone signup art, motion and wireframe decisions (design only)
+
+### Added
+- Claude Design art for the phone signup in `assets/illustrations/source/`: `private-intro` (+`-rtl`), `private-review` (+`-rtl`), `private-saved`, `getstarted-card` (+`-rtl`); the icon `assets/icons/source/choice-business.svg`. Three colours, no text, no transforms, named moving parts.
+- Motion specs in `docs/design/motion/2026-11-29-signup/` (scan intro, check details, saved, Get started card, screen push), each with key frames, a reduced-motion still, GIF and MP4.
+- Wireframe frames for the Starter chip and sheet on Home and You (Basel's choice for the Starter notice), a private Home, and You › Add a business for a private user.
+- A Claude Design prompt and input zip to re-export 44 scenes with their named groups kept (`.claude/designs/mut-789/claude-design-prompt-reexport-ids.md`).
+
+### Changed
+- 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 stay as they are (`held-corrections.txt`): their re-export dropped named groups that the motion specs animate.
+- The brief records Basel's decisions: terms → choice → paths, the welcome leaves the signup path, the business answer never changes, the Arabic copy is confirmed. It also fixes two errors: the card hide reuses the existing `card-hide`, and the screen push enters from the left in Arabic.
+
+### Technical
+- Design artifacts only. No app code, no generated Dart; the Flutter illustration generator still has to be run for the new scenes.
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed

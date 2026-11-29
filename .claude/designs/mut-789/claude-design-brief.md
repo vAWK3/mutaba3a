@@ -45,14 +45,14 @@ Sizes are the width used on the phone. Each asset ships **plain** and, where mar
 |---|---|---|---|---|---|---|
 | `private-intro` | Private 1 (scan intro) | 200 × 200 | A receipt slip lifting into a camera frame, the frame's corners drawn | yes (the slip's text-side) | new; the onboarding scene is the other option | M1: loops quietly |
 | `private-review` | Private 2 (check details) | 120 × 96 | A receipt with three lines (vendor, amount, date) | yes (the lines start on the right) | new | M2: lines draw in |
-| `private-saved` | Private 3 (saved) | 160 × 160 | A check mark on a receipt | no (a check is symmetrical) | **reuse candidate:** `milestone-first-scan.svg` already does "first scan". Use it if it fits; then no new art. | M3: check draws once |
-| `getstarted-card` | Business 5 (Home card) | 120 × 96 | A checklist with three open boxes | yes (the checklist text side) | new, in progress. The done state is the existing `getstarted-done.svg`, reused as is. | M4: card rise; step fill (existing spec) |
-| `choice-business` | Choice (business option) | 26 px glyph in a 48 px tile | A storefront (roof, door, window) | no | new **icon**, not a scene. Line icon, `currentColor`, 24 px grid, 1.8 stroke. | none |
+| `private-saved` | Private 3 (saved) | 160 × 160 | A check mark on a receipt, a peach dot beside it | no (one file, mirror-free) | new. `milestone-first-scan` is not reused: it is a "your first" badge with directional text bars. | M3: check draws once |
+| `getstarted-card` | Business 5 (Home card) | 120 × 96 | A card with three open boxes | yes (the card's text side) | new. The done state is the existing `getstarted-done.svg`, reused as is. | M4: card rise; step fill (existing spec) |
+| `choice-business` | Choice (business option) | 26 px glyph in a 48 px tile | A storefront with an awning, a door and a window | no | new **icon**, not a scene. Line icon, `currentColor`, 24 px grid, 1.8 stroke. | none |
 | `choice-person` | Choice (private option) | 26 px glyph in a 48 px tile | A person bust | no | **exists:** `assets/icons/source/person.svg`. Use it, unchanged. | none |
 
 Not needed (lists and forms carry no art): business name, currency, country, the Home skeleton lines.
 
-Open for Claude Design: `private-intro` and the onboarding scene (`onboarding.svg`) are close. If the welcome already uses the onboarding scene, a new drawing of the same idea is worth it only if it reads as "scan a receipt".
+Settled: `private-intro` is a new drawing, not the onboarding scene (`onboarding.svg`), because it shows a receipt meeting the camera rather than the welcome's arch.
 
 ## 4. Motion specs
 
@@ -72,8 +72,8 @@ All durations and curves come from the app's tokens (`mutaba3a_theme.dart`, `MMo
 | **M1** `private-intro` | The slip slides into the frame, then the camera corners pulse once. Then rest. | slip: 420 ms `spring`; corners: 300 ms `easeInOut` | Loops quietly after the first play: 4 s hold, 300 ms pulse | Final frame, no loop, no pulse |
 | **M2** `private-review` | The three lines draw in, top to bottom, 14 px rise and opacity from 0.35 | 420 ms `spring` per line, 50 ms stagger | no | Final frame |
 | **M3** `private-saved` | The check draws its stroke once, then the peach tick settles | stroke 600 ms `overshoot`; tick 200 ms `spring` after | no | Final frame (check drawn) |
-| **M4** `getstarted-card` | Card rises 14 px with opacity from 0.35; each box fills when its step is done (existing `step-done` spec); the card hides when dismissed (existing `card-hide`, 200 ms) | rise 420 ms `spring`; fill and hide per the existing specs | no | Final frame; hide is a 150 ms fade |
-| **Screen push** (all) | Forward and back slide along the start side (right in Arabic) | 420 ms `spring` | — | 150 ms fade |
+| **M4** `getstarted-card` | Card rises 14 px with opacity from 0.35; each box fills when its step is done (existing `step-done` spec); the card hides when dismissed (existing `card-hide`: opacity 200 ms linear, scale and height 300 ms spring) | rise 420 ms `spring`; fill and hide per the existing specs | no | Final frame; hide is a 150 ms fade |
+| **Screen push** (all) | Forward brings the next screen in from the inline end (left in Arabic, right in English); the old screen moves 30% toward the inline start. Back is the reverse. | 420 ms `spring` | — | 150 ms cross-fade |
 
 Keep it quiet. The celebration is M3 only; nothing else overshoots. No motion on the choice cards beyond the 120 ms press.
 
@@ -101,8 +101,31 @@ Test each art on canvas and surface in both themes. The line work must stay visi
 
 ## 7. Open questions for Basel
 
-1. Does the choice come before the one-time welcome (MUT-407), or replace it? Where does the Starter step (MUT-731) appear after the choice? This decides whether `private-intro` repeats the welcome's art.
-2. Can the answer be changed later? The wireframes don't draw that path. If yes, it needs its own frame and maybe a scene.
-3. Does the Get started card hide itself when all three steps are done? The brief assumes the existing `card-hide` spec.
-4. Reuse `milestone-first-scan` for "saved" (no new art), or draw `private-saved`?
-5. Copy: the Arabic in the wireframes is a first draft and needs a Levantine-register review before the i18n keys land.
+1. Does the choice come before the one-time welcome (MUT-407), or replace it? Where does the Starter step (MUT-731) appear after the choice? This decides whether `private-intro` repeats the welcome's art. (`private-intro` is kept as a new drawing: it shows a receipt meeting the camera, not the welcome's arch.)
+2. **Answered (Basel, 2026-11-29): option 1.** Order is terms → choice → paths. Business goes setup → Home; private goes scan intro → check → saved. The one-time welcome (MUT-407) leaves the signup path. The Starter notice (MUT-731) needs a new home; open, being brainstormed.
+3. **Answered (Basel, 2026-11-29):** the business answer is not changed later. A private person can add a business to become a business. A business person already has a personal account, so nothing changes for them; they stay a business. Wireframe frame 12 draws the entry point: You (private) → **Add a business** → the same name, currency and country steps → Home. No new art.
+4. **Answered:** the Arabic copy in the wireframes is confirmed.
+
+## 8. Starter notice: decided 2026-11-29
+
+Basel chose **plan chip + sheet**. Home shows a small "خطة البداية" / "Starter" chip under the title. Tapping it opens a bottom sheet with the existing Starter copy (`billingHeadlineStarter`, `billingStarterIncludes`, `billingStarterMonthly`, `billingStarterTaxAuthority`) and a close button. Wireframe frame 9 shows it. No new art and no new motion beyond the sheet (a standard bottom sheet, `spring`).
+
+Confirmed by Basel (2026-11-29, "yes to both"):
+- The chip is on Home for every profile. Frame 10 draws the private Home with the chip (no Get started card: that is business-only).
+- The same sheet opens from You › Plan. Frame 11 draws You with the Plan row. The sheet's close returns to whichever screen opened it (Home or You).
+- No new art. Frames 10 and 11 use the existing tab bar and rows.
+
+## 9. Delivered 2026-11-29 and checked
+
+Files are in the worktree at their repo paths, uncommitted:
+- `assets/illustrations/source/`: `private-intro` (+`-rtl`), `private-review` (+`-rtl`), `private-saved`, `getstarted-card` (+`-rtl`).
+- `assets/icons/source/choice-business.svg`. `choice-person` is the existing `person.svg`, unchanged.
+- `docs/design/motion/2026-11-29-signup/`: M1 `private-intro`, M2 `private-review`, M3 `private-saved`, M4 `getstarted-card`, and `screen-push` (with `-rtl` frames). Each has key frames, a reduced-motion still, the spec, and a GIF and MP4.
+- `.claude/designs/mut-789/previews/`: light and dark, on canvas and surface, LTR and RTL.
+- Corrections (Basel: apply): 51 of the 95 `corrections-baked/` files replace their originals at the same paths. They keep every named part, have no transforms, and use only the three colours. **44 are held** (list: `.claude/designs/mut-789/held-corrections.txt`). Each of them drops named parts that the motion specs animate (`confetti` 19 references, `dots` 20, `bow` 6, plus `lock`, `pin-tag`, `stars`, `mark`), so applying them would break motion. Those 44 need a re-export that keeps the ids, or a decision to drop the motion, before they can replace the originals. In every one, the lost ids were `<g id>` groups that the re-export flattened; nothing was added in their place. The re-export request is ready: [claude-design-prompt-reexport-ids.md](claude-design-prompt-reexport-ids.md) with `claude-design-reexport-44-inputs.zip` (the 44 originals with ids, the baked set for reference, and the five motion folders that animate those groups). Until the new set lands, the 44 originals stay in the repo unchanged.
+
+Checked by reading the files: three colours only (`#F4F2FB`, `#795DBA`, `#E89960`), no `<text>`, no `transform` attributes, named parts for every moving piece, one peach mark per scene.
+
+Decisions made from the hand-over:
+- **M4 dismiss:** reuses the existing `card-hide` unchanged (opacity 200 ms linear; scale and height 300 ms spring). The brief's earlier "200 ms" was wrong. The copied spec now says so.
+- **Screen push direction:** forward comes from the inline end. In Arabic that is from the left, not the right. The earlier wording in §4 was wrong and is corrected above.
