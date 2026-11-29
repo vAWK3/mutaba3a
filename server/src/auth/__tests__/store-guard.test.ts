@@ -179,6 +179,8 @@ describe('STORE_ACCESS', () => {
       // MUT-373: co-owners are added by the operator only (the pilot path; invites are MUT-306).
       'memberships.grantOwner',
       'memberships.revoke',
+      // MUT-305: a firm member's role is changed by the operator only (the pilot path).
+      'memberships.setRole',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',
@@ -439,8 +441,8 @@ describe('the inbox (MUT-66)', () => {
 
   it('mints no new matrix domain for the inbox', () => {
     expect(WRITABILITY_MATRIX.map((r) => r.domain)).not.toContain('inbox');
-    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` on purpose; anything else appearing here is a new row nobody decided on.
-    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing']);
+    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` on purpose; anything else appearing here is a new row nobody decided on.
+    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills']);
   });
 });
 
