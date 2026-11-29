@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-309 Bills Wireframe</title>
+<style>
+/* Brand primitives copied from src/styles/brand/mutaba3a-theme.css, mapped as src/styles/theme.css maps them (same block as mut-362). */
+@font-face{font-family:"Thmanyah Sans";src:url("../../src/assets/fonts/thmanyahsans-Regular.otf");font-weight:400;font-display:swap}
+@font-face{font-family:"Thmanyah Sans";src:url("../../src/assets/fonts/thmanyahsans-Medium.otf");font-weight:500;font-display:swap}
+@font-face{font-family:"Thmanyah Sans";src:url("../../src/assets/fonts/thmanyahsans-Bold.otf");font-weight:700;font-display:swap}
+@font-face{font-family:"Thmanyah Serif Display";src:url("../../src/assets/fonts/thmanyah-serif-display-bold.otf");font-weight:700;font-display:swap}
+:root{
+  --m-canvas:oklch(0.975 0.014 80);--m-surface:oklch(0.993 0.008 80);--m-line:oklch(0.92 0.015 300);--m-field-bg:oklch(0.965 0.012 300);
+  --m-ink:oklch(0.33 0.05 300);--m-ink2:oklch(0.442 0.043 298.7);--m-primary:oklch(0.55 0.14 295);--m-primary-hover:oklch(0.46 0.142 293.8);
+  --m-on-primary:oklch(0.98 0.012 80);--m-lavender:oklch(0.9 0.06 295);--m-lavender-ink:oklch(0.401 0.114 294.5);
+  --m-mint:oklch(0.9 0.06 165);--m-mint-ink:oklch(0.387 0.076 170.2);--m-rose:oklch(0.9 0.06 10);--m-rose-ink:oklch(0.398 0.103 14.8);
+  --m-butter:oklch(0.93 0.07 95);--m-butter-ink:oklch(0.419 0.083 74.8);--m-shadow-tint:oklch(0.45 0.08 300);
+  --font-body:"Thmanyah Sans",system-ui,sans-serif;--font-display:"Thmanyah Serif Display","Thmanyah Sans",serif;--font-num:"IBM Plex Mono","Thmanyah Sans",ui-monospace,monospace;
+  --bg:var(--m-canvas);--surface:var(--m-surface);--surface-2:var(--m-field-bg);--text:var(--m-ink);--muted:var(--m-ink2);--border:var(--m-line);
+  --accent-text:var(--m-primary-hover);--btn:var(--m-primary-hover);
+  --shadow:0 1px 2px color-mix(in oklch,var(--m-shadow-tint) 6%,transparent),0 12px 40px color-mix(in oklch,var(--m-shadow-tint) 14%,transparent);
+}
+[data-theme="dark"]{
+  --m-canvas:oklch(0.24 0.035 300);--m-surface:oklch(0.29 0.04 300);--m-line:oklch(0.4 0.04 300);--m-field-bg:oklch(0.34 0.045 300);
+  --m-ink:oklch(0.95 0.015 80);--m-ink2:oklch(0.78 0.03 300);--m-primary:oklch(0.78 0.11 295);--m-primary-hover:oklch(0.82 0.1 295);
+  --m-on-primary:oklch(0.24 0.035 300);--m-lavender:oklch(0.38 0.07 295);--m-lavender-ink:oklch(0.88 0.08 295);
+  --m-mint:oklch(0.38 0.07 165);--m-mint-ink:oklch(0.88 0.08 165);--m-rose:oklch(0.38 0.07 10);--m-rose-ink:oklch(0.88 0.08 10);
+  --m-butter:oklch(0.4 0.06 95);--m-butter-ink:oklch(0.9 0.07 95);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:16px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+/* review toolbar (not part of the design) */
+.tool{position:sticky;top:0;z-index:50;background:color-mix(in oklch,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-block-end:1px solid var(--border);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.tool b{margin-inline-end:6px}
+.tool button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px}
+.tool button[aria-pressed="true"]{background:var(--m-lavender);color:var(--m-lavender-ink);border-color:transparent}
+.tool .sep{width:1px;height:20px;background:var(--border);margin-inline:4px}
+.note{max-width:1180px;margin:12px auto 0;padding:10px 14px;border-radius:12px;background:var(--surface-2);color:var(--muted);font-size:13px}
+.note b{color:var(--text)}
+.stage{display:flex;gap:24px;align-items:flex-start;justify-content:center;padding:16px;flex-wrap:wrap}
+/* desktop frame */
+.desk{width:1180px;max-width:100%;height:780px;border:1px solid var(--border);border-radius:18px;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.desk.narrow{width:375px;height:780px}
+.chrome{display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+.chrome .ico{width:40px;height:40px;border-radius:999px;background:var(--surface);border:1px solid var(--border);display:grid;place-items:center;font-size:14px}
+.pill{display:flex;gap:2px;background:color-mix(in oklch,var(--surface) 85%,transparent);border:1px solid var(--border);border-radius:999px;padding:4px}
+.pill span{padding:6px 14px;border-radius:999px;font-size:14px;color:var(--muted)}
+.pill span.on{background:var(--m-lavender);color:var(--m-lavender-ink)}
+.desk.narrow .pill span{padding:6px 7px;font-size:12px}
+.main{padding:4px 40px 40px;height:calc(100% - 68px);overflow:auto}
+.desk.narrow .main{padding:4px 16px 24px}
+h1{font-family:var(--font-display);font-size:32px;line-height:1.2;margin:8px 0 12px}
+.desk.narrow h1{font-size:26px}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.btn{border:0;border-radius:12px;background:var(--btn);color:var(--m-on-primary);padding:8px 16px;font-size:14px;font-weight:500;min-height:40px}
+.btn.sec{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:var(--m-rose-ink);color:var(--m-canvas)}
+.lnk{background:none;border:0;color:var(--accent-text);padding:10px 4px;font-size:13px;min-height:44px}
+.lnk.danger{color:var(--m-rose-ink)}
+.tabs{display:flex;gap:20px;border-block-end:1px solid var(--border);margin-block-end:16px;overflow-x:auto}
+.tabs button{background:none;border:0;padding:10px 0;color:var(--muted);border-block-end:2px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--accent-text);border-color:var(--accent-text);font-weight:500}
+.strips{display:flex;gap:16px;flex-wrap:wrap;align-items:stretch;margin-block-end:8px}
+.strip{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 18px;display:flex;gap:28px;flex-wrap:wrap;flex:1 1 auto}
+.strip h3{margin:0 0 4px;font-size:13px;font-weight:500;color:var(--muted);width:100%}
+.stat{display:flex;flex-direction:column}
+.stat .l{font-size:13px;color:var(--muted)}
+.stat .v{font-family:var(--font-num);font-size:26px;font-weight:500}
+.stat .v.danger{color:var(--m-rose-ink)}
+.aging{display:flex;gap:0;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-block:8px 16px;background:var(--surface)}
+.aging div{flex:1;padding:8px 12px;border-inline-start:1px solid var(--border);display:flex;flex-direction:column}
+.aging div:first-child{border-inline-start:0}
+.aging .l{font-size:13px;color:var(--muted)}
+.aging .v{font-family:var(--font-num);font-size:15px}
+.desk.narrow .aging{flex-wrap:wrap}.desk.narrow .aging div{flex:1 1 50%;border-block-start:1px solid var(--border)}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:none;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px color-mix(in oklch,var(--m-shadow-tint) 15%,transparent)}
+.row-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-block:4px 12px}
+.asof{font-size:13px;color:var(--muted);margin:0}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+th{font-size:13px;font-weight:500;color:var(--muted);text-align:start;padding:10px 14px;border-block-end:1px solid var(--border)}
+td{padding:12px 14px;border-block-end:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-block-end:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface-2)}
+td.n,th.n{text-align:end}
+.sub{display:block;font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.b-overdue{background:var(--m-rose);color:var(--m-rose-ink)}
+.b-soon{background:var(--m-butter);color:var(--m-butter-ink)}
+.b-paid{background:var(--m-mint);color:var(--m-mint-ink)}
+.b-neutral{background:var(--surface-2);color:var(--muted)}
+.b-queued{background:var(--m-lavender);color:var(--m-lavender-ink)}
+.desk.narrow table .hide-n{display:none}
+/* drawer */
+.overlay{position:absolute;inset:0;background:color-mix(in oklch,var(--m-ink) 22%,transparent)}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-block-end:1px solid var(--border)}
+.dh h2{margin:0;font-size:16px;font-weight:700}
+.dh .x{border:0;background:none;width:44px;height:44px;border-radius:999px;font-size:18px}
+.db{flex:1;overflow:auto;padding:16px 20px}
+.df{border-block-start:1px solid var(--border);background:var(--bg);padding:12px 20px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.df .r{display:flex;gap:8px;margin-inline-start:auto}
+.fg{margin-block-end:14px}
+.fg label{display:block;font-size:13px;color:var(--muted);margin-block-end:4px}
+.in{width:100%;background:var(--surface-2);border:1px solid transparent;border-radius:12px;padding:10px 12px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.in.ro{background:transparent;border:1px dashed var(--border);color:var(--muted)}
+.in .ph2{color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{color:var(--m-rose-ink);font-size:13px;margin-block-start:4px}
+.collapsed{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-height:44px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-block-start:6px}
+.chips button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:13px}
+.chips button.on{background:var(--m-lavender);color:var(--m-lavender-ink);border-color:transparent}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-block:12px}
+.sum div{padding:10px 12px;border-inline-start:1px solid var(--border)}.sum div:first-child{border-inline-start:0}
+.sum .l{font-size:13px;color:var(--muted);display:block}.sum .v{font-family:var(--font-num);font-size:17px}
+.sum .v.big{font-weight:500}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 12px;font-size:14px}
+dl.kv dt{color:var(--muted)}dl.kv dd{margin:0}
+h4{font-size:13px;color:var(--muted);font-weight:500;margin:18px 0 6px}
+ul.rows{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+ul.rows li{padding:10px 12px;border-block-end:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+ul.rows li:last-child{border-block-end:0}
+ul.rows .grow{flex:1;min-width:160px}
+.confirm{background:var(--surface-2);border-radius:12px;padding:12px;width:100%}
+.confirm p{margin:0 0 8px;font-size:14px}
+.banner{border-radius:12px;padding:10px 12px;font-size:14px;margin-block-end:12px;display:flex;gap:8px}
+.banner.info{background:var(--m-lavender);color:var(--m-lavender-ink)}
+.banner.err{background:var(--m-rose);color:var(--m-rose-ink)}
+.lock{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-block-end:12px}
+.radio{display:flex;gap:8px}.radio button{flex:1;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:10px;min-height:44px}
+.radio button.on{border-color:var(--m-primary);background:var(--m-lavender);color:var(--m-lavender-ink)}
+.after{display:flex;justify-content:space-between;padding:10px 12px;background:var(--surface-2);border-radius:12px;font-size:14px}
+/* receipt review page */
+.review{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.desk.narrow .review{grid-template-columns:1fr}
+.receipt-img{background:var(--surface);border:1px solid var(--border);border-radius:18px;min-height:520px;display:flex;align-items:center;justify-content:center}
+.paper{width:62%;background:#fff;color:#333;border-radius:4px;padding:18px;font-size:12px;font-family:var(--font-num);box-shadow:0 2px 10px rgba(0,0,0,.08);line-height:1.7}
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px}
+.cap{font-size:12px;color:var(--muted);margin-block-start:2px}
+.thumb{display:flex;gap:10px;align-items:center;background:var(--surface-2);border-radius:12px;padding:8px;margin-block-end:14px;font-size:13px}
+.thumb i{width:40px;height:52px;background:#fff;border:1px solid var(--border);border-radius:4px;display:block}
+/* home */
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.desk.narrow .lanes{grid-template-columns:1fr}
+.drop{border:2px dashed var(--border);border-radius:18px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:8px}
+.group{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 16px;margin-block-end:14px}
+.group .gh{display:flex;justify-content:space-between;align-items:center}
+.group .gh b{font-size:16px}
+.cnt{font-family:var(--font-num);font-size:11px;background:var(--surface-2);border-radius:999px;padding:2px 8px;margin-inline-start:6px}
+.people{list-style:none;margin:6px 0 0;padding:0}
+.people li{display:flex;justify-content:space-between;padding:8px 0;border-block-start:1px solid var(--border);font-size:14px}
+.people li:first-child{border-block-start:0}
+.people a{color:var(--accent-text);text-decoration:none}
+.late{color:var(--muted);font-size:13px}.late.r{color:var(--m-rose-ink)}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .art{width:120px;height:96px;margin:0 auto 12px;border-radius:24px;background:var(--surface-2);position:relative}
+.empty .art::after{content:"";position:absolute;width:18px;height:18px;border-radius:999px;background:var(--m-primary);inset-inline-start:51px;top:39px}
+.empty p{color:var(--text);font-size:16px;margin:0 0 12px}
+.posted{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;margin-block-end:12px;font-size:14px}
+/* phone */
+.phonecol{display:flex;flex-direction:column;align-items:center;gap:8px}
+.phonecol .cap2{font-size:13px;color:var(--muted)}
+.phone{width:375px;height:780px;border-radius:44px;border:10px solid color-mix(in oklch,var(--m-ink) 85%,black);background:var(--bg);overflow:hidden;position:relative;box-shadow:var(--shadow)}
+.ptop{height:44px;display:flex;justify-content:center;align-items:center;font-size:12px;color:var(--muted)}
+.pbody{padding:4px 16px 90px;height:calc(100% - 44px);overflow:auto}
+.pbody h1{font-size:28px}
+.pcard{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:12px 14px;margin-block-end:12px}
+.psec{font-size:13px;color:var(--muted);margin:16px 0 6px}
+.prow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-block-start:1px solid var(--border);gap:8px}
+.prow:first-child{border-block-start:0}
+.prow .t{font-size:15px}.prow .s{font-size:13px;color:var(--muted)}
+.ptab{position:absolute;inset-inline:0;bottom:0;height:72px;background:var(--surface);border-block-start:1px solid var(--border);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--muted)}
+.ptab .on{color:var(--accent-text);font-weight:500}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;box-shadow:var(--shadow);padding:10px 16px 24px}
+.grab{width:40px;height:5px;border-radius:999px;background:var(--border);margin:0 auto 10px}
+.pbtn{width:100%;min-height:52px;border-radius:16px;border:0;background:var(--btn);color:var(--m-on-primary);font-size:16px;font-weight:500;margin-block-start:10px}
+.dim{position:absolute;inset:0;background:color-mix(in oklch,var(--m-ink) 30%,transparent)}
+.hint{font-size:12px;color:var(--muted);text-align:center;margin-block-start:6px}
+</style>
+</head>
+<body>
+<div class="tool" id="tool"></div>
+<div class="note" id="note"></div>
+<div class="stage" id="stage"></div>
+<script>
+const S={lang:'ar',theme:'light',screen:'bills',width:'desk',drawer:null,pane:'details',status:'open',cur:'ILS',rxMode:'bill',confirm:false,owedCur:'ILS',phone:'list',payAmt:'670.00',newFromRx:false,overAmt:false};
+const TODAY='2026-11-29';
+const T={
+en:{bills:'Bills',spent:'Spent',home:'Home',owed:'Owed',paid:'Paid',clients:'Clients',expenses:'Expenses',groups:'Groups',receipts:'Receipts (2)',addBill:'Add bill',weOwe:'We owe',overdue:'Overdue',owedToUs:'Owed to us',owedS:'Owed',proposed:'Proposed',notDue:'Not due',d1:'1–30 days',d31:'31–60 days',d60:'Over 60 days',open:'Open',paidF:'Paid',vendor:'Vendor',due:'Due',status:'Status',amount:'Amount',left:'Left',asOf:'As of {d}',newBill:'New bill',billDate:'Bill date',dueDate:'Due date',title:'Title',invNo:"Vendor's invoice no.",category:'Category',notes:'Notes',vat:'VAT',noVat:'No VAT recorded',optional:'(optional)',cancel:'Cancel',save:'Save',saveBill:'Save bill',d30:'30 days',d60c:'60 days',onReceipt:'On the bill date',total:'Total',paidL:'Paid',payments:'Payments',receipt:'Receipt',openRx:'Open receipt',edit:'Edit',del:'Delete',record:'Record payment',reverse:'Reverse payment',reason:'Reason',reverseQ:'Reverse {n}? {a} goes back to what we owe.',method:'Method',bank:'Bank transfer',cash:'Cash',ref:'Reference',date:'Date',leftAfter:'Left after this',overLeft:"More than what's left ({a})",lockPaid:"Paid in part, so the amount and bill date can't change.",reviewRx:'Review receipt',back:'Receipts',expense:'Expense',bill:'Bill',next:'Next receipt',readQR:'From the QR code',readPdf:'Read from the receipt',makeBill:'Make it a bill',fromRx:'From receipt · {d}',billsDue:'Bills due',seeAll:'See all',toReview:'To review',clientsOver:'Clients overdue',dropRx:'Drop a receipt here',addIncome:'Add income',fromBill:'From bill · {v}',posted:'Expense',lockPosted:'Changes only by reversing the payment.',empty:'No bills yet',unpaid:'Unpaid',partly:'Partly paid',paidS:'Paid',lateN:'{n} days late',lateOne:'1 day late',dueIn:'Due in {n} days',dueTom:'Due tomorrow',dueToday:'Due today',dueOn:'Due {d}',dueThisWeek:'Due this week',later:'Later',queued:'Waiting to send',pay:'Pay',recorded:'Payment recorded · {a} left',bills_badge:'Bill',tools:{screens:'Screen',lang:'Language',theme:'Theme',width:'Width'}},
+ar:{bills:'فواتير الموردين',spent:'المصروف',home:'الرئيسية',owed:'المستحق',paid:'المدفوع',clients:'العملاء',expenses:'المصاريف',groups:'المجموعات',receipts:'الإيصالات (2)',addBill:'إضافة فاتورة',weOwe:'علينا',overdue:'المتأخر',owedToUs:'لنا',owedS:'المستحق',proposed:'المقترح',notDue:'غير مستحقة',d1:'1–30 يومًا',d31:'31–60 يومًا',d60:'أكثر من 60 يومًا',open:'المفتوحة',paidF:'المدفوعة',vendor:'المورّد',due:'الاستحقاق',status:'الحالة',amount:'المبلغ',left:'المتبقي',asOf:'حتى {d}',newBill:'فاتورة مورّد جديدة',billDate:'تاريخ الفاتورة',dueDate:'تاريخ الاستحقاق',title:'العنوان',invNo:'رقم فاتورة المورّد',category:'الفئة',notes:'ملاحظات',vat:'ضريبة القيمة المضافة',noVat:'لم تُسجَّل ضريبة',optional:'(اختياري)',cancel:'إلغاء',save:'حفظ',saveBill:'حفظ الفاتورة',d30:'30 يومًا',d60c:'60 يومًا',onReceipt:'في تاريخ الفاتورة',total:'الإجمالي',paidL:'المدفوع',payments:'الدفعات',receipt:'الإيصال',openRx:'فتح الإيصال',edit:'تعديل',del:'حذف',record:'تسجيل دفعة',reverse:'عكس الدفعة',reason:'السبب',reverseQ:'عكس {n}؟ يعود {a} إلى ما علينا.',method:'طريقة الدفع',bank:'تحويل بنكي',cash:'نقدًا',ref:'المرجع',date:'التاريخ',leftAfter:'المتبقي بعد هذه الدفعة',overLeft:'أكثر من المتبقي ({a})',lockPaid:'دُفع جزء منها، فلا يتغيّر المبلغ ولا تاريخ الفاتورة.',reviewRx:'مراجعة الإيصال',back:'الإيصالات',expense:'مصروف',bill:'فاتورة مورّد',next:'الإيصال التالي',readQR:'من رمز QR',readPdf:'مقروء من الإيصال',makeBill:'تحويلها إلى فاتورة مورّد',fromRx:'من إيصال · {d}',billsDue:'فواتير مستحقة',seeAll:'عرض الكل',toReview:'للمراجعة',clientsOver:'عملاء متأخرون في الدفع',dropRx:'أفلت إيصالًا هنا',addIncome:'إضافة دخل',fromBill:'من فاتورة مورّد · {v}',posted:'مصروف',lockPosted:'يتغيّر فقط بعكس الدفعة.',empty:'لا فواتير بعد',unpaid:'غير مدفوعة',partly:'مدفوعة جزئيًا',paidS:'مدفوعة',lateN:'متأخرة {n} يومًا',lateOne:'متأخرة يومًا واحدًا',dueIn:'تستحق بعد {n} أيام',dueTom:'تستحق غدًا',dueToday:'تستحق اليوم',dueOn:'تستحق في {d}',dueThisWeek:'تستحق هذا الأسبوع',later:'لاحقًا',queued:'بانتظار الإرسال',pay:'دفع',recorded:'سُجّلت الدفعة · المتبقي {a}',bills_badge:'فاتورة مورّد',tools:{screens:'الشاشة',lang:'اللغة',theme:'المظهر',width:'العرض'}}
+};
+const AR_DAYS=n=>n===1?'يومًا واحدًا':n===2?'يومين':n<=10?n+' أيام':n+' يومًا';
+const t=(k,v={})=>{if(S.lang==='ar'&&v.n!==undefined&&(k==='lateN'||k==='dueIn'))return (k==='lateN'?'متأخرة ':'تستحق بعد ')+AR_DAYS(v.n);let s=T[S.lang][k]??k;for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+const money=(a,c)=>new Intl.NumberFormat(S.lang==='ar'?'ar-u-nu-latn':'en',{style:'currency',currency:c,minimumFractionDigits:2}).format(a);
+const M=(a,c)=>`<bdi class="num">${money(a,c)}</bdi>`;
+const day=(d,y)=>new Intl.DateTimeFormat(S.lang==='ar'?'ar-SY-u-nu-latn':'en-GB',{day:'numeric',month:'short',...(y?{year:'numeric'}:{})}).format(new Date(d+'T12:00:00'));
+const diff=(d)=>Math.round((new Date(d+'T12:00:00')-new Date(TODAY+'T12:00:00'))/864e5);
+const BILLS=[
+ {id:1,v:['Al-Quds Office Supplies','القدس للقرطاسية'],ti:['Paper and toner','ورق وحبر طابعة'],c:'ILS',amt:1170,vat:170,paid:500,issue:'2026-11-01',due:'2026-12-01',inv:'INV-88231',rx:true},
+ {id:2,v:['Jerusalem Power Co.','كهرباء القدس'],ti:['Electricity, October','كهرباء تشرين الأول'],c:'ILS',amt:860,vat:125,paid:0,issue:'2026-11-04',due:'2026-11-19',inv:'E-55102'},
+ {id:3,v:['Nablus Print House','مطبعة نابلس'],ti:['Brochures','نشرات'],c:'ILS',amt:2400,vat:349,paid:0,issue:'2026-08-16',due:'2026-09-15',inv:'NP-1190'},
+ {id:4,v:['Cloud Hosting Ltd','Cloud Hosting Ltd'],ti:['Servers, November','خوادم تشرين الثاني'],c:'USD',amt:240,vat:0,paid:0,issue:'2026-11-20',due:'2026-12-20',inv:'CH-2026-11'},
+ {id:5,v:['Ramallah Cleaning','رام الله للتنظيف'],ti:['Cleaning, October','تنظيف تشرين الأول'],c:'ILS',amt:600,vat:87,paid:600,issue:'2026-10-01',due:'2026-10-31',inv:'RC-77'}
+];
+const L=(p)=>S.lang==='ar'?p[1]:p[0];
+const left=b=>b.amt-b.paid;
+function tone(b){const n=diff(b.due);if(left(b)===0)return['b-paid',t('paidS')];if(n<0)return['b-overdue',-n===1?t('lateOne'):t('lateN',{n:-n})];if(n===0)return['b-soon',t('dueToday')];if(n<=7)return['b-soon',n===1?t('dueTom'):t('dueIn',{n})];if(b.paid>0)return['b-neutral',t('partly')];return null}
+const pill=b=>{const x=tone(b);return x?`<span class="badge ${x[0]}">${x[1]}</span>`:''};
+function aging(c){const r={notDue:0,d1:0,d31:0,d60:0,owe:0,over:0};BILLS.filter(b=>b.c===c&&left(b)>0).forEach(b=>{const n=-diff(b.due),l=left(b);r.owe+=l;if(n<=0)r.notDue+=l;else{r.over+=l;if(n<=30)r.d1+=l;else if(n<=60)r.d31+=l;else r.d60+=l}});return r}
+function chrome(dest){const ds=['home','owed','paid','spent','clients'];return `<div class="chrome"><span class="ico" title="Reports">▤</span><nav class="pill">${ds.map(d=>`<span class="${d===dest?'on':''}">${t(d)}</span>`).join('')}</nav><span class="ico">AS</span></div>`}
+function tabs(on){return `<div class="tabs">${[['expenses','expenses'],['groups','groups'],['receipts','receipts'],['bills','bills']].map(([k,s])=>`<button class="${k===on?'on':''}" onclick="go('${k==='bills'?'bills':k==='receipts'?'rx':'posted'}')">${t(k)}</button>`).join('')}</div>`}
+/* ---------- desktop screens ---------- */
+function billsPage(empty){
+ const curs=['ILS','USD'];const a=aging(S.cur);
+ let rows=BILLS.filter(b=>b.c===S.cur||S.status==='paid'&&b.c===S.cur);
+ rows=rows.filter(b=>S.status==='paid'?left(b)===0:S.status==='overdue'?left(b)>0&&diff(b.due)<0:left(b)>0).sort((x,y)=>x.due.localeCompare(y.due));
+ const head=`<div class="ph"><h1>${t('spent')}</h1>${S.width==='desk'||1?`<button class="btn" onclick="openNew(false)">${t('addBill')}</button>`:''}</div>${tabs('bills')}`;
+ if(empty)return head+`<div class="empty"><div class="art"></div><p>${t('empty')}</p><button class="btn" onclick="openNew(false)">${t('addBill')}</button></div>`;
+ return head+`
+ <div class="row-bar"><div class="strip" style="flex:0 1 auto"><div class="stat"><span class="l">${t('weOwe')}</span><span class="v">${M(a.owe,S.cur)}</span></div><div class="stat"><span class="l">${t('overdue')}</span><span class="v ${a.over?'danger':''}">${M(a.over,S.cur)}</span></div></div>
+ <div class="seg" role="group" aria-label="currency">${curs.map(c=>`<button class="${c===S.cur?'on':''}" onclick="S.cur='${c}';render()">${c}</button>`).join('')}</div></div>
+ <div class="aging">${[['notDue',a.notDue],['d1',a.d1],['d31',a.d31],['d60',a.d60]].map(([k,v])=>`<div><span class="l">${t(k)}</span><span class="v ${k!=='notDue'&&v?'' :''}">${M(v,S.cur)}</span></div>`).join('')}</div>
+ <div class="row-bar"><div class="seg">${['open','overdue','paidF'].map(k=>{const s=k==='paidF'?'paid':k;return `<button class="${S.status===s?'on':''}" onclick="S.status='${s}';render()">${t(k)}</button>`}).join('')}</div><p class="asof">${t('asOf',{d:day(TODAY,1)})}</p></div>
+ <table><thead><tr><th>${t('vendor')}</th><th class="hide-n">${t('due')}</th><th>${t('status')}</th><th class="n hide-n">${t('amount')}</th><th class="n">${t('left')}</th></tr></thead><tbody>
+ ${rows.map(b=>`<tr onclick="openBill(${b.id})"><td><span dir="auto">${L(b.v)}</span><span class="sub" dir="auto">${L(b.ti)}</span></td><td class="hide-n">${day(b.due,1)}</td><td>${pill(b)}</td><td class="n hide-n">${M(b.amt,b.c)}</td><td class="n">${M(left(b),b.c)}</td></tr>`).join('')||`<tr><td colspan="5" style="color:var(--muted)">—</td></tr>`}
+ </tbody></table>`;
+}
+function field(lbl,val,o={}){return `<div class="fg"><label>${lbl}${o.opt?' '+t('optional'):''}</label><div class="in ${o.ro?'ro':''}">${val?`<span ${o.num?'class="num"':''} dir="auto">${val}</span>`:`<span class="ph2">—</span>`}${o.end||''}</div>${o.cap?`<div class="cap">${o.cap}</div>`:''}${o.err?`<div class="err">${o.err}</div>`:''}</div>`}
+function billFields(b,{locked=false,rx=false}={}){
+ const lockNote=locked?`<div class="lock">🔒 ${t('lockPaid')}</div>`:'';
+ return `${lockNote}
+ ${field(t('vendor'),b?L(b.v):'',{ro:locked,cap:rx?t('readQR'):''})}
+ <div class="two">${field(t('amount'),b?money(b.amt,b.c):'',{ro:locked,num:1,cap:rx?t('readQR'):''})}${field('',b?b.c:'ILS',{ro:locked,end:'▾'})}</div>
+ <div class="fg"><label>${t('vat')}</label><div class="collapsed"><span>${b&&b.vat?M(b.vat,b.c)+' · 17%':t('noVat')}</span><span>▾</span></div>${rx?`<div class="cap">${t('readQR')}</div>`:''}</div>
+ <div class="two">${field(t('billDate'),b?day(b.issue,1):day(TODAY,1),{ro:locked,cap:rx?t('readQR'):''})}${field(t('dueDate'),b?day(b.due,1):day('2026-12-29',1))}</div>
+ ${b?'':`<div class="chips" style="margin-top:-8px;margin-bottom:14px"><button>${t('onReceipt')}</button><button class="on">${t('d30')}</button><button>${t('d60c')}</button></div>`}
+ ${field(t('title'),b?L(b.ti):'',{opt:1})}
+ ${field(t('invNo'),b?b.inv:'',{opt:1,cap:rx?t('readPdf'):''})}
+ ${field(t('category'),b?(S.lang==='ar'?'مستلزمات مكتبية':'Office supplies'):'',{opt:1,end:'▾'})}
+ ${field(t('notes'),'',{opt:1})}`;
+}
+function drawerShell(title,body,foot){return `<div class="overlay" onclick="closeD()"></div><aside class="drawer" role="dialog" aria-label="${title}"><div class="dh"><h2 dir="auto">${title}</h2><button class="x" onclick="closeD()" aria-label="close">✕</button></div><div class="db">${body}</div>${foot?`<div class="df">${foot}</div>`:''}</aside>`}
+function newDrawer(){
+ const rx=S.newFromRx;
+ const b=rx?{...BILLS[0],paid:0,amt:1170}:null;
+ const body=`${rx?`<div class="thumb"><i></i><span>${t('fromRx',{d:day('2026-11-01',1)})}</span><button class="lnk" style="margin-inline-start:auto">${t('openRx')}</button></div>`:''}${billFields(b,{rx})}`;
+ return drawerShell(t('newBill'),body,`<div class="r"><button class="btn sec" onclick="closeD()">${t('cancel')}</button><button class="btn" onclick="closeD();go('bills')">${t('saveBill')}</button></div>`);
+}
+function billDrawer(){
+ const b=BILLS.find(x=>x.id===S.drawer.id);const l=left(b);
+ if(S.pane==='pay'){
+  const over=S.overAmt;
+  const body=`<div class="sum"><div><span class="l">${t('total')}</span><span class="v">${M(b.amt,b.c)}</span></div><div><span class="l">${t('paidL')}</span><span class="v">${M(b.paid,b.c)}</span></div><div><span class="l">${t('left')}</span><span class="v big">${M(l,b.c)}</span></div></div>
+  ${field(t('amount'),over?money(900,b.c):money(l,b.c),{num:1,err:over?t('overLeft',{a:money(l,b.c)}):''})}
+  <div class="chips" style="margin-top:-8px;margin-bottom:14px"><button onclick="S.overAmt=!S.overAmt;render()">${S.lang==='ar'?'جرّب مبلغًا أكبر':'Try a larger amount'}</button></div>
+  ${field(t('date'),day(TODAY,1))}
+  <div class="fg"><label>${t('method')}</label><div class="radio"><button class="on">${t('bank')}</button><button>${t('cash')}</button></div></div>
+  ${field(t('ref'),'',{opt:1})}
+  <div class="after"><span>${t('leftAfter')}</span>${over?'—':M(0,b.c)}</div>`;
+  return drawerShell(`${t('record')} · ${L(b.v)}`,body,`<div class="r"><button class="btn sec" onclick="S.pane='details';S.overAmt=false;render()">${t('cancel')}</button><button class="btn" onclick="S.pane='details';render()">${t('record')}</button></div>`);
+ }
+ if(S.pane==='edit'){
+  return drawerShell(`${t('edit')} · ${L(b.v)}`,billFields(b,{locked:b.paid>0}),`<div class="r"><button class="btn sec" onclick="S.pane='details';render()">${t('cancel')}</button><button class="btn" onclick="S.pane='details';render()">${t('save')}</button></div>`);
+ }
+ const pays=b.paid>0?[{n:'BILLPAY-2026-0007',d:'2026-11-12',a:b.paid,m:'bank'}]:[];
+ const body=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${pill(b)||`<span class="badge b-neutral">${t('unpaid')}</span>`}<span class="sub" dir="auto">${L(b.ti)}</span></div>
+ <div class="sum"><div><span class="l">${t('total')}</span><span class="v">${M(b.amt,b.c)}</span></div><div><span class="l">${t('paidL')}</span><span class="v">${M(b.paid,b.c)}</span></div><div><span class="l">${t('left')}</span><span class="v big">${M(l,b.c)}</span></div></div>
+ <dl class="kv"><dt>${t('billDate')}</dt><dd>${day(b.issue,1)}</dd><dt>${t('dueDate')}</dt><dd>${day(b.due,1)}</dd>${b.vat?`<dt>${t('vat')}</dt><dd>${M(b.vat,b.c)} · 17%</dd>`:''}<dt>${t('invNo')}</dt><dd dir="ltr" style="text-align:start">${b.inv}</dd></dl>
+ ${pays.length?`<h4>${t('payments')}</h4><ul class="rows">${pays.map(p=>`<li>${S.confirm?`<div class="confirm"><p>${t('reverseQ',{n:p.n,a:money(p.a,b.c)})}</p>${field(t('reason'),'')}<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec" onclick="S.confirm=false;render()">${t('cancel')}</button><button class="btn danger" onclick="S.confirm=false;render()">${t('reverse')}</button></div></div>`:`<span class="grow"><bdi dir="ltr">${p.n}</bdi><span class="sub">${day(p.d,1)} · ${t(p.m)}</span></span>${M(p.a,b.c)}<button class="lnk danger" onclick="S.confirm=true;render()">${t('reverse')}</button>`}</li>`).join('')}</ul>`:''}
+ ${b.rx?`<h4>${t('receipt')}</h4><ul class="rows"><li><span class="grow">${day(b.issue,1)} · ${L(b.v)}</span><button class="lnk" onclick="go('rx')">${t('openRx')} ›</button></li></ul>`:''}`;
+ const foot=`${b.paid===0?`<button class="btn danger">${t('del')}</button>`:''}<div class="r"><button class="btn sec" onclick="S.pane='edit';render()">${t('edit')}</button>${l>0?`<button class="btn" onclick="S.pane='pay';render()">${t('record')}</button>`:''}</div>`;
+ return drawerShell(L(b.v),body,foot);
+}
+function rxPage(){
+ const isBill=S.rxMode==='bill';
+ return `<p style="margin:0"><button class="lnk">${S.lang==='ar'?'→':'←'} ${t('back')}</button></p><div class="ph"><h1>${t('reviewRx')}</h1></div>
+ <div class="review"><div class="receipt-img"><div class="paper"><b>AL-QUDS OFFICE SUPPLIES</b><br>VAT No. 562114789<br>INV-88231 · 01/11/2026<br>———————————<br>Paper A4 ×10 .... 650.00<br>Toner ×2 ....... 350.00<br>———————————<br>Net ........... 1,000.00<br>VAT 17% ........ 170.00<br><b>Total ₪ ...... 1,170.00</b><br><br>[QR]</div></div>
+ <div class="form-card"><div class="seg" style="margin-bottom:14px" role="radiogroup" aria-label="${t('expense')} / ${t('bill')}"><button class="${!isBill?'on':''}" onclick="S.rxMode='expense';render()">${t('expense')}</button><button class="${isBill?'on':''}" onclick="S.rxMode='bill';render()">${t('bill')}</button></div>
+ ${isBill?billFields({...BILLS[0],paid:0},{rx:true}):`${field(t('vendor'),L(BILLS[0].v),{cap:t('readQR')})}<div class="two">${field(t('amount'),money(1170,'ILS'),{num:1,cap:t('readQR')})}${field('', 'ILS',{end:'▾'})}</div>${field(t('date'),day('2026-11-01',1),{cap:t('readQR')})}${field(t('category'),'',{opt:1,end:'▾'})}`}
+ <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn">${isBill?t('saveBill'):(S.lang==='ar'?'حفظ المصروف':'Save expense')}</button><button class="btn sec">${t('next')} ${S.lang==='ar'?'←':'→'}</button></div></div></div>`;
+}
+function rxPageB(){ // D1 alternative: a button opens the New bill drawer
+ return `<p style="margin:0"><button class="lnk">${S.lang==='ar'?'→':'←'} ${t('back')}</button></p><div class="ph"><h1>${t('reviewRx')}</h1><button class="btn sec" onclick="openNew(true)">${t('makeBill')}</button></div>
+ <div class="review"><div class="receipt-img"><div class="paper"><b>AL-QUDS OFFICE SUPPLIES</b><br>INV-88231 · 01/11/2026<br>———————————<br><b>Total ₪ ...... 1,170.00</b></div></div><div class="form-card">${field(t('vendor'),L(BILLS[0].v),{cap:t('readQR')})}${field(t('amount'),money(1170,'ILS'),{num:1})}${field(t('date'),day('2026-11-01',1))}</div></div>`;
+}
+function owedPage(){
+ const recv={ILS:{o:18450,ov:4200,p:1500},USD:{o:1200,ov:0,p:0}}[S.owedCur];const a=aging(S.owedCur);
+ return `<div class="ph"><h1>${t('owed')}</h1></div>
+ <div class="row-bar" style="justify-content:flex-end"><div class="seg">${['ILS','USD'].map(c=>`<button class="${c===S.owedCur?'on':''}" onclick="S.owedCur='${c}';render()">${c}</button>`).join('')}</div></div>
+ <div class="strips"><div class="strip"><h3>${t('owedToUs')}</h3><div class="stat"><span class="l">${t('owedS')}</span><span class="v">${M(recv.o,S.owedCur)}</span></div><div class="stat"><span class="l">${t('overdue')}</span><span class="v ${recv.ov?'danger':''}">${M(recv.ov,S.owedCur)}</span></div><div class="stat"><span class="l">${t('proposed')}</span><span class="v">${M(recv.p,S.owedCur)}</span></div></div>
+ <div class="strip" style="flex:0 1 360px"><h3 style="display:flex;justify-content:space-between">${t('weOwe')}<button class="lnk" style="padding:0;min-height:0" onclick="go('bills')">${t('bills')} ›</button></h3><div class="stat"><span class="l">${t('weOwe')}</span><span class="v">${M(a.owe,S.owedCur)}</span></div><div class="stat"><span class="l">${t('overdue')}</span><span class="v ${a.over?'danger':''}">${M(a.over,S.owedCur)}</span></div></div></div>
+ <p class="asof">${t('asOf',{d:day(TODAY,1)})}</p>
+ <table style="margin-top:12px"><thead><tr><th>${S.lang==='ar'?'العميل':'Client'}</th><th class="n">${t('owedS')}</th><th class="n hide-n">${t('overdue')}</th></tr></thead><tbody>
+ <tr><td>${S.lang==='ar'?'شركة الأفق':'Horizon Co.'}</td><td class="n">${M(6200,S.owedCur)}</td><td class="n hide-n">${M(4200,S.owedCur)}</td></tr>
+ <tr><td>${S.lang==='ar'?'مكتب سلامة للمحاماة':'Salameh Law Office'}</td><td class="n">${M(12250,S.owedCur)}</td><td class="n hide-n">${M(0,S.owedCur)}</td></tr></tbody></table>`;
+}
+function homePage(){
+ const due=BILLS.filter(b=>left(b)>0&&diff(b.due)<=7).sort((x,y)=>x.due.localeCompare(y.due));
+ const lbl=b=>{const n=diff(b.due);return n<0?`<span class="late r">${-n===1?t('lateOne'):t('lateN',{n:-n})}</span>`:`<span class="late">${n===0?t('dueToday'):n===1?t('dueTom'):t('dueIn',{n})}</span>`};
+ return `<div class="ph"><h1>${S.lang==='ar'?'مكتب الأفق':'Horizon Office'}</h1></div>
+ <div class="lanes"><section><div class="drop"><span style="font-size:28px">⇣</span>${t('dropRx')}</div><div style="margin-top:12px"><button class="btn sec">${t('addIncome')}</button></div></section>
+ <section><div class="group"><div class="gh"><b>${t('toReview')}<span class="cnt">2</span></b><button class="lnk">${t('seeAll')}</button></div></div>
+ <div class="group"><div class="gh"><b>${t('billsDue')}<span class="cnt">${due.length}</span></b><button class="lnk" onclick="go('bills')">${t('seeAll')}</button></div><ul class="people">${due.map(b=>`<li><a href="#" onclick="openBillFrom('bills',${b.id});return false" dir="auto">${L(b.v)}</a>${lbl(b)}</li>`).join('')}</ul></div>
+ <div class="group"><div class="gh"><b>${t('clientsOver')}<span class="cnt">1</span></b><button class="lnk">${t('seeAll')}</button></div><ul class="people"><li><a href="#">${S.lang==='ar'?'شركة الأفق':'Horizon Co.'}</a><span class="late r">${t('lateN',{n:14})}</span></li></ul></div></section></div>`;
+}
+function postedPage(){
+ const rows=[[day('2026-11-12',1),L(BILLS[0].ti),true,500],[day('2026-11-10',1),S.lang==='ar'?'قهوة للمكتب':'Office coffee',false,85]];
+ return `<div class="ph"><h1>${t('spent')}</h1><button class="btn">${S.lang==='ar'?'تسجيل مصروف':'Record expense'}</button></div>${tabs('expenses')}
+ <table><thead><tr><th>${t('date')}</th><th>${t('title')}</th><th class="n">${t('amount')}</th></tr></thead><tbody>${rows.map(r=>`<tr onclick="S.drawer={kind:'posted'};render()"><td>${r[0]}</td><td>${r[1]} ${r[2]?`<span class="badge b-neutral">${t('bills_badge')}</span>`:''}</td><td class="n">${M(r[3],'ILS')}</td></tr>`).join('')}</tbody></table>`;
+}
+function postedDrawer(){
+ const b=BILLS[0];
+ const body=`<div class="lock">🔒 ${t('lockPosted')}</div><div class="posted"><span>${t('fromBill',{v:`<span dir="auto">${L(b.v)}</span>`})}</span><button class="lnk" style="min-height:0;padding:0" onclick="openBillFrom('bills',1)">${t('bill')} ›</button></div>
+ ${field(t('amount'),money(500,'ILS'),{ro:1,num:1})}${field(t('date'),day('2026-11-12',1),{ro:1})}${field(t('vendor'),L(b.v),{ro:1})}${field(t('category'),S.lang==='ar'?'مستلزمات مكتبية':'Office supplies',{ro:1})}<div class="fg"><label>${t('vat')}</label><div class="in ro">${M(73,'ILS')}</div></div>`;
+ return drawerShell(L(b.ti),body,null);
+}
+/* ---------- phone (reference for MUT-310) ---------- */
+function phoneList(){
+ const open=BILLS.filter(b=>left(b)>0);
+ const sec=(name,arr)=>arr.length?`<div class="psec">${name}</div><div class="pcard">${arr.map(b=>{const x=tone(b);const n=diff(b.due);return `<div class="prow" onclick="S.phone='detail';render()"><div><div class="t" dir="auto">${L(b.v)}</div><div class="s">${n<0?(x?x[1]:''):t('dueOn',{d:day(b.due)})}${b.paid>0?' · '+t('partly'):''}</div></div><div style="text-align:end">${M(left(b),b.c)}</div></div>`}).join('')}</div>`:'';
+ return `<div class="pbody"><h1>${t('bills')}</h1><div class="pcard" style="display:flex;gap:20px"><div class="stat"><span class="l">${t('weOwe')}</span><span class="v" style="font-size:20px">${M(aging('ILS').owe,'ILS')}</span><span class="v" style="font-size:15px">${M(aging('USD').owe,'USD')}</span></div><div class="stat"><span class="l">${t('overdue')}</span><span class="v danger" style="font-size:20px">${M(aging('ILS').over,'ILS')}</span></div></div>
+ ${sec(t('overdue'),open.filter(b=>diff(b.due)<0))}${sec(t('dueThisWeek'),open.filter(b=>diff(b.due)>=0&&diff(b.due)<=7))}${sec(t('later'),open.filter(b=>diff(b.due)>7))}</div>
+ <div class="ptab"><span>${t('home')}</span><span>${t('owed')}</span><span class="on">${t('spent')}</span><span>${t('clients')}</span></div>`;
+}
+function phoneDetail(sheet){
+ const b=BILLS[0];
+ return `<div class="pbody"><p style="margin:0"><button class="lnk" onclick="S.phone='list';render()">${S.lang==='ar'?'→':'←'} ${t('bills')}</button></p><h1 dir="auto" style="font-size:24px">${L(b.v)}</h1>${pill(b)}
+ <div class="sum"><div><span class="l">${t('total')}</span><span class="v">${M(b.amt,b.c)}</span></div><div><span class="l">${t('paidL')}</span><span class="v">${M(b.paid,b.c)}</span></div><div><span class="l">${t('left')}</span><span class="v big">${M(left(b),b.c)}</span></div></div>
+ <dl class="kv"><dt>${t('dueDate')}</dt><dd>${day(b.due,1)}</dd><dt>${t('invNo')}</dt><dd>${b.inv}</dd></dl>
+ <div class="psec">${t('payments')}</div><div class="pcard"><div class="prow"><div><div class="t">${day('2026-11-12',1)}</div><div class="s">${t('bank')}</div></div>${M(500,'ILS')}</div><div class="prow"><div><div class="t">${day(TODAY,1)}</div><div class="s"><span class="badge b-queued">${t('queued')}</span></div></div>${M(100,'ILS')}</div></div>
+ <button class="pbtn" onclick="S.phone='pay';render()">${t('record')}</button></div>
+ ${sheet?`<div class="dim" onclick="S.phone='detail';render()"></div><div class="sheet"><div class="grab"></div><b>${t('record')}</b><p class="sub">${t('left')}: ${M(left(b),b.c)}</p>${field(t('amount'),money(left(b),b.c),{num:1})}${field(t('date'),day(TODAY,1))}<div class="fg"><label>${t('method')}</label><div class="radio"><button class="on">${t('bank')}</button><button>${t('cash')}</button></div></div><div class="after"><span>${t('leftAfter')}</span>${M(0,b.c)}</div><button class="pbtn" onclick="S.phone='detail';render()">${t('record')}</button></div>`:''}`;
+}
+/* ---------- router ---------- */
+const SCREENS=[
+ ['bills','S1 Bills tab'],['empty','S1 empty'],['new','S2 New bill'],['detail','S3 Bill'],['pay','S4 Record payment'],['edit','S5 Edit (paid in part)'],['reverse','S6 Reverse'],
+ ['rx','S7 Receipt → bill (D1 A)'],['rxb','D1 B: drawer'],['owed','S8 Owed: We owe'],['home','S9 Home: Bills due'],['posted','S10 Posted expense'],['phone','Phone (MUT-310 ref)']];
+const NOTES={
+ bills:'<b>S1.</b> Spent › Bills (firm profiles only). Strip and aging per currency, never summed; the switch shows only with two currencies. Filter Open · Overdue · Paid. A row opens the Bill drawer. Click a row, the currency switch or the filter.',
+ empty:'<b>S1 empty.</b> The scene uses the existing empty-state art until Claude Design draws a bills one.',
+ new:'<b>S2.</b> New bill by hand. VAT row collapsed (DR14). Due date defaults to bill date + 30 days (D5); the chips set it.',
+ detail:'<b>S3.</b> Bill drawer, details pane. Partly paid, so Delete is gone (B308-12). Edit and Record payment swap panes in this drawer. Reverse confirms in the row.',
+ pay:'<b>S4.</b> Record payment pane. Amount defaults to what is left; over it shows the field error (try it). Left after this updates as you type.',
+ edit:'<b>S5.</b> Edit a bill paid in part: money and bill date read-only (B308-11).',
+ reverse:'<b>S6.</b> Reverse in place: a sentence with the number and amount, a required reason, Cancel focused.',
+ rx:'<b>S7, recommended D1.</b> On Review receipt (firm only), Expense · Bill. Bill swaps in the bill fields with the read captions; Save bill files the receipt to the bill in one call (B308-13).',
+ rxb:'<b>D1 alternative.</b> "Make it a bill" opens the New bill drawer prefilled, with the receipt as a thumbnail. Click the button.',
+ owed:'<b>S8.</b> Owed page on a firm profile: Owed to us and We owe side by side, one currency switch over both. Non-firm profiles see today\'s page unchanged.',
+ home:'<b>S9.</b> Home Waiting lane: Bills due, overdue first then due within 7 days (D6). Vendor and days only, no amounts.',
+ posted:'<b>S10.</b> An expense posted by a bill payment: a neutral Bill badge in the list; the drawer is read-only with "From bill · vendor" linking to the bill. Click the first row.',
+ phone:'<b>Phone, reference only.</b> MUT-310 builds these in Flutter: Bills (Overdue · Due this week · Later), the bill, the Record payment sheet; a payment made offline shows "Waiting to send". Shared names agreed with the MUT-310 session.'
+};
+function go(s){S.screen=s;S.drawer=null;S.pane='details';S.confirm=false;S.overAmt=false;S.newFromRx=false;
+ if(s==='new')S.drawer={kind:'new'};
+ if(s==='detail')S.drawer={kind:'bill',id:1};
+ if(s==='pay'){S.drawer={kind:'bill',id:1};S.pane='pay'}
+ if(s==='edit'){S.drawer={kind:'bill',id:1};S.pane='edit'}
+ if(s==='reverse'){S.drawer={kind:'bill',id:1};S.confirm=true}
+ if(s==='rx')S.rxMode='bill';
+ if(s==='phone')S.phone='list';
+ render()}
+function openBill(id){S.drawer={kind:'bill',id};S.pane='details';S.confirm=false;render()}
+function openBillFrom(screen,id){S.screen=screen;openBill(id)}
+function openNew(fromRx){S.drawer={kind:'new'};S.newFromRx=fromRx;render()}
+function closeD(){S.drawer=null;S.pane='details';S.confirm=false;render()}
+function render(){
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
+ const tb=T[S.lang].tools;
+ document.getElementById('tool').innerHTML=`<b>MUT-309</b>${SCREENS.map(([k,l])=>`<button aria-pressed="${S.screen===k}" onclick="go('${k}')">${l}</button>`).join('')}<span class="sep"></span>
+ <button aria-pressed="${S.lang==='ar'}" onclick="S.lang='ar';render()">العربية</button><button aria-pressed="${S.lang==='en'}" onclick="S.lang='en';render()">English</button><span class="sep"></span>
+ <button aria-pressed="${S.theme==='light'}" onclick="S.theme='light';render()">Light</button><button aria-pressed="${S.theme==='dark'}" onclick="S.theme='dark';render()">Dark</button><span class="sep"></span>
+ <button aria-pressed="${S.width==='desk'}" onclick="S.width='desk';render()">1180</button><button aria-pressed="${S.width==='narrow'}" onclick="S.width='narrow';render()">375</button>`;
+ document.getElementById('note').innerHTML=NOTES[S.screen]||NOTES[{new:'new',detail:'detail'}[S.screen]]||'';
+ const st=document.getElementById('stage');
+ if(S.screen==='phone'){
+  st.innerHTML=['list','detail','pay'].map(p=>`<div class="phonecol"><div class="phone"><div class="ptop">9:41</div>${p==='list'?phoneList():phoneDetail(p==='pay')}</div><span class="cap2">${p==='list'?t('bills'):p==='detail'?t('bill'):t('record')}</span></div>`).join('');return}
+ const pageFor={bills:()=>billsPage(false),empty:()=>billsPage(true),new:()=>billsPage(false),detail:()=>billsPage(false),pay:()=>billsPage(false),edit:()=>billsPage(false),reverse:()=>billsPage(false),rx:rxPage,rxb:rxPageB,owed:owedPage,home:homePage,posted:postedPage};
+ const dest={owed:'owed',home:'home'}[S.screen]||'spent';
+ let drawer='';
+ if(S.drawer?.kind==='new')drawer=newDrawer();
+ if(S.drawer?.kind==='bill')drawer=billDrawer();
+ if(S.drawer?.kind==='posted')drawer=postedDrawer();
+ st.innerHTML=`<div class="desk ${S.width==='narrow'?'narrow':''}">${chrome(dest)}<main class="main">${pageFor[S.screen]()}</main>${drawer}</div>`;
+}
+render();
+</script>
+</body>
+</html>
