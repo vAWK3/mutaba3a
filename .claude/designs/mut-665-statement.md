@@ -1,0 +1,106 @@
+# MUT-665: print, save or send a client's statement
+
+Status: design brief, awaiting Basel's approval (2026-11-29).
+Jira: MUT-665 (Planned). Blocked by MUT-664 (Done). Relates MUT-640 (PDF engine), MUT-646 (letterhead and logo), MUT-560 (share links), MUT-478 (statement build).
+Full plan: `~/.gstack/projects/vAWK3-mutaba3a/mut-665-plan.md`. Design: canvas `M4eNpADUeUzannZb18FGa9` (pages MUT-665 · Statement, Gap-HebrewPDFs, Decisions); P1/P3 artifact `ALywGybLFmhydHpKECjAx2`.
+Test plan: `.claude/designs/mut-665-statement-tests.md`.
+
+## Decisions (Basel)
+
+- **Scope: full slice.** Client PDF, accountant PDF with QR, Print / Save PDF on the portal, send sheet on the phone, and the live link with its public page.
+- **Public host: `app.mtb3a.com`.** The live page is served by the portal, so no website release is needed. The design board shows `mtb3a.com/s/…`; the board gets corrected.
+- **No live link: the QR block is hidden on the accountant layout**, together with its caption. No "No live link" text is printed.
+- **Sample dataset: the P1 dataset.** QA fixtures and the design boards use the P1 / P3 / live-page figures (opening 0, billed 9,400, credited 4,900, balance 4,500). The 665-Pages page 2 board is to be redrawn to match (not yet done in the artifact).
+- **Language picker (D17).** The PDF language is chosen in the portal dialog and on the phone sheet, defaulting to the UI language. Hebrew strings live only in PDF labels and the live page template; no Hebrew app locale.
+- **Hebrew wording (D16).** Needs a Hebrew reader's check before release, one sample per layout.
+
+## Problem
+
+A business hands a client "here is what's open" and gives the accountant the full ledger. Today that is a screenshot or a spreadsheet. The statement must match the ledger card exactly, in Arabic, Hebrew or English.
+
+## Acceptance criteria (from MUT-665)
+
+1. From a client's ledger card, the person picks "For the client" or "For the accountant" and a period, and gets a PDF whose figures match the ledger card.
+2. "For the client" shows the business logo when set, otherwise the business name as type.
+3. Arabic, Hebrew and English PDFs render in the right direction, with Levantine month names in Arabic.
+4. A long statement paginates with page x of y, and the table header repeats on each page.
+5. The share link opens the live statement; the QR on the accountant layout leads to it. The QR is hidden when no live link exists.
+6. Release-QA flows pass for: portal Print / Save PDF in both layouts; the live link; phone share sheet.
+
+## Proposed solution
+
+### Server (`server/src`)
+- `statements/pdf/model.ts`: pure `statementViewModel(page, ctx)`. Money via `formatMoney`, dates `dd/MM/yyyy`, title and period lines.
+- `statements/pdf/labels.ts`: `STATEMENT_LABELS` for he, ar, en.
+- `statements/pdf/months.ts`: `periodLabel(from, to, lang)`. Levantine Arabic table, not Intl.
+- `statements/pdf/layouts.ts`: `clientLayout` (A4 portrait) and `accountantLayout` (A4 landscape, nine columns, QR node only when a link exists). Both reuse `issuing/pdf/layout.ts`; the frame gains a `pageOrientation` option.
+- `routes/statements.ts` (new, registered beside customers):
+  - `POST /v1/customers/{id}/statement/pdf`: body `{ layout, currency, from?, to?, language, note? }`, returns `application/pdf`. Scope `receivables:read`. Figures come from `buildStatement`.
+  - `GET|POST /v1/customers/{id}/statement-links`: list, and create (returns the existing live link if one exists). Owner only.
+  - `DELETE /v1/statement-links/{id}`: turn off. Owner only.
+  - `POST /v1/statement-links/{id}/restore`: undo within 10 minutes, and only if no newer live link exists. Otherwise 409.
+  - Public: `GET /v1/public/statement-links/{token}` (JSON) and `…/pdf` (client layout, no note). noindex, IP rate limit, open count.
+- Data: `StatementLink` table. The token is never stored; it is an HMAC of the link id, looked up by digest. A partial unique index on `(organizationId, customerId, currency) WHERE revokedAt IS NULL` makes creation race-safe.
+
+### Portal (`src/hosted`)
+- "Print / Save PDF" on the ledger card opens `StatementPrintDialog`: layout, period, currency, language, note (hidden for the accountant layout). Opens the PDF via the existing `openPdf`.
+- `StatementLinkSection` in the dialog footer: create, copy, open count, turn off with a 6 s Undo. Hidden for accountants.
+- Public route `/s/$token` in `router.tsx`, served from `app.mtb3a.com`. Local strings for ar, he and en; noindex.
+
+### Phone (Flutter)
+- `statement_repository.dart`: pdf bytes, links, create, turn off, restore.
+- `send_statement_sheet.dart`, opened from the ledger card ⋯ menu and the client screen. Make PDF → temp file → `ShareOut.shareFiles`, deleted after.
+- `statement_link_section.dart`, owner only.
+
+### Refusals and errors
+- Turned-off link: 410 `STATEMENT_LINK_OFF`. Unknown, deleted client, closed account: 404 `STATEMENT_LINK_UNAVAILABLE`. The visitor sees the same page for both.
+- Over 3000 lines: 422 `STATEMENT_TOO_LONG` ("Pick a shorter period").
+- Empty period: the UI disables Make and Open ("No movements in this period").
+
+## Reuse analysis
+
+- `buildStatement` (MUT-478) for every figure. Keeps AC1 true by construction.
+- MUT-640 PDF engine, fonts, RTL and page x of y. Refactor limited to the orientation option; issued-document PDF tests must stay green.
+- MUT-560 share-link rate limiter and refusal style.
+- `openPdf`, `download.ts`, `ShareOut` (existing seams).
+- No new dependencies: the QR is built into pdfmake.
+
+## Impact
+
+- Touches `documentFrame` in `issuing/pdf`. Run `issuing/pdf/__tests__`.
+- New table and migration `…_mut665_statement_links`. Warn before merge: a migration restarts the main dev server.
+- Pepper rotation turns every statement link off; document in INFRA.md.
+- Signed-out local mode does not register the PDF or link routes; the portal hides Print / Save PDF when signed out.
+
+## i18n and l10n
+
+- Portal and phone: ar and en keys for the dialog and the section only.
+- Hebrew: PDF labels and the live page template only.
+- Arabic months: Levantine names (كانون الثاني …).
+- A note is typed text: capped at 500 characters, rendered through `kit.text`, never on the public PDF.
+
+## Cost and scale
+
+- PDF computed per request, never stored. One `statementSources` read and one render, capped at 2 concurrent.
+- Public page: one indexed digest lookup plus the same read. IP rate limit bounds abuse.
+
+## Infra
+
+- No new services. Public page is a route on the existing portal host.
+
+## QA scenarios (release-QA)
+
+- Portal `qa/features/portal/ledger.yaml`: Print / Save PDF in both layouts; create link, open `/s/…`, turn off, see the off page.
+- iOS `qa/features/ios/clients.yaml`: `ios.clients.statement`, share the PDF through `RecordingShareOut`, flow `integration_test/qa/clients_statement_test.dart`.
+- Fixture: one dataset, agreed before recording (see the open decision above).
+
+## Estimate
+
+About 24 hours: server PDF 7 h, links 4 h, portal 5 h, phone 5 h, QA 3 h.
+
+## Open items
+
+- Redraw the 665-Pages page 2 board to the P1 dataset (artifact change, not yet made).
+- Hebrew wording check (D16), by a Hebrew reader.
+- Confirm MUT-663 is merged. The build order needs it before 665, and it was not verified.
+- Confirm `MMotion` and `ShareOut` exist in the Flutter repo.
