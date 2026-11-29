@@ -28,6 +28,13 @@
 
 ---
 
+## 2026-11-29 · Tech debt moves to Jira; TECH_DEBT.md removed (epic MUT-804)
+
+- **What:** the 368 entries of `.claude/TECH_DEBT.md` were checked against main. 144 became Tasks under MUT-804 (label `tech-debt`, area labels, and `td-NNN` for the old id; 107 Low, 37 Medium), 9 already had tickets (MUT-127, 128, 129, 428, 506, 591, 729, 799, 800, now labelled), 9 were merged into another entry, 76 were already resolved, 68 obsolete (retired local app, desktop, reversed decisions) and 62 accepted as intentional trade-offs.
+- **Why:** a 3,500-line file went stale and could not be prioritised or closed; everything is tracked online now.
+- **Rule from now on:** debt is a Jira Task, never a local file (`CLAUDE.md` updated). Old text: `git log -- .claude/TECH_DEBT.md`. Older `TD-NNN` mentions in this file and in designs are history; find the ticket with `labels = td-NNN`.
+- **Files:** `.claude/TECH_DEBT.md` (deleted), `CLAUDE.md`, `.claude/SYSTEM_OVERVIEW.md`.
+
 ## 2026-11-29 · MUT-791: read a bank or card statement into transactions (server; epic MUT-790)
 
 ## 2026-11-29 · MUT-305: portal and phone hide what a firm role can't do
