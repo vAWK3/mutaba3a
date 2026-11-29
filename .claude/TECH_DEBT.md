@@ -18,15 +18,15 @@
 
 ## Open Debt
 
-### TD-392: Bill writes don't check the month close yet (MUT-308, 2026-11-29)
+### TD-392: Bill writes don't check the month close yet (MUT-308, 2026-11-29; fix: MUT-800)
 
 firm-books §9.2 refuses bill creates, edits, deletes, payments and reversals dated in a closed month with `PERIOD_CLOSED`. Month close is MUT-312, not built; when it lands, its check goes into `bills.create/update/softDelete/recordPayment/reversePayment` in both stores, in the transaction (§9.3).
 
-### TD-391: Bills ignore firm roles until MUT-305 (MUT-308, 2026-11-29)
+### TD-391: Bills ignore firm roles until MUT-305 (MUT-308, 2026-11-29; fix: MUT-801)
 
 The firm role matrix gives SUBMITTER no access to `bills`; until MUT-305 narrows the session column by role, every member of a firm can read and write bills.
 
-### TD-390: Accountants can't read a client's bills (MUT-308, 2026-11-29)
+### TD-390: Accountants can't read a client's bills (MUT-308, 2026-11-29; fix: MUT-799)
 
 `bills` is not in `ACCOUNTANT_DOMAINS`, so `/v1/bills*` and `/v1/summaries/payables` are refused to an accountant. Decide with the accountant pack (MUT-314) whether payables belong in what an accountant reads; adding the domain opens the GETs (accountant-route-matrix lists them).
 
