@@ -4,14 +4,12 @@ import type { SceneArtProps } from './types';
 export function GuideScanHeroRtlScene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 120 0)"}>
-        <rect x={"38"} y={"4"} width={"44"} height={"88"} rx={"10"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M53.0 11h14"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M46 25v-1a6 6 0 0 1 6-6h1M67 18h1a6 6 0 0 1 6 6v1M74 71v1a6 6 0 0 1-6 6h-1M53 78h-1a6 6 0 0 1-6-6v-1"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M51 24h18v40l-1.50-4l-1.50 4l-1.50-4l-1.50 4l-1.50-4l-1.50 4l-1.50-4l-1.50 4l-1.50-4l-1.50 4l-1.50-4l-1.50 4z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M44 48h30"} fill={"none"} stroke={"var(--m-peach-strong)"} strokeWidth={3} strokeLinecap={"round"} />
-        <circle cx={"78"} cy={"48"} r={"4"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-      </g>
+      <rect x={"38"} y={"4"} width={"44"} height={"88"} rx={"10"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 67,11 l -14,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 74,25 l 0,-1 a 6,6 180 0,0 -6,-6 l -1,0 M 53,18 l -1,0 a 6,6 180 0,0 -6,6 l 0,1 M 46,71 l 0,1 a 6,6 180 0,0 6,6 l 1,0 M 67,78 l 1,0 a 6,6 180 0,0 6,-6 l 0,-1"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 69,24 l -18,0 l 0,40 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 76,48 l -30,0"} fill={"none"} stroke={"var(--m-peach-strong)"} strokeWidth={3} strokeLinecap={"round"} />
+      <circle cx={"42"} cy={"48"} r={"4"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
     </svg>
   );
 }

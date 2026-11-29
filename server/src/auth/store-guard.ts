@@ -610,6 +610,21 @@ export const STORE_ACCESS: StoreAccess = {
     deleteEndedViewers: 'operator',
   },
   /**
+   * MUT-665: an owner creates, lists, turns off and restores statement links from their session (the route checks they
+   * own the profile); the accountant print reads the live one for its QR (`findLive`, a read). The public page reads
+   * and counts opens on the store beneath any guard, so those methods are refused to every principal.
+   */
+  statementLinks: {
+    create: 'sessionOnly',
+    listLive: 'sessionOnly',
+    getById: 'sessionOnly',
+    findLive: 'read',
+    revoke: 'sessionOnly',
+    restore: 'sessionOnly',
+    findByTokenDigest: 'operator',
+    recordOpen: 'operator',
+  },
+  /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.
    */

@@ -15,6 +15,8 @@ import { CodeLockedScene } from './CodeLockedScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
 import { EmptyStateScene } from './EmptyStateScene';
+import { GetstartedCardRtlScene } from './GetstartedCardRtlScene';
+import { GetstartedCardScene } from './GetstartedCardScene';
 import { GetstartedDoneRtlScene } from './GetstartedDoneRtlScene';
 import { GetstartedDoneScene } from './GetstartedDoneScene';
 import { GiftMonthScene } from './GiftMonthScene';
@@ -112,6 +114,11 @@ import { PilotWelcome2Scene } from './PilotWelcome2Scene';
 import { PilotWelcome3RtlScene } from './PilotWelcome3RtlScene';
 import { PilotWelcome3Scene } from './PilotWelcome3Scene';
 import { PlanUpgradedScene } from './PlanUpgradedScene';
+import { PrivateIntroRtlScene } from './PrivateIntroRtlScene';
+import { PrivateIntroScene } from './PrivateIntroScene';
+import { PrivateReviewRtlScene } from './PrivateReviewRtlScene';
+import { PrivateReviewScene } from './PrivateReviewScene';
+import { PrivateSavedScene } from './PrivateSavedScene';
 import { ReceiptsSentRtlScene } from './ReceiptsSentRtlScene';
 import { ReceiptsSentScene } from './ReceiptsSentScene';
 import { ShareEndedScene } from './ShareEndedScene';
@@ -121,6 +128,14 @@ import { SignupScan2RtlScene } from './SignupScan2RtlScene';
 import { SignupScan2Scene } from './SignupScan2Scene';
 import { SignupScan3RtlScene } from './SignupScan3RtlScene';
 import { SignupScan3Scene } from './SignupScan3Scene';
+import { StatementLayoutAccountantRtlScene } from './StatementLayoutAccountantRtlScene';
+import { StatementLayoutAccountantSelectedRtlScene } from './StatementLayoutAccountantSelectedRtlScene';
+import { StatementLayoutAccountantSelectedScene } from './StatementLayoutAccountantSelectedScene';
+import { StatementLayoutAccountantScene } from './StatementLayoutAccountantScene';
+import { StatementLayoutClientRtlScene } from './StatementLayoutClientRtlScene';
+import { StatementLayoutClientSelectedRtlScene } from './StatementLayoutClientSelectedRtlScene';
+import { StatementLayoutClientSelectedScene } from './StatementLayoutClientSelectedScene';
+import { StatementLayoutClientScene } from './StatementLayoutClientScene';
 
 export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
@@ -139,6 +154,8 @@ export const SCENE_ART = {
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
   'empty-state': EmptyStateScene,
+  'getstarted-card-rtl': GetstartedCardRtlScene,
+  'getstarted-card': GetstartedCardScene,
   'getstarted-done-rtl': GetstartedDoneRtlScene,
   'getstarted-done': GetstartedDoneScene,
   'gift-month': GiftMonthScene,
@@ -236,6 +253,11 @@ export const SCENE_ART = {
   'pilot-welcome-3-rtl': PilotWelcome3RtlScene,
   'pilot-welcome-3': PilotWelcome3Scene,
   'plan-upgraded': PlanUpgradedScene,
+  'private-intro-rtl': PrivateIntroRtlScene,
+  'private-intro': PrivateIntroScene,
+  'private-review-rtl': PrivateReviewRtlScene,
+  'private-review': PrivateReviewScene,
+  'private-saved': PrivateSavedScene,
   'receipts-sent-rtl': ReceiptsSentRtlScene,
   'receipts-sent': ReceiptsSentScene,
   'share-ended': ShareEndedScene,
@@ -245,6 +267,14 @@ export const SCENE_ART = {
   'signup-scan-2': SignupScan2Scene,
   'signup-scan-3-rtl': SignupScan3RtlScene,
   'signup-scan-3': SignupScan3Scene,
+  'statement-layout-accountant-rtl': StatementLayoutAccountantRtlScene,
+  'statement-layout-accountant-selected-rtl': StatementLayoutAccountantSelectedRtlScene,
+  'statement-layout-accountant-selected': StatementLayoutAccountantSelectedScene,
+  'statement-layout-accountant': StatementLayoutAccountantScene,
+  'statement-layout-client-rtl': StatementLayoutClientRtlScene,
+  'statement-layout-client-selected-rtl': StatementLayoutClientSelectedRtlScene,
+  'statement-layout-client-selected': StatementLayoutClientSelectedScene,
+  'statement-layout-client': StatementLayoutClientScene,
 } as const;
 
 export type SceneArtName = keyof typeof SCENE_ART;

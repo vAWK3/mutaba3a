@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, type Handler } from '../../__tests__/harness';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -505,9 +505,9 @@ describe('moving between modes', () => {
     setMode('remote');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()), 'DELETE /v1/sessions/current': () => new Response(null, { status: 204 }) });
     const { user } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
+    await openYouEnd(user);
 
-    await user.click(within(page).getByRole('button', { name: 'Sign out' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
     await waitFor(() => expect(localStorage.getItem(MODE_KEY)).toBe('local'));
   });

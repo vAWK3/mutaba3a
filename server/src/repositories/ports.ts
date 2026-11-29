@@ -3234,6 +3234,8 @@ export interface LedgerStore {
   vatPeriods: VatPeriodRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
+  /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
+  statementLinks: StatementLinkRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -3405,6 +3407,64 @@ export interface ShareLinkRepository {
    * links and their audit rows stay (they carry no visitor data). Answers how many viewer rows went.
    */
   deleteEndedViewers(input: { endedBefore: Date }): Promise<number>;
+}
+
+// ---- MUT-665: live statement links ------------------------------------------
+
+/**
+ * MUT-665: a public, read-only page of one client's statement in one currency, opened by a link the owner shares
+ * (and the QR on the accountant's print). At most one live link per client and currency. The token is never stored:
+ * it is derived from the id (statements/links.ts), and the row keeps only its digest.
+ */
+export interface StatementLinkRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  /** he | ar | en: the live page's and its PDF's language. */
+  language: string;
+  tokenDigest: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+}
+
+export interface CreateStatementLinkInput {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  language: string;
+  tokenDigest: string;
+  createdByUserId: string;
+  at: Date;
+}
+
+export type CreateStatementLinkResult = { kind: 'created'; link: StatementLinkRecord } | { kind: 'existing'; link: StatementLinkRecord };
+
+export interface StatementLinkRepository {
+  /**
+   * One live link per (organization, customer, currency): answers the live one when it exists (`existing`), else
+   * creates. Race-safe: a partial unique index backs the check (Postgres), and the loser reads the winner's row.
+   */
+  create(input: CreateStatementLinkInput): Promise<CreateStatementLinkResult>;
+  /** The customer's live links, one per currency at most. */
+  listLive(organizationId: string, customerId: string): Promise<StatementLinkRecord[]>;
+  getById(organizationId: string, id: string): Promise<StatementLinkRecord | null>;
+  /** The live link for a client and currency, or null (the accountant print's QR). */
+  findLive(organizationId: string, customerId: string, currency: string): Promise<StatementLinkRecord | null>;
+  findByTokenDigest(tokenDigest: string): Promise<StatementLinkRecord | null>;
+  /** Turns a live link off. Null when there is none to turn off (unknown or already off). */
+  revoke(input: { organizationId: string; id: string; at: Date }): Promise<StatementLinkRecord | null>;
+  /**
+   * The Undo: turns an off link back on, only if no newer live link exists for its client and currency (`conflict`);
+   * `gone` when the link is unknown or still live.
+   */
+  restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
+  /** One more open by a visitor (the JSON page, not its PDF). */
+  recordOpen(input: { id: string; at: Date }): Promise<void>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------

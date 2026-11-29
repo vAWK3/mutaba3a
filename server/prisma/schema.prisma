@@ -247,6 +247,8 @@ model Organization {
   accountantGrants AccountantGrant[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks       ShareLink[]
+  /// MUT-665: live statement links to this profile's clients.
+  statementLinks   StatementLink[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting VatPeriodSetting?
   vatPeriodRecords VatPeriodRecord[]
@@ -458,6 +460,8 @@ model User {
   accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]             @relation("ShareLinksCreated")
+  /// MUT-665: the statement links this person created as an owner.
+  statementLinksCreated  StatementLink[]         @relation("StatementLinksCreated")
   externalIdentities     ExternalIdentity[]
   malafatSignIns         MalafatSignIn[]
   signInCodes            SignInCode[]
@@ -923,6 +927,8 @@ model Customer {
   agreements Agreement[]
   payments   Payment[]
   expenses   Expense[]
+  /// MUT-665: live statement links to this client's statement.
+  statementLinks StatementLink[]
 
   @@index([organizationId, createdAt, id])
   @@map("customers")
@@ -2400,6 +2406,32 @@ model ShareLink {
 
   @@index([organizationId, expiresAt])
   @@map("share_links")
+}
+
+/// MUT-665: a public, read-only statement page for one client in one currency, opened by a link the owner shares and
+/// the QR on the accountant's print. At most one live link per (organizationId, customerId, currency): a partial unique
+/// index in the migration (Prisma can't declare it). The token is derived from the id and never stored.
+model StatementLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId      String       @db.Uuid
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency        String       @db.VarChar(3)
+  /// he | ar | en: the live page's and its PDF's language.
+  language        String       @db.VarChar(2)
+  /// HMAC of the link token with the session pepper (auth/sessions.ts sessionDigest).
+  tokenDigest     String       @unique @db.VarChar(64)
+  /// The owner who made it; SET NULL when their account is deleted (the link stays revocable).
+  createdByUserId String?      @db.Uuid
+  createdBy       User?        @relation("StatementLinksCreated", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+
+  @@index([organizationId, customerId])
+  @@map("statement_links")
 }
 
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the

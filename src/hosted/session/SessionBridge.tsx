@@ -24,7 +24,8 @@ import { onModeChangedElsewhere, useIsLocalMode } from './mode';
 // MUT-562: an accountant invite and a share link too: a stranger is mid-way through accepting or reading.
 // MUT-596: Sign in with Malafat too: the return page holds a single-use code or ticket mid-way through linking.
 // MUT-535: the monthly summary's turn-it-off page too: its token is in memory only, once the URL drops it.
-const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/signup', '/recover', '/carry-over', '/carry-over/receive', '/accountant-invite', '/share', '/mail-off']);
+// MUT-665: a live statement link's page too: a stranger is reading it.
+const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/signup', '/recover', '/carry-over', '/carry-over/receive', '/accountant-invite', '/share', '/mail-off', '/s']);
 
 export function SessionBridge() {
   const queryClient = useQueryClient();

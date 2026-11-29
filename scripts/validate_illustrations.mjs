@@ -57,6 +57,11 @@ export const MOMENTS = [
   // left to right, so each ships a -rtl drawing.
   { name: 'bills-empty', pair: false, tier: 'minimal', rtl: true },
   { name: 'bill-paid', pair: false, tier: 'minimal', rtl: true },
+  // MUT-665: the statement drawer's two layout glyphs, quiet and selected (the nuqta marks the pick).
+  { name: 'statement-layout-client', pair: false, tier: 'minimal', rtl: true },
+  { name: 'statement-layout-client-selected', pair: false, tier: 'minimal', rtl: true },
+  { name: 'statement-layout-accountant', pair: false, tier: 'minimal', rtl: true },
+  { name: 'statement-layout-accountant-selected', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

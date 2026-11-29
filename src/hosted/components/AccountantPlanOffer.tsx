@@ -60,10 +60,14 @@ function checkoutRefusal(error: unknown): 'contactUs' | 'failed' {
   return error instanceof ApiError && apiErrorReason(error) === 'COUNTRY_NEEDS_BUSINESS' ? 'contactUs' : 'failed';
 }
 
-/** MUT-787: the offer shows only to an account with the accountant role; everyone else never sees the plan. */
+/**
+ * MUT-787: on the desk the offer shows only to an account with the accountant role (`/v1/me` `user.roles`); a grant alone
+ * never shows the plan. The invite page is public, outside the signed-in `/v1/me` context, and it is the accountant
+ * context itself (the free books are used and Accept was refused), so its offer is not role-gated.
+ */
 export function AccountantPlanOffer({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
   const me = useMeOrNull();
-  return isAccountantRole(me) ? <AccountantPlanOfferBody returnPath={returnPath} place={place} /> : null;
+  return place === 'invite' || isAccountantRole(me) ? <AccountantPlanOfferBody returnPath={returnPath} place={place} /> : null;
 }
 
 function AccountantPlanOfferBody({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {

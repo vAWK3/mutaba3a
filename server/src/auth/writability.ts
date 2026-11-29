@@ -166,6 +166,12 @@ export function accountantScopes(): readonly Scope[] {
  *  - MUT-589: an expense's move preview, tagged expenses:read: it is the first half of a move (a write), and it reads
  *    the person's other profiles.
  */
+/**
+ * MUT-665: reads that are a POST only because they carry a body (the statement's note and layout; nothing is stored).
+ * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
+ */
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf']);
+
 export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup']);
 
 /**

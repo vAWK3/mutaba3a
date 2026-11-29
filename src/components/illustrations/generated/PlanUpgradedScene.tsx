@@ -4,28 +4,28 @@ import type { SceneArtProps } from './types';
 export function PlanUpgradedScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M20 140h120"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
+      <path d={"M 20,140 l 120,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
       <g data-part="tier1">
         <rect x={"30"} y={"114"} width={"100"} height={"26"} rx={"8"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"80.0"} cy={"127"} r={"3.00"} fill={"var(--m-primary)"} />
+        <circle cx={"80"} cy={"127"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
       <g data-part="tier2">
         <rect x={"40"} y={"86"} width={"80"} height={"24"} rx={"8"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"74.0"} cy={"98"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"86.0"} cy={"98"} r={"3.00"} fill={"var(--m-primary)"} />
+        <circle cx={"74"} cy={"98"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"86"} cy={"98"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
-      <g transform={"translate(0 0.00)"} data-part="tier3">
+      <g data-part="tier3">
         <rect x={"50"} y={"58"} width={"60"} height={"24"} rx={"8"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"68.0"} cy={"70"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"80.0"} cy={"70"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"92.0"} cy={"70"} r={"3.00"} fill={"var(--m-primary)"} />
+        <circle cx={"68"} cy={"70"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"80"} cy={"70"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"92"} cy={"70"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
-      <circle cx={"80"} cy={"46.00"} r={"8"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"80"} cy={"46"} r={"8"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="sparkles">
-        <path d={"M128 34v10M123 39h10"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(128.00 39.00) scale(1.0000) translate(-128.00 -39.00)"} />
-        <circle cx={"32"} cy={"64"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"136"} cy={"82"} r={"3.00"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
-        <circle cx={"40"} cy={"36"} r={"3.00"} fill={"var(--m-peach-strong)"} />
+        <path d={"M 128,34 l 0,10 M 123,39 l 10,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"32"} cy={"64"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"136"} cy={"82"} r={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
+        <circle cx={"40"} cy={"36"} r={"3"} fill={"var(--m-peach-strong)"} stroke={"none"} />
       </g>
     </svg>
   );
