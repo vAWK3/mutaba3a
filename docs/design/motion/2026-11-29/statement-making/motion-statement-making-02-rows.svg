@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 150" width="110" height="150">
+<rect x="6" y="4" width="98" height="142" rx="10" id="page" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="18" y="16" width="14" height="14" rx="4" id="letterhead-logo" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 20H72" id="letterhead-name" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 27H58" id="letterhead-line" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M18 46H62" id="row-1-text" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M74 46H92" id="row-1-amount" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M18 58H54" id="row-2-text" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M74 58H92" id="row-2-amount" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M18 70H58" id="row-3-text" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M74 70H86.6" id="row-3-amount" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M18 82H31.5" id="row-4-text" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -35,8 +35,10 @@
 - Wireframes `.claude/designs/mut-665-statement/wireframes.html`: print / send (portal dialog beside the phone sheet, 12 states, owner and accountant), the client PDF (logo, no logo, two pages, blue ink), the accountant PDF (with and without a live link), and the live page (desktop, phone, off). Statement language ar / he / en; UI ar / en. Adds the phone sheet's statement-language row (D17), which the canvas board lacked.
 - Claude Design brief `claude-design-prompt.md` and assets zip `mtb3a-client-statement-2026-11-29.zip`: two layout glyphs, the making-the-statement wait, link motion specs; the undo toast and the off page reuse existing art and motion.
 
+- Claude Design art: the two layout glyphs (quiet and selected, each with `-rtl`) in `.claude/designs/mut-665-statement/art/illustrations/`, converted from `fill-opacity` / `stroke-opacity` to the generator's `opacity` with identical painting; they move into `assets/illustrations/source/` at build. Motion specs and frames in `docs/design/motion/2026-11-29/{statement-making,statement-link}/`. The off page reuses `link-closed`.
+
 ### Files
-`.claude/designs/mut-665-statement.md`, `.claude/designs/mut-665-statement-tests.md`, `.claude/designs/mut-665-statement/{wireframes.html,claude-design-prompt.md,mtb3a-client-statement-2026-11-29.zip}`
+`.claude/designs/mut-665-statement.md`, `.claude/designs/mut-665-statement-tests.md`, `.claude/designs/mut-665-statement/{wireframes.html,claude-design-prompt.md,mtb3a-client-statement-2026-11-29.zip,art/}`, `docs/design/motion/2026-11-29/`
 
 ## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
 

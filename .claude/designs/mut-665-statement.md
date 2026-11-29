@@ -102,7 +102,14 @@ About 24 hours: server PDF 7 h, links 4 h, portal 5 h, phone 5 h, QA 3 h.
 ## Open items
 
 - The canvas's 665-Pages board still shows the old figures and `mtb3a.com/s/…`; the repo wireframes carry the P1 dataset and `app.mtb3a.com`. Redraw the board only if the canvas stays the reference.
-- Claude Design deliverables (layout glyphs, making-the-statement motion, link specs) not yet produced.
+- At build: move the layout glyphs from `.claude/designs/mut-665-statement/art/illustrations/` into `assets/illustrations/source/`, add them to `MOMENTS` in `scripts/validate_illustrations.mjs`, and run `npm run illustrations:generate` (generated code, so not done in the design commit).
+
+## Art and motion (Claude Design, received 2026-11-29)
+
+- **Layout glyphs:** `statement-layout-{client,accountant}[-selected][-rtl].svg` (56 × 76 and 76 × 56), in `.claude/designs/mut-665-statement/art/illustrations/`. Quiet = outline and bars at reduced opacity of the primary ink; selected = full ink, and the nuqta marks the pick. Converted for the generator: Claude Design drew the quiet state with `fill-opacity` / `stroke-opacity`, which the generator rejects; fill-only and stroke-only shapes now use `opacity`, and the ten outlined shapes with a fill are split into an opaque fill plus a translucent outline, which paints identically. All eight parse with `sceneFromSvg`.
+- **Making the statement:** `docs/design/motion/2026-11-29/statement-making/` (key frames with `-rtl`, still, spec, reference MP4 and GIF). One 1800 ms pass of rows drawing from the inline start; nothing animates if the file is ready within 400 ms; the portal keeps a thin bar.
+- **Live link:** `docs/design/motion/2026-11-29/statement-link/motion-statement-link-spec.md` (On chip 200 ms fade with a 350 ms fold, "Link copied" 2 s). It reuses the undo-toast motion with two changes: a 6 s drain bar, and Undo reopens the section when the restore call returns (a 409 shows the error toast instead).
+- **Off page:** reuses `link-closed`.
 - Hebrew wording check (D16), by a Hebrew reader.
 - Confirm MUT-663 is merged. The build order needs it before 665, and it was not verified.
 - Confirm `MMotion` and `ShareOut` exist in the Flutter repo.
