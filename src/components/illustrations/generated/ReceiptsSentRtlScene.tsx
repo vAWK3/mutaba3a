@@ -4,23 +4,21 @@ import type { SceneArtProps } from './types';
 export function ReceiptsSentRtlScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 160 0)"}>
-        <path d={"M22 58q14-20 36-22"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeDasharray={"1 9"} data-part="trail" />
-        <path d={"M62 72V62a5 5 0 0 1 5-5h15l9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
-        <rect x={"60"} y={"70"} width={"72"} height={"56"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
-        <g data-part="stack">
-          <g transform={"rotate(-14 79.0 69.0)"} data-part="receipt-back">
-            <path d={"M62 44h34v50L93.17 90L90.33 94L87.50 90L84.67 94L81.83 90L79.00 94L76.17 90L73.33 94L70.50 90L67.67 94L64.83 90L62.00 94z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-          </g>
-          <g transform={"rotate(-6 87.0 65.0)"} data-part="receipt-top">
-            <path d={"M70 40h34v50L101.17 86L98.33 90L95.50 86L92.67 90L89.83 86L87.00 90L84.17 86L81.33 90L78.50 86L75.67 90L72.83 86L70.00 90z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-            <path d={"M78 52h18M78 62h12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-            <circle cx={"87"} cy={"70"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-          </g>
+      <path d={"M138 58q-14-20-36-22"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeDasharray={"1 9"} data-part="trail" />
+      <path d={"M98 72V62a5 5 0 0 0-5-5h-15l-9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
+      <rect x={"28"} y={"70"} width={"72"} height={"56"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
+      <g data-part="stack">
+        <g transform={"rotate(14 81.0 69.0)"} data-part="receipt-back">
+          <path d={"M98 44h-34v50L66.83 90L69.67 94L72.50 90L75.33 94L78.17 90L81.00 94L83.83 90L86.67 94L89.50 90L92.33 94L95.17 90L98.00 94z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
         </g>
-        <rect x={"60"} y={"88"} width={"72"} height={"38"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
-        <path d={"M72 108h20"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="label" />
+        <g transform={"rotate(6 73.0 65.0)"} data-part="receipt-top">
+          <path d={"M90 40h-34v50L58.83 86L61.67 90L64.50 86L67.33 90L70.17 86L73.00 90L75.83 86L78.67 90L81.50 86L84.33 90L87.17 86L90.00 90z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+          <path d={"M82 52h-18M82 62h-12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+          <circle cx={"73"} cy={"70"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+        </g>
       </g>
+      <rect x={"28"} y={"88"} width={"72"} height={"38"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
+      <path d={"M88 108h-20"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="label" />
     </svg>
   );
 }
