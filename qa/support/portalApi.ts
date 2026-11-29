@@ -1828,7 +1828,7 @@ export class FakeApi {
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
     let state = this.issuing.get(profileId!);
     if (!state) {
-      state = { issuer: null, logo: null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
+      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
         state.issuer = { ...ISSUER_DEFAULTS, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });

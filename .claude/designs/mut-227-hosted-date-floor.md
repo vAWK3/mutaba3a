@@ -326,7 +326,7 @@ Approval readiness: PASS. Checked D1 structure (review D1 answer A), R1 (review 
 
 ## 10. Phone lane (mutaba3a-flutter), added by review D4
 
-Repo `/Users/basel/Work/elMokhtbr/Mutaba3a/mutaba3a-flutter/mutaba3a`, its own branch `feature/mut-227-date-floor`.
+Repo `/Users/basel/Work/Barmajiyat/Mutaba3a/mutaba3a-flutter/mutaba3a`, its own branch `feature/mut-227-date-floor`.
 - `lib/core/api/api_client.dart:213-219` (`_mapError`): read `details['bound']` beside `reason` and `field`, and pass it to
   `ApiError.validationFailed`.
 - `lib/core/errors.dart`: `ApiError.bound` (String?). `failureCode` (line 149) returns

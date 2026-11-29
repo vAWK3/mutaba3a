@@ -30,6 +30,13 @@
 
 ---
 
+## Signup and Home (MUT-788)
+
+- `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
+- `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
+- `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`): the clients page's add-client drawer (`?newClient=true`), opened by the Get started `client` step. Get started itself is MUT-676's `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`); MUT-788 adds steps, not a card.
+
 ## Layout Components
 
 ### AppShell
@@ -1822,7 +1829,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/Toast.tsx` | `ToastProvider`, `useToast` (one `role="alert"` message) | sign-out failure, download failure, expense save conflicts/network errors (MUT-44) |
 | `components/Drawer.tsx` (MUT-44) | `Drawer` (title/onClose/children/footer/closeLabel; Escape + overlay-click close) on the app's `.drawer`/`.drawer-overlay` classes from shared `src/index.css` — not an import of `src/components/drawers/Drawer.tsx` | `ExpenseDrawer` |
 | `components/ExpenseDrawer.tsx` (MUT-44) | `ExpenseDrawer` (create/edit; since MUT-260 on `useHostedExpenseForm` + `HostedExpenseFields`, i.e. `ExpenseFormFields` + pickers + `VendorPicker` (MUT-254) + `ReceiptUploader`, MUT-42 error-code → field/toast mapping). MUT-491: create offers `QueuedReceipts` when the caller passes `onCreated`; Save creates once (saving ref), seeds the cache and hands the files to the edit drawer (ADR-221) | `ExpensesList` |
-| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
+| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `updateExpenseMoney(existing, values)` (MUT-277: an edit's amount + currency, together or not at all), `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/expenseForm/HostedExpenseFields.tsx` (MUT-260) | `HostedExpenseFields` (`ExpenseFormFields` + `VendorPicker`/`ClientPicker`/`ProjectPicker`; `idPrefix`, optional `hints` incl. vendor). The caller owns the `<form>` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/ReceiptPreview.tsx` (MUT-260) | `ReceiptPreview` (a receipt's original from one inline signed URL: image with Fit/Actual size, PDF iframe, Open full size; one refetch on an expired URL) | `ReceiptReview` |
 | `components/ReceiptCard.tsx` (MUT-260) | `ReceiptCard` (gallery card: lazy signed thumbnail via IntersectionObserver, PDF tile, status chip, upload day, filed expense's vendor + amount) | `ReceiptsGallery` |
@@ -2714,4 +2721,12 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/vat-periods/pack.ts` | `vatPackFor(country)` (MUT-782) | the sweep and the VAT period routes: the pack by the profile's country |
 | `server/src/routes/vat-periods.ts` | `periodView`, `effectiveKind` (MUT-782) | the client's Done and read, the accountant's period, review and desk read |
 | `server/src/jurisdictions/il/vat-periods.ts` | `latestEndedVatPeriod`, `vatFilingDueDate`, `defaultVatPeriodKind` (MUT-782) | `pack.vat.periods`: what a country's clients file and when |
+| `server/src/bills/vat-share.ts` | `billVatShare` (MUT-308, D9) | a bill payment's posting: each allocation's share of the bill's VAT |
+| `server/src/bills/allocate.ts` | `planBillPayment` (MUT-308): `payments/allocate.ts` adapted to bills | both stores' `bills.recordPayment`, under the profile lock |
+| `server/src/bills/posting.ts` | `postingFor` (MUT-308, B5) | the expense one allocation posts |
+| `server/src/bills/state.ts` | `billPaymentState`, `billOutstanding`, `daysOverdue`, `changesPaidMoney` (MUT-308) | serializers, aging, both stores' money lock |
+| `server/src/bills/aging.ts` | `payablesSummary` (MUT-308) | `GET /v1/summaries/payables`; MUT-309's "We owe" |
+| `server/src/bills/posted.ts` | `assertNotPostedByBill` (MUT-308, D7) | expense PATCH, DELETE and move |
+| `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |
+
 - Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.

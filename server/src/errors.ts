@@ -37,6 +37,11 @@ export const ERROR_CODES = {
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
   READ_ONLY_PROFILE: 403,
+  /**
+   * MUT-305 (ADR-099): the member's firm role can't do this, though the profile allows it. `details`: `{ domain, role }`
+   * or `{ action, role }`. A refusal the profile itself makes (READ_ONLY_PROFILE) wins.
+   */
+  ROLE_NOT_PERMITTED: 403,
   CROSS_SITE_REQUEST: 403,
   /** MUT-366: the Turnstile check on signup or recovery was missing, failed, or Cloudflare couldn't be asked (fails closed). */
   CHECK_FAILED: 403,

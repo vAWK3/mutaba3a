@@ -16,6 +16,9 @@ const none: GetStartedFacts = {
   scanned: false,
   accountantInvited: false,
   claudeConnected: false,
+  business: false,
+  hasClient: false,
+  hasExpense: false,
 };
 const profile = (over: Partial<IssuingProfileFacts> = {}): IssuingProfileFacts => ({ canIssue: false, taxPlanAllowed: true, taxConnected: false, ...over });
 const facts = (over: Partial<GetStartedFacts> = {}): GetStartedFacts => ({ ...none, ...over });
@@ -70,5 +73,20 @@ describe('getStartedSteps (MUT-675)', () => {
 
   it('an accountant with a grant gets no steps, whatever else they hold', () => {
     expect(getStartedSteps(facts({ accountantWithGrant: true, agentAccess: true, accountantAccess: true, issuingProfiles: [profile({ canIssue: true })], scanned: true }))).toEqual([]);
+  });
+
+  it('MUT-788: a business starts with its first client and first expense, ahead of every other step', () => {
+    expect(ids(facts({ business: true }))).toEqual(['client', 'expense', 'scan']);
+    expect(ids(facts({ business: true, agentAccess: true, issuingProfiles: [profile()] }))).toEqual(['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'claude']);
+  });
+
+  it('MUT-788: the client and expense steps are done by their own facts, and only for a business', () => {
+    expect(doneOf(facts({ business: true, hasClient: true }))).toMatchObject({ client: true, expense: false });
+    expect(doneOf(facts({ business: true, hasClient: true, hasExpense: true }))).toMatchObject({ client: true, expense: true });
+    expect(ids(facts({ business: false, hasClient: true, hasExpense: true }))).toEqual(['scan']);
+  });
+
+  it('MUT-788: an accountant with a grant gets no business steps either', () => {
+    expect(getStartedSteps(facts({ accountantWithGrant: true, business: true }))).toEqual([]);
   });
 });

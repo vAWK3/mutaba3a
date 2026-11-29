@@ -21,6 +21,7 @@ import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '.
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
+import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
@@ -56,6 +57,11 @@ export interface SessionAuth {
    * `ownsProfile` reads it. MUT-559: null for an accountant, who holds no membership (so every owner gate refuses).
    */
   membershipRole: MembershipRole | null;
+  /**
+   * MUT-305 (ADR-099 D1): the role that narrows this session's scopes and store guard (`firmRoleOf`): the membership's
+   * role on a firm (or a firm Malafat syncs), null everywhere else and for an accountant. Null = the rules before MUT-305.
+   */
+  firmRole?: FirmRole | null;
   /** MUT-559 (ADR-245): how the person reaches the profile: a membership, or an accountant grant (read-only). */
   access: 'member' | 'accountant';
 }
@@ -282,12 +288,14 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   // MUT-361 (ADR-181): the lapse gate, before any route work. An unmatched route (null endpoint) is never gated: its 404 answers.
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
+  let firmRole: FirmRole | null = null;
   if (endpoint && !options.organizationIndependent.has(endpoint)) {
     const selected = await selectProfile(c, identity, options);
     const { auth } = selected;
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
+    firmRole = auth.firmRole ?? null;
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
     if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint));
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
@@ -297,7 +305,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter));
+  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null));
 }
 
 /**
@@ -512,15 +520,17 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   if (named) {
     const { organization, membership } = named;
     const writerOfRecord = await profileWriterOf(store, organization.id);
+    const firmRole = firmRoleOf(organization, membership.role);
     const auth: SessionAuth = {
       kind: 'session',
       organization,
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord),
+      scopes: sessionScopesFor(writerOfRecord, firmRole),
       writerOfRecord,
       membershipRole: membership.role,
+      firmRole,
       access: 'member',
     };
     return { auth, grant: null };
@@ -631,6 +641,11 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
     const granted = auth.kind === 'apiKey' ? auth.apiKey.scopes : auth.scopes;
     if (!hasScope(granted, scope)) {
       const domain = domainOfScope(scope);
+      // MUT-305 (R3): the profile would allow it; the member's firm role takes it away. A refusal the profile makes
+      // itself falls through to READ_ONLY_PROFILE below, as before.
+      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord).includes(scope)) {
+        throw roleNotPermitted(auth.firmRole, { domain });
+      }
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && matrixRow(domain).writerOfRecord === 'MALAFAT') {
         throw writeRefusal(domain, auth.writerOfRecord);
       }

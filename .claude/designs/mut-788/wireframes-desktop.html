@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-788 · Signup path wireframes · desktop</title>
+<style>
+  :root {
+    --field-bg: #F4F2FB; --surface: #FFFFFF; --ink: #392F4B; --ink2: #564E68;
+    --line: #E6E2ED; --primary: #795DBA; --primary-hover: #553F99;
+    --lavender: #EEE9FA; --lavender-ink: #4B3A8A; --peach: #E89960; --mint: #E4F4EA; --mint-ink: #1F6B43;
+    --rose-ink: #9A2D4A; --page: #E9E6F3; --note: #6B6480;
+    --font: "Thmanyah Sans", "Geeza Pro", system-ui, -apple-system, sans-serif;
+    --serif: "Thmanyah Serif Display", "Geeza Pro", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5; }
+  button, select, input { font: inherit; color: inherit; }
+  .wrap { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+
+  /* Rail: the wireframe's own navigation, outside the product */
+  .rail { background: var(--surface); border-inline-end: 1px solid var(--line); padding: 20px 16px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+  .rail h1 { font-size: 15px; margin: 0 0 4px; }
+  .rail .meta { font-size: 13px; color: var(--note); margin: 0 0 18px; }
+  .rail h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--note); margin: 16px 0 6px; font-weight: 600; }
+  .rail ol { list-style: none; padding: 0; margin: 0; }
+  .rail li button { width: 100%; text-align: start; background: none; border: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .rail li button:hover { background: var(--field-bg); }
+  .rail li button[aria-current="step"] { background: var(--lavender); color: var(--lavender-ink); font-weight: 600; }
+  .rail .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: 12px; flex: none; }
+  .rail li button[aria-current="step"] .n { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  /* Stage */
+  main { padding: 20px 28px 40px; }
+  .toolbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .toolbar .left, .toolbar .right { display: flex; gap: 10px; align-items: center; }
+  .btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .btn:hover { border-color: var(--primary); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .tag { font-size: 13px; color: var(--note); }
+  .browser { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(57,47,75,.06); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--field-bg); border-bottom: 1px solid var(--line); }
+  .dots { display: inline-flex; gap: 6px; } .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+  .url { flex: 1; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--note); direction: ltr; }
+  .portal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--serif); font-weight: 700; font-size: 20px; }
+  .stage { min-height: 620px; padding: 48px 24px; background: var(--field-bg); display: grid; place-items: start center; }
+
+  /* Setup card, as SetupPage's hp-card hp-signin-card */
+  .card { width: 480px; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 32px; box-shadow: 0 1px 3px rgba(57,47,75,.06); }
+  .card[hidden] { display: none; }
+  h1.title { font-family: var(--serif); font-size: 32px; font-weight: 700; line-height: 1.2; margin: 0 0 8px; }
+  h2.sub { font-size: 20px; font-weight: 500; margin: 0 0 16px; }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 14px; color: var(--ink2); }
+  .field .input { height: 48px; border: 1px solid var(--line); border-radius: 14px; background: var(--field-bg); padding: 0 14px; display: flex; align-items: center; color: var(--ink); }
+  .field .input.empty { color: #8A829C; }
+  .field .num { font-family: var(--mono); direction: ltr; text-align: start; }
+  .primary, .secondary { width: 100%; height: 48px; border-radius: 14px; border: 1px solid transparent; cursor: pointer; font-size: 16px; font-weight: 600; margin-top: 6px; }
+  .primary { background: var(--primary); color: #FFFFFF; }
+  .primary:hover { background: var(--primary-hover); }
+  .secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  .text-btn { background: none; border: 0; color: var(--lavender-ink); cursor: pointer; padding: 10px 0 0; font-size: 14px; font-weight: 600; }
+
+  /* Choice tiles */
+  .choices { display: grid; gap: 12px; margin-top: 8px; }
+  .choice { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); cursor: pointer; font-size: 17px; font-weight: 600; text-align: start; width: 100%; }
+  .choice:hover, .choice:focus-visible { border-color: var(--primary); background: var(--lavender); outline: none; }
+  .choice .art { width: 44px; height: 44px; border-radius: 12px; background: var(--field-bg); border: 1px dashed var(--primary); flex: none; display: grid; place-items: center; font-size: 11px; color: var(--note); }
+
+  /* Get started card */
+  .home-top { font-family: var(--serif); font-size: 26px; font-weight: 700; margin: 0 0 16px; }
+  .getstarted { border: 1px solid var(--line); border-radius: 18px; padding: 18px; background: var(--surface); margin-bottom: 14px; }
+  .getstarted header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .getstarted h3 { font-size: 18px; margin: 0; font-weight: 600; }
+  .getstarted .close { border: 0; background: none; cursor: pointer; font-size: 18px; color: var(--note); width: 44px; height: 44px; }
+  .step-row { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--line); }
+  .step-row .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--primary); flex: none; }
+  .step-row .go { margin-inline-start: auto; color: var(--lavender-ink); font-weight: 600; font-size: 14px; }
+  .progress { height: 6px; background: var(--field-bg); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--primary); }
+  .ph { border: 1px dashed var(--line); border-radius: 14px; padding: 24px; color: var(--note); font-size: 14px; text-align: center; }
+
+  /* Scan screens */
+  .art-slot { width: 160px; height: 160px; margin: 0 auto 20px; border: 1.5px dashed var(--primary); border-radius: 24px; display: grid; place-items: center; color: var(--note); font-size: 12px; background: var(--lavender); }
+  .dots-steps { display: flex; gap: 6px; justify-content: center; margin-bottom: 18px; }
+  .dots-steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+  .dots-steps i.on { background: var(--primary); }
+  .read { border: 1px solid var(--line); border-radius: 18px; padding: 6px 16px; margin: 6px 0 16px; }
+  .read div { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+  .read div:first-child { border-top: 0; }
+  .read span { color: var(--ink2); font-size: 14px; }
+  .read b { font-weight: 600; }
+  .amount { font-family: var(--mono); font-weight: 500; direction: ltr; }
+  .month .row { display: flex; justify-content: space-between; min-height: 44px; align-items: center; border-top: 1px solid var(--line); }
+  .month .row:first-child { border-top: 0; }
+  .pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); font-weight: 600; }
+  .camera { height: 320px; border-radius: 18px; background: #1F1A2B; color: #C9C2DC; display: grid; place-items: center; font-size: 14px; }
+
+  /* Annotations: outside the product, for the reviewer */
+  .ann { max-width: 480px; margin: 14px auto 0; font-size: 13px; color: var(--note); border-inline-start: 3px solid var(--peach); padding: 4px 12px; }
+  [hidden] { display: none !important; }
+  .lang-en { direction: ltr; }
+  html[dir="ltr"] .rail { }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } .rail { position: static; height: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <aside class="rail" aria-label="Wireframe navigation">
+    <h1 data-en="MUT-788 · Signup path" data-ar="MUT-788 · مسار التسجيل">MUT-788 · مسار التسجيل</h1>
+    <p class="meta" data-en="Desktop portal, /setup. Arabic first." data-ar="البوابة على سطح المكتب، /setup. العربية أولًا.">البوابة على سطح المكتب، /setup. العربية أولًا.</p>
+
+    <h2 data-en="Shared" data-ar="مشترك">مشترك</h2>
+    <ol>
+      <li><button data-jump="choice" data-path="" aria-current="step"><span class="n">1</span><span data-en="The one question" data-ar="السؤال الواحد">السؤال الواحد</span></button></li>
+      <li><button data-jump="password" data-path=""><span class="n">2</span><span data-en="Password" data-ar="كلمة المرور">كلمة المرور</span></button></li>
+      <li><button data-jump="passkey" data-path=""><span class="n">3</span><span data-en="Passkey offer" data-ar="عرض مفتاح المرور">عرض مفتاح المرور</span></button></li>
+    </ol>
+
+    <h2 data-en="For a business" data-ar="لعمل تجاري">لعمل تجاري</h2>
+    <ol>
+      <li><button data-jump="business" data-path="business"><span class="n">4</span><span data-en="Business details" data-ar="بيانات العمل">بيانات العمل</span></button></li>
+      <li><button data-jump="home" data-path="business"><span class="n">5</span><span data-en="Home with Get started" data-ar="الرئيسية مع «ابدأ»">الرئيسية مع «ابدأ»</span></button></li>
+    </ol>
+
+    <h2 data-en="For my own expenses" data-ar="لمصروفاتي الشخصية">لمصروفاتي الشخصية</h2>
+    <ol>
+      <li><button data-jump="scan1" data-path="private"><span class="n">6</span><span data-en="Scan 1 · photograph" data-ar="المسح ١ · التصوير">المسح ١ · التصوير</span></button></li>
+      <li><button data-jump="scan2" data-path="private"><span class="n">7</span><span data-en="Scan 2 · read" data-ar="المسح ٢ · القراءة">المسح ٢ · القراءة</span></button></li>
+      <li><button data-jump="scan3" data-path="private"><span class="n">8</span><span data-en="Scan 3 · your month" data-ar="المسح ٣ · شهرك">المسح ٣ · شهرك</span></button></li>
+      <li><button data-jump="capture" data-path="private"><span class="n">9</span><span data-en="Capture (handoff)" data-ar="الالتقاط (تسليم)">الالتقاط (تسليم)</span></button></li>
+    </ol>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="left">
+        <button class="btn" id="back" disabled data-en="Back" data-ar="رجوع">رجوع</button>
+      </div>
+      <div class="right">
+        <span class="tag" id="pathTag" data-en="Path: not chosen yet" data-ar="المسار: لم يُختر بعد">المسار: لم يُختر بعد</span>
+        <button class="btn" id="lang" data-en="English" data-ar="English">English</button>
+      </div>
+    </div>
+
+    <div class="browser">
+      <div class="bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="url">app.mtb3a.com/setup</span>
+      </div>
+      <div class="portal-head">
+        <span class="brand" data-en="متابعة" data-ar="متابعة">متابعة</span>
+        <span class="tag" data-en="Sign-in · Set-up" data-ar="الدخول · الإعداد">الدخول · الإعداد</span>
+      </div>
+
+      <div class="stage">
+
+        <!-- 1. The one question -->
+        <section class="card" data-screen="choice" aria-labelledby="t-choice">
+          <h1 class="title" id="t-choice" data-en="What will you track?" data-ar="ماذا ستتابع؟">ماذا ستتابع؟</h1>
+          <div class="choices">
+            <button class="choice" data-path="business" data-next="password"><span class="art" aria-hidden="true">ILL</span><span data-en="For a business" data-ar="لعمل تجاري">لعمل تجاري</span></button>
+            <button class="choice" data-path="private" data-next="password"><span class="art" aria-hidden="true">ILL</span><span data-en="For my own expenses" data-ar="لمصروفاتي الشخصية">لمصروفاتي الشخصية</span></button>
+          </div>
+        </section>
+
+        <!-- 2. Password (the existing setup form, unchanged fields) -->
+        <section class="card" data-screen="password" hidden aria-labelledby="t-pass">
+          <h1 class="title" id="t-pass" data-en="Finish creating your account" data-ar="أكمل إنشاء حسابك">أكمل إنشاء حسابك</h1>
+          <div class="field">
+            <label data-en="New password" data-ar="كلمة المرور الجديدة">كلمة المرور الجديدة</label>
+            <div class="input empty" aria-hidden="true">••••••••••</div>
+          </div>
+          <button class="primary" data-next="passkey" data-en="Create account" data-ar="أنشئ الحساب">أنشئ الحساب</button>
+          
+        </section>
+
+        <!-- 3. Passkey offer (existing step, placement to confirm) -->
+        <section class="card" data-screen="passkey" hidden aria-labelledby="t-pk">
+          <h1 class="title" id="t-pk" data-en="Create a passkey" data-ar="أنشئ مفتاح مرور">أنشئ مفتاح مرور</h1>
+          <button class="primary" data-next="auto" data-en="Create" data-ar="إنشاء">إنشاء</button>
+          <button class="secondary" data-next="auto" data-en="Not now" data-ar="ليس الآن">ليس الآن</button>
+        </section>
+
+        <!-- 4. Business details: one screen, three fields -->
+        <section class="card" data-screen="business" hidden aria-labelledby="t-biz">
+          <h1 class="title" id="t-biz" data-en="Your business" data-ar="عملك">عملك</h1>
+          <div class="field">
+            <label data-en="Business name" data-ar="اسم العمل">اسم العمل</label>
+            <div class="input empty" aria-hidden="true">&nbsp;</div>
+          </div>
+          <div class="field">
+            <label data-en="Currency" data-ar="العملة">العملة</label>
+            <div class="input"><span class="num">ILS ▾</span></div>
+          </div>
+          <div class="field">
+            <label data-en="Country" data-ar="البلد">البلد</label>
+            <div class="input empty" aria-hidden="true">&nbsp;</div>
+          </div>
+          <button class="primary" data-next="home" data-en="Continue" data-ar="متابعة">متابعة</button>
+        </section>
+
+        <!-- 5. Home with the Get started card -->
+        <section class="card" data-screen="home" hidden aria-labelledby="t-home" style="width:640px">
+          <h2 class="home-top" id="t-home" data-en="Home" data-ar="الرئيسية">الرئيسية</h2>
+          <div class="getstarted" role="region" aria-labelledby="gs-title">
+            <header>
+              <h3 id="gs-title" data-en="Get started" data-ar="ابدأ">ابدأ</h3>
+              <button class="close" aria-label="Close" data-en-aria="Close" data-ar-aria="إغلاق">✕</button>
+            </header>
+            <div class="progress" aria-hidden="true"><i style="width:0"></i></div>
+            <div class="step-row"><span class="check" aria-hidden="true"></span><span data-en="Add a client" data-ar="أضف عميلًا">أضف عميلًا</span><span class="go" data-en="Add" data-ar="أضف">أضف</span></div>
+            <div class="step-row"><span class="check" aria-hidden="true"></span><span data-en="Record an expense" data-ar="سجّل مصروفًا">سجّل مصروفًا</span><span class="go" data-en="Add" data-ar="أضف">أضف</span></div>
+          </div>
+          <div class="ph" data-en="Home as it is today (receipts and to-dos)" data-ar="الرئيسية كما هي اليوم (الإيصالات والمهام)">الرئيسية كما هي اليوم (الإيصالات والمهام)</div>
+        </section>
+
+        <!-- 6. Scan 1 -->
+        <section class="card" data-screen="scan1" hidden aria-labelledby="t-s1">
+          <div class="dots-steps" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+          <div class="art-slot" aria-hidden="true">Scene 160×160</div>
+          <h1 class="title" id="t-s1" style="text-align:center;font-size:28px" data-en="Photograph a receipt" data-ar="صوّر إيصالًا">صوّر إيصالًا</h1>
+          <button class="primary" data-next="scan2" data-en="Next" data-ar="التالي">التالي</button>
+        </section>
+
+        <!-- 7. Scan 2 -->
+        <section class="card" data-screen="scan2" hidden aria-labelledby="t-s2">
+          <div class="dots-steps" aria-hidden="true"><i></i><i class="on"></i><i></i></div>
+          <div class="art-slot" aria-hidden="true">Scene 160×160 · -rtl</div>
+          <h1 class="title" id="t-s2" style="font-size:28px" data-en="The amount and date are read for you" data-ar="المبلغ والتاريخ يُقرآن لك">المبلغ والتاريخ يُقرآن لك</h1>
+          <div class="read">
+            <div><span data-en="Merchant" data-ar="المتجر">المتجر</span><b data-en="Supermarket" data-ar="سوبرماركت">سوبرماركت</b></div>
+            <div><span data-en="Date" data-ar="التاريخ">التاريخ</span><b data-en="12 Nov" data-ar="12 تشرين الثاني">١٢ تشرين الثاني</b></div>
+            <div><span data-en="Amount" data-ar="المبلغ">المبلغ</span><b class="amount">₪ 84.50</b></div>
+          </div>
+          <button class="primary" data-next="scan3" data-en="Next" data-ar="التالي">التالي</button>
+        </section>
+
+        <!-- 8. Scan 3 + the CTA -->
+        <section class="card" data-screen="scan3" hidden aria-labelledby="t-s3">
+          <div class="dots-steps" aria-hidden="true"><i></i><i></i><i class="on"></i></div>
+          <div class="art-slot" aria-hidden="true">Scene 160×160 · -rtl</div>
+          <h1 class="title" id="t-s3" style="font-size:28px" data-en="Every receipt lands in your month" data-ar="كل إيصال يدخل شهرك">كل إيصال يدخل شهرك</h1>
+          <div class="read month">
+            <div class="row"><span data-en="Groceries" data-ar="البقالة">البقالة</span><span class="amount">₪ 312</span></div>
+            <div class="row"><span data-en="Fuel" data-ar="الوقود">الوقود</span><span class="amount">₪ 180</span></div>
+            <div class="row"><span data-en="Health" data-ar="الصحة">الصحة</span><span class="amount">₪ 95</span></div>
+          </div>
+          <p class="tag" style="text-align:center;margin:0 0 12px" data-en="12 scans a month" data-ar="12 مسحًا في الشهر">12 مسحًا في الشهر</p>
+          <button class="primary" data-next="capture" data-en="Scan a receipt" data-ar="صوّر إيصالًا">صوّر إيصالًا</button>
+        </section>
+
+        <!-- 9. Capture handoff (stub, not designed here) -->
+        <section class="card" data-screen="capture" hidden aria-labelledby="t-cap">
+          <h1 class="title" id="t-cap" style="font-size:28px" data-en="Camera" data-ar="الكاميرا">الكاميرا</h1>
+          <div class="camera" aria-hidden="true" data-en="Existing capture flow, not redesigned here" data-ar="مسار الالتقاط القائم، لا يُعاد تصميمه هنا">مسار الالتقاط القائم، لا يُعاد تصميمه هنا</div>
+        </section>
+
+      </div>
+    </div>
+
+    <p class="ann" data-en="Wireframe notes sit outside the product. Art slots are 160×160 scenes; see claude-design-brief.md." data-ar="ملاحظات الإطار خارج المنتج. فتحات الرسوم مشاهد 160×160؛ انظر claude-design-brief.md.">ملاحظات الإطار خارج المنتج. فتحات الرسوم مشاهد 160×160؛ انظر claude-design-brief.md.</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  var ORDER = ['choice', 'password', 'passkey', 'business', 'home', 'scan1', 'scan2', 'scan3', 'capture'];
+  var path = '';           // 'business' | 'private' | ''
+  var history = [];
+  var current = 'choice';
+  var lang = 'ar';
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  // Next screen: the passkey offer is shared; after it the path decides.
+  function nextFrom(id) {
+    if (id === 'passkey') return path === 'business' ? 'business' : 'scan1';
+    if (id === 'choice') return 'password';
+    var i = ORDER.indexOf(id);
+    return i >= 0 && i < ORDER.length - 1 ? ORDER[i + 1] : null;
+  }
+
+  function show(id, pushHistory) {
+    if (!ORDER.includes(id)) return;
+    if (pushHistory !== false && current !== id) history.push(current);
+    current = id;
+    $$('[data-screen]').forEach(function (s) { s.hidden = s.dataset.screen !== id; });
+    $$('.rail [data-jump]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.jump === id ? 'step' : 'false'); });
+    $('#back').disabled = history.length === 0;
+    $('#pathTag').textContent = path === 'business'
+      ? (lang === 'ar' ? 'المسار: لعمل تجاري' : 'Path: for a business')
+      : path === 'private'
+        ? (lang === 'ar' ? 'المسار: لمصروفاتي الشخصية' : 'Path: for my own expenses')
+        : (lang === 'ar' ? 'المسار: لم يُختر بعد' : 'Path: not chosen yet');
+    window.scrollTo(0, 0);
+  }
+
+  // Each translatable node keeps its Arabic text and its English text.
+  function prime() {
+    $$('[data-en]').forEach(function (el) {
+      if (el.dataset.ar === undefined) el.dataset.ar = el.textContent;
+    });
+  }
+  function setLang(next) {
+    lang = next;
+    document.documentElement.lang = next === 'ar' ? 'ar' : 'en';
+    document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+    $$('[data-en]').forEach(function (el) {
+      el.textContent = next === 'ar' ? el.dataset.ar : el.dataset.en;
+    });
+    $$('[data-en-aria]').forEach(function (el) {
+      el.setAttribute('aria-label', next === 'ar' ? el.dataset.arAria : el.dataset.enAria);
+    });
+    $('#lang').textContent = next === 'ar' ? 'English' : 'عربي';
+    show(current, false);
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.path !== undefined && b.dataset.path !== '' && b.closest('[data-screen="choice"]')) path = b.dataset.path;
+    if (b.dataset.jump) {
+      if (b.dataset.path) path = b.dataset.path;
+      show(b.dataset.jump);
+      return;
+    }
+    if (b.dataset.next) {
+      var to = b.dataset.next === 'auto' ? nextFrom(current) : b.dataset.next;
+      if (to) show(to);
+    }
+  });
+  $('#back').addEventListener('click', function () {
+    if (history.length) show(history.pop(), false);
+  });
+  $('#lang').addEventListener('click', function () { setLang(lang === 'ar' ? 'en' : 'ar'); });
+
+  prime();
+  setLang('ar');
+  show('choice', false);
+})();
+</script>
+</body>
+</html>

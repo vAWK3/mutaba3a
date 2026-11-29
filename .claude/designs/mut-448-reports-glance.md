@@ -558,7 +558,7 @@ QA catalogue changes: `desktop-layout` now asserts the single centred column + h
  │ Leaves out Sader Law (locked)  (if partial)│
  │ ┌────────────────────────────────────────┐ │
  │ │ Nal Software  net        +₪9,040     › │ │
- │ │ elMokhtbr [shared] net   +₪1,850     › │ │
+ │ │ Studio Noor [shared] net +₪1,850     › │ │
  │ │ Barmajiyat    net        −₪3,100     › │ │
  │ │ Personal      spent       ₪6,350     › │ │
  │ │               came in ₪500             │ │

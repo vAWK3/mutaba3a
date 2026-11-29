@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-hidden="true">
+<path id="brackets" stroke-dasharray="112" stroke-dashoffset="112" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M40 50V36h14M106 36h14v14M120 110v14h-14M54 124H40v-14"/>
+<g id="receipt" opacity="0" transform="translate(0 -12)"><path fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M60 50h40V108l-5 4l-5 -4l-5 4l-5 -4l-5 4l-5 -4l-5 4l-5 -4z"/><path fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M68 64h24M68 74h24M68 86h12"/><circle id="nuqta" fill="#E89960" cx="90" cy="86" r="4.5"/></g>
+</svg>

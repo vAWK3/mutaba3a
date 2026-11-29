@@ -36,7 +36,7 @@ export function cardVisible({ steps, dismissed, local }: { steps: readonly GetSt
 }
 
 /** Where a row goes: a guide over the page, a page, or a drawer over the page. */
-export type GetStartedTarget = { kind: 'guide'; id: string } | { kind: 'route'; to: string } | { kind: 'overlay'; key: 'connectClaude' };
+export type GetStartedTarget = { kind: 'guide'; id: string } | { kind: 'route'; to: string; search?: Record<string, true> } | { kind: 'overlay'; key: 'connectClaude' };
 
 export interface TargetContext {
   me: Me;
@@ -52,13 +52,21 @@ function profileFor(context: TargetContext, qualifies: (profile: HostedProfile) 
   return context.me.profiles.find(qualifies) ?? null;
 }
 
-const routeIn = (profile: HostedProfile | null, path: string): GetStartedTarget | null => (profile ? { kind: 'route', to: `/p/${profile.id}${path}` } : null);
+const routeIn = (profile: HostedProfile | null, path: string, search?: Record<string, true>): GetStartedTarget | null =>
+  profile ? { kind: 'route', to: `/p/${profile.id}${path}`, ...(search ? { search } : {}) } : null;
+
+/** MUT-788: the business steps open on a business profile the person owns (the drawer over its page). */
+const ownBusiness = (profile: HostedProfile) => profile.type === 'BUSINESS' && profile.owned;
 
 /** The guide when its file exists, else the feature; null when nothing can open (no profile qualifies), so the row is inert. */
 export function targetOf(step: GetStartedStepView, context: TargetContext): GetStartedTarget | null {
   const guide = GET_STARTED_GUIDES[step.id];
   if (guide && context.hasGuide(guide)) return { kind: 'guide', id: guide };
   switch (step.id) {
+    case 'client':
+      return routeIn(profileFor(context, ownBusiness), '/clients', { newClient: true });
+    case 'expense':
+      return routeIn(profileFor(context, ownBusiness), '/expenses', { newExpense: true });
     case 'invoicing':
     case 'tax_authority':
       return routeIn(profileFor(context, (profile) => invoicingWorthAsking(profile, context.me, false)), '/you/invoicing');

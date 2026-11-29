@@ -80,6 +80,18 @@ describe('targetOf', () => {
     expect(targetOf(step('scan'), { me: account, profile: null, hasGuide: NO_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_A}/expenses/receipts` });
   });
 
+  it('MUT-788: "Add a client" and "Record an expense" open their drawers on the person\'s own business, from any page', () => {
+    expect(targetOf(step('client'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/clients`, search: { newClient: true } });
+    expect(targetOf(step('expense'), { me: account, profile: personal, hasGuide: ALL_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/expenses`, search: { newExpense: true } });
+    expect(targetOf(step('client'), { me: account, profile: null, hasGuide: NO_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/clients`, search: { newClient: true } });
+  });
+
+  it('MUT-788: with no business of their own, the business steps have nowhere to go', () => {
+    const personalOnly = withFeatures(me([personal]), []);
+    expect(targetOf(step('client'), { me: personalOnly, profile: personal, hasGuide: NO_GUIDES })).toBeNull();
+    expect(targetOf(step('expense'), { me: personalOnly, profile: personal, hasGuide: NO_GUIDES })).toBeNull();
+  });
+
   it('is null when no profile qualifies for a feature route', () => {
     const noInvoicing = withFeatures(me([personal]), []);
     expect(targetOf(step('invoicing'), { me: noInvoicing, profile: personal, hasGuide: NO_GUIDES })).toBeNull();

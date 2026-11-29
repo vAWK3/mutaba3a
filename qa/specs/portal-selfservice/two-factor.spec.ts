@@ -80,6 +80,39 @@ test('turn on two-step sign-in with an authenticator app: scan, enter the app’
   });
 });
 
+test('leaving for the authenticator app and coming back (the page reloads) resumes the setup on the same key', { tag: '@portal-selfservice.two-factor.enrol-resume' }, async ({ page, step }) => {
+  const email = address('tf-resume');
+  await operatorAccount(email, 'en', PASSWORD);
+  await chooseLanguage(page, 'en');
+  let secret = '';
+
+  await step('Sign in, open Two-step sign-in, choose the authenticator app and reach the QR code and key', async () => {
+    await signInThroughForm(page, email, PASSWORD);
+    await expect(page).toHaveURL(HOME);
+    await openYou(page, 'account');
+    await youRow(page, 'Two-step sign-in').click();
+    await page.getByLabel('Current password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Next' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Authenticator app' });
+    await expect(drawer.getByRole('img', { name: text('en', 'qrAlt') })).toBeVisible();
+    secret = (((await drawer.locator('.hp-two-factor-secret').textContent()) ?? '')).replace(/\s/g, '');
+    expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+  });
+  await step('The browser reloads the page while the app shows the code: the drawer is back on the same key, not on its first step', async () => {
+    await page.reload();
+    const drawer = page.getByRole('dialog', { name: 'Authenticator app' });
+    await expect(drawer.getByRole('img', { name: text('en', 'qrAlt') })).toBeVisible();
+    const key = (((await drawer.locator('.hp-two-factor-secret').textContent()) ?? '')).replace(/\s/g, '');
+    expect(key).toBe(secret);
+    await expect(page.getByLabel('Current password')).toHaveCount(0);
+  });
+  await step('The app’s code turns it on and the ten recovery codes appear', async () => {
+    await page.getByLabel(text('en', 'appCodeLabel')).fill(appCode(secret, 0));
+    await page.getByRole('button', { name: 'Turn on', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Save your recovery codes' }).getByRole('listitem')).toHaveCount(10);
+  });
+});
+
 for (const language of ['en', 'ar'] as const) {
   test(`${language === 'en' ? 'English' : 'Arabic'}: with two-step on, a password sign-in asks for the code before anyone is signed in`, { tag: '@portal-selfservice.two-factor.sign-in' }, async ({ page, step }) => {
     const email = address(`tf-in-${language}`);

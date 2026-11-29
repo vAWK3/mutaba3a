@@ -127,6 +127,15 @@ export function updateExpenseAllocationNumber(existing: Pick<Expense, 'allocatio
 }
 
 /**
+ * MUT-277: an edit's money. Amount and currency travel together (the API takes a currency only with its amount,
+ * 422 AMOUNT_REQUIRED) and only when one of them changed; left out, the server keeps both.
+ */
+export function updateExpenseMoney(existing: Pick<Expense, 'amount' | 'currency'>, values: Pick<HostedExpenseFormValues, 'amount' | 'currency'>): { amount?: string; currency?: HostedExpenseFormValues['currency'] } {
+  if (values.amount === existing.amount && values.currency === existing.currency) return {};
+  return { amount: values.amount, currency: values.currency };
+}
+
+/**
  * A new expense's body from the form: an empty optional field is left out (the drawer's create, the receipt's approve).
  * MUT-302 (OV1): `vat` only on a firm profile, so a suggestion's rate never saves hidden VAT on a personal one.
  */

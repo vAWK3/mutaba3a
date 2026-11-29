@@ -92,14 +92,14 @@ describe('glanceOf: rows', () => {
 
   it('lists locked and failed profiles as rows that are not links, and names them (D4 of ADR-204)', () => {
     const g = glanceOf(
-      verdict({ unavailable: [{ profileId: 'law', name: 'Sader Law', code: 'SUBSCRIPTION_LAPSED' }, { profileId: 'lab', name: 'elMokhtbr', code: 'INTERNAL' }], total: { ...verdict().total, partial: true } }),
+      verdict({ unavailable: [{ profileId: 'law', name: 'Sader Law', code: 'SUBSCRIPTION_LAPSED' }, { profileId: 'lab', name: 'Studio Noor', code: 'INTERNAL' }], total: { ...verdict().total, partial: true } }),
       input({ readable: new Set(['nal', 'me', 'law', 'lab']) }),
     );
     expect(g.rows.slice(2).map((r) => [r.name, r.unavailable, r.link])).toEqual([
       ['Sader Law', 'locked', false],
-      ['elMokhtbr', 'failed', false],
+      ['Studio Noor', 'failed', false],
     ]);
-    expect(g.leavesOut).toEqual(['Sader Law', 'elMokhtbr']);
+    expect(g.leavesOut).toEqual(['Sader Law', 'Studio Noor']);
   });
 });
 

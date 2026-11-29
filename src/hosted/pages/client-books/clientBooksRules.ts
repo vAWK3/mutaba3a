@@ -199,6 +199,14 @@ export function showsClientBooks(clients: readonly unknown[] | undefined): boole
   return (clients?.length ?? 0) > 0;
 }
 
+/**
+ * MUT-787: the account's accountant role (the operator's flag, `/v1/me` `roles.accountant`). A client-book grant alone is
+ * a relationship, not the role, so the desk and the accountant plan show only for this.
+ */
+export function isAccountantRole(me: unknown): boolean {
+  return (me as { roles?: { accountant?: boolean } } | undefined)?.roles?.accountant === true;
+}
+
 // ---- Words ---------------------------------------------------------------------------------------------------------
 
 /** "Oct 2026", or "Aug – Oct 2026" for a range (month names in the language, Western digits). */

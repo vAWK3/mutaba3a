@@ -1695,6 +1695,40 @@
         "title": "Accounts are by request for now",
         "body": "Ask for one and we'll set it up with you.",
         "link": "Request an account"
+      },
+      "choice": {
+        "title": "What will you track?",
+        "business": "For a business",
+        "private": "For my own expenses"
+      },
+      "business": {
+        "title": "Your business",
+        "name": "Business name",
+        "line1": "Address",
+        "city": "City",
+        "postalCode": "Postal code (optional)",
+        "country": "Country",
+        "continue": "Continue",
+        "errors": {
+          "name": "Enter the business name.",
+          "line1": "Enter the address.",
+          "city": "Enter the city.",
+          "country": "Choose the country."
+        }
+      },
+      "scan1": {
+        "title": "Photograph a receipt"
+      },
+      "scan2": {
+        "title": "The amount and date are read for you"
+      },
+      "scan3": {
+        "title": "Every receipt lands in your month",
+        "count": "12 scans a month"
+      },
+      "scan": {
+        "next": "Next",
+        "cta": "Scan a receipt"
       }
     },
     "recover": {
@@ -2026,8 +2060,15 @@
         "tax_authority": "Connect the Tax Authority",
         "scan": "Scan your first receipt",
         "accountant": "Share with your accountant",
-        "claude": "Connect Claude"
-      }
+        "claude": "Connect Claude",
+        "client": "Add a client",
+        "expense": "Record an expense"
+      },
+      "close": "Close",
+      "add": "Add",
+      "addClientTitle": "Add a client",
+      "clientName": "Client name",
+      "clientNameRequired": "Enter the client’s name."
     },
     "connect": {
       "title": "Connect Claude",

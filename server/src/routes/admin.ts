@@ -21,6 +21,7 @@ import {
   CreateApiKeyResponseSchema,
   CreateOrganizationRequestSchema,
   ErrorEnvelopeSchema,
+  MembershipSchema,
   OrganizationDetailSchema,
   AdminOrganizationSchema,
   RevokeApiKeyRequestSchema,
@@ -30,7 +31,7 @@ import {
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
 } from '../schemas.js';
-import { serializeAdminOrganization, serializeApiKey, serializeAuditEvent, serializeIntegration } from '../serializers.js';
+import { serializeAdminOrganization, serializeApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
 
 /** MUT-255: the longest range one edit-rate read covers. */
 const MAX_EDIT_RATE_DAYS = 366;
@@ -85,6 +86,9 @@ const adminErrors = {
 export const MALAFAT_DELEGATION_ADMIN_ENDPOINTS: ReadonlySet<string> = new Set(['POST /admin/v1/organizations/:organizationId/malafat-delegation']);
 
 const OrganizationIdParam = z.object({ organizationId: z.string().uuid().openapi({ param: { name: 'organizationId', in: 'path' } }) });
+/** MUT-305 (§2.9): one member of one organization. */
+const MemberParams = OrganizationIdParam.extend({ userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }) });
+const SetMemberRoleRequestSchema = z.object({ role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).openapi('SetMemberRoleRequest');
 const ApiKeyIdParam = z.object({ apiKeyId: z.string().uuid().openapi({ param: { name: 'apiKeyId', in: 'path' } }) });
 
 export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
@@ -305,6 +309,31 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       const input = body.firmEnabled ? { enabled: true as const, ownerUserIds: body.ownerUserIds ?? [] } : { enabled: false as const };
       // Audited inside the write's transaction, so a failed audit can't leave an unrecorded change.
       return c.json({ organization: serializeAdminOrganization(await firms.setFirm(organizationId, input, ctxOf(c))) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/admin/v1/organizations/{organizationId}/members/{userId}/role',
+      tags: ['Admin'],
+      summary: 'Set a member’s firm role (MUT-305)',
+      description:
+        'OWNER, BOOKKEEPER or SUBMITTER (firm-books.md §4.2), where firm features are on. Under the organization’s lock: a firm keeps at least one OWNER (409 CONFLICT, details.reason LAST_OWNER), and an owned profile’s creator stays OWNER (PROFILE_CREATOR). Refused where firm features are off (NOT_FIRM) and on a firm whose members Malafat syncs (MANAGED_IN_MALAFAT). Audited membership.role_changed with { from, to }; the same role again changes nothing.',
+      security: [{ adminToken: [] }],
+      request: { params: MemberParams, body: { required: true, content: { 'application/json': { schema: SetMemberRoleRequestSchema } } } },
+      responses: {
+        200: { description: 'Set, or already that role', content: { 'application/json': { schema: z.object({ membership: MembershipSchema }) } } },
+        404: { description: 'Unknown organization, or not a member of it', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'CONFLICT with details.reason NOT_FIRM, MANAGED_IN_MALAFAT, PROFILE_CREATOR or LAST_OWNER', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'Validation failed', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...adminErrors,
+      },
+    }),
+    async (c) => {
+      const { organizationId, userId } = c.req.valid('param');
+      const membership = await firms.setRole(organizationId, userId, c.req.valid('json').role, ctxOf(c));
+      return c.json({ membership: serializeMembership(membership) }, 200);
     },
   );
 

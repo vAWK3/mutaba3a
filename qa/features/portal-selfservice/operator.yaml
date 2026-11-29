@@ -273,6 +273,49 @@ features:
       - The switch reads on at once, with today's counts "0 of 50 created"; after a reload it still reads on
       - Created per day reads 25 and Lookups per day reads "100 (default)", also after a reload
       - Turning it off asks first with no sideways scroll; after confirming the switch reads off, and after a reload it still does
+  - id: accountant-role
+    title: Approving a person gives them the accountant role on /v1/me; withdrawing takes it away and leaves their business role alone
+    tickets: [MUT-787, MUT-764]
+    paths:
+      - src/hosted/pages/operator/OperatorProvisioningSection.tsx
+      - server/src/routes/operator-provisioning.ts
+      - server/src/routes/me.ts
+      - server/src/repositories/prisma.ts
+    steps:
+      - Read the person's own /v1/me: no accountant role
+      - Open their account and turn Create customer accounts on with the passkey
+      - Read /v1/me again
+      - Turn it off and confirm the withdrawal, then read /v1/me again
+    expect:
+      - Before, user.roles.accountant is false
+      - After approving, user.roles.accountant is true and user.roles.business is what it was
+      - After withdrawing, user.roles.accountant is false and user.roles.business is still what it was (the grants are not touched)
+  - id: times-24h
+    title: Operator times are 24-hour with Western digits (Basel, 2026-11-28); the confirmation and a reset link's expiry end in HH:mm with no am/pm
+    tickets: [MUT-460, MUT-461]
+    paths:
+      - src/hosted/operator/time.ts
+      - src/hosted/pages/operator/OperatorYouPage.tsx
+      - src/hosted/pages/operator/OperatorAccountPage.tsx
+    steps:
+      - Open Your settings and turn Accountant access on for yourself with the passkey
+      - Open a person's account and make a reset link with the passkey
+    expect:
+      - '"Confirmed with your passkey until" ends in HH:mm, with no am/pm and no Arabic-Indic digits'
+      - '"Works until" ends in a date and HH:mm, with no am/pm'
+  - id: times-24h-arabic
+    title: "The same in Arabic, at 375 px: the reset link's expiry reads HH:mm with Western digits and no ص or م, and fits"
+    tier: secondary
+    layout: true
+    tickets: [MUT-460, MUT-461]
+    paths:
+      - src/hosted/operator/time.ts
+      - src/hosted/pages/operator/OperatorAccountPage.tsx
+    steps:
+      - On a 375 px phone in Arabic, open a person's account and make a reset link with the passkey
+    expect:
+      - '"صالح حتى" ends in HH:mm in Western digits, with nothing after the time but the full stop'
+      - No sideways scroll
   - id: firm-request-enable
     title: Enable firm features for a waiting request from the Firms tab
     tickets: [MUT-462]

@@ -31,6 +31,9 @@ const NOTHING: Omit<GetStartedFacts, 'accountantWithGrant'> = {
   scanned: false,
   accountantInvited: false,
   claudeConnected: false,
+  business: false,
+  hasClient: false,
+  hasExpense: false,
 };
 
 export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStartedFacts> {
@@ -38,14 +41,20 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
   const asAccountant = await store.accountantGrants.listActiveByAccountant(userId);
   if (asAccountant.length > 0) return { ...NOTHING, accountantWithGrant: true };
 
-  const [features, owned, firsts] = await Promise.all([store.features.activeFor(userId), ownedProfilesOf(store, userId), store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN'])]);
+  const [features, owned, firsts, user] = await Promise.all([store.features.activeFor(userId), ownedProfilesOf(store, userId), store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN']), store.users.getById(userId)]);
   const agentAccess = features.includes('agent_access');
   const accountantAccess = features.includes('accountant_access');
 
-  const [issuingProfiles, accountantInvited, claudeConnected] = await Promise.all([
+  // MUT-788: the business steps read the person's own business profiles only.
+  const businesses = owned.filter((organization) => organization.profileType === 'BUSINESS');
+  const business = (user?.businessAt ?? null) !== null || businesses.length > 0;
+
+  const [issuingProfiles, accountantInvited, claudeConnected, hasClient, hasExpense] = await Promise.all([
     issuingProfilesOf(input, owned),
     accountantAccess ? accountantInviteOn(store, owned, now) : false,
     agentAccess ? liveAgentOf(store, userId, now) : false,
+    business ? anyClientOn(store, businesses) : false,
+    business ? anyExpenseOn(store, businesses) : false,
   ]);
 
   return {
@@ -58,7 +67,22 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
     scanned: firsts.length > 0,
     accountantInvited,
     claudeConnected,
+    business,
+    hasClient,
+    hasExpense,
   };
+}
+
+/** MUT-788: a client on any of the person's business profiles (one row is enough). */
+async function anyClientOn(store: LedgerStore, businesses: readonly Organization[]): Promise<boolean> {
+  const pages = await Promise.all(businesses.map((organization) => store.customers.list(organization.id, {}, { limit: 1, cursor: null })));
+  return pages.some((page) => page.items.length > 0);
+}
+
+/** MUT-788: an expense on any of the person's business profiles (one row is enough). */
+async function anyExpenseOn(store: LedgerStore, businesses: readonly Organization[]): Promise<boolean> {
+  const pages = await Promise.all(businesses.map((organization) => store.expenses.list(organization.id, {}, { limit: 1, cursor: null })));
+  return pages.some((page) => page.items.length > 0);
 }
 
 /** The owned profiles that issue, each with its setup and its Tax Authority connection read as `setupOf` reads them. */

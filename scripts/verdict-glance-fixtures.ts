@@ -70,7 +70,7 @@ const twoProfiles: ContractCase = {
   },
 };
 
-const elMokhtbr = profile({ profileId: '33333333-3333-4333-8333-333333333333', name: 'elMokhtbr', shared: true, currencies: [ils('2500.00', '650.00', '1850.00')], converted: { received: '2500.00', spent: '650.00', net: '1850.00' } });
+const studioNoor = profile({ profileId: '33333333-3333-4333-8333-333333333333', name: 'Studio Noor', shared: true, currencies: [ils('2500.00', '650.00', '1850.00')], converted: { received: '2500.00', spent: '650.00', net: '1850.00' } });
 const barmajiyat = profile({ profileId: '44444444-4444-4444-8444-444444444444', name: 'Barmajiyat', currencies: [ils('400.00', '3500.00', '-3100.00')], converted: { received: '400.00', spent: '3500.00', net: '-3100.00' } });
 const sader = profile({ profileId: '55555555-5555-4555-8555-555555555555', name: 'مكتب صادر للمحاماة والاستشارات', kind: 'FIRM', currencies: [ils('7000.00', '1200.00', '5800.00')], converted: { received: '7000.00', spent: '1200.00', net: '5800.00' } });
 
@@ -78,12 +78,12 @@ const fiveProfiles: ContractCase = {
   name: 'five-profiles',
   description: 'Five profiles in API order: a shared business, a losing business, an OWNER firm with an Arabic name, below the usual (AC2).',
   period: 'month',
-  readable: [nal.profileId, elMokhtbr.profileId, barmajiyat.profileId, personal.profileId],
+  readable: [nal.profileId, studioNoor.profileId, barmajiyat.profileId, personal.profileId],
   verdict: {
     ...SEPTEMBER,
     base: 'ILS',
     rates: RATES,
-    profiles: [nal, elMokhtbr, barmajiyat, sader, personal],
+    profiles: [nal, studioNoor, barmajiyat, sader, personal],
     total: { label: 'kept', currencies: [{ currency: 'ILS', net: '7740.00' }], converted: '7740.00', inCurrencyOnly: null, sharedInFull: true, partial: false },
     usual: '9100.00',
     owed: NO_OWED,
@@ -142,7 +142,7 @@ const partial: ContractCase = {
   name: 'partial-unavailable',
   description: 'One profile locked by billing and one that failed to read: non-link rows, "Leaves out", no usual (AC3, 402 on one profile).',
   period: 'month',
-  readable: [nal.profileId, elMokhtbr.profileId, barmajiyat.profileId],
+  readable: [nal.profileId, studioNoor.profileId, barmajiyat.profileId],
   verdict: {
     ...SEPTEMBER,
     base: 'ILS',
@@ -152,7 +152,7 @@ const partial: ContractCase = {
     usual: null,
     owed: NO_OWED,
     unavailable: [
-      { profileId: elMokhtbr.profileId, name: elMokhtbr.name, code: 'SUBSCRIPTION_LAPSED' },
+      { profileId: studioNoor.profileId, name: studioNoor.name, code: 'SUBSCRIPTION_LAPSED' },
       { profileId: barmajiyat.profileId, name: barmajiyat.name, code: 'INTERNAL' },
     ],
   },

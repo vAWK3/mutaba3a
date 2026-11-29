@@ -1251,7 +1251,7 @@ Resolved this review: none by Basel (questions declined). Deferred: none. All DR
 
 | Screen/Section | Mockup Path | Direction | Notes |
 |----------------|-------------|-----------|-------|
-| v1 receipts review, firm request, Members, approval queue, closed-month refusal, Overview attention | /Users/basel/Work/elMokhtbr/Mutaba3a/mini-crm/.claude/designs/mut-299-firm-books-wireframe.html | HTML wireframe from brand tokens, RTL Arabic first (per Basel's preference over generated mockups) | Not approved yet: it illustrates DR1–DR14 for the brief approval |
+| v1 receipts review, firm request, Members, approval queue, closed-month refusal, Overview attention | /Users/basel/Work/Barmajiyat/Mutaba3a/mini-crm/.claude/designs/mut-299-firm-books-wireframe.html | HTML wireframe from brand tokens, RTL Arabic first (per Basel's preference over generated mockups) | Not approved yet: it illustrates DR1–DR14 for the brief approval |
 
 ## Design Review Completion Summary
 

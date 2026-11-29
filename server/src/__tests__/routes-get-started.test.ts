@@ -72,7 +72,17 @@ describe('GET /v1/me/get-started (MUT-675)', () => {
     expect(await idsOf(h, noSharing)).toEqual(['scan', 'claude']);
     const withBusiness = await person(h);
     await businessOf(h, withBusiness);
-    expect(await idsOf(h, withBusiness)).toEqual(['invoicing', 'tax_authority', 'scan', 'accountant']);
+    // MUT-788: owning a business profile adds its first client and first expense, ahead of the rest.
+    expect(await idsOf(h, withBusiness)).toEqual(['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant']);
+  });
+
+  it('MUT-788: a business profile adds "Add a client" and "Record an expense", ticked once each exists', async () => {
+    const h = harness();
+    const who = await person(h);
+    const profileId = await businessOf(h, who);
+    expect(await stepsOf(h, who)).toMatchObject({ client: false, expense: false });
+    expect((await h.app.request('/v1/customers', json({ name: 'Layla' }, { ...who.on(profileId), 'idempotency-key': 'mut788-first-client' }, 'POST'))).status).toBeLessThan(300);
+    expect(await stepsOf(h, who)).toMatchObject({ client: true, expense: false });
   });
 
   it('invoicing follows the setup: not done with the details only, done once the numbering is answered', async () => {
@@ -98,14 +108,14 @@ describe('GET /v1/me/get-started (MUT-675)', () => {
     h.setNow(T0);
     expect((await stepsOf(h, who)).tax_authority).toBe(true);
     payerPlan = 'starter';
-    expect(await idsOf(h, who)).toEqual(['invoicing', 'scan', 'accountant']);
+    expect(await idsOf(h, who)).toEqual(['client', 'expense', 'invoicing', 'scan', 'accountant']);
   });
 
   it('has no Tax Authority step where the server has no connection configured', async () => {
     const h = issuingHarness({ invoicingForAll: true });
     const who = await person(h);
     await readyBusiness(h, who);
-    expect(await idsOf(h, who)).toEqual(['invoicing', 'scan', 'accountant']);
+    expect(await idsOf(h, who)).toEqual(['client', 'expense', 'invoicing', 'scan', 'accountant']);
   });
 
   it('the scan step is done once a scan has been counted', async () => {

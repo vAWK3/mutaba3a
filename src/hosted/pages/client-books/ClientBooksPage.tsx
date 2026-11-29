@@ -28,7 +28,7 @@ import { VatPeriodDrawer } from './VatPeriodDrawer';
 import { VatBadge } from './VatBadge';
 import { allVatConfirmed, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type VatFilter } from './vatPeriodRules';
 import { buildDeskRows, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, type DeskFilter, type DeskRow } from './deskRules';
-import { addMonths, dayLabel, monthOfDate, periodLabel } from './clientBooksRules';
+import { addMonths, dayLabel, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**
  * `/client-books` (MUT-562, layout C1): the accountant's desk, every client book shared with them. MUT-768 (accountant
@@ -55,7 +55,8 @@ export function ClientBooksPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DeskFilter>('all');
   const [vatFilter, setVatFilter] = useState<VatFilter>('all');
-  const summary = clientBooksOf(useMe());
+  const me = useMe();
+  const summary = clientBooksOf(me);
   const [subscribing, setSubscribing] = useState(false);
 
   // Activating (DR-5): the customers sent to Stripe in the last two minutes. MUT-770's poll (DeskActivating) re-reads
@@ -106,7 +107,7 @@ export function ClientBooksPage() {
       {summary && summary.cap !== null && !planCovers(summary) && (
         <p className="hp-free-books">{t('hosted.clientBooks.free', { readable: Math.min(summary.readable, summary.freeLimit), freeLimit: summary.freeLimit })}</p>
       )}
-      {subscribing && (
+      {subscribing && isAccountantRole(me) && (
         <section className="hp-card hp-plan-prompt" aria-label={t('hosted.accountantPlan.name')}>
           <p>{t('hosted.clientBooks.planPrompt', { count: summary?.freeLimit ?? 3 })}</p>
           <AccountantPlanOffer returnPath="/client-books" place="client_books" />
