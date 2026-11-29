@@ -91,7 +91,7 @@ test('A bill paid in two parts reads Partly paid, then Paid, and Spent lists two
     await drawerOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
     await drawerOf(page, 'Record payment · Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
     const drawer = drawerOf(page, 'Al-Quds Office Supplies');
-    await expect(drawer.getByText('Paid', { exact: true })).toBeVisible();
+    await expect(drawer.locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
     expect(api.calls('POST', '/v1/bill-payments')).toHaveLength(2);
   });
