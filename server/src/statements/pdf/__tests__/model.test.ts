@@ -106,7 +106,7 @@ describe('statementViewModel', () => {
   });
 
   it('the QR prints on the accountant layout only, and only with a live link', () => {
-    const url = 'https://app.mtb3a.com/s/abc';
+    const url = 'https://portal.example.test/s/abc';
     expect(statementViewModel(input({ layout: 'ACCOUNTANT', qrUrl: url })).qrUrl).toBe(url);
     expect(statementViewModel(input({ layout: 'ACCOUNTANT', qrUrl: null })).qrUrl).toBeNull();
     expect(statementViewModel(input({ layout: 'CLIENT', qrUrl: url })).qrUrl).toBeNull();

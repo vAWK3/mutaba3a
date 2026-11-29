@@ -25,7 +25,7 @@ const PDF = `POST /v1/customers/${C1}/statement/pdf`;
 const LINKS = `GET /v1/customers/${C1}/statement-links`;
 const CREATE = `POST /v1/customers/${C1}/statement-links`;
 const LINK_ID = '99999999-9999-4999-8999-999999999999';
-const LINK = { id: LINK_ID, currency: 'ILS', language: 'en', url: 'https://app.mtb3a.com/s#tok3n', createdAt: '2026-11-22T10:00:00.000Z', openCount: 3, lastOpenedAt: null };
+const LINK = { id: LINK_ID, currency: 'ILS', language: 'en', url: 'https://portal.example.test/s#tok3n', createdAt: '2026-11-22T10:00:00.000Z', openCount: 3, lastOpenedAt: null };
 
 const line = (o: Record<string, unknown>) => ({ projectId: null, debit: '0.00', credit: '0.00', documents: [], due: null, number: null, ...o });
 function statementHandler(empty = false): Handler {
@@ -136,7 +136,9 @@ describe('making the PDF (MUT-665 AC1)', () => {
     expect(body.from).toMatch(/^\d{4}-\d{2}-01$/);
     expect(body.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const [blob, name] = vi.mocked(openPdf).mock.calls[0]!;
-    expect(blob).toBeInstanceOf(Blob);
+    // Not toBeInstanceOf(Blob): fetch's Response and jsdom own different Blob classes.
+    expect(Object.prototype.toString.call(blob)).toBe('[object Blob]');
+    expect(blob.type).toBe('application/pdf');
     expect(name).toBe(`statement-Al-Quds-Bakery-${body.from}_${body.to}.pdf`);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

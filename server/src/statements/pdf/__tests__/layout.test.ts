@@ -22,7 +22,7 @@ describe('pageChunks', () => {
 
 describe.each(['ar', 'he', 'en'] as const)('%s', (language) => {
   it.each(['CLIENT', 'ACCOUNTANT'] as const)('%s: no missing glyphs, the words and figures extract, the right direction (AC3)', async (layout) => {
-    const bytes = await renderStatementPdf(input({ language, layout, qrUrl: layout === 'ACCOUNTANT' ? 'https://app.mtb3a.com/s/abc' : null }));
+    const bytes = await renderStatementPdf(input({ language, layout, qrUrl: layout === 'ACCOUNTANT' ? 'https://portal.example.test/s/abc' : null }));
     const pdf = await inspectPdf(bytes);
     expect(pdf.notdefGlyphs).toEqual([]);
     const l = STATEMENT_LABELS[language];
@@ -66,7 +66,7 @@ describe('layout', () => {
   });
 
   it('shows the QR caption only when a live link exists (Basel, 2026-11-29)', async () => {
-    const withLink = await inspectPdf(await renderStatementPdf(input({ layout: 'ACCOUNTANT', qrUrl: 'https://app.mtb3a.com/s/abc' })));
+    const withLink = await inspectPdf(await renderStatementPdf(input({ layout: 'ACCOUNTANT', qrUrl: 'https://portal.example.test/s/abc' })));
     const without = await inspectPdf(await renderStatementPdf(input({ layout: 'ACCOUNTANT', qrUrl: null })));
     expect(norm(pageText(withLink.pages[0]!))).toContain(norm('Scan to open the live statement'));
     expect(norm(pageText(without.pages[0]!))).not.toContain(norm('Scan to open the live statement'));

@@ -89,9 +89,15 @@ function LiveStatementView({ token }: { token: string }) {
 }
 
 function Shell({ copy, language, children }: { copy: StatementLinkCopy; language: StatementLinkLanguage; children: ReactNode }) {
-  return (
-    <div className="hp-statement-page" dir={copy.dir} lang={language}>
-      <main className="hp-statement">{children}</main>
+  // The link's language, not the portal's, sets the page's direction (literal dir values, as LegalPage does).
+  const page = <main className="hp-statement">{children}</main>;
+  return copy.dir === 'rtl' ? (
+    <div className="hp-statement-page" dir="rtl" lang={language}>
+      {page}
+    </div>
+  ) : (
+    <div className="hp-statement-page" dir="ltr" lang={language}>
+      {page}
     </div>
   );
 }

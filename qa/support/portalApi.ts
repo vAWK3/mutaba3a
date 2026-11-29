@@ -1646,7 +1646,7 @@ export class FakeApi {
    */
   private statementLinkAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined) {
     const { method } = e;
-    const serialize = (l: StubStatementLink) => ({ id: l.id, currency: l.currency, language: l.language, url: `https://app.mtb3a.com/s#tok-${l.id}`, createdAt: l.createdAt, openCount: l.openCount, lastOpenedAt: null });
+    const serialize = (l: StubStatementLink) => ({ id: l.id, currency: l.currency, language: l.language, url: `https://portal.example.test/s#tok-${l.id}`, createdAt: l.createdAt, openCount: l.openCount, lastOpenedAt: null });
     const live = (customerId: string) => this.statementLinks.filter((l) => l.customerId === customerId && l.revokedAt === null);
     if (resource === 'customers' && id && method === 'GET') return json({ links: live(id).map(serialize) });
     if (resource === 'customers' && id && method === 'POST') {
