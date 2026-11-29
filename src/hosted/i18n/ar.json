@@ -240,7 +240,6 @@
     "shell": {
       "sections": "الأقسام",
       "switcher": {
-        "hosted": "مستضاف",
         "sourceMalafat": "الإيرادات تُسجَّل في «ملفات»",
         "sourceExpensesOnly": "المصروفات فقط",
         "newProfile": "+ ملف جديد",
@@ -273,8 +272,10 @@
       "parts": {
         "profiles": "الملفات",
         "account": "الحساب",
-        "app": "التطبيق"
+        "app": "التطبيق",
+        "getStarted": "ابدأ"
       },
+      "endRow": "تسجيل الخروج أو إغلاق الحساب",
       "groups": {
         "preferences": "التفضيلات",
         "more": "المزيد"
@@ -2181,6 +2182,26 @@
       "needHelp": "تحتاج مساعدة؟",
       "opensInNewTab": "يفتح في تبويب جديد"
     },
+    "getStarted": {
+      "title": "ابدأ",
+      "hide": "إخفاء",
+      "progress": "{done} من {total} مكتمل",
+      "done": "تم",
+      "steps": {
+        "invoicing": "تفاصيل الفوترة",
+        "tax_authority": "ربط سلطة الضرائب",
+        "scan": "امسح أول إيصال",
+        "accountant": "شارك مع محاسبك",
+        "claude": "ربط Claude",
+        "client": "أضف عميلًا",
+        "expense": "سجّل مصروفًا"
+      },
+      "close": "إغلاق",
+      "add": "أضف",
+      "addClientTitle": "أضف عميلًا",
+      "clientName": "اسم العميل",
+      "clientNameRequired": "أدخل اسم العميل."
+    },
     "connect": {
       "title": "ربط Claude",
       "rowSub": "اسمح لـClaude الخاص بك بقراءة سجلاتك والإضافة إليها",
@@ -2490,6 +2511,23 @@
         "ends": "تنتهي",
         "presetDays": "{count} يومًا",
         "dayInvalid": "اختر يومًا بعد اليوم، أو «بلا تاريخ انتهاء»."
+      },
+      "provisioning": {
+        "title": "عملاء المحاسب",
+        "approve": "إنشاء حسابات للعملاء",
+        "notApproved": "غير معتمد",
+        "today": "اليوم · أُنشئ {created} من {createLimit} · بحث {lookups} من {lookupLimit}",
+        "createLimit": "الإنشاء في اليوم",
+        "lookupLimit": "البحث في اليوم",
+        "defaultValue": "{count} (الافتراضي)",
+        "edit": "تعديل",
+        "save": "حفظ",
+        "hint": "من 1 إلى 1000. الفراغ يعني الافتراضي.",
+        "invalid": "عدد صحيح من 1 إلى 1000.",
+        "withdrawQ": "إيقاف {email} عن إنشاء حسابات للعملاء؟",
+        "withdraw": "سحب الاعتماد",
+        "withdrawWithPasskey": "سحب بمفتاح المرور",
+        "tapAgain": "اضغط مرة أخرى للتأكيد بمفتاح المرور."
       },
       "features": {
         "title": "الميزات",
@@ -3887,6 +3925,35 @@
       },
       "empty": {
         "title": "لا حركات بعد"
+      },
+      "statement": {
+        "button": "تنزيل كشف الحساب",
+        "title": "كشف حساب",
+        "range": "من {from} إلى {to}",
+        "download": "تنزيل",
+        "done": "تم تنزيل كشف الحساب.",
+        "failed": "تعذّر تجهيز كشف الحساب. حاول مرة ثانية.",
+        "tooLarge": "حركات كثيرة لملف واحد. اختر فترة أقصر.",
+        "csv": {
+          "title": "كشف حساب",
+          "period": "الفترة",
+          "generated": "تاريخ الإصدار",
+          "currency": "العملة",
+          "cols": {
+            "date": "التاريخ",
+            "type": "النوع",
+            "number": "الرقم",
+            "matter": "الملف",
+            "details": "التفاصيل",
+            "billed": "المطلوب",
+            "received": "المستلم",
+            "balance": "الرصيد"
+          },
+          "opening": "الرصيد الافتتاحي",
+          "total": "المجموع",
+          "inCredit": "العميل دائن",
+          "installment": "{position} من {of}"
+        }
       }
     },
     "twoFactor": {
@@ -4260,17 +4327,6 @@
         "YEARLY": "سنوياً",
         "NONE": "بدون"
       }
-    },
-    "getStarted": {
-      "title": "ابدأ",
-      "close": "إغلاق",
-      "client": "أضف عميلًا",
-      "expense": "سجّل مصروفًا",
-      "add": "أضف",
-      "done": "تم",
-      "addClientTitle": "أضف عميلًا",
-      "clientName": "اسم العميل",
-      "clientNameRequired": "أدخل اسم العميل."
     }
   }
 }

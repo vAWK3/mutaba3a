@@ -10,8 +10,8 @@ import { stubTurnstile } from '../../support/turnstile';
 
 const PASSWORD = 'a long enough passphrase';
 const COPY = {
-  en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', country: 'Country', next: 'Continue', getStarted: 'Get started', addClient: 'Add a client', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done' },
-  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف عميلًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم العميل', add: 'أضف', done: 'تم' },
+  en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', country: 'Country', next: 'Continue', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done' },
+  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف عميلًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم العميل', add: 'أضف', done: 'تم' },
 } as const;
 type Language = keyof typeof COPY;
 
@@ -47,10 +47,11 @@ test('A person chooses a business, fills the business screen with a full address
     await page.getByLabel(c.country).selectOption('PS');
     await page.getByRole('button', { name: c.next }).click();
   });
-  await step('Home opens on the business with the Get started card and its two items', async () => {
+  await step('Home opens on the business; the Get started card leads with "Add a client" and "Record an expense"', async () => {
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
-    await expect(page.getByRole('link', { name: c.addClient })).toBeVisible();
+    await expect(page.getByRole('button', { name: c.addClient })).toBeVisible();
+    await expect(page.getByRole('button', { name: c.addExpense })).toBeVisible();
   });
 });
 
@@ -75,9 +76,10 @@ test('A person chooses for their own expenses and walks the three receipt screen
   });
 });
 
-test('The Get started card ticks "Add a client" once the business has a client, and stays for the expense', { tag: '@portal.signup-path.home-get-started' }, async ({ page, step }) => {
+test('The Get started card ticks "Add a client" once the business has a client, and keeps the expense open', { tag: '@portal.signup-path.home-get-started' }, async ({ page, step }) => {
   const email = address('mut788-card');
   const c = COPY.ar;
+  let home = '';
   await step('In Arabic: sign up on the business path and reach Home', async () => {
     await page.goto('/setup');
     await signUp(page, email, 'ar', 'business');
@@ -87,14 +89,17 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await page.getByLabel(c.country).selectOption('PS');
     await page.getByRole('button', { name: c.next }).click();
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
+    home = page.url();
   });
-  await step('Press "أضف عميلًا", type a name, press أضف', async () => {
-    await page.getByRole('link', { name: c.addClient }).click();
+  await step('Press "أضف عميلًا": the add-client drawer opens; type a name and press أضف', async () => {
+    await page.getByRole('button', { name: c.addClient }).click();
     await page.getByLabel(c.clientName).fill('Layla');
     await page.getByRole('button', { name: c.add, exact: true }).click();
+    await expect(page.getByLabel(c.clientName)).toHaveCount(0);
   });
-  await step('Back on Home the client item shows "تم" and the expense item stays open', async () => {
-    await expect(page.getByText(c.done)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'سجّل مصروفًا' })).toBeVisible();
+  await step('Back on Home the client row reads done and the expense row stays open', async () => {
+    await page.goto(home);
+    await expect(page.getByRole('button', { name: `${c.addClient} ${c.done}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: c.addExpense, exact: true })).toBeVisible();
   });
 });

@@ -48,9 +48,9 @@ export function isolate(text: string): string {
 
 // ---- Dates ---------------------------------------------------------------------------------------------------------
 
-/** "Oct 12": an instant as its day in the profile's zone. */
-export function shortDay(iso: string, language: Language, timeZone: string): string {
-  return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'short', timeZone }).format(new Date(iso));
+/** "Oct 12": an instant as its day in the viewer's local zone. */
+export function shortDay(iso: string, language: Language): string {
+  return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'short' }).format(new Date(iso));
 }
 
 const DAYS_PER_WEEK = 7;
@@ -58,15 +58,15 @@ const DAYS_PER_MONTH = 30;
 const DAYS_PER_YEAR = 365;
 const MS_PER_DAY = 86_400_000;
 
-/** The calendar day an instant falls on in `timeZone`, as a UTC midnight, so two days subtract cleanly. */
-function dayIndex(date: Date, timeZone: string): number {
-  const ymd = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(date);
+/** The calendar day an instant falls on in the viewer's local zone, as a UTC midnight, so two days subtract cleanly. */
+function dayIndex(date: Date): number {
+  const ymd = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
   return Date.parse(`${ymd}T00:00:00Z`) / MS_PER_DAY;
 }
 
-/** "today", "yesterday", "2 days ago", "2 weeks ago": calendar days in the profile's zone, Intl's own wording. */
-export function relativeDay(iso: string, now: Date, language: Language, timeZone: string): string {
-  const days = Math.max(0, dayIndex(now, timeZone) - dayIndex(new Date(iso), timeZone));
+/** "today", "yesterday", "2 days ago", "2 weeks ago": calendar days in the viewer's local zone, Intl's own wording. */
+export function relativeDay(iso: string, now: Date, language: Language): string {
+  const days = Math.max(0, dayIndex(now) - dayIndex(new Date(iso)));
   const [count, unit]: [number, Intl.RelativeTimeFormatUnit] =
     days < DAYS_PER_WEEK ? [days, 'day'] : days < DAYS_PER_MONTH ? [Math.floor(days / DAYS_PER_WEEK), 'week'] : days < DAYS_PER_YEAR ? [Math.floor(days / DAYS_PER_MONTH), 'month'] : [Math.floor(days / DAYS_PER_YEAR), 'year'];
   return new Intl.RelativeTimeFormat(getLocale(language), { numeric: 'auto' }).format(-count, unit);
@@ -94,28 +94,28 @@ export interface GrantRow {
 
 const ACTION: Record<AccountantGrant['status'], GrantAction> = { active: 'stop', pending: 'cancel', expired: 'inviteAgain' };
 
-function metaOf(grant: AccountantGrant, now: Date, language: Language, timeZone: string): Line[] {
+function metaOf(grant: AccountantGrant, now: Date, language: Language): Line[] {
   if (grant.status === 'expired') return [];
   if (grant.status === 'pending') {
     return [
-      { key: 'hosted.sharing.accountants.sent', vars: { date: shortDay(grant.invitedAt, language, timeZone) } },
-      { key: 'hosted.sharing.accountants.ends', vars: { date: shortDay(grant.expiresAt, language, timeZone) } },
+      { key: 'hosted.sharing.accountants.sent', vars: { date: shortDay(grant.invitedAt, language) } },
+      { key: 'hosted.sharing.accountants.ends', vars: { date: shortDay(grant.expiresAt, language) } },
     ];
   }
   const viewed: Line = grant.lastViewedAt
-    ? { key: 'hosted.sharing.accountants.viewed', vars: { when: relativeDay(grant.lastViewedAt, now, language, timeZone) } }
+    ? { key: 'hosted.sharing.accountants.viewed', vars: { when: relativeDay(grant.lastViewedAt, now, language) } }
     : { key: 'hosted.sharing.accountants.notViewed' };
-  return [{ key: 'hosted.sharing.accountants.since', vars: { date: shortDay(grant.acceptedAt ?? grant.invitedAt, language, timeZone) } }, viewed];
+  return [{ key: 'hosted.sharing.accountants.since', vars: { date: shortDay(grant.acceptedAt ?? grant.invitedAt, language) } }, viewed];
 }
 
-export function grantRow(grant: AccountantGrant, now: Date, language: Language, timeZone: string): GrantRow {
+export function grantRow(grant: AccountantGrant, now: Date, language: Language): GrantRow {
   const label = grant.name?.trim() || grant.email;
   return {
     label,
     email: label === grant.email ? null : grant.email,
     initial: initialsOf(label),
     chip: grant.status,
-    meta: metaOf(grant, now, language, timeZone),
+    meta: metaOf(grant, now, language),
     action: ACTION[grant.status],
   };
 }
@@ -241,13 +241,13 @@ export interface LinkRow {
 /** Review 3: a link that expired while the page was open is ended, whatever the list said when it was read. */
 const lapsed = (link: ShareLink, now: Date) => (link.status === 'active' || link.status === 'locked') && Date.parse(link.expiresAt) <= now.getTime();
 
-export function linkRow(link: ShareLink, now: Date, language: Language, timeZone: string): LinkRow {
+export function linkRow(link: ShareLink, now: Date, language: Language): LinkRow {
   const chip: LinkChip = lapsed(link, now) ? 'ended' : link.status === 'active' ? 'active' : link.status === 'locked' ? 'locked' : 'ended';
   return {
     period: rangeLine(link, language),
-    ends: shortDay(link.expiresAt, language, timeZone),
-    ended: chip === 'ended' ? { key: 'hosted.sharing.links.ended', vars: { date: shortDay(lapsed(link, now) ? link.expiresAt : (link.endedAt ?? link.expiresAt), language, timeZone) } } : null,
-    lastOpened: link.lastOpenedAt ? relativeDay(link.lastOpenedAt, now, language, timeZone) : null,
+    ends: shortDay(link.expiresAt, language),
+    ended: chip === 'ended' ? { key: 'hosted.sharing.links.ended', vars: { date: shortDay(lapsed(link, now) ? link.expiresAt : (link.endedAt ?? link.expiresAt), language) } } : null,
+    lastOpened: link.lastOpenedAt ? relativeDay(link.lastOpenedAt, now, language) : null,
     viewers: `${link.viewers} / ${link.maxViewers}`,
     chip,
     canTurnOff: chip !== 'ended',

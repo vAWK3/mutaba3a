@@ -236,7 +236,6 @@
     "shell": {
       "sections": "Sections",
       "switcher": {
-        "hosted": "Hosted",
         "sourceMalafat": "Income recorded by Malafat",
         "sourceExpensesOnly": "Expenses only",
         "newProfile": "+ New profile",
@@ -269,8 +268,10 @@
       "parts": {
         "profiles": "Profiles",
         "account": "Account",
-        "app": "App"
+        "app": "App",
+        "getStarted": "Get started"
       },
+      "endRow": "Sign out or close account",
       "groups": {
         "preferences": "Preferences",
         "more": "More"
@@ -2049,6 +2050,26 @@
       "needHelp": "Need help?",
       "opensInNewTab": "opens in a new tab"
     },
+    "getStarted": {
+      "title": "Get started",
+      "hide": "Hide",
+      "progress": "{done} of {total} done",
+      "done": "Done",
+      "steps": {
+        "invoicing": "Invoicing details",
+        "tax_authority": "Connect the Tax Authority",
+        "scan": "Scan your first receipt",
+        "accountant": "Share with your accountant",
+        "claude": "Connect Claude",
+        "client": "Add a client",
+        "expense": "Record an expense"
+      },
+      "close": "Close",
+      "add": "Add",
+      "addClientTitle": "Add a client",
+      "clientName": "Client name",
+      "clientNameRequired": "Enter the client’s name."
+    },
     "connect": {
       "title": "Connect Claude",
       "rowSub": "Let your own Claude read and add your records",
@@ -2346,6 +2367,23 @@
         "ends": "Ends",
         "presetDays": "{count} days",
         "dayInvalid": "Choose a day after today, or No end date."
+      },
+      "provisioning": {
+        "title": "Accountant customers",
+        "approve": "Create customer accounts",
+        "notApproved": "Not approved",
+        "today": "Today · {created} of {createLimit} created · {lookups} of {lookupLimit} looked up",
+        "createLimit": "Created per day",
+        "lookupLimit": "Lookups per day",
+        "defaultValue": "{count} (default)",
+        "edit": "Edit",
+        "save": "Save",
+        "hint": "1 to 1000. Blank uses the default.",
+        "invalid": "A whole number from 1 to 1000.",
+        "withdrawQ": "Stop {email} creating customer accounts?",
+        "withdraw": "Withdraw",
+        "withdrawWithPasskey": "Withdraw with passkey",
+        "tapAgain": "Tap again to confirm with your passkey."
       },
       "features": {
         "title": "Features",
@@ -3636,6 +3674,35 @@
       },
       "empty": {
         "title": "No movements yet"
+      },
+      "statement": {
+        "button": "Download statement",
+        "title": "Statement",
+        "range": "{from} to {to}",
+        "download": "Download",
+        "done": "Statement downloaded.",
+        "failed": "Couldn't prepare the statement. Try again.",
+        "tooLarge": "Too many movements for one file. Choose a shorter period.",
+        "csv": {
+          "title": "Statement",
+          "period": "Period",
+          "generated": "Generated",
+          "currency": "Currency",
+          "cols": {
+            "date": "Date",
+            "type": "Type",
+            "number": "Number",
+            "matter": "Matter",
+            "details": "Details",
+            "billed": "Billed",
+            "received": "Received",
+            "balance": "Balance"
+          },
+          "opening": "Opening balance",
+          "total": "Total",
+          "inCredit": "Client in credit",
+          "installment": "{position} of {of}"
+        }
       }
     },
     "twoFactor": {
@@ -3989,17 +4056,6 @@
         "YEARLY": "Yearly",
         "NONE": "None"
       }
-    },
-    "getStarted": {
-      "title": "Get started",
-      "close": "Close",
-      "client": "Add a client",
-      "expense": "Record an expense",
-      "add": "Add",
-      "done": "Done",
-      "addClientTitle": "Add a client",
-      "clientName": "Client name",
-      "clientNameRequired": "Enter the client’s name."
     }
   }
 }

@@ -490,6 +490,12 @@ export class PrismaLedgerStore implements LedgerStore {
         return toUser(await tx.user.update({ where: { id }, data: { malafatSuggestions: next as unknown as Prisma.InputJsonValue, updatedAt: at } }));
       }),
     // MUT-418: the same row-lock discipline, so a welcome answered on two devices keeps the first
+    // MUT-675: the first dismissal's time stays (a conditional update), a null clears it
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      if (dismissedAt === null) await this.prisma.user.updateMany({ where: { id }, data: { getStartedDismissedAt: null, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setMonthlySummaryMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -1251,6 +1257,11 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
+    logoOrganizationIds: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Set();
+      const rows = await this.prisma.issuingSetup.findMany({ where: { organizationId: { in: [...organizationIds] }, logoId: { not: null } }, select: { organizationId: true } });
+      return new Set(rows.map((row) => row.organizationId));
+    },
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -6077,6 +6088,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     businessAt: row.businessAt,
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
+    getStartedDismissedAt: row.getStartedDismissedAt,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

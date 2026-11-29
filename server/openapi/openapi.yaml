@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.216.0-mut780
+  version: 1.217.0-mut675
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -620,6 +620,8 @@ components:
             - city
             - postalCode
             - country
+        hasLogo:
+          type: boolean
         billing:
           type: object
           nullable: true
@@ -684,6 +686,7 @@ components:
         - firmRequestedBy
         - createdAt
         - address
+        - hasLogo
     Currency:
       type: string
       enum:
@@ -17061,6 +17064,36 @@ components:
             - true
       required:
         - unsubscribed
+    GetStarted:
+      type: object
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/GetStartedStep"
+        dismissed:
+          type: boolean
+      required:
+        - steps
+        - dismissed
+    GetStartedStep:
+      type: object
+      properties:
+        id:
+          type: string
+          enum:
+            - client
+            - expense
+            - invoicing
+            - tax_authority
+            - scan
+            - accountant
+            - claude
+        done:
+          type: boolean
+      required:
+        - id
+        - done
     TaxAuthorityReminderSummary:
       type: object
       properties:
@@ -37695,6 +37728,62 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/get-started:
+    get:
+      tags:
+        - Sessions
+      summary: The Get started steps for this person (MUT-675)
+      description: Which setup steps apply to you and which are finished, in the order the card shows them, and whether you dismissed the card. Done follows real facts and un-completes if the fact reverses (the Tax Authority connection ends, the last accountant invite is stopped). A step appears only when its feature is on for the account; an accountant with a grant gets none.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The steps and the dismissal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/get-started/dismiss:
+    post:
+      tags:
+        - Sessions
+      summary: Dismiss the Get started card (MUT-675)
+      description: "Per person, so every device sees it. Idempotent, so no Idempotency-Key: a repeat keeps the first time. The steps stay listed for the hub. Writes no audit row."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The steps and the dismissal, now dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
           content:
             application/json:
               schema:

@@ -1,4 +1,3 @@
-import { GetStartedCard } from '../../components/GetStartedCard';
 import { useRef } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
@@ -37,9 +36,8 @@ export function HomePage({ search, setSearch }: HomePageProps) {
       <PageHeader title={t('hosted.destinations.home')} headingRef={heading}>
         <HomeViewSwitch view={filters.view ?? 'todo'} onChange={(view) => setSearch({ ...filters, view: view === 'in-out' ? 'in-out' : undefined })} />
       </PageHeader>
-      <GetStartedCard profile={profile} />
       <LandingNotices heading={heading} />
-      {filters.view === 'in-out' ? <HomeInOut profile={profile} /> : <HomeTodo profile={profile} onAddIncome={onAddIncome} />}
+      {filters.view === 'in-out' ? <HomeInOut profile={profile} /> : <HomeTodo profile={profile} onAddIncome={onAddIncome} heading={heading} />}
       <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => setSearch(filters)} onOpen={(next) => setSearch({ ...filters, ...next })} />
     </>
   );

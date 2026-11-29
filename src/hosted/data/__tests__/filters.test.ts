@@ -194,3 +194,12 @@ describe('MUT-664: client tabs', () => {
     expect(parseClientDetail({ tab: 'nope', period: 'decade' })).toEqual({});
   });
 });
+
+describe('MUT-9: the statement drawer key', () => {
+  it('?statement=true opens it beside the period; anything else is dropped', () => {
+    expect(parseClientDetail({ period: 'quarter', statement: 'true' })).toEqual({ period: 'quarter', statement: true });
+    expect(parseClientDetail({ statement: true })).toEqual({ statement: true });
+    expect(parseClientDetail({ statement: 'false' })).toEqual({});
+    expect(parseClientDetail({ statement: 'yes' })).toEqual({});
+  });
+});

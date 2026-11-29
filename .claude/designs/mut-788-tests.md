@@ -29,9 +29,9 @@ Test files: `src/hosted/pages/auth/__tests__/SignupPath.test.tsx` (new; `/setup`
 - B1 With a passkey offerable, the passkey step follows sign-in; the path starts after its Not now.
 - B2 Without one, the business path starts straight after sign-in.
 - B3 "Your business": Continue with an empty name shows the name error and creates nothing.
-- B4 Continue with a name calls `createProfile` with `{ name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone }`, then navigates to `/p/<id>` with `getStarted` set.
+- B4 Continue with the name and address calls `createProfile` with `{ name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone, address }`, then navigates to `/p/<id>`.
 - B5 Currency defaults to ILS; the currency list is the hosted list.
-- B6 The country field lists the billing country options, default empty until chosen (see open items: not stored yet).
+- B6 The country field lists the billing country options, default empty until chosen; the postal code is optional.
 
 ### C. The private path
 - C1 After sign-in (and passkey), scan 1 "Photograph a receipt" shows with its scene and "Next".
@@ -40,12 +40,12 @@ Test files: `src/hosted/pages/auth/__tests__/SignupPath.test.tsx` (new; `/setup`
 - C4 Arabic uses the right-to-left scene variants for scans 2 and 3 (`SignupScan2RtlScene`, `SignupScan3RtlScene`); English uses the neutral ones.
 - C5 Every scan screen shows three step dots; the active one is the current screen.
 
-### D. Get started card on Home
-- D1 With `getStarted` set, Home shows the card: "Get started", "Add a client", "Record an expense".
-- D2 "Record an expense" links to `/p/<id>/expenses?newExpense=1`.
-- D3 "Add a client" links to `/p/<id>/clients?newClient=1`.
-- D4 Without `getStarted`, no card.
-- D5 Close (✕) removes the card (clears `getStarted` from the search).
+### D. Get started (MUT-676's card, MUT-675's steps)
+- D1 A business account (`businessAt`, or an owned business profile) gets the `client` and `expense` steps, first in the list.
+- D2 Each is done while one of its own business profiles has a client (or an expense); a private account never gets them.
+- D3 "Add a client" opens `/p/<business>/clients?newClient=true`; "Record an expense" opens `/p/<business>/expenses?newExpense=true`.
+- D4 With no business of their own, the two rows are inert.
+- D5 The card's own rules are MUT-676's (stays until every step is done or hidden; hidden on the server for every device).
 
 ### E. Add a client drawer
 - E1 `?newClient=1` on the clients page opens "Add a client" with a name field.
@@ -66,6 +66,6 @@ Test files: `src/hosted/pages/auth/__tests__/SignupPath.test.tsx` (new; `/setup`
 - New feature file `qa/features/portal/signup-path.yaml` with ids `signup-business-path`, `signup-private-path`, `home-get-started`.
 - Specs in `qa/specs/portal/signup-path.spec.ts`, tagged `@portal.signup-path.<id>`, run once with `release-qa run --attach --only <id>`.
 
-## Open items (for the report, not hidden in code)
-- Country on the business screen has no stored field on a profile yet (`IssuerDetails.country` needs a legal name and VAT id at issue). The value is collected and not saved.
-- The Get started card is shown from the navigation that creates the business profile; a reload hides it. Completion ticks are not built.
+## Changes after Basel's follow-up (2026-11-29)
+- The business screen takes the full address (line, city, optional postal code, country), stored on the organization.
+- Get started folds into MUT-676's card as two steps (no second card); completion is fact-derived on the server.

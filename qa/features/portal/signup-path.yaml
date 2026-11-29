@@ -12,10 +12,9 @@ paths:
   - src/hosted/pages/auth/SignupScanTour.tsx
   - src/hosted/pages/auth/signupPath.ts
   - src/hosted/pages/auth/signupBusiness.ts
-  - src/hosted/components/GetStartedCard.tsx
   - src/hosted/components/AddClientDrawer.tsx
-  - src/hosted/data/getStartedRules.ts
-  - src/hosted/pages/views/HomePage.tsx
+  - server/src/get-started/steps.ts
+  - server/src/get-started/facts.ts
   - src/hosted/pages/views/ClientsPage.tsx
   - src/hosted/data/filters.ts
   - src/hosted/hosted.css
@@ -54,15 +53,15 @@ features:
       - Scan 2 and 3 read right to left in Arabic; English keeps the neutral drawing
       - Pressing "Scan a receipt" opens capture
   - id: home-get-started
-    title: The Get started card ticks an item when the business has a client, and goes once both are done
+    title: The Get started card (MUT-676) leads a business with "Add a client" and "Record an expense"; a client ticks its row
     tier: secondary
     paths:
-      - src/hosted/components/GetStartedCard.tsx
       - src/hosted/components/AddClientDrawer.tsx
-      - src/hosted/data/getStartedRules.ts
+      - server/src/get-started/steps.ts
+      - server/src/get-started/facts.ts
     steps:
       - On the new business's Home, press "Add a client" and type a name
       - Return to Home
     expect:
-      - The client item shows "Done"; the expense item stays open
-      - The card stays for the expense; it goes after a first expense or when closed
+      - The client row reads done; the expense row stays open
+      - The card stays until every step is done or the person hides it (MUT-676's rule, kept by the server on every device)

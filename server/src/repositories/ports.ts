@@ -1763,6 +1763,8 @@ export interface UserRecord {
   accountantAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
+  /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
+  getStartedDismissedAt: Date | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
   offerMail: OfferMailChoice | null;
   createdAt: Date;
@@ -1884,6 +1886,11 @@ export interface UserRepository {
    * devices or tabs never undo each other's dismissals. Null for an unknown user.
    */
   updateMalafatSuggestions(id: string, change: MalafatSuggestionsChange, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-675: the Get started card's dismissal. A time is stored only while none is (the first dismissal's time is
+   * kept, so a repeat or a second device changes nothing); null clears it. Null for an unknown user.
+   */
+  setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
@@ -5373,6 +5380,8 @@ export interface IssuingRepository {
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
+  /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
+  logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

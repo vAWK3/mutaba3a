@@ -76,7 +76,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
   /** One profile as the profile routes return it (MUT-182 D1: the /v1/me builder), its owners included (outside voice OV4). */
   async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null) {
-    return hostedProfileFor(organization, null, user.id, membership, await store.memberships.listOwnersOf([organization.id]));
+    const [owners, logoIds] = await Promise.all([store.memberships.listOwnersOf([organization.id]), store.issuing.logoOrganizationIds([organization.id])]);
+    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id));
   }
 
   /** How many people own the profile (the preview's early answer; PATCH decides under the row lock). */

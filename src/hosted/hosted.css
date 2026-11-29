@@ -815,6 +815,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-profile-row-line { display: flex; gap: var(--space-2); align-items: center; font-weight: var(--weight-medium); min-width: 0; }
 .hp-profile-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hp-profile-row-reason { display: flex; gap: var(--space-1); align-items: center; }
+.hp-profile-logo { flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); object-fit: contain; }
 .hp-profile-row-reason .hp-banner-icon { margin-top: 0; }
 .hp-profile-row-currency { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); }
 .hp-profile-row-chevron { color: var(--muted); }
@@ -1186,6 +1187,9 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-account .hp-banner { margin: 0; }
 /* The Access rows sit in wrappers (a row turns into its confirm in place), so the box draws the dividers. */
 .hp-operator-account .hp-you-box > * + * { border-top: 1px solid var(--divider); }
+.hp-you-row-value { flex: none; margin-inline-start: auto; color: var(--muted); }
+.hp-you-row-value .hp-you-row-edit { color: var(--accent-text); }
+.hp-operator-limit .input { max-width: 8rem; }
 .hp-operator-confirm { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .hp-operator-confirm:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-confirm .hp-banner, .hp-operator-confirm .hp-copy-field, .hp-operator-confirm p { margin: 0; }
@@ -1946,6 +1950,19 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    outranks `.btn`'s display, which loads after this file */
 .hp-home-add-row .hp-home-photo { display: none; }
 @media (pointer: coarse) { .hp-home-add-row .hp-home-photo { display: inline-flex; } }
+/* MUT-676 (ADR-345): the Get started card above the lanes: a head (icon, title, "2 / 4", Hide), a bar, the rows */
+.hp-getstarted { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); margin-bottom: var(--space-5); overflow: hidden; }
+.hp-getstarted-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-2); }
+.hp-getstarted-icon { color: var(--accent-text); flex: none; }
+.hp-getstarted-title { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-semibold); }
+.hp-getstarted-count { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; }
+.hp-getstarted-head .hp-link-button { margin-inline-start: auto; min-height: 44px; }
+.hp-getstarted-bar { height: 4px; margin-inline: var(--space-4); border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.hp-getstarted-bar > i { display: block; block-size: 100%; background: var(--accent); border-radius: inherit; }
+.hp-getstarted-rows { margin-top: var(--space-2); border-top: 1px solid var(--divider); }
+.hp-getstarted-dot { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 20px; block-size: 20px; border-radius: var(--radius-pill); border: 1.5px solid var(--border-strong); }
+.hp-getstarted-dot[data-done] { background: var(--success); border-color: var(--success); color: var(--on-status); }
+@media (max-width: 760px) { .hp-getstarted { margin-bottom: var(--space-3); } }
 .hp-home-waiting { display: flex; flex-direction: column; gap: var(--space-3); }
 .hp-home-group-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2-5); }
 .hp-home-group-head h2 { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-semibold); }
@@ -2037,6 +2054,11 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* MUT-664: the client's ledger card (layout A) */
 .hp-ledger { display: grid; gap: var(--space-3); }
 .hp-ledger-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.hp-ledger-export { margin-inline-start: auto; }
+.hp-statement-range { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); }
+.hp-statement-range span { color: var(--muted); font-size: var(--text-label); }
+.hp-statement-currencies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-statement-currencies li { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-ledger-period { display: inline-flex; gap: var(--space-2); align-items: center; font-size: var(--text-label); color: var(--muted); }
 .hp-ledger-closing { margin: 0; font-size: var(--text-body); }
 .hp-ledger-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
@@ -2398,13 +2420,6 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-signup-scan [data-part="nuqta"] { opacity: 0; animation: hp-scan-fade 240ms var(--ease-spring) 700ms forwards; }
 @keyframes hp-scan-bar { to { transform: scaleY(1); } }
 @keyframes hp-scan-fade { to { opacity: 1; } }
-/* Get started card */
-.hp-getstarted { margin-bottom: 16px; }
-.hp-getstarted-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.hp-getstarted-head h2 { font-size: 18px; margin: 0; font-weight: 600; }
-.hp-getstarted-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.hp-getstarted-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line); }
-.hp-getstarted-done { color: var(--m-lavender-ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .hp-signup-choice, .hp-signup-business, .hp-signup-scan { animation: hp-fade-150 150ms linear both; }
   .hp-signup-scan [data-part] { animation: none !important; opacity: 1; transform: none; stroke-dashoffset: 0; }

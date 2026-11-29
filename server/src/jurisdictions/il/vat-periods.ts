@@ -21,7 +21,7 @@ const DEFAULT_KIND: Readonly<Record<DealerType, VatPeriodKind>> = {
 
 /**
  * The day of the month after a period by which VAT is due. 15 is the statutory day; online filers have until the 23rd,
- * but the earlier day never makes anyone late. A yearly period states no day (see `vatFilingDueDate`).
+ * but the earlier day never makes anyone late. A yearly period's date is in `vatFilingDueDate`.
  */
 export const IL_VAT_FILING_DUE_DAY = 15;
 
@@ -72,11 +72,11 @@ export function vatPeriodFromKey(key: string): VatPeriod | null {
   return build('YEARLY', year, 1, MONTHS_PER_YEAR);
 }
 
-/**
- * The day filing is due, or null when none is stated: a yearly period's date has not been confirmed (MUT-782 open
- * item), so no mail names one.
- */
+/** A yearly period is due by the end of this month of the year after it (Basel, 2026-11-28: within the first quarter). */
+const IL_YEARLY_DUE_MONTH_END = '03-31';
+
+/** The day filing is due: the 15th after a monthly or bimonthly period, 31 March after a yearly one. */
 export function vatFilingDueDate(period: VatPeriod): IsoDate | null {
-  if (period.kind === 'YEARLY') return null;
+  if (period.kind === 'YEARLY') return `${period.year + 1}-${IL_YEARLY_DUE_MONTH_END}`;
   return addDays(period.endDate, IL_VAT_FILING_DUE_DAY);
 }
