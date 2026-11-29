@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="120" height="96">
+<rect x="16" y="16" width="62" height="62" rx="7" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 16 31 L 78 31" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 31 10 L 31 21 M 63 10 L 63 21" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="28" cy="43" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="39" cy="43" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="50" cy="43" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="61" cy="43" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="28" cy="54" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="39" cy="54" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="50" cy="54" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="28" cy="65" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="39" cy="65" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="50" cy="65" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="61" cy="65" r="2" fill="#795DBA" stroke="none"/>
+<circle cx="61" cy="54" r="6" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="61" cy="54" r="3" id="nuqta" fill="#E89960" stroke="none"/>
+<circle cx="90" cy="66" r="17" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 90 57 L 90 66 L 97 70" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

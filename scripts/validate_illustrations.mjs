@@ -57,6 +57,11 @@ export const MOMENTS = [
   { name: 'statement-layout-client-selected', pair: false, tier: 'minimal', rtl: true },
   { name: 'statement-layout-accountant', pair: false, tier: 'minimal', rtl: true },
   { name: 'statement-layout-accountant-selected', pair: false, tier: 'minimal', rtl: true },
+  // 2026-11 landing refresh: the website's chapter art (static; the receipt, invoice, share-with-accountant and Soon scenes).
+  { name: 'landing-receipts', pair: false, tier: 'minimal', rtl: true },
+  { name: 'landing-invoices', pair: false, tier: 'minimal', rtl: true },
+  { name: 'landing-accountant-share', pair: false, tier: 'minimal', rtl: true },
+  { name: 'landing-soon', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.
