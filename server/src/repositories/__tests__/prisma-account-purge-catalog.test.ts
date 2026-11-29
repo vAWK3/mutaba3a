@@ -139,6 +139,6 @@ if (!url) {
       // The firm is still there, with its records.
       expect(await store.organizations.getById(firm.id)).not.toBeNull();
       expect(PURGE_UNKEYED_USER_COLUMNS).toContain('receivables.createdByUserId');
-    });
+    }, 60_000); // MUT-957: reads every text column of every table on a shared test database; 5 s was too tight under CI parallelism
   });
 }
