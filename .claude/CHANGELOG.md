@@ -5,6 +5,12 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Bills by firm role pinned by route tests (MUT-801)
+
+### Added
+- MUT-801 (TD-391): route tests that a SUBMITTER gets 403 `ROLE_NOT_PERMITTED` (domain `bills`) on every `/v1/bills*`, `/v1/bill-payments*` and `/v1/summaries/payables` call, that an OWNER and a BOOKKEEPER read them, and that `/v1/me` shows `access.bills` (`none` for a submitter, `read-write` for a bookkeeper). No code change: the `bills` row of `FIRM_ROLE_MATRIX` (`firm-roles.ts`, drift-tested against `firm-books.md` §4.2) already narrows the domain, which MUT-305 and MUT-308 each assumed the other would add.
+- Not done: MUT-800 (month close covers bills). The server has no month close at all (no `PERIOD_CLOSED`; MUT-312 is unbuilt), so there is nothing to check bill writes against yet.
+
 ## [Unreleased] - 2026-11-29 - Receipt reading fixes (MUT-632, MUT-633 server, MUT-636, MUT-637)
 
 ### Fixed
