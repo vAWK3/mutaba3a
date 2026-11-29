@@ -4087,6 +4087,16 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **Records export by firm members.** ADR-156 lets any member export a profile. A firm BOOKKEEPER can be created today (`firm-enable` + `grant`), so gating the export by role belongs to MUT-305 (Jira comment 12253), not to this ticket. Roles stay inert until then.
 - **Local mode (merge with MUT-286/287/325, 2026-10-20).** A device has no operator: its profiles always have firm features off and nothing requested, and its one person's memberships are all OWNER. The local snapshot format went 1 → 2 with a migration that writes exactly that, the signed-in export writes the same, and the portal hides the firm request signed out.
 
+**MUT-305 amendment (2026-11-29; `.claude/designs/mut-305-firm-roles.md`; built on `claude/amazing-chaplygin-821be4`, server only; R1, R2, R6, R7 decided by Basel on 2026-11-29)**:
+- **Decision 2 is enforced.** `sessionAccessFor` / `sessionScopesFor` take the role (`firmRoleOf`), and `requireScope`, the store guard and `GET /v1/me` `access` all read them (D1). `FIRM_ROLE_MATRIX` (`server/src/auth/firm-roles.ts`) is drift-tested against the brief. A role never widens what the profile allows.
+- **R1, where roles apply.** Firm features on **or** members synced by Malafat (`memberSyncAt`). *Override log, decision 2's "inert while the flag is off":* *What:* roles were inert unless `firmEnabledAt`. *Replaced by:* they also apply on a Malafat-synced firm. *Why:* MUT-594 syncs roles there on purpose, and Basel put "an associate sees only their own expenses, no firm totals" on MUT-305 (comment 13308, MUT-596 scenario 4). *Date:* 2026-11-29.
+- **R2.** The brief's table gains `integration` (none for all) and `issuing` (OWNER and BOOKKEEPER as session, SUBMITTER none), so every writability domain has a role row (tested). *Override log, MUT-723 decisions 1 and 3 (2026-11-23):* *What:* only partners (OWNER) issue; bookkeepers only see documents. *Replaced by:* OWNER and BOOKKEEPER both issue. *Why:* Basel, 2026-11-29. *Date:* 2026-11-29. MUT-723's brief and ADR must use this table.
+- **R3, refusals.** What the role removes is 403 `ROLE_NOT_PERMITTED` `{ domain | action, role }`; what the profile already refuses stays `READ_ONLY_PROFILE`; another person's row under `own` is a 404.
+- **R4/R5, `own` (O7).** A SUBMITTER holds `expenses:read/write`; the store guard allows only `SUBMITTER_OWN_WRITES` (their expenses, receipts, the resolved vendor, the lazy category seed) and narrows reads and the two expense writes to their rows in the store (`ExpenseFilter.createdByUserId`, receipts by `uploadedByUserId`). Groups, categories and moves are refused. The upload cap (`countPendingSince`) stays per profile. `GET /v1/entries` keeps only their own expenses on such a firm.
+- **R6, records export (comment 12253).** On a profile where roles apply, the OWNER and the BOOKKEEPER (Basel, 2026-11-29); a SUBMITTER is refused. Elsewhere ADR-156 is unchanged.
+- **R7, role changes.** `memberships.setRole` under the organization's lock and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role`: a firm keeps one OWNER (`LAST_OWNER`, D4), an owned profile's creator stays OWNER (`PROFILE_CREATOR`), Malafat-synced firms are refused (`MANAGED_IN_MALAFAT`), and so are profiles without firm features (`NOT_FIRM`). This replaces the operator grant's `ROLE_CHANGE_NOT_SUPPORTED` path for firms (ADR-163 D7); the owner's own role change is MUT-306's `PATCH /v1/members/{userId}`, reusing `setRole`.
+- **Not here:** the portal and phone hiding (DR2, DR8), invites (MUT-306), approval and `expenses:approve` (MUT-307), `close:write` (MUT-312). The Membership fingerprint (decision 11) already landed with MUT-300's merge.
+
 ---
 
 ## ADR-100: How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9)
@@ -7698,6 +7708,28 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 4. There is no expired-connection banner in the portal; the entry for an ended or ending connection is step 5's own lines, which carry the button.
 
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
+
+---
+
+## ADR-360: Vendor Bills Are Firm-Only, Session-Only Liabilities; a Bill Payment Is Fully Allocated to One Vendor and Posts One Read-Only Expense per Allocation; the VAT Share Is Rounded on the Running Total (MUT-308, epic MUT-298; builds ADR-099 d4/d5)
+
+**Status**: Active (built 2026-11-29, not yet verified or merged; Basel's yes needed to merge).
+**Date**: 2026-11-29
+**Context**: MUT-308 builds firm-books §8 (ADR-099 d4): a firm records a bill due later, pays it in parts and sees what it owes, without counting the same money twice. MUT-309 (portal) and MUT-310 (phone) consume the API. Brief: `.claude/designs/mut-308-bills-api.md` (decisions B308-1..17).
+
+**Decision**:
+1. **Firm only, session only.** Every bills route on a profile without `firmEnabledAt` answers 409 `CONFLICT` `NOT_A_FIRM` (an existing code with a reason, no new code). Security `PERSON`: no Malafat key, no delegated token. A new writability row `bills` (`bills:read`, `bills:write`; apiKey none, session read-write, writer USER). Accountants don't read bills yet (not in `ACCOUNTANT_DOMAINS`).
+2. **A bill is a liability, never spend.** Spend is expenses only. Each allocation of a bill payment posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, its VAT share) carrying `billPaymentId` and `billId`. Paying creates the spend and lowers what is owed in one transaction; reversing removes both.
+3. **Posted expenses are read-only** (D7): PATCH, DELETE and move answer 409 `POSTED_BY_BILL` with `billId`. They change only by reversing the payment.
+4. **A bill payment is fully allocated to one vendor's bills in one currency**: explicit allocations adding up to the amount, or `vendorId` for oldest due first. Allocation reuses `payments/allocate.ts` through an adapter (a bill is a receivable whose customer is its vendor) and is checked again inside the write, under the profile's row lock. Numbered `BILLPAY-YYYY-NNNN`, gap-free per profile and year.
+5. **D9's VAT split is computed on the running total**: `round½↑(vat × paidAfter / gross) − vatPostedBefore`, clamped to the part and to what VAT is left; the settling part takes exactly the rest. A settled bill's live shares add up to its VAT exactly, and many small parts never drift.
+6. **Editing a paid bill**: only title, reference, notes, category and due date; money fields and the issue date answer 409 `BILL_HAS_PAYMENTS` (a field re-sent with its current value isn't a change). Deleting is refused while paid; it frees the bill's receipt.
+7. **One receipt, one record** (D8): `expense_receipts.billId` with a CHECK that at most one of `expenseId`/`billId` is set, and FILED exactly when one is.
+8. **No local-mode change**: a device never has a firm, so bill maps stay outside the memory store's snapshot (as issuing), and `ExpenseRecord.billPaymentId`/`billId`, `ExpenseReceiptRecord.billId` are optional fields set only on posted rows. The local format stays 23.
+
+**Not in this ADR**: month close (`PERIOD_CLOSED` on bill writes) is MUT-312; roles (SUBMITTER none on bills) are MUT-305; STAFF bills are MUT-311; vendor credit notes are later.
+
+**Consequences**: MUT-309 reads `GET /v1/me` `access.bills` and the firm flag to show Bills; MUT-310's outbox sends `POST /v1/bill-payments` with an Idempotency-Key and retries safely (MUT-709's client request key). MUT-313's VAT summary leaves out expenses with `billPaymentId` and counts bill VAT by issue date.
 
 ## ADR-344: The Get Started State Is Derived From Real Facts and Never Clicked; Its One Stored Answer Is the Person's Dismissal (MUT-675, epic MUT-672)
 

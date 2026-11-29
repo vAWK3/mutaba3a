@@ -96,6 +96,15 @@ Written under the "build only, no tests today" rule; one QA session runs them. O
 - Edited so they still hold after MUT-787/788 and the You second screen (re-run these too): `portal-selfservice.{signup.create,signup.375,mail.mail-frame,mail.mail-directional-art,passkeys.suggest-first-sign-in}`, `portal-live.*` (they sign up through `finishSignupInPage`), and every desk spec (`client-books`, `accountant-desk`, `accountant-invite`, `vat-period`, `direction`, `share-link`: the stub is an approved accountant now).
 - Not covered by a flow: VAT yearly due date 31 March (server unit tests only), "Add a business" (no such entry exists on main).
 
+## Vendor bills and payables (MUT-308, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Pure: `server/src/bills/__tests__/vat-share.test.ts` (D9 running-total split, exact sum, never above the part), `allocate.test.ts` (full allocation, one vendor, one currency, oldest due first, every refusal), `aging.test.ts` (bucket edges at 0/1/30/31/60/61 days, per currency, payment state, days overdue).
+- Store contract on memory and Postgres: `server/src/repositories/__tests__/store-contract-bills.ts` (`store-memory-bills.test.ts`, `store-prisma-bills.test.ts` under `test:db`): PARTIAL then SETTLED, posted expenses and VAT shares, spend totals, reversal, refusals write nothing and use no number, oldest-first, client request key, list order and filters, money lock, delete and receipt freeing, vendor kept, payment list, audit in the same write.
+- Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
+- Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
+
 ## Signup choice and paths (MUT-788, 2026-11-29)
 
 - `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.
@@ -5293,6 +5302,12 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `SharingPage.test.tsx`: How to invite in the Accountants column and in the empty page, each opening the accountant guide through the real portal.
 - `analytics-taxonomy.test.ts`: contract 2.16.0 pinned, the three-value `guide` enum.
 - The Issued list and the ready setup are proven by QA `portal.guides.invoice-from-issued-and-setup` (both pages need most of the issuing API stubbed, which the flows already do); `portal.guides.accountant-from-sharing`; `portal.guides.tax-guide-ended-state`.
+
+## MUT-305 — firm roles on every write (2026-11-29, written first, not yet run)
+- `server/src/auth/__tests__/firm-roles.test.ts`: the role table equals `firm-books.md` between the `firm-role-matrix` markers, cell by cell; every writability domain has a row; `firmRoleOf` only on firms (flag or Malafat sync); `narrowByRole` never widens; a null role is today's access and scopes; SUBMITTER/BOOKKEEPER scopes (a bookkeeper issues); `/v1/me` access and scopes agree for every role, writer and domain; every `{ write: 'expenses' }` store method is classified for a SUBMITTER; role refusals and `ownRowsView` argument narrowing in the guard; a profile refusal wins.
+- `server/src/repositories/__tests__/store-contract-firm-roles.ts` on memory and Postgres: own expenses in list, totals, getById, update and softDelete; own receipts in the library, getById and filing counts; the feed's `ownExpensesOnly`; `memberships.setRole` updated/unchanged/last_owner/not_firm/creator/not_found with one audit row.
+- `server/src/__tests__/routes-firm-roles.test.ts`: a SUBMITTER records and sees only their own expenses (404 on another's read, edit, delete), own total only, reads categories but can't add one, gets `ROLE_NOT_PERMITTED` on payments, summaries, conversions, income and members, sees only their own firm expenses in `/v1/entries`, and `/v1/me` publishes the narrowed access; a SUBMITTER's records export is refused; a BOOKKEEPER sees everything, issues and exports; the OWNER exports; firm off ⇒ roles inert; the admin role route (audit, LAST_OWNER, NOT_FIRM, 404, 422, 401).
+- QA: scenario 1 of the brief extends MUT-596's `submitter-expense` flow; scenarios 2–3 come with the portal follow-up.
 
 ## MUT-675 — the Get started state (2026-11-28)
 - `server/src/get-started/__tests__/steps.test.ts` (pure): features gate the steps, a fixed order, any-profile rule for invoicing, the Tax Authority step follows the connection and is absent without the plan or the configuration, scan, accountant and Claude by their own facts, an accountant with a grant gets none.

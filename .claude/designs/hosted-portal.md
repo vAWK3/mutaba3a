@@ -194,13 +194,14 @@ An API key still implies its organization, and no API-key request accepts an org
 | agreements | agreements:read, agreements:write | /v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat | read-write | read | MALAFAT | device |
 | payments | payments:read, payments:write | /v1/receivables*, /v1/payments*, /v1/allocations/*, /v1/retainers/{id}/charges, /v1/operations/* | read-write | read; read-write on a personal profile | MALAFAT | device |
 | attachments | attachments:read, attachments:write | /v1/attachments* | read-write | read | MALAFAT | device |
-| summaries | summaries:read | /v1/summaries/* (except expenses) | read | read | — | device |
+| summaries | summaries:read | /v1/summaries/* (except expenses, payables) | read | read | — | device |
 | audit | audit:read | /v1/audit | read | none | — | device |
 | expenses | expenses:read, expenses:write | /v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses | none | read-write | USER | device |
 | capture | capture:write | /v1/income* | none | read-write | USER | device |
 | identity | — | /v1/me, /v1/me/*, /v1/sessions/current, /v1/profiles* | none | read-write | USER | device |
 | conversions | conversions:read, conversions:write | /v1/conversions* | none | read-write | USER | device |
 | issuing | issuing:read, issuing:write | /v1/issuer*, /v1/issuing/*, /v1/issued-documents* | none | read-write | USER | device |
+| bills | bills:read, bills:write | /v1/bills*, /v1/bill-payments*, /v1/summaries/payables | none | read-write | USER | device |
 <!-- writability-matrix:end -->
 
 > **MUT-61 (2026-10-12):** the `capture` row lets a person record Received on *any* hosted profile, a Malafat-fed one included, without widening `payments`. What each profile then accepts on `POST /v1/income` is `incomeCaptureRulesFor(writerOfRecord)`, published per profile as `income` on `GET /v1/me`. On a Malafat-fed profile that is Received only, for a Malafat-linked client, stored unallocated (`origin: capture`) for Malafat to allocate. See ADR-037's MUT-61 amendment.

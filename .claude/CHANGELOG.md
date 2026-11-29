@@ -41,6 +41,42 @@
 ### Technical
 - Support: `chooseSignupPath`, `passReceiptTour` (`support/selfService.ts`); `StubProfile.hasLogo`, `StubRoles` (`support/portal.ts`).
 
+## 2026-11-29 · MUT-308: hosted API for vendor bills, bill payments and payables (ADR-360; API 1.219.0-mut308)
+
+### Added
+- Firm profiles record what they owe vendors: `GET/POST /v1/bills`, `GET/PATCH/DELETE /v1/bills/{billId}`; pay them: `GET/POST /v1/bill-payments`, `GET /v1/bill-payments/{id}`, `POST /v1/bill-payments/{id}/reverse`; and read payables aged per currency: `GET /v1/summaries/payables`. Session only (`PERSON`), firm only (409 `NOT_A_FIRM`), new writability row `bills` (`bills:read`, `bills:write`).
+- A bill payment is fully allocated to one vendor's bills (explicit, or `vendorId` oldest due first through `payments/allocate.ts`), numbered `BILLPAY-YYYY-NNNN`, and posts one read-only expense per allocation with its share of the bill's VAT (D9, rounded on the running total). Reversal reopens the bills and removes the posted expenses in the same transaction.
+- A bill can file a READY To-review receipt (`receiptId`); deleting the bill frees it (D8).
+- `Expense.postedBy` (`{ billId, billPaymentId }` or null) and `ExpenseReceipt.billId` in responses; PATCH, DELETE and move of a posted expense answer 409 `POSTED_BY_BILL`.
+
+### Technical
+- Migration `20261129100000_mut308_bills`: `bills`, `bill_payments`, `bill_allocations`, `bill_payment_counters`, `BillStatus`; `expenses.billPaymentId`/`billId` (pair CHECK), `expense_receipts.billId` (one-record CHECK, filed CHECK widened). Purge order and user columns updated.
+- New pure modules `server/src/bills/` (`vat-share`, `allocate`, `posting`, `state`, `aging`, `compose`, `cursor`, `posted`); `BillRepository` on both stores (`store-contract-bills.ts`); `routes/bills.ts`.
+- No local snapshot change (format stays 23): bills live outside the snapshot, and the new expense/receipt link fields are optional, set only on posted rows (B308-16).
+- Not verified in the building session: no tests, typecheck, lint or build were run (Basel's rule, 2026-11-29: a separate session verifies). OpenAPI and `src/hosted/api/schema.d.ts` were regenerated with their generators.
+- Files: `server/prisma/schema.prisma`, the migration, `server/src/{app,schemas,serializers}.ts`, `auth/{scopes,writability,store-guard}.ts`, `repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `routes/{bills,expenses}.ts`, `expenses/expense-move.ts`, `payments/numbering.ts`, `bills/*`, tests (`bills/__tests__/*`, `store-contract-bills.ts` + memory/Prisma runners, `routes-bills.test.ts`; route-security, expense shape and version pins updated), `.claude/designs/hosted-portal.md` (matrix row), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-11-29 · MUT-305: firm roles checked on every write (server)
+
+### Added
+- `server/src/auth/firm-roles.ts`: `FIRM_ROLE_MATRIX`, the code twin of `firm-books.md` §4.2 (drift-tested), `firmRoleOf` (roles apply where firm features are on or Malafat syncs the members), `narrowByRole`, `roleStoreRefusal`, `ownRowsView`, `SUBMITTER_OWN_WRITES` / `SUBMITTER_REFUSED_WRITES`, `ownOnlyProfilesOf`, `RECORDS_EXPORT_ROLES`.
+- Error code `ROLE_NOT_PERMITTED` (403, `{ domain | action, role }`), mirrored in the portal's `serverErrorCodes.ts`.
+- `memberships.setRole` (both stores, under the organization's lock; `setRoleRefusal` and `roleChangedAudit` in `firm.ts`) and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role` (operator action `firms.setRole`): 409 `NOT_FIRM`, `MANAGED_IN_MALAFAT`, `PROFILE_CREATOR`, `LAST_OWNER`; audited `membership.role_changed { from, to }`.
+
+### Changed
+- `sessionAccessFor` / `sessionScopesFor` take the firm role (null = unchanged), so `requireScope`, the store guard and `GET /v1/me` `access` come from one derivation (ADR-099 D1).
+- `requireScope` answers `ROLE_NOT_PERMITTED` for a scope the role removes; a refusal the profile makes keeps `READ_ONLY_PROFILE`.
+- `principalStoreGuard` takes `{ role, userId }`: role refusals below the routes, and a SUBMITTER's expense and receipt reads and expense writes narrowed to their own rows.
+- Store: `ExpenseFilter.createdByUserId`, `expenses.getById/update/softDelete` own-rows scope, `ReceiptLibraryFilter.uploadedByUserId`, `expenseReceipts.getById/countByFilingStatus` scope, `FeedPageRequest.ownExpensesOnly` (memory and Prisma).
+- `GET /v1/entries`: on a firm where the person is a SUBMITTER, only their own expenses. `GET /v1/records-export` (and its receipts): on a firm, OWNER and BOOKKEEPER, not a SUBMITTER. `GET /v1/members`: not for a SUBMITTER. Owners and bookkeepers both issue documents (Basel, 2026-11-29, overriding MUT-723 D1/D3).
+- API `1.218.0-mut305`.
+
+### Technical
+- Why: a firm member could edit and delete everything, read client money and take the firm's records (MUT-305, comments 12081, 12253, 13308).
+- Brief `.claude/designs/mut-305-firm-roles.md`; `firm-books.md` §4.2 gains `integration` and `issuing` rows (R2).
+- Tests (written first, not run in the build session): `server/src/auth/__tests__/firm-roles.test.ts`, `server/src/repositories/__tests__/store-contract-firm-roles.ts` (+ memory and Prisma runners), `server/src/__tests__/routes-firm-roles.test.ts`.
+- Not in this change: portal and phone hiding (DR2, DR8), MUT-306 invites and the owner's role change, MUT-307 approval. `openapi.yaml` needs regenerating (`openapi:generate`).
+
 ## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
 
 ### Added
