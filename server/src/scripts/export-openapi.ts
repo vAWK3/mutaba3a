@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pino from 'pino';
 import { stringify } from 'yaml';
 import { createApp } from '../app.js';
+import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 
@@ -24,6 +25,10 @@ const app = createApp({
   version: 'generated',
   // The contract documents every route, whatever a deployment turns on (MUT-389).
   receiptsLibrary: true,
+  // MUT-791: the statement routes mount only with a reader, a queue and a bucket; these stand in for them.
+  attachments: new MemoryAttachmentStorage(),
+  receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
+  bankStatements: { dispatcher: { enqueue: async () => undefined } },
 });
 
 const res = await app.request('/openapi.json');

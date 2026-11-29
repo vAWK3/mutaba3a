@@ -2670,6 +2670,18 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/claimedSeen.ts` | `hasSeenClaimed`, `markClaimedSeen` (localStorage): the `claimed-spot` Scene once per client | `CustomerDrawer` |
 | `CodeReveal` (MUT-770) | `<CodeReveal code labelledBy />`, used by the two drawers | `AddCustomerDrawer`, `CustomerDrawer` |
 
+## MUT-791 — bank statement reading (server)
+
+| Module | Exports | Used by |
+|---|---|---|
+| `server/src/bank-statements/read.ts` | `readStatement(windows)`, `rowKeyOf`, `MIN_CONFIDENCE` | the statement job; MUT-792 (classify, match), MUT-505 (vendor statements) may reuse |
+| `server/src/bank-statements/tokens.ts` | `datesIn`, `dateOrderOf`, `resolveDate`, `moneyIn`, `toMinor`, `currenciesNamed` | the reader and its column roles |
+| `server/src/bank-statements/columns.ts` | `isHeader`, `columnsOf`, `columnOf` | the reader |
+| `server/src/bank-statements/layout.ts` | `statementLines`, `linesFromBoxes`, `linesFromText` | the reader |
+| `server/src/bank-statements/job.ts` | `createStatementReader`, `statementStorageKey`, `STATEMENT_RETENTION_MS`, `MAX_STATEMENT_ROWS` | `app.ts`, `routes/bank-statements.ts` |
+| `server/src/routes/bank-statements.ts` | `bankStatementRoutes`, `serializeStatementRead`, `STATEMENT_READ_JOB_PATH` | `app.ts`, `index.ts` (task path) |
+| `server/src/receipts/reading/cloud-tasks.ts` | `CloudTasksDispatcher` now takes `jobPath`, `idField` | receipt and statement reads on one queue |
+
 ## MUT-750 slice A — price lines before Checkout (portal)
 
 | Module | Exports | Used by |

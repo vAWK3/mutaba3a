@@ -272,6 +272,11 @@ const envSchema = z.object({
    * server_ocr_enabled). Only "true" turns it on, as above.
    */
   SERVER_OCR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-791: reading bank and card statements into transactions (epic MUT-790). Reads on the receipts' OCR service and
+   * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
+   */
+  BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-441: the receipt-ocr service (https on Cloud Run, called with an ID token; or a local sidecar on http://localhost). */
   OCR_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https, or http on localhost').optional(),
   /** MUT-441 (F3): the Cloud Tasks queue for reads, projects/<p>/locations/<l>/queues/<q>. Unset = reads run in this process (dev, QA). */
@@ -619,6 +624,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
     throw new ConfigError(`Invalid configuration:\n  ${name}: ${why}`);
   };
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
+  if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);
   }

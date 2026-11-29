@@ -21379,6 +21379,323 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bank-statements/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a bank or card statement to be read into its transactions (MUT-791)
+         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            responses: {
+                /** @description The same file was already being read, or read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Reading */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A statement read: its progress, and once DONE its rows (MUT-791) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a statement read and its file now (MUT-791) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/bank-statements/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the next pages of a statement (Cloud Tasks), or sweep (Cloud Scheduler) (MUT-791)
+         * @description With `{readId}`: claim the read for 90 s and read its next two pages; the last window ends it DONE. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes on one window, and delete expired reads with their files. Google OIDC only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StatementReadJobRequest"];
+                };
+            };
+            responses: {
+                /** @description An end state, a window read, or the sweep ran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementReadJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description retry: the OCR service timed out or is unavailable; or JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementReadJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-lookup": {
         parameters: {
             query?: never;
@@ -36098,6 +36415,80 @@ export interface components {
         ReceiptReadJobRequest: {
             /** Format: uuid */
             receiptId: string;
+        };
+        StatementRead: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "DONE" | "FAILED";
+            failReason: string | null;
+            pagesTotal: number | null;
+            pagesDone: number;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            reading: {
+                /** @enum {string} */
+                kind: "card" | "bank" | "unknown";
+                /** @description The last four digits of the card or account; never more. */
+                accountTail: string | null;
+                statementDate: string | null;
+                /** @enum {string|null} */
+                currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+                transactions: components["schemas"]["StatementTransaction"][];
+                unreadable: components["schemas"]["StatementUnreadableRow"][];
+                /** @description Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread. */
+                checks: {
+                    page: number;
+                    printedMinor: string;
+                    readMinor: string;
+                    matches: boolean;
+                }[];
+            } | null;
+        };
+        StatementTransaction: {
+            page: number;
+            /** Format: date */
+            date: string;
+            description: string;
+            category: string | null;
+            /** @description Signed, in minor units of `currency`: negative is money out, positive money in. */
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            /** @description What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price. */
+            original: {
+                amountMinor: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+            } | null;
+            installment: {
+                number: number;
+                of: number;
+            } | null;
+            balanceMinor: string | null;
+            /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
+            rowKey: string;
+        };
+        StatementUnreadableRow: {
+            page: number;
+            /** @description The row as printed, for the person to type in. */
+            text: string;
+            /** @enum {string} */
+            reason: "date_unreadable" | "amount_unreadable" | "currency_unknown" | "sign_unknown" | "low_confidence";
+        };
+        StatementReadJobResult: {
+            /** @enum {string} */
+            status: "window" | "done" | "failed" | "busy" | "none" | "retry" | "swept";
+            enqueued?: number;
+            failed?: number;
+            expired?: number;
+            enqueueErrors?: number;
+        };
+        StatementReadJobRequest: {
+            /** Format: uuid */
+            readId: string;
         };
         BusinessLookup: {
             taxId: string;

@@ -58,6 +58,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
   'vat_period_records',
   'vat_period_settings',
+  // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
+  'bank_statement_reads',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -143,6 +145,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_grants.invitedByUserId': 'anonymize',
   // MUT-560: links the person created on profiles that survive stay, revocable by the remaining owners.
   'share_links.createdByUserId': 'anonymize',
+  // MUT-791: a statement the person uploaded stays the profile's until it expires (7 days).
+  'bank_statement_reads.uploadedByUserId': 'anonymize',
   'conversions.createdByUserId': 'anonymize',
   'expense_groups.createdByUserId': 'anonymize',
   'expense_receipts.approvedByUserId': 'anonymize',

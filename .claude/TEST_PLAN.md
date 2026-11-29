@@ -5292,3 +5292,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `LedgerCard.test.tsx`: the button only where `onExport` is wired; none for a client with no currency. `filters.test.ts`: `?statement=true`.
 - QA `portal.client-statement.{export-csv,export-multicurrency,export-empty-range,export-arabic,export-local,export-error}`.
 
+## MUT-791 — bank statement reading (2026-11-29, ADR-356)
+- `server/src/bank-statements/__tests__/read.test.ts`: AC1 a two-page card statement (sections, page break with a repeated header, foreign purchase with its own currency, instalment, refund, continuation line, fee note skipped, section totals checked, a missing row reported); AC2 each unreadable reason; an Arabic dinar bank statement by debit/credit column; an English text-only statement signed by minus and balance; year-less dates; date order; money tokens; row keys.
+- `server/src/bank-statements/__tests__/job.test.ts`: AC3 one window per run, a retry resumes at the failed window, exhausted after 3, the sweep's 30-minute give-up and 7-day delete (file and row), the 2,000-row cap, an OCR service without page totals.
+- `server/src/__tests__/routes-bank-statements.test.ts`: upload → DONE over 4 pages, progress midway, same file twice is one read, timeout and unreadable, no statement text in logs, file type, another profile's read is 404, DELETE, Starter's scan cap (409, nothing stored) and one scan counted.
+- `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
+- Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
+

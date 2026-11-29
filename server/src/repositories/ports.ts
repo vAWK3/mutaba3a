@@ -15,6 +15,7 @@ import type { DocumentsDueInput, DocumentsPreference } from '../issuing/document
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
+import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -3202,6 +3203,8 @@ export interface LedgerStore {
   usage: UsageRepository;
   /** MUT-780 (ADR-351): phone push tokens; the person's own register/remove (sessionOnly), the sender reads them unguarded. */
   pushDevices: PushDeviceRepository;
+  /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
+  bankStatementReads: BankStatementReadRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -5735,4 +5738,81 @@ export interface VatPeriodRepository {
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
   review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-791: bank statement reads ---------------------------------------------
+
+export type BankStatementReadStatus = 'PENDING' | 'DONE' | 'FAILED';
+
+export interface BankStatementReadRecord {
+  id: string;
+  organizationId: string;
+  uploadedByUserId: string | null;
+  /** Null once the file is gone. */
+  storageKey: string | null;
+  fileSha256: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: BankStatementReadStatus;
+  /** A fixed code, never text from the file. */
+  failReason: string | null;
+  pagesTotal: number | null;
+  pagesDone: number;
+  /** Claims on the current window. */
+  attempts: number;
+  leaseUntil: Date | null;
+  /** The current window's first claim. */
+  firstClaimedAt: Date | null;
+  /** The windows read so far; empty once the read ends. */
+  windows: StatementWindowRecord[];
+  result: StatementReading | null;
+  expiresAt: Date;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A window as stored: the OCR lines, with the page each was read on. */
+export type StatementWindowRecord = StatementWindow & { pdfText: string | null };
+
+export interface CreateBankStatementReadInput {
+  id: string;
+  organizationId: string;
+  uploadedByUserId: string;
+  storageKey: string;
+  fileSha256: string;
+  mimeType: string;
+  sizeBytes: number;
+  expiresAt: Date;
+  at: Date;
+}
+
+export type CreateBankStatementReadResult =
+  | { kind: 'created'; record: BankStatementReadRecord }
+  /** The profile already has a live read of the same file (PENDING or DONE, not expired): that one, nothing written. */
+  | { kind: 'exists'; record: BankStatementReadRecord };
+
+export type BankStatementReadClaim = { kind: 'claimed'; record: BankStatementReadRecord } | { kind: 'busy' } | { kind: 'none' };
+
+export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading } | { status: 'FAILED'; failReason: string };
+
+export interface BankStatementReadRepository {
+  /** One write under the profile and file: a live read of the same file is returned instead (`exists`). */
+  create(input: CreateBankStatementReadInput): Promise<CreateBankStatementReadResult>;
+  /** The profile's read, or null (another profile's is null too). */
+  get(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+  /** The job's claim: a PENDING read whose lease is free gets one more attempt and a lease until `at + leaseMs`. */
+  claim(id: string, at: Date, leaseMs: number): Promise<BankStatementReadClaim>;
+  /** Adds a read window and moves `pagesDone`; the attempts, the lease and the give-up clock start over. */
+  saveWindow(id: string, version: number, input: { window: StatementWindowRecord; pagesDone: number; pagesTotal: number }, at: Date): Promise<'saved' | 'stale'>;
+  /** The read's end: DONE with its result or FAILED with a code; the windows are emptied, the lease cleared. */
+  finish(id: string, version: number, outcome: FinishStatementReadOutcome, at: Date): Promise<'saved' | 'stale'>;
+  /** Gives the lease back (a read worth retrying). */
+  release(id: string): Promise<void>;
+  /** PENDING reads whose lease is free, oldest first. */
+  listPendingForSweep(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
+  /** Reads past `expiresAt`, oldest first. */
+  listExpired(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
+  /** Deletes the read; the caller removes its file. Null when there was none (or it is another profile's). */
+  remove(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
 }

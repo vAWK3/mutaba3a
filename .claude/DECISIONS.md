@@ -7754,3 +7754,19 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+## ADR-356: A Bank or Card Statement Is Read on the Receipts' OCR Service, Two Pages per Task, Into Signed Rows in Their Own Currency; Unreadable Rows Are Returned, Never Dropped (MUT-791, epic MUT-790)
+
+**Status**: Accepted (2026-11-29; Basel accepted the five recommendations D1 to D5). Brief `.claude/designs/mut-791-statement-reading.md`. API 1.218.0-mut791, ships dark (`BANK_STATEMENTS`).
+
+**Decision**:
+1. **One reader, ours (ADR-220 stands):** the statement goes to the same self-hosted OCR service as receipts. No LLM, no third party. A PDF with a text layer is read from it; a scan is OCR'd.
+2. **Two pages per task (D1):** the OCR service reads a window from `X-First-Page` and names the file's `pageTotal`; each task reads one window, saves it and asks for the next. A statement is at most 20 pages (the service's existing refusal).
+3. **Only table rows count:** a table starts at a header naming a date column and a money column, and a card section ends at its printed total. Numbers are read by the column they sit under; without positions, by place (a card's last amount is the charge; a bank's last is the balance).
+4. **Signed from the holder's side, in the row's own currency (ADR-004):** negative is money out. A card's charge is out unless printed negative or named a refund; a bank row takes its debit/credit column, else its minus, else its balance change, else `sign_unknown`. A foreign purchase keeps its original amount and currency beside the charge; an instalment keeps its full price and "n of m". Nothing is converted.
+5. **Nothing guessed:** a row with a date and no readable amount, money and no date, an unsure date or amount (< 0.6), a currency we don't take or none, or an unknowable sign is returned as unreadable with that reason. A card section's printed total is checked against its rows and a mismatch reported.
+6. **Same file, same read; one read, one scan (D3):** the profile's live read of the same SHA-256 is returned instead of a second one. A new read meters `SCAN`/`STATEMENT`; Starter's cap refuses before the file is stored.
+7. **Kept 7 days (D4):** the sweep deletes the read and its file after 7 days; `DELETE` does it now (MUT-793's Confirm). Rows and windows live only in `bank_statement_reads`, never in logs, Sentry or PostHog.
+8. **Row key** for MUT-792: account tail, date, amount, currency, folded description, occurrence index.
+
+**Consequences**: The reader is proven on synthetic layouts modelled on an Israeli card statement, an Arabic dinar bank statement and an English text-only one; real bank layouts beyond these are unverified until Basel's bank statement arrives (TD-382). CSV (MUT-438) can feed the same `StatementReading` later.
+
