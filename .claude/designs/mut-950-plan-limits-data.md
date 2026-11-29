@@ -27,7 +27,7 @@ Decisions approved by Basel, 2026-11-29: the history table is the audit trail (t
 ### Code
 - `billing/plan-limits.ts` (pure): `limitsAt`, `scheduledAfter`, `highWaterOf`, `classifyChange`, `validateTable`. Effective time of a decrease is the first instant of next month in Asia/Jerusalem (`usage/month.ts`).
 - `PlanLimitsRepository` (port, memory, Prisma): `rows()`, `append(batch)`, `cancelPending(plan, field, at)`, `history()`, `seenAtOf(user)`, `markSeen(user, at)`.
-- `billing/plan-limits-resolver.ts`: 60 s cache, last good table on a read error, code fallback, dropped on its own writes. Passed to the store like `paidHardCaps`.
+- `billing/plan-limits-cache.ts` (built instead of a resolver class: the stores are wrapped per request, so the cache lives in the Prisma store, which is one long-lived object): `cachedRows`, 60 s, last good rows on a read error, the code values when there never was a read, dropped on the store's own writes. `billing/plan-limits-store.ts` has the helpers callers use (`limitsOf`, `highWaterLimitsOf`, `planNoticesOf`).
 - `usage/caps.ts`: `capOf`, `hardCapOf`, `stockLimitOf`, `meterView`, `usageView` take an optional `table` (default `PLAN_LIMITS`). The usage stamp carries `limits`. The repository people queries read the resolver.
 - `billing/business-cap.ts`: the lock uses `max(current, high-water)`. `routes/profiles.ts` and `routes/admin-users.ts` refuse additions at the current value.
 - `operator/actions/planLimits.ts`: `applyPlanLimitChanges(ctx, proposed)`: classify per field, validate the table now and after the next effective date, cancel superseded pending rows, append one batch, log a line.
@@ -52,5 +52,5 @@ No user-facing strings here (MUT-952 and MUT-954 render the notices). One small 
 Features in `qa/features/portal-selfservice/usage.yaml` with `paths` on the new server files, one tagged spec each in `qa/specs/portal-selfservice/`:
 1. An increase shows on the public plans list at once.
 2. A decrease shows as scheduled with its date and does not change today's limit.
-3. Starter refuses a new document at the changed number with the plan-limit error.
-The operator UI that sets the change arrives with MUT-951, so until then the specs write through the operator action.
+3. (Dropped from QA, covered by the route tests: Starter refuses a new document at the changed number with the plan-limit error. A recorded flow needs a whole issuing setup for what `plan-limits-routes.test.ts` proves in the same API.)
+The operator UI that sets the change arrives with MUT-951, so the specs write through `PUT /admin/v1/plan-limits` (admin token), which calls the same action. That route is a small addition beyond the ticket's list: without any writer the limits could not be set or exercised before MUT-951.
