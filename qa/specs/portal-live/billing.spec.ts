@@ -37,7 +37,7 @@ async function openBilling(page: import('@playwright/test').Page, personalId: st
   await page.goto(`/p/${personalId}`);
   // MUT-425: Billing is a row on You › Account (was the account menu)
   await openYou(page, 'account');
-  await page.getByRole('button', { name: /^Billing|^الاشتراك/ }).click();
+  await page.locator('.hp-you-row').getByRole('button', { name: /^Billing|^الاشتراك/ }).click();
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
 
@@ -225,7 +225,7 @@ test('A new signup lands on the trial step; adding a card keeps the trial and th
   const person = await step('Finish creating the account from the signup mail', async () => finishSignupInPage(page, signup, 'en'));
   const welcome = page.getByRole('dialog', { name: 'Your free trial' });
   await step('Land on "Your 14-day free trial has started", with its end date and Add a card now (recommended)', async () => {
-    await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}\\?billing=true&step=welcome$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}(/expenses)?\\?billing=true&step=welcome$`));
     await expect(welcome.getByRole('heading', { name: 'Your 14-day free trial has started' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByText(/^It ends on /)).toBeVisible();
     await expect(welcome.getByText(/You won't be charged until .+\./)).toBeVisible();
@@ -295,6 +295,8 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     // The usage question (MUT-155) has its own "ليس الآن" on the page: this is the step's.
     await welcome.getByRole('button', { name: 'ليس الآن' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
+    await page.goto(`/p/${person.personalId}`);
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
     await expect(banner.getByText(/14/).first()).toBeVisible();
     await expect(banner.getByRole('button', { name: 'أضف بطاقة' })).toBeVisible();
@@ -383,6 +385,8 @@ async function trialist(page: import('@playwright/test').Page, label: string) {
   await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible({ timeout: 30_000 });
   await welcome.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
+  await page.goto(`/p/${person.personalId}`);
   return person;
 }
 
