@@ -30872,6 +30872,10 @@ export interface components {
                 /** @enum {boolean} */
                 operator?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
+                roles: {
+                    business: boolean;
+                    accountant: boolean;
+                };
             };
             profiles: components["schemas"]["HostedProfile"][];
             limits: components["schemas"]["ProfileLimits"];

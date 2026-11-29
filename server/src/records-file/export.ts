@@ -34,6 +34,9 @@ export function localPersonOf(person: UserRecord): UserRecord {
     closure: null,
     // MUT-459: operators are hosted accounts only.
     operatorAt: null,
+    // MUT-787: roles are hosted-account facts, not part of a records file.
+    businessAt: null,
+    accountantAt: null,
     // MUT-535: the monthly summary mail is the hosted account's.
     monthlySummaryMail: null,
     // ADR-279: promotional mail is the hosted account's.

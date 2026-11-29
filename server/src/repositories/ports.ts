@@ -1749,6 +1749,10 @@ export interface UserRecord {
   closure: AccountClosureRecord | null;
   /** MUT-459 (ADR-212): when the CLI made this person an operator; null when they are not one. */
   operatorAt: Date | null;
+  /** MUT-787: when the person chose "a business" (signup or a business profile); null = not set. A role, not a grant. */
+  businessAt: Date | null;
+  /** MUT-787: the operator's accountant role; null = not an accountant. Set and cleared with desk approval. */
+  accountantAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */

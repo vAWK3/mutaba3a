@@ -1155,6 +1155,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const person = this.people.get(userId);
       if (!person) return null;
       this.provisionApprovals.set(userId, { enabled, createLimitPerDay, lookupLimitPerDay });
+      // MUT-787: the accountant role follows the approval.
+      person.accountantAt = enabled ? at : null;
       person.updatedAt = at;
       for (const event of audit ?? []) await this.audit.append(event);
       return { enabled, createLimitPerDay, lookupLimitPerDay };
@@ -2651,6 +2653,8 @@ export class MemoryLedgerStore implements LedgerStore {
       trialPrompt: null,
       closure: null,
       operatorAt: null,
+      businessAt: null,
+      accountantAt: null,
       monthlySummaryMail: null,
       offerMail: null,
       createdAt: input.at,

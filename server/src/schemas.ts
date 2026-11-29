@@ -1574,6 +1574,8 @@ export const MeSchema = z
       operator: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
+      /** MUT-787 (ADR-353): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
+      roles: z.object({ business: z.boolean(), accountant: z.boolean() }),
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),

@@ -358,6 +358,12 @@ model User {
   accountantProvisioningEnabledAt DateTime?
   provisionCreateLimitPerDay      Int?
   provisionLookupLimitPerDay      Int?
+  /// MUT-787: when the person chose "a business" at signup, or created a business profile; NULL = not set. Changeable
+  /// under You. A role, not a grant: a grant holder without it is not a business by that alone.
+  businessAt                      DateTime?
+  /// MUT-787: the operator's accountant role (partners who create customers). Set and cleared with desk approval
+  /// (setApproval); backfilled from accountantProvisioningEnabledAt. NULL = not an accountant. Gates the accountant plan.
+  accountantAt                    DateTime?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
