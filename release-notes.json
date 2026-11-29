@@ -1,4 +1,22 @@
 {
+  "0.6.0": {
+    "en": [
+      "Bills: record what you owe your suppliers, pay a bill in parts, and see bills due on Home.",
+      "Download a client's statement as a PDF or CSV.",
+      "Add a logo to each profile.",
+      "Times now show in your device's time zone.",
+      "In a firm, each person sees only what their role allows.",
+      "Receipts are read more reliably, with fewer wrong totals."
+    ],
+    "ar": [
+      "فواتير الموردين: سجّل ما عليك لمورديك، وادفع الفاتورة على دفعات، وشاهد الفواتير المستحقة في الرئيسية.",
+      "نزّل كشف حساب العميل بصيغة PDF أو CSV.",
+      "أضف شعارًا لكل ملف.",
+      "تظهر الأوقات الآن بتوقيت جهازك.",
+      "في المؤسسة، يرى كل شخص ما يسمح به دوره فقط.",
+      "صارت قراءة الإيصالات أدق، مع أخطاء أقل في المجاميع."
+    ]
+  },
   "0.5.0": {
     "en": [
       "New free plan, Starter: 1 business and your personal profile, 3 documents and 12 scans a month. When a trial ends, you continue on Starter.",
