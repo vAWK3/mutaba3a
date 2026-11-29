@@ -72,7 +72,8 @@ function bannerFor(error: unknown, via: 'password' | 'passkey' = 'password'): Ba
 export function SignInPage({ next, reason }: SignInPageProps) {
   // "Already signed in?" is a question for the server only: signed out, /v1/me is the local person (MUT-286).
   const remote = useMode() === 'remote';
-  const session = useQuery({ ...meQuery, enabled: remote });
+  // A check that already failed (a 401 sent us here) isn't asked again on mount: that would put a second loader before the form.
+  const session = useQuery({ ...meQuery, enabled: remote, retryOnMount: false });
   // After a sign-out the next person on this machine starts at `/`, not where the last one was.
   const target = reason === 'signed_out' ? undefined : next;
   if (!remote) return <SignInForm next={target} reason={reason} />;

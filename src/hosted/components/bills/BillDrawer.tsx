@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
@@ -6,25 +6,32 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, type BillDetail, type HostedProfile } from '../../api/client';
 import type { BillPane } from '../../data/filters';
 import { useBill, useDeleteBill } from '../../data/billQueries';
+import { billTone } from '../../data/billRules';
 import { basisPointsToPercent } from '../../lib/expenseVat';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
-import { BillStatusBadge } from '../BillStatusBadge';
 import { Drawer } from '../Drawer';
 import { AlertIcon } from '../Icons';
 import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
+import { Scene } from '../Scene';
 import { useToast } from '../Toast';
 import { billRefusal } from './billApiErrors';
 import { BillAmounts } from './BillAmounts';
 import { BillEditPane } from './BillEditPane';
 import { BillPaymentRow } from './BillPaymentRow';
 import { BillPayPane } from './BillPayPane';
+import { BillStatePill } from './BillStatePill';
 
 /**
  * One bill (MUT-309, S3), `?bill=<id>`. Its panes swap inside this one drawer (DESIGN.md: no drawer on a drawer):
  * details, Record payment (`billPane=pay`, S4) and Edit (`billPane=edit`, S5). Details: the state pill, Total · Paid ·
  * Left, dates, VAT, the payments (each with Reverse, S6) and the receipt. Delete only while nothing is paid (B308-12).
  * `canWrite` false (a role that reads bills, a lapsed profile) shows everything and offers nothing.
+ *
+ * After Record payment (Claude Design motion note 2, 2026-11-29): the details say what is left in a polite live region
+ * and focus goes back to the drawer title; Left counts to its new value; and once the bill reads as paid the pill turns
+ * to "Paid" and the `bill-paid` spot plays above it. The spot plays once per bill: not after Edit and back, and never
+ * on a drawer opened later (this drawer's state goes with it).
  */
 export interface BillDrawerProps {
   profile: HostedProfile;
@@ -42,6 +49,8 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
   const { t } = useLanguage();
   const query = useBill(profile.id, billId);
   const [recorded, setRecorded] = useState<string | null>(null);
+  const [paidSpotSpent, setPaidSpotSpent] = useState(false);
+  const spendPaidSpot = useCallback(() => setPaidSpotSpent(true), []);
   const reread = () => void query.refetch();
 
   if (query.isError) {
@@ -88,7 +97,22 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
     );
   }
   if (pane === 'edit' && canWrite) return <BillEditPane profile={profile} bill={bill} onBack={() => onPane(undefined)} onClose={onClose} onReread={reread} />;
-  return <BillDetails profile={profile} bill={bill} canWrite={canWrite} readOnly={readOnly} open={open} recorded={recorded} onPane={onPane} onClose={onClose} onDeleted={onDeleted} onReread={reread} />;
+  return (
+    <BillDetails
+      profile={profile}
+      bill={bill}
+      canWrite={canWrite}
+      readOnly={readOnly}
+      open={open}
+      recorded={recorded}
+      paidSpotSpent={paidSpotSpent}
+      onPaidSpot={spendPaidSpot}
+      onPane={onPane}
+      onClose={onClose}
+      onDeleted={onDeleted}
+      onReread={reread}
+    />
+  );
 }
 
 interface BillDetailsProps {
@@ -98,13 +122,16 @@ interface BillDetailsProps {
   readOnly: boolean;
   open: boolean;
   recorded: string | null;
+  /** The bill-paid spot already played in this drawer. */
+  paidSpotSpent: boolean;
+  onPaidSpot: () => void;
   onPane: (pane: BillPane | undefined) => void;
   onClose: () => void;
   onDeleted: (billId: string) => void;
   onReread: () => void;
 }
 
-function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, onPane, onClose, onDeleted, onReread }: BillDetailsProps) {
+function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSpotSpent, onPaidSpot, onPane, onClose, onDeleted, onReread }: BillDetailsProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const remove = useDeleteBill(profile.id);
@@ -113,6 +140,22 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, onPane
   const today = todayInZone(profile.timezone);
   const unpaid = !/[1-9]/.test(bill.paid);
   const amount = formatDecimal(bill.amount, bill.currency, language);
+  const justPaid = recorded !== null;
+  const [paidSpot, setPaidSpot] = useState(false);
+  if (!paidSpot && justPaid && !paidSpotSpent && billTone(bill, today) === 'paid') setPaidSpot(true);
+  useEffect(() => {
+    if (paidSpot) onPaidSpot();
+  }, [paidSpot, onPaidSpot]);
+
+  // After Record payment, focus goes back to the drawer's title (the BillingDrawer step pattern)
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!justPaid) return;
+    const title = head.current?.closest('.drawer')?.querySelector<HTMLElement>('.drawer-title');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
+  }, [justPaid]);
 
   const handleDelete = async () => {
     setBanner(null);
@@ -170,15 +213,16 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, onPane
       <p className="sr-only" role="status" aria-live="polite">
         {recorded !== null ? t('hosted.bills.pay.recorded', { amount: formatDecimal(recorded, bill.currency, language) }) : ''}
       </p>
-      <div className="hp-bill-head">
-        <BillStatusBadge bill={bill} today={today} always />
+      {paidSpot && <Scene name="bill-paid" size={120} motion="bill-paid" className="hp-bill-paid-spot" />}
+      <div className="hp-bill-head" ref={head}>
+        <BillStatePill bill={bill} today={today} swap={justPaid} />
         {bill.title && (
           <span className="hp-bill-title" dir="auto">
             {bill.title}
           </span>
         )}
       </div>
-      <BillAmounts bill={bill} />
+      <BillAmounts bill={bill} countLeft={justPaid} />
       <dl className="hp-bill-facts">
         <div>
           <dt>{t('hosted.bills.fields.issueDate')}</dt>

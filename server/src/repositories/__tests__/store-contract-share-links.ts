@@ -299,5 +299,19 @@ export function describeLedgerStoreShareLinksContract(name: string, makeStore: (
       await purge(store, co.userId, 10);
       expect(await store.shareLinks.findByTokenDigest(link.tokenDigest)).toMatchObject({ id: link.id, createdByUserId: null });
     });
+    it('a purged co-owner’s statement link stays on the profile with no creator (MUT-665, MUT-333)', async () => {
+      const store = await makeStore();
+      const o = await owner(store);
+      const made = await store.organizations.createOwned(o.userId, { name: 'Studio', slug: `studio-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(0) }, 6, { actorId: o.userId, requestId: null });
+      if (made.kind !== 'created') throw new Error(made.kind);
+      const business = made.organization;
+      const co = await owner(store);
+      const granted = await store.memberships.grantOwner(co.userId, business.id, at(0), 3, { organizationId: business.id, actorType: 'ADMIN', actorId: null, action: 'membership.granted', entityType: 'user', entityId: co.userId, metadata: {}, requestId: null });
+      expect(granted.kind).toBe('granted');
+      const customer = await store.customers.create({ organizationId: business.id, name: 'Haddad', email: null, phone: null, notes: null }, at(1));
+      const made2 = await store.statementLinks.create({ id: randomUUID(), organizationId: business.id, customerId: customer.id, currency: 'ILS', language: 'ar', tokenDigest: `st-${unique()}${unique()}`, createdByUserId: co.userId, at: at(2) });
+      await purge(store, co.userId, 10);
+      expect(await store.statementLinks.findLive(business.id, customer.id, 'ILS')).toMatchObject({ id: made2.link.id, createdByUserId: null });
+    });
   });
 }

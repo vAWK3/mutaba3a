@@ -303,6 +303,15 @@ function addAddressAndRoles(snapshot: StoredSnapshot): StoredSnapshot {
   };
 }
 
+/**
+ * MUT-787 (ADR-363), 25 → 26: a person gains `privateChosenAt`, the time they chose "For my own expenses". The hosted
+ * account's (the records file writes null); a device keeps none: null, so a snapshot from 25 never reads `undefined`.
+ */
+function addPrivateChosenAt(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'privateChosenAt'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, privateChosenAt: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -362,6 +371,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 22, to: 23, migrate: addOfferMail },
   { from: 23, to: 24, migrate: addGetStartedDismissedAt },
   { from: 24, to: 25, migrate: addAddressAndRoles },
+  { from: 25, to: 26, migrate: addPrivateChosenAt },
 ];
 
 /**

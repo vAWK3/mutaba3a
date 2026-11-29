@@ -4,7 +4,7 @@ import { OFFICE_A } from '../../support/portal';
 import { ClientBooksApi, INVITE_TOKEN, LINA, RANA } from '../../support/clientBooksApi';
 
 /**
- * MUT-787 (ADR-353): the account's roles on /v1/me. A client-book grant is a relationship; the accountant role is the
+ * MUT-787 (ADR-363): the account's roles on /v1/me. A client-book grant is a relationship; the accountant role is the
  * operator's flag. Without it the portal shows no Client books corner and no Accountant plan offer, with it both show,
  * and clearing it takes both away. The in-memory API (qa/support/clientBooksApi.ts) sends `user.roles` as the server does.
  * The server half (the operator's approval writes the role) is portal-selfservice's operator.accountant-role.
@@ -25,7 +25,7 @@ const offer = async (page: Page, shown: boolean) => {
   await expect(page.getByText(PLAN_PRICE)).toHaveCount(shown ? 1 : 0);
 };
 
-test('A client-book grant without the accountant role sees no Client books corner and no Accountant plan offer', { tag: '@portal.account-roles.grant-without-role' }, async ({ page, step }) => {
+test('A client-book grant without the accountant role sees no Client books corner', { tag: '@portal.account-roles.grant-without-role' }, async ({ page, step }) => {
   // a business owner who was once given a client book: a grant, never the operator's flag
   const api = new ClientBooksApi({ roles: { business: true, accountant: false }, freeBooksUsed: true, clients: [RANA, LINA] });
 
@@ -33,13 +33,6 @@ test('A client-book grant without the accountant role sees no Client books corne
     await api.open(page, HOME);
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
     await expect(corner(page)).toHaveCount(0);
-  });
-
-  await step('Open an accountant invite with the free client books used: no price, no Subscribe, no country to pick', async () => {
-    await openInvite(page, new ClientBooksApi({ roles: { business: true, accountant: false }, freeBooksUsed: true, clients: [] }));
-    await offer(page, false);
-    await expect(page.getByLabel('Country')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Not now' })).toBeVisible();
   });
 });
 
@@ -61,21 +54,16 @@ test('An operator-approved accountant sees the Client books corner and the Accou
   });
 });
 
-test('Clearing the approval removes the corner and the plan offer, and leaves the client books themselves', { tag: '@portal.account-roles.approval-cleared' }, async ({ page, step }) => {
+test('Clearing the approval removes the Client books corner, and leaves the client books themselves', { tag: '@portal.account-roles.approval-cleared' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ freeBooksUsed: true, clients: [LINA] });
 
-  await step('With the approval: the corner is on Home and the invite offers the plan', async () => {
+  await step('With the approval: the corner is on Home', async () => {
     await api.open(page, HOME);
     await expect(corner(page)).toBeVisible();
-    await openInvite(page, api);
-    await offer(page, true);
   });
 
-  await step('The operator clears the approval (the grants stay): the invite, opened again, has no offer', async () => {
+  await step('The operator clears the approval (the grants stay)', async () => {
     api.roles.accountant = false;
-    // the invite's token leaves the address on arrival, so a reload would lose it: open the link again
-    await openInvite(page, api);
-    await offer(page, false);
   });
 
   await step('Home has no Client books corner any more, though the person still holds the client book', async () => {

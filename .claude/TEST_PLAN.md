@@ -121,6 +121,19 @@ Written first (TDD), **not run yet**: the building session ran nothing; a separa
 - Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
 - Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
 
+## Account roles (MUT-787, ADR-363, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Server `server/src/__tests__/account-roles.test.ts`: approval sets and clears `accountantAt`; neither role at first; `/v1/me` `roles`; a client-book grant holder is not an accountant; a BUSINESS profile (create, or retype from PERSONAL) sets `business` and a second one keeps the first time; a PERSONAL profile and a rename don't; clearing the approval keeps grants and `business`.
+- Portal `clientBooksRules.test.ts`: `isAccountantRole`.
+- Store contract `store-contract-signup.ts` (memory and Postgres): `markBusiness` keeps the first time, null for an unknown person; redeem with `privateChosenAt`; `recordSignupChoice` keeps each side's first time and private never clears business.
+- Signup choice: `account-roles.test.ts` › "the signup choice" (private, business, business after private, repeat, accountant untouched, 422/401, a business profile makes the choice); `routes-signup-review.test.ts` (redeem `business: false` → `choiceMade: true`, absent → false).
+- Local mode: `migrations.test.ts` 25 → 26 (`addPrivateChosenAt`; 24 → 25 is MUT-788's), `format-fingerprint.test.ts` people row (`accountantAt`, `businessAt`, `privateChosenAt`), `helpers/everyRecord.ts` fills them.
+- API version pins moved to 1.225.0-mut787 (`routes-m6.test.ts`, `payments-correct.test.ts`).
+- Release QA: `qa/features/portal/account-roles.yaml` (three features) and `qa/specs/portal/account-roles.spec.ts`.
+- `route-security.test.ts`: `POST /v1/me/signup-choice` in SESSION_OPERATIONS and both identity lists (session and device, never an API key).
+
 ## Signup choice and paths (MUT-788, 2026-11-29)
 
 - `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.
@@ -5353,6 +5366,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/pages/__tests__/BillsElsewhere.test.tsx`: Review receipt › Bill (prefill, one POST with `receiptId`, no approve, toast), no switch without bills, filed on a bill, RECEIPT_ALREADY_FILED; Owed (side by side, one switch over both, We owe with nothing owed to us, non-firm unchanged and never asks); Home (order, days, no amounts, link, query; absent and never asked without bills); posted expense (Bill badge, read-only drawer with From bill and Open bill, the link opens the bill).
 - Release-QA `portal.bills.{add-by-hand,from-receipt,pay-in-two-parts,reverse-reopens,posted-expense-read-only,overdue-marked,we-owe,home-due,not-on-personal,arabic-rtl}`.
 
+## MUT-309 art, motion and `bill_payment_recorded` (2026-11-29, written first; affected files run once, full suite left to the test session)
+- `src/hosted/components/__tests__/CountingAmount.test.tsx`: first value at once with hidden digits and a spoken final figure, no live region; waits for the pause then lands exactly; a newer value replaces a pending count; a dash at once; reduced motion swaps at once; tabular numerals.
+- `src/hosted/components/__tests__/Scene.test.tsx`: `bills-empty` and `bill-paid` drawn with `-rtl` drawings; tokens only (nuqta in peach-strong); bill-paid's parts and motion class; the bills drop-in and bill-paid CSS use the motion tokens and rest on the still under reduced motion.
+- `src/hosted/pages/__tests__/Bills.test.tsx`: the empty list's scene with the drop-in (and its `-rtl` art in Arabic; none on a filtered empty); Left after this (spoken final figure, hidden moving digits, no live region, a dash over what's left); the last payment (pill Paid, the spot with its parts, the live region, focus on the drawer title); the spot once (not after Edit and back, not on reopening); none after a part payment; `bill_payment_recorded` with `{ currency, paid_in_full, part_number, place }` once confirmed, false for a part, none on refusal.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.17.0 pinned; the event's emitters and exact shape.
+- Release-QA `portal.bills.{empty-art,paid-moment}` (written, not yet run).
+
 ## MUT-305 — portal hiding (2026-11-29, written first, not yet run)
 - `src/hosted/data/__tests__/roleAccess.test.ts`: a submitter's destinations (Spent only), the pages they may open (Expenses, its Receipts, You) and where they land; every other role and a null role unchanged; groups, receipt move, members and export.
 - `src/hosted/pages/__tests__/firmRoles.test.tsx`: through the real router, a submitter's pill, the redirect from nine pages to Expenses, no summaries read on the way in, no Groups tab; a bookkeeper's whole pill and home.
@@ -5371,3 +5391,5 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.
 - `qa/features/web/landing.yaml`: `refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month`, `malafat` updated. Playwright specs written, run only if the queue allowed (see the build report).
 
+## MUT-596 + MUT-305 — second way in on Spent (2026-11-29)
+- `MalafatAccountScreens.test.tsx` › "for a firm submitter, who lands on Spent": the card shows on Spent, Not now hides it, and a person who can see Home does not get it on Spent. QA `first-sign-in` and `second-way-in` (portal-selfservice) cover it live.

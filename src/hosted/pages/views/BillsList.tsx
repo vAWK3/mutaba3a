@@ -6,6 +6,7 @@ import type { Bill, Currency, HostedProfile, PayablesSummary } from '../../api/c
 import { BillStatusBadge } from '../../components/BillStatusBadge';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
+import { Scene } from '../../components/Scene';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { MoneyStatCell, MoneyStrip } from '../../components/MoneyStrip';
 import { Empty, QueryView } from '../../components/QueryView';
@@ -23,7 +24,7 @@ import { PageHeader, ShowMore } from './shared';
 /**
  * Spent › Bills (MUT-309, S1; ADR-360). What the firm owes, one currency at a time: We owe · Overdue, the four aging
  * buckets, then the bills (Open by default, Overdue, Paid), soonest due first. A row opens the bill drawer
- * (`?bill=<id>`); Add bill opens `?newBill=1`. A profile without bills (not a firm, a role without bills, this device)
+ * (`?bill=<id>`); Add bill opens `?newBill=1`. No bills yet shows Claude Design's `bills-empty` scene, its nuqta dropping in. A profile without bills (not a firm, a role without bills, this device)
  * gets a plain "not available" and asks the server nothing.
  */
 
@@ -119,7 +120,13 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
         queries={[list]}
         data={rows}
         isEmpty={(r) => r.length === 0}
-        empty={<Empty title={t(filter === 'open' ? 'hosted.bills.empty.title' : 'hosted.bills.empty.filtered')} action={filter === 'open' ? addButton : undefined} />}
+        empty={
+          filter === 'open' ? (
+            <Empty className="hp-bills-empty" art={<Scene name="bills-empty" size={160} motion="drop-in" />} title={t('hosted.bills.empty.title')} action={addButton} />
+          ) : (
+            <Empty title={t('hosted.bills.empty.filtered')} />
+          )
+        }
       >
         {(r) => (
           <>

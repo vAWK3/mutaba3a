@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect } from '../../support/qa';
-import { address, grantCoverage, liveSession, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantCoverage, liveSession, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
 
 /**
  * MUT-9 (ADR-355) on a live API: the client statement CSV is built on the device from the real server's statement pages
@@ -49,6 +49,7 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
   });
 
   await step('Sign in and open the client; choose Last 3 months: the card shows the closing balance 1,800.00', async () => {
+    await chooseLanguage(page, 'en');
     await signInThroughForm(page, email, PASSWORD, 'en');
     await page.goto(`/p/${profileId}/clients/${customerId}`);
     await expect(page.getByTestId('ledger-card')).toBeVisible();
@@ -57,14 +58,16 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
     await expect(page.getByTestId('ledger-closing')).toContainText('1,800.00');
   });
 
-  await step('Press Download statement, then Download: the drawer names the client and the currency', async () => {
-    await page.getByRole('button', { name: 'Download statement' }).click();
+  await step('Press Statement, then Download: the drawer names the client and the currency', async () => {
+    await page.getByRole('button', { name: 'Statement', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: 'Statement' });
     await expect(drawer).toContainText('Ramallah Bakery');
     await expect(drawer).toContainText('ILS');
   });
 
   await step('The file opens at the earlier 800.00, lists the three movements, and closes at 1,800.00 as the card does', async () => {
+    // The statement drawer opens on the client's PDF (MUT-633); this flow reads the spreadsheet.
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /^Spreadsheet/ }).check({ force: true });
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^statement-Ramallah-Bakery-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.csv$/);
     const bytes = fs.readFileSync((await download.path())!);

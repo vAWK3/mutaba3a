@@ -28,6 +28,12 @@ const TERMS = '20261013090100_mut100_contingency_terms';
 const migrationDirs = () => readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const sqlOf = (dir: string) => readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8');
 
+/**
+ * The files as `prisma migrate deploy` applies them, each its own committed transaction, sent in ONE prisma
+ * process: one CLI spawn per file (about 100 of them) timed out under the parallel suite.
+ */
+const eachInItsOwnTransaction = (dirs: string[]) => dirs.map((dir) => `BEGIN;\n${sqlOf(dir)}\n;\nCOMMIT;`).join('\n');
+
 function execute(dbUrl: string, sql: string): void {
   execFileSync(PRISMA, ['db', 'execute', '--stdin', '--url', dbUrl], { input: sql, cwd: SERVER, stdio: ['pipe', 'pipe', 'pipe'] });
 }
@@ -94,7 +100,7 @@ if (!url) {
       expect(commissions[0]?.n).toBe(0n);
 
       // The rest of the history (MUT-107 onwards), one transaction per file as `prisma migrate deploy` applies it, ends at the schema.
-      for (const dir of dirs.slice(dirs.indexOf(TERMS) + 1)) execute(dbUrl, `BEGIN;\n${sqlOf(dir)}\nCOMMIT;`);
+      execute(dbUrl, eachInItsOwnTransaction(dirs.slice(dirs.indexOf(TERMS) + 1)));
       execFileSync(PRISMA, ['migrate', 'diff', '--from-url', dbUrl, '--to-schema-datamodel', join(SERVER, 'prisma/schema.prisma'), '--exit-code'], { cwd: SERVER, stdio: 'pipe' });
     });
   });

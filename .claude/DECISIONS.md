@@ -7826,6 +7826,26 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
+
+**Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).
+
+**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
+
+**Decision:**
+1. `User.businessAt` (nullable): set by the person's own choice (the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile). A grant never sets it. **The role is never turned off** (Basel, 2026-11-29, mut-789 brief Q3: a private person can add a business to become a business, and stays one); there is no switch under You and no route that clears it.
+2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
+3. `/v1/me` `user.roles = { business, accountant, choiceMade }`, read from the stored timestamps. No grant reads. `choiceMade` is `businessAt` or `privateChosenAt` set.
+4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk. The exception is the public accountant-invite page: it has no `/v1/me` context and is the accountant context itself (the free books are used and Accept was refused), so its plan offer is not role-gated (main, 26d302b4).
+5. Creating a BUSINESS profile (`POST /v1/profiles`) or retyping one to BUSINESS (`PATCH /v1/profiles/{id}`) sets `businessAt` when it is unset; the first time is kept. It is written after the profile's own transaction, idempotently (`users.markBusiness`), not inside it: a lost write only leaves the role off, which the person's next business profile or `POST /v1/me/signup-choice` sets, and Get started already counts owned business profiles (MUT-788).
+6. There is no `PATCH /v1/me/roles` and no You › Account switch: the build's switch was removed on 2026-11-29 because it contradicts the rule in decision 1. The only ways to become a business are the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile. No audit row for any of them (Basel, 2026-11-29).
+7. Portal and phone read the same `roles` from `/v1/me`; the phone (MUT-789) consumes the same contract. The names `choiceMade` and `POST /v1/me/signup-choice` are the ones the phone already codes against (coordinator, 2026-11-29).
+8. The private choice is stored too: `User.privateChosenAt` (nullable, migration `20261129140000_mut787_private_choice`), so the server tells "chose private" from "never chose" and the phone asks the choice only while `choiceMade` is false. It is set by a signup redeem with `business: false` (absent records nothing, for older clients), by `POST /v1/me/signup-choice` `{ choice: "private" }`. It never clears `businessAt`.
+9. `POST /v1/me/signup-choice` `{ choice: "business" | "private" }` (session or device session; strict body; 422 otherwise) records the choice on an existing account, for the phone after a phone-first signup. Repeatable and idempotent: each side keeps its first time; business after private adds the role; private after business keeps it. Answers `AccountRoles`. No audit row.
+10. Signed-out local mode: MUT-788's 24 → 25 step gives every person `businessAt` and `accountantAt` null; this ticket's 25 → 26 step (`addPrivateChosenAt`) gives `privateChosenAt` null, so an older device snapshot never reads `undefined` as a role.
+
+**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).
+
 
 ---
 

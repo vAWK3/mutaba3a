@@ -175,6 +175,12 @@ test.describe('in an English browser where nobody chose a language', () => {
  * doing, "Still connecting…" from 3 s (DR5), then sign-in. No wordmark text.
  * The loader's inline SVG and bundled CSS trip no Content Security Policy rule.
  */
+/**
+ * The session check's delay in the two slow-session specs: "Still connecting…" shows from 3 s (DR5) until the answer, so
+ * the delay sets how long the caption can be seen. At 4 s that is under a second, narrower than Playwright's polling.
+ */
+const SLOW_SESSION_MS = 6_000;
+
 async function openWithSlowSession(page: Page, ms: number) {
   const cspErrors: string[] = [];
   page.on('console', (message) => {
@@ -194,7 +200,7 @@ test(
   'a slow session check shows the mark, which blooms in place saying "Checking your session", then "Still connecting…", then sign-in',
   { tag: '@portal.signin.boot-slow-session' },
   async ({ page, step }) => {
-    const cspErrors = await openWithSlowSession(page, 4_000);
+    const cspErrors = await openWithSlowSession(page, SLOW_SESSION_MS);
 
     await step('Open the portal while the session check is slow', async () => {
       await page.goto('/');
@@ -228,7 +234,7 @@ test(
   { tag: '@portal.signin.boot-slow-session' },
   async ({ page, step }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openWithSlowSession(page, 4_000);
+    await openWithSlowSession(page, SLOW_SESSION_MS);
 
     await step('Open the portal while the session check is slow', async () => {
       await page.goto('/');

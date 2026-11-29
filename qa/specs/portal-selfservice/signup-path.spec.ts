@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, liveSession, liveState, mailTo, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, liveSession, liveState, mailTo, requestSignupLink, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -18,6 +18,7 @@ type Language = keyof typeof COPY;
 
 /** The mail's link, the choice, the password, and the passkey offer pressed through (Not now). */
 async function signUp(page: Page, email: string, language: Language, path: 'business' | 'private') {
+  await requestSignupLink(email, language);
   const mail = await mailTo(email, 'finish-signup');
   await page.goto(setupLinkIn(mail));
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].choice })).toBeVisible();
@@ -45,7 +46,7 @@ async function fillBusiness(page: Page, language: Language, postal?: string) {
 
 /** The signed-in person's /v1/me and Get started, read as the page reads them (the page's own session cookie). */
 async function meOf(page: Page) {
-  return (await (await page.request.get('/v1/me')).json()) as { user: { roles: { business: boolean; accountant: boolean } } };
+  return (await (await page.request.get('/v1/me')).json()) as { user: { roles: { business: boolean; accountant: boolean; choiceMade: boolean } } };
 }
 const stepsOf = async (page: Page) => (await (await page.request.get('/v1/me/get-started')).json()) as { steps: Array<{ id: string; done: boolean }>; dismissed: boolean };
 
@@ -70,7 +71,7 @@ test('A person chooses a business, fills the business screen with a full address
     await expect(page.getByRole('button', { name: c.addExpense })).toBeVisible();
   });
   await step('The account has the business role and no accountant role (MUT-787)', async () => {
-    expect((await meOf(page)).user.roles).toEqual({ business: true, accountant: false });
+    expect((await meOf(page)).user.roles).toEqual({ business: true, accountant: false, choiceMade: true });
   });
 });
 
@@ -95,12 +96,12 @@ test('A person chooses for their own expenses and walks the three receipt screen
   });
   await step('Scan 3 shows "12 scans a month"; "Scan a receipt" opens capture', async () => {
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
-    await expect(page.getByText(c.count)).toBeVisible();
+    await expect(page.getByText(c.count, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: c.scanCta }).click();
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
   });
   await step('The account has no business role, and its Get started steps have no client or expense step', async () => {
-    expect((await meOf(page)).user.roles).toEqual({ business: false, accountant: false });
+    expect((await meOf(page)).user.roles).toEqual({ business: false, accountant: false, choiceMade: true });
     const ids = (await stepsOf(page)).steps.map((s) => s.id);
     expect(ids).not.toContain('client');
     expect(ids).not.toContain('expense');
@@ -129,7 +130,7 @@ test('In Arabic the receipt screens read right to left: scans 2 and 3 take the m
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
     await expect(scene).toHaveAttribute('data-scene', 'signup-scan-3');
     await expect(scene).toHaveAttribute('data-dir', 'rtl');
-    await expect(page.getByText(c.count)).toBeVisible();
+    await expect(page.getByText(c.count, { exact: true })).toBeVisible();
   });
 });
 

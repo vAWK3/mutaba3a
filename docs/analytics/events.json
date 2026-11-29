@@ -1,5 +1,5 @@
 {
-  "version": "2.16.0",
+  "version": "2.17.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -85,6 +85,16 @@
       "description": "A payment received was saved. Phone: on the local save. Portal: when the server confirms Record payment.",
       "properties": {
         "currency": { "type": "currency", "description": "The payment's currency code. Never the amount." }
+      }
+    },
+    "bill_payment_recorded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-309: a payment on a vendor bill (money the firm pays out) was saved. Portal: when the server confirms Record payment in the bill drawer. Never the amount or the vendor.",
+      "properties": {
+        "currency": { "type": "currency", "description": "The bill's currency code. Never the amount." },
+        "paid_in_full": { "type": "boolean", "description": "true when this payment leaves nothing left on the bill." },
+        "part_number": { "type": "integer", "description": "Which payment this is on the bill, counting the ones not reversed: 1 for the first." },
+        "place": { "type": "enum", "values": ["drawer"], "description": "Where it was recorded: the bill drawer's Record payment pane." }
       }
     },
     "trial_card_prompt_shown": {

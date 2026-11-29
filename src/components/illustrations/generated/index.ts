@@ -2,6 +2,10 @@
 import { AccountantEmptyScene } from './AccountantEmptyScene';
 import { ActivatingRtlScene } from './ActivatingRtlScene';
 import { ActivatingScene } from './ActivatingScene';
+import { BillPaidRtlScene } from './BillPaidRtlScene';
+import { BillPaidScene } from './BillPaidScene';
+import { BillsEmptyRtlScene } from './BillsEmptyRtlScene';
+import { BillsEmptyScene } from './BillsEmptyScene';
 import { ChangeScheduledRtlScene } from './ChangeScheduledRtlScene';
 import { ChangeScheduledScene } from './ChangeScheduledScene';
 import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
@@ -145,6 +149,10 @@ export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
   'activating-rtl': ActivatingRtlScene,
   activating: ActivatingScene,
+  'bill-paid-rtl': BillPaidRtlScene,
+  'bill-paid': BillPaidScene,
+  'bills-empty-rtl': BillsEmptyRtlScene,
+  'bills-empty': BillsEmptyScene,
   'change-scheduled-rtl': ChangeScheduledRtlScene,
   'change-scheduled': ChangeScheduledScene,
   'claimed-spot-rtl': ClaimedSpotRtlScene,

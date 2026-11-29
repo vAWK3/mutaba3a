@@ -23,6 +23,8 @@ import { useIsLocalMode } from '../../session/mode';
 import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { canAddClient } from '../../data/incomeAffordances';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
+import { mayOpenPath } from '../../data/roleAccess';
+import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useExpensesTabs } from './ExpenseGroupsList';
@@ -173,6 +175,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   return (
     <>
       <PageHeader title={t('hosted.destinations.spent')}>{recordButton}</PageHeader>
+      {/* MUT-596 + MUT-305: a person who cannot open Home (a submitter) never reaches the card there, so it sits here */}
+      {!mayOpenPath(profile, `/p/${profile.id}`) && <SecondWayIn />}
       {/* MUT-268 (1A): Expenses · Groups under the one heading, Spent since MUT-424 (the tabs name the lists) */}
       <SectionTabs {...tabs} />
       <FilterBar>

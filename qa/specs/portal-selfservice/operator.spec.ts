@@ -101,6 +101,33 @@ test('With open sign-up the console has no Signups tab; Accounts › Signups is 
   });
 });
 
+/** MUT-367 / MUT-737: the CLI's token route (`signups:review`) beside the console; OPEN_SIGNUP is on in this API. */
+test('With open sign-up, the admin token\'s signup-review routes still list the history and refuse approve and decline', { tag: '@portal-selfservice.operator.admin-signup-reviews-retired' }, async ({ step }) => {
+  const { origin, adminToken } = liveState();
+  const asAdmin = { 'x-admin-token': adminToken, 'content-type': 'application/json' };
+  const anyone = '00000000-0000-4000-8000-000000000001';
+
+  await step('List pending and decided reviews with the admin token', async () => {
+    for (const state of ['pending', 'decided']) {
+      const res = await fetch(`${origin}/admin/v1/signup-reviews?state=${state}`, { headers: asAdmin });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { data: unknown[]; nextCursor: string | null };
+      expect(Array.isArray(body.data)).toBe(true);
+      expect(body.nextCursor).toBeNull();
+    }
+  });
+  await step('Without the token the list is refused', async () => {
+    expect((await fetch(`${origin}/admin/v1/signup-reviews?state=pending`)).status).toBe(401);
+  });
+  await step('Approve and decline answer 409 SIGNUP_REVIEW_RETIRED', async () => {
+    for (const action of ['approve', 'decline']) {
+      const res = await fetch(`${origin}/admin/v1/signup-reviews/${anyone}/${action}`, { method: 'POST', headers: asAdmin });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('SIGNUP_REVIEW_RETIRED');
+    }
+  });
+});
+
 test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operator.signups-history-arabic' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');
@@ -535,7 +562,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     const { origin } = liveState();
     const res = await fetch(`${origin}/v1/me`, { headers: { cookie: await liveSession(person.email, TARGET_PASSWORD) } });
     expect(res.status).toBe(200);
-    return ((await res.json()) as { user: { roles: { business: boolean; accountant: boolean } } }).user.roles;
+    return ((await res.json()) as { user: { roles: { business: boolean; accountant: boolean; choiceMade: boolean } } }).user.roles;
   };
   let business = false;
   await step('Before the approval: the person has no accountant role', async () => {
@@ -549,7 +576,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
   });
   await step('Their /v1/me now says accountant, and their business role is as it was', async () => {
-    expect(await rolesOf()).toEqual({ business, accountant: true });
+    expect(await rolesOf()).toMatchObject({ business, accountant: true });
   });
   await step('Turn it off and confirm the withdrawal', async () => {
     await flag().click();
@@ -558,7 +585,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
   await step('Their /v1/me says no accountant role again, with the business role unchanged', async () => {
-    expect(await rolesOf()).toEqual({ business, accountant: false });
+    expect(await rolesOf()).toMatchObject({ business, accountant: false });
   });
 });
 
@@ -580,7 +607,8 @@ test('Operator times are 24-hour: the passkey confirmation and a reset link’s 
   await step('Make a reset link for a person: "Works until" ends in a date and HH:mm with no am/pm', async () => {
     await openAccount(page, person.email);
     await accessRow(page, /Send reset link/).click();
-    await page.getByRole('button', { name: 'Make link with passkey' }).click();
+    // The passkey was just confirmed on Your settings, so the step-up is fresh and the button reads plain "Make link".
+    await page.getByRole('button', { name: /^Make link/ }).click();
     await expect(page.getByLabel(/^Reset link for/)).toHaveValue(/\/setup#/);
     const valid = page.getByText(/^Works until /);
     await expect(valid).toBeVisible();

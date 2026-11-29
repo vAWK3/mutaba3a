@@ -348,7 +348,7 @@ describe('MUT-788 business role at signup', () => {
     const res = await redeemWith(h, tokenIn(h, email)!, { business: true });
     expect(res.status).toBe(200);
     expect((await h.store.users.findByEmail(email))!.businessAt?.toISOString()).toBe(NOW.toISOString());
-    expect(await rolesOf(h, email)).toEqual({ business: true, accountant: false });
+    expect(await rolesOf(h, email)).toEqual({ business: true, accountant: false, choiceMade: true });
   });
 
   it('without the flag the account has no business role', async () => {
@@ -356,15 +356,19 @@ describe('MUT-788 business role at signup', () => {
     const email = at('business.example');
     await signUpAndRedeem(h, email);
     expect((await h.store.users.findByEmail(email))!.businessAt).toBeNull();
-    expect(await rolesOf(h, email)).toEqual({ business: false, accountant: false });
+    // MUT-787: an older client that sends no choice records none, so the phone asks it
+    expect(await rolesOf(h, email)).toEqual({ business: false, accountant: false, choiceMade: false });
   });
 
-  it('business: false leaves the business role off', async () => {
+  it('business: false leaves the business role off and records the private choice (MUT-787)', async () => {
     const h = harness();
     const email = at('business.example');
     expect((await signup(h, email)).status).toBe(202);
     expect((await redeemWith(h, tokenIn(h, email)!, { business: false })).status).toBe(200);
-    expect((await h.store.users.findByEmail(email))!.businessAt).toBeNull();
+    const user = (await h.store.users.findByEmail(email))!;
+    expect(user.businessAt).toBeNull();
+    expect(user.privateChosenAt?.toISOString()).toBe(NOW.toISOString());
+    expect(await rolesOf(h, email)).toEqual({ business: false, accountant: false, choiceMade: true });
   });
 
   it('a SETUP link ignores the flag', async () => {
@@ -376,5 +380,6 @@ describe('MUT-788 business role at signup', () => {
     const res = await h.app.request('/v1/account-setup', json({ token: setupTokenOf(provisioned.setupLink.url), password: PASSWORD, acceptedTermsVersion: CURRENT_TERMS.version, business: true }, SAME_ORIGIN));
     expect(res.status).toBe(200);
     expect((await h.store.users.findByEmail(email))!.businessAt).toBeNull();
+    expect((await h.store.users.findByEmail(email))!.privateChosenAt).toBeNull();
   });
 });

@@ -59,6 +59,7 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
+      {/* MUT-787 (ADR-363): the person's own business role */}
       {/* MUT-535: the monthly summary mail, in a group of its own (shown once the server answers) */}
       <MonthlySummarySwitchRow />
       {/* MUT-460 (6A): the operator console's way in, for operators only */}

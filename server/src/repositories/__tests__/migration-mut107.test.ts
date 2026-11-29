@@ -27,6 +27,13 @@ const TARGET = '20261013100000_mut107_contingency_fee_proposals';
 const migrationDirs = () => readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const sqlOf = (dir: string) => readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8');
 
+/**
+ * The files as `prisma migrate deploy` applies them, each its own committed transaction, sent in ONE prisma
+ * process. Spawning the CLI once per file (about 100 of them) took 20 s alone and over 60 s when the suite
+ * runs in parallel, which is what made this test time out.
+ */
+const eachInItsOwnTransaction = (dirs: string[]) => dirs.map((dir) => `BEGIN;\n${sqlOf(dir)}\n;\nCOMMIT;`).join('\n');
+
 function execute(dbUrl: string, sql: string): void {
   execFileSync(PRISMA, ['db', 'execute', '--stdin', '--url', dbUrl], { input: sql, cwd: SERVER, stdio: ['pipe', 'pipe', 'pipe'] });
 }
@@ -60,7 +67,7 @@ if (!url) {
       const dirs = migrationDirs();
       execute(dbUrl, dirs.slice(0, dirs.indexOf(ENUM)).map(sqlOf).join('\n;\n'));
       // The enum value and everything after it (including our own migration) each commit alone.
-      for (const dir of dirs.slice(dirs.indexOf(ENUM), dirs.indexOf(TARGET))) execute(dbUrl, `BEGIN;\n${sqlOf(dir)}\nCOMMIT;`);
+      execute(dbUrl, eachInItsOwnTransaction(dirs.slice(dirs.indexOf(ENUM), dirs.indexOf(TARGET))));
 
       const orgId = randomUUID();
       await db.$executeRawUnsafe(`INSERT INTO organizations (id, name, slug, "defaultCurrency", timezone, "updatedAt") VALUES ('${orgId}', 'Firm', 'firm-${randomUUID().slice(0, 8)}', 'ILS', 'Asia/Jerusalem', CURRENT_TIMESTAMP)`);
@@ -85,7 +92,7 @@ if (!url) {
       expect(withTerms).toEqual([{ commissionRateBasisPoints: 2000, upfrontTreatment: 'SEPARATE' }]);
 
       // The rest of the history (MUT-131 onwards), one transaction per file as `prisma migrate deploy` applies it, ends at the schema.
-      for (const dir of dirs.slice(dirs.indexOf(TARGET) + 1)) execute(dbUrl, `BEGIN;\n${sqlOf(dir)}\nCOMMIT;`);
+      execute(dbUrl, eachInItsOwnTransaction(dirs.slice(dirs.indexOf(TARGET) + 1)));
       execFileSync(PRISMA, ['migrate', 'diff', '--from-url', dbUrl, '--to-schema-datamodel', join(SERVER, 'prisma/schema.prisma'), '--exit-code'], { cwd: SERVER, stdio: 'pipe' });
     });
   });
