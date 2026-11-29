@@ -7,7 +7,8 @@
     "header": {
       "signIn": "Sign in",
       "ctaCreateShort": "Sign up",
-      "ctaRequestShort": "Request"
+      "ctaRequestShort": "Request",
+      "ctaStarterShort": "Start free"
     },
     "langToggle": {
       "en": "EN",
@@ -18,26 +19,39 @@
       "headlineLine1": "Log it before",
       "headlineLine2": "you forget it.",
       "subheadline": "Every client, every payment, every expense — logged in seconds on your phone, receipts read for you, and all of it in your portal on any computer.",
-      "subheadlineStarter": "Every client, every payment, every expense, and the invoices you issue — on your phone and in your portal. Start free.",
+      "subheadlineStarter": "Clients and their payments, expenses and their receipts, your invoices — on your phone and in your portal.",
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
       "ctaIos": "iPhone, on the App Store",
       "ctaAndroid": "Android, on Google Play",
-      "altNoteStarter": "Free on Starter — sign up with your email address, no card needed."
+      "altNoteStarter": "Starter is free. No card.",
+      "ctaStarter": "Start free"
     },
     "chapters": {
       "clients": {
         "title": "Every client on one page.",
-        "body": "What you did for them, what they owe right now, and when they last paid — together on one page, with nothing to dig for."
+        "body": "What you did, what they owe, when they last paid."
       },
       "payment": {
         "title": "Paid? Two taps.",
-        "body": "Tap {action} next to what they paid for. The amount left and today's date are already filled in — tap once more and it's recorded."
+        "body": "The amount left and today's date are filled in. Tap {action}."
       },
       "businesses": {
         "title": "Every business you run.",
-        "body": "Give each business its own profile, with its own clients and numbers, and switch between them in one click."
+        "body": "Each business its own profile, your personal one kept apart. Switch in one tap."
+      },
+      "receipts": {
+        "title": "Snap the receipt. We read it.",
+        "body": "Vendor, date, amount and currency, from a photo or a PDF."
+      },
+      "invoices": {
+        "title": "Issue the invoice where you are.",
+        "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
+      },
+      "accountant": {
+        "title": "Your accountant reads. Nothing changes.",
+        "body": "Invite them read-only or send a PIN link. End access any time."
       }
     },
     "sample": {
@@ -50,11 +64,17 @@
       "business1": "Design Studio",
       "business2": "Tech Solutions",
       "business3": "Consulting Office",
-      "today": "Today"
+      "today": "Today",
+      "vendor": "Office Supplies Co.",
+      "supplier1": "Light Print House",
+      "supplier2": "Modern Timber Co.",
+      "fuel": "Fuel station",
+      "hosting": "Hosting plan"
     },
     "privacy": {
       "title": "Your records, on every device you sign in on.",
-      "body": "The same numbers on your phone and in the portal, backed up every day."
+      "body": "The same numbers on your phone and in the portal, backed up every day.",
+      "signIn": "Two-step sign-in and passkeys."
     },
     "getIt": {
       "title": "Get MTB3A",
@@ -62,17 +82,18 @@
       "requestCta": "Request an account",
       "createCta": "Create an account",
       "requestCtaOpen": "Want us to set it up for you?",
-      "requestHint": "Tell us about your work and we'll reply within 2 working days with an offer.",
       "signInCta": "Already have an account? Sign in",
-      "appsLabel": "Already set up? Get the app",
+      "appsLabel": "The app",
       "appsIos": "iPhone, on the App Store",
       "appsAndroid": "Android, on Google Play",
-      "noteStarter": "Start free on Starter with your email address — no card."
+      "noteStarter": "No card needed.",
+      "leadStarter": "Start on Starter, free. Move to Solo, Business or Firm when you need more.",
+      "starterCta": "Start free"
     },
     "phone": {
-      "title": "Log it on your phone. See it all in your hosted account.",
+      "title": "Log it on your phone. Follow it in your portal.",
       "body": "The phone app is for logging: an income or an expense in seconds, even with no signal, or a photo of a receipt that we read for you. The portal, your hosted account in a browser, is where you see it all: every client, what they owe and what they’ve paid, on any computer.",
-      "hint": "Both come with the same account.",
+      "hint": "One account for both.",
       "hintLink": "Request an account",
       "hintLinkOpen": "Create an account",
       "storesLabel": "Phone apps",
@@ -89,7 +110,7 @@
       }
     },
     "malafat": {
-      "title": "Run a law firm or accounting office on Malafat? MTB3A connects to it.",
+      "title": "Your firm on Malafat? MTB3A connects to it.",
       "body": "Link your firm's Malafat to your account, and payments you log in the MTB3A app show up there under the right client.",
       "link": "See Malafat"
     },
@@ -99,7 +120,7 @@
         "q": "Is there a free plan?",
         "a": "No. Request an account and we'll reply with an offer.",
         "aOpen": "No. You can create an account with your email address, or request one and we'll reply with an offer for your organization.",
-        "aStarter": "Yes. Starter is free, with no card: one business besides your personal profile, and 3 issued invoices and 12 receipt scans each month. Solo, Business and Firm give you more room, and connect to the Tax Authority for your allocation numbers."
+        "aStarter": "Yes, Starter, with no card: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more."
       },
       "try": {
         "q": "Can I try it without an account?",
@@ -107,24 +128,24 @@
       },
       "invoices": {
         "q": "Can I issue invoices and receipts?",
-        "a": "Yes, on every plan: tax invoices, receipts, tax invoice-receipts, credit notes and payment requests, as PDFs in Hebrew, Arabic or English. On Solo and above we get the allocation number from the Tax Authority for you; on Starter you type it in when an invoice needs one."
+        "a": "Yes, on every plan: tax invoices, receipts, tax invoice-receipts, credit notes and payment requests, as PDFs in Arabic, Hebrew or English, with your business's logo."
       },
       "receipts": {
         "q": "Can it read my receipts?",
-        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal. Software we run on our own servers reads the vendor, date, amount and currency, and you check them before the expense is saved. No outside company sees your receipts."
+        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal: vendor, date, amount and currency are filled in, and you check them before saving. Your receipts are read on our own servers."
       },
       "accountant": {
         "q": "Can my accountant see my books?",
-        "a": "Yes, without being able to change anything. Invite them by email to read a profile, and end their access whenever you like. Or create a share link with a PIN, for the months you choose, that works for 1, 7 or 30 days."
+        "a": "Yes, without changing anything. Invite them by email to read a profile, or create a PIN link for the months you choose. End access whenever you like."
       },
       "businesses": {
         "q": "Can I track more than one business?",
         "a": "Yes. Give each business its own profile, with its own clients and income, and switch between them in one click.",
-        "aStarter": "Yes. Give each business its own profile, with its own clients and income, and switch between them in one click. Starter includes one business besides your personal profile; the paid plans include more."
+        "aStarter": "Yes, each business gets its own profile with its own clients and numbers. Starter includes one business besides your personal profile; the other plans include more."
       },
       "currencies": {
         "q": "Which currencies does it support?",
-        "a": "{currencies}."
+        "a": "{currencies}, and the original amount is kept as you logged it."
       },
       "data": {
         "q": "Where is my data stored?",
@@ -136,7 +157,11 @@
       },
       "phone": {
         "q": "Does it work offline, or on my phone?",
-        "a": "The portal works in any browser — sign in and your records are there. The phone app is built for offline capture: log an expense with no signal, and it uploads the moment you're back online."
+        "a": "The portal works in any browser. The phone app logs with no signal and uploads when the connection is back."
+      },
+      "signin": {
+        "q": "How do I protect my account?",
+        "a": "Turn on two-step sign-in with an authenticator app or an emailed code, or sign in with a passkey."
       }
     },
     "currency": {
@@ -285,6 +310,57 @@
       "title": "This page didn't load properly",
       "body": "Something went wrong on our side. Reloading the page usually fixes it.",
       "reload": "Reload page"
+    },
+    "soon": {
+      "title": "Soon in MTB3A",
+      "tag": "Soon",
+      "bills": {
+        "title": "Supplier bills",
+        "body": "What you owe, what's due, record a payment."
+      },
+      "bankStatement": {
+        "title": "Bank and card statements",
+        "body": "We read the statement into entries."
+      },
+      "clientStatements": {
+        "title": "Client statements",
+        "body": "PDF, CSV, and a live link your client opens."
+      }
+    },
+    "mock": {
+      "receipt": {
+        "title": "Review receipt",
+        "chip": "Read from the photo",
+        "vendor": "Vendor",
+        "date": "Date",
+        "amount": "Amount",
+        "currency": "Currency",
+        "save": "Save expense"
+      },
+      "invoice": {
+        "kind": "Tax invoice",
+        "to": "To",
+        "issued": "Issued",
+        "due": "Due",
+        "beforeVat": "Before VAT",
+        "vat": "VAT",
+        "total": "Total"
+      },
+      "bills": {
+        "title": "We owe",
+        "late": "10 days late",
+        "dueSoon": "Due in 5 days"
+      },
+      "import": {
+        "title": "Card statement · {from}–{to}",
+        "add": "Add 3 entries"
+      },
+      "clientStatement": {
+        "title": "Statement · {client}",
+        "pdf": "PDF",
+        "csv": "CSV",
+        "link": "Live link"
+      }
     }
   }
 }

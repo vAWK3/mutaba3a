@@ -7878,3 +7878,17 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: The reader is proven on synthetic layouts modelled on an Israeli card statement, an Arabic dinar bank statement and an English text-only one; real bank layouts beyond these are unverified until Basel's bank statement arrives (TD-382). CSV (MUT-438) can feed the same `StatementReading` later.
 
+## ADR-365: The Landing Is for Businesses and Growing Freelancers; the Accountant Desk Is Sold Directly; "Soon" Names Only What Is Built (Landing refresh 2026-11)
+
+**Date**: 2026-11-29 · **Status**: Active · amends ADR-041's "claims only what ships" for the Soon strip
+
+**Context**: Claude Design's landing refresh adds receipts, invoices, an accountant line and a coming-soon strip. Basel's audience decision (2026-11-29): the landing, App Store, Google Play and online sales address businesses and growing freelancers; the accountant side is a plus for accountants and sells directly.
+
+**Decisions**:
+1. **No accountant desk on the public pages.** The landing carries one small owner-side line: share your books read-only or by PIN link, end access any time. No Client books, customer list, claim codes or accountant plan.
+2. **Invoicing follows Starter.** Invoicing for everyone (MUT-736) ships with the free Starter plan, so the invoices chapter, its FAQ and the hero's "your invoices" show only while `starter` is true; the existing guard (nothing names invoicing while Starter is off) holds.
+3. **"Soon" is for built, unreleased work only** (supplier bills, bank and card statement reading, client statements), tagged Soon in a strip of its own; a live chapter never mentions them. When one releases it moves into a chapter.
+4. **Real phone captures are optional.** A chapter shows its mock; `captures.ts` registers a real capture when one exists on invented, localized data with no QA-only banner and no real-city client name. No placeholder image ships.
+5. **The Malafat band keeps its honesty-tied body** (a linked firm account and the phone app).
+
+**Consequences**: A new landing section names its status (live, Starter-only, Soon) in its test. Adding an accountant-facing claim to a public surface needs a new decision.

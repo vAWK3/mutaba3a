@@ -25,17 +25,19 @@ export interface FaqEntry {
   starterOnly?: true;
 }
 
-/** The questions, in page order. */
+/**
+ * The questions, in page order (2026-11 refresh). `faq.try` and `faq.backup` stay in `landing.json` but are no longer
+ * asked: the page is for people with an account, and the answers lived in the portal.
+ */
 export const FAQ_ENTRIES: readonly FaqEntry[] = [
   { id: 'free', open: true, starter: true },
-  { id: 'try' },
   { id: 'invoices', starterOnly: true },
   { id: 'receipts' },
   { id: 'accountant' },
   { id: 'businesses', starter: true },
   { id: 'currencies' },
+  { id: 'signin' },
   { id: 'data' },
-  { id: 'backup' },
   { id: 'phone' },
 ];
 

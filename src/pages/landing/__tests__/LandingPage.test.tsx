@@ -70,17 +70,21 @@ beforeEach(() => {
   resetSignupDoorForTests();
 });
 
+function pageParts(): (string | null)[] {
+  return Array.from(document.querySelectorAll('main > [data-part]')).map((el) => el.getAttribute('data-part'));
+}
+
 describe('LandingPage structure', () => {
-  it('renders the nine parts in order, then the footer', () => {
+  it('renders the twelve parts in order, then the footer', () => {
     renderLanding('en');
-    const parts = Array.from(document.querySelectorAll('main > [data-part]')).map(
-      (el) => el.getAttribute('data-part')
-    );
-    expect(parts).toEqual([
+    expect(pageParts()).toEqual([
       'hero',
       'chapter-clients',
       'chapter-payment',
+      'chapter-receipts',
       'chapter-businesses',
+      'chapter-accountant',
+      'soon',
       'privacy',
       'get-it',
       'phone',
@@ -189,16 +193,14 @@ describe('LandingPage Get it (hosted-only)', () => {
 describe('LandingPage phone and portal (MUT-173)', () => {
   const stores = () => within(part('phone')).getByRole('list', { name: 'Phone apps' });
 
-  it('says the phone logs and the hosted account shows, with one link into Get it', () => {
+  it('says the phone logs and the portal follows, on one account', () => {
     renderLanding('en');
     const section = part('phone');
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Log it on your phone. See it all in your hosted account.',
+      'Log it on your phone. Follow it in your portal.',
     );
-    expect(section).toHaveTextContent('The phone app is for logging');
-    expect(section).toHaveTextContent('portal');
-    const link = within(section).getByRole('link', { name: 'Request an account' });
-    expect(link).toHaveAttribute('href', '#get-it');
+    expect(section).toHaveTextContent('One account for both.');
+    expect(within(section).queryByRole('link', { name: 'Request an account' })).toBeNull();
   });
 
   it('links a store once its URL is configured, in a new tab', () => {
@@ -251,7 +253,6 @@ describe('LandingPage phone and portal (MUT-173)', () => {
     renderLanding('ar');
     const section = part('phone');
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('سجّل من هاتفك');
-    expect(within(section).getByRole('link', { name: 'اطلب حسابًا' })).toHaveAttribute('href', '#get-it');
     expect(within(section).getByRole('list', { name: 'تطبيقات الهاتف' })).toHaveTextContent('Android قريبًا');
   });
 
@@ -265,10 +266,10 @@ describe('LandingPage phone and portal (MUT-173)', () => {
 });
 
 describe('LandingPage FAQ', () => {
-  it('asks nine questions before the free plan is on, each one opening its answer', () => {
+  it('asks eight questions before the free plan is on, each one opening its answer', () => {
     renderLanding('en');
     const questions = within(part('faq')).getAllByRole('button');
-    expect(questions).toHaveLength(9);
+    expect(questions).toHaveLength(8);
     expect(part('faq')).not.toHaveTextContent('Can I issue invoices');
 
     const first = questions[0];
@@ -279,21 +280,34 @@ describe('LandingPage FAQ', () => {
     expect(answer).not.toHaveAttribute('hidden');
   });
 
-  it('says signing in on a new device is enough — the account is the backup', () => {
+  it('asks in the page order: free, receipts, accountant, businesses, currencies, sign-in, data, phone', () => {
     renderLanding('en');
-    fireEvent.click(screen.getByRole('button', { name: 'How do I back up, or move to another device?' }));
-    expect(part('faq')).toHaveTextContent('your account is the backup');
-    expect(part('faq')).toHaveTextContent('Without an account, download your records from Your data');
+    expect(within(part('faq')).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Is there a free plan?',
+      'Can it read my receipts?',
+      'Can my accountant see my books?',
+      'Can I track more than one business?',
+      'Which currencies does it support?',
+      'How do I protect my account?',
+      'Where is my data stored?',
+      'Does it work offline, or on my phone?',
+    ]);
   });
 
-  it('answers what shipped this month: trying it without an account, receipts read, the accountant', () => {
+  it('no longer asks about trying it without an account or about backups', () => {
     renderLanding('en');
-    fireEvent.click(screen.getByRole('button', { name: 'Can I try it without an account?' }));
-    expect(part('faq')).toHaveTextContent('Try it on this device');
+    expect(part('faq')).not.toHaveTextContent('Can I try it without an account?');
+    expect(part('faq')).not.toHaveTextContent('back up');
+  });
+
+  it('answers receipts read, the accountant and protecting the account', () => {
+    renderLanding('en');
     fireEvent.click(screen.getByRole('button', { name: 'Can it read my receipts?' }));
-    expect(part('faq')).toHaveTextContent('you check them before the expense is saved');
+    expect(part('faq')).toHaveTextContent('you check them before saving');
     fireEvent.click(screen.getByRole('button', { name: 'Can my accountant see my books?' }));
-    expect(part('faq')).toHaveTextContent('without being able to change anything');
+    expect(part('faq')).toHaveTextContent('without changing anything');
+    fireEvent.click(screen.getByRole('button', { name: 'How do I protect my account?' }));
+    expect(part('faq')).toHaveTextContent('two-step sign-in');
   });
 
   it('names every supported currency in the currency answer', () => {
@@ -310,7 +324,7 @@ describe('LandingPage language', () => {
     renderLanding('ar');
     expect(document.documentElement.dir).toBe('rtl');
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('سجّله من هاتفك');
+    expect(h1).toHaveTextContent('سجّلها قبل أن تنساها');
   });
 
   it.each(['en', 'ar'] as const)('shows no raw translation keys (%s)', (language) => {
@@ -364,18 +378,18 @@ describe('LandingPage title (MUT-77)', () => {
     expect(document.title).toBe('MTB3A — Log it before you forget it');
 
     fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
-    expect(document.title).toBe('متابعة — سجّله من هاتفك، تابعه من كل مكان');
+    expect(document.title).toBe('متابعة — سجّلها قبل أن تنساها');
   });
 });
 
 describe('LandingPage Malafat (MUT-174)', () => {
   const link = () => within(part('malafat')).getByRole('link');
 
-  it('speaks to law firms and accounting offices on Malafat, with one link to Malafat in a new tab', () => {
+  it('tells a firm on Malafat that MTB3A connects to it, with one link to Malafat in a new tab', () => {
     renderLanding('en');
     const band = part('malafat');
     expect(within(band).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Run a law firm or accounting office on Malafat? MTB3A connects to it.',
+      'Your firm on Malafat? MTB3A connects to it.',
     );
     expect(within(band).getAllByRole('link')).toHaveLength(1);
     expect(link()).toHaveTextContent('See Malafat');
@@ -399,8 +413,7 @@ describe('LandingPage Malafat (MUT-174)', () => {
     renderLanding('ar');
     const band = part('malafat');
     const title = within(band).getByRole('heading', { level: 2 });
-    expect(title).toHaveTextContent('محاماة');
-    expect(title).toHaveTextContent('محاسبة');
+    expect(title).toHaveTextContent('مكتبك على Malafat');
     expect(band).toHaveTextContent('اربط Malafat مكتبك بحسابك في متابعة');
     expect(link()).toHaveAccessibleName('اطّلع على Malafat (يُفتح في علامة تبويب جديدة)');
     expect(link()).toHaveAttribute('href', malafatUrl({ locale: 'ar', medium: 'landing', content: 'landing-section' }));
@@ -478,9 +491,8 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     expect(optionsBlock.compareDocumentPosition(request) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('points the phone chapter and the free-plan answer at signing up', async () => {
+  it('points the free-plan answer at signing up', async () => {
     await renderOpen('en');
-    expect(within(part('phone')).getByRole('link', { name: /^Create an account/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
     expect(part('faq')).toHaveTextContent('You can create an account with your email address');
   });
@@ -495,7 +507,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     await renderOpen('en');
     // The words signup brings (the mocks' sample amounts are not prices): no price or checkout (MUT-365 is v3)
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    const signupCopy = ['.hero-cta', '.landing-get-it-options', '#get-it-request-title', '.landing-phone-hint', '.landing-faq-answer:not([hidden])']
+    const signupCopy = ['.hero-cta', '.landing-get-it-options', '#get-it-request-title', '.landing-faq-answer:not([hidden])']
       .map((selector) => document.querySelector(selector)?.textContent ?? '')
       .join(' ');
     expect(signupCopy).toContain('Create an account');
@@ -522,7 +534,6 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', '#get-it');
     expect(part('hero')).toHaveTextContent('Request an account');
     expect(within(part('get-it')).getByRole('heading', { name: 'Request an account' })).toBeInTheDocument();
-    expect(within(part('phone')).getByRole('link', { name: 'Request an account' })).toHaveAttribute('href', '#get-it');
     expect(document.querySelector('main')?.textContent).not.toContain('Create an account');
   });
 });
@@ -545,20 +556,25 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
   }
 
-  it('says Starter is free, with no card, in the hero and Get it', async () => {
+  it('says Starter is free, with no card, in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(part('hero')).toHaveTextContent('Free on Starter');
-    expect(part('hero')).toHaveTextContent('the invoices you issue');
-    expect(part('get-it')).toHaveTextContent('Start free on Starter with your email address — no card.');
+    expect(part('hero')).toHaveTextContent('Starter is free. No card.');
+    expect(part('hero')).toHaveTextContent('your invoices');
+    expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
+    expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
+    expect(part('get-it')).toHaveTextContent('No card needed.');
+    expect(within(part('get-it')).getAllByRole('link')[0]).toHaveAccessibleName(/^Start free/);
   });
 
   it('answers yes to the free plan, and asks about invoicing', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(within(part('faq')).getAllByRole('button')).toHaveLength(10);
+    expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
+    expect(within(part('faq')).getAllByRole('button')[1]).toHaveTextContent('Can I issue invoices and receipts?');
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    expect(part('faq')).toHaveTextContent('Yes. Starter is free, with no card');
+    expect(part('faq')).toHaveTextContent('Yes, Starter, with no card');
     fireEvent.click(screen.getByRole('button', { name: 'Can I issue invoices and receipts?' }));
-    expect(part('faq')).toHaveTextContent('on Starter you type it in');
+    expect(part('faq')).toHaveTextContent('tax invoice-receipts, credit notes and payment requests');
   });
 
   it('names no price, checkout or trial', async () => {
@@ -573,9 +589,10 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
 
   it('reads the same in Arabic', async () => {
     await renderWith({ signup: true, starterPlan: true }, 'ar');
-    expect(part('hero')).toHaveTextContent('مجانية على خطة البداية');
+    expect(part('hero')).toHaveTextContent('خطة البداية مجانية');
+    expect(within(part('hero')).getByRole('link', { name: /^ابدأ مجانًا/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'هل توجد خطة مجانية؟' }));
-    expect(part('faq')).toHaveTextContent('نعم. خطة البداية مجانية');
+    expect(part('faq')).toHaveTextContent('نعم، خطة البداية');
   });
 
   it.each([
@@ -584,6 +601,78 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   ])('names no Starter and asks nothing about invoicing while %s', async (_case, body) => {
     await renderWith(body);
     expect(document.querySelector('main')?.textContent).not.toMatch(/Starter|invoic/i);
-    expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
+    expect(within(part('faq')).getAllByRole('button')).toHaveLength(8);
+    expect(pageParts()).not.toContain('chapter-invoices');
+  });
+
+  it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
+    await renderWith({ signup: true, starterPlan: true });
+    expect(pageParts().slice(3, 6)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-businesses']);
+    expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Issue the invoice where you are.');
+  });
+});
+
+/** The 2026-11 refresh: receipts, invoices (Starter only), the accountant line, the Soon strip and the sign-in line. */
+describe('LandingPage refresh chapters (2026-11)', () => {
+  it('reads receipts as a chapter with its own heading and the scan result mock', () => {
+    renderLanding('en');
+    const section = part('chapter-receipts');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Snap the receipt. We read it.');
+    expect(section).toHaveTextContent('Vendor, date, amount and currency, from a photo or a PDF.');
+    expect(within(section).getByRole('img', { name: 'Review receipt' })).toBeInTheDocument();
+  });
+
+  it('says what the accountant can do, in one small chapter', () => {
+    renderLanding('en');
+    const section = part('chapter-accountant');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Your accountant reads. Nothing changes.');
+    expect(section).toHaveTextContent('Invite them read-only or send a PIN link. End access any time.');
+  });
+
+  it('shows the Soon strip with each item tagged Soon, and the sample document mock names no price', () => {
+    renderLanding('en');
+    const section = part('soon');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Soon in MTB3A');
+    const cards = within(section).getAllByRole('listitem').filter((li) => li.classList.contains('landing-soon-card'));
+    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Supplier bills',
+      'Bank and card statements',
+      'Client statements',
+    ]);
+    for (const card of cards) expect(card).toHaveTextContent('Soon');
+  });
+
+  it('says the sign-in options once, in the privacy band', () => {
+    renderLanding('en');
+    expect(part('privacy')).toHaveTextContent('Two-step sign-in and passkeys.');
+  });
+
+  it('claims nothing live for what is soon: no bill, statement or link in the live chapters', () => {
+    renderLanding('en');
+    for (const name of ['chapter-clients', 'chapter-payment', 'chapter-receipts', 'chapter-businesses', 'chapter-accountant']) {
+      expect(partCopy(name)).not.toMatch(/supplier|\bbills\b|statement|live link/i);
+    }
+  });
+
+  it.each(['en', 'ar'] as const)('keeps the new chapters free of banned claims and prices (%s)', (language) => {
+    renderLanding(language);
+    for (const name of ['chapter-receipts', 'chapter-accountant', 'soon', 'privacy']) {
+      const copy = partCopy(name);
+      if (language === 'en') expect(copy).not.toMatch(/checkout|price|trial|instant|real[- ]?time|seamless/i);
+      else expect(bare(copy)).not.toMatch(BANNED_CLAIMS_AR);
+    }
+  });
+
+  it('reads the new chapters in Arabic', () => {
+    renderLanding('ar');
+    expect(within(part('chapter-receipts')).getByRole('heading', { level: 2 })).toHaveTextContent('صوّر الإيصال، ونحن نقرؤه.');
+    expect(within(part('soon')).getByRole('heading', { level: 2 })).toHaveTextContent('قريبًا في متابعة');
+    expect(part('chapter-accountant')).toHaveTextContent('محاسبك يطّلع، ولا يغيّر شيئًا.');
+  });
+
+  it('keeps the mocks out of the reading order: each is one labelled image', () => {
+    renderLanding('en');
+    expect(within(part('chapter-receipts')).getAllByRole('img')).toHaveLength(1);
+    expect(within(part('soon')).getAllByRole('img')).toHaveLength(3);
   });
 });
