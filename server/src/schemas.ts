@@ -4646,6 +4646,8 @@ export const ReceiptSuggestionSchema = z
     email: suggestedField(z.string().min(1).max(254)).optional(),
     /** MUT-557: nine digits, read only beside its label (every reader sends the bare digits). Since 1.106.0-mut557. */
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
+    /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.224.0-mut633. */
+    unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
   })
   .openapi('ReceiptSuggestion');
 

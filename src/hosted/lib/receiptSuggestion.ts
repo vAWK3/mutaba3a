@@ -82,10 +82,12 @@ export function suggestionToFormValues(
       values.amount = minorDigitsToDecimal(total.value, currencyExponent(offered));
       prefilled.amount = total.confidence;
     }
-  } else if (code) {
-    // A13/A14: the form keeps its default currency and an empty amount; the hint says what the receipt read.
-    const exponent = isoExponent(code);
-    unsupported = { currency: code, amount: total && exponent !== null ? minorDigitsToDecimal(total.value, exponent) : null };
+  } else if (code || suggested.unsupportedCurrency) {
+    // A13/A14: the form keeps its default currency and an empty amount; the hint says what the receipt read. MUT-633: the
+    // server names a currency it doesn't take as `unsupportedCurrency`, with no `currency`.
+    const named = code ?? suggested.unsupportedCurrency!.value;
+    const exponent = isoExponent(named);
+    unsupported = { currency: named, amount: total && exponent !== null ? minorDigitsToDecimal(total.value, exponent) : null };
   }
 
   if (options.firm) {

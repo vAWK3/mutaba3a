@@ -517,12 +517,19 @@ describe('ExpenseDrawer (hosted)', () => {
       await user.type(vendor, 'Mine');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
-      expect(await screen.findByText(EN_CONFLICT)).toBeInTheDocument();
+      // MUT-277: a bar inside the drawer, above the footer buttons; never a toast over them.
+      const bar = await screen.findByText(EN_CONFLICT);
+      expect(bar.closest('[role="alert"]')).toHaveClass('hp-banner-error');
+      const footer = bar.closest('.drawer-footer');
+      expect(footer).not.toBeNull();
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Save' }));
+      expect(bar.compareDocumentPosition(screen.getByRole('button', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(await screen.findByDisplayValue('Changed elsewhere')).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
 
       await user.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(screen.queryByText(EN_CONFLICT)).toBeNull();
       expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.ifMatch)).toEqual(['3', '4']);
     });
 

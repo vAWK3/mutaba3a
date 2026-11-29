@@ -5,6 +5,21 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Receipt reading fixes (MUT-632, MUT-633 server, MUT-636, MUT-637)
+
+### Fixed
+- MUT-632: `בשח` and `בש"ח` ("in shekels") name the shekel, so a fuel slip's `סהכ בשח 317.19` reads ILS; the pre-VAT labels `לפני מעמ`, `ללא מעמ`, `המחיר לפני מעמ`, `חייב מעמ` match without their quotes. Not reproduced here: the four production receipts' OCR misses (the receipt bench is not in the repo); the Alon, Arkan and Paz Afek misses are still open until re-read with the sidecar.
+- MUT-636: a Latin brand word between Hebrew words (`פז yellow`, `רשת ACE`, `חברת HOT`, `H&M`) is a vendor name, not OCR junk; `MAN`, `Aya`, `dina` runs still give none (`BRAND_WORDS`, `normalize.ts`).
+- MUT-637: rows from a detail-section heading (`פירוט שיחות`, `פירוט חשבון`, `call details`, `تفاصيل`) to the end are billed lines, never the vendor's phone; a row labelled `טל`/`טלפון`/`tel`/`phone` under it is still read.
+
+### Added
+- MUT-633 (server): `ReceiptSuggestion.unsupportedCurrency`, the ISO code of a currency MTB3A doesn't take (GBP, SAR, AED, QAR, BHD, OMR, KWD, EGP), set instead of `currency`. Only ISO codes and one-currency symbols (£, ر.س, د.إ) name one; `ريال` and `درهم` alone name none. API 1.224.0-mut633, no migration (suggestions are JSON). Clients show the note: portal and phone follow.
+
+### Files
+`server/src/receipts/extract/{currency,extract,fields,keywords,merge,normalize}.ts`, `server/src/{schemas,app}.ts`, `server/src/repositories/ports.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, tests `mut632-637-reading.test.ts` and `unsupported-currency.test.ts`.
+
+---
+
 ## Format
 
 ```markdown
@@ -35,6 +50,18 @@
 - **Changed** `Empty` takes `art` and `className`; `MoneyStat` takes `figure`; `BillStatusBadge` exposes `useBillBadge`; the shared drop-in reads `--scene-drop-distance/-duration/-ease` (defaults unchanged).
 - Hebrew: the portal has no `he.json` yet (MUT-686), so the live-region copy exists in ar and en only; it joins with MUT-686.
 - Files: `assets/illustrations/source/bill*.svg`, `src/components/illustrations/generated/{Bill*Scene.tsx,index.ts}`, `scripts/validate_illustrations.mjs`, `src/hosted/components/{CountingAmount,Scene,QueryView,MoneyStrip,BillStatusBadge}.tsx`, `src/hosted/components/bills/{BillStatePill,BillDrawer,BillPayPane,BillAmounts}.tsx`, `src/hosted/pages/views/BillsList.tsx`, `src/hosted/hosted.css`, `src/hosted/analytics/portalAnalytics.ts`, `docs/analytics/events.json`, tests, `qa/features/portal/bills.yaml`, `qa/specs/portal/bills.spec.ts`.
+
+## 2026-11-29 · MUT-277 release fix: Matter is «الملف», the expense drawer's conflict bar and field order
+
+Basel approved all three on 2026-11-29 after comparing the built expense edit drawer with its design.
+
+### Fixed
+- **Arabic Matter label:** the portal's Arabic says «الملف» (never «القضية»; MTB3A is for everyone, not only lawyers): 18 strings in `src/hosted/i18n/ar.json` (the Matter label and picker, Matters on a client, "إضافة ملف", "تعذّرت إضافة الملف", the not-found, mismatch and currency refusals), with gender agreement («هذا الملف لم يعد متاحاً», «اختر ملفاً آخر»). Hebrew and English untouched. A parity test now refuses any `قضي`/`قضا` in the dictionary.
+- **"Changed elsewhere":** the expense edit drawer shows it as a `.hp-banner-error` bar inside the drawer's footer, above Cancel and Save, not a toast over them. Same copy; the form still refills at the latest version, and the bar clears on the next Save (`ExpenseDrawer.tsx`, `.drawer-footer-banner` in `index.css`).
+- **Field order (add and edit):** Category now follows Vendor, then Client and Matter, then Notes (`ExpenseFormFields.tsx`, shared by both drawers).
+
+### Files
+`src/hosted/i18n/ar.json`, `src/hosted/components/ExpenseDrawer.tsx`, `src/components/expenses/ExpenseFormFields.tsx`, `src/index.css`, tests (`ExpenseDrawer`, `ExpenseFormFields`, `i18n/parity`), `qa/specs/portal/expenses.spec.ts` (`portal.expenses.edit-currency`).
 
 ## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
 

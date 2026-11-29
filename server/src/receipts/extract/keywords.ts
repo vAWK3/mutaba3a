@@ -27,6 +27,8 @@ export const TOTAL = keywords(
 /** The amount before VAT. */
 export const SUBTOTAL = keywords(
   'סכום ביניים', 'לפני מע"מ', 'ללא מע"מ', 'המחיר לפני מע"מ',
+  // MUT-632: the same labels where OCR or a thermal font drops the quotes.
+  'לפני מעמ', 'ללא מעמ', 'המחיר לפני מעמ', 'חייב מעמ',
   // MUT-504: an Israeli bill's "total of the amounts at 18% VAT", before the VAT is added.
   'סה"כ סכומים', 'סכומים ב', 'חייב במע"מ', 'חייב מע"מ',
   'المجموع الفرعي', 'قبل الضريبة', 'غير شامل',
@@ -139,6 +141,15 @@ export const ALLOCATION = keywords(
   'allocation no', 'allocation no.', 'allocation number', 'allocation num',
   'رقم التخصيص', 'رقم تخصيص',
 );
+
+/**
+ * MUT-637: the heading of a detail section a bill prints after its total (`פירוט שיחות`): the rows under it are billed
+ * lines (a phone line, a call), never the vendor's contact details.
+ */
+export const DETAIL_SECTION = keywords('פירוט', 'פירוט שיחות', 'פירוט חשבון', 'call details', 'calls detail', 'تفاصيل', 'تفاصيل المكالمات');
+
+/** MUT-637: a phone label that names the vendor's own line, so a footer phone under a detail section is still read. */
+export const VENDOR_PHONE_LABEL = keywords('טל', "טל'", 'טלפון', 'هاتف', 'تلفون', 'tel', 'phone');
 
 export const PHONE = keywords('טל', "טל'", 'טלפון', 'נייד', 'פלאפון', 'هاتف', 'تلفون', 'جوال', 'ت', 'tel', 'phone', 'mobile', 'mob');
 

@@ -92,6 +92,12 @@ const UPPER_LATIN = /[A-Z]/;
 const EMBEDDED_LATIN_MAX_LETTERS = 3;
 
 /**
+ * MUT-636: Latin brand words chains print inside their Hebrew names (`פז yellow`, `רשת ACE`, `חברת HOT`, `H&M`), lower
+ * case, for matching. A run made only of these is a name, not OCR junk.
+ */
+const BRAND_WORDS = new Set(['yellow', 'ace', 'hot', 'h&m']);
+
+/**
  * MUT-631: whether OCR mixed Latin junk into a right-to-left line: a run of Latin words between two Hebrew or Arabic
  * words that is lowercase or at most three letters (`נפט בעמ MAN אלדור`, `בן dina קומפנ' בע"מ`). A Latin brand at
  * either end (`Partner פרטנר`) or a capitalised word inside (`שופרסל Deal רמת גן`) is a name. Non-global regexes: no
@@ -108,7 +114,12 @@ export function hasEmbeddedLatin(text: string): boolean {
     let end = i;
     while (end < kinds.length && kinds[end]!.kind === 'latin') end += 1;
     if (end >= kinds.length) return false;
-    const run = kinds.slice(i, end).map((w) => w.word).join('');
+    const words = kinds.slice(i, end).map((w) => w.word);
+    if (words.every((word) => BRAND_WORDS.has(word.toLowerCase()))) {
+      i = end;
+      continue;
+    }
+    const run = words.join('');
     const letters = run.replace(/[^A-Za-z]/g, '');
     if (!UPPER_LATIN.test(run) || letters.length <= EMBEDDED_LATIN_MAX_LETTERS) return true;
     i = end;
