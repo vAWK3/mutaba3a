@@ -18,7 +18,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
@@ -34,6 +34,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { BillsPage } from './pages/views/BillsList';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
@@ -375,6 +376,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
+  const billsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/bills',
+    validateSearch: parseBillsPage,
+    component: function Bills() {
+      return <BillsPage search={omitShellOverlay(billsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
   const conversionsRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -656,6 +668,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupRoute,
         receiptsRoute,
         receiptRoute,
+        billsRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,

@@ -43,6 +43,8 @@ interface ExpenseRow {
   amount: string;
   /** MUT-557: the server's flag (a Business ILS invoice with VAT above the threshold and no allocation number). */
   allocationNumberMissing: boolean;
+  /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
+  postedByBill: boolean;
 }
 
 function shape(
@@ -60,6 +62,7 @@ function shape(
     currency: e.currency,
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
+    postedByBill: Boolean(e.postedBy),
   }));
 }
 
@@ -115,17 +118,27 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {
         key: 'title',
         header: t('hosted.expenses.columns.title'),
-        cell: (r) =>
-          r.allocationNumberMissing ? (
-            <>
-              {r.title}{' '}
-              <Badge variant="warning" size="sm" title={t('hosted.expenses.allocation.missing')} data-testid="expense-allocation-missing">
-                {t('hosted.expenses.allocation.badge')}
-              </Badge>
-            </>
-          ) : (
-            r.title
-          ),
+        cell: (r) => (
+          <>
+            {r.title}
+            {r.allocationNumberMissing && (
+              <>
+                {' '}
+                <Badge variant="warning" size="sm" title={t('hosted.expenses.allocation.missing')} data-testid="expense-allocation-missing">
+                  {t('hosted.expenses.allocation.badge')}
+                </Badge>
+              </>
+            )}
+            {r.postedByBill && (
+              <>
+                {' '}
+                <Badge variant="neutral" size="sm" data-testid="expense-from-bill">
+                  {t('hosted.bills.posted.badge')}
+                </Badge>
+              </>
+            )}
+          </>
+        ),
       },
       { key: 'category', header: t('hosted.expenses.columns.category'), cell: (r) => r.category },
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },

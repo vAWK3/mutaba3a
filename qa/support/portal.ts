@@ -67,9 +67,11 @@ export function hostedProfile(p: StubProfile) {
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
     writerOfRecord: p.writerOfRecord,
-    access: fed
-      ? { payments: 'read', expenses: 'read-write', capture: 'read-write' }
-      : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
+    access: {
+      ...(fed ? { payments: 'read', expenses: 'read-write', capture: 'read-write' } : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
+      // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
+      ...(p.firm ? { bills: (p.role ?? 'OWNER') === 'SUBMITTER' ? 'none' : 'read-write' } : {}),
+    },
     income: fed ? { received: true, owed: false, customer: 'linked-required' } : { received: true, owed: true, customer: 'optional' },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,

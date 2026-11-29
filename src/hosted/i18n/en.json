@@ -4056,6 +4056,153 @@
         "YEARLY": "Yearly",
         "NONE": "None"
       }
+    },
+    "bills": {
+      "tab": "Bills",
+      "add": "Add bill",
+      "tableLabel": "Bills",
+      "weOwe": "We owe",
+      "overdue": "Overdue",
+      "notHere": "Bills aren't available on this profile",
+      "saved": "Bill saved",
+      "deleted": "Bill deleted",
+      "save": "Save bill",
+      "aging": {
+        "label": "Aging",
+        "notDue": "Not due",
+        "days1To30": "1–30 days",
+        "days31To60": "31–60 days",
+        "days60Plus": "Over 60 days"
+      },
+      "filter": {
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "due": "Due",
+        "status": "Status",
+        "amount": "Amount",
+        "left": "Left"
+      },
+      "empty": {
+        "title": "No bills yet",
+        "filtered": "No bills here"
+      },
+      "state": {
+        "UNPAID": "Unpaid",
+        "PARTIAL": "Partly paid",
+        "SETTLED": "Paid"
+      },
+      "due": {
+        "late": {
+          "one": "{count} day late",
+          "other": "{count} days late"
+        },
+        "inDays": {
+          "one": "Due tomorrow",
+          "other": "Due in {count} days"
+        },
+        "today": "Due today",
+        "on": "Due {date}"
+      },
+      "drawer": {
+        "newTitle": "New bill",
+        "editTitle": "Edit bill",
+        "payTitle": "Record payment · {vendor}"
+      },
+      "fields": {
+        "vendor": "Vendor",
+        "amount": "Amount",
+        "currency": "Currency",
+        "issueDate": "Bill date",
+        "dueDate": "Due date",
+        "title": "Title",
+        "reference": "Vendor's invoice no.",
+        "category": "Category",
+        "notes": "Notes"
+      },
+      "terms": {
+        "label": "Due",
+        "onIssue": "On the bill date",
+        "days": "{count} days"
+      },
+      "detail": {
+        "amounts": "Amounts",
+        "total": "Total",
+        "paid": "Paid",
+        "left": "Left",
+        "vat": "VAT",
+        "payments": "Payments",
+        "receipt": "Receipt",
+        "openReceipt": "Open receipt"
+      },
+      "pay": {
+        "amount": "Amount",
+        "date": "Date",
+        "method": "Method",
+        "reference": "Reference",
+        "leftAfter": "Left after this",
+        "submit": "Record payment",
+        "recorded": "Payment recorded · {amount} left"
+      },
+      "edit": {
+        "action": "Edit",
+        "locked": "Paid in part, so the amount and bill date can't change."
+      },
+      "reverse": {
+        "action": "Reverse payment",
+        "confirm": "Reverse {number}? {amount} goes back to what we owe.",
+        "reason": "Reason",
+        "reasonRequired": "Give a reason"
+      },
+      "delete": {
+        "confirm": "Delete the bill from {vendor} for {amount}?"
+      },
+      "errors": {
+        "vendorRequired": "Enter the vendor",
+        "amountRequired": "Enter the amount",
+        "amountInvalid": "Enter an amount above zero",
+        "dateRequired": "Enter a date",
+        "dueBeforeIssue": "Before the bill date",
+        "overLeft": "More than what's left ({amount})",
+        "hasPayments": "Paid in part, so the amount can't change.",
+        "stale": "This bill changed. Showing the latest.",
+        "notOpen": "This bill is already paid.",
+        "gone": "This bill was deleted.",
+        "category": "Pick another category",
+        "unreachable": "Couldn't reach MTB3A. Try again.",
+        "generic": "Couldn't save. Try again.",
+        "paidOnInvalid": "Pick a date up to today",
+        "dateInvalid": "Pick a date within ten years",
+        "vatRateInvalid": "Enter a rate between 0 and 100"
+      },
+      "home": {
+        "title": "Bills due",
+        "count": {
+          "one": "{count} bill due",
+          "other": "{count} bills due"
+        },
+        "seeAll": "See all bills"
+      },
+      "owed": {
+        "toUs": "Owed to us",
+        "link": "Bills"
+      },
+      "posted": {
+        "from": "From bill · {vendor}",
+        "lock": "Changes only by reversing the payment.",
+        "open": "Open bill",
+        "badge": "Bill"
+      },
+      "receipt": {
+        "saveAs": "Save as",
+        "expense": "Expense",
+        "bill": "Bill",
+        "saved": "Saved as a bill",
+        "onBill": "Filed on this bill"
+      }
     }
   }
 }

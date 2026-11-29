@@ -18,6 +18,10 @@
 
 ## Open Debt
 
+### TD-393: The bill form reuses the expense VAT row through a cast (MUT-309, 2026-11-29)
+
+`BillFields` passes its form to `ExpenseVatRow` as `HostedExpenseForm['form']` (`form as unknown as …`). It works because the bill form's `amount`, `currency`, `vatTreatment` and `vatRate` have the expense form's names and types, but the compiler can't hold that. Fix: type `ExpenseVatRow`'s `form` as a `UseFormReturn` over just those four fields (a shared `VatFormFields` type) and drop the cast.
+
 ### TD-392: Bill writes don't check the month close yet (MUT-308, 2026-11-29)
 
 firm-books §9.2 refuses bill creates, edits, deletes, payments and reversals dated in a closed month with `PERIOD_CLOSED`. Month close is MUT-312, not built; when it lands, its check goes into `bills.create/update/softDelete/recordPayment/reversePayment` in both stores, in the transaction (§9.3).

@@ -1,6 +1,6 @@
 # MUT-309 — Portal: vendor bills
 
-Status: **design, waiting for Basel's OK** (2026-11-29). No feature code until then.
+Status: **approved by Basel 2026-11-29** ("Yes, build it": D1–D7 as recommended), recorded as ADR-361. **Built the same day, not yet run** (no tests, typecheck, lint, build or QA in the building session).
 Epic MUT-298. Parent brief `.claude/designs/firm-books.md` (§8, DR1, DR3, DR7; approved 2026-10-19, ADR-099). API: MUT-308, ADR-360, brief `.claude/designs/mut-308-bills-api.md` (merged to local `main` 2026-11-29, API `1.219.0-mut308`). Phone twin: MUT-310 (Flutter, built in parallel; shared names in §7).
 Wireframe: `.claude/designs/mut-309-portal-bills-wireframe.html` (desktop portal + phone reference, en/ar, light/dark).
 

@@ -2730,3 +2730,20 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |
 
 - Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.
+
+## MUT-309 — vendor bills in the portal (ADR-361)
+
+| Where | Exports | Used by |
+|---|---|---|
+| `src/hosted/data/billRules.ts` | `billsVisible`, `billsWritable`, `billTone`, `billDueLabel`, `addDays`, `daysBetween`, `defaultDueDate`, `payAmountError`, `canonicalAmount`, `leftAfter`, `billPaymentBody`, `billListQuery`, `homeBillsDue`, `payablesBlock`, `owedCurrencies`, `DUE_SOON_DAYS`, `TERM_CHIPS` (pure) | every bills surface |
+| `src/hosted/data/billQueries.ts` | `useBills`, `useBill`, `useBillsDue`, `usePayablesSummary`, `useCreateBill`, `useUpdateBill`, `useDeleteBill`, `useRecordBillPayment`, `useReverseBillPayment`, `invalidateBills` | the pages and panes below |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStrip({ label, currency, stats, title?, action? })`, `MoneyStatCell`: one currency's figures in `.hp-strip` (lifted from OverviewPage) | Owed, Bills, the bill drawer |
+| `src/hosted/components/BillStatusBadge.tsx` | `BillStatusBadge({ bill, today, always? })`: DR7's pill for bills (D3: butter for due soon) | Bills list, bill drawer |
+| `src/hosted/components/billForm/` | `BillFields`, `useBillForm`, `billFormSchema`, `emptyBillValues`, `billValuesOf`, `createBillBody`, `updateBillBody` | New bill, Edit, Review receipt › Bill |
+| `src/hosted/components/bills/BillDrawer.tsx` | `BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, onClose, onDeleted })`: details, `BillPayPane`, `BillEditPane` swapped in one drawer | `BillsList` |
+| `src/hosted/components/bills/` | `NewBillDrawer`, `BillPayPane`, `BillEditPane`, `BillPaymentRow` (Reverse in the row), `BillAmounts`, `ReceiptBillForm`, `PostedByBillNote`, `billRefusal`/`endsAttempt` (`billApiErrors.ts`) | the bill drawer, Review receipt, ExpenseDrawer |
+| `src/hosted/pages/views/BillsList.tsx` | `BillsPage` (route `/expenses/bills`) | `router.tsx` |
+| `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
+| `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
+| `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
+
