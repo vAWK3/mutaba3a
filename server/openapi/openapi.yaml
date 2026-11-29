@@ -12286,14 +12286,6 @@ components:
         - malafatRole
         - pending
         - you
-    UpdateAccountRolesRequest:
-      type: object
-      properties:
-        business:
-          type: boolean
-      required:
-        - business
-      additionalProperties: false
     SignupChoiceRequest:
       type: object
       properties:
@@ -31996,46 +31988,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: PRINCIPAL_NOT_ACCEPTED
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/me/roles:
-    patch:
-      tags:
-        - Sessions
-      summary: Turn your business role on or off (MUT-787)
-      description: "You › Account. Only `business`: the accountant role is the operator’s (an `accountant` field is refused, 422 VALIDATION_FAILED). On keeps the first time it was set, so a repeat changes nothing; off clears it and records the private choice, so `roles.choiceMade` stays true. Creating or retyping a business profile turns it on again. Idempotent, so no Idempotency-Key. Writes no audit row: a preference, not an event a firm sees. Not open to a delegated token."
-      security:
-        - session: []
-        - deviceSession: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateAccountRolesRequest"
-      responses:
-        "200":
-          description: The account’s roles, as /v1/me now reports them
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AccountRoles"
-        "401":
-          description: No valid session
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: "VALIDATION_FAILED: a body other than { business }"
           content:
             application/json:
               schema:

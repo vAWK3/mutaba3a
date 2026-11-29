@@ -14,7 +14,7 @@ import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, UserRecord } from '../repositories/ports.js';
-import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, SignupChoiceRequestSchema, UpdateAccountRolesRequestSchema } from '../schemas.js';
+import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -24,7 +24,7 @@ import { clientBooksOf } from '../accountants/grants.js';
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
 
 /** GET /v1/me and the person's roles, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
-export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'PATCH /v1/me/roles', 'POST /v1/me/signup-choice']);
+export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice']);
 
 /** MUT-787 (ADR-363): the roles `/v1/me` reports, from the person's stored times. A choice is made once either side is recorded. */
 export const accountRolesOf = (user: Pick<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>) => ({
@@ -62,31 +62,6 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
       const { user, via } = c.get('identity');
       const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/v1/me/roles',
-      tags: ['Sessions'],
-      summary: 'Turn your business role on or off (MUT-787)',
-      description:
-        'You › Account. Only `business`: the accountant role is the operator’s (an `accountant` field is refused, 422 VALIDATION_FAILED). On keeps the first time it was set, so a repeat changes nothing; off clears it and records the private choice, so `roles.choiceMade` stays true. Creating or retyping a business profile turns it on again. Idempotent, so no Idempotency-Key. Writes no audit row: a preference, not an event a firm sees. Not open to a delegated token.',
-      security: PERSON,
-      request: { body: { content: { 'application/json': { schema: UpdateAccountRolesRequestSchema } }, required: true } },
-      responses: {
-        200: { description: 'The account’s roles, as /v1/me now reports them', content: { 'application/json': { schema: AccountRolesSchema } } },
-        422: errorResponse('VALIDATION_FAILED: a body other than { business }'),
-        401: errorResponse('No valid session'),
-        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
-      },
-    }),
-    async (c) => {
-      const { user } = c.get('identity');
-      const { business } = c.req.valid('json');
-      const updated = await store.users.setBusinessRole(user.id, business, c.get('now')());
-      return c.json(accountRolesOf(updated ?? user), 200);
     },
   );
 

@@ -209,12 +209,6 @@ export class ClientBooksApi {
   private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar') {
     const key = `${method} ${path}`;
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
-    // MUT-787 (ADR-363): You › Account's business switch; the strict body refuses `accountant`, as the server does
-    if (key === 'PATCH /v1/me/roles') {
-      if (typeof body?.business !== 'boolean' || Object.keys(body).length !== 1) return error(422, 'VALIDATION_FAILED');
-      this.roles = { ...this.roles, business: body.business };
-      return json({ choiceMade: true, ...this.roles });
-    }
     if (key === 'GET /v1/billing') {
       if (!this.options.freeBooksUsed) return json({ configured: false });
       return json({ configured: true, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });

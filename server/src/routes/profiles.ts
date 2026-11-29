@@ -129,7 +129,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         throw new ApiError('CONFLICT', `You already have ${result.count} profiles, the most one person can own`, { reason: 'PROFILE_LIMIT', limit: cap });
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
-      if (body.type === 'BUSINESS') await store.users.setBusinessRole(user.id, true, now);
+      if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       return c.json(await profileView(result.organization, user, result.membership), 201);
     },
   );
@@ -176,7 +176,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
-      if (body.type === 'BUSINESS') await store.users.setBusinessRole(user.id, true, now);
+      if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
       // MUT-300: an owned profile can have firm features on (eng review D4); its owner's role comes with it.
       const membership = await store.memberships.find(user.id, result.record.id);

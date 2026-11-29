@@ -1894,11 +1894,10 @@ export interface UserRepository {
    */
   setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
   /**
-   * MUT-787 (ADR-363): the person's business role (`businessAt`). `true` stores `at` only while none is stored (the
-   * first time is kept, so a repeat, a second business profile or a second device changes nothing); `false` clears it
-   * and records the private choice (`privateChosenAt`, first time kept), so the choice stays made. Null for an unknown user.
+   * MUT-787 (ADR-363): gives the person the business role (`businessAt`) while none is stored; the first time is kept, so a
+   * repeat, a second business profile or a second device changes nothing. The role is never turned off. Null for an unknown user.
    */
-  setBusinessRole(id: string, business: boolean, at: Date): Promise<UserRecord | null>;
+  markBusiness(id: string, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-787 (ADR-363): the signup choice for an existing account (POST /v1/me/signup-choice). `business` sets
    * `businessAt` when unset; `private` sets `privateChosenAt` when unset and never clears `businessAt`. Idempotent.

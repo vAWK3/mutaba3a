@@ -3099,10 +3099,6 @@
         "other": "Too many tries. Try again in {count} minutes."
       }
     },
-    "businessRole": {
-      "row": "A business",
-      "saveFailed": "Couldn't save. Try again."
-    },
     "monthlySummary": {
       "row": "Monthly summary email",
       "rowSub": "On the 1st: what came in and what's owed",

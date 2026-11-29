@@ -772,11 +772,10 @@ export class MemoryLedgerStore implements LedgerStore {
       else if (u.getStartedDismissedAt === null) Object.assign(u, { getStartedDismissedAt: dismissedAt, updatedAt: at });
       return { ...u };
     },
-    setBusinessRole: async (id, business, at) => {
+    markBusiness: async (id, at) => {
       const u = this.people.get(id);
       if (!u) return null;
-      if (!business) Object.assign(u, { businessAt: null, privateChosenAt: u.privateChosenAt ?? at, updatedAt: at });
-      else if (u.businessAt === null) Object.assign(u, { businessAt: at, updatedAt: at });
+      if (u.businessAt === null) Object.assign(u, { businessAt: at, updatedAt: at });
       return { ...u };
     },
     recordSignupChoice: async (id, choice, at) => {

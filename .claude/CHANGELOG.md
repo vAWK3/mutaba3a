@@ -35,9 +35,8 @@
 - `User.privateChosenAt` (migration `20261129140000_mut787_private_choice`, additive) and `roles.choiceMade` on `/v1/me`: the signup choice was made (business or private). Signup redeem with `business: false` records it.
 - `POST /v1/me/signup-choice` `{ choice: "business" | "private" }`: records the choice on an existing account (the phone after a phone-first signup). Repeatable; private never clears business.
 - Local mode: snapshot format 24 → 25 (`addAccountRoles`: the three role times null on a device); fingerprint updated.
-- `PATCH /v1/me/roles` `{ business: boolean }`: You › Account's business switch (session or device session). Strict body: `accountant` is refused (422); only the operator's desk approval changes it. On keeps the first time; off clears it and records the private choice.
-- Portal: `BusinessRoleSwitchRow` in You › Account ("A business" / «عمل تجاري»); the saved answer goes straight into `/v1/me`'s cache. Keys `hosted.businessRole.{row,saveFailed}` (ar, en).
-- `users.setBusinessRole(id, business, at)` on the store port (memory and Prisma; identity write in the store guard).
+- `users.markBusiness(id, at)` on the store port (memory and Prisma; identity write in the store guard): the first time is kept; the role is never turned off.
+- Removed before merge (Basel, 2026-11-29, mut-789 brief Q3): the `PATCH /v1/me/roles` route, the You › Account "A business" switch (`BusinessRoleSwitchRow`, keys `hosted.businessRole.*`) and its QA feature `portal.account-roles.business-switch`.
 
 ### Changed
 - Creating a BUSINESS profile, or retyping one to BUSINESS, sets the business role when it is unset.
@@ -48,7 +47,7 @@
 
 ### Technical
 - `isAccountantRole()` in `clientBooksRules.ts`; `AccountantPlanOffer` gates itself on `useMeOrNull()`; `accountRolesOf()` in `routes/me.ts`.
-- Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `src/hosted/components/__tests__/BusinessRoleSwitchRow.test.tsx`, `clientBooksRules.test.ts`; QA `portal.account-roles.business-switch`.
+- Tests (written, not run in the build session): `server/src/__tests__/account-roles.test.ts` (19 cases), `routes-signup-review.test.ts`, `store-contract-signup.ts`, local `migrations.test.ts` and `format-fingerprint.test.ts`, `clientBooksRules.test.ts`.
 - Phone gating: MUT-789 in `mutaba3a-flutter` reads the same `roles`.
 
 ## 2026-11-29 · Repo: no elMokhtbr left (Mutaba3a is Barmajiyat's)

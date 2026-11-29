@@ -1553,18 +1553,15 @@ export const TwoFactorStateSchema = z
 
 /**
  * MUT-787 (ADR-363): the account's roles, stored on the person. `business`: the person chose "For a business" at
- * signup, created or retyped a business profile, or turned it on under You (PATCH /v1/me/roles). `accountant`: the
+ * signup, created or retyped a business profile (never turned off). `accountant`: the
  * operator's flag, set and cleared with desk approval; only the operator changes it. A client-book grant gives neither.
  * `choiceMade` (since 1.223.0-mut787): the person has made the signup choice, business or private, on any client
- * (signup, POST /v1/me/signup-choice, a business profile, or the You switch). The phone asks the choice only while false.
+ * (signup, POST /v1/me/signup-choice, or a business profile). The phone asks the choice only while false.
  */
 export const AccountRolesSchema = z.object({ business: z.boolean(), accountant: z.boolean(), choiceMade: z.boolean() }).openapi('AccountRoles');
 
 /** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.223.0-mut787. "business" or "private" ("For my own expenses"). */
 export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 'private']) }).strict().openapi('SignupChoiceRequest');
-
-/** MUT-787 (ADR-363): PATCH /v1/me/roles, since 1.223.0-mut787. Only `business`: the accountant role is the operator's. */
-export const UpdateAccountRolesRequestSchema = z.object({ business: z.boolean() }).strict().openapi('UpdateAccountRolesRequest');
 
 export const MeSchema = z
   .object({

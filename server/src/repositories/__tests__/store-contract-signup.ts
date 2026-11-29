@@ -138,17 +138,14 @@ export function describeLedgerStoreSignupContract(name: string, makeStore: () =>
       expect(await store.users.recordSignupChoice('00000000-0000-4000-8000-000000000000', 'business', at(7))).toBeNull();
     });
 
-    it('MUT-787: setBusinessRole keeps the first time on, clears it off, and is null for an unknown person', async () => {
+    it('MUT-787: markBusiness keeps the first time and is null for an unknown person', async () => {
       const store = await makeStore();
       const created = await store.accountSetup.redeemSignup(redeemInput((await store.accountSetup.issueSignup(issueInput(email()))).tokenDigest, { businessAt: null }));
       const id = created!.user.id;
-      expect((await store.users.setBusinessRole(id, true, at(4)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
-      expect((await store.users.setBusinessRole(id, true, at(5)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
-      const off = (await store.users.setBusinessRole(id, false, at(6)))!;
-      expect(off.businessAt).toBeNull();
-      expect(off.privateChosenAt?.toISOString()).toBe(at(6).toISOString());
+      expect((await store.users.markBusiness(id, at(4)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
+      expect((await store.users.markBusiness(id, at(5)))!.businessAt?.toISOString()).toBe(at(4).toISOString());
       expect((await store.users.getById(id))!.accountantAt).toBeNull();
-      expect(await store.users.setBusinessRole('00000000-0000-4000-8000-000000000000', true, at(7))).toBeNull();
+      expect(await store.users.markBusiness('00000000-0000-4000-8000-000000000000', at(7))).toBeNull();
     });
 
     describe('a refused redeem returns null and writes nothing', () => {

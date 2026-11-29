@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A } from '../../support/portal';
-import { openYou } from '../../support/you';
 import { ClientBooksApi, INVITE_TOKEN, LINA, RANA } from '../../support/clientBooksApi';
 
 /**
@@ -84,30 +83,5 @@ test('Clearing the approval removes the corner and the plan offer, and leaves th
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
     await expect(corner(page)).toHaveCount(0);
     expect(api.clients.some((c) => c.profileId === LINA.profileId)).toBe(true);
-  });
-});
-
-test('The person turns their business role on and off under You › Account; the accountant role is untouched', { tag: '@portal.account-roles.business-switch' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ roles: { business: false, accountant: true }, clients: [LINA] });
-  const businessSwitch = () => page.getByRole('switch', { name: 'A business' });
-
-  await step('Open You › Account: the business switch is off', async () => {
-    await api.open(page, HOME);
-    await openYou(page, 'account');
-    await expect(businessSwitch()).toHaveAttribute('aria-checked', 'false');
-  });
-
-  await step('Turn it on: the switch is on and the server now says business, still an accountant', async () => {
-    await businessSwitch().click();
-    await expect(businessSwitch()).toHaveAttribute('aria-checked', 'true');
-    expect(api.roles).toEqual({ business: true, accountant: true });
-  });
-
-  await step('Turn it off again: off, and the accountant role and the Client books corner are still there', async () => {
-    await businessSwitch().click();
-    await expect(businessSwitch()).toHaveAttribute('aria-checked', 'false');
-    expect(api.roles).toEqual({ business: false, accountant: true });
-    await page.goto(HOME);
-    await expect(corner(page)).toBeVisible();
   });
 });

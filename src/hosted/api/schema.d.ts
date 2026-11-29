@@ -19038,76 +19038,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Turn your business role on or off (MUT-787)
-         * @description You › Account. Only `business`: the accountant role is the operator’s (an `accountant` field is refused, 422 VALIDATION_FAILED). On keeps the first time it was set, so a repeat changes nothing; off clears it and records the private choice, so `roles.choiceMade` stays true. Creating or retyping a business profile turns it on again. Idempotent, so no Idempotency-Key. Writes no audit row: a preference, not an event a firm sees. Not open to a delegated token.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateAccountRolesRequest"];
-                };
-            };
-            responses: {
-                /** @description The account’s roles, as /v1/me now reports them */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AccountRoles"];
-                    };
-                };
-                /** @description No valid session */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description VALIDATION_FAILED: a body other than { business } */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
     "/v1/me/signup-choice": {
         parameters: {
             query?: never;
@@ -36656,9 +36586,6 @@ export interface components {
             /** @description Malafat lists them, but they have not signed in to MTB3A yet */
             pending: boolean;
             you: boolean;
-        };
-        UpdateAccountRolesRequest: {
-            business: boolean;
         };
         SignupChoiceRequest: {
             /** @enum {string} */

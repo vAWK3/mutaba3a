@@ -508,16 +508,9 @@ export class PrismaLedgerStore implements LedgerStore {
       else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
       return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
-    setBusinessRole: async (id, business, at) => {
-      // MUT-787 (ADR-363): on keeps the first time (a conditional write, so two requests never move it); off clears it.
-      if (business) await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
-      else {
-        // Off records the private choice too (its first time kept), so roles.choiceMade stays true.
-        await this.prisma.$transaction([
-          this.prisma.user.updateMany({ where: { id }, data: { businessAt: null, updatedAt: at } }),
-          this.prisma.user.updateMany({ where: { id, privateChosenAt: null }, data: { privateChosenAt: at } }),
-        ]);
-      }
+    markBusiness: async (id, at) => {
+      // MUT-787 (ADR-363): a conditional write, so a repeat, a second business profile or a second device keeps the first time.
+      await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
       return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
     recordSignupChoice: async (id, choice, at) => {

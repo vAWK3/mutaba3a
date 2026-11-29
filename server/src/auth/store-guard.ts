@@ -86,7 +86,7 @@ export const STORE_ACCESS: StoreAccess = {
     setMonthlySummaryMail: { write: 'identity' },
     setGetStartedDismissedAt: { write: 'identity' },
     // MUT-787 (ADR-363): the person's own business role, from You › Account or a business profile they create.
-    setBusinessRole: { write: 'identity' },
+    markBusiness: { write: 'identity' },
     // MUT-787 (ADR-363): the person's own signup choice, recorded after a phone-first signup.
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
