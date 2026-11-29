@@ -1990,7 +1990,7 @@ The main app has no `DataTable` (see the registry's correction). A page-local ta
 ### Smoke a desktop debug build without touching the owner's data (MUT-73)
 
 A debug build of the Tauri app shares the installed app's config directory (keyed by the identifier) and, when unbundled, a WebView data directory keyed by the executable name (`~/Library/WebKit/app` is the owner's `tauri dev` data). So:
-- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"com.elmokhtbr.mutaba3a.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
+- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"<desktop-app-id>.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
 - copy the binary to a unique name before launching, so WebKit writes to `~/Library/WebKit/<that name>`;
 - record the mtimes of the real and dev WebKit directories before launch and compare after;
 - with no way to drive the webview, let an injected throwaway script report through the app itself: each outcome binds a different loopback port with `bind_oauth_callback`, and the shell reads `lsof -iTCP -sTCP:LISTEN`. Avoid `setTimeout` in that script: an occluded WKWebView throttles timers until they effectively stop;

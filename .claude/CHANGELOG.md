@@ -28,6 +28,13 @@
 
 ---
 
+## 2026-11-29 · Repo: no elMokhtbr left (Mutaba3a is Barmajiyat's)
+
+- **Why:** the repo lives under `~/Work/Barmajiyat/Mutaba3a`; `~/Work/elMokhtbr/Mutaba3a` was only a leftover symlink from the move, and Barmajiyat Ltd owns the IP (ADR-286).
+- **Changed:** paths in design notes and `server/ocr/bench/run.py` point at `~/Work/Barmajiyat/Mutaba3a`; LICENSE copyright and README maintainer are Barmajiyat Ltd, security reports go to info@mtb3a.com; the website footer and README drop the elMokhtbr Buy Me a Coffee and Ko-fi links (keys `landing.footer.buyMeACoffee`/`kofi` removed); the verdict-glance fixture profile "elMokhtbr" is "Studio Noor" (contract JSON regenerated-equivalent, `--check` passes; the phone repo's copy updates on its next `tool/sync_verdict_fixtures.sh`); the retired desktop bundle ID reads `<desktop-app-id>` in history notes.
+- **Files:** LICENSE.md, README.md, src/pages/landing/components/LandingFooter.tsx, src/lib/i18n/translations/{ar,en}/landing.json, scripts/verdict-glance-fixtures.ts, docs/contracts/verdict-glance/*.json, src/hosted/data/__tests__/verdict.test.ts, qa/specs/portal/reports-glance.spec.ts, server/ocr/bench/run.py, .claude/{PATTERNS,TEST_PLAN}.md, .claude/designs/*.
+- **Checks:** landing + verdict suites 430/430, i18n 67/67, eslint on changed TS clean.
+
 ## 2026-11-29 · MUT-789: phone signup art, motion and wireframe decisions (design only)
 
 ### Added
@@ -8108,7 +8115,7 @@ The phone app is going hosted-only (MUT-63), so the owner dropped sync product-w
     - typecheck and `tsc -b`: clean;
     - `cargo test`: 15 passed, 0 warnings;
     - `clippy -D warnings`: clean;
-    - debug Tauri build under `com.elmokhtbr.mutaba3a.mut73`: green.
+    - debug Tauri build under `<desktop-app-id>.mut73`: green.
   - After the instructions, **lint, typecheck, clippy and tests were not run at the owner's request**, pending the combined run on main. That covers the final merge of main into this branch. TEST_PLAN lists the acceptance criteria that rest on tests not re-run since.
 
 ---
