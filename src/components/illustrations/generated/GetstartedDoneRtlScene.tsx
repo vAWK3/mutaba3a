@@ -4,18 +4,16 @@ import type { SceneArtProps } from './types';
 export function GetstartedDoneRtlScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 160 0)"}>
-        <path d={"M18 132h124"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"26"} y={"116"} width={"26"} height={"16"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"52"} y={"100"} width={"26"} height={"32"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"78"} y={"84"} width={"26"} height={"48"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"104"} y={"68"} width={"26"} height={"64"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(117.00 132.00) scale(1.0000) translate(-117.00 -132.00)"} />
-        <circle cx={"117"} cy={"60.00"} r={"8"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        <g data-part="dots">
-          <circle cx={"93.44"} cy={"32.72"} r={"3.00"} fill={"var(--m-primary)"} />
-          <circle cx={"143.68"} cy={"46.08"} r={"3.00"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
-          <circle cx={"133.20"} cy={"23.28"} r={"3.00"} fill={"var(--m-peach-strong)"} />
-        </g>
+      <path d={"M 142,132 l -124,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"108"} y={"116"} width={"26"} height={"16"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"82"} y={"100"} width={"26"} height={"32"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"56"} y={"84"} width={"26"} height={"48"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"30"} y={"68"} width={"26"} height={"64"} rx={"4"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"43"} cy={"60"} r={"8"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <g data-part="dots">
+        <circle cx={"66.56"} cy={"32.72"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"16.32"} cy={"46.08"} r={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
+        <circle cx={"26.8"} cy={"23.28"} r={"3"} fill={"var(--m-peach-strong)"} stroke={"none"} />
       </g>
     </svg>
   );

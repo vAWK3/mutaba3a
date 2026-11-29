@@ -5,10 +5,10 @@ export function PilotWelcome3Scene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
       <rect x={"30"} y={"10"} width={"50"} height={"72"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      <path d={"M40 23h18M40 34h30M40 45h25M40 68h10M58 68h12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 40,23 l 18,0 M 40,34 l 30,0 M 40,45 l 25,0 M 40,68 l 10,0 M 58,68 l 12,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       <circle cx={"82"} cy={"68"} r={"13"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="seal" />
-      <circle cx={"82"} cy={"68"} r={"5.50"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-      <path d={"M100 52l6-6M102 64h8"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="motion" />
+      <circle cx={"82"} cy={"68"} r={"5.5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <path d={"M 100,52 l 6,-6 M 102,64 l 8,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="motion" />
     </svg>
   );
 }
