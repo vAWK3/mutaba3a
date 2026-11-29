@@ -37,7 +37,8 @@ async function openBilling(page: import('@playwright/test').Page, personalId: st
   await page.goto(`/p/${personalId}`);
   // MUT-425: Billing is a row on You › Account (was the account menu)
   await openYou(page, 'account');
-  await page.locator('.hp-you-row').getByRole('button', { name: /^Billing|^الاشتراك/ }).click();
+  // the account page's banner has its own Billing button, so the row is picked by its class
+  await page.locator('button.hp-you-row').filter({ hasText: /^(Billing|الاشتراك)/ }).click();
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
 
