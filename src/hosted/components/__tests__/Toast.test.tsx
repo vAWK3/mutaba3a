@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider, useToast } from '../Toast';
 
@@ -143,5 +143,78 @@ describe('Toast detail line (MUT-722)', () => {
     expect(region).toHaveTextContent('Saved · ₪590.00 owed');
     expect(region).toHaveTextContent('Finish setting up invoicing to issue its invoice.');
     expect(screen.getByRole('button', { name: 'Set up' })).toBeInTheDocument();
+  });
+});
+
+describe('Toast drain bar (MUT-665, motion-statement-link)', () => {
+  function DrainTrigger({ drain }: { drain?: boolean }) {
+    const show = useToast();
+    return (
+      <button type="button" onClick={() => show('Link turned off', { tone: 'info', motion: 'undo', drain, action: { label: 'Undo', onAction: () => {} } })}>
+        go
+      </button>
+    );
+  }
+
+  it('an undo toast with drain carries a quiet, hidden-from-readers bar that restarts on every show', async () => {
+    render(
+      <ToastProvider>
+        <DrainTrigger drain />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
+    const bar = screen.getByTestId('toast-live').querySelector('.hp-toast-drain');
+    expect(bar).not.toBeNull();
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+    const fill = bar!.firstElementChild;
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
+    expect(screen.getByTestId('toast-live').querySelector('.hp-toast-drain')!.firstElementChild).not.toBe(fill);
+  });
+
+  it('no drain, no bar', async () => {
+    render(
+      <ToastProvider>
+        <DrainTrigger />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
+    expect(screen.getByTestId('toast-live').querySelector('.hp-toast-drain')).toBeNull();
+  });
+
+  describe('with the clock', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('holds while focused and then runs out the time it had left, as the bar does', () => {
+      render(
+        <ToastProvider>
+          <DrainTrigger drain />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'go' }));
+      act(() => vi.advanceTimersByTime(3000));
+      const undo = screen.getByRole('button', { name: 'Undo' });
+      act(() => undo.focus());
+      act(() => vi.advanceTimersByTime(20_000));
+      expect(screen.getByTestId('toast-live')).toHaveTextContent('Link turned off');
+      act(() => undo.blur());
+      act(() => vi.advanceTimersByTime(2900));
+      expect(screen.getByTestId('toast-live')).toHaveTextContent('Link turned off');
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.getByTestId('toast-live')).toBeEmptyDOMElement();
+    });
+
+    it('without a hold it goes at 6 s, the bar empty', () => {
+      render(
+        <ToastProvider>
+          <DrainTrigger drain />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'go' }));
+      act(() => vi.advanceTimersByTime(5999));
+      expect(screen.getByTestId('toast-live')).toHaveTextContent('Link turned off');
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId('toast-live')).toBeEmptyDOMElement();
+    });
   });
 });

@@ -28,6 +28,23 @@
 
 ---
 
+## 2026-11-29 · MUT-665 round 2: opening balance alone, the remembered format, the making wait, Undo's drain bar
+
+Basel's decisions of 2026-11-29 on the built drawer. Build-only session: tests written first, not run (only `tsc`).
+
+### Changed
+- **Opening balance only:** Open PDF works when the period has no movements but an opening balance (the statement is that balance alone). It stays off with "No movements in this period" only when there are no movements and the opening balance is zero. The server route already printed this case; two route tests now pin it (both layouts, and the zero case still 200).
+- **Remembered format:** the Statement drawer opens on the format last picked or used for this profile (`src/hosted/data/statementFormat.ts`, localStorage per person and profile, the FirmOnBanner precedent), within what the viewer is offered; nothing kept, an unknown value or a storage that throws gives the role's default (owner For the client, others For the accountant). Signed out: Spreadsheet only, nothing read or kept.
+- **Making wait:** `useStatementMaking` + the drawer's `MakingStatus` (motion-statement-making, portal bar): nothing for 400 ms, then "Making the statement…" with the thin indeterminate bar, "Long statement, still making it…" at 3 s, the bar fills on ready and holds a frame before the tab opens; a quick PDF animates nothing. The region is always present (`role="status"`), the bar `aria-hidden`; reduced motion rests the bar.
+- **Undo drain bar:** `ToastOptions.drain` on the portal toast (`Toast.tsx`): a 60 × 3 bar empties over the 6 s, pauses while hovered or focused, and the toast then runs out only the time it had left; hidden under reduced motion. The link's Turn off toast uses it. No drain-bar undo existed in the registry to reuse.
+
+### Added
+- i18n `hosted.ledger.statement.{making,makingSlow}` (ar, en; the portal has no Hebrew file yet).
+- QA: `portal.client-statement.{pdf-opening-only,pdf-empty-period,pdf-remember-format,pdf-making-wait,live-link-undo}`; `FakeApi.hold()` for a slow answer.
+
+### Files
+`src/hosted/components/ledger/{StatementDrawer,StatementLinkSection,useStatementMaking}.tsx|ts`, `src/hosted/data/statementFormat.ts`, `src/hosted/components/Toast.tsx`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en}.json`, tests under `src/hosted/{components,components/ledger,data}/__tests__/`, `server/src/__tests__/routes-statements.test.ts`, `qa/features/portal/client-statement.yaml`, `qa/specs/portal/client-statement.spec.ts`, `qa/support/portalApi.ts`.
+
 ## 2026-11-29 · MUT-665 build: client and accountant statement PDFs, the live link and its public page (API 1.222.0-mut665)
 
 ### Added

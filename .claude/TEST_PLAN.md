@@ -104,6 +104,13 @@ Build-only session; a test session runs these first (Node 22, `--maxWorkers=3`).
 - Portal: `src/hosted/components/ledger/__tests__/StatementDrawerPdf.test.tsx` (formats, defaults, PDF body and file name, accountant layout, 422 and failure banners, empty period, owner-only link: create, copy, confirm + turn off + Undo, follows currency, hidden on Spreadsheet, signed out CSV only); `StatementDrawer.test.tsx` and `LedgerCard.test.tsx` updated (Statement button, pick Spreadsheet); `src/hosted/pages/statement-link/__tests__/StatementLinkPage.test.tsx`; `scripts/validate_illustrations.test.mjs` (8 more glyph files).
 - Release-QA: `portal.client-statement.{pdf-client,pdf-accountant,live-link}` new; `portal.client-statement.export-*` re-run (one extra step).
 - Also run `server/src/issuing/pdf/__tests__` (the Kit became generic) and `test:db` (the new migration).
+- **Round 2 (Basel's decisions, 2026-11-29), written, not run:**
+  - `src/hosted/data/__tests__/statementFormat.test.ts`: key per person and profile, round trip, unknown value and throwing storage read nothing, `initialStatementFormat` (signed out CSV; owner/other defaults; kept format wins when offered).
+  - `src/hosted/components/ledger/__tests__/useStatementMaking.test.ts` (fake timers): nothing before 400 ms, making at 400, slow at 3 s, ready holds 140 ms, ready before 400 ms animates nothing, stop and unmount clear timers.
+  - `src/hosted/components/__tests__/Toast.test.tsx` › drain bar: present and `aria-hidden` with `drain`, restarts per show, absent without; held while focused then runs out only the time left; 6 s without a hold.
+  - `StatementDrawerPdf.test.tsx`: opening balance alone enables Open PDF; the wait at 400 ms in an always-present status region; quick PDF shows no wait; a failure clears it; the remembered format (pick, use, reload-equivalent, other profile, non-owner, unknown value, signed out); the Undo toast's drain bar.
+  - `server/src/__tests__/routes-statements.test.ts`: no movements with an opening balance prints both layouts with "Opening balance"; no movements and no opening still 200.
+  - Release-QA: `portal.client-statement.{pdf-opening-only,pdf-empty-period,pdf-remember-format,pdf-making-wait,live-link-undo}`.
 
 ## Vendor bills and payables (MUT-308, 2026-11-29)
 

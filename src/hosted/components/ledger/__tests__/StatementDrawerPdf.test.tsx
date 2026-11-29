@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../../__tests__/harness';
+import { statementFormatKey } from '../../../data/statementFormat';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { openPdf } from '../../../data/issuedQueries';
 import { saveBlobAs } from '../../../data/download';
@@ -28,16 +29,19 @@ const LINK_ID = '99999999-9999-4999-8999-999999999999';
 const LINK = { id: LINK_ID, currency: 'ILS', language: 'en', url: 'https://portal.example.test/s#tok3n', createdAt: '2026-11-22T10:00:00.000Z', openCount: 3, lastOpenedAt: null };
 
 const line = (o: Record<string, unknown>) => ({ projectId: null, debit: '0.00', credit: '0.00', documents: [], due: null, number: null, ...o });
-function statementHandler(empty = false): Handler {
+function statementHandler(empty = false, opening = '0.00'): Handler {
   return (r: StubRequest) => {
     const currency = r.url.searchParams.get('currency')!;
     const lines = empty ? [] : [line({ id: 'a', kind: 'CHARGE', date: '2026-10-03', debit: '1700.00', runningBalance: '1700.00', receivableId: 'ra', origin: { type: 'ADJUSTMENT', title: null }, outstanding: '1700.00' })];
-    return ok({ customerId: C1, currency, projectId: null, from: r.url.searchParams.get('from'), to: r.url.searchParams.get('to'), asOf: '2026-11-29', openingBalance: '0.00', totals: { debit: empty ? '0.00' : '1700.00', credit: '0.00' }, closingBalance: empty ? '0.00' : '1700.00', lines, nextCursor: null });
+    return ok({ customerId: C1, currency, projectId: null, from: r.url.searchParams.get('from'), to: r.url.searchParams.get('to'), asOf: '2026-11-29', openingBalance: opening, totals: { debit: empty ? '0.00' : '1700.00', credit: '0.00' }, closingBalance: empty ? opening : '1700.00', lines, nextCursor: null });
   };
 }
+/** The signed-in person in the harness's `me()`; the remembered format is kept per person and profile. */
+const USER_ID = '99999999-9999-4999-8999-999999999999';
+const FORMAT_KEY = statementFormatKey(USER_ID, ORG_A);
 const pdfResponse = () => new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), { status: 200, headers: { 'Content-Type': 'application/pdf' } });
 
-function portal(path: string, { owned = true, routes = {} as Record<string, Handler>, empty = false } = {}) {
+function portal(path: string, { owned = true, routes = {} as Record<string, Handler>, empty = false, opening = '0.00' } = {}) {
   const api = stubApi({
     'GET /v1/me': () => ok(me([profile({ owned, type: owned ? 'BUSINESS' : null, writerOfRecord: owned ? null : 'MALAFAT' })])),
     ...emptyProfileRoutes(),
@@ -46,7 +50,7 @@ function portal(path: string, { owned = true, routes = {} as Record<string, Hand
     [`GET /v1/customers/${C1}`]: () => ok(CUSTOMERS[0]),
     [`GET /v1/summaries/customers/${C1}`]: () => ok({ customerId: C1, lastPaymentOn: null, currencies: [{ currency: 'ILS' }, { currency: 'USD' }] }),
     'GET /v1/customer-balances': () => ok({ asOf: '2026-11-29', balances: [{ customerId: C1, currency: 'ILS', balance: '1700.00' }] }),
-    [STATEMENT]: statementHandler(empty),
+    [STATEMENT]: statementHandler(empty, opening),
     [PDF]: pdfResponse,
     [LINKS]: () => ok({ links: [] }),
     ...routes,
@@ -177,6 +181,115 @@ describe('making the PDF (MUT-665 AC1)', () => {
     expect(await within(dialog).findByText('No movements in this period')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Open PDF' })).toBeDisabled();
   });
+
+  it('no movements but an opening balance: Open PDF works, and prints the opening balance alone (Basel, 2026-11-29)', async () => {
+    const { user, api } = portal(`/p/${ORG_A}/clients/${C1}?period=month&statement=true`, { empty: true, opening: '1200.00' });
+    const dialog = await openDrawer();
+    await waitFor(() => expect(calls(api.calls, 'GET', `/v1/customers/${C1}/statement`).length).toBeGreaterThan(0));
+    const open = within(dialog).getByRole('button', { name: 'Open PDF' });
+    await waitFor(() => expect(open).toBeEnabled());
+    expect(within(dialog).queryByText('No movements in this period')).toBeNull();
+    await user.click(open);
+    await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(1));
+    expect(calls(api.calls, 'POST', `/v1/customers/${C1}/statement/pdf`)).toHaveLength(1);
+  });
+
+  it('a slow PDF: after 400 ms the wait says it is making the statement, then the PDF opens', async () => {
+    let release: (r: Response) => void = () => {};
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`, { routes: { [PDF]: () => new Promise<Response>((resolve) => (release = resolve)) } });
+    const dialog = await openDrawer();
+    await user.click(within(dialog).getByRole('button', { name: 'Open PDF' }));
+    const status = within(dialog).getByTestId('statement-making');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toBeEmptyDOMElement();
+    expect(await within(status).findByText('Making the statement…', undefined, { timeout: 1500 })).toBeInTheDocument();
+    expect(status.querySelector('.hp-statement-making-bar')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Open PDF' })).toBeDisabled();
+    release(pdfResponse());
+    await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('a quick PDF shows no wait at all', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await openDrawer();
+    await user.click(within(dialog).getByRole('button', { name: 'Open PDF' }));
+    await waitFor(() => expect(openPdf).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Making the statement…')).toBeNull();
+  });
+
+  it('a failure after the wait showed clears it and shows the banner', async () => {
+    let release: (r: Response) => void = () => {};
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`, { routes: { [PDF]: () => new Promise<Response>((resolve) => (release = resolve)) } });
+    const dialog = await openDrawer();
+    await user.click(within(dialog).getByRole('button', { name: 'Open PDF' }));
+    await within(dialog).findByText('Making the statement…', undefined, { timeout: 1500 });
+    release(fail(500, 'INTERNAL'));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't prepare the statement. Try again.");
+    expect(within(dialog).getByTestId('statement-making')).toBeEmptyDOMElement();
+  });
+});
+
+describe('the drawer remembers the last format per profile (Basel, 2026-11-29)', () => {
+  it('opens on the format last used for this profile', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}`);
+    await user.click(await screen.findByRole('button', { name: 'Statement' }));
+    let dialog = await openDrawer();
+    await user.click(within(dialog).getByRole('radio', { name: /For the accountant/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Open PDF' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(localStorage.getItem(FORMAT_KEY)).toBe('ACCOUNTANT');
+
+    await user.click(screen.getByRole('button', { name: 'Statement' }));
+    dialog = await openDrawer();
+    expect(within(dialog).getByRole('radio', { name: /For the accountant/ })).toBeChecked();
+  });
+
+  it('a pick is kept even when the drawer closes without making anything', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await openDrawer();
+    await user.click(within(dialog).getByRole('radio', { name: /Spreadsheet/ }));
+    expect(localStorage.getItem(FORMAT_KEY)).toBe('CSV');
+  });
+
+  it('starts on the kept spreadsheet', async () => {
+    localStorage.setItem(FORMAT_KEY, 'CSV');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await openDrawer();
+    expect(within(dialog).getByRole('radio', { name: /Spreadsheet/ })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Download' })).toBeInTheDocument();
+  });
+
+  it("another profile's format is not this one's", async () => {
+    localStorage.setItem(statementFormatKey(USER_ID, '22222222-2222-4222-8222-222222222222'), 'CSV');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await openDrawer();
+    expect(within(dialog).getByRole('radio', { name: /For the client/ })).toBeChecked();
+  });
+
+  it('a viewer who does not own the profile lands on its kept format too', async () => {
+    localStorage.setItem(FORMAT_KEY, 'CLIENT');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`, { owned: false });
+    const dialog = await openDrawer();
+    expect(within(dialog).getByRole('radio', { name: /For the client/ })).toBeChecked();
+    expect(within(dialog).queryByText('Live statement link')).toBeNull();
+  });
+
+  it('a kept value it does not know falls back to the role default', async () => {
+    localStorage.setItem(FORMAT_KEY, 'LANDSCAPE');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`, { owned: false });
+    const dialog = await openDrawer();
+    expect(within(dialog).getByRole('radio', { name: /For the accountant/ })).toBeChecked();
+  });
+
+  it('signed out, the spreadsheet only, whatever was kept', async () => {
+    mode.local = true;
+    localStorage.setItem(FORMAT_KEY, 'ACCOUNTANT');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await openDrawer();
+    expect(within(dialog).queryByRole('radiogroup')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Download' })).toBeInTheDocument();
+  });
 });
 
 describe('the live statement link (owner only, PDF formats only)', () => {
@@ -225,6 +338,8 @@ describe('the live statement link (owner only, PDF formats only)', () => {
     await user.click(within(section).getByRole('button', { name: 'Turn off' }));
     expect(await within(section).findByText('No active link')).toBeInTheDocument();
     expect(await screen.findByText('Link turned off')).toBeInTheDocument();
+    // The wireframe's 6 s drain bar on the Undo toast (motion-statement-link), hidden from readers.
+    expect(screen.getByTestId('toast-live').querySelector('.hp-toast-drain')).toHaveAttribute('aria-hidden', 'true');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await within(section).findByText('On')).toBeInTheDocument();
     expect(calls(api.calls, 'POST', `/v1/statement-links/${LINK_ID}/restore`)).toHaveLength(1);

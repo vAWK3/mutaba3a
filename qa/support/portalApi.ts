@@ -967,6 +967,7 @@ export class FakeApi {
   private readonly registry;
   private readonly uncategorized: number;
   private readonly onceQueue: { method: string; path: RegExp; answer: OnceAnswer }[] = [];
+  private readonly holds: { method: string; path: RegExp; until: Promise<void> }[] = [];
   private serial = 500;
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
@@ -1150,6 +1151,16 @@ export class FakeApi {
   /** The next request matching method + path gets this answer instead (then normal service resumes). */
   once(method: string, path: RegExp, answer: OnceAnswer): void {
     this.onceQueue.push({ method, path, answer });
+  }
+
+  /**
+   * MUT-665: the next request matching method + path waits until the returned release is called, then is answered
+   * as usual (a slow server, for a wait the page shows).
+   */
+  hold(method: string, path: RegExp): () => void {
+    let release: () => void = () => {};
+    this.holds.push({ method, path, until: new Promise<void>((resolve) => (release = resolve)) });
+    return () => release();
   }
 
   /** Every logged call to method + path, in order. */
@@ -1456,6 +1467,8 @@ export class FakeApi {
 
   private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar'): Promise<boolean> {
     const entry = this.record(request, url);
+    const held = this.holds.findIndex((h) => h.method === entry.method && h.path.test(entry.path));
+    if (held >= 0) await this.holds.splice(held, 1)[0]!.until;
     const queued = this.onceQueue.findIndex((q) => q.method === entry.method && q.path.test(entry.path));
     if (queued >= 0) {
       const [{ answer }] = this.onceQueue.splice(queued, 1);

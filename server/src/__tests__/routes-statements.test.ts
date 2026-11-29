@@ -93,6 +93,29 @@ describe('the statement PDF (AC1–AC4)', () => {
     expect(res.status).toBe(404);
   });
 
+  it('a period with no movements but an opening balance prints that balance alone, in both layouts (Basel, 2026-11-29)', async () => {
+    const h = accountantHarness();
+    const f = await fixture(h);
+    await pay(h, f, '1400.00', '2026-10-20');
+    const period = { from: '2026-11-01', to: '2026-11-30' };
+    const statement = await read(await h.app.request(`/v1/customers/${f.customer.id}/statement?currency=ILS&from=${period.from}&to=${period.to}`, { headers: f.auth }));
+    expect(statement.lines).toEqual([]);
+    expect(statement.openingBalance).toBe('-1400.00');
+    for (const layout of ['CLIENT', 'ACCOUNTANT']) {
+      const res = await pdfOf(h, f, { layout, ...period });
+      expect(res.status, await res.clone().text()).toBe(200);
+      const text = norm((await inspectPdf(new Uint8Array(await res.arrayBuffer()))).pages.map(pageText).join(''));
+      expect(text).toContain(norm('Opening balance'));
+      expect(text).toContain(norm('1,400.00'));
+    }
+  });
+
+  it('a period with no movements and no opening balance still prints (the apps disable it; the server does not refuse)', async () => {
+    const h = accountantHarness();
+    const f = await fixture(h);
+    expect((await pdfOf(h, f, { from: '2026-11-01', to: '2026-11-30' })).status).toBe(200);
+  });
+
   it('an accountant may print both layouts', async () => {
     const h = accountantHarness();
     const f = await fixture(h);

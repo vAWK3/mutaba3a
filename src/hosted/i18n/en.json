@@ -3725,6 +3725,8 @@
         "note": "Note to the client",
         "open": "Open PDF",
         "empty": "No movements in this period",
+        "making": "Making the statement…",
+        "makingSlow": "Long statement, still making it…",
         "link": {
           "title": "Live statement link",
           "none": "No active link",

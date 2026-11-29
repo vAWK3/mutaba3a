@@ -15,6 +15,9 @@ paths:
   - src/hosted/components/ledger/StatementLinkSection.tsx
   - src/hosted/data/statementLinks.ts
   - src/hosted/components/RadioCards.tsx
+# MUT-665 round 2 (Basel, 2026-11-29): the remembered format, the making wait, Undo's drain bar.
+  - src/hosted/data/statementFormat.ts
+  - src/hosted/components/ledger/useStatementMaking.ts
 features:
   - id: export-csv
     title: A client's statement for the chosen period downloads as one CSV with its movements and billed, received and balance totals
@@ -129,3 +132,61 @@ features:
       - The live page shows the statement with the client and the balance
       - Turn off asks first; then No active link and a "Link turned off" toast with Undo
       - The old link shows "This statement link is no longer active"
+  - id: pdf-opening-only
+    title: A period with no movements but an opening balance still makes the PDF, showing that balance alone
+    tier: secondary
+    steps:
+      - Open a client whose only movement is older than this month, and choose This month
+      - Press Statement
+      - Press Open PDF
+    expect:
+      - Open PDF is ready and nothing says the period is empty
+      - The PDF opens for this month's range
+  - id: pdf-empty-period
+    title: A period with no movements and no opening balance keeps Open PDF off
+    tier: secondary
+    steps:
+      - Open a client who owed and paid in full before this month, and choose This month
+      - Press Statement
+    expect:
+      - Open PDF is disabled and "No movements in this period" shows
+      - Nothing is asked of the server
+  - id: pdf-remember-format
+    title: The Statement drawer opens on the format last used for this profile, across reloads
+    tier: secondary
+    paths:
+      - src/hosted/data/statementFormat.ts
+    steps:
+      - Open a client and press Statement
+      - Pick For the accountant and press Open PDF
+      - Press Statement again
+      - Pick Spreadsheet, cancel, reload the page and press Statement
+    expect:
+      - The drawer first opens on For the client
+      - It then opens on For the accountant
+      - After the reload it opens on Spreadsheet, with Download
+  - id: pdf-making-wait
+    title: A PDF that takes a while shows "Making the statement…" with a bar, then the still-making line, then opens
+    tier: secondary
+    paths:
+      - src/hosted/components/ledger/useStatementMaking.ts
+    steps:
+      - Open a client, press Statement, and press Open PDF while the server is slow
+      - Wait three seconds
+      - Let the server answer
+    expect:
+      - The status says "Making the statement…" with its bar, and Open PDF is busy
+      - 'The line "Long statement, still making it…" appears'
+      - The PDF opens and the drawer closes
+  - id: live-link-undo
+    title: Turning the live link off offers Undo with a 6-second draining bar, and Undo brings the same link back
+    tier: secondary
+    paths:
+      - src/hosted/components/Toast.tsx
+    steps:
+      - Open a client, press Statement and Create link
+      - Press Turn off, and Turn off again
+      - Press Undo
+    expect:
+      - '"Link turned off" shows with Undo and a draining bar'
+      - The same link is on again

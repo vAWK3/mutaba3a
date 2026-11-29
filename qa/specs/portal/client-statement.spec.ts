@@ -395,3 +395,154 @@ test('The live link: create it, open the live statement, turn it off, and the pa
     await expect(page.getByRole('heading', { name: 'This statement link is no longer active' })).toBeVisible();
   });
 });
+
+// ---- MUT-665 round 2 (Basel, 2026-11-29): opening balance alone, the remembered format, the making wait, Undo's drain --
+
+test('No movements but an opening balance: Open PDF works and prints that balance alone', { tag: '@portal.client-statement.pdf-opening-only' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    // older than the start of this month, whatever the day of the month
+    receivables: [receivable(1, { customerId: C1, gross: '1200.00', postingDate: ago(45) })],
+  });
+
+  await step('Open the client and choose This month: no movements', async () => {
+    await openClient(page, api);
+    await page.getByTestId('ledger-period').selectOption('month');
+    await expect(page.getByTestId('ledger-empty')).toBeVisible();
+  });
+
+  await step('Press Statement: Open PDF is ready and nothing says the period is empty', async () => {
+    await page.getByRole('button', { name: 'Statement' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer.getByRole('radio', { name: /For the client/ })).toBeChecked();
+    await expect(drawer.getByRole('button', { name: 'Open PDF' })).toBeEnabled();
+    await expect(drawer.getByText('No movements in this period')).toHaveCount(0);
+  });
+
+  await step('Press Open PDF: the PDF opens for this month', async () => {
+    const download = await openPdfFrom(page);
+    expect(download.suggestedFilename()).toMatch(/^statement-Client-1-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.pdf$/);
+    const body = api.last('POST', new RegExp(`^/v1/customers/${C1}/statement/pdf$`))?.body as Record<string, string>;
+    expect(body).toMatchObject({ layout: 'CLIENT', currency: 'ILS' });
+    expect(body.from).toMatch(/^\d{4}-\d{2}-01$/);
+  });
+});
+
+test('No movements and no opening balance: Open PDF stays off and says so', { tag: '@portal.client-statement.pdf-empty-period' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    // owed and paid in full before this month: nothing carries in
+    receivables: [receivable(1, { customerId: C1, gross: '1200.00', postingDate: ago(45) })],
+    payments: [payment(1, { customerId: C1, amount: '1200.00', receivedOn: ago(40) })],
+  });
+
+  await step('Open the client, choose This month and press Statement', async () => {
+    await openClient(page, api);
+    await page.getByTestId('ledger-period').selectOption('month');
+    await expect(page.getByTestId('ledger-empty')).toBeVisible();
+    await page.getByRole('button', { name: 'Statement' }).click();
+  });
+
+  await step('Open PDF is off with "No movements in this period"; nothing is asked of the server', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer.getByText('No movements in this period')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Open PDF' })).toBeDisabled();
+    expect(api.calls('POST', new RegExp(`^/v1/customers/${C1}/statement/pdf$`))).toHaveLength(0);
+  });
+});
+
+test('The drawer opens on the format last used for this profile', { tag: '@portal.client-statement.pdf-remember-format' }, async ({ page, step }) => {
+  const api = statementClient();
+
+  await step('Open the client and press Statement: For the client is picked', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await expect(page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /For the client/ })).toBeChecked();
+  });
+
+  await step('Pick For the accountant and press Open PDF', async () => {
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /For the accountant/ }).check();
+    await openPdfFrom(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  await step('Press Statement again: For the accountant is picked', async () => {
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await expect(page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /For the accountant/ })).toBeChecked();
+  });
+
+  await step('Pick Spreadsheet, reload the page and press Statement: Spreadsheet is picked', async () => {
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('radio', { name: /Spreadsheet/ }).check();
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Cancel' }).click();
+    await page.reload();
+    await expect(page.getByTestId('ledger-card')).toBeVisible();
+    await page.getByRole('button', { name: 'Statement' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer.getByRole('radio', { name: /Spreadsheet/ })).toBeChecked();
+    await expect(drawer.getByRole('button', { name: 'Download' })).toBeVisible();
+  });
+});
+
+test('A PDF that takes a while shows the making wait, then the still-making line, then opens', { tag: '@portal.client-statement.pdf-making-wait' }, async ({ page, step }) => {
+  const api = statementClient();
+  const release = api.hold('POST', new RegExp(`^/v1/customers/${C1}/statement/pdf$`));
+
+  await step('Open the client, press Statement, then Open PDF while the server is slow', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Open PDF' }).click();
+  });
+
+  await step('The wait says "Making the statement…" with its bar, and Open PDF is busy', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await expect(drawer.getByRole('status').filter({ hasText: 'Making the statement…' })).toBeVisible();
+    await expect(drawer.locator('.hp-statement-making-bar')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Open PDF' })).toBeDisabled();
+  });
+
+  await step('After 3 seconds: "Long statement, still making it…"', async () => {
+    await expect(page.getByRole('dialog', { name: 'Statement' }).getByText('Long statement, still making it…')).toBeVisible({ timeout: 5000 });
+  });
+
+  await step('The server answers: the PDF opens and the drawer closes', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), Promise.resolve(release())]);
+    expect(download.suggestedFilename()).toMatch(/^statement-Client-1-all_\d{4}-\d{2}-\d{2}\.pdf$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+test('Turning the link off offers Undo with a draining bar, and Undo brings the same link back', { tag: '@portal.client-statement.live-link-undo' }, async ({ page, step }) => {
+  const api = statementClient();
+
+  await step('Open the client, press Statement and Create link', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    const section = page.getByRole('region', { name: 'Live statement link' });
+    await section.getByRole('button', { name: 'Create link' }).click();
+    await expect(section).toContainText('On');
+  });
+
+  await step('Turn off, and Turn off again: "Link turned off" with Undo and a draining bar', async () => {
+    const section = page.getByRole('region', { name: 'Live statement link' });
+    await section.getByRole('button', { name: 'Turn off' }).click();
+    await section.getByRole('button', { name: 'Turn off' }).click();
+    await expect(section).toContainText('No active link');
+    const toast = page.getByTestId('toast-live');
+    await expect(toast).toContainText('Link turned off');
+    await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(toast.locator('.hp-toast-drain')).toBeVisible();
+  });
+
+  await step('Press Undo: the same link is on again', async () => {
+    const id = api.statementLinks[0]!.id;
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('region', { name: 'Live statement link' })).toContainText('On');
+    expect(api.statementLinks).toHaveLength(1);
+    expect(api.statementLinks[0]!.id).toBe(id);
+    expect(api.statementLinks[0]!.revokedAt).toBeNull();
+  });
+});

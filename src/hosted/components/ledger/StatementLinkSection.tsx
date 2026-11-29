@@ -10,8 +10,8 @@ import { useToast } from '../Toast';
 /**
  * MUT-665 (ADR-355 point 9): the live statement link for this client in the chosen currency. Owner only and on the
  * PDF formats only; the drawer decides when it shows. No link: Create link. On: its open count and date, Copy link,
- * and Turn off behind the in-place confirm (DESIGN.md › Destructive confirm), then an Undo toast (the server allows it for 10 minutes while no newer link
- * exists). Printing never makes a link.
+ * and Turn off behind the in-place confirm (DESIGN.md › Destructive confirm), then an Undo toast with the wireframe's 6 s
+ * drain bar (the server allows Undo for 10 minutes while no newer link exists). Printing never makes a link.
  */
 
 export interface StatementLinkSectionProps {
@@ -47,7 +47,7 @@ export function StatementLinkSection({ profileId, customerId, currency, language
     actions.turnOff.mutate(current.id, {
       onSuccess: () => {
         setConfirming(false);
-        showToast(t('hosted.ledger.statement.link.offDone'), { tone: 'info', motion: 'undo', action: { label: t('hosted.ledger.statement.link.undo'), onAction: () => restore(current) } });
+        showToast(t('hosted.ledger.statement.link.offDone'), { tone: 'info', motion: 'undo', drain: true, action: { label: t('hosted.ledger.statement.link.undo'), onAction: () => restore(current) } });
       },
       onError: failed,
     });

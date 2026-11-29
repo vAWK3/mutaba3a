@@ -7,11 +7,13 @@ import type { LedgerPeriod } from '../../data/filters';
 import { openPdf } from '../../data/issuedQueries';
 import { useProjectDirectory } from '../../data/queries';
 import { fetchFullStatement, StatementTooLargeError } from '../../data/statementExport';
+import { initialStatementFormat, readStatementFormat, rememberStatementFormat, STATEMENT_FORMATS, statementFormatKey, type StatementFormat } from '../../data/statementFormat';
 import type { StatementLanguage } from '../../data/statementLinks';
 import { periodRange, useCustomerBalances, useCustomerStatement } from '../../data/statementQueries';
 import { formatDay, todayLocalISO } from '../../format/dates';
 import { formatBalance } from '../../format/ledger';
 import { buildStatementCsv, statementFileName, type FullStatement, type StatementCsvLabels } from '../../format/statementCsv';
+import { useMeOrNull } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { Drawer } from '../Drawer';
 import { AlertIcon } from '../Icons';
@@ -19,6 +21,7 @@ import { RadioCards } from '../RadioCards';
 import { Scene } from '../Scene';
 import { useToast } from '../Toast';
 import { StatementLinkSection } from './StatementLinkSection';
+import { useStatementMaking, type StatementMakingPhase } from './useStatementMaking';
 
 /**
  * MUT-9 (ADR-355): download the client's statement as a CSV. A drawer over the ledger card (`?statement=true`): it shows
@@ -32,6 +35,11 @@ import { StatementLinkSection } from './StatementLinkSection';
  * note for the PDFs; the live link section for the owner on the PDF formats. Signed out the server's PDF and link routes
  * do not exist, so only the spreadsheet shows and the drawer is MUT-9's. A viewer who does not own the profile starts
  * on For the accountant.
+ *
+ * MUT-665 round 2 (Basel, 2026-11-29): the drawer opens on the format last picked for this profile (`statementFormat.ts`,
+ * per person and profile, within what the viewer is offered). A period with no movements still prints when it has an
+ * opening balance (the statement is that balance alone). A PDF that takes a while shows the making wait
+ * (`useStatementMaking`, motion-statement-making's portal bar).
  */
 
 const KINDS = ['CHARGE', 'CREDIT', 'PAYMENT', 'PAYMENT_REVERSAL', 'REFUND'] as const;
@@ -39,7 +47,7 @@ const METHODS = ['BANK', 'CASH'] as const;
 const FORM_ID = 'hosted-statement-download';
 
 type Failure = 'failed' | 'tooLarge';
-export type StatementFormat = 'CLIENT' | 'ACCOUNTANT' | 'CSV';
+export type { StatementFormat };
 type PdfFormat = Exclude<StatementFormat, 'CSV'>;
 const STATEMENT_LANGUAGES: readonly StatementLanguage[] = ['ar', 'he', 'en'];
 /** The server's cap on the note (MUT-665 brief, i18n section). */
@@ -66,15 +74,24 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   const ids = useId();
   const projects = useProjectDirectory(profileId, customerId);
   const balances = useCustomerBalances(profileId);
-  const [format, setFormat] = useState<StatementFormat>(signedOut ? 'CSV' : owner ? 'CLIENT' : 'ACCOUNTANT');
+  const userId = useMeOrNull()?.user.id;
+  // Signed out there is no person to keep a format for, and only the spreadsheet anyway.
+  const formatKey = !signedOut && userId ? statementFormatKey(userId, profileId) : null;
+  const [format, setFormat] = useState<StatementFormat>(() => initialStatementFormat({ signedOut, owner, remembered: formatKey ? readStatementFormat(formatKey) : null }));
+  const pick = (next: StatementFormat) => {
+    setFormat(next);
+    if (formatKey) rememberStatementFormat(formatKey, next);
+  };
   const [currency, setCurrency] = useState<Currency>(shown && currencies.includes(shown) ? shown : currencies[0]!);
   const [statementLanguage, setStatementLanguage] = useState<StatementLanguage>(() => statementLanguageFor(language));
   const [note, setNote] = useState('');
   const pdf = format !== 'CSV';
   // The ledger card has this query in hand already; an empty period has nothing to print.
   const ledger = useCustomerStatement(profileId, customerId, pdf ? currency : undefined, period);
-  const empty = pdf && ledger.isSuccess && ledger.data.lines.length === 0;
+  // Nothing to print: no movements and no opening balance. An opening balance alone still prints (Basel, 2026-11-29).
+  const empty = pdf && ledger.isSuccess && ledger.data.lines.length === 0 && isZeroAmount(ledger.data.head.openingBalance);
   const [pending, setPending] = useState(false);
+  const making = useStatementMaking();
   const [failure, setFailure] = useState<Failure | null>(null);
   const controller = useRef<AbortController | null>(null);
   // Closing the drawer (or leaving the page) cancels what is in flight, quietly.
@@ -112,13 +129,17 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
     if (pending || empty || format === 'CSV') return;
     setFailure(null);
     setPending(true);
+    making.start();
     try {
       const trimmed = note.trim();
       const body = { layout: format, currency, language: statementLanguage, ...range, ...(format === 'CLIENT' && trimmed ? { note: trimmed } : {}) };
       const blob = await api.statementPdf(profileId, customerId, body);
+      await making.finish();
+      if (formatKey) rememberStatementFormat(formatKey, format);
       openPdf(blob, statementFileName(clientName, range.from ?? null, range.to ?? null, todayLocalISO()).replace(/\.csv$/, '.pdf'));
       onClose();
     } catch (error) {
+      making.stop();
       setFailure(error instanceof ApiError && error.code === 'STATEMENT_TOO_LONG' ? 'tooLarge' : 'failed');
       setPending(false);
     }
@@ -138,6 +159,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
       const head = sections[0]?.statement;
       const csv = buildStatementCsv({ client: clientName, generatedOn: today, sections, labels: labels(), matterName: (id) => projects.data?.get(id)?.name });
       saveBlobAs(new Blob([csv], { type: 'text/csv;charset=utf-8' }), statementFileName(clientName, head?.from ?? null, head?.to ?? null, today));
+      if (formatKey) rememberStatementFormat(formatKey, 'CSV');
       showToast(t('hosted.ledger.statement.done'), { tone: 'info' });
       onClose();
     } catch (error) {
@@ -158,7 +180,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={pdf ? empty : projects.isLoading}>
+          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={pdf ? empty || pending : projects.isLoading}>
             {t(pdf ? 'hosted.ledger.statement.open' : 'hosted.ledger.statement.download')}
           </Button>
         </div>
@@ -188,10 +210,10 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
               labelledBy={`${ids}-format`}
               value={format}
               onChange={(next) => {
-                setFormat(next);
+                pick(next);
                 setFailure(null);
               }}
-              options={(['CLIENT', 'ACCOUNTANT', 'CSV'] as const).map((value) => ({
+              options={STATEMENT_FORMATS.map((value) => ({
                 value,
                 label: t(`hosted.ledger.statement.formats.${value}`),
                 note: t(`hosted.ledger.statement.formatNotes.${value}`),
@@ -233,6 +255,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
                 <textarea id={`${ids}-note`} className="input" rows={2} dir="auto" maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
               </div>
             )}
+            <MakingStatus phase={making.phase} />
             {owner && <StatementLinkSection profileId={profileId} customerId={customerId} currency={currency} language={statementLanguage} />}
           </>
         ) : (
@@ -252,6 +275,35 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
       </form>
     </Drawer>
   );
+}
+
+/**
+ * The making wait (motion-statement-making, portal): the status line and the thin indeterminate bar, then the "still
+ * making it" line at 3 s. The region is always there (empty until the wait shows), so its words are announced; the bar
+ * is decoration. On ready the bar fills to full width. Reduced motion: the bar rests, then jumps to full.
+ */
+function MakingStatus({ phase }: { phase: StatementMakingPhase | null }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hp-statement-making" role="status" data-testid="statement-making">
+      {phase && (
+        <>
+          <span className="hp-statement-making-line">
+            <span>{t('hosted.ledger.statement.making')}</span>
+            <span className={phase === 'ready' ? 'hp-statement-making-bar hp-statement-making-bar--ready' : 'hp-statement-making-bar'} aria-hidden="true">
+              <i />
+            </span>
+          </span>
+          {phase === 'slow' && <span className="hp-statement-making-slow">{t('hosted.ledger.statement.makingSlow')}</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** An API amount ("0.00", "-0.00", "1200.50") that is zero. */
+function isZeroAmount(amount: string): boolean {
+  return /^-?0*(\.0*)?$/.test(amount);
 }
 
 /** The layout's glyph (Claude Design, MUT-665): quiet, or full ink with the nuqta when picked; `Scene` picks `-rtl`. */
