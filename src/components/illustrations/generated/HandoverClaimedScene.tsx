@@ -4,21 +4,21 @@ import type { SceneArtProps } from './types';
 export function HandoverClaimedScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M20 146h120"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
-      <path d={"M28 80V70a5 5 0 0 1 5-5h16l9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(38.00 80.00) scale(1.0000) translate(-38.00 -80.00)"} data-part="tab" />
-      <path d={"M28 80V70a5 5 0 0 1 5-5h16l9 15z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(38.00 80.00) scale(1.0000) translate(-38.00 -80.00)"} data-part="tab-claimed" />
+      <path d={"M 20,146 l 120,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
+      <path d={"M 28,80 L 28,70 a 5,5 0 0,1 5,-5 l 16,0 l 9,15 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
+      <path d={"M 28,80 L 28,70 a 5,5 0 0,1 5,-5 l 16,0 l 9,15 z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab-claimed" />
       <rect x={"26"} y={"78"} width={"108"} height={"68"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
       <rect x={"26"} y={"92"} width={"108"} height={"54"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
-      <g transform={"rotate(-0.00 106.00 114.00)"} data-part="key">
-        <path d={"M95.00 114.00H61.00M69.00 114.00v8M62.00 114.00v7"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"106.00"} cy={"114.00"} r={"11"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"106.00"} cy={"114.00"} r={"5"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <g data-part="key">
+        <path d={"M 95,114 L 61,114 M 69,114 l 0,8 M 62,114 l 0,7"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"106"} cy={"114"} r={"11"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"106"} cy={"114"} r={"5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       </g>
       <g data-part="sparkles">
-        <path d={"M128 40v10M123 45h10"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(128.00 45.00) scale(1.0000) translate(-128.00 -45.00)"} />
-        <circle cx={"34"} cy={"46"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"104"} cy={"52"} r={"3.50"} fill={"var(--m-peach-strong)"} />
-        <circle cx={"146"} cy={"96"} r={"3.00"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
+        <path d={"M 128,40 l 0,10 M 123,45 l 10,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"34"} cy={"46"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"104"} cy={"52"} r={"3.5"} fill={"var(--m-peach-strong)"} stroke={"none"} />
+        <circle cx={"146"} cy={"96"} r={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
       </g>
     </svg>
   );

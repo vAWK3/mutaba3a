@@ -18,6 +18,8 @@ export interface SegmentedTabsProps<T = string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** Names the tab list for a screen reader (MUT-309: the receipt's "Save as" choice). */
+  label?: string;
 }
 
 export function SegmentedTabs<T = string>({
@@ -25,9 +27,10 @@ export function SegmentedTabs<T = string>({
   value,
   onChange,
   className,
+  label,
 }: SegmentedTabsProps<T>) {
   return (
-    <div className={cn('segment-tabs', className)} role="tablist">
+    <div className={cn('segment-tabs', className)} role="tablist" aria-label={label}>
       {options.map((option, index) => {
         const isSelected = option.value === value;
         return (

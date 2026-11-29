@@ -4,16 +4,16 @@ import type { SceneArtProps } from './types';
 export function LedgerEmptyScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"translate(0 -6)"} data-part="book">
-        <path d={"M80 98Q58 86 26 92V134Q58 128 80 140Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M80 98Q102 86 134 92V134Q102 128 80 140Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M38 106h28M38 118h28M94 106h28M94 118h28"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} />
+      <g data-part="book">
+        <path d={"M 80,92 Q 58,80 26,86 L 26,128 Q 58,122 80,134 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 80,92 Q 102,80 134,86 L 134,128 Q 102,122 80,134 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 38,100 l 28,0 M 38,112 l 28,0 M 94,100 l 28,0 M 94,112 l 28,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} />
       </g>
-      <circle cx={"80"} cy={"52"} r={"16"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeDasharray={"2 6"} strokeLinecap={"round"} data-part="ring" />
-      <circle cx={"80"} cy={"52"} r={"8"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"80"} cy={"52"} r={"16"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeLinecap={"round"} strokeDasharray={"2 6"} data-part="ring" />
+      <circle cx={"80"} cy={"52"} r={"8"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="sparkles">
-        <circle cx={"34"} cy={"58"} r={"3"} fill={"var(--m-primary)"} />
-        <path d={"M126 40v10M121 45h10"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"34"} cy={"58"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <path d={"M 126,40 l 0,10 M 121,45 l 10,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
     </svg>
   );

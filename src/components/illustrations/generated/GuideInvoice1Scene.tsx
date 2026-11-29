@@ -4,26 +4,20 @@ import type { SceneArtProps } from './types';
 export function GuideInvoice1Scene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"translate(20 32)"}>
-        <rect x={"14"} y={"2"} width={"92"} height={"92"} rx={"12"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"28"} cy={"16"} r={"6"} fill={"var(--m-primary)"} />
-        <g>
-          <path d={"M25 16l2.2 2.2 4-4.4"} fill={"none"} stroke={"var(--m-field-bg)"} strokeWidth={2} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        </g>
-        <path d={"M40 16h48"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"28"} cy={"32"} r={"6"} fill={"var(--m-primary)"} />
-        <g>
-          <path d={"M25 32l2.2 2.2 4-4.4"} fill={"none"} stroke={"var(--m-field-bg)"} strokeWidth={2} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        </g>
-        <path d={"M40 32h40"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"18"} y={"40"} width={"84"} height={"16"} rx={"7"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeDasharray={"2 5"} strokeLinecap={"round"} />
-        <circle cx={"28"} cy={"48"} r={"5.5"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        <path d={"M40 48h44"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"28"} cy={"64"} r={"5.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} />
-        <path d={"M40 64h34"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} opacity={"0.55"} />
-        <circle cx={"28"} cy={"80"} r={"5.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} />
-        <path d={"M40 80h42"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} opacity={"0.55"} />
-      </g>
+      <rect x={"34"} y={"34"} width={"92"} height={"92"} rx={"12"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"48"} cy={"48"} r={"6"} fill={"var(--m-primary)"} stroke={"none"} />
+      <path d={"M 45,48 l 2.2,2.2 l 4,-4.4"} fill={"none"} stroke={"var(--m-field-bg)"} strokeWidth={2} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 60,48 l 48,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"48"} cy={"64"} r={"6"} fill={"var(--m-primary)"} stroke={"none"} />
+      <path d={"M 45,64 l 2.2,2.2 l 4,-4.4"} fill={"none"} stroke={"var(--m-field-bg)"} strokeWidth={2} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 60,64 l 40,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"38"} y={"72"} width={"84"} height={"16"} rx={"7"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeLinecap={"round"} strokeDasharray={"2 5"} />
+      <circle cx={"48"} cy={"80"} r={"5.5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <path d={"M 60,80 l 44,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"48"} cy={"96"} r={"5.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} />
+      <path d={"M 60,96 l 34,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} opacity={"0.55"} />
+      <circle cx={"48"} cy={"112"} r={"5.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} />
+      <path d={"M 60,112 l 42,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} opacity={"0.55"} />
     </svg>
   );
 }

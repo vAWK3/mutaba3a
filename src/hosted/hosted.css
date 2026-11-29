@@ -2387,16 +2387,16 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 
 /* MUT-788: the signup choice, the business screen, the receipt tour and Home's Get started card.
    Motion per docs/design/motion/2026-11-29-mut-788: --ease-spring; reduced motion shows the final frame (a 150 ms fade). */
-.hp-signup-choice .hp-signup-tiles { display: grid; gap: 12px; margin-top: 8px; }
-.hp-signup-tile { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--m-border, var(--line)); border-radius: 18px; background: var(--surface); color: inherit; font: inherit; font-size: 17px; font-weight: 600; text-align: start; width: 100%; cursor: pointer; transition: transform 200ms var(--ease-spring), border-color 160ms var(--ease-spring), background-color 160ms var(--ease-spring); }
+.hp-signup-choice .hp-signup-tiles { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.hp-signup-tile { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: inherit; font: inherit; font-size: var(--text-body); font-weight: 600; text-align: start; width: 100%; cursor: pointer; transition: transform 200ms var(--ease-spring), border-color 160ms var(--ease-spring), background-color 160ms var(--ease-spring); }
 .hp-signup-tile:active { transform: scale(0.98); transition-duration: 120ms; }
 .hp-signup-tile:hover, .hp-signup-tile:focus-visible, .hp-signup-tile[aria-pressed="true"] { border-color: var(--m-primary); background: var(--m-lavender); outline: none; }
-.hp-signup-tile-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--m-field-bg); display: grid; place-items: center; flex: none; color: var(--m-primary); }
-.hp-signup-scene { display: grid; place-items: center; margin: 0 auto 12px; width: 160px; max-width: 100%; }
+.hp-signup-tile-icon { width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--m-field-bg); display: grid; place-items: center; flex: none; color: var(--m-lavender-ink); }
+.hp-signup-scene { display: grid; place-items: center; margin: 0 auto var(--space-3); width: 160px; max-width: 100%; }
 .hp-signup-scene svg { width: 160px; height: auto; max-width: 100%; }
-.hp-signup-count { color: var(--m-lavender-ink); font-weight: 600; margin: 0 0 12px; }
-.hp-signup-dots { display: flex; gap: 8px; justify-content: center; margin: 4px 0 16px; }
-.hp-signup-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m-border, var(--line)); transition: background-color 200ms var(--ease-spring); }
+.hp-signup-count { color: var(--m-lavender-ink); font-weight: 600; margin: 0 0 var(--space-3); }
+.hp-signup-dots { display: flex; gap: var(--space-2); justify-content: center; margin: var(--space-1) 0 var(--space-4); }
+.hp-signup-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background-color 200ms var(--ease-spring); }
 .hp-signup-dot[data-active="true"] { background: var(--m-primary); }
 .hp-signup-choice, .hp-signup-business, .hp-signup-scan { animation: hp-signup-in 240ms var(--ease-spring) both; }
 @keyframes hp-signup-in { from { opacity: 0; transform: translate(-14px, 0); } to { opacity: 1; transform: none; } }
@@ -2427,3 +2427,47 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
   .hp-signup-tile:active { transform: none; }
 }
 @keyframes hp-fade-150 { from { opacity: 0; } to { opacity: 1; } }
+
+/* MUT-309: vendor bills (Spent › Bills, the bill drawer, We owe on Owed). Logical properties and tokens only. */
+.hp-strips { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); flex: 1; }
+.hp-strip--titled { flex: 1 1 18rem; }
+.hp-strip-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
+.hp-strip-title { font-size: var(--text-label); color: var(--muted); font-weight: var(--weight-semibold); }
+.hp-strip-head .hp-link-button { min-height: 44px; }
+.hp-bills-payables { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-3); }
+.hp-bills-aging { display: flex; flex-wrap: wrap; row-gap: var(--space-2); }
+.hp-bills-aging .hp-stat-value { font-weight: var(--weight-normal); }
+.hp-bills-bar { justify-content: space-between; margin-block-end: var(--space-1); }
+.hp-cell-sub { display: block; font-size: var(--text-label); color: var(--muted); }
+.hp-bill-terms { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+.hp-bill-term { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: var(--text-label); cursor: pointer; }
+.hp-bill-term[aria-pressed='true'] { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-bill-term:disabled { opacity: 0.5; cursor: default; }
+.hp-bill-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-end: var(--space-3); }
+.hp-bill-title { color: var(--muted); }
+.hp-bill-amounts { margin-block-end: var(--space-4); }
+.hp-bill-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1-5) var(--space-4); margin: 0 0 var(--space-4); }
+.hp-bill-facts > div { display: contents; }
+.hp-bill-facts dt { color: var(--muted); font-size: var(--text-label); }
+.hp-bill-facts dd { margin: 0; }
+.hp-bill-section { margin-block-start: var(--space-4); }
+.hp-bill-section h3 { font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); margin: 0 0 var(--space-2); }
+.hp-bill-payments, .hp-bill-receipts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-bill-payment, .hp-bill-receipts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); min-height: 44px; }
+.hp-bill-payment + .hp-bill-payment, .hp-bill-receipts li + li { border-top: 1px solid var(--divider); }
+.hp-bill-payment-main { display: flex; flex-direction: column; flex: 1; min-width: 10rem; }
+.hp-bill-payment-meta { font-size: var(--text-label); color: var(--muted); }
+.hp-bill-payment--reversed .hp-bill-payment-main bdi, .hp-bill-payment--reversed .num { text-decoration: line-through; color: var(--muted); }
+.hp-bill-payment .hp-passkey-confirm { width: 100%; }
+.hp-bill-method { border: 0; padding: 0; margin: 0 0 var(--space-4); }
+.hp-bill-method-options { display: flex; gap: var(--space-2); }
+.hp-bill-method-option { flex: 1; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.hp-bill-method-option:has(input:checked) { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-bill-after { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
+.hp-posted-by-bill { margin-block-end: var(--space-4); }
+.hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
+.hp-receipt-save-as { margin-block-end: var(--space-4); }
+@media (max-width: 480px) {
+  .hp-bill-method-options { flex-direction: column; }
+  .hp-bills-aging .hp-stat { flex: 1 1 45%; border-inline-end: 0; padding-inline-start: 0; }
+}

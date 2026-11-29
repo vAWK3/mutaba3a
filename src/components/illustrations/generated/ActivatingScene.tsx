@@ -6,9 +6,9 @@ export function ActivatingScene({ size = 120, className }: SceneArtProps) {
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
       <rect x={"18"} y={"22"} width={"84"} height={"54"} rx={"9"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="card" />
       <rect x={"28"} y={"34"} width={"16"} height={"12"} rx={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="chip" />
-      <path d={"M28 62h22"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="bars" />
-      <path d={"M68 58l6 6 13-13"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"31"} strokeDashoffset={"0.00"} data-part="check" />
-      <circle cx={"102.00"} cy={"22.00"} r={"6.00"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <path d={"M 28,62 l 22,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="bars" />
+      <path d={"M 68,58 l 6,6 l 13,-13"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"31"} data-part="check" />
+      <circle cx={"102"} cy={"22"} r={"6"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
     </svg>
   );
 }

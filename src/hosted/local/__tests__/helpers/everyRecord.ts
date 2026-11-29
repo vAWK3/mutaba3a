@@ -32,7 +32,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   // orgs (MUT-300): an owned Business profile with a pending firm request, and one with firm features on
   const audit = { actorId: user.id, requestId: null };
   for (const slug of ['studio-requested', 'studio-firm']) {
-    const owned = await store.organizations.createOwned(user.id, { name: 'Studio', slug, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: AT }, 6, audit);
+    const owned = await store.organizations.createOwned(user.id, { name: 'Studio', slug, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: AT, address: { line1: '12 Rukab St', city: 'Ramallah', postalCode: 'P600', country: 'PS' } }, 6, audit);
     if (owned.kind !== 'created') throw new Error('the fixture person is at the owned-profile cap');
     if (slug === 'studio-requested') await store.organizations.requestFirm(owned.organization.id, user.id, AT, audit);
     else await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
@@ -280,10 +280,17 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.users.setOfferMail(other.id, 'OFF', LATER);
   // MUT-675: the Get started card's dismissal, so the fingerprint sees getStartedDismissedAt with a value
   await store.users.setGetStartedDismissedAt(other.id, LATER, LATER);
-  // MUT-787 (ADR-363): the account roles, so the fingerprint sees businessAt, privateChosenAt and accountantAt with a value
-  await store.users.recordSignupChoice(other.id, 'business', LATER);
-  await store.users.recordSignupChoice(other.id, 'private', LATER);
+  // MUT-787: the accountant role follows the approval, so the fingerprint sees accountantAt with a value
   await store.provision.setApproval({ userId: other.id, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: LATER });
+  // MUT-788: and a person who chose "For a business" at signup (businessAt)
+  const signupLink = await store.accountSetup.issueSignup({ email: 'dana@firm.ps', locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: 'd'.repeat(64), at: AT, expiresAt: LATER });
+  await store.accountSetup.redeemSignup({
+    tokenDigest: signupLink.tokenDigest, passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at: AT, displayName: 'Dana', status: 'ACTIVE', review: null, trialStartsAt: null, businessAt: AT,
+    personal: { name: 'Personal', slug: 'personal-dana', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    terms: { version: '2026-10-19', locale: 'ar', textSha256: 'e'.repeat(64), surface: 'portal', clientRelease: null }, auditFor: () => [],
+  });
+  // MUT-787 (ADR-363): the private choice, so the fingerprint sees privateChosenAt with a value
+  await store.users.recordSignupChoice(other.id, 'private', LATER);
 
   // ints: a connection that was later disconnected (on the other person's profile: one connection per profile and provider)
   const [otherMembership] = await store.memberships.listByUser(other.id);

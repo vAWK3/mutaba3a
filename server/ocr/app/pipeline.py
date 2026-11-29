@@ -107,11 +107,12 @@ class Reader:
         gray = self._prepare(turn(page, deg), hint, flat)
         return (gray, *self._read_page(gray, timings))
 
-    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None) -> dict[str, Any]:
+    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None, first_page: int = 1) -> dict[str, Any]:
         """`time_left`: seconds until the request's deadline (MUT-540, D10), so a page's orientation retry is skipped
-        rather than run into it; None (tests, the benchmark's inline worker) for no bound."""
+        rather than run into it; None (tests, the benchmark's inline worker) for no bound. `first_page` (MUT-791): the
+        PDF page the read starts on; the answer's `pageTotal` says how many the PDF has."""
         started = time.perf_counter()
-        decoded = decode(body, content_type)
+        decoded = decode(body, content_type, first_page)
         decode_ms = _ms(started)
         t = time.perf_counter()
         qr = read_qr(decoded.pages_for_qr)
@@ -120,7 +121,7 @@ class Reader:
             fix = layer_fixer(decoded.pdf_text)
             placed = _placed(decoded.pdf_lines, fix)
             log.info("read", extra={"stats": {"engine": ENGINE_PDF_TEXT, "pages": decoded.page_count, "chars": len(decoded.pdf_text), "runs": len(placed), "decodeMs": decode_ms, **qr_stats}})
-            return {"engine": ENGINE_PDF_TEXT, "lines": placed, "pdfText": fix(decoded.pdf_text)[:MAX_PDF_TEXT], "pages": decoded.page_count, "qr": qr}
+            return {"engine": ENGINE_PDF_TEXT, "lines": placed, "pdfText": fix(decoded.pdf_text)[:MAX_PDF_TEXT], "pages": decoded.page_count, "pageTotal": decoded.page_total, "qr": qr}
 
         lines: list[dict[str, Any]] = []
         offset = 0.0
@@ -149,6 +150,8 @@ class Reader:
                     "text": seg.text[:MAX_LINE_CHARS],
                     "conf": round(max(0.0, min(1.0, seg.conf)), 4),
                     "box": [round(x0, 1), round(y0 + offset, 1), round(x1, 1), round(y1 + offset, 1)],
+                    # MUT-791: the PDF page (1-based) this line was read on.
+                    "page": decoded.first_page + index,
                 }
                 line_script = script_of(seg.text)
                 if line_script:
@@ -161,7 +164,7 @@ class Reader:
             "read",
             extra={"stats": {"engine": ENGINE_OCR, "pages": decoded.page_count, "lines": len(lines), "scripts": scripts, "hint": hint, **turns, **timings, **qr_stats, "totalMs": _ms(started)}},
         )
-        return {"engine": ENGINE_OCR, "lines": lines, "pages": decoded.page_count, "qr": qr}
+        return {"engine": ENGINE_OCR, "lines": lines, "pages": decoded.page_count, "pageTotal": decoded.page_total, "qr": qr}
 
 
 def _placed(runs: list[dict], fix) -> list[dict]:
@@ -172,6 +175,8 @@ def _placed(runs: list[dict], fix) -> list[dict]:
         if not text:
             continue
         line: dict[str, Any] = {"text": text, "conf": run["conf"], "box": run["box"]}
+        if "page" in run:
+            line["page"] = run["page"]
         run_script = script_of(text)
         if run_script:
             line["script"] = run_script

@@ -641,6 +641,19 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
+  // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
+  // expiry run on the store beneath the guard.
+  bankStatementReads: {
+    create: { write: 'expenses' },
+    get: { read: 'expenses' },
+    remove: { write: 'expenses' },
+    claim: 'operator',
+    saveWindow: 'operator',
+    finish: 'operator',
+    release: 'operator',
+    listPendingForSweep: 'operator',
+    listExpired: 'operator',
+  },
 };
 
 export interface StoreGuard {

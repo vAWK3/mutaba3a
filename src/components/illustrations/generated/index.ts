@@ -11,6 +11,8 @@ import { CodeLockedScene } from './CodeLockedScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
 import { EmptyStateScene } from './EmptyStateScene';
+import { GetstartedCardRtlScene } from './GetstartedCardRtlScene';
+import { GetstartedCardScene } from './GetstartedCardScene';
 import { GetstartedDoneRtlScene } from './GetstartedDoneRtlScene';
 import { GetstartedDoneScene } from './GetstartedDoneScene';
 import { GiftMonthScene } from './GiftMonthScene';
@@ -108,6 +110,11 @@ import { PilotWelcome2Scene } from './PilotWelcome2Scene';
 import { PilotWelcome3RtlScene } from './PilotWelcome3RtlScene';
 import { PilotWelcome3Scene } from './PilotWelcome3Scene';
 import { PlanUpgradedScene } from './PlanUpgradedScene';
+import { PrivateIntroRtlScene } from './PrivateIntroRtlScene';
+import { PrivateIntroScene } from './PrivateIntroScene';
+import { PrivateReviewRtlScene } from './PrivateReviewRtlScene';
+import { PrivateReviewScene } from './PrivateReviewScene';
+import { PrivateSavedScene } from './PrivateSavedScene';
 import { ReceiptsSentRtlScene } from './ReceiptsSentRtlScene';
 import { ReceiptsSentScene } from './ReceiptsSentScene';
 import { ShareEndedScene } from './ShareEndedScene';
@@ -131,6 +138,8 @@ export const SCENE_ART = {
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
   'empty-state': EmptyStateScene,
+  'getstarted-card-rtl': GetstartedCardRtlScene,
+  'getstarted-card': GetstartedCardScene,
   'getstarted-done-rtl': GetstartedDoneRtlScene,
   'getstarted-done': GetstartedDoneScene,
   'gift-month': GiftMonthScene,
@@ -228,6 +237,11 @@ export const SCENE_ART = {
   'pilot-welcome-3-rtl': PilotWelcome3RtlScene,
   'pilot-welcome-3': PilotWelcome3Scene,
   'plan-upgraded': PlanUpgradedScene,
+  'private-intro-rtl': PrivateIntroRtlScene,
+  'private-intro': PrivateIntroScene,
+  'private-review-rtl': PrivateReviewRtlScene,
+  'private-review': PrivateReviewScene,
+  'private-saved': PrivateSavedScene,
   'receipts-sent-rtl': ReceiptsSentRtlScene,
   'receipts-sent': ReceiptsSentScene,
   'share-ended': ShareEndedScene,

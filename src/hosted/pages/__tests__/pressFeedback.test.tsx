@@ -39,6 +39,7 @@ describe('every portal button presses (L10)', () => {
 
     // MUT-425: the account menu and the profile switcher became the You page; MUT-426's island opens it
     await openYou(user, 'account');
+    await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
     expect(await screen.findByRole('button', { name: /^Sign out/ })).toBeInTheDocument();
     expect(unpressable()).toEqual([]);
 

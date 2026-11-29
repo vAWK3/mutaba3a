@@ -4,27 +4,27 @@ import type { SceneArtProps } from './types';
 export function GiftUsedScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M18 140h124"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
-      <path d={"M24 62h62"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} opacity={"0.55"} data-part="limit" />
-      <path d={"M78 140c8-2 12-6 18-4"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeDasharray={"1 9"} data-part="path" />
-      <path d={"M32 116h40l-4 24h-32z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot" />
-      <path d={"M52 106Q47 86.00 52 66.00"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="stem" />
-      <path d={"M52 90q-18-2-22-14q16-2 22 14z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(52.00 90.00) scale(1.0000) translate(-52.00 -90.00)"} />
-      <path d={"M52 76q18-2 22-14q-16-2-22 14z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(52.00 76.00) scale(1.0000) translate(-52.00 -76.00)"} />
+      <path d={"M 18,140 l 124,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
+      <path d={"M 24,62 l 62,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} opacity={"0.55"} data-part="limit" />
+      <path d={"M 78,140 c 8,-2 12,-6 18,-4"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeDasharray={"1 9"} data-part="path" />
+      <path d={"M 32,116 l 40,0 l -4,24 l -32,0 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot" />
+      <path d={"M 52,106 Q 47,86 52,66"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="stem" />
+      <path d={"M 52,90 q -18,-2 -22,-14 q 16,-2 22,14 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 52,76 q 18,-2 22,-14 q -16,-2 -22,14 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       <rect x={"26"} y={"106"} width={"52"} height={"12"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot-rim" />
       <g data-part="bow">
-        <path d={"M52 112l-11-7v14zM52 112l11-7v14z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"52"} cy={"112"} r={"3.5"} fill={"var(--m-primary)"} />
+        <path d={"M 52,112 l -11,-7 l 0,14 z M 52,112 l 11,-7 l 0,14 z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"52"} cy={"112"} r={"3.5"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
-      <circle cx={"52"} cy={"58.40"} r={"8.00"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"52"} cy={"58.4"} r={"8"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="door">
-        <path d={"M98 140V68a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v72"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M134 62l12-6v90l-12-6z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"140"} cy={"102"} r={"2.5"} fill={"var(--m-primary)"} />
+        <path d={"M 98,140 L 98,68 a 6,6 0 0,1 6,-6 l 24,0 a 6,6 0 0,1 6,6 l 0,72"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 134,62 l 12,-6 l 0,90 l -12,-6 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"140"} cy={"102"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
       <g data-part="sparkles">
-        <path d={"M116 34v10M111 39h10"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"148"} cy={"40"} r={"3"} fill={"var(--m-primary)"} />
+        <path d={"M 116,34 l 0,10 M 111,39 l 10,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"148"} cy={"40"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
     </svg>
   );

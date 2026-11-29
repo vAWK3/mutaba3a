@@ -87,6 +87,8 @@ export function me(profiles: HostedProfile[] = [profile()], locale: 'en' | 'ar' 
       closure: null,
       // MUT-433: no operator-granted features unless a test says so.
       features: [] as string[],
+      // MUT-787: neither role unless a test says so.
+      roles: { business: false, accountant: false },
     },
     profiles,
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
@@ -154,4 +156,11 @@ export async function openYou(user: ReturnType<typeof renderPortal>['user'], par
   if (part === 'profiles') await user.click(screen.getByRole('link', { name: 'Profiles' }));
   if (part === 'account') await user.click(screen.getByRole('link', { name: 'Account' }));
   if (part === 'app') await user.click(screen.getByRole('link', { name: 'App' }));
+}
+
+/** 8523c99f: Sign out and Close my account are on Account's second screen, one row away. */
+export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) {
+  await openYou(user, 'account');
+  await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
+  await screen.findByRole('button', { name: /^Sign out$/ });
 }
