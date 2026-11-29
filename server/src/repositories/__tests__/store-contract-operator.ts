@@ -259,7 +259,10 @@ export function describeLedgerStoreOperatorContract(name: string, makeStore: () 
       const ids = async (q: string) => (await store.users.listForOperator({ q, limit: 50, cursor: null })).items.map((i) => i.user.id).sort();
       expect(await ids(`basel-${marker}`)).toEqual([byEmail.id]);
       expect(await ids(`basel ${marker.toUpperCase()}`)).toEqual([byName.id]);
-      expect((await ids('BaSeL')).filter((id) => [byEmail.id, byName.id].includes(id))).toEqual([byEmail.id, byName.id].sort());
+      // Scoped by the marker: a bare 'BaSeL' matches every Basel in the shared database, and the 50-row page
+      // can then miss these two when other files have created many (a flake under the parallel suite).
+      expect(await ids(`BaSeL-${marker}`)).toEqual([byEmail.id]);
+      expect(await ids(`rAnA bAsEl`)).toContain(byName.id);
       expect(await ids(`${marker}%`)).toEqual([]);
       expect(await ids(`${marker}_`)).toEqual([]);
       // ...and a literal one still matches itself.

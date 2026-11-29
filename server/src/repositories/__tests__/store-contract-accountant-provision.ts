@@ -185,13 +185,17 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
       it('lists unclaimed provisioned accounts, newest first, and drops one once it has a password', async () => {
         const store = await makeStore();
         const a = await accountant(store);
-        const first = created(await store.provision.create(provisionInput(a.userId, { at: at(10) })));
-        const second = created(await store.provision.create(provisionInput(a.userId, { at: at(20) })));
+        // Stamped from the clock, so newer than anything an earlier run left in a reused database: both sit at the top of the newest-first page.
+        const now = Date.now();
+        const firstAt = new Date(now + 1_000);
+        const secondAt = new Date(now + 2_000);
+        const first = created(await store.provision.create(provisionInput(a.userId, { at: firstAt })));
+        const second = created(await store.provision.create(provisionInput(a.userId, { at: secondAt })));
 
         const rows = await store.provision.listUnclaimed({ limit: 10 });
         const ids = rows.map((r) => r.userId);
         expect(ids.indexOf(second.user.id)).toBeLessThan(ids.indexOf(first.user.id));
-        expect(rows.find((r) => r.userId === first.user.id)).toMatchObject({ email: first.user.email, accountantUserId: a.userId, provisionedAt: at(10) });
+        expect(rows.find((r) => r.userId === first.user.id)).toMatchObject({ email: first.user.email, accountantUserId: a.userId, provisionedAt: firstAt });
 
         await store.users.setPassword(first.user.id, '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at(40));
         expect((await store.provision.listUnclaimed({ limit: 10 })).map((r) => r.userId)).not.toContain(first.user.id);
@@ -304,8 +308,18 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         await store.users.setPassword(claimed.user.id, '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at(40));
 
         const mine = (rows: Array<{ userId: string }>) => rows.map((r) => r.userId).filter((id) => [old.user.id, mid.user.id, claimed.user.id].includes(id));
-        expect(mine(await store.provision.sweepRows({ limit: 500 }))).toEqual([old.user.id, mid.user.id]);
-        const first = (await store.provision.sweepRows({ limit: 500 })).find((r) => r.userId === old.user.id)!;
+        // Every page, oldest first: a database reused by earlier runs holds more unclaimed rows than one page.
+        const sweepAll = async (): Promise<Awaited<ReturnType<typeof store.provision.sweepRows>>> => {
+          const all: Awaited<ReturnType<typeof store.provision.sweepRows>> = [];
+          for (;;) {
+            const last = all.at(-1);
+            const page = await store.provision.sweepRows({ limit: 500, ...(last ? { after: { provisionedAt: last.provisionedAt, userId: last.userId } } : {}) });
+            all.push(...page);
+            if (page.length < 500) return all;
+          }
+        };
+        expect(mine(await sweepAll())).toEqual([old.user.id, mid.user.id]);
+        const first = (await sweepAll()).find((r) => r.userId === old.user.id)!;
         expect(first).toMatchObject({ accountantUserId: a.userId, provisionedAt: at(10), locale: 'ar' });
         expect(mine(await store.provision.sweepRows({ limit: 500, after: { provisionedAt: at(10), userId: old.user.id } }))).toEqual([mid.user.id]);
 
@@ -320,7 +334,7 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect((await store.users.getById(old.user.id))?.closure).toMatchObject({ requestedAt: at(10), deleteAfter: at(50) });
         expect((await store.provision.setupLinkOf(old.user.id)) && (await store.accountSetup.findByDigest((await store.provision.setupLinkOf(old.user.id))!.tokenDigest))?.cancelledAt).toEqual(at(50));
         expect(await store.provision.expireUnclaimed({ userId: old.user.id, provisionedBefore: at(15), at: at(51), audit: [] })).toBe(false);
-        expect(mine(await store.provision.sweepRows({ limit: 500 }))).toEqual([mid.user.id]);
+        expect(mine(await sweepAll())).toEqual([mid.user.id]);
       });
 
       it('lists an accountant’s customers newest first, claimed or not, with the profile and the newest link', async () => {

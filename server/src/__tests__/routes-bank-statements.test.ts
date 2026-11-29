@@ -141,7 +141,10 @@ describe('reading an uploaded statement (MUT-791)', () => {
     await upload(h, on, PDF('e'));
     await dispatcher.idle();
     const all = logs.join('\n');
-    for (const secret of ['CLOUD HOSTING', 'מאפיית', '39.80', '84.20', '1234', 'AMSTERDAM']) expect(all).not.toContain(secret);
+    for (const secret of ['CLOUD HOSTING', 'מאפיית', '39.80', '84.20', 'AMSTERDAM']) expect(all).not.toContain(secret);
+    // The card's last four digits, as a whole token: a bare '1234' also turns up inside a log line's epoch time or a
+    // random UUID segment now and then, which made this test flake.
+    expect(all).not.toMatch(/(?<![\w-])1234(?![\w-])/);
     expect(all).toContain('statement read');
   });
 

@@ -5,6 +5,14 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - test:db isolation (no product change)
+
+### Fixed (tests only)
+- The Postgres suite shares one database across parallel files, so tests that read "the latest N" or a global list flaked. Scoped to each test's own rows: `store-contract-billing` MUT-777 (operator list by the person's email) and MUT-525 `offerRenewalCandidates` (filtered to the test's payer); `store-contract-operator` "q matches" (queries carry the test's marker); `store-contract-accountant-provision` unclaimed list (clock-stamped, so newest in a reused DB) and the sweep (pages through every row).
+- `routes-bank-statements` "never logs a word or an amount": `1234` is matched as a whole token, not inside an epoch time or a UUID segment.
+- `migration-mut107`: runs the later migrations in one prisma process (each still its own transaction) instead of about 100 CLI spawns; timed out at 60 s under load before; the whole file now runs in about 3 s.
+- Files: `server/src/repositories/__tests__/{store-contract-billing,store-contract-operator,store-contract-accountant-provision}.ts`, `migration-mut107.test.ts`, `server/src/__tests__/routes-bank-statements.test.ts`. TODOS #8 note updated.
+
 ## [Unreleased] - 2026-11-29 - Bills by firm role pinned by route tests (MUT-801)
 
 ### Added

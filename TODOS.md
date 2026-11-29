@@ -70,6 +70,8 @@
 
 **Context:** Found during MUT-107's own verification pass (2026-10-13), not part of its acceptance criteria — contingency fee proposals don't touch audit ordering. Logged here rather than fixed inline to avoid unrelated scope creep on that ticket.
 
+**Update 2026-11-29:** the wider cross-file flakes in `test:db` (shared-database tests reading global lists or "latest") are fixed in the tests themselves; see the CHANGELOG entry "test:db isolation". The same-millisecond audit tie-break above is a product question and stays open.
+
 **Depends on / blocked by:** Nothing; can be picked up any time.
 
 ## 9. The desktop app keeps a file-write permission nothing uses once invoice PDFs are gone
