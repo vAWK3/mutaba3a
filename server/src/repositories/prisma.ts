@@ -159,6 +159,9 @@ import type {
   PasskeyRecord,
   PasskeyRepository,
   PushDeviceRepository,
+  BankStatementReadRecord,
+  BankStatementReadRepository,
+  StatementWindowRecord,
   PushEnvironment,
   PushPlatform,
   FeaturesRepository,
@@ -4370,6 +4373,95 @@ export class PrismaLedgerStore implements LedgerStore {
     removeByIds: async (ids) => (ids.length === 0 ? 0 : (await this.prisma.pushDevice.deleteMany({ where: { id: { in: [...ids] } } })).count),
   };
 
+  // ---- MUT-791: bank statement reads ----
+  readonly bankStatementReads: BankStatementReadRepository = {
+    create: async (input) =>
+      this.prisma.$transaction(async (tx) => {
+        // One upload at a time per profile and file, so the same file sent twice at once is one read.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bank_statement_read:${input.organizationId}:${input.fileSha256}`}))`;
+        const live = await tx.bankStatementRead.findFirst({
+          where: { organizationId: input.organizationId, fileSha256: input.fileSha256, status: { not: 'FAILED' }, expiresAt: { gt: input.at } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        });
+        if (live) return { kind: 'exists' as const, record: toStatementRead(live) };
+        try {
+          const row = await tx.bankStatementRead.create({
+            data: {
+              id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
+              mimeType: input.mimeType, sizeBytes: input.sizeBytes, expiresAt: input.expiresAt, createdAt: input.at, updatedAt: input.at,
+            },
+          });
+          return { kind: 'created' as const, record: toStatementRead(row) };
+        } catch (err) {
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') throw new ForeignKeyViolation('bank_statement_reads.organizationId');
+          throw err;
+        }
+      }),
+    get: async (organizationId, id) => {
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
+      return row ? toStatementRead(row) : null;
+    },
+    claim: async (id, at, leaseMs) => {
+      const claimed = await this.prisma.bankStatementRead.updateManyAndReturn({
+        where: { id, status: 'PENDING', OR: [{ leaseUntil: null }, { leaseUntil: { lte: at } }] },
+        data: { attempts: { increment: 1 }, leaseUntil: new Date(at.getTime() + leaseMs), version: { increment: 1 }, updatedAt: at },
+      });
+      const row = claimed[0];
+      if (!row) {
+        const current = await this.prisma.bankStatementRead.findUnique({ where: { id }, select: { status: true } });
+        return current?.status === 'PENDING' ? { kind: 'busy' } : { kind: 'none' };
+      }
+      // The give-up clock starts at the window's first claim.
+      if (row.firstClaimedAt === null) await this.prisma.bankStatementRead.updateMany({ where: { id, firstClaimedAt: null }, data: { firstClaimedAt: at } });
+      return { kind: 'claimed', record: toStatementRead({ ...row, firstClaimedAt: row.firstClaimedAt ?? at }) };
+    },
+    saveWindow: async (id, version, input, at) => {
+      const row = await this.prisma.bankStatementRead.findUnique({ where: { id }, select: { windows: true, version: true, status: true } });
+      if (!row || row.version !== version || row.status !== 'PENDING') return 'stale';
+      const windows = [...(row.windows as unknown as StatementWindowRecord[]), input.window];
+      const { count } = await this.prisma.bankStatementRead.updateMany({
+        where: { id, version, status: 'PENDING' },
+        data: {
+          windows: windows as unknown as Prisma.InputJsonValue, pagesDone: input.pagesDone, pagesTotal: input.pagesTotal,
+          attempts: 0, leaseUntil: null, firstClaimedAt: null, version: { increment: 1 }, updatedAt: at,
+        },
+      });
+      return count === 1 ? 'saved' : 'stale';
+    },
+    finish: async (id, version, outcome, at) => {
+      const { count } = await this.prisma.bankStatementRead.updateMany({
+        where: { id, version, status: 'PENDING' },
+        data: {
+          status: outcome.status,
+          result: outcome.status === 'DONE' ? (outcome.result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
+          windows: [], leaseUntil: null, version: { increment: 1 }, updatedAt: at,
+          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
+        },
+      });
+      return count === 1 ? 'saved' : 'stale';
+    },
+    release: async (id) => {
+      await this.prisma.bankStatementRead.updateMany({ where: { id }, data: { leaseUntil: null } });
+    },
+    listPendingForSweep: async (at, limit) =>
+      (
+        await this.prisma.bankStatementRead.findMany({
+          where: { status: 'PENDING', OR: [{ leaseUntil: null }, { leaseUntil: { lte: at } }] },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: limit,
+        })
+      ).map(toStatementRead),
+    listExpired: async (at, limit) =>
+      (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
+    remove: async (organizationId, id) => {
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
+      if (!row) return null;
+      const { count } = await this.prisma.bankStatementRead.deleteMany({ where: { id, organizationId } });
+      return count === 1 ? toStatementRead(row) : null;
+    },
+  };
+
   /** MUT-358 (ADR-160): three queries whatever the number of profiles (brief §2.3). */
   readonly billing: BillingRepository = {
     // MUT-731: set by the constructor (field initializers run before it).
@@ -6990,4 +7082,30 @@ async function nextBillPaymentNumberTx(tx: Tx, organizationId: string, paidOn: s
   const year = ledgerYear(paidOn);
   const counter = await tx.billPaymentCounter.upsert({ where: { organizationId_year: { organizationId, year } }, create: { organizationId, year, next: 1 }, update: { next: { increment: 1 } } });
   return billPaymentNumber(year, counter.next);
+}
+
+/** MUT-791: a statement read as the store returns it. The JSON columns hold what this code wrote. */
+function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankStatementReadRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    uploadedByUserId: row.uploadedByUserId,
+    storageKey: row.storageKey,
+    fileSha256: row.fileSha256,
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    status: row.status as BankStatementReadRecord['status'],
+    failReason: row.failReason,
+    pagesTotal: row.pagesTotal,
+    pagesDone: row.pagesDone,
+    attempts: row.attempts,
+    leaseUntil: row.leaseUntil,
+    firstClaimedAt: row.firstClaimedAt,
+    windows: row.windows as unknown as StatementWindowRecord[],
+    result: row.result as unknown as BankStatementReadRecord['result'],
+    expiresAt: row.expiresAt,
+    version: row.version,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
 }

@@ -395,6 +395,13 @@ variable "server_ocr_enabled" {
   default     = false
 }
 
+# MUT-791: bank statements (bank_statements.tf).
+variable "bank_statements_enabled" {
+  description = "MUT-791: reading bank and card statements on the receipt-ocr service: BANK_STATEMENTS=true on the API and the 5-minute statement sweep. Needs server_ocr_enabled; false (default) = none of it, and the API gets BANK_STATEMENTS=false."
+  type        = bool
+  default     = false
+}
+
 variable "ocr_image_tag" {
   description = "MUT-441: tag of the receipt-ocr image. null (default) = image_tag, the same commit as the API; deploy.sh passes it, and a rollback keeps the running one when the target commit has no OCR image (F6)."
   type        = string

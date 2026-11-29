@@ -28,6 +28,8 @@
 
 ---
 
+## 2026-11-29 · MUT-791: read a bank or card statement into transactions (server; epic MUT-790)
+
 ## 2026-11-29 · MUT-305: portal and phone hide what a firm role can't do
 
 ### Added
@@ -71,10 +73,16 @@
 ## 2026-11-29 · MUT-789: phone signup art, motion and wireframe decisions (design only)
 
 ### Added
-- Claude Design art for the phone signup in `assets/illustrations/source/`: `private-intro` (+`-rtl`), `private-review` (+`-rtl`), `private-saved`, `getstarted-card` (+`-rtl`). The business choice icon is MUT-788's `choice-business.svg` (2 stroke, as the icon set), kept on merge over this branch's 1.8-stroke copy. Three colours, no text, no transforms, named moving parts.
-- Motion specs in `docs/design/motion/2026-11-29-signup/` (scan intro, check details, saved, Get started card, screen push), each with key frames, a reduced-motion still, GIF and MP4.
-- Wireframe frames for the Starter chip and sheet on Home and You (Basel's choice for the Starter notice), a private Home, and You › Add a business for a private user.
-- A Claude Design prompt and input zip to re-export 44 scenes with their named groups kept (`.claude/designs/mut-789/claude-design-prompt-reexport-ids.md`).
+- `POST /v1/bank-statements/reads` (raw PDF/JPEG/PNG, 202), `GET /v1/bank-statements/reads/{readId}` (progress, then the reading), `DELETE …/{readId}` (read and file now), `POST /jobs/v1/bank-statements/read` (one window per task; no body = the sweep). `server/src/routes/bank-statements.ts`.
+- The reader, pure: `server/src/bank-statements/{types,layout,columns,tokens,read}.ts`; the job: `bank-statements/job.ts`. Cards and bank statements in Hebrew, Arabic and English; signed amounts in their own currency; unreadable rows with a reason; section totals checked; row keys for MUT-792.
+- OCR service: `X-First-Page`, `pageTotal`, each line's `page` (`server/ocr/app/{decode,pipeline,worker,main}.py`).
+- Migration `20261129120000_mut791_bank_statement_reads` (additive: one table). Store port `bankStatementReads` (memory, Prisma, store guard, purge catalog).
+- `BANK_STATEMENTS` (needs `SERVER_OCR`); Terraform `bank_statements_enabled` (`bank_statements.tf`: the API env and the 5-minute sweep). Usage: `SCAN` detail `STATEMENT`.
+- OpenAPI 1.221.0-mut791; `src/hosted/api/schema.d.ts` regenerated. ADR-362.
+- Tests: `bank-statements/__tests__/{read,job}.test.ts`, `__tests__/routes-bank-statements.test.ts`, `ocr/tests/test_page_window.py` (synthetic fixtures only).
+
+### Files
+`server/src/bank-statements/**`, `server/src/routes/bank-statements.ts`, `server/src/{app,index,config}.ts`, `server/src/receipts/{ocr-client.ts,extract/types.ts,reading/cloud-tasks.ts}`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/src/usage/kinds.ts`, `server/src/scripts/export-openapi.ts`, `server/prisma/{schema.prisma,migrations/20261129120000_mut791_bank_statement_reads}`, `server/ocr/{app,tests}`, `server/infrastructure/terraform/{bank_statements,main,variables}.tf`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 
 ### Changed
 - 51 existing scenes replaced by Claude Design's re-export with transforms written into coordinates. Each one keeps its ids, colours and drawing. The other 44 were held because that re-export dropped named groups the motion specs animate.

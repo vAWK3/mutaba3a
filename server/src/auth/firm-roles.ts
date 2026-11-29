@@ -130,6 +130,9 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseCategories.update',
   'vendors.removeIfUnused',
   'expenseReceipts.moveToProfile',
+  /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
+  'bankStatementReads.create',
+  'bankStatementReads.remove',
 ]);
 
 type MethodAccessLike = 'read' | 'control' | 'operator' | 'sessionOnly' | 'provision' | { read: Domain } | { write: Domain };

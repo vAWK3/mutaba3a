@@ -27,7 +27,7 @@ def assert_contract(body: dict) -> None:
     assert re.fullmatch(r"[A-Za-z0-9._-]{1,40}", body["engine"])
     assert isinstance(body["pages"], int) and 0 <= body["pages"] <= 100
     for line in body["lines"]:
-        assert set(line) <= {"text", "conf", "box", "script"}
+        assert set(line) <= {"text", "conf", "box", "script", "page"}
         assert isinstance(line["text"], str) and 0 < len(line["text"]) <= 2000
         assert 0 <= line["conf"] <= 1
         assert len(line["box"]) == 4 and line["box"][0] <= line["box"][2] and line["box"][1] <= line["box"][3]

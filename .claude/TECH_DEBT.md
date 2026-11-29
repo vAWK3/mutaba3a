@@ -3537,3 +3537,13 @@ When resolving debt:
 **Why deferred**: `src/hosted` may not import `server/src`, and moving the server's writer to a shared place touches the server build and MUT-314's tests.
 **Cost**: a fix to one writer (quoting, the formula guard) must be made in both. Pay it by having the server import the shared file, in a server change that runs `period-pack` tests.
 
+### TD-382: The statement reader is proven on synthetic layouts only (MUT-791)
+**Where**: `server/src/bank-statements/` and its fixtures.
+**Why deferred**: the layouts are modelled on one real Isracard statement (kept out of the repo) plus invented Arabic and English bank statements; no real bank statement was available yet.
+**Cost**: a bank whose header words or column order differ may read rows as `sign_unknown` or miss its header (then every dated line with money is read, and its prose can show as unreadable). Pay it with Basel's bank statement in the out-of-repo bench, adding header words or a layout, never real text in the repo.
+
+### TD-383: A right-to-left text layer's Latin names depend on the OCR service's order repair (MUT-791)
+**Where**: `server/ocr/app/pipeline.py` (`layer_fixer`) feeding `bank-statements/layout.ts`.
+**Why deferred**: some generated Hebrew PDFs store Latin merchant names reversed; the reader takes the service's repaired runs as they come.
+**Cost**: such a name may read backwards in the description (the amount, date and sign are unaffected). Check on the real bench; fix in the service's repair, not in the reader.
+
