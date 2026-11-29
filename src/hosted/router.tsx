@@ -46,6 +46,7 @@ import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
+import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { DeskPill } from './pages/client-books/DeskPill';
@@ -165,6 +166,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
   const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share', component: ShareLinkPage });
+  /** MUT-665: a live statement link's page; public, the token in the fragment. */
+  const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
 
@@ -623,6 +626,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     welcomeRoute,
     acceptInviteRoute,
     shareLinkRoute,
+    statementLinkRoute,
     mailOffRoute,
     authedRoute.addChildren([
       rootRedirectRoute,

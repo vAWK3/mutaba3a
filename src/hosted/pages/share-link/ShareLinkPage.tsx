@@ -1,13 +1,12 @@
 import { useEffect, useId, useReducer, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNoReporterUser, usePrivatePageMeta } from './privatePage';
+import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
-import { api, type Me, type ShareLinkUnlock } from '../../api/client';
-import { setReporterUser } from '../../observability/errorReporting';
-import { ME_KEY } from '../../session/me';
+import { api, type ShareLinkUnlock } from '../../api/client';
 import { countPublicPage } from '../../analytics/portalAnalytics';
 import { AlertIcon } from '../../components/Icons';
 import { PIN_MIN, PinBoxes } from '../../components/PinBoxes';
@@ -41,47 +40,6 @@ export function ShareLinkPage() {
 
   if (!token) return <Ended state={{ kind: 'gone' }} />;
   return <ShareLink key={token} token={token} />;
-}
-
-/**
- * `noindex` (the portal's own, hosted.html; added here only if missing) and `no-referrer` while the page is open, in
- * place of the portal's `same-origin`, so a receipt opened from it never names the page. Put back on leaving.
- */
-function usePrivatePageMeta() {
-  useEffect(() => {
-    const restore = [setMeta('robots', 'noindex, nofollow', false), setMeta('referrer', 'no-referrer', true)];
-    return () => restore.forEach((undo) => undo());
-  }, []);
-}
-
-/**
- * Review fix 4: a crash on a stranger's page is never tied to whoever is signed in on this browser. The reporter's
- * user is cleared while the page is open and put back (the signed-in person, if any) on leaving.
- */
-function useNoReporterUser() {
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    setReporterUser(null);
-    return () => setReporterUser(queryClient.getQueryData<Me>(ME_KEY)?.user.id ?? null);
-  }, [queryClient]);
-}
-
-/** Sets a `<meta name>`: an existing one is changed when `override`, kept otherwise; returns how to undo it. */
-function setMeta(name: string, content: string, override: boolean): () => void {
-  const existing = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
-  if (existing) {
-    if (!override) return () => undefined;
-    const before = existing.content;
-    existing.content = content;
-    return () => {
-      existing.content = before;
-    };
-  }
-  const meta = document.createElement('meta');
-  meta.name = name;
-  meta.content = content;
-  document.head.appendChild(meta);
-  return () => meta.remove();
 }
 
 function ShareLink({ token }: { token: string }) {

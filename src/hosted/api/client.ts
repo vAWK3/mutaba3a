@@ -1232,6 +1232,19 @@ export const api = {
   shareLinkReceipts: (viewerToken: string, entryKey: string) =>
     request<ShareLinkReceiptList>('POST', '/v1/share-links/expense-receipts', { body: { viewerToken, entryKey } }),
 
+  // MUT-665: a client's statement as a PDF (hosted only), and its live statement links (the owner's).
+  statementPdf: async (profileId: string, customerId: string, body: Schemas['StatementPdfRequest']) =>
+    (await send('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement/pdf`, { profileId, body, accept: 'application/pdf' })).blob(),
+  statementLinks: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<{ links: Schemas['StatementLink'][] }>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, signal }),
+  createStatementLink: (profileId: string, customerId: string, body: Schemas['CreateStatementLinkRequest']) =>
+    request<Schemas['StatementLink']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, body }),
+  turnOffStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('DELETE', `/v1/statement-links/${encodeURIComponent(linkId)}`, { profileId }),
+  restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
+  // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
+  viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),
 };
