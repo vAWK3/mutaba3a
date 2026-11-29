@@ -27,8 +27,6 @@ export interface HostedExpenseFieldsProps {
   /** The client and matter fields offer Add «name» (`canAddClient(profile)`, MUT-286/318). */
   canAddClient?: boolean;
   readOnly?: boolean;
-  /** Hosted edit (MUT-272): the currency shows but can't be picked. */
-  currencyDisabled?: boolean;
   idPrefix?: string;
   /** MUT-260: lines under the fields a receipt's suggestion filled. */
   hints?: Partial<Record<HostedExpenseHintField, ReactNode>>;
@@ -54,7 +52,7 @@ export interface HostedExpenseFieldsProps {
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, currencyDisabled = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill }: HostedExpenseFieldsProps) {
   const { t } = useLanguage();
   const { form, categories, labels, clientFlash, picks } = expenseForm;
   const { control, formState, getValues, setValue, getFieldState } = form;
@@ -77,7 +75,6 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         errors={formState.errors}
         categories={categories ?? []}
         currencyOptions={HOSTED_CURRENCIES}
-        currencyDisabled={currencyDisabled}
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}

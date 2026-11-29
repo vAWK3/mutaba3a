@@ -36,7 +36,7 @@
 - OCR service: `X-First-Page`, `pageTotal`, each line's `page` (`server/ocr/app/{decode,pipeline,worker,main}.py`).
 - Migration `20261129120000_mut791_bank_statement_reads` (additive: one table). Store port `bankStatementReads` (memory, Prisma, store guard, purge catalog).
 - `BANK_STATEMENTS` (needs `SERVER_OCR`); Terraform `bank_statements_enabled` (`bank_statements.tf`: the API env and the 5-minute sweep). Usage: `SCAN` detail `STATEMENT`.
-- OpenAPI 1.218.0-mut791; `src/hosted/api/schema.d.ts` regenerated. ADR-356.
+- OpenAPI 1.221.0-mut791; `src/hosted/api/schema.d.ts` regenerated. ADR-362.
 - Tests: `bank-statements/__tests__/{read,job}.test.ts`, `__tests__/routes-bank-statements.test.ts`, `ocr/tests/test_page_window.py` (synthetic fixtures only).
 
 ### Files
@@ -254,6 +254,33 @@
 
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
+
+## [Unreleased] - 2026-11-29 — MUT-788: signup choice and its two paths
+
+- `/setup` (signup link): "What will you track?" before the password. "For a business" sends `business: true` on the redeem and sets `User.businessAt` (MUT-787); "For my own expenses" sends `false`. Required, no default.
+- Redeem sends the defaults (ILS, browser zone); the name, currency and time zone fields are gone from the password step.
+- Business path: "Your business" (name, currency, full address: line, city, optional postal code, country) creates a BUSINESS profile and opens its Home.
+- Private path: three receipt screens (Arabic right-to-left drawings for 2 and 3, "12 scans a month") ending in capture.
+- Get started (MUT-676's card, MUT-675's steps): a business account gets "Add a client" and "Record an expense" first, each done while one of its business profiles has a client or an expense. Add a client opens a name-only drawer on the clients page. (A separate MUT-788 card was dropped at the merge with main.)
+- Server: SIGNUP redeem `business`; profile create takes `address`; `HostedProfile` returns `createdAt` and `address`; `GET /v1/me/get-started` adds the `client` and `expense` steps. Migration additive.
+- Files: `src/hosted/pages/auth/{SignupChoiceStep,SignupBusinessStep,SignupScanTour,signupPath,signupBusiness,SetupPage}.tsx|ts`, `src/hosted/components/AddClientDrawer.tsx`, `src/hosted/data/getStarted.ts`, `src/hosted/components/GetStartedRows.tsx`, `src/hosted/hosted.css`, `server/src/routes/account-setup.ts`, `server/src/routes/profiles.ts`, `server/src/get-started/{steps,facts}.ts`.
+- Tests: `SignupPath.test.tsx`, `AddClientDrawer.test.tsx`, `SetupPage.test.tsx` (signup block), `data/__tests__/getStarted.test.ts` (client and expense targets), server signup, profiles, store contract and get-started tests.
+- QA: `qa/features/portal/signup-path.yaml`, `qa/specs/portal/signup-path.spec.ts`, and the `create` tests in `qa/specs/portal-selfservice/signup.spec.ts`.
+
+## [Unreleased] - 2026-11-29 — MUT-277: the portal changes an expense's currency when editing it
+
+**Why:** MUT-272 let the server and the phone move a saved expense to another currency; the portal's edit drawer still showed the currency disabled, so a wrong currency meant delete and re-log or reach for the phone.
+
+### Changed
+- The expense edit drawer's Currency select is enabled. Amount and currency go to `PATCH /v1/expenses/{id}` together, and only when one of them changed (`updateExpenseMoney`, ADR-096's pair rule); left out, the server keeps both.
+- The typed amount is read in the chosen currency's digits by the existing schema check, so a JOD 12.345 switched to USD shows "Enter a valid amount" and nothing is sent. A stale version keeps the existing "changed elsewhere" toast.
+- `currencyDisabled` removed from `HostedExpenseFields` and `ExpenseFormFields` (no caller left). No new copy or i18n keys.
+
+### Files
+- `src/hosted/components/ExpenseDrawer.tsx`, `src/hosted/components/expenseForm/{useHostedExpenseForm.ts,HostedExpenseFields.tsx}`, `src/components/expenses/ExpenseFormFields.tsx`
+- Tests: `src/hosted/components/__tests__/ExpenseDrawer.test.tsx`, `src/hosted/components/expenseForm/__tests__/hostedExpenseSchema.test.ts`
+- QA: `qa/features/portal/expenses.yaml` › `edit-currency`, `qa/specs/portal/expenses.spec.ts`
+- Design: `.claude/designs/mut-277-wireframe.html`, `mut-277-claude-design-prompt.md`
 
 ## [Unreleased] - 2026-11-29 — MUT-490: a receipt's ZATCA / JoFotara QR gives exact fields (server reader)
 
@@ -8028,7 +8055,7 @@ The phone app is going hosted-only (MUT-63), so the owner dropped sync product-w
     - typecheck and `tsc -b`: clean;
     - `cargo test`: 15 passed, 0 warnings;
     - `clippy -D warnings`: clean;
-    - debug Tauri build under `com.elmokhtbr.mutaba3a.mut73`: green.
+    - debug Tauri build under `<desktop-app-id>.mut73`: green.
   - After the instructions, **lint, typecheck, clippy and tests were not run at the owner's request**, pending the combined run on main. That covers the final merge of main into this branch. TEST_PLAN lists the acceptance criteria that rest on tests not re-run since.
 
 ---

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.218.0-mut791
+  version: 1.221.0-mut791
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17,9 +17,9 @@ info:
 
     Maintenance (MUT-551): while the server's maintenance switch is on, every request carrying `X-App-Platform` answers 503 MAINTENANCE, sign-in included, before the minimum-build check. The portal and API keys are untouched.
 
-    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT.
+    409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY.
 
-    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED (schema failures carry the zod issues in details instead).
+    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
 
     Amounts are canonical decimal strings in the project currency; dates are YYYY-MM-DD in the organization timezone. VAT rates are basis points (1800 = 18 %).
@@ -305,6 +305,16 @@ components:
                 - true
             twoFactor:
               $ref: "#/components/schemas/TwoFactorState"
+            roles:
+              type: object
+              properties:
+                business:
+                  type: boolean
+                accountant:
+                  type: boolean
+              required:
+                - business
+                - accountant
           required:
             - id
             - email
@@ -319,6 +329,7 @@ components:
             - closure
             - features
             - twoFactor
+            - roles
         profiles:
           type: array
           items:
@@ -588,6 +599,27 @@ components:
           required:
             - userId
             - name
+        createdAt:
+          type: string
+          format: date-time
+        address:
+          type: object
+          nullable: true
+          properties:
+            line1:
+              type: string
+            city:
+              type: string
+            postalCode:
+              type: string
+              nullable: true
+            country:
+              type: string
+          required:
+            - line1
+            - city
+            - postalCode
+            - country
         hasLogo:
           type: boolean
         billing:
@@ -652,6 +684,8 @@ components:
         - role
         - firmRequestedAt
         - firmRequestedBy
+        - createdAt
+        - address
         - hasLogo
     Currency:
       type: string
@@ -1715,6 +1749,8 @@ components:
         claimCode:
           type: string
           pattern: ^\s*\d{3}\s?\d{3}\s*$
+        business:
+          type: boolean
       required:
         - token
         - password
@@ -5863,6 +5899,20 @@ components:
         allocationNumberMissing:
           type: boolean
           description: "MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557."
+        postedBy:
+          type: object
+          nullable: true
+          properties:
+            billId:
+              type: string
+              format: uuid
+            billPaymentId:
+              type: string
+              format: uuid
+          required:
+            - billId
+            - billPaymentId
+          description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.219.0-mut308.'
         version:
           type: integer
         createdAt:
@@ -5888,6 +5938,7 @@ components:
         - vat
         - allocationNumber
         - allocationNumberMissing
+        - postedBy
         - version
         - createdAt
         - updatedAt
@@ -9155,6 +9206,11 @@ components:
           type: string
           nullable: true
           format: uuid
+        billId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.219.0-mut308."
         filename:
           type: string
         mimeType:
@@ -9196,6 +9252,7 @@ components:
       required:
         - id
         - expenseId
+        - billId
         - filename
         - mimeType
         - sizeBytes
@@ -12056,6 +12113,8 @@ components:
           minLength: 1
         carriedOver:
           type: boolean
+        address:
+          $ref: "#/components/schemas/OrganizationAddress"
       required:
         - name
         - type
@@ -12067,6 +12126,29 @@ components:
       enum:
         - PERSONAL
         - BUSINESS
+    OrganizationAddress:
+      type: object
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postalCode:
+          type: string
+          minLength: 1
+          maxLength: 20
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+      required:
+        - line1
+        - city
+        - country
+      additionalProperties: false
     UpdateProfileResponse:
       type: object
       properties:
@@ -14114,6 +14196,549 @@ components:
         - status
         - active
         - address
+    BillPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bill"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    Bill:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vendorId:
+          type: string
+          format: uuid
+        vendor:
+          type: string
+          description: The vendor as typed
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The bill's total (gross), in its own currency; never converted
+        vat:
+          allOf:
+            - $ref: "#/components/schemas/ExpenseVat"
+            - description: Net, VAT and gross (= amount); null = no VAT recorded
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        dueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        status:
+          $ref: "#/components/schemas/BillStatus"
+        paymentState:
+          $ref: "#/components/schemas/BillPaymentState"
+        paid:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What POSTED bill payments paid on it
+        outstanding:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        overdue:
+          type: boolean
+          description: Outstanding and due before the profile's today
+        daysOverdue:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+          description: The vendor's own invoice number
+        notes:
+          type: string
+          nullable: true
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        receiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        createdByUserId:
+          type: string
+          nullable: true
+          format: uuid
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - vendorId
+        - vendor
+        - currency
+        - amount
+        - vat
+        - issueDate
+        - dueDate
+        - status
+        - paymentState
+        - paid
+        - outstanding
+        - overdue
+        - daysOverdue
+        - title
+        - reference
+        - notes
+        - categoryId
+        - receiptIds
+        - createdByUserId
+        - version
+        - createdAt
+        - updatedAt
+    BillStatus:
+      type: string
+      enum:
+        - OPEN
+        - SETTLED
+    BillPaymentState:
+      type: string
+      enum:
+        - UNPAID
+        - PARTIAL
+        - SETTLED
+    CreateBillRequest:
+      type: object
+      properties:
+        vendor:
+          type: string
+          maxLength: 200
+          description: "The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED"
+        vendorDetails:
+          $ref: "#/components/schemas/VendorDetails"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The total (gross), greater than zero, in the currency's digits
+        vat:
+          type: object
+          nullable: true
+          properties:
+            treatment:
+              $ref: "#/components/schemas/VatTreatment"
+            rateBasisPoints:
+              type: integer
+              minimum: 0
+              maximum: 10000
+              description: The rate in basis points (1700 = 17 %). STANDARD_RATED needs 1..10000 (422 VAT_RATE_INVALID); the other treatments store 0.
+          required:
+            - treatment
+            - rateBasisPoints
+          additionalProperties: false
+          description: The VAT inside the amount (split by the server, as an expense's). Absent or null records none
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Not more than ten years before or after the profile's today (422 DATE_INVALID)
+        dueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: On or after issueDate (422 DUE_BEFORE_ISSUE)
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+        reference:
+          type: string
+          nullable: true
+          maxLength: 120
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+        receiptId:
+          type: string
+          format: uuid
+          description: "D8: a READY To-review receipt of this profile, filed to the bill in the same write. 404 unknown; 409 RECEIPT_ALREADY_FILED; 409 RECEIPT_NOT_READY"
+      required:
+        - vendor
+        - currency
+        - amount
+        - issueDate
+        - dueDate
+      additionalProperties: false
+    BillDetail:
+      allOf:
+        - $ref: "#/components/schemas/Bill"
+        - type: object
+          properties:
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/BillPaymentOnBill"
+              description: Newest paid first, POSTED and REVERSED
+            receipts:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExpenseReceipt"
+          required:
+            - payments
+            - receipts
+    BillPaymentOnBill:
+      type: object
+      properties:
+        billPaymentId:
+          type: string
+          format: uuid
+        number:
+          type: string
+        paidOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What this payment paid on this bill
+        vat:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Its share of the bill's VAT; null when the bill has none recorded
+        postedExpenseId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - billPaymentId
+        - number
+        - paidOn
+        - method
+        - status
+        - amount
+        - vat
+        - postedExpenseId
+    UpdateBillRequest:
+      type: object
+      properties:
+        vendor:
+          type: string
+          maxLength: 200
+          description: "The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED"
+        vendorDetails:
+          $ref: "#/components/schemas/VendorDetails"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Read in the merged currency's digits; a currency changes only with its amount (422 AMOUNT_REQUIRED)
+        vat:
+          type: object
+          nullable: true
+          properties:
+            treatment:
+              $ref: "#/components/schemas/VatTreatment"
+            rateBasisPoints:
+              type: integer
+              minimum: 0
+              maximum: 10000
+              description: The rate in basis points (1700 = 17 %). STANDARD_RATED needs 1..10000 (422 VAT_RATE_INVALID); the other treatments store 0.
+          required:
+            - treatment
+            - rateBasisPoints
+          additionalProperties: false
+          description: The VAT inside the amount (split by the server, as an expense's). Absent or null records none
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        dueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        title:
+          type: string
+          nullable: true
+          maxLength: 200
+        reference:
+          type: string
+          nullable: true
+          maxLength: 120
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+      additionalProperties: false
+    BillPaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillPayment"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    BillPayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+          description: BILLPAY-YYYY-NNNN, gap-free per profile and year of paidOn
+        vendorId:
+          type: string
+          format: uuid
+          description: The one vendor every bill it pays shares
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        paidOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        reference:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/PaymentStatus"
+        reversedAt:
+          type: string
+          nullable: true
+          format: date-time
+        reversalReason:
+          type: string
+          nullable: true
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillAllocation"
+        createdByUserId:
+          type: string
+          nullable: true
+          format: uuid
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - number
+        - vendorId
+        - currency
+        - amount
+        - paidOn
+        - method
+        - reference
+        - notes
+        - status
+        - reversedAt
+        - reversalReason
+        - allocations
+        - createdByUserId
+        - version
+        - createdAt
+        - updatedAt
+    BillAllocation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        billId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        vat:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "D9: this share of the bill's VAT, rounded on the running total so a settled bill's live shares add up to its VAT exactly; null when the bill has none"
+        postedExpenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The expense this share posted (read-only, soft-deleted by a reversal)
+      required:
+        - id
+        - billId
+        - amount
+        - vat
+        - postedExpenseId
+    CreateBillPaymentRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Greater than zero; fully allocated (422 PAYMENT_NOT_FULLY_ALLOCATED)
+        paidOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "Calendar date in the organization timezone, YYYY-MM-DD. Not later than the organization's today and not more than ten years (3660 days) before it: 422 DATE_INVALID with details.bound future or past."
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        reference:
+          type: string
+          nullable: true
+          maxLength: 120
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+        allocations:
+          type: array
+          items:
+            type: object
+            properties:
+              billId:
+                type: string
+                format: uuid
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - billId
+              - amount
+            additionalProperties: false
+          minItems: 1
+          maxItems: 200
+          description: Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR)
+        vendorId:
+          type: string
+          format: uuid
+          description: Pay this vendor's open bills in the currency, oldest due first
+      required:
+        - currency
+        - amount
+        - paidOn
+        - method
+      additionalProperties: false
+    ReverseBillPaymentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - reason
+      additionalProperties: false
+    PayablesSummary:
+      type: object
+      properties:
+        asOf:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              outstanding:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              overdue:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              openBills:
+                type: integer
+              overdueBills:
+                type: integer
+              aging:
+                type: object
+                properties:
+                  notDue:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  days1To30:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  days31To60:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  days60Plus:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                required:
+                  - notDue
+                  - days1To30
+                  - days31To60
+                  - days60Plus
+            required:
+              - currency
+              - outstanding
+              - overdue
+              - openBills
+              - overdueBills
+              - aging
+          description: One block per currency with open bills, by code; never summed across currencies
+      required:
+        - asOf
+        - currencies
     CreateLibraryReceiptUploadRequest:
       type: object
       properties:
@@ -17239,6 +17864,8 @@ components:
         id:
           type: string
           enum:
+            - client
+            - expense
             - invoicing
             - tax_authority
             - scan
@@ -19901,6 +20528,7 @@ paths:
       tags:
         - Sessions
       summary: Set your password through a setup link (signs out every session; does not sign in)
+      description: For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.
       security: []
       requestBody:
         required: true
@@ -33233,6 +33861,683 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills:
+    get:
+      tags:
+        - Bills
+      summary: A firm’s bills, soonest due first
+      description: "Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            $ref: "#/components/schemas/BillStatus"
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: vendorId
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Bills due on or before this day (the phone's "due this week")
+          name: dueOnOrBefore
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          description: Only OPEN bills due before the profile's today
+          name: overdue
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Bills
+      summary: Record a bill the firm owes a vendor
+      description: "In its own amount and currency, never converted (ADR-004); the VAT is split out of the amount as an expense's. The vendor is saved to the profile (MUT-254). Not spend: its payments post the spend. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}:
+    get:
+      tags:
+        - Bills
+      summary: A bill with its payments and receipts
+      description: "Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      responses:
+        "200":
+          description: The bill
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Bills
+      summary: Change a bill (optimistic, If-Match)
+      description: "Title, reference, notes, category and due date at any time. Vendor, currency, amount, VAT and issue date only while nothing is paid on it: 409 CONFLICT, details.reason BILL_HAS_PAYMENTS (a field sent with its current value is not a change). A currency changes only with its amount (422 AMOUNT_REQUIRED). null clears an optional field. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBillRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Bills
+      summary: Delete a bill (soft)
+      description: "Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bill-payments:
+    get:
+      tags:
+        - Bills
+      summary: Bill payments, newest paid first
+      description: "Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: billId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: vendorId
+          in: query
+        - schema:
+            $ref: "#/components/schemas/PaymentStatus"
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillPaymentPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Bills
+      summary: "Pay bills: posts the spend as read-only expenses"
+      description: "Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillPaymentRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillPayment"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bill-payments/{billPaymentId}:
+    get:
+      tags:
+        - Bills
+      summary: A bill payment with its allocations
+      description: "Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billPaymentId
+          in: path
+      responses:
+        "200":
+          description: The payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillPayment"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bill-payments/{billPaymentId}/reverse:
+    post:
+      tags:
+        - Bills
+      summary: "Reverse a bill payment: its bills owe the money again, its expenses are removed"
+      description: "Whole and final (B308-10): status REVERSED, every bill it paid reopens by that amount, every expense it posted is deleted, in one write. Record the corrected payment afresh. 409 CONFLICT ALREADY_REVERSED on a reversed one. A replay with the same Idempotency-Key answers the same. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billPaymentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseBillPaymentRequest"
+      responses:
+        "200":
+          description: Reversed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillPayment"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/summaries/payables:
+    get:
+      tags:
+        - Bills
+      summary: What the firm owes, per currency, aged by days past due
+      description: "Open bills' outstanding amounts, one block per currency (never summed across currencies, ADR-004), in four buckets: not due (due on or after asOf), 1–30, 31–60 and over 60 days past due. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: The day the aging is counted from; the profile's today when absent
+          name: asOf
+          in: query
+      responses:
+        "200":
+          description: The summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayablesSummary"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

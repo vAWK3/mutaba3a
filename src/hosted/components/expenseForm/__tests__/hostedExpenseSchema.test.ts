@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hostedExpenseSchema } from '../useHostedExpenseForm';
+import { hostedExpenseSchema, updateExpenseMoney } from '../useHostedExpenseForm';
 import en from '../../../i18n/en.json';
 import ar from '../../../i18n/ar.json';
 
@@ -36,5 +36,34 @@ describe('hosted expense schema messages', () => {
     expect(message).toBe('hosted.expenses.errors.amountInvalid');
     expect(lookup(en, message)).toBeTypeOf('string');
     expect(lookup(ar, message)).toBeTypeOf('string');
+  });
+});
+
+describe('the amount is read in the chosen currency’s digits (MUT-277)', () => {
+  it('takes 3 decimals in JOD', () => {
+    expect(hostedExpenseSchema.safeParse({ ...valid, amount: '12.345', currency: 'JOD' }).success).toBe(true);
+  });
+
+  it('refuses the same 3 decimals once the currency is USD, on the amount, never rounding', () => {
+    const result = hostedExpenseSchema.safeParse({ ...valid, amount: '12.345', currency: 'USD' });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error.issues.find((i) => i.path[0] === 'amount')?.message).toBe('hosted.expenses.errors.amountInvalid');
+  });
+});
+
+describe('updateExpenseMoney: amount and currency travel together (MUT-277)', () => {
+  const existing = { amount: '86.40', currency: 'ILS' as const };
+
+  it('leaves both out when neither changed', () => {
+    expect(updateExpenseMoney(existing, { amount: '86.40', currency: 'ILS' })).toEqual({});
+  });
+
+  it('sends both when only the currency changed', () => {
+    expect(updateExpenseMoney(existing, { amount: '86.40', currency: 'USD' })).toEqual({ amount: '86.40', currency: 'USD' });
+  });
+
+  it('sends both when only the amount changed', () => {
+    expect(updateExpenseMoney(existing, { amount: '90', currency: 'ILS' })).toEqual({ amount: '90', currency: 'ILS' });
   });
 });

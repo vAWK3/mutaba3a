@@ -21,7 +21,7 @@ export function GetStartedRows({ steps }: { steps: readonly GetStartedStepView[]
   const open = (target: GetStartedTarget) => {
     if (target.kind === 'guide') drawers.openGuide(target.id);
     else if (target.kind === 'overlay') drawers.openConnectClaude();
-    else void navigate({ to: target.to } as never);
+    else void navigate({ to: target.to, ...(target.search ? { search: target.search } : {}) } as never);
   };
   return (
     <>

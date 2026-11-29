@@ -615,7 +615,7 @@ Plan is design-complete. Run /design-review after implementation for visual QA.
 
 | Screen/Section | Mockup Path | Direction | Notes |
 |----------------|-------------|-----------|-------|
-| /hosted (all sections, EN/AR, light/dark, phone, 5 form states) | /Users/basel/Work/elMokhtbr/Mutaba3a/mini-crm/.claude/designs/mut-186-hosted-offer-wireframe.html | Start-aligned hero with a two-screen balance anchor; comparison table; inverted band; single-column form | Fonts load only when opened from disk in a browser; the toolbar is a review aid, not design |
+| /hosted (all sections, EN/AR, light/dark, phone, 5 form states) | /Users/basel/Work/Barmajiyat/Mutaba3a/mini-crm/.claude/designs/mut-186-hosted-offer-wireframe.html | Start-aligned hero with a two-screen balance anchor; comparison table; inverted band; single-column form | Fonts load only when opened from disk in a browser; the toolbar is a review aid, not design |
 
 ## GSTACK REVIEW REPORT
 

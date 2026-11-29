@@ -1,6 +1,6 @@
 # MUT-791: read a bank or card statement into transactions (server)
 
-**Status:** built on `feature/mut-791-statement-reading` (2026-11-29). Epic MUT-790. Plan and eng review in the planning session; Basel accepted the five recommendations on 2026-11-29 and supplied a real Isracard statement to learn the layout from (not in the repo). ADR-356.
+**Status:** built on `feature/mut-791-statement-reading` (2026-11-29). Epic MUT-790. Plan and eng review in the planning session; Basel accepted the five recommendations on 2026-11-29 and supplied a real Isracard statement to learn the layout from (not in the repo). ADR-362.
 
 ## 1. Problem and acceptance criteria
 

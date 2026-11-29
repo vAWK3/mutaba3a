@@ -158,10 +158,10 @@ MUT-58 confirmed `moneyEventVersions` is sync-only (`ops-engine`, `conflict-reso
 
 ### 2.8 On-disk state outside IndexedDB
 
-- `persistence.rs` writes `{app_config_dir}/paired_devices.json` and uses `paired_devices.tmp` for atomic writes. With identifier `com.elmokhtbr.mutaba3a` that is:
-  - macOS `~/Library/Application Support/com.elmokhtbr.mutaba3a/`
-  - Windows `%APPDATA%\com.elmokhtbr.mutaba3a\`
-  - Linux `~/.config/com.elmokhtbr.mutaba3a/`
+- `persistence.rs` writes `{app_config_dir}/paired_devices.json` and uses `paired_devices.tmp` for atomic writes. With identifier `<desktop-app-id>` that is:
+  - macOS `~/Library/Application Support/<desktop-app-id>/`
+  - Windows `%APPDATA%\<desktop-app-id>\`
+  - Linux `~/.config/<desktop-app-id>/`
 - The file holds the bearer tokens the desktop issued to paired phones. With the server gone they authenticate to nothing, but they are still credentials left on disk.
 - Nothing else is persisted: the op queues are in memory, and mDNS keeps no state.
 - `localStorage['sync_passphrase_hint']` is defined in `crypto.ts`, but no UI ever called `storePassphraseHint`, so no cleanup is needed.
@@ -538,7 +538,7 @@ The source overlaps are one-line edits in hunks the other lanes don't touch. Exp
 | R3 | A rerouted mutation behaves differently | Low | Identical base calls; existing hook and repository tests plus new hook cases (test plan §3) |
 | R4 | **OAuth breaks silently.** There is no production caller, so nothing in the app would notice | Medium | Moved unit suites (74 cases) plus 10 Rust tests plus a desktop IPC smoke of all three commands (T-D2); command names unchanged |
 | R5 | **The updater's TLS provider set changes** (`aws-lc-rs` leaves the graph) | Medium (release-critical, ADR-031) | `cargo tree` check plus the update-check smoke on the debug build (T-D3) |
-| R6 | **The desktop smoke could upgrade the owner's real database and delete his real `paired_devices.json`**: a debug build uses the same identifier and data directories as the installed app | High if done naively | The smoke runs only with an overridden identifier (`--config '{"identifier":"com.elmokhtbr.mutaba3a.mut73"}'`), checked before launch (test plan §10) |
+| R6 | **The desktop smoke could upgrade the owner's real database and delete his real `paired_devices.json`**: a debug build uses the same identifier and data directories as the installed app | High if done naively | The smoke runs only with an overridden identifier (`--config '{"identifier":"<desktop-app-id>.mut73"}'`), checked before launch (test plan §10) |
 | R7 | Another lane lands a Dexie bump first | Low | Renumber; tests assert the drop, not the number (§5.2) |
 | R8 | Lockfile and knowledge-file rebase conflicts with mut-80 / mut-66 | Low | Rebase onto main just before landing; regenerate `package-lock.json` / `Cargo.lock` rather than hand-merging |
 | R9 | `cargo clippy` isn't installed, so the clippy gate can't run | Process | Needs the owner's OK to run `rustup component add clippy` (a toolchain change), or the clippy gate is waived |

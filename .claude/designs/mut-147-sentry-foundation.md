@@ -264,7 +264,7 @@ History: ELI10 reworded before sending so it did not assume R4's cap.
 ### R3: Which Sentry org holds the four projects
 Finding: 6 (open §3 D1), operator/product decision, reviewer: plan-eng-review (Claude)
 Plan baseline: original proposal: a new EU-region org (e.g. `barmajiyat`) unless the existing org is already EU; Basel signs up (Claude can't create accounts).
-Runtime evidence: `/Users/basel/Work/elMokhtbr/wen3flstin-web/package.json:63` has `"@sentry/nextjs": "^10.69.0"`, so a Sentry account and org likely exist; its region and plan are unknown. Malafat has no Sentry. Sentry's data region is fixed when an org is created; the free plan's error quota is per org.
+Runtime evidence: another of Basel's web apps has `"@sentry/nextjs": "^10.69.0"`, so a Sentry account and org likely exist; its region and plan are unknown. Malafat has no Sentry. Sentry's data region is fixed when an org is created; the free plan's error quota is per org.
 Comparison grid:
 | Choice | Current | A | B |
 |---|---|---|---|

@@ -51,7 +51,7 @@ from pathlib import Path
 
 OCR_DIR = Path(__file__).resolve().parent.parent
 SERVER_DIR = OCR_DIR.parent
-DEFAULT_FIXTURES = Path.home() / "Work/elMokhtbr/Mutaba3a/mutaba3a-flutter/mutaba3a/test/fixtures/receipts"
+DEFAULT_FIXTURES = Path.home() / "Work/Barmajiyat/Mutaba3a/mutaba3a-flutter/mutaba3a/test/fixtures/receipts"
 DEFAULT_REAL = Path.home() / "Work/Barmajiyat/Mutaba3a/receipt-bench"
 CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".pdf": "application/pdf"}
 #: The spike's language groups: ar+en receipts count as Arabic, he+en as Hebrew.

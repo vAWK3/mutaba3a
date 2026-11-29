@@ -5,7 +5,7 @@
  * Authority's 90 days end, the last accountant invite is stopped, Claude is disconnected).
  */
 
-export const GET_STARTED_STEP_IDS = ['invoicing', 'tax_authority', 'scan', 'accountant', 'claude'] as const;
+export const GET_STARTED_STEP_IDS = ['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude'] as const;
 export type GetStartedStepId = (typeof GET_STARTED_STEP_IDS)[number];
 
 export interface GetStartedStep {
@@ -41,11 +41,19 @@ export interface GetStartedFacts {
   accountantInvited: boolean;
   /** The person holds a live connection from their own AI agent. */
   claudeConnected: boolean;
+  /** MUT-788: the person chose "For a business" at signup or owns a business profile (`User.businessAt`, MUT-787). */
+  business: boolean;
+  /** MUT-788: one of the person's own business profiles has a client. */
+  hasClient: boolean;
+  /** MUT-788: one of the person's own business profiles has an expense. */
+  hasExpense: boolean;
 }
 
 export function getStartedSteps(facts: GetStartedFacts): GetStartedStep[] {
   if (facts.accountantWithGrant) return [];
   const steps: GetStartedStep[] = [];
+  // MUT-788: a business starts with its first client and its first expense, ahead of everything else.
+  if (facts.business) steps.push({ id: 'client', done: facts.hasClient }, { id: 'expense', done: facts.hasExpense });
   const issuing = facts.issuingProfiles;
   if (issuing.length > 0) {
     steps.push({ id: 'invoicing', done: issuing.some((p) => p.canIssue) });

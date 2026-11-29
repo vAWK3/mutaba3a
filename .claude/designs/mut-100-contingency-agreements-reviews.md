@@ -4,7 +4,7 @@ Kept verbatim from the reviewed plan file; the brief is `mut-100-contingency-agr
 
 # Eng review — /plan-eng-review, 2026-10-12
 
-Target: this plan (`scratchpad/mut-100-plan.md`), MUT-100, repo `elMokhtbr/Mutaba3a/mini-crm` package `server/`. Fixed for the whole review.
+Target: this plan (`scratchpad/mut-100-plan.md`), MUT-100, repo `Barmajiyat/Mutaba3a/mini-crm` package `server/`. Fixed for the whole review.
 
 ## Scope record
 
