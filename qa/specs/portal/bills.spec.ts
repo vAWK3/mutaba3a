@@ -254,3 +254,50 @@ test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabi
     await expectNoHorizontalOverflow(page, 'Bill drawer, Arabic, 375');
   });
 });
+
+test('The empty Bills list shows its scene, the nuqta dropping in', { tag: '@portal.bills.empty-art' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM] });
+
+  await step('Open Spent › Bills on a firm profile with no bills', async () => {
+    await api.open(page, BILLS);
+    const empty = page.locator('.hp-bills-empty');
+    await expect(empty.getByText('No bills yet')).toBeVisible();
+    await expect(empty.locator('[data-scene="bills-empty"]:not([data-placeholder])')).toBeVisible();
+    await expect(empty.locator('[data-scene="bills-empty"] [data-part="nuqta"]')).toBeVisible();
+    await expect(empty.getByRole('button', { name: 'Add bill' })).toBeVisible();
+  });
+});
+
+test('Paying what is left turns the pill to Paid and shows the paid spot once', { tag: '@portal.bills.paid-moment' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
+  const pane = () => drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+  const drawer = () => drawerOf(page, 'Al-Quds Office Supplies');
+
+  await step('Open an unpaid bill and Record payment, typing ₪500 then ₪1,170', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await drawer().getByRole('button', { name: 'Record payment' }).click();
+    const left = pane().getByText('Left after this').locator('..').locator('.hp-counting');
+    await pane().getByLabel(/^Amount\b/).fill('500');
+    await expect(left).toHaveText('₪670.00');
+    await pane().getByLabel(/^Amount\b/).fill('1170');
+    await expect(left).toHaveText('₪0.00');
+  });
+
+  await step('Record the payment', async () => {
+    await pane().getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawer().locator('.hp-bill-pill')).toContainText('Paid');
+    await expect(drawer().locator('[data-scene="bill-paid"]')).toBeVisible();
+    await expect(drawer().getByRole('status')).toHaveText('Payment recorded · ₪0.00 left');
+    await expect(drawer().locator('.drawer-title')).toBeFocused();
+    await expect(drawer().getByRole('group', { name: 'Amounts' }).locator('.hp-counting').last()).toHaveText('₪0.00');
+  });
+
+  await step('Close the drawer and open the bill again', async () => {
+    await drawer().getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('tab', { name: 'Paid' }).click();
+    await page.getByRole('table', { name: 'Bills' }).getByText('Al-Quds Office Supplies').click();
+    await expect(drawer().locator('.hp-bill-pill')).toContainText('Paid');
+    await expect(drawer().locator('[data-scene="bill-paid"]')).toHaveCount(0);
+  });
+});
