@@ -78,8 +78,8 @@ describe('Review receipt › Bill (S7, D1)', () => {
     await user.click(within(choice).getByRole('tab', { name: 'Bill' }));
     expect(locationOf(router)).toContain('as=bill');
     // The receipt's reading fills the bill: vendor, amount, currency, and its date as the bill date.
-    expect(screen.getByLabelText(/^Vendor/)).toHaveValue('Al-Quds Office Supplies');
-    expect(screen.getByLabelText(/^Amount/)).toHaveValue('1170.00');
+    expect(screen.getByLabelText(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
+    expect(screen.getByLabelText(/^Amount\b/)).toHaveValue('1170.00');
     expect(screen.getByLabelText(/^Bill date/)).toHaveValue(day(-28));
     expect(screen.getByLabelText(/^Due date/)).toHaveValue(day(2));
 
@@ -227,7 +227,7 @@ describe('an expense posted by a bill payment (S10, AC8)', () => {
     expect(note).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/^Amount/)).toBeDisabled();
+    expect(screen.getByLabelText(/^Amount\b/)).toBeDisabled();
   });
 
   it('still opens the bill drawer from that link', async () => {

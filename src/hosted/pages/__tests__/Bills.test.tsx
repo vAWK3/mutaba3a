@@ -137,12 +137,12 @@ describe('New bill (S2)', () => {
     await screen.findByText('No bills yet');
     await user.click(screen.getAllByRole('button', { name: 'Add bill' })[0]!);
     expect(await screen.findByText('New bill', { selector: '.drawer-title' })).toBeInTheDocument();
-    expect(locationOf(router)).toContain('newBill=1');
+    expect(locationOf(router)).toContain('newBill=true');
     expect(screen.getByLabelText(/^Bill date/)).toHaveValue(TODAY);
     expect(screen.getByLabelText(/^Due date/)).toHaveValue(day(30));
 
-    await user.type(screen.getByLabelText(/^Vendor/), 'Nablus Print House');
-    await user.type(screen.getByLabelText(/^Amount/), '2400');
+    await user.type(screen.getByLabelText(/^Vendor(?!['’])/), 'Nablus Print House');
+    await user.type(screen.getByLabelText(/^Amount\b/), '2400');
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
 
     await waitFor(() => expect(api.count('POST /v1/bills')).toBe(1));
@@ -165,8 +165,8 @@ describe('New bill (S2)', () => {
   it('refuses a due date before the bill date at the field, without asking the server', async () => {
     const { user, api } = portal(`${BILLS}?newBill=1`);
     await screen.findByText('New bill', { selector: '.drawer-title' });
-    await user.type(screen.getByLabelText(/^Vendor/), 'Vendor');
-    await user.type(screen.getByLabelText(/^Amount/), '10');
+    await user.type(screen.getByLabelText(/^Vendor(?!['’])/), 'Vendor');
+    await user.type(screen.getByLabelText(/^Amount\b/), '10');
     const due = screen.getByLabelText(/^Due date/);
     await user.clear(due);
     await user.type(due, day(-1));
@@ -245,12 +245,12 @@ describe('Record payment (S4)', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Record payment' }));
     expect(locationOf(router)).toContain('billPane=pay');
     const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
-    expect(within(pane).getByLabelText(/^Amount/)).toHaveValue('670.00');
+    expect(within(pane).getByLabelText(/^Amount\b/)).toHaveValue('670.00');
     expect(within(pane).getByLabelText(/^Date/)).toHaveValue(TODAY);
     expect(within(pane).getByText('Left after this').parentElement).toHaveTextContent('₪0.00');
 
-    await user.clear(within(pane).getByLabelText(/^Amount/));
-    await user.type(within(pane).getByLabelText(/^Amount/), '500');
+    await user.clear(within(pane).getByLabelText(/^Amount\b/));
+    await user.type(within(pane).getByLabelText(/^Amount\b/), '500');
     expect(within(pane).getByText('Left after this').parentElement).toHaveTextContent('₪170.00');
     await user.click(within(pane).getByRole('radio', { name: 'Cash' }));
     await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
@@ -266,8 +266,8 @@ describe('Record payment (S4)', () => {
   it('refuses more than what is left at the field', async () => {
     const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=pay`, { [`GET /v1/bills/${B1}`]: () => ok(billDetail(partlyPaid(), [paymentOnBill()])) });
     const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
-    await user.clear(within(pane).getByLabelText(/^Amount/));
-    await user.type(within(pane).getByLabelText(/^Amount/), '900');
+    await user.clear(within(pane).getByLabelText(/^Amount\b/));
+    await user.type(within(pane).getByLabelText(/^Amount\b/), '900');
     await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
     expect(await within(pane).findByText("More than what's left (₪670.00)")).toBeInTheDocument();
     expect(api.count('POST /v1/bill-payments')).toBe(0);
@@ -322,9 +322,9 @@ describe('Edit (S5)', () => {
     });
     const pane = await screen.findByRole('dialog', { name: 'Edit bill' });
     expect(within(pane).getByText("Paid in part, so the amount and bill date can't change.")).toBeInTheDocument();
-    expect(within(pane).getByLabelText(/^Amount/)).toBeDisabled();
+    expect(within(pane).getByLabelText(/^Amount\b/)).toBeDisabled();
     expect(within(pane).getByLabelText(/^Bill date/)).toBeDisabled();
-    expect(within(pane).getByLabelText(/^Vendor/)).toBeDisabled();
+    expect(within(pane).getByLabelText(/^Vendor(?!['’])/)).toBeDisabled();
     expect(within(pane).getByLabelText(/^Due date/)).toBeEnabled();
 
     const title = within(pane).getByLabelText(/^Title/);
@@ -343,7 +343,7 @@ describe('Edit (S5)', () => {
       [`PATCH /v1/bills/${B1}`]: () => fail(409, 'CONFLICT', { reason: 'BILL_HAS_PAYMENTS' }),
     });
     const pane = await screen.findByRole('dialog', { name: 'Edit bill' });
-    const amount = within(pane).getByLabelText(/^Amount/);
+    const amount = within(pane).getByLabelText(/^Amount\b/);
     await user.clear(amount);
     await user.type(amount, '1200');
     await user.click(within(pane).getByRole('button', { name: 'Save' }));
