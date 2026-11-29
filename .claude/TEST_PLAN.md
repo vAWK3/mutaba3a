@@ -5268,3 +5268,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `SharingPage.test.tsx`: How to invite in the Accountants column and in the empty page, each opening the accountant guide through the real portal.
 - `analytics-taxonomy.test.ts`: contract 2.16.0 pinned, the three-value `guide` enum.
 - The Issued list and the ready setup are proven by QA `portal.guides.invoice-from-issued-and-setup` (both pages need most of the issuing API stubbed, which the flows already do); `portal.guides.accountant-from-sharing`; `portal.guides.tax-guide-ended-state`.
+
+## Malafat firm money by role (MUT-712, 2026-11-29)
+- Server: role matrix for POST /v1/income (Partner/Bookkeeper/Submitter), /v1/me rules, corrections by role whichever app made the record, `expenses:read` key reads and refused writes, key money writes refused behind the switch, categories editable on a firm (`income-routes.test.ts`, `writability.test.ts`, `store-guard.test.ts`, `compose.test.ts`).
+- Portal: affordances by published rules (`incomeAffordances.test.ts`), the form's matter rule (`incomeForm.test.ts`); release-QA `portal.malafat-money.*` (3 flows, passed against the dev server).
+- Phone: `auth_test.dart`, `income_corrections_test.dart`.

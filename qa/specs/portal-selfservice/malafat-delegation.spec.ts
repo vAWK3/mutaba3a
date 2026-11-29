@@ -165,7 +165,7 @@ test('The office’s income is Malafat’s to change; the portal says so', { tag
     await page.goto(`/p/${partner.organizationId}/receivables`);
   });
   await step('It is edited in Malafat, with nothing to record or edit here', async () => {
-    await expect(page.getByText('To change income here, use Malafat.')).toBeVisible();
+    await expect(page.getByText("Your role doesn't record income here.")).toBeVisible();
     await expect(page.getByRole('button', { name: /Record income|Add income/ })).toHaveCount(0);
   });
 });

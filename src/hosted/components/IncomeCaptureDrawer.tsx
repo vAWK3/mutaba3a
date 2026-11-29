@@ -16,6 +16,7 @@ import { useSetupHint } from './setupHint';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
+import { isMalafatMoney } from '../data/profileRules';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -87,14 +88,14 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const askPreference = useAskDocumentsPreference();
   const customers = useCustomerDirectory(profile.id);
   // MUT-361 (review): the host opens this only on a writable profile (`writable` from it); the gate still shapes Add client.
-  const { kinds, customer: customerRule } = incomeAffordancesFor(profile, writable);
+  const { kinds, customer: customerRule, owedNeedsMatter } = incomeAffordancesFor(profile, writable);
   const today = todayInZone(profile.timezone);
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
   // Values a server error's message names (e.g. the matter's currency), per field, from the last refused save
   const [errorParams, setErrorParams] = useState<Partial<Record<string, Record<string, string>>>>({});
 
   const form = useForm<IncomeFormValues>({
-    resolver: zodResolver(incomeFormSchema({ today, customerRule })),
+    resolver: zodResolver(incomeFormSchema({ today, customerRule, owedNeedsMatter })),
     defaultValues: {
       kind: kinds.includes(initialKind) ? initialKind : kinds[0],
       amount: '',
@@ -119,7 +120,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const hiddenError = DETAIL_FIELDS.some((field) => formState.errors[field]);
   // An error in a hidden field always opens it, even after the person collapsed it (review #2).
   const detailsOpen = hiddenError || (detailsToggled ?? false);
-  const clientRequired = kind === 'owed' || customerRule === 'linked-required';
+  // MUT-712: on a Malafat firm Owed names a matter (which brings the client), and Received may name no client (saved unsorted).
+  const matterFirst = kind === 'owed' && owedNeedsMatter;
+  const clientRequired = (kind === 'owed' && !owedNeedsMatter) || customerRule === 'linked-required';
 
   const errorText = (field: keyof IncomeFormValues): string | null => {
     const message = formState.errors[field]?.message;
@@ -197,6 +200,32 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     return text ? <p className="form-error">{text}</p> : null;
   };
 
+  const matterField = (
+    <div className="form-group">
+      <label className="form-label" htmlFor="hosted-income-matter">
+        {t('hosted.income.matter')}
+      </label>
+      <Controller
+        name="projectId"
+        control={control}
+        render={({ field }) => (
+          <ProjectPicker
+            id="hosted-income-matter"
+            profileId={profile.id}
+            customerId={customerId || undefined}
+            value={field.value}
+            onChange={field.onChange}
+            placeholder={t('hosted.income.matterPlaceholder')}
+            canCreate={canAddClient(profile, writable)}
+            currency={currency}
+            onCreatingChange={picks.track}
+          />
+        )}
+      />
+      {fieldError('projectId')}
+    </div>
+  );
+
   return (
     <Drawer
       title={t('hosted.income.drawerTitle')}
@@ -270,7 +299,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
               )}
             />
             {fieldError('customerId')}
+            {isMalafatMoney(profile) && <p className="form-hint">{t(kind === 'received' ? 'hosted.income.clientInMalafatReceived' : 'hosted.income.clientInMalafat')}</p>}
           </div>
+          {matterFirst && matterField}
 
           {kind === 'owed' && (
             <div className="form-group">
@@ -374,29 +405,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                 </div>
               )}
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="hosted-income-matter">
-                  {t('hosted.income.matter')}
-                </label>
-                <Controller
-                  name="projectId"
-                  control={control}
-                  render={({ field }) => (
-                    <ProjectPicker
-                      id="hosted-income-matter"
-                      profileId={profile.id}
-                      customerId={customerId || undefined}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder={t('hosted.income.matterPlaceholder')}
-                      canCreate={canAddClient(profile, writable)}
-                      currency={currency}
-                      onCreatingChange={picks.track}
-                    />
-                  )}
-                />
-                {fieldError('projectId')}
-              </div>
+              {!matterFirst && matterField}
 
               <div className="form-group">
                 <label className="form-label" htmlFor="hosted-income-notes">

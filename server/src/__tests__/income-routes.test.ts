@@ -1087,3 +1087,15 @@ describe('MUT-718: money on a firm with synced members is written as the person,
     expect((await app.request('/v1/payments', json(PAYMENT(c.id), { ...mAuth, ...idem() }))).status).toBe(422);
   });
 });
+
+describe('MUT-712: expense categories of a Malafat firm are editable in MTB3A', () => {
+  it('any member, a Submitter included, creates and renames a category on the firm', async () => {
+    const { h, m, u } = await setup();
+    await reroleMember(h.store, u.userId, m.id, 'SUBMITTER');
+    const created = await h.app.request('/v1/expense-categories', json({ name: 'Court fees' }, { ...u.as(m.id), ...idem() }));
+    expect(created.status).toBe(201);
+    const category = await read(created);
+    const renamed = await h.app.request(`/v1/expense-categories/${category.id}`, json({ name: 'Filing fees' }, { ...u.as(m.id), 'if-match': String(category.version ?? 1) }, 'PATCH'));
+    expect(renamed.status).toBe(200);
+  });
+});

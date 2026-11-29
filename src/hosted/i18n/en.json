@@ -290,7 +290,8 @@
     "readOnly": {
       "malafat": "To change income here, use Malafat.",
       "personal": "Income on this profile is recorded from the phone app.",
-      "none": "This profile is for expenses."
+      "none": "This profile is for expenses.",
+      "role": "Your role doesn't record income here."
     },
     "filters": {
       "client": "Client",
@@ -755,8 +756,11 @@
         "matterMismatch": "This matter belongs to another client",
         "matterCurrency": "This matter is in {currency}. Record it in {currency}, or choose another matter.",
         "saveFailed": "Couldn't save this entry. Try again.",
-        "network": "Couldn't connect. Try again."
-      }
+        "network": "Couldn't connect. Try again.",
+        "matterRequiredOwed": "Choose the matter"
+      },
+      "clientInMalafat": "Not listed? Add the client in Malafat.",
+      "clientInMalafatReceived": "Not listed? Add the client in Malafat, or leave it empty and link it later."
     },
     "settle": {
       "record": "Record payment",

@@ -75,7 +75,7 @@ features:
     steps:
       - As a partner, open the office's Income
     expect:
-      - '"To change income here, use Malafat."'
+      - "\"Your role doesn't record income here.\""
       - No way to record or edit income there
   - id: connected-apps
     title: You › Connected apps lists Malafat per office, and disconnecting removes it

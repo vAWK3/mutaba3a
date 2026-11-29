@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-11-29 — Malafat firm money by role (MUT-712: 715, 716, 717, 718, 719, 721; phone 720 on the Flutter repo)
+
+**What.** On a Malafat firm, Owed, received payments and their corrections follow the person's role (ADR-353, overrides ADR-037 for `payments` and `capture`): Partner Owed and Received, Bookkeeper (new Malafat role) Received, Office admin, Associate and Intern expenses only. Clients, matters, agreements and fee proposals stay Malafat-only; name, type and members stay read-only. Malafat's key reads a connected firm's expenses and receipts (`expenses:read`, optional key scope), never writes them. A switch (`MALAFAT_REFUSE_KEY_MONEY_WRITES`, off) refuses firm-wide-key money writes on a synced firm. API 1.217.0-mut712.
+**Why.** Basel's 2026-11-22 and 2026-11-29 rules: MTB3A is the financial backbone; record income and expenses anywhere and see them in Malafat.
+**Files.** `server/src/auth/money-roles.ts` (new), `auth/writability.ts`, `auth/middleware.ts`, `auth/store-guard.ts`, `auth/scopes.ts`, `income/compose.ts`, `routes/{income,payments,receivables,inbox,expenses,integration,security}.ts`, `malafat-members.ts`, repositories (`anyMaker`), `src/hosted/data/{profileRules,incomeAffordances}.ts`, `IncomeCaptureDrawer`, `incomeForm`, `ReadOnlyNotice`, `qa/features/portal/malafat-money.yaml`, `qa/specs/portal/malafat-money.spec.ts`, design brief and contract notes in `.claude/designs/`.
+**Not done.** The other money routes Malafat writes with the key have no person-token variant (the switch stays off until they do); linking an unsorted payment to a client later has no route; the "Open in Malafat to add client" link and the origin badge wait for MAL-1605 and a `madeIn` field; Owed invoices on Malafat firms wait for MUT-713.
+
 ## Format
 
 ```markdown

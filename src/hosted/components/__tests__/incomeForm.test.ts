@@ -109,3 +109,20 @@ describe('settleLine (design 4A)', () => {
     expect(settleLine(parseIncomeAmount('1,2x', 'ILS'), '5000.00', 'ILS')).toBeNull();
   });
 });
+
+describe('incomeFormSchema on a Malafat firm (MUT-712)', () => {
+  const firmSchema = incomeFormSchema({ today: '2026-10-14', customerRule: 'linked-or-none', owedNeedsMatter: true });
+  const errors = (values: IncomeFormValues) => {
+    const result = firmSchema.safeParse(values);
+    return result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path.join('.'), i.message]));
+  };
+
+  it('Owed must name a matter, and then needs no separate client', () => {
+    expect(errors({ ...base, customerId: '', projectId: '' })).toEqual({ projectId: 'hosted.income.errors.matterRequiredOwed' });
+    expect(errors({ ...base, customerId: '', projectId: 'm1' })).toEqual({});
+  });
+
+  it('Received may name no client (it is saved unsorted)', () => {
+    expect(errors({ ...base, kind: 'received', customerId: '', projectId: '' })).toEqual({});
+  });
+});

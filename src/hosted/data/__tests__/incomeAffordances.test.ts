@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { HostedProfile, Payment, Receivable } from '../../api/client';
-import { profile } from '../../__tests__/harness';
+import { bookkeeperMoney, partnerMoney, profile } from '../../__tests__/harness';
 import { payment, receivable } from '../../pages/__tests__/fixtures';
 import { canAddClient, canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, incomeAffordancesFor, isSettleable, isCancelledOwed, redateAffordancesFor } from '../incomeAffordances';
 
@@ -14,17 +14,32 @@ function personal(overrides: Partial<HostedProfile> = {}): HostedProfile {
 
 describe('incomeAffordancesFor (MUT-133 D-gate)', () => {
   it('offers both kinds and settling on the signed-in user\'s own personal profile', () => {
-    expect(incomeAffordancesFor(personal())).toEqual({ kinds: ['received', 'owed'], customer: 'optional', canSettle: true });
+    expect(incomeAffordancesFor(personal())).toEqual({ kinds: ['received', 'owed'], customer: 'optional', owedNeedsMatter: false, canSettle: true });
   });
 
-  it('offers nothing on a Malafat-fed profile even though its rules allow Received (MUT-61)', () => {
-    const malafat = profile({ writerOfRecord: 'MALAFAT', isPersonalDefault: false, access: { payments: 'read', capture: 'read-write' }, income: { ...MALAFAT_RULES } });
-    expect(incomeAffordancesFor(malafat)).toEqual({ kinds: [], customer: 'linked-required', canSettle: false });
+  it('MUT-712: a Malafat firm follows the role the server published: Partner Owed and Received, Bookkeeper Received and settling, Submitter nothing', () => {
+    expect(incomeAffordancesFor(profile({ ...partnerMoney }))).toEqual({ kinds: ['received', 'owed'], customer: 'linked-or-none', owedNeedsMatter: true, canSettle: true });
+    expect(incomeAffordancesFor(profile({ ...bookkeeperMoney }))).toEqual({ kinds: ['received'], customer: 'linked-or-none', owedNeedsMatter: true, canSettle: true });
+    expect(incomeAffordancesFor(profile())).toEqual({ kinds: [], customer: 'linked-or-none', owedNeedsMatter: true, canSettle: false });
+  });
+
+  it('MUT-712: a Malafat firm lets a Bookkeeper re-date and reverse a payment any app made, never credit or re-date an Owed', () => {
+    const book = profile({ ...bookkeeperMoney });
+    const partner = profile({ ...partnerMoney });
+    const theirs = payment('p9', 'c1', { origin: 'integration', capturedBy: null }) as Payment;
+    expect(canReversePayment(book, theirs)).toBe(true);
+    expect(canRedatePayment(book, theirs, 'u-me')).toBe(true);
+    const owedRow = { ...receivable('r1', 'c1', 'p1', '100.00', 'DUE'), origin: 'ADJUSTMENT', capturedByUserId: 'u-other' } as Receivable;
+    expect(canRedateOwed(book, owedRow, 'u-me')).toBe(false);
+    expect(canCreditOwed(book, owedRow)).toBe(false);
+    expect(canRedateOwed(partner, owedRow, 'u-me')).toBe(true);
+    expect(canCreditOwed(partner, owedRow)).toBe(true);
+    expect(canReversePayment(profile(), theirs)).toBe(false);
   });
 
   it('offers both kinds and settling on a business profile the user created (MUT-182)', () => {
     const business = personal({ isPersonalDefault: false, owned: true, type: 'BUSINESS' });
-    expect(incomeAffordancesFor(business)).toEqual({ kinds: ['received', 'owed'], customer: 'optional', canSettle: true });
+    expect(incomeAffordancesFor(business)).toEqual({ kinds: ['received', 'owed'], customer: 'optional', owedNeedsMatter: false, canSettle: true });
   });
 
   it('offers nothing on a writable profile the user does not own, such as a writer-null firm (ADR-066)', () => {
@@ -42,7 +57,7 @@ describe('incomeAffordancesFor (MUT-133 D-gate)', () => {
 
   it('follows the published rules: no Owed means no Owed kind and nothing to settle', () => {
     const receivedOnly = incomeAffordancesFor(personal({ income: { received: true, owed: false, customer: 'optional' } }));
-    expect(receivedOnly).toEqual({ kinds: ['received'], customer: 'optional', canSettle: false });
+    expect(receivedOnly).toEqual({ kinds: ['received'], customer: 'optional', owedNeedsMatter: false, canSettle: false });
   });
 });
 
@@ -98,7 +113,8 @@ describe('canRedatePayment (MUT-224)', () => {
     expect(canRedatePayment(personal(), mine({ origin: 'integration', capturedBy: null }), ME)).toBe(false);
     expect(canRedatePayment(personal(), mine({ capturedBy: { userId: 'u-other', displayName: 'Rami' } }), ME)).toBe(false);
     expect(canRedatePayment(personal({ access: { ...PERSONAL_ACCESS, payments: 'read' } }), mine(), ME)).toBe(false);
-    expect(canRedatePayment(personal({ owned: false, writerOfRecord: 'MALAFAT', income: { ...MALAFAT_RULES } }), mine(), ME)).toBe(false);
+    // MUT-712: a Malafat firm is by role; with no payments write published (a Submitter) it is closed.
+    expect(canRedatePayment(personal({ owned: false, writerOfRecord: 'MALAFAT', access: { ...PERSONAL_ACCESS, payments: 'read' }, income: { ...MALAFAT_RULES } }), mine(), ME)).toBe(false);
   });
 });
 
@@ -134,7 +150,7 @@ describe('the lapse gate (MUT-361)', () => {
   it('a profile that is not writable offers no income write, settle, re-date or new client', async () => {
     const { incomeAffordancesFor, redateAffordancesFor, canAddClient } = await import('../incomeAffordances');
     const owned = personal();
-    expect(incomeAffordancesFor(owned, false)).toEqual({ kinds: [], customer: 'optional', canSettle: false });
+    expect(incomeAffordancesFor(owned, false)).toEqual({ kinds: [], customer: 'optional', owedNeedsMatter: false, canSettle: false });
     expect(redateAffordancesFor(owned, false)).toEqual({ owed: false, payments: false });
     expect(canAddClient(owned, false)).toBe(false);
     expect(canAddClient(owned, true)).toBe(true);

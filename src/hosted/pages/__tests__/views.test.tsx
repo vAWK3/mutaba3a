@@ -174,7 +174,7 @@ describe('Client detail', () => {
     expect(await screen.findAllByTestId('ledger-line')).toHaveLength(1);
     expect(api.calls.some((c) => c.url.pathname === `/v1/customers/${C1}/statement` && c.url.searchParams.get('order') === 'desc')).toBe(true);
     await user.click(screen.getByRole('tab', { name: 'Details' }));
-    expect(screen.getByRole('note')).toHaveTextContent('To change income here, use Malafat.');
+    expect(screen.getByRole('note')).toHaveTextContent("Your role doesn't record income here.");
   });
 
   it('says the client is not on this profile on a 404', async () => {
@@ -202,7 +202,7 @@ describe('Receivables', () => {
   it('explains the read-only reason and offers no edit affordance', async () => {
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(RECEIVABLES)) });
     await screen.findByRole('table', { name: 'Receivables' });
-    expect(screen.getByRole('note')).toHaveTextContent('To change income here, use Malafat.');
+    expect(screen.getByRole('note')).toHaveTextContent("Your role doesn't record income here.");
     // queryAll: since MUT-425 the shell's way to the You page is a link, so this page may have no button at all
     const actionable = screen.queryAllByRole('button').map((b) => b.textContent ?? '');
     expect(actionable.filter((label) => /\b(record|edit|add|new|mark|delete|pay)\b|payment/i.test(label))).toEqual([]);
@@ -529,9 +529,9 @@ describe('Income writes stay off everywhere else (MUT-133 regression contract)',
     });
   }
 
-  it('keeps the Malafat notice byte for byte', async () => {
+  it('keeps the role notice byte for byte (MUT-712)', async () => {
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(OPEN_OWED)) }, [profile()]);
-    expect(await screen.findByRole('note')).toHaveTextContent('To change income here, use Malafat.');
+    expect(await screen.findByRole('note')).toHaveTextContent("Your role doesn't record income here.");
   });
 });
 

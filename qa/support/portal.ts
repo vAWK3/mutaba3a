@@ -37,6 +37,8 @@ export interface StubProfile {
   /** MUT-300: firm features on (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
+  /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
+  moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-300: the owner's pending request for firm features. */
   firmRequestedAt?: string | null;
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
@@ -59,10 +61,12 @@ export function hostedProfile(p: StubProfile) {
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
     writerOfRecord: p.writerOfRecord,
-    access: fed
-      ? { payments: 'read', expenses: 'read-write', capture: 'read-write' }
+    access: fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
+      ? { payments: 'read', expenses: 'read-write', capture: 'read' }
       : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
-    income: fed ? { received: true, owed: false, customer: 'linked-required' } : { received: true, owed: true, customer: 'optional' },
+    income: fed
+      ? { received: (p.moneyRole ?? 'SUBMITTER') !== 'SUBMITTER', owed: p.moneyRole === 'PARTNER', customer: 'linked-or-none', owedNeedsMatter: true }
+      : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,
