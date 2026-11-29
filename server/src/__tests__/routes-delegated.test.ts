@@ -87,6 +87,34 @@ describe('a delegated call (AC1, ADR-254 §4.2)', () => {
   });
 });
 
+describe('money as the person, by role (MUT-712, MUT-718)', () => {
+  const BODY = { amount: '120.00', currency: 'ILS', occurredOn: '2026-10-08' };
+  const income = (h: DelegatedHarness, headers: Record<string, string>, body: Record<string, unknown>) =>
+    h.app.request('/v1/income', { method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': `key-${Math.random().toString(36).slice(2)}-0000` }, body: JSON.stringify(body) });
+
+  it('a Bookkeeper’s Owed through Malafat is refused as from the portal; their payment, saved with no client, is recorded as them', async () => {
+    const h = await delegatedHarness();
+    const firm = await malafatFirm(h);
+    const p = await lawyer(h, firm, 'BOOKKEEPER');
+    const conn = await connectDelegated(h, p, firm);
+    const owed = await income(h, conn.headers(), { kind: 'owed', ...BODY });
+    expect(owed.status).toBe(403);
+    expect((await read(owed)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { role: 'BOOKKEEPER' } });
+    const received = await income(h, conn.headers(), { kind: 'received', ...BODY });
+    expect(received.status).toBe(201);
+    const rows = (await h.store.audit.listByOrganization(firm.organizationId, 100)).filter((e) => e.action === 'income.received');
+    expect(rows[0]).toMatchObject({ actorType: 'USER', actorId: p.userId, metadata: expect.objectContaining({ via: 'malafat' }) });
+  });
+
+  it('an office admin (Submitter) records no money through Malafat either', async () => {
+    const h = await delegatedHarness();
+    const firm = await malafatFirm(h);
+    const p = await lawyer(h, firm, 'OFFICE_ADMIN');
+    const conn = await connectDelegated(h, p, firm);
+    expect((await income(h, conn.headers(), { kind: 'received', ...BODY })).status).toBe(403);
+  });
+});
+
 describe('the organization key (AC2)', () => {
   it('cannot mint a delegated token or use one route meant for the person', async () => {
     const { h, firm } = await setup();

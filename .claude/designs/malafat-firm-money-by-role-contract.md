@@ -21,14 +21,15 @@ API version 1.217.0-mut712. All changes are additive except the member-role mapp
 
 ## 3. Money written by Malafat (MUT-718, MAL-1604): server ready, switch off
 - Owed and Received via `POST /v1/income` already accept the delegated person token (MUT-593); the role table above applies and the refusal is `403 READ_ONLY_PROFILE` with `details.role`. Malafat maps it to a clear message.
-- **Not done yet (follow-up):** the other money routes Malafat writes with the key (`/v1/payments`, allocations, agreements, retainers, fee proposals) have no person-token variant. Until they do, the switch below must stay off.
+- The person token (`delegated`) is now also accepted on: `POST /v1/receivables/{id}/credits`, `POST /v1/receivables/{id}/settle`, `POST /v1/payments/{id}/reverse`, `PATCH /v1/payments/{id}`, `PUT /v1/payments/{id}/client`.
+- **Not done yet (blocked on a design for each, then MAL-1604):** `/v1/payments` (create with allocations), allocations, corrections, agreements, retainers and fee proposals have no person-token variant. Until they do, the switch below must stay off.
 - Config `MALAFAT_REFUSE_KEY_MONEY_WRITES=true` makes the server refuse key calls to `payments:write` routes on a firm with synced members: `403 PRINCIPAL_NOT_ACCEPTED`, `details.reason: USE_PERSON_TOKEN`. Default false. Reads are never affected.
 
 ## 4. Edit and reverse by role (MAL-1603)
-On a Malafat firm a Partner (Owed, Received) and a Bookkeeper (Received) may re-date and reverse a record whichever app made it (`PATCH /v1/income/{id}`, `PATCH /v1/payments/{id}`, `POST /v1/payments/{id}/reverse`, `POST /v1/receivables/{id}/credits`). A payment with an issued receipt is `409 HAS_DOCUMENT` (credit note). Issuing on Malafat firms stays off until MUT-713.
+On a Malafat firm a Partner (Owed, Received) and a Bookkeeper (Received) may re-date and reverse a record whichever app made it (`PATCH /v1/income/{id}`, `PATCH /v1/payments/{id}`, `POST /v1/payments/{id}/reverse`, `POST /v1/receivables/{id}/credits`). An invoiced record is closed to every role: a payment with an issued receipt (reverse, re-date, link) and an Owed with an issued invoice (re-date, credit) answer `409 HAS_DOCUMENT` (credit note). Issuing on Malafat firms stays off until MUT-713.
 
 ## 5. Clients (MAL-1605): not built
-MTB3A shows "Add the client in Malafat" as text. The New client deep link with a return address, and linking unsorted payments after a client is created, need MAL-1605 first. An unsorted Received is `customerId: null`; linking it later needs a server route that does not exist yet (follow-up).
+MTB3A shows "Add the client in Malafat" as text. The New client deep link with a return address, and linking unsorted payments after a client is created, need MAL-1605 first. An unsorted Received is `customerId: null`. `PUT /v1/payments/{id}/client` `{customerId}` (If-Match) links it later, to a Malafat-linked client, for a Partner or Bookkeeper (409 ALREADY_LINKED, ALREADY_ALLOCATED, HAS_DOCUMENT; 422 CUSTOMER_NOT_LINKED).
 
 ## 6. Binding (MUT-721)
 `POST /v1/integration/bind` refuses a typed (Business or Personal) profile: 409 `CONFLICT`, `details.reason: NOT_A_FIRM`. Profiles a person owns were already refused; an existing or reconnecting binding is untouched.

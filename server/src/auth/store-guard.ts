@@ -281,6 +281,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-223: re-dating a person's own capture (a settle payment included: settle writes origin CAPTURE).
     redateCapture: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
+    linkCustomer: { write: 'payments' },
   },
   attachments: {
     create: { write: 'attachments' },
@@ -427,6 +428,7 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
+    invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },

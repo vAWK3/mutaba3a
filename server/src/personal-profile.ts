@@ -46,6 +46,14 @@ export function ownsProfile(organization: Pick<Organization, 'ownerUserId' | 'pe
   return profileOwnerOf(organization) === userId || (role === 'OWNER' && (canCoOwn(organization) || isMalafatFirm(organization)));
 }
 
+/**
+ * MUT-721 (ADR-353 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
+ * (business and firm unified) changes this alone: today only an organization with no profile type, a firm.
+ */
+export function canConnectToMalafat(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): boolean {
+  return profileTypeOf(organization) === null;
+}
+
 /** MUT-594: a firm whose members Malafat syncs: they are read-only in MTB3A, and partners own it. */
 export function isMalafatFirm(organization: Pick<Organization, 'memberSyncAt'>): boolean {
   return organization.memberSyncAt !== null;

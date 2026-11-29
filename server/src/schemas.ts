@@ -4030,6 +4030,9 @@ export const SetReceiptNumberRequestSchema = z
   .object({ receiptNumber: z.string().max(200).nullable().openapi({ description: 'Trimmed, 1–64 characters, no control characters (else 422 RECEIPT_NUMBER_INVALID); null clears it.' }) })
   .openapi('SetReceiptNumberRequest');
 
+/** MUT-712: link an unsorted payment (saved with no client) to a client Malafat has linked. */
+export const LinkPaymentClientRequestSchema = z.object({ customerId: z.string().uuid() }).openapi('LinkPaymentClientRequest');
+
 export const AllocatePaymentRequestSchema = z
   .object({ allocations: z.array(AllocationRequestSchema).min(1).max(200), previewToken: z.string().length(64) })
   .openapi('AllocatePaymentRequest');

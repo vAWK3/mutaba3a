@@ -8,7 +8,7 @@ import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { writeRefusal } from '../auth/writability.js';
-import { isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo } from '../income/compose.js';
+import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo, resolveIncomeLinks } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { eligibleFor, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
@@ -36,6 +36,7 @@ import {
   PaymentSchema,
   ReversePaymentRequestSchema,
   SetReceiptNumberRequestSchema,
+  LinkPaymentClientRequestSchema,
   UpdatePaymentRequestSchema,
 } from '../schemas.js';
 import { outstandingMinor, receivableStatus, serializeAllocation, serializePayment, type CapturedBy } from '../serializers.js';
@@ -349,7 +350,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Change the date of a payment you recorded (optimistic, If-Match)',
       description:
         'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year.',
-      security: [{ session: [] }, { deviceSession: [] }],
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdatePaymentRequestSchema) },
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -363,6 +364,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-712: on a Malafat firm the role decides and any posted payment is the person's to re-date, whichever app made it.
       const mayDate = mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received');
       if (!payment || !mayDate || (writerOfRecord === 'MALAFAT' ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
+      await assertNoMoneyDocument(store, organization.id, payment.id);
       const updated = await redateOwnCapture(store, c, payment, receivedOn, notFound);
       return c.json(await viewOf(organization.id, updated, todayFor(organization, now)), 200);
     },
@@ -402,6 +404,43 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'stale') throw result.record.status === 'REVERSED' ? alreadyReversed(result.record) : versionMismatch(result.record.version);
       await audit(actor, 'payment.receipt_number_set', 'payment', payment.id, { from: payment.receiptNumber, to: receiptNumber, version: result.record.version });
       return c.json(await viewOf(organization.id, result.record, today), 200);
+    },
+  );
+
+  // ---- MUT-712: link an unsorted payment to a client later ----
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/payments/{paymentId}/client',
+      tags: ['Payments'],
+      summary: 'Link a payment saved with no client to a client (optimistic, If-Match)',
+      description:
+        'For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
+      middleware: [requireScope('payments:write'), ifMatch()] as const,
+      request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(LinkPaymentClientRequestSchema) },
+      responses: { 200: { description: 'Linked', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+      const now = c.get('now')();
+      if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received')) {
+        if (writerOfRecord === 'MALAFAT') throw writeRefusal('payments', writerOfRecord, membershipRole);
+        throw notOwner();
+      }
+      const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      if (payment.status !== 'POSTED') throw alreadyReversed(payment);
+      if (payment.customerId) throw new ApiError('CONFLICT', 'This payment already has a client', { reason: 'ALREADY_LINKED' });
+      if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry', { reason: 'ALREADY_ALLOCATED' });
+      await assertNoMoneyDocument(store, organization.id, payment.id);
+      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: c.req.valid('json').customerId, projectId: null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      const expected = c.get('expectedVersion');
+      if (payment.version !== expected) throw versionMismatch(payment.version);
+      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such payment');
+      if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, version: result.record.version }, requestId: c.get('requestId') });
+      return c.json(await viewOf(organization.id, result.record, todayFor(organization, now)), 200);
     },
   );
 
@@ -452,8 +491,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/payments/{paymentId}/reverse',
       tags: ['Payments'],
       summary: 'Reverse a payment: every allocation undone, status REVERSED',
-      description: 'Whole and final (brief decision 4). A replay with the same Idempotency-Key returns the same result; any other request on an already reversed payment is refused with 409 ALREADY_REVERSED. A reversal that collides with another write on the same receivables is refused with 409 VERSION_MISMATCH and changes nothing; send it again with a new Idempotency-Key. Record a corrected payment with replacesPaymentId afterwards. MUT-709: a payment an issued receipt or invoice-receipt stands on is refused with 409 HAS_DOCUMENT (details documentId, docType, number); issue a credit note instead. MUT-453: a session or device session may reverse on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only a payment a person recorded (origin CAPTURE) that paid only entries a person recorded; any other is 404.',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+      description: 'Whole and final (brief decision 4). A replay with the same Idempotency-Key returns the same result; any other request on an already reversed payment is refused with 409 ALREADY_REVERSED. A reversal that collides with another write on the same receivables is refused with 409 VERSION_MISMATCH and changes nothing; send it again with a new Idempotency-Key. Record a corrected payment with replacesPaymentId afterwards. MUT-709: a payment an issued receipt or invoice-receipt stands on is refused with 409 HAS_DOCUMENT (details documentId, docType, number); issue a credit note instead. MUT-453: a session or device session may reverse on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only a payment a person recorded (origin CAPTURE) that paid only entries a person recorded; any other is 404. MUT-712: on a Malafat firm the role decides (a Partner or Bookkeeper reverses a payment any app recorded) and Malafat reaches it as the person with its delegated token.',
+      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'payments.reverse')] as const,
       request: { params: PaymentIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ReversePaymentRequestSchema) },
       responses: { 200: { description: 'Reversed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },

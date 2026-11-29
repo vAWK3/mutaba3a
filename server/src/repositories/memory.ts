@@ -1442,6 +1442,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
       return d ? { id: d.id, docType: d.docType, number: d.number } : null;
     },
+    invoiceDocumentOn: async (organizationId, receivableId) => {
+      const d = [...this.issuedDocMap.values()]
+        .filter((x) => x.organizationId === organizationId && x.receivableId === receivableId && x.docType !== 'CREDIT_NOTE' && x.docType !== 'PAYMENT_REQUEST')
+        .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
+      return d ? { id: d.id, docType: d.docType, number: d.number } : null;
+    },
     list: async (organizationId, filter, page) => {
       const rows = [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId))
@@ -3972,6 +3978,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       Object.assign(p, { receivedOn, version: p.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...p } };
+    },
+    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
+      if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      Object.assign(p, { customerId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
     setReceiptNumber: async (organizationId, paymentId, expectedVersion, receiptNumber, at) => {

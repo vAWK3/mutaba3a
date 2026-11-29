@@ -1335,6 +1335,12 @@ export class PrismaLedgerStore implements LedgerStore {
         select: { id: true, docType: true, number: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
+    invoiceDocumentOn: (organizationId, receivableId) =>
+      this.prisma.issuedDocument.findFirst({
+        where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
+        select: { id: true, docType: true, number: true },
+        orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
+      }),
     list: async (organizationId, filter, page) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: {
@@ -3464,6 +3470,13 @@ export class PrismaLedgerStore implements LedgerStore {
         if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
         const record = await tx.payment.findFirst({ where: owned });
         return record ? { kind: 'stale', record } : { kind: 'not_found' };
+      }),
+    linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
+      this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, version: { increment: 1 }, updatedAt: at } });
+        const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
+        if (!record) return { kind: 'not_found' };
+        return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
     // One transaction, so the record returned (and audited) is the one this write produced (MUT-481 review 3).
     setReceiptNumber: (organizationId, paymentId, expectedVersion, receiptNumber, at) =>

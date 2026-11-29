@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
-import { profileTypeOf } from '../personal-profile.js';
+import { canConnectToMalafat } from '../personal-profile.js';
 import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
@@ -162,7 +162,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
 
       // MUT-721 (ADR-353 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
       // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
-      if (!existing && profileTypeOf(organization) !== null) {
+      if (!existing && !canConnectToMalafat(organization)) {
         throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });
       }
 

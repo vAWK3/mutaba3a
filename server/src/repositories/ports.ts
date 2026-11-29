@@ -1702,6 +1702,11 @@ export interface PaymentRepository {
    * MUT-481 (D5): sets or clears the receipt number of a POSTED payment on its version, bumping it. `stale` carries the
    * record (REVERSED, or another version) so the caller can tell the two apart; `not_found` for another organization.
    */
+  /**
+   * MUT-712: sets the client of a POSTED payment saved with none (an unsorted Received on a Malafat firm), unallocated.
+   * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
+   */
+  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
   setReceiptNumber(organizationId: string, paymentId: string, expectedVersion: number, receiptNumber: string | null, at: Date): Promise<UpdateResult<PaymentRecord>>;
 }
 
@@ -5391,6 +5396,11 @@ export interface IssuingRepository {
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */
   moneyDocumentOn(organizationId: string, paymentId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
+  /**
+   * MUT-712: the first invoice issued for this receivable (an Owed), or null; credit notes and payment requests are not invoices. What an
+   * Owed's correction by role is refused for: an invoiced record changes only through a partner's credit note.
+   */
+  invoiceDocumentOn(organizationId: string, receivableId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;

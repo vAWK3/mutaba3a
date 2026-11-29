@@ -10,7 +10,7 @@ import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
 import { loggedAtOf } from '../expenses/streak.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
-import { assertNoMoneyDocument } from '../payments/document-guard.js';
+import { assertNoInvoiceDocument, assertNoMoneyDocument } from '../payments/document-guard.js';
 import { CAPTURE_UNDO_REASON, type LedgerStore } from '../repositories/ports.js';
 import { CreateIncomeRequestSchema, IfMatchHeaderSchema, IncomeCaptureResponseSchema, IncomeIdParamSchema, IncomeResponseSchema, UpdateIncomeRequestSchema } from '../schemas.js';
 import { serializeIncomeEntry } from '../serializers.js';
@@ -199,6 +199,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (receivable) {
         // MUT-712: on a Malafat firm any Owed entry is a Partner's to re-date, whichever app made it.
         if (receivable.origin !== 'ADJUSTMENT' || (onMalafat ? !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed') : receivable.createdByUserId !== user.id)) throw notFound();
+        await assertNoInvoiceDocument(store, organization.id, receivable.id);
         const occurredOn = redateTo(raw, 'owed', organization, now, 'occurredOn');
         const expected = c.get('expectedVersion');
         if (receivable.version !== expected) throw versionMismatch(receivable.version);
@@ -214,6 +215,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const payment = await store.payments.getById(organization.id, incomeId);
       if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
+      await assertNoMoneyDocument(store, organization.id, payment.id);
       const occurredOn = redateTo(raw, 'received', organization, now, 'occurredOn');
       // Checked on this read, not in the write (eng review D3): on an owned profile only settle allocates, and only to the
       // payment it creates, because POST /v1/payments/{id}/allocations is API-key only (routes/payments.ts) and API keys
