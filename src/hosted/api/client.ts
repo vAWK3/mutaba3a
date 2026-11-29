@@ -251,6 +251,8 @@ export type OperatorAccountList = Schemas['OperatorAccountList'];
 export type OperatorAccountSearch = Schemas['OperatorAccountSearch'];
 export type OperatorAccountListItem = Schemas['OperatorAccountListItem'];
 export type OperatorAccount = Schemas['OperatorAccount'];
+export type OperatorProvisioningApproval = Schemas['OperatorProvisioningApproval'];
+export type OperatorProvisioningRequest = Schemas['OperatorProvisioningRequest'];
 export type OperatorAccountView = Schemas['OperatorAccountView'];
 export type OperatorAccountStatusResponse = Schemas['OperatorAccountStatusResponse'];
 export type RevokeSessionsResponse = Schemas['RevokeSessionsResponse'];
@@ -720,6 +722,15 @@ export const api = {
   /** MUT-462: a feature flag on or off for the person (idempotent). */
   setOperatorFeature: (userId: string, feature: string, on: boolean) =>
     request<Schemas['FeatureGrantResponse'] | Schemas['FeatureRevokeResponse']>(on ? 'PUT' : 'DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/features/${encodeURIComponent(feature)}`),
+  /** MUT-764: whether the person may create customer accounts, their two daily limits and today's counts. */
+  operatorProvisioning: (userId: string, signal?: AbortSignal) =>
+    request<OperatorProvisioningApproval>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { signal }),
+  /** MUT-764: approve (a full replace: a null limit is the default); needs a fresh step-up. */
+  approveOperatorProvisioning: (userId: string, body: OperatorProvisioningRequest) =>
+    request<OperatorProvisioningApproval>('PUT', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { body }),
+  /** MUT-764: withdraw the approval; the limits are kept. */
+  withdrawOperatorProvisioning: (userId: string) =>
+    request<OperatorProvisioningApproval>('DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`),
   /** MUT-462: pending firm requests, oldest first (one page of the most the server gives). */
   operatorFirmRequests: (signal?: AbortSignal) => request<OperatorFirmRequestList>('GET', '/v1/operator/firm-requests', { query: { limit: OPERATOR_LIST_LIMIT }, signal }),
   /** MUT-462: one request and its members, for the owner picker; 404 FIRM_REQUEST_NOT_FOUND once decided. */
@@ -816,6 +827,10 @@ export const api = {
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),
+  /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
+  getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
+  /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
+  dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */

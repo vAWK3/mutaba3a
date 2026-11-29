@@ -9,6 +9,8 @@ import type { IsoDate } from '../dates.js';
  */
 export const PAYMENT_NUMBER_PREFIX = 'PAY';
 export const RECEIVABLE_NUMBER_PREFIX = 'CHG';
+/** MUT-308 (ADR-360): a firm's payments against its vendor bills, numbered apart from money received. */
+export const BILL_PAYMENT_NUMBER_PREFIX = 'BILLPAY';
 
 export function ledgerYear(date: IsoDate): number {
   const year = Number(date.slice(0, 4));
@@ -29,6 +31,15 @@ export function paymentNumber(year: number, sequence: number): string {
 
 export function receivableNumber(year: number, sequence: number): string {
   return ledgerNumber(RECEIVABLE_NUMBER_PREFIX, year, sequence);
+}
+
+export function billPaymentNumber(year: number, sequence: number): string {
+  return ledgerNumber(BILL_PAYMENT_NUMBER_PREFIX, year, sequence);
+}
+
+/** The memory store's counter key for bill payment numbers (MUT-308); outside the local snapshot's `counters`. */
+export function billPaymentCounterKey(organizationId: string, year: number): string {
+  return `${organizationId}:${BILL_PAYMENT_NUMBER_PREFIX}:${year}`;
 }
 
 /** The memory store's counter key for receivable numbers; payments use `${organizationId}:${year}`. */

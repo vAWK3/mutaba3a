@@ -18,7 +18,13 @@ export const PURGE_PROFILE_TABLES = [
   'refund_sources',
   'refunds',
   'payments',
+  // MUT-308: an allocation names its posted expense, so it goes first; the posted expenses before the payments and bills
+  // they name; the bills' receipts already went above.
+  'bill_allocations',
   'expenses',
+  'bill_payments',
+  'bills',
+  'bill_payment_counters',
   'projects',
   'receivable_credits',
   'vendor_names',
@@ -150,6 +156,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',
+  // MUT-308: bills and bill payments the person entered on a firm that survives keep their money, lose the name.
+  'bills.createdByUserId': 'anonymize',
+  'bill_payments.createdByUserId': 'anonymize',
   'organizations.ownerUserId': 'owner',
   'organizations.personalOwnerUserId': 'owner',
 };

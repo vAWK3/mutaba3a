@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { lapsedError } from '../billing/gate.js';
+import { ownOnlyProfilesOf } from '../auth/firm-roles.js';
 import { feedPage } from '../entries/feed-page.js';
 import { decodeFeedCursor } from '../entries/merge.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -39,6 +40,7 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       description:
         'Expenses, received payments, Owed entries and conversions on every profile you belong to (or the profiles you name), ordered by when each was logged (default) or, with order=occurredOn, by its money date. ' +
         'Everything on a profile, whoever logged it, Malafat\'s payments included; scheduled installments and retainer charges are not entries. ' +
+        'On a firm where you are a SUBMITTER (MUT-305), only the expenses you recorded. ' +
         'No X-Mutaba3a-Profile. Unsorted entries are listed by GET /v1/inbox. ' +
         'Filters: occurredFrom with order=occurredOn; occurredBefore with order=occurredOn, or with loggedSince; loggedSince with the default order, at most 31 days back. Any other combination answers 422, since it could not be served from an index. ' +
         'A page is a snapshot: an entry edited or deleted later changes only when that page is read again (a deleted one is simply absent), so cache only the pages you re-read. ' +
@@ -71,11 +73,14 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const lockedAsked = requested.find((id) => locked.has(id));
       if (lockedAsked) throw lapsedError(lockedAsked, entitlements!.get(lockedAsked)!);
       const organizationIds = (requested.length > 0 ? requested : mine).filter((id) => !locked.has(id));
+      // MUT-305 (§2.5): on a firm where the person is a SUBMITTER, only their own expenses.
+      const ownOnly = await ownOnlyProfilesOf(store, memberships.filter((m) => organizationIds.includes(m.organizationId)));
 
       const page = await feedPage(store, organizationIds, {
         limit: q.limit,
         order: q.order,
         cursor,
+        ...(ownOnly.length > 0 && { ownExpensesOnly: { organizationIds: ownOnly, userId: c.get('identity').user.id } }),
         ...(q.occurredFrom !== undefined && { occurredFrom: q.occurredFrom }),
         ...(q.occurredBefore !== undefined && { occurredBefore: q.occurredBefore }),
         ...(q.loggedSince !== undefined && { loggedSince: new Date(q.loggedSince) }),

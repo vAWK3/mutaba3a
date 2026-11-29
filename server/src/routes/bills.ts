@@ -1,0 +1,336 @@
+import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, parseAmount, todayFor, validationError } from '../agreements/compose.js';
+import { payablesSummary } from '../bills/aging.js';
+import { allocationRefusal, assertFirm, prepareBillCreate, prepareBillPatch } from '../bills/compose.js';
+import { decodeBillCursor, decodeBillPaymentCursor, encodeBillCursor, encodeBillPaymentCursor } from '../bills/cursor.js';
+import { compareIsoDates } from '../dates.js';
+import { ApiError } from '../errors.js';
+import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { ifMatch } from '../if-match.js';
+import type { Currency } from '../money.js';
+import type { AuditEventInput, BillRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import {
+  BillDetailSchema,
+  BillIdParamSchema,
+  BillPageSchema,
+  BillPaymentIdParamSchema,
+  BillPaymentPageSchema,
+  BillPaymentSchema,
+  BillSchema,
+  BILLS_DESCRIPTION,
+  CreateBillPaymentRequestSchema,
+  CreateBillRequestSchema,
+  IfMatchHeaderSchema,
+  ListBillPaymentsQuerySchema,
+  ListBillsQuerySchema,
+  PayablesQuerySchema,
+  PayablesSummarySchema,
+  ReverseBillPaymentRequestSchema,
+  UpdateBillRequestSchema,
+} from '../schemas.js';
+import { serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
+import { PERSON } from './security.js';
+import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
+
+const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const ok = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
+
+/**
+ * /v1/bills, /v1/bill-payments and /v1/summaries/payables — what a firm owes its vendors and what it paid on it (MUT-308,
+ * ADR-360, firm-books §8). Session only (PERSON: no Malafat key, no delegated token), firm profiles only. A bill is a
+ * liability, never spend; each payment on it posts the spend as read-only expenses in the same transaction (B5, D7).
+ */
+export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+  const app = new OpenAPIHono<AppEnv>();
+
+  /** The signed-in person on a firm profile, and the profile's today. */
+  function firmAuth(c: Context<AppEnv>) {
+    const { organization, user } = sessionAuth(c);
+    assertFirm(organization);
+    const now = c.get('now')();
+    return { organization, user, now, today: todayFor(organization, now), requestId: c.get('requestId') as string | null };
+  }
+
+  function auditRow(organization: Organization, userId: string, requestId: string | null, action: string, entityType: 'bill' | 'bill_payment', entityId: string, metadata?: JsonObject): AuditEventInput {
+    return { organizationId: organization.id, actorType: 'USER', actorId: userId, action, entityType, entityId, ...(metadata ? { metadata } : {}), requestId };
+  }
+
+  async function mustGetBill(organizationId: string, id: string): Promise<BillRecord> {
+    const bill = await store.bills.getById(organizationId, id);
+    if (!bill) throw new ApiError('NOT_FOUND', 'No such bill');
+    return bill;
+  }
+
+  async function billView(bill: BillRecord, today: string) {
+    const ids = await store.bills.receiptIdsOf(bill.organizationId, [bill.id]);
+    return serializeBill(bill, today, ids.get(bill.id) ?? []);
+  }
+
+  // ---- bills ----
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bills',
+      tags: ['Bills'],
+      summary: 'A firm’s bills, soonest due first',
+      description: BILLS_DESCRIPTION,
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { query: ListBillsQuerySchema },
+      responses: { 200: ok('A page', BillPageSchema), ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, today } = firmAuth(c);
+      const q = c.req.valid('query');
+      if (q.dueOnOrBefore) assertIsoDate(q.dueOnOrBefore, 'dueOnOrBefore');
+      const page = await store.bills.list(
+        organization.id,
+        {
+          ...(q.status ? { status: q.status } : {}),
+          ...(q.vendorId ? { vendorId: q.vendorId } : {}),
+          ...(q.currency ? { currency: q.currency } : {}),
+          ...(q.dueOnOrBefore ? { dueOnOrBefore: q.dueOnOrBefore } : {}),
+          ...(q.overdue === 'true' ? { overdueAsOf: today } : {}),
+        },
+        { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null },
+      );
+      const receiptIds = await store.bills.receiptIdsOf(organization.id, page.items.map((b) => b.id));
+      return c.json({ items: page.items.map((b) => serializeBill(b, today, receiptIds.get(b.id) ?? [])), nextCursor: page.nextCursor ? encodeBillCursor(page.nextCursor) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bills',
+      tags: ['Bills'],
+      summary: 'Record a bill the firm owes a vendor',
+      description: `In its own amount and currency, never converted (ADR-004); the VAT is split out of the amount as an expense's. The vendor is saved to the profile (MUT-254). Not spend: its payments post the spend. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write'), idempotent(store, 'bills.create')] as const,
+      request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateBillRequestSchema) },
+      responses: { 201: ok('Recorded', BillSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, today, requestId } = firmAuth(c);
+      const body = c.req.valid('json');
+      const input = await prepareBillCreate(store, organization, user.id, today, body, now);
+      const result = await store.bills.create(input, now, (bill) => [auditRow(organization, user.id, requestId, 'bill.created', 'bill', bill.id, { currency: bill.currency, dueDate: bill.dueDate, ...(input.receiptId ? { receiptId: input.receiptId } : {}) })]);
+      if (result.kind === 'receipt_not_found') throw new ApiError('NOT_FOUND', 'No such receipt', { field: 'receiptId' });
+      if (result.kind === 'receipt_already_filed') throw new ApiError('CONFLICT', 'This receipt is already filed', { reason: 'RECEIPT_ALREADY_FILED', receiptId: input.receiptId });
+      if (result.kind === 'receipt_not_ready') throw new ApiError('CONFLICT', 'This receipt is still uploading', { reason: 'RECEIPT_NOT_READY', receiptId: input.receiptId });
+      // MUT-254 (A2): the vendor was just used, and the bill's category becomes its default. Best effort, as for an expense.
+      try {
+        await store.vendors.touch(organization.id, result.bill.vendorId, { categoryId: result.bill.categoryId }, now);
+      } catch {
+        // The bill is saved; a missed touch only leaves the vendor's last use as it was.
+      }
+      return c.json(serializeBill(result.bill, today, input.receiptId ? [input.receiptId] : []), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bills/{billId}',
+      tags: ['Bills'],
+      summary: 'A bill with its payments and receipts',
+      description: BILLS_DESCRIPTION,
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { params: BillIdParamSchema },
+      responses: { 200: ok('The bill', BillDetailSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, today } = firmAuth(c);
+      const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
+      const [receipts, allocations] = await Promise.all([store.bills.receipts(organization.id, bill.id), store.bills.allocationsOfBill(organization.id, bill.id)]);
+      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/bills/{billId}',
+      tags: ['Bills'],
+      summary: 'Change a bill (optimistic, If-Match)',
+      description: `Title, reference, notes, category and due date at any time. Vendor, currency, amount, VAT and issue date only while nothing is paid on it: 409 CONFLICT, details.reason BILL_HAS_PAYMENTS (a field sent with its current value is not a change). A currency changes only with its amount (422 AMOUNT_REQUIRED). null clears an optional field. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write'), ifMatch()] as const,
+      request: { params: BillIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateBillRequestSchema) },
+      responses: { 200: ok('Changed', BillSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, today, requestId } = firmAuth(c);
+      const body = c.req.valid('json');
+      const existing = await mustGetBill(organization.id, c.req.valid('param').billId);
+      const expected = c.get('expectedVersion') as number;
+      if (existing.version !== expected) throw versionMismatch(existing.version);
+      const patch = await prepareBillPatch(store, organization.id, existing, today, body, now);
+      const result = await store.bills.update(organization.id, existing.id, expected, patch, now, [auditRow(organization, user.id, requestId, 'bill.updated', 'bill', existing.id, { fields: Object.keys(body) })]);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill');
+      if (result.kind === 'stale') throw versionMismatch(result.bill.version);
+      if (result.kind === 'has_payments') throw new ApiError('CONFLICT', 'Something is paid on this bill; its money can no longer change', { reason: 'BILL_HAS_PAYMENTS' });
+      return c.json(await billView(result.bill, today), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/bills/{billId}',
+      tags: ['Bills'],
+      summary: 'Delete a bill (soft)',
+      description: `Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write')] as const,
+      request: { params: BillIdParamSchema },
+      responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, requestId } = firmAuth(c);
+      const id = c.req.valid('param').billId;
+      const result = await store.bills.softDelete(organization.id, id, now, [auditRow(organization, user.id, requestId, 'bill.deleted', 'bill', id)]);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill');
+      if (result.kind === 'has_payments') throw new ApiError('CONFLICT', 'Something is paid on this bill; reverse its payments first', { reason: 'BILL_HAS_PAYMENTS' });
+      return c.body(null, 204);
+    },
+  );
+
+  // ---- bill payments ----
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bill-payments',
+      tags: ['Bills'],
+      summary: 'Bill payments, newest paid first',
+      description: BILLS_DESCRIPTION,
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { query: ListBillPaymentsQuerySchema },
+      responses: { 200: ok('A page', BillPaymentPageSchema), ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = firmAuth(c);
+      const q = c.req.valid('query');
+      const page = await store.bills.listPayments(
+        organization.id,
+        { ...(q.billId ? { billId: q.billId } : {}), ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.status ? { status: q.status } : {}) },
+        { limit: q.limit, cursor: q.cursor ? decodeBillPaymentCursor(q.cursor) : null },
+      );
+      return c.json({ items: page.items.map((v) => serializeBillPayment(v)), nextCursor: page.nextCursor ? encodeBillPaymentCursor(page.nextCursor) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bill-payments',
+      tags: ['Bills'],
+      summary: 'Pay bills: posts the spend as read-only expenses',
+      description: `Fully allocated, to one vendor's bills in one currency: explicit \`allocations\` (adding up to the amount), or \`vendorId\` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write'), idempotent(store, 'bills.pay')] as const,
+      request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateBillPaymentRequestSchema) },
+      responses: { 201: ok('Recorded', BillPaymentSchema), ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, today, requestId } = firmAuth(c);
+      const body = c.req.valid('json');
+      // MUT-709's rule: an earlier attempt that recorded and then failed (a 5xx releases the key) is answered as it was.
+      const clientRequestKey = paymentRequestKey(c);
+      const earlier = clientRequestKey ? await store.bills.findPaymentByClientRequestKey(organization.id, clientRequestKey) : null;
+      if (earlier) return c.json(serializeBillPayment(earlier), 201);
+      if ((body.allocations === undefined) === (body.vendorId === undefined)) throw validationError('ALLOCATIONS_OR_VENDOR', 'Send allocations or vendorId, one of the two', { field: 'allocations' });
+      const paidOn = assertIsoDate(body.paidOn, 'paidOn');
+      // Paid money has moved: not after today, not more than ten years back (MUT-227).
+      if (compareIsoDates(paidOn, today) > 0) throw validationError('DATE_INVALID', 'paidOn is after today', { field: 'paidOn', bound: 'future' });
+      assertNotAbsurdDate(paidOn, today, 'paidOn');
+      assertNotTooOld(paidOn, today, 'paidOn');
+      const currency = body.currency as Currency;
+      const amountMinor = parseAmount(body.amount, currency);
+      const allocations = body.allocations ? body.allocations.map((a, i) => ({ billId: a.billId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) })) : null;
+      const result = await store.bills.recordPayment(
+        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey },
+        now,
+        (view) => [auditRow(organization, user.id, requestId, 'bill_payment.recorded', 'bill_payment', view.payment.id, { number: view.payment.number, currency: view.payment.currency, billIds: view.allocations.map((a) => a.billId) })],
+      );
+      if (result.kind === 'refused') throw allocationRefusal(result.error, currency);
+      return c.json(serializeBillPayment(result.view), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bill-payments/{billPaymentId}',
+      tags: ['Bills'],
+      summary: 'A bill payment with its allocations',
+      description: BILLS_DESCRIPTION,
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { params: BillPaymentIdParamSchema },
+      responses: { 200: ok('The payment', BillPaymentSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = firmAuth(c);
+      const view = await store.bills.getPayment(organization.id, c.req.valid('param').billPaymentId);
+      if (!view) throw new ApiError('NOT_FOUND', 'No such bill payment');
+      return c.json(serializeBillPayment(view), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bill-payments/{billPaymentId}/reverse',
+      tags: ['Bills'],
+      summary: 'Reverse a bill payment: its bills owe the money again, its expenses are removed',
+      description: `Whole and final (B308-10): status REVERSED, every bill it paid reopens by that amount, every expense it posted is deleted, in one write. Record the corrected payment afresh. 409 CONFLICT ALREADY_REVERSED on a reversed one. A replay with the same Idempotency-Key answers the same. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write'), idempotent(store, 'bills.reverse')] as const,
+      request: { params: BillPaymentIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ReverseBillPaymentRequestSchema) },
+      responses: { 200: ok('Reversed', BillPaymentSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, requestId } = firmAuth(c);
+      const id = c.req.valid('param').billPaymentId;
+      const result = await store.bills.reversePayment(organization.id, id, c.req.valid('json').reason, now, (view) => [
+        auditRow(organization, user.id, requestId, 'bill_payment.reversed', 'bill_payment', view.payment.id, { number: view.payment.number, billIds: view.allocations.map((a) => a.billId) }),
+      ]);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill payment');
+      if (result.kind === 'already_reversed') throw new ApiError('CONFLICT', 'This payment is already reversed', { reason: 'ALREADY_REVERSED', reversedAt: result.view.payment.reversedAt?.toISOString() ?? null });
+      return c.json(serializeBillPayment(result.view), 200);
+    },
+  );
+
+  // ---- payables ----
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/summaries/payables',
+      tags: ['Bills'],
+      summary: 'What the firm owes, per currency, aged by days past due',
+      description: `Open bills' outstanding amounts, one block per currency (never summed across currencies, ADR-004), in four buckets: not due (due on or after asOf), 1–30, 31–60 and over 60 days past due. ${BILLS_DESCRIPTION}`,
+      security: PERSON,
+      middleware: [requireScope('bills:read')] as const,
+      request: { query: PayablesQuerySchema },
+      responses: { 200: ok('The summary', PayablesSummarySchema), ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, today } = firmAuth(c);
+      const q = c.req.valid('query');
+      const asOf = q.asOf ? assertIsoDate(q.asOf, 'asOf') : today;
+      const open = await store.bills.openBills(organization.id);
+      return c.json(serializePayables(asOf, payablesSummary(open, asOf)), 200);
+    },
+  );
+
+  return app;
+}

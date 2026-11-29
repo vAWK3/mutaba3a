@@ -32,6 +32,20 @@ features:
       - A QR code and the key appear after the password
       - Ten recovery codes appear after the right code; Done waits for the tick
       - The row then reads On · authenticator app, and the session is still signed in
+  - id: enrol-resume
+    title: Leaving for the authenticator app and coming back (the page reloads) resumes the setup on the same key
+    tier: secondary
+    tickets: [MUT-710]
+    paths:
+      - src/hosted/twoFactor/enrolmentResume.ts
+      - src/hosted/twoFactor/TwoFactorDrawer.tsx
+    steps:
+      - Sign in, open You › Account › Two-step sign-in, choose the authenticator app, type the password and press Next
+      - The browser reloads the page while the app shows the code
+      - Type the app's code and press Turn on
+    expect:
+      - After the reload the drawer is on the QR code and key, the same key as before, not on the password step
+      - The code turns it on and the ten recovery codes appear
   - id: sign-in
     title: With two-step on, a password sign-in asks for the code before anyone is signed in, in English and Arabic (AC2)
     tier: core

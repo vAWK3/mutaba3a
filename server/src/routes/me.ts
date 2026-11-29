@@ -158,6 +158,9 @@ export async function buildMe(
       // MUT-459: only an operator's /v1/me names it; the console's link and pages hang off this.
       ...(user.operatorAt ? { operator: true as const } : {}),
       twoFactor,
+      // MUT-787 (ADR-353): the account's roles, stored. `business` is the person's own choice (signup or a business
+      // profile); `accountant` is the operator's. A client-book grant alone gives neither.
+      roles: { business: user.businessAt !== null, accountant: user.accountantAt !== null },
     },
     profiles,
     limits: { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },

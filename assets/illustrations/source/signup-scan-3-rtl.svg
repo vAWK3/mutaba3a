@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<path id="baseline" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M26 124h108"/>
+<path id="bar-1" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M100 124V103a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5V124"/>
+<path id="bar-2" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M70 124V83a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5V124"/>
+<path id="bar-3" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M40 124V59a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5V124"/>
+<circle id="nuqta" fill="#E89960" cx="50" cy="40" r="7"/>
+</svg>

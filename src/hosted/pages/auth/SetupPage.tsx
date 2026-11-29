@@ -4,16 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
-import { Select } from '../../../components/ui/Input';
 import { api, ApiError, retryMinutes, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
-import { TimezoneChoice } from '../../components/TimezoneChoice';
-import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES, type HostedCurrency } from '../../format/currencies';
+import { DEFAULT_HOSTED_CURRENCY } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
 import { passkeyOfferable } from '../../data/passkeyPrompt';
 import { passkeysToReview } from '../../passkeys/review';
 import { passkeySupport } from '../../passkeys/webauthn';
-import { firstRunPath } from '../../session/firstRun';
 import { CLOSED_DOORS, selfServiceQuery } from '../../session/selfServiceDoors';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, ME_TIMEOUT_MS } from '../../session/me';
@@ -23,6 +20,10 @@ import { AuthLayout } from './AuthLayout';
 import { CheckingSession } from './BootScreens';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SetupPasskeyStep, type SetupLinkKind } from './SetupPasskeyStep';
+import { SignupChoiceStep } from './SignupChoiceStep';
+import { SignupBusinessStep } from './SignupBusinessStep';
+import { SignupScanTour } from './SignupScanTour';
+import { nextScanStage, pathStartFor, type PathStage, type SignupChoice } from './signupPath';
 import { NEW_PASSWORD_POLICY, answerWasLost, passwordProblem, redeemFailure, tokenFromHash, type PasswordProblem } from './setupLink';
 import { TwoFactorFields } from '../../twoFactor/TwoFactorFields';
 import { HandoverClaimedMotion } from '../../components/HandoverClaimedMotion';
@@ -56,8 +57,6 @@ import { answerOf, EMPTY_TWO_FACTOR_INPUT, endsTheTry, twoFactorChallengeOf, two
 const SETUP_CHECK_KEY = ['setup-link-check'] as const;
 const SETUP_TWO_FACTOR_KEY = ['setup-link-two-factor'] as const;
 const POLICY_VARS = { min: NEW_PASSWORD_POLICY.minLength, max: NEW_PASSWORD_POLICY.maxLength };
-/** The server's displayName bound (SetupLinkRedeemRequest, MUT-366). */
-const NAME_MAX_LENGTH = 200;
 
 type Refusal = SetupLinkRefusal | 'missing';
 type Purpose = Extract<SetupLinkCheck, { state: 'valid' }>['purpose'];
@@ -119,7 +118,21 @@ function SetupLink({ token }: { token: string }) {
   }
   const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome };
   if (link.claim) return <ClaimSetup claim={link.claim} form={form} />;
+  if (link.purpose === 'SIGNUP') return <SignupFlow form={form} />;
   return <SetupForm {...form} />;
+}
+
+/** MUT-788: a signup link opens on the choice ("What will you track?"); the password comes after it. */
+function SignupFlow({ form }: { form: Omit<SetupFormProps, 'choice'> }) {
+  const [choice, setChoice] = useState<SignupChoice | null>(null);
+  if (choice === null) {
+    return (
+      <SetupLayout>
+        <SignupChoiceStep onChoose={setChoice} />
+      </SetupLayout>
+    );
+  }
+  return <SetupForm {...form} choice={choice} />;
 }
 
 /** MUT-769: the code first, then the password with it. A code that locks (now or at the redeem) ends on the locked screen. */
@@ -219,15 +232,11 @@ function CheckFailed({ error, onRetry, retrying }: { error: Error; onRetry: () =
 }
 
 type FieldError = PasswordProblem | 'rule';
-/** A new account's profile (MUT-366/368 D9): sent with a SIGNUP redeem only. */
-interface NewAccount {
-  name: string;
-  currency: HostedCurrency;
-  timezone: string;
-}
 type Banner = { kind: 'rateLimited'; minutes: number } | { kind: 'unreachable' };
 /** Where the page goes once signed in (and, MUT-619, once the passkey step is answered). */
 type NextPlace = Parameters<ReturnType<typeof useNavigate>>[0];
+/** After the passkey offer: Home (setup and reset), or the signup path (MUT-788). */
+type AfterPasskey = NextPlace | 'path';
 const LINK_KIND: Record<Purpose, SetupLinkKind> = { SETUP: 'setup', RESET: 'reset', SIGNUP: 'signup' };
 type Phase = 'idle' | 'saving' | 'signingIn';
 
@@ -243,6 +252,8 @@ interface SetupFormProps {
   onOutcome: (outcome: Outcome) => void;
   /** MUT-769: an accountant's link: the code already checked (sent with the password), and who set it up. */
   claim?: { code: string; context: ClaimContext; onCodeRefused: (locked: boolean) => void };
+  /** MUT-788: a signup link's choice (the business flag at the redeem, and the path after sign-in). */
+  choice?: SignupChoice;
 }
 
 /** MUT-324: what the link's check says now, when a 409 didn't name the new terms version. */
@@ -257,7 +268,7 @@ async function recheckTermsVersion(token: string): Promise<RecheckedTerms> {
   }
 }
 
-function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim }: SetupFormProps) {
+function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice }: SetupFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -281,13 +292,13 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   // A tick is for the text read in the page's language, the one recorded: a language switch clears it (review pass 2)
   const [tickedIn, setTickedIn] = useState(language);
   const signup = purpose === 'SIGNUP';
-  // Read once: the zone the browser reports is the fact row and the default (MUT-183 Issue 10)
+  // Read once: the zone the browser reports is the default the signup sends (MUT-183 Issue 10)
   const [zone] = useState(browserTimezone);
-  const [account, setAccount] = useState<NewAccount>({ name: '', currency: DEFAULT_HOSTED_CURRENCY, timezone: zone });
-  const [zoneOpen, setZoneOpen] = useState(false);
   const [zoneRefused, setZoneRefused] = useState(false);
   /** MUT-619: signed in, the passkey step is showing; where it goes next. */
-  const [afterPasskey, setAfterPasskey] = useState<NextPlace | null>(null);
+  const [afterPasskey, setAfterPasskey] = useState<AfterPasskey | null>(null);
+  /** MUT-788: signed up and past the passkey offer: the business screen or a scan screen. */
+  const [pathStage, setPathStage] = useState<PathStage | null>(null);
   /** MUT-769: claimed, no passkey to offer: the moment with Continue; where it goes next. */
   const [claimedNext, setClaimedNext] = useState<NextPlace | null>(null);
   /**
@@ -344,13 +355,23 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     adoptAccountLocale(me.user.locale);
     if (claim) return afterClaim(me);
     // A new account starts on its personal profile (D13), on the trial step when one is due (MUT-418)
-    const home = { ...(signup ? firstRunPath(me) : { to: '/' }), replace: true } as NextPlace;
     // MUT-619: offer a passkey first, on the MUT-370 rules. `due` means no passkey yet, so there is nothing to review.
+    if (signup) return afterSignup(me);
+    const home = { to: '/', replace: true } as NextPlace;
     if (passkeyOfferable(me, { supported: passkeySupport(), local: false })) return setAfterPasskey(home);
-    if (signup) return void navigate(home);
     // MUT-415: a recovery lands on the passkey review when the account has passkeys; they survive the new password.
     const review = await passkeysToReview(queryClient);
     void navigate({ to: '/', ...(review ? { search: { passkeys: true, review: 'recovery' } } : {}), replace: true } as never);
+  }
+
+  /** MUT-788: the passkey offer (when due), then the path the choice picked. */
+  function afterSignup(signedInAs: Me) {
+    if (passkeyOfferable(signedInAs, { supported: passkeySupport(), local: false })) return setAfterPasskey('path');
+    setPathStage(pathStartFor(choiceOf()));
+  }
+
+  function choiceOf(): SignupChoice {
+    return choice ?? 'private';
   }
 
   /** MUT-769 (DR-7): the account is theirs: the passkey nudge (or the moment alone), then the card when due, then the app. */
@@ -392,11 +413,10 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     return true;
   }
 
-  /** The SIGNUP redeem's new profile (D9); a blank name is left out, so the server uses the address's local part. */
+  /** MUT-788: the SIGNUP redeem carries the defaults (ILS, the browser's zone) and the choice; the business details come later. */
   function newAccountFields() {
     if (!signup) return {};
-    const displayName = account.name.trim();
-    return { defaultCurrency: account.currency, timezone: account.timezone, ...(displayName ? { displayName } : {}) };
+    return { defaultCurrency: DEFAULT_HOSTED_CURRENCY, timezone: zone, business: choice === 'business' };
   }
 
   async function onSubmit(event: FormEvent) {
@@ -440,10 +460,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
       if (failure.kind === 'refused') onOutcome({ kind: 'refused', state: failure.state, purpose, ...provisioned });
       else if (rechecked?.kind === 'refused') onOutcome({ kind: 'refused', state: rechecked.state, purpose, ...provisioned });
       else if (failure.kind === 'policy') refuseInline('rule');
-      else if (failure.kind === 'timezone') {
-        setZoneOpen(true);
-        setZoneRefused(true);
-      }
+      else if (failure.kind === 'timezone') setZoneRefused(true);
       else if (failure.kind === 'termsChanged') {
         // MUT-324: what was ticked is no longer what would be recorded, so the person reads and ticks again.
         if (rechecked?.kind === 'version') setTermsVersion(rechecked.version);
@@ -466,12 +483,20 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 
   // Signed in (after the second step too): the passkey offer comes before the step that led to it.
   if (afterPasskey) {
+    const onDone = () => {
+      if (afterPasskey !== 'path') return void navigate(afterPasskey);
+      setAfterPasskey(null);
+      setPathStage(pathStartFor(choiceOf()));
+    };
     return (
       <SetupLayout>
-        <SetupPasskeyStep link={LINK_KIND[purpose]} password={password} onDone={() => void navigate(afterPasskey)} art={claim ? <ClaimedMoment /> : undefined} />
+        <SetupPasskeyStep link={LINK_KIND[purpose]} password={password} onDone={onDone} art={claim ? <ClaimedMoment /> : undefined} />
       </SetupLayout>
     );
   }
+
+  // MUT-788: the path after sign-in: the business screen, or the receipt tour.
+  if (pathStage) return <SignupPath stage={pathStage} onStage={setPathStage} />;
 
   if (claimedNext) {
     return (
@@ -571,24 +596,6 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
           />
         </div>
 
-        {signup && (
-          <div className="hp-field">
-            <label htmlFor={`${ids}-name`}>{t('hosted.setup.name')}</label>
-            <input
-              id={`${ids}-name`}
-              className="input"
-              type="text"
-              name="name"
-              autoComplete="name"
-              dir="auto"
-              maxLength={NAME_MAX_LENGTH}
-              readOnly={pending}
-              value={account.name}
-              onChange={(e) => setAccount((current) => ({ ...current, name: e.target.value }))}
-            />
-          </div>
-        )}
-
         <div className="hp-field">
           <label htmlFor={`${ids}-password`}>{t('hosted.setup.password')}</label>
           <div className="hp-password">
@@ -627,41 +634,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
           )}
         </div>
 
-        {signup && (
-          <>
-            <div className="hp-field">
-              <label htmlFor={`${ids}-currency`}>{t('hosted.setup.currency')}</label>
-              <Select
-                id={`${ids}-currency`}
-                name="currency"
-                disabled={pending}
-                value={account.currency}
-                onChange={(e) => setAccount((current) => ({ ...current, currency: e.target.value as HostedCurrency }))}
-              >
-                {HOSTED_CURRENCIES.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="hp-field">
-              <TimezoneChoice
-                id={`${ids}-timezone`}
-                browserZone={zone}
-                value={account.timezone}
-                onChange={(timezone) => {
-                  setZoneRefused(false);
-                  setAccount((current) => ({ ...current, timezone }));
-                }}
-                open={zoneOpen}
-                onOpen={() => setZoneOpen(true)}
-                invalid={zoneRefused}
-              />
-              {zoneRefused && <p className="hp-field-error">{t('hosted.profiles.errors.timezoneInvalid')}</p>}
-            </div>
-          </>
-        )}
+        {zoneRefused && <p className="hp-field-error">{t('hosted.profiles.errors.timezoneInvalid')}</p>}
 
         <div className="hp-field">
           <label className="hp-check-row">
@@ -700,6 +673,23 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
           <span>{t(phase === 'saving' ? 'hosted.setup.saving' : phase === 'signingIn' ? 'hosted.setup.signingIn' : signup ? 'hosted.setup.submitSignup' : 'hosted.setup.submit')}</span>
         </button>
       </form>
+    </SetupLayout>
+  );
+}
+
+/** MUT-788: the path after the passkey: the business screen, or one of the three receipt screens. */
+function SignupPath({ stage, onStage }: { stage: PathStage; onStage: (next: PathStage | null) => void }) {
+  const navigate = useNavigate();
+  if (stage === 'business') {
+    return (
+      <SetupLayout>
+        <SignupBusinessStep onCreated={(profile) => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, replace: true })} />
+      </SetupLayout>
+    );
+  }
+  return (
+    <SetupLayout>
+      <SignupScanTour key={stage} stage={stage} onNext={() => onStage(nextScanStage(stage))} onScan={() => void navigate({ to: '/capture', replace: true })} />
     </SetupLayout>
   );
 }

@@ -279,6 +279,12 @@ function addOfferMail(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, offerMail: null }])) } };
 }
 
+/** MUT-675, 23 → 24: a person gains `getStartedDismissedAt`. The Get started card is the hosted account's; a device keeps the default: null. */
+function addGetStartedDismissedAt(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'getStartedDismissedAt'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, getStartedDismissedAt: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -336,6 +342,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 20, to: 21, migrate: addCustomerTaxId },
   { from: 21, to: 22, migrate: addDocumentsFields },
   { from: 22, to: 23, migrate: addOfferMail },
+  { from: 23, to: 24, migrate: addGetStartedDismissedAt },
 ];
 
 /**

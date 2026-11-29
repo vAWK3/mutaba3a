@@ -73,8 +73,10 @@ export const parseGlance = (raw: Raw): GlanceSearch => compact({ period: oneOf(r
 
 export interface ClientsFilters {
   q?: string;
+  /** MUT-788: the add-client drawer, opened from Get started (`?newClient=1`). */
+  newClient?: true;
 }
-export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q) });
+export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q), newClient: flag(raw.newClient) });
 
 export const RECEIVABLE_STATUSES = ['OPEN', 'SETTLED', 'ALL'] as const;
 export type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
@@ -273,7 +275,8 @@ export const LEDGER_PERIODS = ['all', 'month', 'quarter', 'year'] as const;
 export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 
 /** Client detail: the tab, plus the filters of whichever list it shows (the client itself is fixed). */
-export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
+/** MUT-9: `statement` is the statement drawer's key (`?statement=true`), beside the filters, never in them. */
+export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
   } & IncomeDrawerSearch;
@@ -281,6 +284,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
   compact({
     tab: clientTab(raw.tab),
     period: oneOf(raw.period, LEDGER_PERIODS),
+    statement: flag(raw.statement),
     projectId: id(raw.projectId),
     currency: oneOf(raw.currency, CURRENCIES),
     status: oneOf(raw.status, RECEIVABLE_STATUSES),

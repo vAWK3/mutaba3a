@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { FIRM, OFFICE_A, OFFICE_B, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * Change your own password (MUT-237): You › Account's drawer (MUT-425; was the account menu). The
@@ -108,7 +108,7 @@ const closingProfiles = () => [
 ];
 
 async function openCloseAccount(page: import('@playwright/test').Page) {
-  await openYou(page, 'account');
+  await openYouEnd(page);
   await youRow(page, 'Close my account').click();
 }
 

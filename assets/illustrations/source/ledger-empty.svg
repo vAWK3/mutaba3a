@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
-<g id="book" transform="translate(0 -6)"><path d="M80 98Q58 86 26 92V134Q58 128 80 140Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 98Q102 86 134 92V134Q102 128 80 140Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 106h28M38 118h28M94 106h28M94 118h28" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7"/></g>
-<circle id="ring" cx="80" cy="52" r="16" fill="none" stroke="#795DBA" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
-<circle id="nuqta" cx="80" cy="52" r="8" fill="#E89960"/>
-<g id="sparkles"><circle cx="34" cy="58" r="3" fill="#795DBA"/><path d="M126 40v10M121 45h10" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="book">
+  <path d="M 80,92 Q 58,80 26,86 L 26,128 Q 58,122 80,134 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 80,92 Q 102,80 134,86 L 134,128 Q 102,122 80,134 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 38,100 l 28,0 M 38,112 l 28,0 M 94,100 l 28,0 M 94,112 l 28,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 7"/>
+</g>
+<circle cx="80" cy="52" r="16" id="ring" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 6"/>
+<circle cx="80" cy="52" r="8" id="nuqta" fill="#E89960" stroke="none"/>
+<g id="sparkles">
+  <circle cx="34" cy="58" r="3" fill="#795DBA" stroke="none"/>
+  <path d="M 126,40 l 0,10 M 121,45 l 10,0" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
 </svg>

@@ -112,6 +112,11 @@ import { ReceiptsSentRtlScene } from './ReceiptsSentRtlScene';
 import { ReceiptsSentScene } from './ReceiptsSentScene';
 import { ShareEndedScene } from './ShareEndedScene';
 import { SharedBooksScene } from './SharedBooksScene';
+import { SignupScan1Scene } from './SignupScan1Scene';
+import { SignupScan2RtlScene } from './SignupScan2RtlScene';
+import { SignupScan2Scene } from './SignupScan2Scene';
+import { SignupScan3RtlScene } from './SignupScan3RtlScene';
+import { SignupScan3Scene } from './SignupScan3Scene';
 
 export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
@@ -227,6 +232,11 @@ export const SCENE_ART = {
   'receipts-sent': ReceiptsSentScene,
   'share-ended': ShareEndedScene,
   'shared-books': SharedBooksScene,
+  'signup-scan-1': SignupScan1Scene,
+  'signup-scan-2-rtl': SignupScan2RtlScene,
+  'signup-scan-2': SignupScan2Scene,
+  'signup-scan-3-rtl': SignupScan3RtlScene,
+  'signup-scan-3': SignupScan3Scene,
 } as const;
 
 export type SceneArtName = keyof typeof SCENE_ART;
