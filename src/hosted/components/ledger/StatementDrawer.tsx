@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import type { Currency } from '../../api/client';
+import { api, ApiError, type Currency } from '../../api/client';
 import { saveBlobAs } from '../../data/download';
 import type { LedgerPeriod } from '../../data/filters';
+import { openPdf } from '../../data/issuedQueries';
 import { useProjectDirectory } from '../../data/queries';
 import { fetchFullStatement, StatementTooLargeError } from '../../data/statementExport';
-import { periodRange, useCustomerBalances } from '../../data/statementQueries';
+import type { StatementLanguage } from '../../data/statementLinks';
+import { periodRange, useCustomerBalances, useCustomerStatement } from '../../data/statementQueries';
 import { formatDay, todayLocalISO } from '../../format/dates';
 import { formatBalance } from '../../format/ledger';
 import { buildStatementCsv, statementFileName, type FullStatement, type StatementCsvLabels } from '../../format/statementCsv';
+import { useIsLocalMode } from '../../session/mode';
 import { Drawer } from '../Drawer';
 import { AlertIcon } from '../Icons';
+import { RadioCards } from '../RadioCards';
+import { Scene } from '../Scene';
 import { useToast } from '../Toast';
+import { StatementLinkSection } from './StatementLinkSection';
 
 /**
  * MUT-9 (ADR-355): download the client's statement as a CSV. A drawer over the ledger card (`?statement=true`): it shows
@@ -20,6 +26,12 @@ import { useToast } from '../Toast';
  * every page of every currency, builds the file on this device and saves it. The range is the page's Period (D2); no
  * inputs. Signed out, the local backend answers the same route, so the code path is the same. Closing the drawer
  * mid-download cancels the requests and says nothing.
+ *
+ * MUT-665 (ADR-355 point 9): the same drawer is the one entry point for the PDFs too. Format at the top (For the
+ * client, For the accountant, Spreadsheet); the period shared; currency, statement language and (client layout only) a
+ * note for the PDFs; the live link section for the owner on the PDF formats. Signed out the server's PDF and link routes
+ * do not exist, so only the spreadsheet shows and the drawer is MUT-9's. A viewer who does not own the profile starts
+ * on For the accountant.
  */
 
 const KINDS = ['CHARGE', 'CREDIT', 'PAYMENT', 'PAYMENT_REVERSAL', 'REFUND'] as const;
@@ -27,6 +39,11 @@ const METHODS = ['BANK', 'CASH'] as const;
 const FORM_ID = 'hosted-statement-download';
 
 type Failure = 'failed' | 'tooLarge';
+export type StatementFormat = 'CLIENT' | 'ACCOUNTANT' | 'CSV';
+type PdfFormat = Exclude<StatementFormat, 'CSV'>;
+const STATEMENT_LANGUAGES: readonly StatementLanguage[] = ['ar', 'he', 'en'];
+/** The server's cap on the note (MUT-665 brief, i18n section). */
+const NOTE_MAX = 500;
 
 export interface StatementDrawerProps {
   profileId: string;
@@ -35,14 +52,28 @@ export interface StatementDrawerProps {
   /** What the client has movements in; one block each. */
   currencies: readonly Currency[];
   period: LedgerPeriod;
+  /** MUT-665: the currency the ledger card shows; the PDF starts on it. */
+  currency?: Currency;
+  /** MUT-665: owns the profile, so manages the live link and starts on For the client. */
+  owner: boolean;
   onClose: () => void;
 }
 
-export function StatementDrawer({ profileId, customerId, clientName, currencies, period, onClose }: StatementDrawerProps) {
+export function StatementDrawer({ profileId, customerId, clientName, currencies, period, currency: shown, owner, onClose }: StatementDrawerProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const signedOut = useIsLocalMode();
+  const ids = useId();
   const projects = useProjectDirectory(profileId, customerId);
   const balances = useCustomerBalances(profileId);
+  const [format, setFormat] = useState<StatementFormat>(signedOut ? 'CSV' : owner ? 'CLIENT' : 'ACCOUNTANT');
+  const [currency, setCurrency] = useState<Currency>(shown && currencies.includes(shown) ? shown : currencies[0]!);
+  const [statementLanguage, setStatementLanguage] = useState<StatementLanguage>(() => statementLanguageFor(language));
+  const [note, setNote] = useState('');
+  const pdf = format !== 'CSV';
+  // The ledger card has this query in hand already; an empty period has nothing to print.
+  const ledger = useCustomerStatement(profileId, customerId, pdf ? currency : undefined, period);
+  const empty = pdf && ledger.isSuccess && ledger.data.lines.length === 0;
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -76,6 +107,22 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
     kinds: Object.fromEntries(KINDS.map((k) => [k, t(`hosted.ledger.kinds.${k}`)])) as StatementCsvLabels['kinds'],
     methods: Object.fromEntries(METHODS.map((m) => [m, t(`hosted.issue.methods.${m}`)])),
   });
+
+  async function makePdf() {
+    if (pending || empty || format === 'CSV') return;
+    setFailure(null);
+    setPending(true);
+    try {
+      const trimmed = note.trim();
+      const body = { layout: format, currency, language: statementLanguage, ...range, ...(format === 'CLIENT' && trimmed ? { note: trimmed } : {}) };
+      const blob = await api.statementPdf(profileId, customerId, body);
+      openPdf(blob, statementFileName(clientName, range.from ?? null, range.to ?? null, todayLocalISO()).replace(/\.csv$/, '.pdf'));
+      onClose();
+    } catch (error) {
+      setFailure(error instanceof ApiError && error.code === 'STATEMENT_TOO_LONG' ? 'tooLarge' : 'failed');
+      setPending(false);
+    }
+  }
 
   async function download() {
     if (pending) return;
@@ -111,8 +158,8 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={projects.isLoading}>
-            {t('hosted.ledger.statement.download')}
+          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={pdf ? empty : projects.isLoading}>
+            {t(pdf ? 'hosted.ledger.statement.open' : 'hosted.ledger.statement.download')}
           </Button>
         </div>
       }
@@ -122,7 +169,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void download();
+          void (pdf ? makePdf() : download());
         }}
       >
         {failure && (
@@ -131,23 +178,89 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
             <span>{t(`hosted.ledger.statement.${failure}`)}</span>
           </div>
         )}
+        {!signedOut && (
+          <div className="hp-statement-formats">
+            <span id={`${ids}-format`} className="hp-statement-formats-label">
+              {t('hosted.ledger.statement.format')}
+            </span>
+            <RadioCards<StatementFormat>
+              name={`${ids}-format`}
+              labelledBy={`${ids}-format`}
+              value={format}
+              onChange={(next) => {
+                setFormat(next);
+                setFailure(null);
+              }}
+              options={(['CLIENT', 'ACCOUNTANT', 'CSV'] as const).map((value) => ({
+                value,
+                label: t(`hosted.ledger.statement.formats.${value}`),
+                note: t(`hosted.ledger.statement.formatNotes.${value}`),
+                art: value === 'CSV' ? undefined : <LayoutGlyph layout={value} selected={format === value} />,
+              }))}
+            />
+          </div>
+        )}
         <p className="hp-statement-range">
           <strong>{clientName}</strong>
           <span>{rangeText}</span>
         </p>
-        <ul className="hp-statement-currencies">
-          {currencies.map((currency) => {
-            const balance = balanceOf(currency);
-            const shown = balance === undefined ? undefined : formatBalance(balance, currency, language);
-            return (
-              <li key={currency}>
-                <span className="hp-chip">{currency}</span>
-                {shown && <bdi className={shown.inCredit ? 'hp-ledger-credit' : undefined}>{shown.inCredit ? t('hosted.ledger.inCredit', { amount: shown.text }) : shown.text}</bdi>}
-              </li>
-            );
-          })}
-        </ul>
+        {pdf ? (
+          <>
+            {empty && <p className="hp-statement-empty">{t('hosted.ledger.statement.empty')}</p>}
+            <div className="hp-field">
+              <label htmlFor={`${ids}-currency`}>{t('hosted.ledger.statement.currency')}</label>
+              <select id={`${ids}-currency`} className="input" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="hp-field">
+              <label htmlFor={`${ids}-language`}>{t('hosted.ledger.statement.language')}</label>
+              <select id={`${ids}-language`} className="input" value={statementLanguage} onChange={(e) => setStatementLanguage(e.target.value as StatementLanguage)}>
+                {STATEMENT_LANGUAGES.map((l) => (
+                  <option key={l} value={l} lang={l}>
+                    {t(`hosted.ledger.statement.languages.${l}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {format === 'CLIENT' && (
+              <div className="hp-field">
+                <label htmlFor={`${ids}-note`}>{t('hosted.ledger.statement.note')}</label>
+                <textarea id={`${ids}-note`} className="input" rows={2} dir="auto" maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
+              </div>
+            )}
+            {owner && <StatementLinkSection profileId={profileId} customerId={customerId} currency={currency} language={statementLanguage} />}
+          </>
+        ) : (
+          <ul className="hp-statement-currencies">
+            {currencies.map((c) => {
+              const balance = balanceOf(c);
+              const text = balance === undefined ? undefined : formatBalance(balance, c, language);
+              return (
+                <li key={c}>
+                  <span className="hp-chip">{c}</span>
+                  {text && <bdi className={text.inCredit ? 'hp-ledger-credit' : undefined}>{text.inCredit ? t('hosted.ledger.inCredit', { amount: text.text }) : text.text}</bdi>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </form>
     </Drawer>
   );
+}
+
+/** The layout's glyph (Claude Design, MUT-665): quiet, or full ink with the nuqta when picked; `Scene` picks `-rtl`. */
+function LayoutGlyph({ layout, selected }: { layout: PdfFormat; selected: boolean }) {
+  const base = layout === 'CLIENT' ? 'statement-layout-client' : 'statement-layout-accountant';
+  return <Scene name={selected ? `${base}-selected` : base} size={layout === 'CLIENT' ? 28 : 38} />;
+}
+
+/** The statement's language starts on the portal's own (D17); Hebrew prints even where the portal has no Hebrew yet. */
+function statementLanguageFor(language: string): StatementLanguage {
+  return (STATEMENT_LANGUAGES as readonly string[]).includes(language) ? (language as StatementLanguage) : 'en';
 }

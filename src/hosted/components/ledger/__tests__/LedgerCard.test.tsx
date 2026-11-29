@@ -102,12 +102,12 @@ describe('LedgerCard (MUT-664)', () => {
   });
 });
 
-describe('LedgerCard Download statement button (MUT-9)', () => {
+describe('LedgerCard Statement button (MUT-9, ADR-355 point 9)', () => {
   it('shows the button in the controls row when the page can export, and presses through to onExport', async () => {
     stubApi({ [`GET /v1/customers/${C}/statement`]: () => ok(page([])) });
     const onExport = vi.fn();
     const { user } = renderCard({ onExport });
-    await user.click(await screen.findByRole('button', { name: 'Download statement' }));
+    await user.click(await screen.findByRole('button', { name: 'Statement' }));
     expect(onExport).toHaveBeenCalledTimes(1);
   });
 
@@ -115,14 +115,14 @@ describe('LedgerCard Download statement button (MUT-9)', () => {
     stubApi({ [`GET /v1/customers/${C}/statement`]: () => ok(page([])) });
     renderCard();
     await screen.findByTestId('ledger-empty');
-    expect(screen.queryByRole('button', { name: 'Download statement' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Statement' })).toBeNull();
   });
 
   it('a client with no currency at all is not offered one', async () => {
     stubApi({});
     renderCard({ currencies: [], onExport: vi.fn() });
     await screen.findByTestId('ledger-empty');
-    expect(screen.queryByRole('button', { name: 'Download statement' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Statement' })).toBeNull();
   });
 });
 

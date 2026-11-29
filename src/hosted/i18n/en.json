@@ -3676,7 +3676,7 @@
         "title": "No movements yet"
       },
       "statement": {
-        "button": "Download statement",
+        "button": "Statement",
         "title": "Statement",
         "range": "{from} to {to}",
         "download": "Download",
@@ -3702,6 +3702,43 @@
           "total": "Total",
           "inCredit": "Client in credit",
           "installment": "{position} of {of}"
+        },
+        "format": "Format",
+        "formats": {
+          "CLIENT": "For the client",
+          "ACCOUNTANT": "For the accountant",
+          "CSV": "Spreadsheet"
+        },
+        "formatNotes": {
+          "CLIENT": "PDF",
+          "ACCOUNTANT": "PDF",
+          "CSV": "CSV"
+        },
+        "period": "Period",
+        "currency": "Currency",
+        "language": "Statement language",
+        "languages": {
+          "ar": "العربية",
+          "he": "עברית",
+          "en": "English"
+        },
+        "note": "Note to the client",
+        "open": "Open PDF",
+        "empty": "No movements in this period",
+        "link": {
+          "title": "Live statement link",
+          "none": "No active link",
+          "create": "Create link",
+          "on": "On",
+          "meta": "Opened: {count} · Created {date}",
+          "copy": "Copy link",
+          "copied": "Link copied",
+          "off": "Turn off",
+          "confirm": "Turn off the link?",
+          "offDone": "Link turned off",
+          "undo": "Undo",
+          "failed": "Couldn't update the link. Try again.",
+          "restoreFailed": "The link can't come back. Create a new one."
         }
       }
     },

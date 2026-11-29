@@ -29,7 +29,7 @@ export interface LedgerCardProps {
   onChange: (next: { currency?: Currency; period?: LedgerPeriod }) => void;
   /** What a row opens (record a payment, re-date), or null where nothing can be done here: the row is then plain text. */
   openLine: (line: StatementLine) => (() => void) | null;
-  /** MUT-9: opens the statement download; without it the card has no "Download statement" button. */
+  /** MUT-9: opens the statement download; without it the card has no "Statement" button (ADR-355 point 9: the one entry point for CSV and PDF). */
   onExport?: () => void;
 }
 
