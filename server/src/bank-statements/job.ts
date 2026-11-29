@@ -135,7 +135,7 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
       }
       const reading = await scrubbed('extract_failed', () => readStatement([...record.windows, window]));
       if (reading.transactions.length + reading.unreadable.length > MAX_STATEMENT_ROWS) return done(await fail(record, 'too_many_rows'), { code: 'too_many_rows' });
-      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading }, now()));
+      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal }, now()));
       return done(saved === 'saved' ? 'done' : 'none', { pages: pagesDone, rows: reading.transactions.length, unreadable: reading.unreadable.length, engine });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');

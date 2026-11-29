@@ -73,7 +73,7 @@ describe('rows it can’t read are returned, with the reason (MUT-791 AC2)', () 
   });
 
   it('still reads the good row among them', () => {
-    expect(reading.transactions.map((r) => [r.date, r.description, r.amountMinor, r.currency])).toEqual([['2026-10-11', 'חנות ד', '-1800', 'ILS']]);
+    expect(reading.transactions.map((r) => [r.date, r.description, r.amountMinor, r.currency])).toEqual([['2026-10-11', 'חנות דגן', '-1800', 'ILS']]);
   });
 });
 

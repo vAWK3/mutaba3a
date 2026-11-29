@@ -4436,6 +4436,7 @@ export class PrismaLedgerStore implements LedgerStore {
           result: outcome.status === 'DONE' ? (outcome.result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
           windows: [], leaseUntil: null, version: { increment: 1 }, updatedAt: at,
+          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
         },
       });
       return count === 1 ? 'saved' : 'stale';

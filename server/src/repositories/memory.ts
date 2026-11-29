@@ -5044,6 +5044,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, {
         status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
         windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
       });
       return 'saved';
     },

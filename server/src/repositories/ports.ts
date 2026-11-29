@@ -6074,7 +6074,7 @@ export type CreateBankStatementReadResult =
 
 export type BankStatementReadClaim = { kind: 'claimed'; record: BankStatementReadRecord } | { kind: 'busy' } | { kind: 'none' };
 
-export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading } | { status: 'FAILED'; failReason: string };
+export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number } | { status: 'FAILED'; failReason: string };
 
 export interface BankStatementReadRepository {
   /** One write under the profile and file: a live read of the same file is returned instead (`exists`). */

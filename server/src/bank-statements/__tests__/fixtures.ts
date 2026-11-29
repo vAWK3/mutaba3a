@@ -74,7 +74,7 @@ export function cardWithBadRows(): StatementWindow {
     .row(at('חנות ב', MERCHANT), at('12.00', CHARGED))
     .row(at('09/10/26', DATE, 0.4), at('חנות ג', MERCHANT), at('30.00', CHARGED))
     .row(at('10/10/26', DATE), at('LONDON SHOP', MERCHANT), at('£ 5.00', CHARGED))
-    .row(at('11/10/26', DATE), at('חנות ד', MERCHANT), at('₪ 18.00', CHARGED));
+    .row(at('11/10/26', DATE), at('חנות דגן', MERCHANT), at('₪ 18.00', CHARGED));
   return windowOf(1, p);
 }
 
