@@ -5,6 +5,21 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Receipt reading fixes (MUT-632, MUT-633 server, MUT-636, MUT-637)
+
+### Fixed
+- MUT-632: `בשח` and `בש"ח` ("in shekels") name the shekel, so a fuel slip's `סהכ בשח 317.19` reads ILS; the pre-VAT labels `לפני מעמ`, `ללא מעמ`, `המחיר לפני מעמ`, `חייב מעמ` match without their quotes. Not reproduced here: the four production receipts' OCR misses (the receipt bench is not in the repo); the Alon, Arkan and Paz Afek misses are still open until re-read with the sidecar.
+- MUT-636: a Latin brand word between Hebrew words (`פז yellow`, `רשת ACE`, `חברת HOT`, `H&M`) is a vendor name, not OCR junk; `MAN`, `Aya`, `dina` runs still give none (`BRAND_WORDS`, `normalize.ts`).
+- MUT-637: rows from a detail-section heading (`פירוט שיחות`, `פירוט חשבון`, `call details`, `تفاصيل`) to the end are billed lines, never the vendor's phone; a row labelled `טל`/`טלפון`/`tel`/`phone` under it is still read.
+
+### Added
+- MUT-633 (server): `ReceiptSuggestion.unsupportedCurrency`, the ISO code of a currency MTB3A doesn't take (GBP, SAR, AED, QAR, BHD, OMR, KWD, EGP), set instead of `currency`. Only ISO codes and one-currency symbols (£, ر.س, د.إ) name one; `ريال` and `درهم` alone name none. API 1.224.0-mut633, no migration (suggestions are JSON). Clients show the note: portal and phone follow.
+
+### Files
+`server/src/receipts/extract/{currency,extract,fields,keywords,merge,normalize}.ts`, `server/src/{schemas,app}.ts`, `server/src/repositories/ports.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, tests `mut632-637-reading.test.ts` and `unsupported-currency.test.ts`.
+
+---
+
 ## Format
 
 ```markdown

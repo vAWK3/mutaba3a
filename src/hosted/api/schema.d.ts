@@ -36326,6 +36326,12 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor";
                 confidence: number;
             };
+            unsupportedCurrency?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {

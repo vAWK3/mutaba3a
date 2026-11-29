@@ -211,6 +211,21 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The receipt says BHD 12.345');
   });
 
+  it('MUT-633: a currency the reader named but MTB3A does not take says so, and Approve waits for a hand-picked currency', async () => {
+    let approvals = 0;
+    const { user } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested: { readerVersion: 'p', totalMinor: { value: '18', source: 'ocr', confidence: 0.9 }, unsupportedCurrency: { value: 'GBP', source: 'ocr', confidence: 0.9 } } })],
+      routes: { [`POST /v1/receipts/${R1}/approve`]: () => { approvals += 1; return ok({}, 201); } },
+    });
+    const amount = await screen.findByLabelText(/Amount/);
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('The receipt says GBP 0.18. Pick its currency.');
+    await user.type(amount, '0.18');
+    await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
+    await user.click(screen.getByRole('button', { name: /^Approve/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick the currency of this receipt');
+    expect(approvals).toBe(0);
+  });
+
   it('shows the original inline: an image, and Open full size on the inline URL', async () => {
     const { api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1)] });
     const img = await screen.findByRole('img', { name: 'Receipt 1.jpg' });
