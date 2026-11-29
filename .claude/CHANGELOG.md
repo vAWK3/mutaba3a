@@ -10,7 +10,7 @@
 **What.** Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, previews) accept Malafat acting as the person; only a Partner may write (Bookkeeper previews); a cookie or device session never does. The audit names the person (USER via Malafat). `retainers/reconcile` stays key only.
 **Why.** So Malafat can write every firm write as the person and the key refusal can widen (MAL-1604).
 **Files.** `server/src/auth/{money-roles,writability,store-guard,middleware}.ts` (`mayWriteAgreements`, `viaMalafat`, `writeActorOf`), `server/src/routes/{agreements,retainers,installments}.ts`, `agreements/posting.ts` (`PostingActor` USER), `server/src/__tests__/routes-delegated-agreements.test.ts` (new), `route-security.test.ts`, brief `.claude/designs/mut-718-person-token-agreements.md`, ADR-369.
-**Needs Basel.** "Partner only" is my default (ADR-369 d2); `mayWriteAgreements` is the one place to change. No screen changed, so no release-QA flow.
+**Decision.** Partner only, confirmed by Basel 2026-11-30 (ADR-369 d2); `mayWriteAgreements` is the one place to change. No screen changed, so no release-QA flow.
 
 ## 2026-11-29 — MUT-718 follow-up: payments and allocations through the person token (ADR-368, API 1.228.0-mut718)
 

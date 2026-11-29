@@ -1,6 +1,6 @@
 # MUT-718 follow-up: agreements and retainers through the person token
 
-Status: written 2026-11-29 under Basel's go-ahead ("Start the agreements and retainers person-token follow-up"). Extends ADR-367 d5 and ADR-368. **One decision is mine and needs Basel's confirmation: who may write them (below).**
+Status: written 2026-11-29 under Basel's go-ahead ("Start the agreements and retainers person-token follow-up"). Extends ADR-367 d5 and ADR-368. Basel confirmed 2026-11-30: Partner only (ADR-369).
 
 ## Problem
 Malafat writes agreements and retainers with the firm-wide key, so MTB3A can't tell who acted. Agreements are Malafat-only for the portal and phone (ADR-037 row `agreements`, `writerOfRecord: MALAFAT`, ADR-367 keeps it), so a person token must reach them without opening them to a session.
@@ -9,7 +9,7 @@ Malafat writes agreements and retainers with the firm-wide key, so MTB3A can't t
 Through the delegated token, as well as the key: `POST /v1/agreements/preview`, `POST /v1/agreements`, `.../{id}/supplements`, `.../{id}/reduce` and `/reduce/preview`, `.../{id}/correct` and `/correct/preview`, `.../{id}/cancel`, `POST /v1/installments/{id}/trigger`, `POST /v1/retainers/preview`, `POST /v1/retainers`, `/v1/retainers/{id}/changes` (+ preview), `/v1/retainers/{id}/cancel` (+ preview).
 Out: `POST /v1/retainers/reconcile` (an integration job, key only), fee proposals (their own ticket), clients and matters.
 
-## Who may write (decision to confirm)
+## Who may write (confirmed by Basel, 2026-11-30)
 **Partner only.** The Bookkeeper is money-only and sees no client files (MUT-713), so no agreements; Office admin, Associate and Intern are Submitters. A fee agreement is a Partner's act, as Owed is. If Basel wants Bookkeepers or Associates on it, `mayWriteAgreements` in `money-roles.ts` is the one place to change. Read access is unchanged (every member reads).
 
 ## Mechanism
