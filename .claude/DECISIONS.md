@@ -3907,6 +3907,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - Clients must deploy after the server: the request schema is strict, so an older server answers 422 VALIDATION_FAILED (zod issue: unrecognized key `currency`).
 - Clients send `amount`, formatted in the **new** currency's digits, whenever they send `currency`, whatever their changed-fields diff says (ILS 12.50 → USD 12.50 has equal minor units but still needs the amount).
 - `AMOUNT_REQUIRED` and `SAME_CURRENCY` are now in the published 422 reasons list.
+- *(2026-11-29, MUT-277)* The portal's expense edit drawer now offers the currency and sends `amount` + `currency` together whenever either changed (`updateExpenseMoney`), neither when both are unchanged.
 
 ---
 

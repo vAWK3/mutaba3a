@@ -383,11 +383,10 @@ describe('ExpenseDrawer (hosted)', () => {
     expect(screen.queryByText('Receipts')).not.toBeInTheDocument();
   });
 
-  it('PATCHes on edit with no currency field and null (not omitted) for a cleared field', async () => {
-    // The drawer sends no `currency` on edit (the API takes one only with
-    // `amount`, ADR-096; MUT-277) and its optional fields are `string | null`, where `null`
-    // clears a field and omission leaves it unchanged — sending `undefined`
-    // for a field the user cleared would silently fail to clear it.
+  it('PATCHes on edit with no money fields when neither changed, and null (not omitted) for a cleared field', async () => {
+    // MUT-277: amount and currency travel together, and only when one of them changed (the API takes a currency
+    // only with its amount, ADR-096). Optional fields are `string | null`, where `null` clears a field and omission
+    // leaves it unchanged — sending `undefined` for a field the user cleared would silently fail to clear it.
     const user = userEvent.setup();
     let patchBody: Record<string, unknown> | null = null;
     route({
@@ -422,15 +421,15 @@ describe('ExpenseDrawer (hosted)', () => {
 
     const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1' });
     const vendorInput = await screen.findByDisplayValue('ACME');
-    // MUT-272 review: the currency can't be picked on edit until MUT-277 sends it — a pick the PATCH dropped saved
-    // the old currency silently.
-    expect(document.getElementById('expense-currency')).toBeDisabled();
+    // MUT-277: the currency can be picked on edit.
+    expect(document.getElementById('expense-currency')).toBeEnabled();
     await user.clear(vendorInput);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(patchBody).not.toBeNull();
     expect(patchBody).not.toHaveProperty('currency');
+    expect(patchBody).not.toHaveProperty('amount');
     expect((patchBody as Record<string, unknown>).vendor).toBeNull();
     expect((patchBody as Record<string, unknown>).title).toBe('Hosting');
     // An edit is not a new expense (MUT-155)
@@ -539,6 +538,88 @@ describe('ExpenseDrawer (hosted)', () => {
 
       expect(vendor.value).toBe('Typed');
     });
+  });
+});
+
+describe('ExpenseDrawer currency on edit (MUT-277)', () => {
+  function expense(over: Record<string, unknown> = {}) {
+    return {
+      id: 'e1', occurredOn: '2026-11-20', amount: '86.40', currency: 'ILS', title: 'Hosting', vendor: 'ACME',
+      categoryId: 'cat-1', customerId: null, projectId: null, notes: null, createdByUserId: 'u', version: 3,
+      createdAt: '', updatedAt: '', receipts: [], ...over,
+    };
+  }
+
+  function server(current: Record<string, unknown>, onPatch: (body: Record<string, unknown>, ifMatch: string | null) => Response = () => ok(current)) {
+    const patches: { body: Record<string, unknown>; ifMatch: string | null }[] = [];
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input), 'http://portal.test');
+      const method = (init.method ?? 'GET').toUpperCase();
+      if (method === 'GET' && url.pathname === '/v1/expense-categories') return ok(EMPTY_CATEGORIES);
+      if (method === 'GET' && (url.pathname === '/v1/customers' || url.pathname === '/v1/projects')) return ok(EMPTY_DIRECTORY);
+      if (method === 'GET' && url.pathname === '/v1/expenses/e1') return ok(current);
+      if (method === 'PATCH' && url.pathname === '/v1/expenses/e1') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        const ifMatch = new Headers(init.headers).get('if-match');
+        patches.push({ body, ifMatch });
+        return onPatch(body, ifMatch);
+      }
+      return fail(404, 'NOT_FOUND');
+    });
+    return patches;
+  }
+
+  it('AC1: ILS → USD with the same number sends 86.40 USD together, on the version it saw', async () => {
+    const user = userEvent.setup();
+    const patches = server(expense());
+    const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1' });
+    await screen.findByDisplayValue('86.40');
+    await user.selectOptions(document.getElementById('expense-currency') as HTMLSelectElement, 'USD');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(patches).toHaveLength(1);
+    expect(patches[0].body).toMatchObject({ amount: '86.40', currency: 'USD' });
+    expect(patches[0].ifMatch).toBe('3');
+  });
+
+  it('a new amount alone still sends its currency with it (the pair rule)', async () => {
+    const user = userEvent.setup();
+    const patches = server(expense());
+    const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1' });
+    const amount = await screen.findByDisplayValue('86.40');
+    await user.clear(amount);
+    await user.type(amount, '90');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(patches[0].body).toMatchObject({ amount: '90', currency: 'ILS' });
+  });
+
+  it('AC2: a 3-decimal JOD amount switched to USD shows the amount error and sends nothing', async () => {
+    const user = userEvent.setup();
+    const patches = server(expense({ amount: '12.345', currency: 'JOD' }));
+    const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1' });
+    await screen.findByDisplayValue('12.345');
+    await user.selectOptions(document.getElementById('expense-currency') as HTMLSelectElement, 'USD');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(en.hosted.expenses.errors.amountInvalid)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('12.345')).toBeInTheDocument();
+    expect(patches).toHaveLength(0);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('AC3: a stale version is refused with the changed-elsewhere message and the drawer stays open', async () => {
+    const user = userEvent.setup();
+    server(expense(), () => fail(409, 'CONFLICT', { reason: 'VERSION_MISMATCH', currentVersion: 4 }));
+    const { onClose } = renderDrawer({ mode: 'edit', expenseId: 'e1' });
+    await screen.findByDisplayValue('86.40');
+    await user.selectOptions(document.getElementById('expense-currency') as HTMLSelectElement, 'USD');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(EN_CONFLICT)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

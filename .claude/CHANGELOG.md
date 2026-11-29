@@ -241,6 +241,21 @@
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
 
+## [Unreleased] - 2026-11-29 — MUT-277: the portal changes an expense's currency when editing it
+
+**Why:** MUT-272 let the server and the phone move a saved expense to another currency; the portal's edit drawer still showed the currency disabled, so a wrong currency meant delete and re-log or reach for the phone.
+
+### Changed
+- The expense edit drawer's Currency select is enabled. Amount and currency go to `PATCH /v1/expenses/{id}` together, and only when one of them changed (`updateExpenseMoney`, ADR-096's pair rule); left out, the server keeps both.
+- The typed amount is read in the chosen currency's digits by the existing schema check, so a JOD 12.345 switched to USD shows "Enter a valid amount" and nothing is sent. A stale version keeps the existing "changed elsewhere" toast.
+- `currencyDisabled` removed from `HostedExpenseFields` and `ExpenseFormFields` (no caller left). No new copy or i18n keys.
+
+### Files
+- `src/hosted/components/ExpenseDrawer.tsx`, `src/hosted/components/expenseForm/{useHostedExpenseForm.ts,HostedExpenseFields.tsx}`, `src/components/expenses/ExpenseFormFields.tsx`
+- Tests: `src/hosted/components/__tests__/ExpenseDrawer.test.tsx`, `src/hosted/components/expenseForm/__tests__/hostedExpenseSchema.test.ts`
+- QA: `qa/features/portal/expenses.yaml` › `edit-currency`, `qa/specs/portal/expenses.spec.ts`
+- Design: `.claude/designs/mut-277-wireframe.html`, `mut-277-claude-design-prompt.md`
+
 ## [Unreleased] - 2026-11-29 — MUT-490: a receipt's ZATCA / JoFotara QR gives exact fields (server reader)
 
 **Why:** a QR on an e-invoice holds the seller, VAT no., time, total and VAT exactly; reading it beats OCR guesses. The sidecar already returned QR payloads (MUT-557), but no parser was registered.

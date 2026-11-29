@@ -3304,6 +3304,14 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | `server/src/repositories/__tests__/store-contract-expenses.ts` › MUT-280 | BHD 12_345n round-trips in both stores (Postgres via `test:db`) |
 | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 1.2.0 pinned by sha256; its currencies equal the server list |
 
+### MUT-277 — expense currency edit (portal, 2026-11-29)
+
+| Test | Layer | Covers |
+|---|---|---|
+| `hostedExpenseSchema.test.ts` › digits, `updateExpenseMoney` | Unit | 12.345 passes in JOD and fails in USD on `amount`; amount + currency sent together when either changed, neither when both unchanged |
+| `ExpenseDrawer.test.tsx` › `ExpenseDrawer currency on edit (MUT-277)` | Component | AC1 ILS → USD sends `86.40` + `USD` with `If-Match: 3`; a new amount alone carries its currency; AC2 JOD 12.345 → USD shows the amount error and sends nothing; AC3 409 shows the changed-elsewhere toast and stays open. The older edit test now asserts the select is enabled and an untouched amount is not sent |
+| `qa/specs/portal/expenses.spec.ts` › `@portal.expenses.edit-currency` | Release-QA | The three ACs in the portal against the fake API (written; not yet run, QA runs in a separate session) |
+
 ### MUT-272 — expense currency edit (server half, 2026-10-18)
 
 | Test | Covers |
