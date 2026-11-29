@@ -1,0 +1,256 @@
+import { test, expect } from '../../support/qa';
+import { expectNoHorizontalOverflow } from '../../support/brand';
+import { OFFICE_A, office } from '../../support/portal';
+import { FakeApi, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { stubBill } from '../../support/billsApi';
+
+/**
+ * MUT-309 (epic MUT-298; MUT-308's routes, ADR-360): vendor bills in the portal over the in-memory API, which answers
+ * the way the server does (qa/support/billsApi.ts). Design: .claude/designs/mut-309-portal-bills.md.
+ */
+
+const PHONE = { width: 375, height: 812 };
+const TODAY = todayInJerusalem();
+const FIRM = { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' as const };
+const BILLS = `/p/${OFFICE_A}/expenses/bills`;
+const drawerOf = (page: import('@playwright/test').Page, name: string | RegExp) => page.getByRole('dialog', { name });
+
+test('An owner adds a bill by hand; it is listed unpaid and We owe counts it', { tag: '@portal.bills.add-by-hand' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM] });
+
+  await step('Open Spent › Bills on a firm profile with no bills', async () => {
+    await api.open(page, BILLS);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('No bills yet')).toBeVisible();
+  });
+
+  await step('Add bill with a vendor and ₪1,170, keeping the due date 30 days after the bill date', async () => {
+    await page.getByRole('button', { name: 'Add bill' }).first().click();
+    const drawer = drawerOf(page, 'New bill');
+    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Nablus Print House');
+    await drawer.getByLabel(/^Amount\b/).fill('1170');
+    await drawer.getByRole('button', { name: 'Save bill' }).click();
+    await expect(drawerOf(page, 'Nablus Print House')).toBeVisible();
+    expect(api.last('POST', '/v1/bills')?.body).toMatchObject({ vendor: 'Nablus Print House', amount: '1170.00', currency: 'ILS', issueDate: TODAY });
+    await drawerOf(page, 'Nablus Print House').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Nablus Print House' })).toContainText('₪1,170.00');
+    await expect(page.getByRole('group', { name: 'We owe · ILS' })).toContainText('₪1,170.00');
+  });
+});
+
+test('A To-review receipt becomes a bill in one step and leaves To review', { tag: '@portal.bills.from-receipt' }, async ({ page, step }) => {
+  const read = {
+    readerVersion: 'phone-1.4',
+    date: { value: TODAY, source: 'qr', confidence: 0.98 },
+    totalMinor: { value: '117000', source: 'qr', confidence: 0.98 },
+    currency: { value: 'ILS', source: 'qr', confidence: 0.98 },
+    vendorName: { value: 'Al-Quds Office Supplies', source: 'qr', confidence: 0.95 },
+  };
+  const receipt = libraryReceipt(1, { filename: 'invoice-88231.jpg', suggested: read, receivedOn: TODAY });
+  const api = new FakeApi({ profiles: [FIRM], receipts: [receipt] });
+
+  await step('Open a To-review receipt and choose Bill', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${receipt.id}`);
+    await page.getByRole('tablist', { name: 'Save as' }).getByRole('tab', { name: 'Bill' }).click();
+    await expect(page.getByLabel(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
+    await expect(page.getByLabel(/^Amount\b/)).toHaveValue('1170.00');
+    await expect(page.getByLabel(/^Bill date/)).toHaveValue(TODAY);
+  });
+
+  await step('Save bill', async () => {
+    await page.getByRole('button', { name: 'Save bill' }).click();
+    await expect(page.getByText('Saved as a bill')).toBeVisible();
+    expect(api.last('POST', '/v1/bills')?.body).toMatchObject({ receiptId: receipt.id });
+    expect(api.calls('POST', new RegExp(`/receipts/${receipt.id}/approve$`))).toHaveLength(0);
+  });
+
+  await step('Open the bill', async () => {
+    await page.goto(BILLS);
+    await page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Al-Quds Office Supplies' }).click();
+    await expect(drawerOf(page, 'Al-Quds Office Supplies').getByText('invoice-88231.jpg')).toBeVisible();
+  });
+});
+
+test('A bill paid in two parts reads Partly paid, then Paid, and Spent lists two expenses from it', { tag: '@portal.bills.pay-in-two-parts' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
+
+  await step('Open the bill and record a payment of ₪500', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await drawerOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+    const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+    await pane.getByLabel(/^Amount\b/).fill('500');
+    await expect(pane.getByText('Left after this').locator('..')).toContainText('₪670.00');
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    const drawer = drawerOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByText('Partly paid')).toBeVisible();
+    await expect(drawer.getByRole('group', { name: 'Amounts' })).toContainText('₪670.00');
+  });
+
+  await step('Record a payment of the rest', async () => {
+    await drawerOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+    await drawerOf(page, 'Record payment · Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+    const drawer = drawerOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByText('Paid', { exact: true })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+    expect(api.calls('POST', '/v1/bill-payments')).toHaveLength(2);
+  });
+
+  await step('Open Spent › Expenses', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses`);
+    const rows = page.getByRole('table', { name: 'Expenses' }).getByRole('row').filter({ has: page.getByTestId('expense-from-bill') });
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: '₪500.00' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: '₪670.00' })).toHaveCount(1);
+  });
+});
+
+test('Reversing a payment, with a reason, makes the bill owe that money again and removes its expense', { tag: '@portal.bills.reverse-reopens' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
+  await api.open(page, `${BILLS}?bill=${bill.id}&billPane=pay`);
+  const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+  await pane.getByLabel(/^Amount\b/).fill('500');
+  await pane.getByRole('button', { name: 'Record payment' }).click();
+
+  await step('Open a partly paid bill and choose Reverse payment', async () => {
+    const drawer = drawerOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByText('Partly paid')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Reverse payment' }).click();
+  });
+
+  await step('Confirm without a reason, then with one', async () => {
+    const confirm = drawerOf(page, 'Al-Quds Office Supplies').getByRole('group', { name: /^Reverse BILLPAY-/ });
+    await confirm.getByRole('button', { name: 'Reverse payment' }).click();
+    await expect(confirm.getByText('Give a reason')).toBeVisible();
+    expect(api.calls('POST', /\/bill-payments\/[^/]+\/reverse$/)).toHaveLength(0);
+    await confirm.getByLabel('Reason').fill('Paid the wrong bill');
+    await confirm.getByRole('button', { name: 'Reverse payment' }).click();
+    const drawer = drawerOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByRole('list', { name: 'Payments' })).toContainText('Reversed');
+    await expect(drawer.getByRole('group', { name: 'Amounts' })).toContainText('₪1,170.00');
+    await page.goto(`/p/${OFFICE_A}/expenses`);
+    await expect(page.getByTestId('expense-from-bill')).toHaveCount(0);
+  });
+});
+
+test('An expense posted by a bill payment opens read-only and links to its bill', { tag: '@portal.bills.posted-expense-read-only' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
+  await api.open(page, `${BILLS}?bill=${bill.id}&billPane=pay`);
+  const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+  await pane.getByLabel(/^Amount\b/).fill('500');
+  await pane.getByRole('button', { name: 'Record payment' }).click();
+  await expect(drawerOf(page, 'Al-Quds Office Supplies').getByText('Partly paid')).toBeVisible();
+
+  await step('Open an expense that came from a bill payment', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses`);
+    await page.getByRole('table', { name: 'Expenses' }).getByRole('row').filter({ has: page.getByTestId('expense-from-bill') }).click();
+    await expect(page.getByText('From bill · Al-Quds Office Supplies')).toBeVisible();
+    await expect(page.getByText('Changes only by reversing the payment.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  });
+
+  await step('Open its bill', async () => {
+    await page.getByRole('link', { name: 'Open bill' }).click();
+    await expect(drawerOf(page, 'Al-Quds Office Supplies')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/expenses/bills\\?bill=${bill.id}`));
+  });
+});
+
+test('An overdue bill is marked and sits in its aging bucket', { tag: '@portal.bills.overdue-marked' }, async ({ page, step }) => {
+  const late = stubBill(1, TODAY, { dueIn: -10, vendor: 'Jerusalem Power Co.' });
+  const soon = stubBill(2, TODAY, { dueIn: 3 });
+  const api = new FakeApi({ profiles: [FIRM], bills: [late, soon] });
+
+  await step('Open Bills with one bill 10 days late and one due in 3 days', async () => {
+    await api.open(page, BILLS);
+    const table = page.getByRole('table', { name: 'Bills' });
+    await expect(table.getByRole('row').filter({ hasText: 'Jerusalem Power Co.' })).toContainText('10 days late');
+    await expect(table.getByRole('row').filter({ hasText: 'Al-Quds Office Supplies' })).toContainText('Due in 3 days');
+    await expect(page.getByRole('group', { name: 'Aging · ILS' })).toContainText('₪1,170.00');
+    await expect(page.getByRole('group', { name: 'We owe · ILS' })).toContainText('₪2,340.00');
+  });
+
+  await step('Filter to Overdue', async () => {
+    await page.getByRole('tab', { name: 'Overdue' }).click();
+    const rows = page.getByRole('table', { name: 'Bills' }).getByRole('row');
+    await expect(rows.filter({ hasText: 'Jerusalem Power Co.' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Al-Quds Office Supplies' })).toHaveCount(0);
+  });
+});
+
+test('Owed shows Owed to us and We owe side by side, per currency, never summed', { tag: '@portal.bills.we-owe' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [stubBill(1, TODAY), stubBill(2, TODAY, { currency: 'USD', amount: '240.00', vat: null, vendor: 'Cloud Hosting Ltd' })] });
+
+  await step('Open Owed with open bills in ILS and USD', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await expect(page.getByRole('group', { name: 'Owed to us · ILS' })).toBeVisible();
+    const weOwe = page.getByRole('group', { name: 'We owe · ILS' });
+    await expect(weOwe).toContainText('₪1,170.00');
+    await expect(weOwe.getByRole('link', { name: 'Bills' })).toHaveAttribute('href', BILLS);
+  });
+
+  await step('Switch to USD', async () => {
+    await page.getByRole('tab', { name: 'USD' }).click();
+    await expect(page.getByRole('group', { name: 'We owe · USD' })).toContainText('$240.00');
+    await expect(page.getByRole('group', { name: 'Owed to us · USD' })).toBeVisible();
+    await expect(page.getByText('$1,410.00')).toHaveCount(0);
+  });
+});
+
+test('Home lists bills overdue and due this week by vendor and days, with no amounts', { tag: '@portal.bills.home-due' }, async ({ page, step }) => {
+  const late = stubBill(1, TODAY, { dueIn: -10, vendor: 'Jerusalem Power Co.' });
+  const api = new FakeApi({ profiles: [FIRM], bills: [stubBill(2, TODAY, { dueIn: 3 }), late, stubBill(3, TODAY, { dueIn: 40, vendor: 'Later Ltd' })] });
+
+  await step('Open home with one bill 10 days late and one due in 3 days', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    const group = page.getByRole('region', { name: 'Bills due' });
+    const items = group.getByRole('listitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText('Jerusalem Power Co.');
+    await expect(items.nth(0)).toContainText('10 days late');
+    await expect(items.nth(1)).toContainText('Due in 3 days');
+    await expect(group).not.toContainText('₪');
+  });
+
+  await step('Open a bill from the group', async () => {
+    await page.getByRole('region', { name: 'Bills due' }).getByRole('link', { name: 'Jerusalem Power Co.' }).click();
+    await expect(drawerOf(page, 'Jerusalem Power Co.')).toBeVisible();
+  });
+});
+
+test('A profile that is not a firm shows nothing of bills', { tag: '@portal.bills.not-on-personal' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], bills: [stubBill(1, TODAY, { dueIn: -10 })] });
+
+  await step('Open Spent, Owed and home on a business profile that is not a firm', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveCount(0);
+    await page.goto(`/p/${OFFICE_A}/owed`);
+    await expect(page.getByText('We owe')).toHaveCount(0);
+    await page.goto(`/p/${OFFICE_A}`);
+    await expect(page.getByRole('region', { name: 'Waiting for you' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Bills due' })).toHaveCount(0);
+    expect(api.calls('GET', '/v1/bills')).toHaveLength(0);
+    expect(api.calls('GET', '/v1/summaries/payables')).toHaveLength(0);
+  });
+});
+
+test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabic-rtl' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY, { dueIn: -10, vendor: 'كهرباء القدس' });
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill] });
+
+  await step('Open Bills and a bill in Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    await api.open(page, BILLS, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'فواتير الموردين' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'علينا · ILS' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Bills, Arabic, 375');
+    await page.getByRole('table').getByRole('row').filter({ hasText: 'كهرباء القدس' }).click();
+    await expect(drawerOf(page, 'كهرباء القدس')).toContainText('متأخرة 10 أيام');
+    await expectNoHorizontalOverflow(page, 'Bill drawer, Arabic, 375');
+  });
+});

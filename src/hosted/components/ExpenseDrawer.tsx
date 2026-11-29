@@ -21,6 +21,7 @@ import { trackPortal } from '../analytics/portalAnalytics';
 import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
+import { PostedByBillNote } from './bills/PostedByBillNote';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -202,6 +203,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   };
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
+  // MUT-309 (D7, ADR-360 d3): an expense a bill payment posted changes only by reversing that payment.
+  const postedBy = mode === 'edit' ? (existingExpense?.postedBy ?? null) : null;
+  const locked = readOnly || postedBy !== null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
 
   if (isLoading) {
@@ -221,7 +225,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       closeLabel={t('common.close')}
       readOnly={readOnly}
       footer={
-        confirmingDelete ? (
+        postedBy ? undefined : confirmingDelete ? (
           <InPlaceConfirm
             message={deleteMessage}
             cancelLabel={t('common.cancel')}
@@ -264,9 +268,10 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <CaptureSourceBadge source={existingExpense.captureSource} />
         </p>
       )}
+      {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
-        <ReadOnlyFields readOnly={readOnly}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={readOnly} firm={firm} prefillDefaults={mode === 'create'} />
+        <ReadOnlyFields readOnly={locked}>
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
@@ -276,7 +281,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           profileId={profileId}
           expenseId={existingExpense.id}
           receipts={existingExpense.receipts}
-          readOnly={readOnly}
+          readOnly={locked}
           incoming={handOff?.expenseId === existingExpense.id ? handOff.files : undefined}
           onIncomingSettled={handleHandOffSettled}
         />

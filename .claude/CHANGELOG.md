@@ -28,6 +28,25 @@
 
 ---
 
+## 2026-11-29 · MUT-309: vendor bills in the portal (ADR-361; consumes MUT-308's API)
+
+### Added
+- Spent › Bills (`/p/$id/expenses/bills`), the last Expenses tab on a firm profile whose role reads bills: We owe · Overdue and the four aging buckets for one currency (switch when more than one), Open · Overdue · Paid, the list (vendor and title, due, state pill, amount, left).
+- The bill drawer (`?bill=`): details (state, Total · Paid · Left, dates, VAT, the vendor's invoice no., payments, receipt) with panes for Record payment (`billPane=pay`: defaults to what is left and today, Bank transfer or Cash, "Left after this", over-amount refused at the field) and Edit (`billPane=edit`: money, vendor and bill date locked once paid in part); Reverse payment confirms in the row with a required reason; Delete only while unpaid. New bill (`?newBill=1`) with the due date at bill date + 30 days and 0/30/60-day chips.
+- Review receipt on a firm profile: Expense · Bill (`?as=bill`); Save bill creates the bill and files the receipt in one call. A receipt filed on a bill says so and opens it.
+- Owed on a firm profile: Owed to us and We owe side by side for one currency, one switch over both; We owe links to Bills.
+- Home's Waiting lane: Bills due (overdue, then due within seven days), by vendor and days, no amounts.
+- An expense a bill payment posted opens read-only with "From bill · vendor" and Open bill; the Expenses list marks it Bill.
+- en/ar strings under `hosted.bills.*` (names shared with MUT-310).
+
+### Changed
+- `OverviewPage` draws its strip with the new `MoneyStrip` (lifted out unchanged); `SegmentedTabs` takes an optional `label`; `expenseVat.ts` exports `amountToMinor` and `minorToDecimal`.
+- QA stub: firm profiles carry `access.bills` (none for SUBMITTER); `FakeApi` answers the bills routes (`qa/support/billsApi.ts`).
+
+### Technical
+- Not run: no tests, typecheck, lint, build or QA in the building session (Basel's rule, 2026-11-29); a Sonnet QA session runs them.
+- Files: `src/hosted/api/client.ts`, `data/{billRules,billQueries,filters}.ts`, `router.tsx`, `pages/views/{BillsList,OverviewPage,ExpensesList,ExpenseGroupsList,ReceiptReview}.tsx`, `pages/home/{BillsDueGroup,HomeTodo}.tsx`, `components/{MoneyStrip,BillStatusBadge,ExpenseDrawer}.tsx`, `components/bills/*`, `components/billForm/*`, `lib/expenseVat.ts`, `src/components/filters/SegmentedTabs.tsx`, `hosted.css`, `i18n/{en,ar}.json`; tests `data/__tests__/billRules.test.ts`, `pages/__tests__/{Bills,BillsElsewhere}.test.tsx`, `pages/__tests__/billFixtures.ts`; QA `qa/features/portal/bills.yaml`, `qa/specs/portal/bills.spec.ts`, `qa/support/{billsApi,portalApi,portal}.ts`; brief `.claude/designs/mut-309-portal-bills.md`.
+
 ## 2026-11-29 · Repo: no elMokhtbr left (Mutaba3a is Barmajiyat's)
 
 - **Why:** the repo lives under `~/Work/Barmajiyat/Mutaba3a`; `~/Work/elMokhtbr/Mutaba3a` was only a leftover symlink from the move, and Barmajiyat Ltd owns the IP (ADR-286).

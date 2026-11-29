@@ -16,6 +16,8 @@ import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
+import { useIsLocalMode } from '../../session/mode';
+import { billsVisible } from '../../data/billRules';
 import { PageHeader } from './shared';
 
 /**
@@ -33,6 +35,7 @@ export function useExpensesTabs() {
   const { t } = useLanguage();
   // MUT-260 (D1, D4): Receipts only where the library answers, with its To-review count.
   const receipts = useReceiptsAvailability(profile.id);
+  const showBills = billsVisible(profile, useIsLocalMode());
   return {
     label: t('hosted.groups.sectionsLabel'),
     tabs: [
@@ -41,6 +44,8 @@ export function useExpensesTabs() {
       ...(receipts.availability === 'on'
         ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
         : []),
+      // MUT-309 (D2): Bills last, on a firm profile whose role reads bills (ADR-360 d1); never on this device.
+      ...(showBills ? [{ to: `/p/${profile.id}/expenses/bills`, label: t('hosted.bills.tab') }] : []),
     ],
   };
 }
