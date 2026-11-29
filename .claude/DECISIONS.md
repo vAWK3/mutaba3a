@@ -7724,3 +7724,17 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 5. No analytics: nothing about the card is logged (ADR-344 d4); the guide's own events fire when its viewer opens.
 
 **Consequences**: A new step is the server's rule plus a label and, if it has a guide, one line. The accountant with a grant has no card and no part.
+
+## ADR-354: The Portal Gets Hebrew Too; Arabic and English Stop Being Its Only Languages (Override of the portal's Arabic-and-English-only rule; MUT-682, epic)
+
+**Status:** Accepted (2026-11-29, Basel, in chat). Overrides the portal rule set on 2026-10-27 during MUT-458 planning ("portal shouldn't be in hebrew"), recorded in project memory and the project `CLAUDE.md` ("the portal is Arabic and English"). That rule is replaced by this ADR.
+
+**Context:** MUT-682 (epic, Backlog) makes Hebrew a third interface language across the phone app, the portal, the server and emails. Its 2026-11-22 decisions already put the portal in scope. The earlier rule and the epic contradicted each other, so the rule is replaced rather than left to conflict.
+
+**Decision:**
+1. The portal ships `he.json` next to `ar.json` and `en.json`, with a language picker that offers עברית, RTL layout and the Hebrew font (IBM Plex Sans Hebrew, per MUT-682 decision 4). Tracked by MUT-686.
+2. Default language is unchanged in shape: a Hebrew browser opens in Hebrew, anything else in Arabic (ADR-077 still holds for every other case). A person's own choice overrides it.
+3. Scope limits from MUT-682 stay: the landing page, legal pages and store listings wait for approved copy and a lawyer's review of the Hebrew terms and privacy policy (MUT-689).
+4. The portal's Hebrew copy is drafted from the MUT-682 glossary and must be covered by the missing-key test, so no Hebrew key is absent.
+
+**Consequences:** the portal's "Arabic and English only" constraint no longer applies. The project `CLAUDE.md` line and the portal's i18n notes are updated to match. Hebrew portal work now lands under MUT-686 and MUT-682.
