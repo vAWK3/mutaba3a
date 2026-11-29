@@ -221,7 +221,10 @@ test('Edit an expense: attach a receipt, download and remove it, and save a chan
     await expect(drawer).toHaveCount(0);
     const patch = api.last('PATCH', /^\/v1\/expenses\//);
     expect(patch?.headers['if-match']).toBe('1');
-    expect(patch?.body).toMatchObject({ amount: '45.00', title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    expect(patch?.body).toMatchObject({ title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    // MUT-277: amount and currency travel only when one of them changed; here neither did, so the server keeps both.
+    expect(patch?.body).not.toHaveProperty('amount');
+    expect(patch?.body).not.toHaveProperty('currency');
     await expect(page.getByRole('table', { name: 'Expenses' })).toContainText('Taxi to the district court');
   });
 });
