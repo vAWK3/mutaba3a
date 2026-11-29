@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { PLAN_LIMITS } from '../billing/plans.js';
 import { capOf, NEAR_SHARE } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { meterOf, USAGE_METERS, USAGE_PLANS, type UsageKind, type UsageMeter, type UsagePlan } from '../usage/kinds.js';
@@ -68,9 +70,9 @@ const toCounter = (r: { subjectKey: string; month: string; meter: string; count:
 });
 
 /** The thresholds of every capped (plan, meter), as a VALUES list the people and standing reads join. */
-function capRows(): Prisma.Sql {
+function capRows(table: LimitsTable): Prisma.Sql {
   const rows = USAGE_PLANS.flatMap((plan) => USAGE_METERS.flatMap((meter) => {
-    const cap = capOf(plan, meter);
+    const cap = capOf(plan, meter, table);
     return cap === null ? [] : [Prisma.sql`(${plan}::text, ${meter}::text, ${cap}::int)`];
   }));
   return Prisma.join(rows);
@@ -89,7 +91,8 @@ function filterSql(filter: UsagePeopleQuery['filter']): Prisma.Sql {
   }
 }
 
-export function prismaUsage(prisma: () => PrismaClient): UsageRepository {
+/** `limits` (MUT-950): the limits in force, for the operator's near-cap lists. Default: the code values. */
+export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<LimitsTable> = async () => PLAN_LIMITS): UsageRepository {
   return {
     record: async (event, cap) => {
       try {
@@ -112,8 +115,9 @@ export function prismaUsage(prisma: () => PrismaClient): UsageRepository {
       return rows.map((r) => ({ plan: asPlan(r.plan), kind: r.kind as UsageKind, events: Number(r.events), subjects: Number(r.subjects) }));
     },
     standing: async (month) => {
+      const table = await limits();
       const rows = await prisma().$queryRaw<Array<{ plan: string; payers: bigint; near: bigint; capped: bigint; over: bigint }>>`
-        WITH caps(plan, meter, cap) AS (VALUES ${capRows()}),
+        WITH caps(plan, meter, cap) AS (VALUES ${capRows(table)}),
         per AS (
           SELECT c."subjectKey", max(c."plan") AS plan,
             bool_or(caps.cap IS NOT NULL AND c."count" >= caps.cap * ${NEAR_SHARE}::float AND c."count" < caps.cap) AS near,
@@ -128,10 +132,11 @@ export function prismaUsage(prisma: () => PrismaClient): UsageRepository {
       return rows.map((r): UsagePlanStanding => ({ plan: asPlan(r.plan), payers: Number(r.payers), near: Number(r.near), capped: Number(r.capped), over: Number(r.over) }));
     },
     people: async (query): Promise<UsagePeoplePage> => {
+      const table = await limits();
       const plan = query.plan ? Prisma.sql`AND c."plan" = ${query.plan}` : Prisma.empty;
       const after = query.after ? Prisma.sql`AND c."subjectKey" COLLATE "C" > ${query.after}` : Prisma.empty;
       const filtered = query.filter
-        ? Prisma.sql`JOIN (VALUES ${capRows()}) AS caps(plan, meter, cap) ON caps.plan = c."plan" AND caps.meter = c."meter" AND ${filterSql(query.filter)}`
+        ? Prisma.sql`JOIN (VALUES ${capRows(table)}) AS caps(plan, meter, cap) ON caps.plan = c."plan" AND caps.meter = c."meter" AND ${filterSql(query.filter)}`
         : Prisma.empty;
       const keys = await prisma().$queryRaw<Array<{ subjectKey: string }>>`
         SELECT c."subjectKey" FROM "usage_counters" c ${filtered}

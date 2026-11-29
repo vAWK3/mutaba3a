@@ -203,6 +203,12 @@ model Organization {
   firmRequestedByUserId String?      @db.Uuid
   /// MUT-333 (D7): SET NULL, so a pending request outlives its requester's account (the pair CHECK allows it).
   firmRequestedBy       User?        @relation("FirmRequests", fields: [firmRequestedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-788: the business's full address, set at signup on a BUSINESS profile; null on every other profile.
+  addressLine1          String?
+  city                  String?
+  postalCode            String?
+  /// ISO 3166-1 alpha-2.
+  addressCountry        String?      @db.VarChar(2)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -241,9 +247,16 @@ model Organization {
   accountantGrants AccountantGrant[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks       ShareLink[]
+  /// MUT-665: live statement links to this profile's clients.
+  statementLinks   StatementLink[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting VatPeriodSetting?
   vatPeriodRecords VatPeriodRecord[]
+  /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
+  bankStatementReads BankStatementRead[]
+  /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
+  bills            Bill[]
+  billPayments     BillPayment[]
 
   @@index([ownerUserId])
   @@map("organizations")
@@ -333,6 +346,9 @@ model User {
   operatorAt                      DateTime?
   /// MUT-535 (D6): the monthly summary mail: 'OFF' | 'ON_ALL'; NULL = the default (on, without Malafat-covered profiles).
   monthlySummaryMail              String?    @db.VarChar(8)
+  /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
+  /// dismissal's time is kept. The steps themselves are derived from real facts and never stored.
+  getStartedDismissedAt           DateTime?
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-735 (ADR-281, Basel 2026-11-25): MUT-733's over-cap gift is one per account, ever. When it was used, and on
@@ -358,9 +374,22 @@ model User {
   accountantProvisioningEnabledAt DateTime?
   provisionCreateLimitPerDay      Int?
   provisionLookupLimitPerDay      Int?
+  /// MUT-787: when the person chose "a business" at signup, or created a business profile; NULL = not set. Changeable
+  /// under You. A role, not a grant: a grant holder without it is not a business by that alone.
+  businessAt                      DateTime?
+  /// MUT-787: the operator's accountant role (partners who create customers). Set and cleared with desk approval
+  /// (setApproval); backfilled from accountantProvisioningEnabledAt. NULL = not an accountant. Gates the accountant plan.
+  accountantAt                    DateTime?
+  /// MUT-787 (ADR-363): when the person chose "for my own expenses" at the signup choice (portal or phone), or turned the
+  /// business role off under You; NULL = no private choice recorded. Never clears businessAt. /v1/me roles.choiceMade is
+  /// businessAt or this.
+  privateChosenAt                 DateTime?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
+  /// MUT-950: the person has seen every announced plan-limit change up to this instant (the notice and the
+  /// congratulations show once). NULL = never; a new person starts at their creation time.
+  planLimitsSeenAt                DateTime?
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
@@ -391,6 +420,9 @@ model User {
   expenseGroups       ExpenseGroup[]
   /// MUT-65: income captured by this person.
   payments            Payment[]
+  /// MUT-308: bills and bill payments this person entered (SET NULL when the account is deleted).
+  bills               Bill[]
+  billPayments        BillPayment[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
   inboxEntries        InboxEntry[]
   /// MUT-131: this person's idempotency claims for organization-independent writes.
@@ -412,6 +444,7 @@ model User {
   planChanges         BillingPlanChange[]
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants       UserFeatureGrant[]
+  bankStatementReads  BankStatementRead[]
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
   signupReview        SignupReview?
 
@@ -434,6 +467,8 @@ model User {
   accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]             @relation("ShareLinksCreated")
+  /// MUT-665: the statement links this person created as an owner.
+  statementLinksCreated  StatementLink[]         @relation("StatementLinksCreated")
   externalIdentities     ExternalIdentity[]
   malafatSignIns         MalafatSignIn[]
   signInCodes            SignInCode[]
@@ -899,6 +934,8 @@ model Customer {
   agreements Agreement[]
   payments   Payment[]
   expenses   Expense[]
+  /// MUT-665: live statement links to this client's statement.
+  statementLinks StatementLink[]
 
   @@index([organizationId, createdAt, id])
   @@map("customers")
@@ -1472,12 +1509,20 @@ model Expense {
   vatMinor           BigInt?
   /// MUT-557 (ADR-246): the supplier invoice's Israeli allocation number (מספר הקצאה), nine digits; CHECK (raw SQL).
   allocationNumber   String?          @db.VarChar(9)
+  /// MUT-308 (ADR-360, D7): the bill payment that posted this expense, and the bill it paid; both or neither (CHECK,
+  /// raw SQL). A posted expense is read-only: PATCH, DELETE and move answer 409 POSTED_BY_BILL.
+  billPaymentId      String?          @db.Uuid
+  billPayment        BillPayment?     @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
+  billId             String?          @db.Uuid
+  bill               Bill?            @relation("PostedExpenses", fields: [billId], references: [id], onDelete: Restrict)
   version            Int              @default(1)
   createdAt          DateTime
   updatedAt          DateTime
   deletedAt          DateTime?
 
   receipts       ExpenseReceipt[]
+  /// MUT-308: the allocation this expense was posted for.
+  billAllocations BillAllocation[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
   groupOverrides ExpenseGroupOverride[]
 
@@ -1496,6 +1541,8 @@ model Expense {
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
   /// MUT-390: the entries feed by money date, newest day first, then newest logged.
   @@index([organizationId, occurredOn(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  /// MUT-308: a bill payment's posted expenses (reversal).
+  @@index([billPaymentId])
   @@map("expenses")
 }
 
@@ -1516,6 +1563,8 @@ model ExpenseCategory {
   expenses Expense[]
   /// MUT-254: vendors whose last category this is.
   vendors  Vendor[]
+  /// MUT-308: bills filed under this category.
+  bills    Bill[]
 
   @@unique([organizationId, nameKey])
   @@index([organizationId, createdAt, id])
@@ -1551,6 +1600,9 @@ model Vendor {
 
   names    VendorName[]
   expenses Expense[]
+  /// MUT-308: a vendor with a bill is never removed as unused.
+  bills        Bill[]
+  billPayments BillPayment[]
 
   @@unique([organizationId, registrationKey])
   @@index([organizationId, lastUsedAt(sort: Desc)])
@@ -1577,8 +1629,8 @@ model VendorName {
   @@map("vendor_names")
 }
 
-/// MUT-255: where a receipt stands in the profile's receipts library. FILED exactly when it has an expense (DB CHECK
-/// `expense_receipts_filed_has_record`); MUT-308 widens that to "or a bill".
+/// MUT-255: where a receipt stands in the profile's receipts library. FILED exactly when it has an expense or (MUT-308)
+/// a bill (DB CHECK `expense_receipts_filed_has_record`).
 enum ReceiptFilingStatus {
   TO_REVIEW
   FILED
@@ -1612,6 +1664,10 @@ model ExpenseReceipt {
   expenseId          String?             @db.Uuid
   /// RESTRICT, as before MUT-255: expenses are only soft-deleted, and SET NULL would break the filing CHECK.
   expense            Expense?            @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  /// MUT-308 (D8): the bill this receipt is filed to instead of an expense. CHECK (raw SQL): at most one of the two, and
+  /// FILED exactly when one is set. RESTRICT: bills are only soft-deleted.
+  billId             String?             @db.Uuid
+  bill               Bill?               @relation(fields: [billId], references: [id], onDelete: Restrict)
   filename           String
   mimeType           String
   sizeBytes          Int
@@ -1658,9 +1714,141 @@ model ExpenseReceipt {
 
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
+  /// MUT-308: the receipts of one bill.
+  @@index([billId])
   /// MUT-255: the library list and its counts.
   @@index([organizationId, filingStatus, receivedOn, createdAt])
   @@map("expense_receipts")
+}
+
+/// MUT-308 (ADR-360): a bill is OPEN until paid in full.
+enum BillStatus {
+  OPEN
+  SETTLED
+}
+
+/// MUT-308 (ADR-360, firm-books §8.1): what a firm owes a vendor. Never spend itself: each payment on it posts an
+/// expense (B5). Firm profiles only, session only. CHECKs (raw SQL): gross > 0; 0 <= paid <= gross; SETTLED exactly
+/// when paid = gross; dueDate >= issueDate; the four VAT columns as expenses' (all or none, net + vat = gross, 0/0 unless
+/// STANDARD_RATED, a standard rate 1..10000).
+model Bill {
+  id                 String           @id @default(uuid()) @db.Uuid
+  organizationId     String           @db.Uuid
+  organization       Organization     @relation(fields: [organizationId], references: [id])
+  vendorId           String           @db.Uuid
+  vendorRef          Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  /// The vendor as typed.
+  vendor             String
+  currency           String           @db.VarChar(3)
+  grossMinor         BigInt
+  vatTreatment       VatTreatment?
+  vatRateBasisPoints Int?
+  netMinor           BigInt?
+  vatMinor           BigInt?
+  issueDate          String           @db.VarChar(10)
+  dueDate            String           @db.VarChar(10)
+  status             BillStatus       @default(OPEN)
+  /// Σ allocations of POSTED bill payments. Outstanding = gross − paid.
+  paidMinor          BigInt           @default(0)
+  title              String?
+  /// The vendor's own invoice number.
+  reference          String?          @db.VarChar(120)
+  notes              String?
+  categoryId         String?          @db.Uuid
+  category           ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdByUserId    String?          @db.Uuid
+  createdBy          User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  version            Int              @default(1)
+  createdAt          DateTime
+  updatedAt          DateTime
+  deletedAt          DateTime?
+
+  allocations    BillAllocation[]
+  receipts       ExpenseReceipt[]
+  postedExpenses Expense[]        @relation("PostedExpenses")
+
+  /// firm-books §8.1: open bills by due date (payables, the phone's "due this week").
+  @@index([organizationId, status, dueDate])
+  /// Oldest-due-first allocation over one vendor's open bills in a currency.
+  @@index([organizationId, vendorId, currency, status])
+  /// The list's order and keyset cursor.
+  @@index([organizationId, dueDate, id])
+  @@index([vendorId])
+  @@index([categoryId])
+  @@map("bills")
+}
+
+/// MUT-308 (ADR-360): money a firm paid against its bills. BILLPAY-YYYY-NNNN, gap-free per profile and year of paidOn.
+/// Reversed, never edited. Always fully allocated while POSTED (B308-4).
+model BillPayment {
+  id               String           @id @default(uuid()) @db.Uuid
+  organizationId   String           @db.Uuid
+  organization     Organization     @relation(fields: [organizationId], references: [id])
+  number           String
+  /// The one vendor every bill it pays shares (B308-5).
+  vendorId         String           @db.Uuid
+  vendorRef        Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  currency         String           @db.VarChar(3)
+  amountMinor      BigInt
+  /// = amountMinor while POSTED; 0 once REVERSED.
+  allocatedMinor   BigInt           @default(0)
+  paidOn           String           @db.VarChar(10)
+  method           PaymentMethod
+  reference        String?          @db.VarChar(120)
+  notes            String?
+  status           PaymentStatus    @default(POSTED)
+  reversedAt       DateTime?
+  reversalReason   String?
+  requestId        String?
+  /// MUT-709's retry rule: sha256 of the recording request's Idempotency-Key.
+  clientRequestKey String?          @db.VarChar(64)
+  createdByUserId  String?          @db.Uuid
+  createdBy        User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  version          Int              @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  allocations    BillAllocation[]
+  postedExpenses Expense[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, clientRequestKey])
+  /// Newest paid first, the list's order and keyset cursor.
+  @@index([organizationId, paidOn(sort: Desc), id(sort: Desc)])
+  @@index([vendorId])
+  @@map("bill_payments")
+}
+
+/// MUT-308: one bill's share of one payment, and the expense it posted. Kept after a reversal; live while the payment
+/// is POSTED.
+model BillAllocation {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @db.Uuid
+  billPaymentId  String      @db.Uuid
+  billPayment    BillPayment @relation(fields: [billPaymentId], references: [id])
+  billId         String      @db.Uuid
+  bill           Bill        @relation(fields: [billId], references: [id])
+  amountMinor    BigInt
+  /// D9's share of the bill's VAT; null when the bill has no VAT recorded.
+  vatMinor       BigInt?
+  expenseId      String?     @db.Uuid
+  expense        Expense?    @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  createdAt      DateTime
+
+  @@index([organizationId, billId])
+  @@index([organizationId, billPaymentId])
+  @@index([expenseId])
+  @@map("bill_allocations")
+}
+
+/// MUT-308: next bill payment sequence per profile and year; the row lock serialises numbering.
+model BillPaymentCounter {
+  organizationId String @db.Uuid
+  year           Int
+  next           Int
+
+  @@id([organizationId, year])
+  @@map("bill_payment_counters")
 }
 
 /// A logged currency-conversion event (MUT-161, server side of MUT-141): money moved from one
@@ -2227,6 +2415,32 @@ model ShareLink {
   @@map("share_links")
 }
 
+/// MUT-665: a public, read-only statement page for one client in one currency, opened by a link the owner shares and
+/// the QR on the accountant's print. At most one live link per (organizationId, customerId, currency): a partial unique
+/// index in the migration (Prisma can't declare it). The token is derived from the id and never stored.
+model StatementLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId      String       @db.Uuid
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency        String       @db.VarChar(3)
+  /// he | ar | en: the live page's and its PDF's language.
+  language        String       @db.VarChar(2)
+  /// HMAC of the link token with the session pepper (auth/sessions.ts sessionDigest).
+  tokenDigest     String       @unique @db.VarChar(64)
+  /// The owner who made it; SET NULL when their account is deleted (the link stays revocable).
+  createdByUserId String?      @db.Uuid
+  createdBy       User?        @relation("StatementLinksCreated", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+
+  @@index([organizationId, customerId])
+  @@map("statement_links")
+}
+
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the
 /// link's row lock). Its token is rotated on every unlock; its access ends 8 hours after it, never past the link's expiry.
 model ShareLinkViewer {
@@ -2775,4 +2989,70 @@ model VatPeriodRecord {
   @@unique([organizationId, periodKey])
   @@index([state, followUpDueAt])
   @@map("vat_period_records")
+}
+
+/// MUT-791: a bank or card statement being read into its transactions (epic MUT-790). The file is read two pages at a
+/// time (each window's OCR lines kept in `windows` until the last one is read), then `result` holds the rows and the rows
+/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; MUT-793's
+/// Confirm deletes them too. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
+model BankStatementRead {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// SET NULL when the account is deleted; the read stays the profile's until it expires.
+  uploadedByUserId String?      @db.Uuid
+  uploadedBy       User?        @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  /// The file in the attachments bucket; NULL once the file is gone.
+  storageKey       String?
+  /// The file's SHA-256 (hex): the same file uploaded again to the same profile is the same read.
+  fileSha256       String       @db.Char(64)
+  mimeType         String       @db.VarChar(64)
+  sizeBytes        Int
+  /// 'PENDING' (being read) | 'DONE' | 'FAILED'
+  status           String       @default("PENDING") @db.VarChar(16)
+  /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.
+  failReason       String?      @db.VarChar(32)
+  /// How many pages the file has, once the first window is read.
+  pagesTotal       Int?
+  pagesDone        Int          @default(0)
+  /// Claims on the current window; reset when a window is saved.
+  attempts         Int          @default(0)
+  leaseUntil       DateTime?
+  /// The current window's first claim (the give-up clock); reset when a window is saved.
+  firstClaimedAt   DateTime?
+  /// The windows read so far (OCR lines), emptied when the read ends.
+  windows          Json         @default("[]")
+  /// The reading (bank-statements/types.ts StatementReading) once DONE.
+  result           Json?
+  expiresAt        DateTime
+  version          Int          @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  @@index([organizationId, fileSha256])
+  @@index([status, leaseUntil])
+  @@index([expiresAt])
+  @@map("bank_statement_reads")
+}
+
+/// MUT-950 (epic MUT-949): one change to a plan's limit, append-only. `plan` is starter|solo|business|firm and `field`
+/// businesses|partners|documentsPerMonth|scansPerMonth (checked by the application, so a new plan or field needs no
+/// migration). The value in force is the live row with the latest `effectiveFrom` not after now; none means the code
+/// value. A later change replaces a pending one by setting its `cancelledAt`. This table is the audit trail: a plan
+/// change belongs to no organization, so the per-profile AuditEvent cannot hold it.
+model PlanLimitChange {
+  id            String    @id @default(uuid()) @db.Uuid
+  plan          String    @db.VarChar(16)
+  field         String    @db.VarChar(24)
+  value         Int
+  previousValue Int
+  effectiveFrom DateTime
+  createdAt     DateTime
+  /// `operator:<user id>` or the admin token's label.
+  createdBy     String    @db.VarChar(80)
+  batchId       String    @db.Uuid
+  cancelledAt   DateTime?
+
+  @@index([plan, field, effectiveFrom])
+  @@map("plan_limit_changes")
 }

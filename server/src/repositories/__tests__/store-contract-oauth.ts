@@ -211,9 +211,10 @@ export function describeLedgerStoreOAuthContract(name: string, makeStore: () => 
 
     it('revokes one person’s grants of one client in one tenant, and nobody else’s', async () => {
       const store = await makeStore();
-      const mine = await delegatedFixture(store, 'tenant-a');
-      const other = await delegatedFixture(store, 'tenant-b');
-      expect(await store.oauth.revokeForUserTenant({ userId: mine.user.id, clientId: mine.client.id, tenantId: 'tenant-a', reason: 'user', at: at(4), audit: [] })).toBe(1);
+      const tenantA = `tenant-a-${unique()}`;
+      const mine = await delegatedFixture(store, tenantA);
+      const other = await delegatedFixture(store, `tenant-b-${unique()}`);
+      expect(await store.oauth.revokeForUserTenant({ userId: mine.user.id, clientId: mine.client.id, tenantId: tenantA, reason: 'user', at: at(4), audit: [] })).toBe(1);
       expect((await store.oauth.findGrant(mine.grant.id))?.revokedAt).toEqual(at(4));
       expect((await store.oauth.findGrant(other.grant.id))?.revokedAt).toBeNull();
     });
@@ -260,12 +261,14 @@ export function describeLedgerStoreOAuthContract(name: string, makeStore: () => 
 
     it('a removal revokes the person’s delegated grants for that tenant only (DF3)', async () => {
       const store = await makeStore();
-      const here = await delegatedFixture(store, 'tenant-here');
-      const elsewhere = await delegatedFixture(store, 'tenant-elsewhere');
+      // Tenant ids unique per run: a (provider, tenant, subject) can be claimed once, so fixed ones fail in a reused database.
+      const tenantHere = `tenant-here-${unique()}`;
+      const here = await delegatedFixture(store, tenantHere);
+      const elsewhere = await delegatedFixture(store, `tenant-elsewhere-${unique()}`);
       const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
-      await store.externalIdentities.syncMembers({ organizationId: org.id, tenantId: 'tenant-here', members: [{ subject: 's-9', email: 'z@firm.ps', role: 'PARTNER' }], at: at(1), audit: [] });
-      await store.externalIdentities.claim({ provider: 'MALAFAT', tenantId: 'tenant-here', subject: 's-9', userId: here.user.id, at: at(2), audit: [] });
-      await store.externalIdentities.syncMembers({ organizationId: org.id, tenantId: 'tenant-here', members: [], at: at(3), audit: [] });
+      await store.externalIdentities.syncMembers({ organizationId: org.id, tenantId: tenantHere, members: [{ subject: 's-9', email: 'z@firm.ps', role: 'PARTNER' }], at: at(1), audit: [] });
+      await store.externalIdentities.claim({ provider: 'MALAFAT', tenantId: tenantHere, subject: 's-9', userId: here.user.id, at: at(2), audit: [] });
+      await store.externalIdentities.syncMembers({ organizationId: org.id, tenantId: tenantHere, members: [], at: at(3), audit: [] });
       expect(await store.oauth.findGrant(here.grant.id)).toMatchObject({ revokedReason: 'member_removed' });
       expect((await store.oauth.findGrant(elsewhere.grant.id))?.revokedAt).toBeNull();
     });

@@ -1990,7 +1990,7 @@ The main app has no `DataTable` (see the registry's correction). A page-local ta
 ### Smoke a desktop debug build without touching the owner's data (MUT-73)
 
 A debug build of the Tauri app shares the installed app's config directory (keyed by the identifier) and, when unbundled, a WebView data directory keyed by the executable name (`~/Library/WebKit/app` is the owner's `tauri dev` data). So:
-- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"com.elmokhtbr.mutaba3a.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
+- build with an overridden identifier: `npx tauri build --debug --no-bundle --config '{"identifier":"<desktop-app-id>.mut73"}'` (add `"build":{"beforeBuildCommand":""}` to embed a hand-patched `dist-desktop`);
 - copy the binary to a unique name before launching, so WebKit writes to `~/Library/WebKit/<that name>`;
 - record the mtimes of the real and dev WebKit directories before launch and compare after;
 - with no way to drive the webview, let an injected throwaway script report through the app itself: each outcome binds a different loopback port with `bind_oauth_callback`, and the shell reads `lsof -iTCP -sTCP:LISTEN`. Avoid `setTimeout` in that script: an occluded WKWebView throttles timers until they effectively stop;
@@ -2955,6 +2955,10 @@ A "to do" that follows from the ledger (a document due, an income class) is a pu
 ### Pattern: a split that must reconcile is computed per item and summed, and a property test checks the sum (MUT-660)
 `splitIncome` adds each payment's split, so All = Invoice + Not for invoice holds by construction; a seeded random test asserts it for every currency.
 
+## Pattern: a plan's limit is read from the table in force, never from `PLAN_LIMITS` (MUT-950, ADR-366)
+**Where**: `server/src/billing/plan-limits.ts` (pure), `plan-limits-store.ts` (`limitsOf`, `highWaterLimitsOf`), `store.planLimits`; the stamp carries `limits`.
+**Rule**: code that needs a number from `PLAN_LIMITS` takes a `LimitsTable` (`limitsOf(store, now)`, or `stamp.limits` on a metered action) and passes it to `capOf`, `hardCapOf`, `stockLimitOf`, `meterView` or `usageView`; the optional `table` defaults to the code values, which is only for pure unit tests. The lock against existing businesses uses `highWaterLimitsOf`, never the number in force. A new limit field is added to `PlanLimits`, `LIMIT_FIELDS` and the schema, not read ad hoc.
+
 ## Pattern: plan names, rank and limits live only in `billing/plans.ts` (MUT-702, ADR-275)
 **Where**: `server/src/billing/plans.ts`; read by `billing/entitlement.ts` (rank) and `routes/billing.ts` (`currentPlan`).
 **Rule**: any code that compares plans, picks the better one, decides when a change takes effect, or reads a plan's limits imports `RANK`, `changeTimingOf`, `nextPlanAbove`, `PLAN_LIMITS` or `currentPlanOf` from `plans.ts`. Never compare tiers by hand (`tier === 'FIRM'`) and never spell a limit elsewhere. `plans.ts` stays pure and provider-neutral: no payment provider, price or lookup key (those belong to the provider adapter, MUT-702 Part B).
@@ -3011,3 +3015,22 @@ ADR-245 refuses an accountant every write through a profile. When an accountant 
 ## Pattern: a push is a nudge sent through one service behind an interface (MUT-780, ADR-350..352)
 **Where**: `server/src/push/` (`ports.ts` `PushSender`, `fcm-sender.ts`, `fake-sender.ts`, `messages.ts`, `service.ts`).
 **Rule**: a feature never talks to FCM. It calls `PushService.notifyUser(userId, { kind, vars, data })`; the copy for each kind (ar and en, counts only, never a name) lives in `messages.ts`; devices come from live sessions only; a failure is logged and never fails the job. Push is dark until its env is set.
+
+## Pattern: a client-side export builds a pure string from the API's pages and saves it through `saveBlobAs` (MUT-9, ADR-355)
+**Where**: `src/hosted/data/statementExport.ts` (all the pages, abortable, capped), `src/hosted/format/statementCsv.ts` (pure builder), `StatementDrawer` (fetch, build, save), `src/hosted/data/download.ts` `saveBlobAs`.
+**Rule**: when the bytes are the person's own data from a route the portal already reads, build the file in the page: no new route, and local mode works for free. The builder takes resolved labels and today's date and never calls `Number()`; amounts are the API's decimal strings. The drawer shows what the file will hold, cancels in-flight requests when closed, and keeps the drawer open with a banner on failure.
+
+
+## Patterns added by MUT-665 round 2 (2026-11-29)
+
+### A drawer opens on the choice last made for this profile
+A drawer's starting choice that should follow the person (the Statement drawer's format) is kept in localStorage per person and profile (`<feature>:<userId>:<profileId>`, read and written in try/catch, the `firmBanner.ts` precedent), never on the server. It is read once in the `useState` initializer and resolved by one pure function against what this viewer is offered: a kept value outside the offer, an unknown value or a throwing storage falls back to the role's default; signed out reads and writes nothing. Write on the pick and again on use.
+**Instances**: `src/hosted/data/statementFormat.ts`.
+
+### A server-made file's wait in a drawer
+`useStatementMaking` arms the wait on the tap: nothing for `LOADER_DELAY_MS`, the status line and an indeterminate bar, a "still making it" line at `LOADER_SLOW_MS` after the tap; on ready the bar fills and holds a frame before the hand-over, and a file ready before the delay animates nothing. The `role="status"` region is always rendered (empty until the wait shows) so its words are announced.
+
+### Pattern: A website scene is imported by name, never through the generated barrel (2026-11-29)
+`src/components/illustrations/generated/index.ts` pulls in every scene (about 140). The portal's `Scene` takes it whole; the website imports the few scenes it draws straight from their files (`LandingScene`), so its bundle carries those and not the set. A scene with a reading direction has a `-rtl` file; the component picks it by `useDirection()` and nothing is mirrored with CSS.
+**Instances**: `src/pages/landing/components/LandingScene.tsx`.
+

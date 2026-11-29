@@ -88,6 +88,61 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Release-QA specs written, not yet run (2026-11-29, web v0.5.0 → main)
+
+Written under the "build only, no tests today" rule; one QA session runs them. Order of risk: the live ones need the
+`portal-selfservice` env (Docker `mutaba3a-test-pg`, Tesseract, and an OCR venv with zxing-cpp).
+- Never run before: `portal-selfservice.signup-path.*` (six flows), `portal.account-roles.*`, `portal.you.{account-end,account-end-arabic,profile-logos,get-started-tab}`, `portal.sharing.viewer-timezone`, `portal-selfservice.operator.{accountant-approval,accountant-role,times-24h,times-24h-arabic}`, `portal-selfservice.receipts.qr-einvoice`, `portal-selfservice.statement.live-csv`, `portal-selfservice.two-factor.enrol-resume`, `portal.get-started.*`, `portal.client-statement.*`, `portal.expenses.edit-currency`.
+- Edited so they still hold after MUT-787/788 and the You second screen (re-run these too): `portal-selfservice.{signup.create,signup.375,mail.mail-frame,mail.mail-directional-art,passkeys.suggest-first-sign-in}`, `portal-live.*` (they sign up through `finishSignupInPage`), and every desk spec (`client-books`, `accountant-desk`, `accountant-invite`, `vat-period`, `direction`, `share-link`: the stub is an approved accountant now).
+- Not covered by a flow: VAT yearly due date 31 March (server unit tests only), "Add a business" (no such entry exists on main).
+
+## MUT-665 — statement PDFs and live links (2026-11-29, written, not run)
+
+Build-only session; a test session runs these first (Node 22, `--maxWorkers=3`).
+- Server unit: `server/src/statements/pdf/__tests__/{model,layout}.test.ts` (fixtures in `fixtures.ts`): figures equal `buildStatement`, client in credit, logo or name as type, note only on the client layout, rtl/ltr per language, header repeated and page x of y, A4 landscape for the accountant, QR only with a live link.
+- Server routes: `server/src/__tests__/routes-statements.test.ts` (PDF totals, accountant 403 on links, 422 over 3000 lines, one live link per client and currency, turn off → 410, unknown → 404, restore window and 409s, open count, noindex, IP limit); `route-security.test.ts` (`STATEMENT_LINK_OPERATIONS`); the version pins at 1.222.0-mut665.
+- Portal: `src/hosted/components/ledger/__tests__/StatementDrawerPdf.test.tsx` (formats, defaults, PDF body and file name, accountant layout, 422 and failure banners, empty period, owner-only link: create, copy, confirm + turn off + Undo, follows currency, hidden on Spreadsheet, signed out CSV only); `StatementDrawer.test.tsx` and `LedgerCard.test.tsx` updated (Statement button, pick Spreadsheet); `src/hosted/pages/statement-link/__tests__/StatementLinkPage.test.tsx`; `scripts/validate_illustrations.test.mjs` (8 more glyph files).
+- Release-QA: `portal.client-statement.{pdf-client,pdf-accountant,live-link}` new; `portal.client-statement.export-*` re-run (one extra step).
+- Also run `server/src/issuing/pdf/__tests__` (the Kit became generic) and `test:db` (the new migration).
+- **Round 2 (Basel's decisions, 2026-11-29), written, not run:**
+  - `src/hosted/data/__tests__/statementFormat.test.ts`: key per person and profile, round trip, unknown value and throwing storage read nothing, `initialStatementFormat` (signed out CSV; owner/other defaults; kept format wins when offered).
+  - `src/hosted/components/ledger/__tests__/useStatementMaking.test.ts` (fake timers): nothing before 400 ms, making at 400, slow at 3 s, ready holds 140 ms, ready before 400 ms animates nothing, stop and unmount clear timers.
+  - `src/hosted/components/__tests__/Toast.test.tsx` › drain bar: present and `aria-hidden` with `drain`, restarts per show, absent without; held while focused then runs out only the time left; 6 s without a hold.
+  - `StatementDrawerPdf.test.tsx`: opening balance alone enables Open PDF; the wait at 400 ms in an always-present status region; quick PDF shows no wait; a failure clears it; the remembered format (pick, use, reload-equivalent, other profile, non-owner, unknown value, signed out); the Undo toast's drain bar.
+  - `server/src/__tests__/routes-statements.test.ts`: no movements with an opening balance prints both layouts with "Opening balance"; no movements and no opening still 200.
+  - Release-QA: `portal.client-statement.{pdf-opening-only,pdf-empty-period,pdf-remember-format,pdf-making-wait,live-link-undo}`.
+
+## Vendor bills and payables (MUT-308, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Pure: `server/src/bills/__tests__/vat-share.test.ts` (D9 running-total split, exact sum, never above the part), `allocate.test.ts` (full allocation, one vendor, one currency, oldest due first, every refusal), `aging.test.ts` (bucket edges at 0/1/30/31/60/61 days, per currency, payment state, days overdue).
+- Store contract on memory and Postgres: `server/src/repositories/__tests__/store-contract-bills.ts` (`store-memory-bills.test.ts`, `store-prisma-bills.test.ts` under `test:db`): PARTIAL then SETTLED, posted expenses and VAT shares, spend totals, reversal, refusals write nothing and use no number, oldest-first, client request key, list order and filters, money lock, delete and receipt freeing, vendor kept, payment list, audit in the same write.
+- Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
+- Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
+
+## Account roles (MUT-787, ADR-363, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Server `server/src/__tests__/account-roles.test.ts`: approval sets and clears `accountantAt`; neither role at first; `/v1/me` `roles`; a client-book grant holder is not an accountant; a BUSINESS profile (create, or retype from PERSONAL) sets `business` and a second one keeps the first time; a PERSONAL profile and a rename don't; clearing the approval keeps grants and `business`.
+- Portal `clientBooksRules.test.ts`: `isAccountantRole`.
+- Store contract `store-contract-signup.ts` (memory and Postgres): `markBusiness` keeps the first time, null for an unknown person; redeem with `privateChosenAt`; `recordSignupChoice` keeps each side's first time and private never clears business.
+- Signup choice: `account-roles.test.ts` › "the signup choice" (private, business, business after private, repeat, accountant untouched, 422/401, a business profile makes the choice); `routes-signup-review.test.ts` (redeem `business: false` → `choiceMade: true`, absent → false).
+- Local mode: `migrations.test.ts` 25 → 26 (`addPrivateChosenAt`; 24 → 25 is MUT-788's), `format-fingerprint.test.ts` people row (`accountantAt`, `businessAt`, `privateChosenAt`), `helpers/everyRecord.ts` fills them.
+- API version pins moved to 1.225.0-mut787 (`routes-m6.test.ts`, `payments-correct.test.ts`).
+- Release QA: `qa/features/portal/account-roles.yaml` (three features) and `qa/specs/portal/account-roles.spec.ts`.
+- `route-security.test.ts`: `POST /v1/me/signup-choice` in SESSION_OPERATIONS and both identity lists (session and device, never an API key).
+
+## Signup choice and paths (MUT-788, 2026-11-29)
+
+- `src/hosted/pages/auth/__tests__/SignupPath.test.tsx`: the choice before the password (A), the business path and its full address (B), the private path's three screens and capture (C), a used signup link.
+- `src/hosted/data/__tests__/getStarted.test.ts`: the `client` and `expense` steps open their drawers on the person's own business, and are inert without one. Server: `server/src/get-started/__tests__/steps.test.ts` and `routes-get-started.test.ts` (the business steps, ordered first, ticked by a real client).
+- `src/hosted/pages/views/__tests__/AddClientDrawer.test.tsx`: the add-client drawer (E).
+- `src/hosted/pages/auth/__tests__/SetupPage.test.tsx`: the signup block, with the choice first and the redeem defaults.
+- Server: `routes-signup-review.test.ts` ("MUT-788 business role at signup") and `store-contract-signup.ts`.
+- Release QA: `qa/features/portal/signup-path.yaml` (three features) and `qa/specs/portal/signup-path.spec.ts`.
+
 ## VAT period in the portal (MUT-783, 2026-11-28)
 
 - **Rules** (`client-books/__tests__/vatPeriodRules.test.ts`): period words (Levantine months in Arabic, the year for a yearly period), the filing day, when home shows a period (a confirmed one for a month), who may say Done and who may review, the filter counts.
@@ -1972,13 +2027,13 @@ Plan: `.claude/designs/mut-73-retire-sync-tests.md`. ADR-053.
 | No module outside OAuth imports a sync path; `tsc -b`, lint, unit suite and Tauri build green | `noSyncModules` import scan; the gates listed above; the debug Tauri build | Green at `eaedf2f`; not re-run after the final merge |
 | A v20 database with op-log rows and a paired device opens cleanly, with no sync tables left | `src/db/__tests__/migration-v21.test.ts`: opens without `console.error`, stores gone, every user row unchanged, fresh install at v21; `completeMigrationSafety` v20→v21 writes a snapshot with no sync tables. Browser: a real v20 database (op-log rows, a paired peer, an open conflict, a version snapshot) upgraded to native 210; all 24 user tables byte-identical; no sync stores | Browser: done. Test: written, not re-run after the final merge |
 | Rerouted mutations behave the same | `provider.test.ts` (registry is `{ base }`); `useIncomeQueries.test.tsx` (Mark paid and partial payment call `base`, +1 case); `useQueries.test.tsx` (+3 cases: partial payment, payment update, payment delete, on real Dexie); the repository suites unchanged. Browser: a partial payment, a payment edit, a payment delete and Mark paid each updated Income and Home, with no console warnings | Browser: done. Tests: written, not re-run after the final merge |
-| Malafat OAuth sign-in still works | 74 moved TS cases plus 10 Rust listener tests. **Desktop IPC smoke** on the debug build under `com.elmokhtbr.mutaba3a.mut73`: `bind_oauth_callback` bound 14100; a redirect returned exactly `code=abc&state=xyz` through `await_oauth_callback`; a replayed redirect was refused (listener gone); `cancel_oauth_callback` released the port | Smoke: done. Tests: not re-run after the final merge |
+| Malafat OAuth sign-in still works | 74 moved TS cases plus 10 Rust listener tests. **Desktop IPC smoke** on the debug build under `<desktop-app-id>.mut73`: `bind_oauth_callback` bound 14100; a redirect returned exactly `code=abc&state=xyz` through `await_oauth_callback`; a replayed redirect was refused (listener gone); `cancel_oauth_callback` released the port | Smoke: done. Tests: not re-run after the final merge |
 | JSON backup and restore round-trip | `migration-v21.test.ts`: a v20 backup carrying all eight sync tables restores into v21, user rows only. Browser: the real pre-upgrade backup restored 24 rows and recreated no sync store | Browser: done. Test: written, not re-run after the final merge |
 | ADR-013 marked Superseded | `DECISIONS.md`: index, status lines and the Superseded table | Done |
 | `paired_devices.json` removed on launch | `src-tauri/src/retired_sync.rs` (5 tests). Desktop smoke: `paired_devices.json` and `.tmp` in the isolated config dir were gone after launch, and a neighbouring file survived | Smoke: done. Tests: not re-run after the final merge |
 
 **Desktop smoke, as run.** The method is in PATTERNS, "Smoke a desktop debug build without touching the owner's data".
-- **Isolation:** the identifier was overridden, the binary was copied under a unique name, and the owner's `~/Library/WebKit/app` and `~/Library/WebKit/com.elmokhtbr.mutaba3a` mtimes were unchanged afterwards. The isolated directories were deleted.
+- **Isolation:** the identifier was overridden, the binary was copied under a unique name, and the owner's `~/Library/WebKit/app` and `~/Library/WebKit/<desktop-app-id>` mtimes were unchanged afterwards. The isolated directories were deleted.
 - **Updater, with the shipped capabilities:** `plugin:updater|check` was rejected with "not allowed". `capabilities/default.json` grants no updater permission, so the in-app update check cannot run in any shipped build. This predates MUT-73 and is unrelated to it; it was reported for a ticket. **Fixed 2026-10-13 (MUT-99):** `updater:default` and `process:allow-restart` are now granted; see `updater-capabilities.test.ts`.
 - **Updater, with the permission added inline for the smoke only:** the check reached GitHub over TLS and resolved "no newer version". There was nothing on stderr. This is the `ring`-only `rustls` path; `tauri-plugin-updater` installs that provider itself when none is set.
 
@@ -3303,6 +3358,14 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | `server/src/import/__tests__/plan.test.ts` › MUT-280 | AED project planned as create; KWD → `UNSUPPORTED_CURRENCY` |
 | `server/src/repositories/__tests__/store-contract-expenses.ts` › MUT-280 | BHD 12_345n round-trips in both stores (Postgres via `test:db`) |
 | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 1.2.0 pinned by sha256; its currencies equal the server list |
+
+### MUT-277 — expense currency edit (portal, 2026-11-29)
+
+| Test | Layer | Covers |
+|---|---|---|
+| `hostedExpenseSchema.test.ts` › digits, `updateExpenseMoney` | Unit | 12.345 passes in JOD and fails in USD on `amount`; amount + currency sent together when either changed, neither when both unchanged |
+| `ExpenseDrawer.test.tsx` › `ExpenseDrawer currency on edit (MUT-277)` | Component | AC1 ILS → USD sends `86.40` + `USD` with `If-Match: 3`; a new amount alone carries its currency; AC2 JOD 12.345 → USD shows the amount error and sends nothing; AC3 409 shows the changed-elsewhere toast and stays open. The older edit test now asserts the select is enabled and an untouched amount is not sent |
+| `qa/specs/portal/expenses.spec.ts` › `@portal.expenses.edit-currency` | Release-QA | The three ACs in the portal against the fake API (written; not yet run, QA runs in a separate session) |
 
 ### MUT-272 — expense currency edit (server half, 2026-10-18)
 
@@ -5269,7 +5332,77 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `analytics-taxonomy.test.ts`: contract 2.16.0 pinned, the three-value `guide` enum.
 - The Issued list and the ready setup are proven by QA `portal.guides.invoice-from-issued-and-setup` (both pages need most of the issuing API stubbed, which the flows already do); `portal.guides.accountant-from-sharing`; `portal.guides.tax-guide-ended-state`.
 
+## MUT-305 — firm roles on every write (2026-11-29, written first, not yet run)
+- `server/src/auth/__tests__/firm-roles.test.ts`: the role table equals `firm-books.md` between the `firm-role-matrix` markers, cell by cell; every writability domain has a row; `firmRoleOf` only on firms (flag or Malafat sync); `narrowByRole` never widens; a null role is today's access and scopes; SUBMITTER/BOOKKEEPER scopes (a bookkeeper issues); `/v1/me` access and scopes agree for every role, writer and domain; every `{ write: 'expenses' }` store method is classified for a SUBMITTER; role refusals and `ownRowsView` argument narrowing in the guard; a profile refusal wins.
+- `server/src/repositories/__tests__/store-contract-firm-roles.ts` on memory and Postgres: own expenses in list, totals, getById, update and softDelete; own receipts in the library, getById and filing counts; the feed's `ownExpensesOnly`; `memberships.setRole` updated/unchanged/last_owner/not_firm/creator/not_found with one audit row.
+- `server/src/__tests__/routes-firm-roles.test.ts`: a SUBMITTER records and sees only their own expenses (404 on another's read, edit, delete), own total only, reads categories but can't add one, gets `ROLE_NOT_PERMITTED` on payments, summaries, conversions, income and members, sees only their own firm expenses in `/v1/entries`, and `/v1/me` publishes the narrowed access; a SUBMITTER's records export is refused; a BOOKKEEPER sees everything, issues and exports; the OWNER exports; firm off ⇒ roles inert; the admin role route (audit, LAST_OWNER, NOT_FIRM, 404, 422, 401).
+- QA: scenario 1 of the brief extends MUT-596's `submitter-expense` flow; scenarios 2–3 come with the portal follow-up.
+
+## MUT-675 — the Get started state (2026-11-28)
+- `server/src/get-started/__tests__/steps.test.ts` (pure): features gate the steps, a fixed order, any-profile rule for invoicing, the Tax Authority step follows the connection and is absent without the plan or the configuration, scan, accountant and Claude by their own facts, an accountant with a grant gets none.
+- `server/src/__tests__/routes-get-started.test.ts` (real app, memory store): 401 without a session, the steps for a fresh account, features, invoicing follows the setup, the Tax Authority step follows the connection and un-completes when the consent ends and is gone on Starter, scan, the accountant invite pending/active/stopped, an accountant with a grant, dismissal per person and on a second device, the first time kept, nothing logged.
+- `routes-get-started-agent.test.ts`: the Claude step follows a live grant and `agent_access`; an agent token is refused.
+- The store contract (`store-contract-billing.ts`, memory and Prisma, run against Postgres with `test:db`): the dismissal setter.
+- `route-security.test.ts`: both routes are identity operations.
+
+## Operator console: accountant approval (2026-11-28)
+`OperatorAccountPage.test.tsx` › "accountant customers": approve at once with the stored limits, counts and default limits, withdraw confirms first and keeps limits, Cancel, set and blank a limit (the other kept), invalid limits send nothing, Cancel the editor, lapsed step-up opens the passkey sheet, a failed save keeps the switch off, own account inert, Arabic. QA: `portal-selfservice.operator.accountant-approval`.
+
+## MUT-676 — the portal's Get started card and hub (2026-11-29)
+- `src/hosted/data/__tests__/getStarted.test.ts` (pure): progress counts, when the card shows (not dismissed, steps, not all done, not signed out, state known), the guide when its file exists else the feature, the profile chosen for each feature route, null when none qualifies.
+- `src/hosted/pages/__tests__/HomeGetStarted.test.tsx`: the card (steps, "2 / 4", progressbar values, above the lanes, no money), Arabic first and right to left, only the steps that apply, a row opens its guide and closing keeps the card, Scan/Claude open their feature, a done row is ticked in words and still opens its guide, the count follows a completed step, Hide removes at once / posts once / returns focus to the heading, a refused Hide brings the card back, no card when hidden / empty / all done / on In & out / unreadable; You › Get started (the fourth part, every step after a Hide, a row opens its guide, not offered with no steps and by address goes to Profiles).
+- `src/hosted/shell/__tests__/youRoutes.test.ts`: the new part's path with and without a profile.
+- Release-QA `portal.get-started.*` (card-appears, step-opens-guide, completed-step-ticks, dismiss-removes).
+## MUT-9 — client statement download (2026-11-29, ADR-355)
+- `src/lib/__tests__/csv.test.ts`: the server writer's vectors (BOM, CRLF, quoting, formula guard, negatives raw).
+- `src/hosted/format/__tests__/statementCsv.test.ts`: layout, totals reconcile with the rows in BigInt minor units, the server's totals copied as given, two currencies never summed, empty range, escaping (comma, quote, newline), Arabic headers and BOM bytes, Details per line kind, file name (Arabic kept, unsafe characters stripped, 60 cap, all-range).
+- `src/hosted/data/__tests__/statementExport.test.ts`: cursor chain, ascending 500 a page with the range, an empty range, the 20,000-line refusal, abort.
+- `src/hosted/components/ledger/__tests__/StatementDrawer.test.tsx`: through the real portal: opens from the button and the URL, one CSV per client with matter names, currencies in order, toast and close, the ledger card's balance, Arabic, a failed fetch with retry, too large, quiet cancel.
+- `LedgerCard.test.tsx`: the button only where `onExport` is wired; none for a client with no currency. `filters.test.ts`: `?statement=true`.
+- QA `portal.client-statement.{export-csv,export-multicurrency,export-empty-range,export-arabic,export-local,export-error}`.
+## MUT-309 — vendor bills in the portal (2026-11-29, ADR-361; written first, not yet run)
+- `src/hosted/data/__tests__/billRules.test.ts` (pure): visibility and writing by firm, access and device; dates (month and year ends); tone and label for paid, overdue, today, the seven-day edge, partly paid, open; the payment amount check (empty, unreadable, digits, zero, over, exact, grouped, JOD); what is left after; the list query per filter; Home's order and limit; one currency's payables with zeros in that currency's digits; the Owed switch's currencies.
+- `src/hosted/pages/__tests__/Bills.test.tsx`: the tab (last, firm only, SUBMITTER none), the list (row content, due soon and partly paid pills), strip and aging per currency never summed, the currency switch and the list following it, filters, empty, read-only access; New bill (due + 30, Idempotency-Key, canonical amount, opens the bill, 60-day chip, due before the bill date and required fields refused at the field, no drawer from a link when read-only); the drawer (amounts, payments, no Delete once paid, Delete confirm, read-only); Record payment (defaults, Left after this, Cash, body, back to details with a status line, over-amount at the field, the server's ALLOCATION_EXCEEDS_OUTSTANDING); Reverse (reason required, body, Idempotency-Key, reversed rows have no action); Edit (locks once paid, only what changed with If-Match, BILL_HAS_PAYMENTS banner).
+- `src/hosted/pages/__tests__/BillsElsewhere.test.tsx`: Review receipt › Bill (prefill, one POST with `receiptId`, no approve, toast), no switch without bills, filed on a bill, RECEIPT_ALREADY_FILED; Owed (side by side, one switch over both, We owe with nothing owed to us, non-firm unchanged and never asks); Home (order, days, no amounts, link, query; absent and never asked without bills); posted expense (Bill badge, read-only drawer with From bill and Open bill, the link opens the bill).
+- Release-QA `portal.bills.{add-by-hand,from-receipt,pay-in-two-parts,reverse-reopens,posted-expense-read-only,overdue-marked,we-owe,home-due,not-on-personal,arabic-rtl}`.
+
+## MUT-309 art, motion and `bill_payment_recorded` (2026-11-29, written first; affected files run once, full suite left to the test session)
+- `src/hosted/components/__tests__/CountingAmount.test.tsx`: first value at once with hidden digits and a spoken final figure, no live region; waits for the pause then lands exactly; a newer value replaces a pending count; a dash at once; reduced motion swaps at once; tabular numerals.
+- `src/hosted/components/__tests__/Scene.test.tsx`: `bills-empty` and `bill-paid` drawn with `-rtl` drawings; tokens only (nuqta in peach-strong); bill-paid's parts and motion class; the bills drop-in and bill-paid CSS use the motion tokens and rest on the still under reduced motion.
+- `src/hosted/pages/__tests__/Bills.test.tsx`: the empty list's scene with the drop-in (and its `-rtl` art in Arabic; none on a filtered empty); Left after this (spoken final figure, hidden moving digits, no live region, a dash over what's left); the last payment (pill Paid, the spot with its parts, the live region, focus on the drawer title); the spot once (not after Edit and back, not on reopening); none after a part payment; `bill_payment_recorded` with `{ currency, paid_in_full, part_number, place }` once confirmed, false for a part, none on refusal.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.17.0 pinned; the event's emitters and exact shape.
+- Release-QA `portal.bills.{empty-art,paid-moment}` (written, not yet run).
+
+## MUT-305 — portal hiding (2026-11-29, written first, not yet run)
+- `src/hosted/data/__tests__/roleAccess.test.ts`: a submitter's destinations (Spent only), the pages they may open (Expenses, its Receipts, You) and where they land; every other role and a null role unchanged; groups, receipt move, members and export.
+- `src/hosted/pages/__tests__/firmRoles.test.tsx`: through the real router, a submitter's pill, the redirect from nine pages to Expenses, no summaries read on the way in, no Groups tab; a bookkeeper's whole pill and home.
+- `src/hosted/__tests__/queryClient.test.ts` (role refusal re-reads `/v1/me`), `components/__tests__/expenseApiErrors.test.ts` (role refusal toast), `server/src/__tests__/routes-firm-roles.test.ts` (`income` false for a submitter, true for a bookkeeper).
+- QA `@portal.firm-roles.submitter-expenses-only`, `@portal.firm-roles.bookkeeper-keeps-everything`.
+
+## MUT-950 — plan limits as data (2026-11-29, ADR-366)
+- `server/src/billing/__tests__/plan-limits.test.ts`, `plan-limits-notices.test.ts`, `plan-limits-patch.test.ts`, `plan-limits-cache.test.ts`: AC1 code values with no rows, AC2 an increase effective now, AC3 a decrease on the first instant of next month (December rollover, summer offset), per-field split, a new change cancelling a pending one, AC5 validation on the timeline, the high-water mark, the notices cursor, the patch against the end state, the one-minute cache (AC7).
+- `server/src/billing/__tests__/business-cap.test.ts`, `usage/__tests__/pure.test.ts`: the lock and the caps follow a table (AC4).
+- `server/src/repositories/__tests__/store-contract-plan-limits.ts` (memory and Prisma): append, cancel only pending, history, the cursor moves forward only.
+- `server/src/__tests__/plan-limits-routes.test.ts`: public `GET /v1/plans` (shape, 304), `/admin/v1/plan-limits`, Starter's 409 at a raised and a lowered number (AC6), the notice shows once; `route-security` and `billing-gate-routes` classify the new routes.
+- QA: `plan-limits-increase`, `plan-limits-decrease` (`portal-selfservice.usage`).
+
+## MUT-791 — bank statement reading (2026-11-29, ADR-362)
+- `server/src/bank-statements/__tests__/read.test.ts`: AC1 a two-page card statement (sections, page break with a repeated header, foreign purchase with its own currency, instalment, refund, continuation line, fee note skipped, section totals checked, a missing row reported); AC2 each unreadable reason; an Arabic dinar bank statement by debit/credit column; an English text-only statement signed by minus and balance; year-less dates; date order; money tokens; row keys.
+- `server/src/bank-statements/__tests__/job.test.ts`: AC3 one window per run, a retry resumes at the failed window, exhausted after 3, the sweep's 30-minute give-up and 7-day delete (file and row), the 2,000-row cap, an OCR service without page totals.
+- `server/src/__tests__/routes-bank-statements.test.ts`: upload → DONE over 4 pages, progress midway, same file twice is one read, timeout and unreadable, no statement text in logs, file type, another profile's read is 404, DELETE, Starter's scan cap (409, nothing stored) and one scan counted.
+- `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
+- Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
+
+## Landing refresh (2026-11-29, ADR-365)
+- `LandingPage.test.tsx`: the twelve parts in order (Starter off) and the invoices chapter after receipts only while Starter is on; receipts, accountant, Soon and the sign-in line; no bill, statement or live link in the live chapters; FAQ order and counts (8, 9 with Starter); Start free buttons; Arabic reads; no banned claim or price in the new parts.
+- `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.
+- `qa/features/web/landing.yaml`: `refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month`, `malafat` updated. Playwright specs written, run only if the queue allowed (see the build report).
+
+## MUT-596 + MUT-305 — second way in on Spent (2026-11-29)
+- `MalafatAccountScreens.test.tsx` › "for a firm submitter, who lands on Spent": the card shows on Spent, Not now hides it, and a person who can see Home does not get it on Spent. QA `first-sign-in` and `second-way-in` (portal-selfservice) cover it live.
+
 ## Malafat firm money by role (MUT-712, 2026-11-29)
 - Server: role matrix for POST /v1/income (Partner/Bookkeeper/Submitter), /v1/me rules, corrections by role whichever app made the record, `expenses:read` key reads and refused writes, key money writes refused behind the switch, categories editable on a firm (`income-routes.test.ts`, `writability.test.ts`, `store-guard.test.ts`, `compose.test.ts`).
 - Portal: affordances by published rules (`incomeAffordances.test.ts`), the form's matter rule (`incomeForm.test.ts`); release-QA `portal.malafat-money.*` (3 flows, passed against the dev server).
 - Phone: `auth_test.dart`, `income_corrections_test.dart`.
+

@@ -1,6 +1,7 @@
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { MembershipRole } from '../repositories/ports.js';
+import { narrowByRole, roleCell, type FirmRole } from './firm-roles.js';
 import { mayWritePayments } from './money-roles.js';
 import { isScope, type Scope } from './scopes.js';
 
@@ -15,7 +16,7 @@ import { isScope, type Scope } from './scopes.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -46,7 +47,7 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'agreements', scopes: ['agreements:read', 'agreements:write'], routes: '/v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'payments', scopes: ['payments:read', 'payments:write'], routes: '/v1/receivables*, /v1/payments*, /v1/allocations/*, /v1/retainers/{id}/charges, /v1/operations/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'attachments', scopes: ['attachments:read', 'attachments:write'], routes: '/v1/attachments*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
-  { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses)', apiKey: 'read', session: 'read', writerOfRecord: null },
+  { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses, payables)', apiKey: 'read', session: 'read', writerOfRecord: null },
   { domain: 'audit', scopes: ['audit:read'], routes: '/v1/audit', apiKey: 'read', session: 'none', writerOfRecord: null },
   { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses', apiKey: 'read', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-61: a person recording money they were handed, on any hosted profile — a Malafat-fed one included. Its own
@@ -58,6 +59,9 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'conversions', scopes: ['conversions:read', 'conversions:write'], routes: '/v1/conversions*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-568 (ADR-260): issued documents. Session-only; the routes also need the owner's `invoicing` feature and refuse a Malafat-connected profile.
   { domain: 'issuing', scopes: ['issuing:read', 'issuing:write'], routes: '/v1/issuer*, /v1/issuing/*, /v1/issued-documents*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
+  // MUT-308 (ADR-360): a firm's vendor bills and what it paid on them. Session-only; the routes also need firm features
+  // on (409 NOT_A_FIRM). MUT-305 narrows it by role (firm-books §4.2: SUBMITTER none).
+  { domain: 'bills', scopes: ['bills:read', 'bills:write'], routes: '/v1/bills*, /v1/bill-payments*, /v1/summaries/payables', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
 ];
 
 function granted(access: Access, scope: string): boolean {
@@ -106,32 +110,43 @@ export function mayWrite(principal: Principal, domain: Domain): boolean {
 export const PROFILE_DEPENDENT_DOMAINS: ReadonlySet<Domain> = new Set(['customers', 'projects', 'payments']);
 
 /**
- * MUT-712 (ADR-353): on a Malafat firm the `payments` and `capture` rows follow the person's membership role, not a
- * writer of record. `role` undefined is the legacy question (no role known): payments stay read, capture stays open.
- * A role of null (an accountant) or SUBMITTER holds neither.
+ * MUT-712 (ADR-367): on a Malafat firm the `payments` and `capture` rows follow the person's membership role (`moneyRole`),
+ * not a writer of record. `moneyRole` undefined is the legacy question (no role known): payments stay read, capture
+ * stays open. A moneyRole of null (an accountant) or SUBMITTER holds neither. MUT-305's firm role then narrows the result.
  */
 export const ROLE_GATED_DOMAINS: ReadonlySet<Domain> = new Set(['payments', 'capture']);
 
-function malafatMoneyAccess(domain: Domain, role: MembershipRole | null | undefined): Access {
-  if (role === undefined) return domain === 'capture' ? 'read-write' : 'read';
-  return mayWritePayments(role) ? 'read-write' : 'read';
+function malafatMoneyAccess(domain: Domain, moneyRole: MembershipRole | null | undefined): Access {
+  if (moneyRole === undefined) return domain === 'capture' ? 'read-write' : 'read';
+  return mayWritePayments(moneyRole) ? 'read-write' : 'read';
 }
 
-/** The session column for `domain`, as a function of the profile (and, on a Malafat firm, the role) rather than the static matrix. */
-export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): Access {
-  if (profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) return malafatMoneyAccess(domain, role);
-  if (!PROFILE_DEPENDENT_DOMAINS.has(domain)) return matrixRow(domain).session;
-  return profileWriter === null ? 'read-write' : 'read';
+/**
+ * The session column for `domain`, as a function of the profile rather than the static matrix, for the profile-dependent
+ * rows; on a Malafat firm, money (`payments`, `capture`) follows `moneyRole` (MUT-712). MUT-305 (ADR-099 D1): narrowed by
+ * the member's firm role (`firmRoleOf`; null where roles don't apply, which is exactly the answer before MUT-305). The
+ * route check, the store guard and GET /v1/me all ask here.
+ */
+export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): Access {
+  const base: Access =
+    profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)
+      ? malafatMoneyAccess(domain, moneyRole)
+      : PROFILE_DEPENDENT_DOMAINS.has(domain)
+        ? profileWriter === null
+          ? 'read-write'
+          : 'read'
+        : matrixRow(domain).session;
+  return role ? narrowByRole(base, roleCell(domain, role)) : base;
 }
 
-/** `sessionScopes()`, but correct for a specific profile: the scopes a session actually holds there. */
-export function sessionScopesFor(profileWriter: ProfileWriter, role?: MembershipRole | null): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role), s))).filter(isScope);
+/** `sessionScopes()`, but correct for a specific profile and (MUT-305) the member's firm role: the scopes a session actually holds there. */
+export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): readonly Scope[] {
+  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role, moneyRole), s))).filter(isScope);
 }
 
 /** `mayWrite`, but correct for a session on a specific profile; unchanged for every other case. */
-export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): boolean {
-  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role) === 'read-write';
+export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null): boolean {
+  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role, moneyRole) === 'read-write';
   return mayWrite(principal, domain);
 }
 
@@ -177,6 +192,12 @@ export function accountantScopes(): readonly Scope[] {
  *  - MUT-589: an expense's move preview, tagged expenses:read: it is the first half of a move (a write), and it reads
  *    the person's other profiles.
  */
+/**
+ * MUT-665: reads that are a POST only because they carry a body (the statement's note and layout; nothing is stored).
+ * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
+ */
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf']);
+
 export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup']);
 
 /**

@@ -5,7 +5,8 @@ import { currentSubscription, type Catalog, type PlanCatalogs } from '../billing
 import { profilePlanSubscriptions } from '../billing/entitlement.js';
 import { changeView, planChangeOf, type PlanChangeCurrent, type PlanChangeDecision, type PlanChangeTarget } from '../billing/plan-change.js';
 import { OFFERS, offerOfCoupon, type OfferEntry } from '../billing/offer.js';
-import { PLAN_LIMITS, planOfLookupKey, TIER_OF, type PlanName } from '../billing/plans.js';
+import { highWaterLimitsOf, limitsOf } from '../billing/plan-limits-store.js';
+import { planOfLookupKey, TIER_OF, type PlanName } from '../billing/plans.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import type { LivePlan, PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
@@ -151,11 +152,13 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     ]);
     const owned = (await ownedProfilesOf(store, user.id)).filter((o) => o.personalOwnerUserId === null);
     const scheduled = changes.find((ch) => ch.state === 'SCHEDULED') ?? null;
-    return { plan, live, catalogs, customer, owned, scheduled, current: currentOf(shown, live, scheduled !== null) };
+    // MUT-950: what a plan includes now, and the high-water counts the business lock keeps against (a decrease never locks).
+    const [limits, lock] = await Promise.all([limitsOf(store, now), highWaterLimitsOf(store, now)]);
+    return { plan, live, catalogs, customer, owned, scheduled, limits, lock, current: currentOf(shown, live, scheduled !== null) };
   }
 
   function decide(ctx: Awaited<ReturnType<typeof contextOf>>, target: PlanChangeTarget, chosen: readonly string[] | null): Exclude<PlanChangeDecision, { refused: unknown }> {
-    const decision = planChangeOf({ current: ctx.current, target, ownedBusinesses: ctx.owned.map((o) => o.id), chosenActive: chosen });
+    const decision = planChangeOf({ current: ctx.current, target, ownedBusinesses: ctx.owned.map((o) => o.id), chosenActive: chosen, limits: ctx.lock });
     if ('refused' in decision) {
       if (decision.refused === 'ACTIVE_BUSINESSES_REQUIRED') {
         throw new ApiError('VALIDATION_FAILED', 'Pick the businesses that stay active', { reason: 'ACTIVE_BUSINESSES_REQUIRED', cap: decision.cap ?? 1, businesses: ctx.owned.map((o) => ({ id: o.id, name: o.name })) });
@@ -217,16 +220,16 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       await limit(c, options.limiter, user.id, now);
       const ctx = await contextOf(user, now);
       // Previewing never needs the pick: a reducing change is shown with `mustChoose`, refused only on confirm.
-      const decision = planChangeOf({ current: ctx.current, target, ownedBusinesses: ctx.owned.map((o) => o.id), chosenActive: ctx.owned.map((o) => o.id).slice(0, PLAN_LIMITS[target].businesses) });
+      const decision = planChangeOf({ current: ctx.current, target, ownedBusinesses: ctx.owned.map((o) => o.id), chosenActive: ctx.owned.map((o) => o.id).slice(0, ctx.lock[target].businesses), limits: ctx.lock });
       if ('refused' in decision) throw refuse(decision.refused);
       if (decision.kind === 'upgrade') {
         const at = ctx.live.clockNow ?? now;
         const preview = await previewUp(user, ctx, target as PlanName, at);
-        return c.json({ kind: 'upgrade' as const, plan: target, amountDue: preview.amountDue, currency: preview.currency, prorationAt: at.toISOString(), limits: PLAN_LIMITS[target], offerEnds: offerEndsOf(ctx.live) }, 200);
+        return c.json({ kind: 'upgrade' as const, plan: target, amountDue: preview.amountDue, currency: preview.currency, prorationAt: at.toISOString(), limits: ctx.limits[target], offerEnds: offerEndsOf(ctx.live) }, 200);
       }
-      const cap = PLAN_LIMITS[target].businesses;
+      const cap = ctx.lock[target].businesses;
       return c.json(
-        { kind: decision.kind, plan: target, effectiveAt: decision.effectiveAt.toISOString(), limits: PLAN_LIMITS[target], cap, businesses: ctx.owned.map((o) => ({ id: o.id, name: o.name })), mustChoose: ctx.owned.length > cap },
+        { kind: decision.kind, plan: target, effectiveAt: decision.effectiveAt.toISOString(), limits: ctx.limits[target], cap, businesses: ctx.owned.map((o) => ({ id: o.id, name: o.name })), mustChoose: ctx.owned.length > cap },
         200,
       );
     },

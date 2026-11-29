@@ -58,20 +58,20 @@ function Harness({
 }
 
 describe('ExpenseFormFields', () => {
-  it('renders fields in the approved order: amount/currency, date, title, vendor, client, project, category, notes', () => {
+  it('renders fields in the approved order: amount/currency, date, title, vendor, category, client, project, notes', () => {
     render(<Harness />);
     const labelTexts = screen
       .getAllByText(/Amount|Date|Title|Category|Notes/i, { selector: 'label' })
       .map((el) => el.textContent?.replace(/\s*\*?\s*$/, ''));
     expect(labelTexts).toEqual(['Amount', 'Date', 'Title', 'Category', 'Notes']);
 
-    // Slots sit between Title and Category in document order.
+    // MUT-277: Category follows Vendor, then the Client and Matter slots, then Notes.
     const title = screen.getByLabelText(/^Title\s*$/);
     const vendorSlot = screen.getByLabelText('vendor-slot');
     const clientSlot = screen.getByLabelText('client-slot');
     const projectSlot = screen.getByLabelText('project-slot');
     const category = screen.getByLabelText(/^Category \*$/);
-    const positions = [title, vendorSlot, clientSlot, projectSlot, category].map(
+    const positions = [title, vendorSlot, category, clientSlot, projectSlot].map(
       (el) => Array.from(document.querySelectorAll('*')).indexOf(el),
     );
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

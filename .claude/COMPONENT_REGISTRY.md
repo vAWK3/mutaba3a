@@ -30,6 +30,13 @@
 
 ---
 
+## Signup and Home (MUT-788)
+
+- `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
+- `SignupBusinessStep` (`src/hosted/pages/auth/SignupBusinessStep.tsx`): "Your business", creates the business profile. Rules in `signupBusiness.ts`.
+- `SignupScanTour` (`src/hosted/pages/auth/SignupScanTour.tsx`): the three receipt screens; generated `SignupScan1–3` scenes, `-rtl` for scans 2 and 3.
+- `AddClientDrawer` (`src/hosted/components/AddClientDrawer.tsx`): the clients page's add-client drawer (`?newClient=true`), opened by the Get started `client` step. Get started itself is MUT-676's `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`); MUT-788 adds steps, not a card.
+
 ## Layout Components
 
 ### AppShell
@@ -473,9 +480,15 @@ Tests: `src/components/onboarding/__tests__/OnboardingOverlay.projects.test.tsx`
 <ChapterSection part="phone" … visual={<HostedDevicesMock />} flip extra={<PhoneExtra />} />
 ```
 
+### AccountantSection, SoonSection, LandingScene, PhoneCapture (2026-11 refresh, ADR-365)
+**Location**: `src/pages/landing/components/{AccountantSection,SoonSection,LandingScene,PhoneCapture}.tsx`, `src/pages/landing/captures.ts`
+**Purpose**: `AccountantSection` (`data-part="chapter-accountant"`): the owner-side share line as one small card. `SoonSection` (`data-part="soon"`): three dashed cards, each tagged Soon, each with a mini mock. `LandingScene`: a chapter scene by name (`receipts | invoices | accountantShare | soon`), its `-rtl` drawing in Arabic, imported by name so the website bundle skips the portal's scene set. `PhoneCapture`: a real capture beside a chapter's mock when `LANDING_CAPTURES` has one for the language; renders nothing otherwise. `ChapterSection` takes `art`.
+**Mocks** (`components/mocks/`): `ReceiptScanMock`, `InvoiceDocMock` (a mock is one `role="img"` with an accessible name), `BillsMock`, `StatementImportMock`, `ClientStatementMock` (`SoonMocks.tsx`). Data in `sampleData.ts` (balances and VAT derived).
+Tests: `LandingPage.test.tsx` › refresh chapters; `@web.landing.refresh-chapters`.
+
 ### PhoneSection
 **Location**: `src/pages/landing/components/PhoneSection.tsx`
-**Purpose**: The chapter after Get it (`data-part="phone"`, MUT-173): "Log it on your phone. See it all in your hosted account.", `HostedDevicesMock` as the picture, and under the paragraph a hint with one underlined link to `/hosted` plus a `<ul aria-label="Phone apps">` with one line per platform read from `MOBILE_APP_LINKS` (never hardcoded) through `storeLinkUrl` (download-config.ts: available **and** a real `https:` URL, else null): a store link (`.landing-phone-store`, a 44 px pill, new tab, `noopener noreferrer`); `available` with no `url` → the name beside "with your hosted account" as plain text; not `available` → "{platform} coming soon". Only a real store link looks like a control (D9). Names and the coming-soon phrase are `landing.hostedOffer.platform.*`, so `/` and `/hosted` agree; the rest is `landing.phone.*`. Unlike `/hosted` (9A), the landing may link a store: the sentence above has said the app needs a hosted account.
+**Purpose**: The chapter after Get it (`data-part="phone"`, MUT-173): "Log it on your phone. Follow it in your portal." with "One account for both." as its line (2026-11: no link into Get it any more), `HostedDevicesMock` as the picture, and under the line a `<ul aria-label="Phone apps">` with one line per platform read from `MOBILE_APP_LINKS` (never hardcoded) through `storeLinkUrl` (download-config.ts: available **and** a real `https:` URL, else null): a store link (`.landing-phone-store`, a 44 px pill, new tab, `noopener noreferrer`); `available` with no `url` → the name beside "with your hosted account" as plain text; not `available` → "{platform} coming soon". Only a real store link looks like a control (D9). Names and the coming-soon phrase are `landing.hostedOffer.platform.*`, so `/` and `/hosted` agree; the rest is `landing.phone.*`. Unlike `/hosted` (9A), the landing may link a store: the sentence above has said the app needs a hosted account.
 Tests: `LandingPage.test.tsx` › phone and portal; `@web.landing.phone`.
 
 ### MalafatSection
@@ -1822,7 +1835,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/Toast.tsx` | `ToastProvider`, `useToast` (one `role="alert"` message) | sign-out failure, download failure, expense save conflicts/network errors (MUT-44) |
 | `components/Drawer.tsx` (MUT-44) | `Drawer` (title/onClose/children/footer/closeLabel; Escape + overlay-click close) on the app's `.drawer`/`.drawer-overlay` classes from shared `src/index.css` — not an import of `src/components/drawers/Drawer.tsx` | `ExpenseDrawer` |
 | `components/ExpenseDrawer.tsx` (MUT-44) | `ExpenseDrawer` (create/edit; since MUT-260 on `useHostedExpenseForm` + `HostedExpenseFields`, i.e. `ExpenseFormFields` + pickers + `VendorPicker` (MUT-254) + `ReceiptUploader`, MUT-42 error-code → field/toast mapping). MUT-491: create offers `QueuedReceipts` when the caller passes `onCreated`; Save creates once (saving ref), seeds the cache and hands the files to the edit drawer (ADR-221) | `ExpensesList` |
-| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
+| `components/expenseForm/useHostedExpenseForm.ts` (MUT-260) | `useHostedExpenseForm({profileId, timezone, initialValues})` (schema, defaults, labels, error labels, matter cascade, pending picks), `createExpenseBody(values)`, `updateExpenseMoney(existing, values)` (MUT-277: an edit's amount + currency, together or not at all), `hostedExpenseSchema`, `HostedExpenseFormValues` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/expenseForm/HostedExpenseFields.tsx` (MUT-260) | `HostedExpenseFields` (`ExpenseFormFields` + `VendorPicker`/`ClientPicker`/`ProjectPicker`; `idPrefix`, optional `hints` incl. vendor). The caller owns the `<form>` | `ExpenseDrawer`, `ReceiptReview` |
 | `components/ReceiptPreview.tsx` (MUT-260) | `ReceiptPreview` (a receipt's original from one inline signed URL: image with Fit/Actual size, PDF iframe, Open full size; one refetch on an expired URL) | `ReceiptReview` |
 | `components/ReceiptCard.tsx` (MUT-260) | `ReceiptCard` (gallery card: lazy signed thumbnail via IntersectionObserver, PDF tile, status chip, upload day, filed expense's vendor + amount) | `ReceiptsGallery` |
@@ -1849,6 +1862,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `pages/you/` (MUT-425, ADR-187) | `YouPage({ part, profile, search })` with `YouProfiles`, `YouAccount`, `YouApp`: the page that replaced the switcher and the account menu; every row opens the shell's drawers by URL key | router (`/p/:id/you…`, `/you…`) |
 | `components/YouRows.tsx` (MUT-425) | `RowGroup`, `RowButton` (`inert` = focusable but does nothing, `current`, `tone`), `RowLink` (new tab), `RowNavLink` (MUT-424: a router link row with a bidi-mirrored ›; MUT-527: `search` for deep links), `RowSwitch` (`role=switch`; MUT-462: `sub`, `busy`, `inert`), `RowNote` | You page, `MalafatRows`, `UsageSwitchRow`, `AppDownloadRows`, the operator account page (MUT-461/462) |
 | `components/ProfileKindLine.tsx` (MUT-425, eng D9) | the kind and shared cue under a profile's name (`useProfileKind`) | You › Profiles, Manage profiles |
+| `components/ProfileLogo.tsx` (2026-11-28) | the profile's issuer logo (MUT-646) at 28px before its name; reads `GET /v1/issuing/setup` `hasLogo`; nothing when signed out, personal, or without a logo | You › Profiles, Manage profiles |
 | `session/` | `meQuery`, `profileKey(id, …)`, `useMe`, `useProfile`, `AuthGate`, `HomeRedirect`, `CaptureRedirect` (MUT-111, shares `FirstProfileRedirect` with `HomeRedirect`), `ProfileLayout`, `SessionBridge`, `endSession`, `useSignOut`, `safeNext`, `announceSignedOut` / `onSignedOutElsewhere` | router |
 | `data/queries.ts` | query hooks (`useOrganizationSummary`, `useCustomerSummary`, `useCustomer`, `useCustomerDirectory`, `useProjectDirectory`, `useReceivables`, `usePayments`, `useAttachments`), `useCursorList` (exported for reuse), filter models and parsers | views, router, `data/expenseQueries.ts` |
 | `components/ConversionDrawer.tsx` (MUT-161, edit/delete MUT-194) | `ConversionDrawer` (`mode?: 'create' \| 'edit'`, `conversionId`, `onDeleted`; two legs + implied rate; edit prefills from `useConversion`, PATCHes both legs at the loaded version, on 409 refetches and refills via a reset effect keyed on id + version; Delete confirms with `hosted.conversions.drawer.deleteConfirm` naming both legs via `formatDecimal`; a load error shows `Unreachable`) | `ConversionsList` |
@@ -1866,6 +1880,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 
 | Unit | Purpose |
 |---|---|
+| `data/roleAccess.ts` `destinationsFor`, `mayOpenPath`, `roleLandingPath`, `maySeeExpenseGroups`, `mayMoveReceiptsFrom`, `maySeeMembers`, `mayExportRecords` (MUT-305) | What a firm role sees (DR2: a SUBMITTER's portal is Expenses only); reads `/v1/me` `role`, never decides access (the server does). Views never branch on `role` themselves. | `HostedShell`, `ProfileLayout`, Expenses tabs, receipt Move, You › Profiles, Your data |
 | `data/incomeAffordances.ts` `incomeAffordancesFor(profile)`, `isSettleable(receivable)` | The one gate for portal income writes (personal profile only; `kinds`, `customer`, `canSettle`) and which rows the settle route accepts. Views never branch on `isPersonalDefault` themselves. |
 | `data/attemptKey.ts` `useAttemptKey()` / `createAttemptKey()` | Idempotency-Key per save attempt (see PATTERNS). Used by income, settle, expense and conversion creates. |
 | `data/incomeQueries.ts` `useReceivable`, `useCreateIncome`, `useSettleReceivable`, `settleMutationKey` | Fresh receivable read; income/settle writes that invalidate receivables, payments, the receivable and summaries. |
@@ -2231,6 +2246,14 @@ Since MUT-325 its Restore confirm also says when the file came from an account (
 
 ### RadioCards — `src/hosted/components/RadioCards.tsx` (new, MUT-362 DR9)
 **Purpose**: native radio cards (label + one-line note, arrow keys, optional disabled-with-reason card) on the `hp-type-card` styles. `ProfileTypeCards` wraps it for Personal | Business; Billing uses it for For yourself | For a business. Use it for any two-to-four-way choice that needs a note per option.
+MUT-665: an option may carry `art` (a small drawing at the card's start, decoration only), as the Statement drawer's layout glyphs do.
+
+### StatementLinkSection — `src/hosted/components/ledger/StatementLinkSection.tsx` (new, MUT-665)
+**Purpose**: the Statement drawer's live link for one client and currency: No active link + Create link, or On with the open count and date, Copy link and Turn off (an `InPlaceConfirm` row, then an Undo toast that calls restore). Owner only; the drawer shows it on the PDF formats. Data: `src/hosted/data/statementLinks.ts` (`useStatementLinks`, `useStatementLinkActions`, writing the list in place). Tests: `components/ledger/__tests__/StatementDrawerPdf.test.tsx`. Its Undo toast carries the drain bar (`drain: true`).
+
+### Statement drawer, round 2 (MUT-665, 2026-11-29)
+- `src/hosted/data/statementFormat.ts`: `STATEMENT_FORMATS`, `statementFormatKey(userId, profileId)` (`mutaba3a-statement-format:<user>:<profile>`), `readStatementFormat`, `rememberStatementFormat` (localStorage in try/catch, the `firmBanner.ts` precedent), `initialStatementFormat({ signedOut, owner, remembered, offered? })`. Any other per-profile "open on the last choice" UI state reuses this shape. Tests: `data/__tests__/statementFormat.test.ts`.
+- `src/hosted/components/ledger/useStatementMaking.ts`: `useStatementMaking()` → `{ phase, start, finish, stop }` for a server-made file: nothing for `LOADER_DELAY_MS`, `making`, `slow` at `LOADER_SLOW_MS`, `ready` held `STATEMENT_READY_HOLD_MS`. Rendered by the drawer's `MakingStatus` (`.hp-statement-making*`). Reuse it for any other "the server is making a file" wait in a drawer. Tests: `ledger/__tests__/useStatementMaking.test.ts`.
 
 ### exportHostedRecords — `src/hosted/local/hostedExport.ts` (new, MUT-325)
 **Purpose**: builds the local-mode records file from the signed-in export routes: per-profile `records.json` merged, receipts fetched 4 at a time (429 waited out, two failed tries or a wrong size → left out and counted), zipped by `zipRecordsArchive`. Typed by `session/recordsExportContract.ts`. Tests: `local/__tests__/hostedExport.test.ts`, `hosted-export-parity.test.ts`, `hosted-export-large.test.ts`.
@@ -2551,7 +2574,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/usage/kinds.ts` | `USAGE_KINDS`, `USAGE_METERS`, `USAGE_DOORS`, `USAGE_PLANS`, `DETAIL_VOCABULARY`, `assertDetail`, `meterOf`, `doorOf` | every usage writer |
 | `server/src/usage/month.ts` | `usageMonthOf` (Asia/Jerusalem), `resetsOn`, `lastMonths`, `monthPlus` | ledger, billing, reports, retention |
 | `server/src/usage/subject.ts` | `subjectKeyOf(org)`, `userSubjectKey`, `userIdOfSubject` | stamps, billing, reports, purge |
-| `server/src/usage/caps.ts` | `capOf(plan, meter)` (from `PLAN_LIMITS`), `levelOf` (ok/near/nudge/at_cap), `meterView`, `stockLimitOf`, `usageView` | `/v1/billing`, reports; MUT-731 passes `capOf` to the record |
+| `server/src/billing/plan-limits.ts`, `plan-limits-cache.ts`, `plan-limits-store.ts` | `limitsAt`, `highWaterOf`, `endStateAt`, `applyPatch`, `planLimitChange`, `validateTable`, `noticesOf`, `cachedRows`, `limitsOf`, `planNoticesOf` (MUT-950) | caps, billing, `/v1/plans`, the operator action |
+| `server/src/operator/actions/planLimits.ts` | `planLimitActions({ store, logger })`: `view`, `apply` (MUT-950) | `/admin/v1/plan-limits`; MUT-951's console |
+| `server/src/routes/plans.ts`, `admin-plan-limits.ts` | `plansRoutes` (`GET /v1/plans`, `POST /v1/billing/plan-limits-seen`), `adminPlanLimitsRoutes` | `app.ts` |
+| `server/src/usage/caps.ts` | `capOf(plan, meter, table?)` (MUT-950: the table in force; default `PLAN_LIMITS`), then as below: `capOf(plan, meter)` (from `PLAN_LIMITS`), `levelOf` (ok/near/nudge/at_cap), `meterView`, `stockLimitOf`, `usageView` | `/v1/billing`, reports; MUT-731 passes `capOf` to the record |
 | `server/src/usage/plan-of.ts` | `payerPlanOf`, `usageStampFor` | `usage/request.ts`, MCP receipt tools |
 | `server/src/usage/request.ts` | `requestUsage(store, c, org)` (lazy stamp; sets `meterPlan`) | issuing, receipts and expense routes |
 | `server/src/usage/{event,issue-events}.ts` | `usageEvent`, `issueUsageEvents` | both stores |
@@ -2635,6 +2661,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `billingPilotOf`, `billingPilotEndedOf`, `pilotCurrencyOf`, `PILOT_LAST_DAYS` (`src/hosted/data/pilot.ts`).
 - `PilotWelcomeDrawer` (`src/hosted/components/PilotWelcomeDrawer.tsx`, MUT-755, ADR-331): the once-per-account Welcome, by URL key `pilotWelcome`; opened by `PilotWelcomeOpener` (`src/hosted/shell/`).
 - `GuideDrawer` (`src/hosted/components/GuideDrawer.tsx`, MUT-674, ADR-341): a guide in a drawer by URL key `guide`, mounted by `AccountDrawers` on every page, both modes; loads `src/content/guides/<id>.json` through `loadGuide`. `GuideButton` (same folder) is the button a feature's screen carries: `<GuideButton guide="tax-authority" label="…" />`, it calls `useAccountDrawers().openGuide`. Placed (MUT-679, ADR-342) beside Connect in `TaxAuthorityStep` and in `ManualAllocationPanel` (label `hosted.invoicing.taxAuthority.guide`). Also placed (MUT-785, MUT-786): under the empty Issued list and in the invoicing setup's ready block (`hosted.issue.guide`), in the Sharing page's empty state and the Accountants column (`hosted.sharing.guide`).
+- `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`, MUT-676, ADR-345): Home's progress card (title, `n / total`, bar, Hide, rows). `GetStartedRows` (`src/hosted/components/GetStartedRows.tsx`) is the row list the card and You › Get started (`pages/you/YouGetStarted.tsx`) share, on `RowButton`; `data/getStarted.ts` holds the pure rules (`progressOf`, `cardVisible`, `targetOf`, `GET_STARTED_GUIDES`), `data/getStartedQueries.ts` the read and the optimistic Hide.
 - `src/content/guides/` (MUT-674): the guide format (`types.ts`, `parseGuide` in `guideSchema.ts`), the lazy registry (`index.ts`: `GUIDE_IDS`, `isGuideId`, `loadGuide`) and the guide files. Shared by the portal now, the website and the phone later; it imports no portal code.
 - `usePilot()` (`src/hosted/data/pilotQueries.ts`): the pilot for shell-level features (Welcome, milestones); reads billing only when `mayBeOnPilot(me)`.
 - `PilotMilestones` (`src/hosted/shell/PilotMilestones.tsx`, ADR-332): the first-scan / first-invoice celebration card; `usePilotMilestones` is its queue (zustand, ephemeral).
@@ -2644,6 +2671,13 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 ## MUT-774 — client balances on the clients list
 
 - `ClientBalance` (`src/hosted/components/ledger/ClientBalance.tsx`): one client balance in one currency (owes / "Client in credit · …" / "Settled"), the ledger card's words. `useCustomerBalances(profileId)` (`src/hosted/data/statementQueries.ts`) groups `GET /v1/customer-balances` by client.
+
+## MUT-9 — client statement download (ADR-355)
+
+- `StatementDrawer` (`src/hosted/components/ledger/StatementDrawer.tsx`): the drawer over the client's ledger card (`?statement=true`): the period, one row per currency, Download (busy while fetching, a banner on failure, quiet cancel on close). Opened by `LedgerCard`'s optional `onExport` ("Download statement"; absent, no button).
+- `buildStatementCsv`, `statementFileName`, `FullStatement` (`src/hosted/format/statementCsv.ts`): pure; the caller passes resolved labels, today's date and a matter-name lookup.
+- `fetchFullStatement`, `StatementTooLargeError` (`src/hosted/data/statementExport.ts`): every page of one currency, oldest first, abortable, capped at 20,000 lines.
+- `csvDocument`, `guardFormula` (`src/lib/csv.ts`): the CSV writer (a copy of the server's, TD-381).
 
 ## MUT-768 — the accountant's desk (ADR-325)
 
@@ -2661,6 +2695,18 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/claimedSeen.ts` | `hasSeenClaimed`, `markClaimedSeen` (localStorage): the `claimed-spot` Scene once per client | `CustomerDrawer` |
 | `CodeReveal` (MUT-770) | `<CodeReveal code labelledBy />`, used by the two drawers | `AddCustomerDrawer`, `CustomerDrawer` |
 
+## MUT-791 — bank statement reading (server)
+
+| Module | Exports | Used by |
+|---|---|---|
+| `server/src/bank-statements/read.ts` | `readStatement(windows)`, `rowKeyOf`, `MIN_CONFIDENCE` | the statement job; MUT-792 (classify, match), MUT-505 (vendor statements) may reuse |
+| `server/src/bank-statements/tokens.ts` | `datesIn`, `dateOrderOf`, `resolveDate`, `moneyIn`, `toMinor`, `currenciesNamed` | the reader and its column roles |
+| `server/src/bank-statements/columns.ts` | `isHeader`, `columnsOf`, `columnOf` | the reader |
+| `server/src/bank-statements/layout.ts` | `statementLines`, `linesFromBoxes`, `linesFromText` | the reader |
+| `server/src/bank-statements/job.ts` | `createStatementReader`, `statementStorageKey`, `STATEMENT_RETENTION_MS`, `MAX_STATEMENT_ROWS` | `app.ts`, `routes/bank-statements.ts` |
+| `server/src/routes/bank-statements.ts` | `bankStatementRoutes`, `serializeStatementRead`, `STATEMENT_READ_JOB_PATH` | `app.ts`, `index.ts` (task path) |
+| `server/src/receipts/reading/cloud-tasks.ts` | `CloudTasksDispatcher` now takes `jobPath`, `idField` | receipt and statement reads on one queue |
+
 ## MUT-750 slice A — price lines before Checkout (portal)
 
 | Module | Exports | Used by |
@@ -2675,7 +2721,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/planChangeQueries.ts` | `useChangePlan`, `useUndoPlanChange`, `useScheduledToast`, `changeTargetsOf`, `scheduledChangeOf`, `pendingChangeOf`, `planChangePreviewQuery`, `changeFailureOf` | Billing drawer, `ChangePlan` |
 | `src/hosted/components/ChangePlan.tsx` | `ChangePlanBody`, `ChangePlanFooter`, `ChangeDoneBody`, `ScheduledChangeLine` | Billing drawer |
 | `src/hosted/components/InPlaceConfirm.tsx` | `extraAction` (a third button) | cancel flow's Move to Starter |
-| `src/hosted/components/Toast.tsx` | option `motion: 'undo'` (undo-toast spec) | scheduled plan change |
+| `src/hosted/components/Toast.tsx` | option `motion: 'undo'` (undo-toast spec); MUT-665 option `drain` (the 6 s drain bar; a held toast resumes with the time it had left) | scheduled plan change; statement link Turn off |
 | `src/hosted/components/Scene.tsx` | motions `plan-upgraded`, `gift-month` | done pane, MUT-733's gift notice |
 | `src/hosted/pages/operator/OperatorPlanHistory.tsx` | `OperatorPlanHistory` | operator account page |
 
@@ -2705,3 +2751,35 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/vat-periods/pack.ts` | `vatPackFor(country)` (MUT-782) | the sweep and the VAT period routes: the pack by the profile's country |
 | `server/src/routes/vat-periods.ts` | `periodView`, `effectiveKind` (MUT-782) | the client's Done and read, the accountant's period, review and desk read |
 | `server/src/jurisdictions/il/vat-periods.ts` | `latestEndedVatPeriod`, `vatFilingDueDate`, `defaultVatPeriodKind` (MUT-782) | `pack.vat.periods`: what a country's clients file and when |
+| `server/src/bills/vat-share.ts` | `billVatShare` (MUT-308, D9) | a bill payment's posting: each allocation's share of the bill's VAT |
+| `server/src/bills/allocate.ts` | `planBillPayment` (MUT-308): `payments/allocate.ts` adapted to bills | both stores' `bills.recordPayment`, under the profile lock |
+| `server/src/bills/posting.ts` | `postingFor` (MUT-308, B5) | the expense one allocation posts |
+| `server/src/bills/state.ts` | `billPaymentState`, `billOutstanding`, `daysOverdue`, `changesPaidMoney` (MUT-308) | serializers, aging, both stores' money lock |
+| `server/src/bills/aging.ts` | `payablesSummary` (MUT-308) | `GET /v1/summaries/payables`; MUT-309's "We owe" |
+| `server/src/bills/posted.ts` | `assertNotPostedByBill` (MUT-308, D7) | expense PATCH, DELETE and move |
+| `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |
+
+- Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.
+
+## MUT-309 — vendor bills in the portal (ADR-361)
+
+| Where | Exports | Used by |
+|---|---|---|
+| `src/hosted/data/billRules.ts` | `billsVisible`, `billsWritable`, `billTone`, `billDueLabel`, `addDays`, `daysBetween`, `defaultDueDate`, `payAmountError`, `canonicalAmount`, `leftAfter`, `billPaymentBody`, `billListQuery`, `homeBillsDue`, `payablesBlock`, `owedCurrencies`, `DUE_SOON_DAYS`, `TERM_CHIPS` (pure) | every bills surface |
+| `src/hosted/data/billQueries.ts` | `useBills`, `useBill`, `useBillsDue`, `usePayablesSummary`, `useCreateBill`, `useUpdateBill`, `useDeleteBill`, `useRecordBillPayment`, `useReverseBillPayment`, `invalidateBills` | the pages and panes below |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStrip({ label, currency, stats, title?, action? })`, `MoneyStatCell`: one currency's figures in `.hp-strip` (lifted from OverviewPage) | Owed, Bills, the bill drawer |
+| `src/hosted/components/BillStatusBadge.tsx` | `BillStatusBadge({ bill, today, always? })`: DR7's pill for bills (D3: butter for due soon) | Bills list, bill drawer |
+| `src/hosted/components/billForm/` | `BillFields`, `useBillForm`, `billFormSchema`, `emptyBillValues`, `billValuesOf`, `createBillBody`, `updateBillBody` | New bill, Edit, Review receipt › Bill |
+| `src/hosted/components/bills/BillDrawer.tsx` | `BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, onClose, onDeleted })`: details, `BillPayPane`, `BillEditPane` swapped in one drawer | `BillsList` |
+| `src/hosted/components/bills/` | `NewBillDrawer`, `BillPayPane`, `BillEditPane`, `BillPaymentRow` (Reverse in the row), `BillAmounts`, `ReceiptBillForm`, `PostedByBillNote`, `billRefusal`/`endsAttempt` (`billApiErrors.ts`) | the bill drawer, Review receipt, ExpenseDrawer |
+| `src/hosted/pages/views/BillsList.tsx` | `BillsPage` (route `/expenses/bills`) | `router.tsx` |
+| `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
+| `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
+| `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
+| `src/hosted/components/CountingAmount.tsx` | `CountingAmount({ value, currency, delayMs? })`: a money figure that counts on the spring (minor units), a dash for null, a 150 ms fade under reduced motion; digits aria-hidden, the final figure in `.sr-only`, no live region (2026-11-29 art) | Record payment's Left after this, the bill drawer's Left |
+| `src/hosted/components/bills/BillStatePill.tsx` | `BillStatePill({ bill, today, swap? })`: the drawer's pill that turns to Paid in place after a payment (`.hp-bill-pill`) | `BillDrawer` |
+| `src/hosted/components/BillStatusBadge.tsx` | also `useBillBadge(bill, today, always?)`: variant, tone and words | `BillStatusBadge`, `BillStatePill` |
+| `src/hosted/components/QueryView.tsx` | `Empty` gains `art?` (a scene above the title) and `className?` | Bills' No bills yet |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStat` gains `figure?` (drawn instead of the plain amount) | `BillAmounts({ countLeft })` |
+| `src/hosted/components/Scene.tsx` | `SceneMotion` gains `bill-paid`; the drop-in reads `--scene-drop-distance`, `--scene-drop-duration`, `--scene-drop-ease` | the bill drawer's spot, `.hp-bills-empty` |
+

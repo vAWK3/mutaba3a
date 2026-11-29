@@ -7,6 +7,7 @@ import { todayFor, validationError } from '../agreements/compose.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { ApiError } from '../errors.js';
+import { assertNotPostedByBill } from '../bills/posted.js';
 import { moveExpense, previewExpenseMove } from '../expenses/expense-move.js';
 import { completeExpenseReceipt, receiptAudit, startExpenseReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
 import { assertCategoryChoosable, expenseDate, expensePatch, learnedFromNew, learnedFromPatch, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, requestedLinks, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -104,7 +105,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
   }
 
   /**
-   * MUT-717 (ADR-353): the organization a read answers for. A session is its own profile's; Malafat's key reads only the
+   * MUT-717 (ADR-367): the organization a read answers for. A session is its own profile's; Malafat's key reads only the
    * firm its integration is connected to (never a profile that merely holds a key), and only through `expenses:read`.
    */
   async function readerOrganization(c: Context<AppEnv>): Promise<Organization> {
@@ -238,6 +239,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const { organization } = sessionAuth(c);
       const body = c.req.valid('json');
       const existing = await mustGet(organization.id, c.req.valid('param').expenseId);
+      // MUT-308 (D7): a bill payment's expense changes only through its payment.
+      assertNotPostedByBill(existing);
       // MUT-272: stale is a 409 before the body's business rules run (zod schema validation still runs first). The
       // amount is parsed in the row's current currency, which a newer version may have changed (JOD → USD would make a
       // stale "13.456" look like a bad amount). The store's version check below still covers a write after this read.
@@ -281,6 +284,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     async (c) => {
       const { organization } = sessionAuth(c);
       const now = c.get('now')();
+      // MUT-308 (D7): a bill payment's expense goes only with its payment's reversal.
+      const live = await store.expenses.getById(organization.id, c.req.valid('param').expenseId);
+      if (live) assertNotPostedByBill(live);
       const deleted = await store.expenses.softDelete(organization.id, c.req.valid('param').expenseId, now, options.receiptsLibrary ? 'unlink' : 'remove');
       if (!deleted) throw new ApiError('NOT_FOUND', 'No such expense');
       if (deleted.changed) {

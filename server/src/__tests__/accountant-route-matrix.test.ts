@@ -16,6 +16,9 @@ import { issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn, json, 
  * The allowlist below is what the derivation yields today: a GET added later that it lets in fails here until it is
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
+/** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf'];
+
 const ALLOWED_GETS = [
   'GET /v1/attachments',
   'GET /v1/attachments/{attachmentId}/download',
@@ -213,7 +216,7 @@ describe('the accountant route matrix (MUT-559)', () => {
   });
 
   it('refuses every write with 403 READ_ONLY_PROFILE, ACCOUNTANT_READ_ONLY, before the route runs', async () => {
-    const writes = operations.filter((op) => op.method !== 'GET');
+    const writes = operations.filter((op) => op.method !== 'GET' && !ALLOWED_READ_POSTS.includes(op.key));
     expect(writes.length).toBeGreaterThan(30);
     const wrong: string[] = [];
     for (const op of writes) {

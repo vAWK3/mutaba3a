@@ -160,7 +160,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         return c.json({ integration: serializeIntegration(existing), created: false }, 200);
       }
 
-      // MUT-721 (ADR-353 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
+      // MUT-721 (ADR-367 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
       // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
       if (!existing && !canConnectToMalafat(organization)) {
         throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });

@@ -4,6 +4,8 @@ export interface OcrLine {
   conf: number;
   box: readonly [number, number, number, number];
   script?: 'arab' | 'hebr' | 'latn';
+  /** MUT-791: the PDF page (1-based) the line was read on; absent from an older OCR service. */
+  page?: number | undefined;
 }
 
 /** What the extractor reads: a PDF's text layer when it has one (exact, no OCR), else the OCR lines. */

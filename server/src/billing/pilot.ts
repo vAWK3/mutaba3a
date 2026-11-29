@@ -7,6 +7,7 @@
  */
 import pricesFile from './pilot-prices.json' with { type: 'json' };
 import { coveringState, pausedNow, periodOver, profilePlanSubscriptions, type EntitlementSource, type GrantFact, type SubscriptionFact } from './entitlement.js';
+import type { LimitsTable } from './plan-limits.js';
 import { PLAN_LIMITS, PLAN_NAMES, type PlanLimits, type PlanName } from './plans.js';
 
 /** Plan premise 1: Business for 60 days from the grant, unless the operator gives another end. */
@@ -134,10 +135,10 @@ export function parsePilotPrices(raw: unknown): PilotPlanPrice[] {
 }
 
 /** Each plan's Expected price with its limits, cheapest first, as `pilot.plans` returns them. */
-export function pilotPlansOf(prices: readonly PilotPlanPrice[]): PilotPlanView[] {
+export function pilotPlansOf(prices: readonly PilotPlanPrice[], table: LimitsTable = PLAN_LIMITS): PilotPlanView[] {
   return [...prices]
     .sort((a, b) => PLAN_NAMES.indexOf(a.plan) - PLAN_NAMES.indexOf(b.plan))
-    .map((p) => ({ plan: p.plan, expectedMonthly: { ...p.expectedMonthly }, limits: { ...PLAN_LIMITS[p.plan] } }));
+    .map((p) => ({ plan: p.plan, expectedMonthly: { ...p.expectedMonthly }, limits: { ...table[p.plan] } }));
 }
 
 /** Until MUT-761 puts the final prices in, they are marked "Expected" (absent or anything but false reads as expected). */

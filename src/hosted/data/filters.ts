@@ -1,6 +1,7 @@
 import type { Currency } from '../api/client';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { PERIODS, type Period } from './reports';
+import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
 
@@ -73,8 +74,10 @@ export const parseGlance = (raw: Raw): GlanceSearch => compact({ period: oneOf(r
 
 export interface ClientsFilters {
   q?: string;
+  /** MUT-788: the add-client drawer, opened from Get started (`?newClient=1`). */
+  newClient?: true;
 }
-export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q) });
+export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q), newClient: flag(raw.newClient) });
 
 export const RECEIVABLE_STATUSES = ['OPEN', 'SETTLED', 'ALL'] as const;
 export type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
@@ -217,11 +220,35 @@ export interface ReceiptsPageSearch {
 export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
   compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
 
-/** MUT-503: a receipt's review page; `move` opens its Move drawer. */
+/** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;
+  as?: 'bill';
 }
-export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch => compact({ move: raw.move === true || raw.move === 'true' ? true : undefined });
+export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
+  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' ? ('bill' as const) : undefined });
+
+/**
+ * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`
+ * swaps its pane (pay, edit), `newBill` adds one.
+ */
+export const BILL_PANES = ['pay', 'edit'] as const;
+export type BillPane = (typeof BILL_PANES)[number];
+export interface BillsPageSearch {
+  status?: BillFilter;
+  currency?: Currency;
+  bill?: string;
+  billPane?: BillPane;
+  newBill?: true;
+}
+export const parseBillsPage = (raw: Raw): BillsPageSearch =>
+  compact({
+    status: oneOf(raw.status, BILL_FILTERS),
+    currency: oneOf(raw.currency, CURRENCIES),
+    bill: id(raw.bill),
+    billPane: oneOf(raw.billPane, BILL_PANES),
+    newBill: one(raw.newBill),
+  });
 
 export const INCOME_KINDS = ['received', 'owed'] as const;
 
@@ -273,7 +300,8 @@ export const LEDGER_PERIODS = ['all', 'month', 'quarter', 'year'] as const;
 export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 
 /** Client detail: the tab, plus the filters of whichever list it shows (the client itself is fixed). */
-export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
+/** MUT-9: `statement` is the statement drawer's key (`?statement=true`), beside the filters, never in them. */
+export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
   } & IncomeDrawerSearch;
@@ -281,6 +309,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
   compact({
     tab: clientTab(raw.tab),
     period: oneOf(raw.period, LEDGER_PERIODS),
+    statement: flag(raw.statement),
     projectId: id(raw.projectId),
     currency: oneOf(raw.currency, CURRENCIES),
     status: oneOf(raw.status, RECEIVABLE_STATUSES),

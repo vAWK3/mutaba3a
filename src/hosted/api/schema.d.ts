@@ -2507,7 +2507,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Set your password through a setup link (signs out every session; does not sign in) */
+        /**
+         * Set your password through a setup link (signs out every session; does not sign in)
+         * @description For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); false leaves it off and records the private choice (MUT-787: `roles.choiceMade`); absent records no choice. Setup and reset links ignore it.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -8635,7 +8638,7 @@ export interface paths {
         };
         /**
          * Your entries across profiles, newest logged or newest money day first
-         * @description Expenses, received payments, Owed entries and conversions on every profile you belong to (or the profiles you name), ordered by when each was logged (default) or, with order=occurredOn, by its money date. Everything on a profile, whoever logged it, Malafat's payments included; scheduled installments and retainer charges are not entries. No X-Mutaba3a-Profile. Unsorted entries are listed by GET /v1/inbox. Filters: occurredFrom with order=occurredOn; occurredBefore with order=occurredOn, or with loggedSince; loggedSince with the default order, at most 31 days back. Any other combination answers 422, since it could not be served from an index. A page is a snapshot: an entry edited or deleted later changes only when that page is read again (a deleted one is simply absent), so cache only the pages you re-read. With order=occurredOn an entry whose date changes between page reads can show twice or be missed until page one is read again: dedupe by id, and re-read page one after an edit. A settle shows as a received payment with settlesOwedId (its Owed is settled once paid in full, open before); a Malafat correction as a received payment with replacesPaymentId. In the default order each usually sits next to its partner; by money date they can be days apart.
+         * @description Expenses, received payments, Owed entries and conversions on every profile you belong to (or the profiles you name), ordered by when each was logged (default) or, with order=occurredOn, by its money date. Everything on a profile, whoever logged it, Malafat's payments included; scheduled installments and retainer charges are not entries. On a firm where you are a SUBMITTER (MUT-305), only the expenses you recorded. No X-Mutaba3a-Profile. Unsorted entries are listed by GET /v1/inbox. Filters: occurredFrom with order=occurredOn; occurredBefore with order=occurredOn, or with loggedSince; loggedSince with the default order, at most 31 days back. Any other combination answers 422, since it could not be served from an index. A page is a snapshot: an entry edited or deleted later changes only when that page is read again (a deleted one is simply absent), so cache only the pages you re-read. With order=occurredOn an entry whose date changes between page reads can show twice or be missed until page one is read again: dedupe by id, and re-read page one after an edit. A settle shows as a received payment with settlesOwedId (its Owed is settled once paid in full, open before); a Malafat correction as a received payment with replacesPaymentId. In the default order each usually sits next to its partner; by money date they can be days apart.
          */
         get: {
             parameters: {
@@ -18560,7 +18563,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         post: {
             parameters: {
@@ -18655,7 +18658,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a profile you own, change its default currency or its type
-         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373).
+         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         patch: {
             parameters: {
@@ -19025,7 +19028,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Who is on this profile, read-only (MUT-596) */
+        /**
+         * Who is on this profile, read-only (MUT-596)
+         * @description On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -19138,6 +19144,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/signup-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the signup choice, business or private, for your account (MUT-787)
+         * @description For a client that asks the choice after the account exists (the phone after a phone-first signup). `business` gives the business role when you don’t have it; `private` records the private choice and never takes the business role away. Either way `roles.choiceMade` is true from then on. Idempotent and repeatable, so no Idempotency-Key: the first time of each side is kept, and choosing business after private adds the role. Writes no audit row. Not open to a delegated token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignupChoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description The account’s roles, as /v1/me now reports them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountRoles"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a choice other than business or private */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records-export": {
         parameters: {
             query?: never;
@@ -19147,7 +19223,7 @@ export interface paths {
         };
         /**
          * The profile's records file
-         * @description Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat's connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported.
+         * @description Everything on the profile named by X-Mutaba3a-Profile, as the records file the signed-out portal restores (kind mutaba3a-local-records, origin hosted-export): every row as stored, the caller as the one person, without Malafat's connection or documents. Due items are posted first. Streamed; gzip when accepted. Receipt files come from GET /v1/records-export/receipts/{receiptId}. Audited as records.exported. On a firm, not for a SUBMITTER (MUT-305): 403 ROLE_NOT_PERMITTED { action: records-export }.
          */
         get: {
             parameters: {
@@ -19451,6 +19527,624 @@ export interface paths {
                 };
                 /** @description ATTACHMENTS_NOT_CONFIGURED (receipts only) */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A client's statement as a PDF: for the client or for the accountant
+         * @description MUT-665. The ledger card's statement (GET /v1/customers/{customerId}/statement) for a period and currency, so its figures match by construction. Hebrew, Arabic and English, fonts embedded, page x of y, the table header repeated on every page, "not a tax document". The ACCOUNTANT layout prints the QR to the live link for this client and currency only when one exists; printing never creates a link. Over 3000 lines: 422 STATEMENT_TOO_LONG. POST because of the note; nothing is recorded.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementPdfRequest"];
+                };
+            };
+            responses: {
+                /** @description The PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/statement-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client's live statement links, one per currency at most
+         * @description MUT-665. Owner only: an accountant or another member gets 403 READ_ONLY_PROFILE (NOT_OWNER), and the apps hide the section.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The live links */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            links: components["schemas"]["StatementLink"][];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a live statement link for the client in one currency, or get the one that exists
+         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateStatementLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description The live link that already exists */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementLink"];
+                    };
+                };
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn a live statement link off
+         * @description MUT-665. The link then answers 410 STATEMENT_LINK_OFF; its visitor sees the calm "no longer active" page. Undo within 10 minutes with POST …/restore. Owner only.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    linkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Turned off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-links/{linkId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo turning a statement link off
+         * @description MUT-665. Within 10 minutes of turning it off, and only while no newer live link exists for that client and currency (else 409 CONFLICT, details.reason STATEMENT_LINK_REPLACED). After 10 minutes: 409, details.reason RESTORE_WINDOW_PASSED. Owner only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    linkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description On again, the same link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason STATEMENT_LINK_REPLACED or RESTORE_WINDOW_PASSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-links/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The live statement a link opens
+         * @description MUT-665. Public, no sign-in. The token from the link's fragment, in the body. Every movement in the link's currency, the latest 500 listed. Counts an open.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The statement */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LiveStatement"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason STATEMENT_LINK_UNAVAILABLE: unknown token, archived client, or a closed or closing account */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description STATEMENT_LINK_OFF: the owner turned this link off (the visitor sees the same page as for 404) */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statement-links/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The live statement as a PDF
+         * @description MUT-665. Public, no sign-in. The CLIENT layout in the link's language, the whole statement, without any note. Over 3000 lines: 422 STATEMENT_TOO_LONG.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason STATEMENT_LINK_UNAVAILABLE: unknown token, archived client, or a closed or closing account */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description STATEMENT_LINK_OFF: the owner turned this link off (the visitor sees the same page as for 404) */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed, or STATEMENT_TOO_LONG */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests from this address */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -21415,6 +22109,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each plan includes: its limits in force and the changes announced
+         * @description MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plans, Starter first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPlans"];
+                    };
+                };
+                /** @description Unchanged since the `ETag` sent in `If-None-Match` */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/plan-limits-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the plan-limit notices shown up to a point as seen
+         * @description MUT-950: moves the person’s cursor forward to `through` (never past now, never back), so each notice and congratulations in GET /v1/billing `planNotices` shows once. Open in the lapse gate: it is the person’s own state.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanLimitsSeenRequest"];
+                };
+            };
+            responses: {
+                /** @description The cursor now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanLimitsSeen"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/receipts/read": {
         parameters: {
             query?: never;
@@ -21485,6 +22277,323 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bank-statements/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a bank or card statement to be read into its transactions (MUT-791)
+         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            responses: {
+                /** @description The same file was already being read, or read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Reading */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A statement read: its progress, and once DONE its rows (MUT-791) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a statement read and its file now (MUT-791) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/bank-statements/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the next pages of a statement (Cloud Tasks), or sweep (Cloud Scheduler) (MUT-791)
+         * @description With `{readId}`: claim the read for 90 s and read its next two pages; the last window ends it DONE. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes on one window, and delete expired reads with their files. Google OIDC only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StatementReadJobRequest"];
+                };
+            };
+            responses: {
+                /** @description An end state, a window read, or the sweep ran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementReadJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description retry: the OCR service timed out or is unavailable; or JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementReadJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-lookup": {
         parameters: {
             query?: never;
@@ -21536,6 +22645,895 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A firm’s bills, soonest due first
+         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                    status?: components["schemas"]["BillStatus"];
+                    vendorId?: string;
+                    currency?: components["schemas"]["Currency"];
+                    /** @description Bills due on or before this day (the phone's "due this week") */
+                    dueOnOrBefore?: string;
+                    /** @description Only OPEN bills due before the profile's today */
+                    overdue?: "true";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a bill the firm owes a vendor
+         * @description In its own amount and currency, never converted (ADR-004); the VAT is split out of the amount as an expense's. The vendor is saved to the profile (MUT-254). Not spend: its payments post the spend. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBillRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Bill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bills/{billId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A bill with its payments and receipts
+         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bill */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a bill (soft)
+         * @description Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a bill (optimistic, If-Match)
+         * @description Title, reference, notes, category and due date at any time. Vendor, currency, amount, VAT and issue date only while nothing is paid on it: 409 CONFLICT, details.reason BILL_HAS_PAYMENTS (a field sent with its current value is not a change). A currency changes only with its amount (422 AMOUNT_REQUIRED). null clears an optional field. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    billId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateBillRequest"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Bill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/bill-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bill payments, newest paid first
+         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                    billId?: string;
+                    vendorId?: string;
+                    status?: components["schemas"]["PaymentStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillPaymentPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Pay bills: posts the spend as read-only expenses
+         * @description Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBillPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillPayment"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bill-payments/{billPaymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A bill payment with its allocations
+         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    billPaymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The payment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillPayment"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bill-payments/{billPaymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a bill payment: its bills owe the money again, its expenses are removed
+         * @description Whole and final (B308-10): status REVERSED, every bill it paid reopens by that amount, every expense it posted is deleted, in one write. Record the corrected payment afresh. 409 CONFLICT ALREADY_REVERSED on a reversed one. A replay with the same Idempotency-Key answers the same. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    billPaymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReverseBillPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Reversed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BillPayment"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/summaries/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the firm owes, per currency, aged by days past due
+         * @description Open bills' outstanding amounts, one block per currency (never summed across currencies, ADR-004), in four buckets: not due (due on or after asOf), 1–30, 31–60 and over 60 days past due. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The day the aging is counted from; the profile's today when absent */
+                    asOf?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayablesSummary"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -23164,6 +25162,90 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/organizations/{organizationId}/members/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member’s firm role (MUT-305)
+         * @description OWNER, BOOKKEEPER or SUBMITTER (firm-books.md §4.2), where firm features are on. Under the organization’s lock: a firm keeps at least one OWNER (409 CONFLICT, details.reason LAST_OWNER), and an owned profile’s creator stays OWNER (PROFILE_CREATOR). Refused where firm features are off (NOT_FIRM) and on a firm whose members Malafat syncs (MANAGED_IN_MALAFAT). Audited membership.role_changed with { from, to }; the same role again changes nothing.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetMemberRoleRequest"];
+                };
+            };
+            responses: {
+                /** @description Set, or already that role */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            membership: components["schemas"]["Membership"];
+                        };
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown organization, or not a member of it */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason NOT_FIRM, MANAGED_IN_MALAFAT, PROFILE_CREATOR or LAST_OWNER */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -27412,6 +29494,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/plan-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The plans’ limits in force, the announced changes and the history */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlanLimits"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change plan limits
+         * @description MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminPlanLimitsRequest"];
+                };
+            };
+            responses: {
+                /** @description What was written, and the limits now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPlanLimitsApplied"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The limits break the rules */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/billing/grants": {
         parameters: {
             query?: never;
@@ -29060,6 +31232,120 @@ export interface paths {
                 };
                 /** @description Too many attempts from this address */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/get-started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Get started steps for this person (MUT-675)
+         * @description Which setup steps apply to you and which are finished, in the order the card shows them, and whether you dismissed the card. Done follows real facts and un-completes if the fact reverses (the Tax Authority connection ends, the last accountant invite is stopped). A step appears only when its feature is on for the account; an accountant with a grant gets none.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The steps and the dismissal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GetStarted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/get-started/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss the Get started card (MUT-675)
+         * @description Per person, so every device sees it. Idempotent, so no Idempotency-Key: a repeat keeps the first time. The steps stay listed for the hub. Writes no audit row.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The steps and the dismissal, now dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GetStarted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -30978,6 +33264,7 @@ export interface components {
                 /** @enum {boolean} */
                 operator?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
+                roles: components["schemas"]["AccountRoles"];
             };
             profiles: components["schemas"]["HostedProfile"][];
             limits: components["schemas"]["ProfileLimits"];
@@ -31051,6 +33338,11 @@ export interface components {
             recoveryCodesLeft: number;
             requiredForIssuing: boolean;
         };
+        AccountRoles: {
+            business: boolean;
+            accountant: boolean;
+            choiceMade: boolean;
+        };
         HostedProfile: {
             /** Format: uuid */
             id: string;
@@ -31081,6 +33373,15 @@ export interface components {
                 userId: string;
                 name: string | null;
             } | null;
+            /** Format: date-time */
+            createdAt: string;
+            address: {
+                line1: string;
+                city: string;
+                postalCode: string | null;
+                country: string;
+            } | null;
+            hasLogo: boolean;
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
@@ -31474,6 +33775,7 @@ export interface components {
             code?: string;
             recoveryCode?: string;
             claimCode?: string;
+            business?: boolean;
         };
         SelfServiceDoors: {
             signup: boolean;
@@ -33049,6 +35351,13 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
+            /** @description MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665. */
+            postedBy: {
+                /** Format: uuid */
+                billId: string;
+                /** Format: uuid */
+                billPaymentId: string;
+            } | null;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -34294,6 +36603,11 @@ export interface components {
             id: string;
             /** Format: uuid */
             expenseId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.
+             */
+            billId: string | null;
             filename: string;
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
@@ -34380,6 +36694,12 @@ export interface components {
                 confidence: number;
             };
             allocationNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                confidence: number;
+            };
+            unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor";
@@ -35451,9 +37771,16 @@ export interface components {
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
             carriedOver?: boolean;
+            address?: components["schemas"]["OrganizationAddress"];
         };
         /** @enum {string} */
         ProfileType: "PERSONAL" | "BUSINESS";
+        OrganizationAddress: {
+            line1: string;
+            city: string;
+            postalCode?: string;
+            country: string;
+        };
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -35502,6 +37829,10 @@ export interface components {
             pending: boolean;
             you: boolean;
         };
+        SignupChoiceRequest: {
+            /** @enum {string} */
+            choice: "business" | "private";
+        };
         RecordsFile: {
             /** @enum {string} */
             kind: "mutaba3a-local-records";
@@ -35539,6 +37870,79 @@ export interface components {
             ticket: string;
             /** @description A share link’s download: the viewer token its ticket was minted with. */
             viewerToken?: string;
+        };
+        StatementPdfRequest: {
+            /**
+             * @description CLIENT: A4 portrait with the letterhead, balance box and note. ACCOUNTANT: A4 landscape, every column, the QR to the live link when one exists, a checked-by line.
+             * @enum {string}
+             */
+            layout: "CLIENT" | "ACCOUNTANT";
+            currency: components["schemas"]["Currency"];
+            /** @description Lines before this date fold into the opening balance. */
+            from?: string;
+            /** @description Lines after this date are left out. */
+            to?: string;
+            language: components["schemas"]["StatementLanguage"];
+            /** @description A note to the client, printed on the CLIENT layout only; never on the public PDF. */
+            note?: string;
+        };
+        /**
+         * @description he | ar | en. Hebrew prints here even though neither app has a Hebrew interface (D17).
+         * @enum {string}
+         */
+        StatementLanguage: "ar" | "he" | "en";
+        StatementLink: {
+            /** Format: uuid */
+            id: string;
+            currency: components["schemas"]["Currency"];
+            language: components["schemas"]["StatementLanguage"];
+            /**
+             * Format: uri
+             * @description The link to share; the same every time it is read (the token is derived, never stored).
+             */
+            url: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+        };
+        CreateStatementLinkRequest: {
+            currency: components["schemas"]["Currency"];
+            language: components["schemas"]["StatementLanguage"];
+        };
+        LiveStatement: {
+            language: components["schemas"]["StatementLanguage"];
+            business: {
+                name: string;
+                idLine: string | null;
+                address: string | null;
+                /** @description A data: URL of the business logo, when it has one. */
+                logo: string | null;
+            };
+            client: {
+                name: string;
+            };
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            asOf: string;
+            opening: string;
+            /** @description The balance, always positive; `inCredit` says the direction. */
+            closing: string;
+            inCredit: boolean;
+            /** @description Only the latest 500 movements are listed; the opening balance carries the earlier ones. */
+            truncatedBefore: boolean;
+            lines: {
+                date: string;
+                movement: string;
+                document: string;
+                debit: string;
+                credit: string;
+                balance: string;
+            }[];
+        };
+        StatementLinkTokenRequest: {
+            token: string;
         };
         BillingOverview: {
             configured: boolean;
@@ -35602,6 +38006,7 @@ export interface components {
             /** @enum {string|null} */
             currentPlan: "starter" | "solo" | "business" | "firm" | "freelancer" | null;
             usage: components["schemas"]["BillingUsage"];
+            planNotices?: components["schemas"]["PlanNotice"][];
             starter?: {
                 /** Format: date-time */
                 chosenAt: string | null;
@@ -35749,6 +38154,24 @@ export interface components {
                 available: boolean;
             };
         };
+        PlanNotice: {
+            /** @enum {string} */
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+            from: number;
+            to: number;
+            /** @enum {string} */
+            direction: "increase" | "decrease";
+            /**
+             * Format: date-time
+             * @description Now for an increase; the first of the next Asia/Jerusalem month for a decrease.
+             */
+            effectiveFrom: string;
+            /**
+             * Format: date-time
+             * @description Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.
+             */
+            announcedAt: string;
+        };
         BillingPlan: {
             /** @enum {string} */
             plan: "solo" | "business" | "firm";
@@ -35764,14 +38187,15 @@ export interface components {
                     year: number;
                 } | null;
             };
-            limits: {
-                businesses: number;
-                partners: number;
-                documentsPerMonth: number;
-                scansPerMonth: number;
-            };
+            limits: components["schemas"]["PlanLimits"];
             launch?: components["schemas"]["BillingPlanLaunch"];
             comeback?: components["schemas"]["BillingPlanComeback"];
+        };
+        PlanLimits: {
+            businesses: number;
+            partners: number;
+            documentsPerMonth: number;
+            scansPerMonth: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -36083,6 +38507,32 @@ export interface components {
             /** Format: date-time */
             offeredAt: string;
         };
+        PublicPlans: {
+            plans: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                limits: components["schemas"]["PlanLimits"];
+                /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
+                scheduled: {
+                    /** @enum {string} */
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                    value: number;
+                    /** Format: date-time */
+                    effectiveFrom: string;
+                }[];
+            }[];
+        };
+        PlanLimitsSeen: {
+            /** Format: date-time */
+            seenAt: string;
+        };
+        PlanLimitsSeenRequest: {
+            /**
+             * Format: date-time
+             * @description The `announcedAt` of the latest notice the person was shown.
+             */
+            through: string;
+        };
         ReceiptReadJobResult: {
             /**
              * @description done: read, and the fields it found fill the suggestion's empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. off: SERVER_OCR is off. swept: the no-body sweep ran.
@@ -36097,6 +38547,80 @@ export interface components {
             /** Format: uuid */
             receiptId: string;
         };
+        StatementRead: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "DONE" | "FAILED";
+            failReason: string | null;
+            pagesTotal: number | null;
+            pagesDone: number;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            reading: {
+                /** @enum {string} */
+                kind: "card" | "bank" | "unknown";
+                /** @description The last four digits of the card or account; never more. */
+                accountTail: string | null;
+                statementDate: string | null;
+                /** @enum {string|null} */
+                currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+                transactions: components["schemas"]["StatementTransaction"][];
+                unreadable: components["schemas"]["StatementUnreadableRow"][];
+                /** @description Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread. */
+                checks: {
+                    page: number;
+                    printedMinor: string;
+                    readMinor: string;
+                    matches: boolean;
+                }[];
+            } | null;
+        };
+        StatementTransaction: {
+            page: number;
+            /** Format: date */
+            date: string;
+            description: string;
+            category: string | null;
+            /** @description Signed, in minor units of `currency`: negative is money out, positive money in. */
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            /** @description What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price. */
+            original: {
+                amountMinor: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+            } | null;
+            installment: {
+                number: number;
+                of: number;
+            } | null;
+            balanceMinor: string | null;
+            /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
+            rowKey: string;
+        };
+        StatementUnreadableRow: {
+            page: number;
+            /** @description The row as printed, for the person to type in. */
+            text: string;
+            /** @enum {string} */
+            reason: "date_unreadable" | "amount_unreadable" | "currency_unknown" | "sign_unknown" | "low_confidence";
+        };
+        StatementReadJobResult: {
+            /** @enum {string} */
+            status: "window" | "done" | "failed" | "busy" | "none" | "retry" | "swept";
+            enqueued?: number;
+            failed?: number;
+            expired?: number;
+            enqueueErrors?: number;
+        };
+        StatementReadJobRequest: {
+            /** Format: uuid */
+            readId: string;
+        };
         BusinessLookup: {
             taxId: string;
             /** @enum {string} */
@@ -36108,6 +38632,223 @@ export interface components {
             /** @description False for a dissolved, struck-off or deleted body: warn before invoicing it */
             active: boolean;
             address: string | null;
+        };
+        BillPage: {
+            items: components["schemas"]["Bill"][];
+            nextCursor: string | null;
+        };
+        Bill: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vendorId: string;
+            /** @description The vendor as typed */
+            vendor: string;
+            currency: components["schemas"]["Currency"];
+            /** @description The bill's total (gross), in its own currency; never converted */
+            amount: string;
+            vat: components["schemas"]["ExpenseVat"] & unknown;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issueDate: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate: string;
+            status: components["schemas"]["BillStatus"];
+            paymentState: components["schemas"]["BillPaymentState"];
+            /** @description What POSTED bill payments paid on it */
+            paid: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            outstanding: string;
+            /** @description Outstanding and due before the profile's today */
+            overdue: boolean;
+            daysOverdue: number;
+            title: string | null;
+            /** @description The vendor's own invoice number */
+            reference: string | null;
+            notes: string | null;
+            /** Format: uuid */
+            categoryId: string | null;
+            receiptIds: string[];
+            /** Format: uuid */
+            createdByUserId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        BillStatus: "OPEN" | "SETTLED";
+        /** @enum {string} */
+        BillPaymentState: "UNPAID" | "PARTIAL" | "SETTLED";
+        CreateBillRequest: {
+            /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */
+            vendor: string;
+            vendorDetails?: components["schemas"]["VendorDetails"];
+            currency: components["schemas"]["Currency"];
+            /** @description The total (gross), greater than zero, in the currency's digits */
+            amount: string;
+            /** @description The VAT inside the amount (split by the server, as an expense's). Absent or null records none */
+            vat?: {
+                treatment: components["schemas"]["VatTreatment"];
+                /** @description The rate in basis points (1700 = 17 %). STANDARD_RATED needs 1..10000 (422 VAT_RATE_INVALID); the other treatments store 0. */
+                rateBasisPoints: number;
+            } | null;
+            /** @description Not more than ten years before or after the profile's today (422 DATE_INVALID) */
+            issueDate: string;
+            /** @description On or after issueDate (422 DUE_BEFORE_ISSUE) */
+            dueDate: string;
+            title?: string | null;
+            reference?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            notes?: string | null;
+            /**
+             * Format: uuid
+             * @description D8: a READY To-review receipt of this profile, filed to the bill in the same write. 404 unknown; 409 RECEIPT_ALREADY_FILED; 409 RECEIPT_NOT_READY
+             */
+            receiptId?: string;
+        };
+        BillDetail: components["schemas"]["Bill"] & {
+            /** @description Newest paid first, POSTED and REVERSED */
+            payments: components["schemas"]["BillPaymentOnBill"][];
+            receipts: components["schemas"]["ExpenseReceipt"][];
+        };
+        BillPaymentOnBill: {
+            /** Format: uuid */
+            billPaymentId: string;
+            number: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            paidOn: string;
+            method: components["schemas"]["PaymentMethod"];
+            status: components["schemas"]["PaymentStatus"];
+            /** @description What this payment paid on this bill */
+            amount: string;
+            /** @description Its share of the bill's VAT; null when the bill has none recorded */
+            vat: string | null;
+            /** Format: uuid */
+            postedExpenseId: string | null;
+        };
+        UpdateBillRequest: {
+            /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */
+            vendor?: string;
+            vendorDetails?: components["schemas"]["VendorDetails"];
+            currency?: components["schemas"]["Currency"];
+            /** @description Read in the merged currency's digits; a currency changes only with its amount (422 AMOUNT_REQUIRED) */
+            amount?: string;
+            /** @description The VAT inside the amount (split by the server, as an expense's). Absent or null records none */
+            vat?: {
+                treatment: components["schemas"]["VatTreatment"];
+                /** @description The rate in basis points (1700 = 17 %). STANDARD_RATED needs 1..10000 (422 VAT_RATE_INVALID); the other treatments store 0. */
+                rateBasisPoints: number;
+            } | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issueDate?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate?: string;
+            title?: string | null;
+            reference?: string | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            notes?: string | null;
+        };
+        BillPaymentPage: {
+            items: components["schemas"]["BillPayment"][];
+            nextCursor: string | null;
+        };
+        BillPayment: {
+            /** Format: uuid */
+            id: string;
+            /** @description BILLPAY-YYYY-NNNN, gap-free per profile and year of paidOn */
+            number: string;
+            /**
+             * Format: uuid
+             * @description The one vendor every bill it pays shares
+             */
+            vendorId: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            paidOn: string;
+            method: components["schemas"]["PaymentMethod"];
+            reference: string | null;
+            notes: string | null;
+            status: components["schemas"]["PaymentStatus"];
+            /** Format: date-time */
+            reversedAt: string | null;
+            reversalReason: string | null;
+            allocations: components["schemas"]["BillAllocation"][];
+            /** Format: uuid */
+            createdByUserId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BillAllocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            billId: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description D9: this share of the bill's VAT, rounded on the running total so a settled bill's live shares add up to its VAT exactly; null when the bill has none */
+            vat: string | null;
+            /**
+             * Format: uuid
+             * @description The expense this share posted (read-only, soft-deleted by a reversal)
+             */
+            postedExpenseId: string | null;
+        };
+        CreateBillPaymentRequest: {
+            currency: components["schemas"]["Currency"];
+            /** @description Greater than zero; fully allocated (422 PAYMENT_NOT_FULLY_ALLOCATED) */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not later than the organization's today and not more than ten years (3660 days) before it: 422 DATE_INVALID with details.bound future or past. */
+            paidOn: string;
+            method: components["schemas"]["PaymentMethod"];
+            reference?: string | null;
+            notes?: string | null;
+            /** @description Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR) */
+            allocations?: {
+                /** Format: uuid */
+                billId: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
+            /**
+             * Format: uuid
+             * @description Pay this vendor's open bills in the currency, oldest due first
+             */
+            vendorId?: string;
+        };
+        ReverseBillPaymentRequest: {
+            reason: string;
+        };
+        PayablesSummary: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            asOf: string;
+            /** @description One block per currency with open bills, by code; never summed across currencies */
+            currencies: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                outstanding: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                overdue: string;
+                openBills: number;
+                overdueBills: number;
+                aging: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    notDue: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    days1To30: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    days31To60: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    days60Plus: string;
+                };
+            }[];
         };
         CreateLibraryReceiptUploadRequest: {
             filename: string;
@@ -36298,6 +39039,17 @@ export interface components {
             /** @enum {boolean} */
             firmEnabled: false;
         };
+        Membership: {
+            /** Format: uuid */
+            organizationId: string;
+            role: components["schemas"]["MembershipRole"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SetMemberRoleRequest: {
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+        };
         /** @description MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile. */
         ReceiptEditRates: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -36395,13 +39147,6 @@ export interface components {
             passwordChangedAt: string;
             /** Format: date-time */
             lastSignInAt: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        Membership: {
-            /** Format: uuid */
-            organizationId: string;
-            role: components["schemas"]["MembershipRole"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -36886,6 +39631,128 @@ export interface components {
             failed: number;
             incomplete: boolean;
         };
+        AdminPlanLimits: {
+            limits: {
+                starter: components["schemas"]["PlanLimits"];
+                solo: components["schemas"]["PlanLimits"];
+                business: components["schemas"]["PlanLimits"];
+                firm: components["schemas"]["PlanLimits"];
+            };
+            scheduled: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+            }[];
+            history: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+        };
+        AdminPlanLimitsApplied: {
+            /** @description The rows written; empty when nothing changed. */
+            changed: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+            /** @description Announced changes the request replaced. */
+            cancelled: number;
+            limits: {
+                starter: components["schemas"]["PlanLimits"];
+                solo: components["schemas"]["PlanLimits"];
+                business: components["schemas"]["PlanLimits"];
+                firm: components["schemas"]["PlanLimits"];
+            };
+            scheduled: {
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+            }[];
+            history: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                plan: "starter" | "solo" | "business" | "firm";
+                /** @enum {string} */
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                value: number;
+                previousValue: number;
+                /** Format: date-time */
+                effectiveFrom: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: string;
+                /** Format: uuid */
+                batchId: string;
+                /** Format: date-time */
+                cancelledAt: string | null;
+            }[];
+        };
+        AdminPlanLimitsRequest: {
+            limits: {
+                starter?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                solo?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                business?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+                firm?: {
+                    businesses?: number;
+                    partners?: number;
+                    documentsPerMonth?: number;
+                    scansPerMonth?: number;
+                };
+            };
+        };
         CreateEntitlementGrantRequest: {
             /** Format: uuid */
             userId?: string;
@@ -37259,6 +40126,15 @@ export interface components {
         Unsubscribed: {
             /** @enum {boolean} */
             unsubscribed: true;
+        };
+        GetStarted: {
+            steps: components["schemas"]["GetStartedStep"][];
+            dismissed: boolean;
+        };
+        GetStartedStep: {
+            /** @enum {string} */
+            id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
+            done: boolean;
         };
         TaxAuthorityReminderSummary: {
             dryRun: boolean;

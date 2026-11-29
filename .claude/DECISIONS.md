@@ -3907,6 +3907,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - Clients must deploy after the server: the request schema is strict, so an older server answers 422 VALIDATION_FAILED (zod issue: unrecognized key `currency`).
 - Clients send `amount`, formatted in the **new** currency's digits, whenever they send `currency`, whatever their changed-fields diff says (ILS 12.50 → USD 12.50 has equal minor units but still needs the amount).
 - `AMOUNT_REQUIRED` and `SAME_CURRENCY` are now in the published 422 reasons list.
+- *(2026-11-29, MUT-277)* The portal's expense edit drawer now offers the currency and sends `amount` + `currency` together whenever either changed (`updateExpenseMoney`), neither when both are unchanged.
 
 ---
 
@@ -4085,6 +4086,17 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **O3.** A request doesn't bump the profile's `version`, so the owner's open edit form keeps its If-Match.
 - **Records export by firm members.** ADR-156 lets any member export a profile. A firm BOOKKEEPER can be created today (`firm-enable` + `grant`), so gating the export by role belongs to MUT-305 (Jira comment 12253), not to this ticket. Roles stay inert until then.
 - **Local mode (merge with MUT-286/287/325, 2026-10-20).** A device has no operator: its profiles always have firm features off and nothing requested, and its one person's memberships are all OWNER. The local snapshot format went 1 → 2 with a migration that writes exactly that, the signed-in export writes the same, and the portal hides the firm request signed out.
+
+**MUT-305 amendment (2026-11-29; `.claude/designs/mut-305-firm-roles.md`; built on `claude/amazing-chaplygin-821be4`, server only; R1, R2, R6, R7 decided by Basel on 2026-11-29)**:
+- **Decision 2 is enforced.** `sessionAccessFor` / `sessionScopesFor` take the role (`firmRoleOf`), and `requireScope`, the store guard and `GET /v1/me` `access` all read them (D1). `FIRM_ROLE_MATRIX` (`server/src/auth/firm-roles.ts`) is drift-tested against the brief. A role never widens what the profile allows.
+- **R1, where roles apply.** Firm features on **or** members synced by Malafat (`memberSyncAt`). *Override log, decision 2's "inert while the flag is off":* *What:* roles were inert unless `firmEnabledAt`. *Replaced by:* they also apply on a Malafat-synced firm. *Why:* MUT-594 syncs roles there on purpose, and Basel put "an associate sees only their own expenses, no firm totals" on MUT-305 (comment 13308, MUT-596 scenario 4). *Date:* 2026-11-29.
+- **R2.** The brief's table gains `integration` (none for all) and `issuing` (OWNER and BOOKKEEPER as session, SUBMITTER none), so every writability domain has a role row (tested). *Override log, MUT-723 decisions 1 and 3 (2026-11-23):* *What:* only partners (OWNER) issue; bookkeepers only see documents. *Replaced by:* OWNER and BOOKKEEPER both issue. *Why:* Basel, 2026-11-29. *Date:* 2026-11-29. MUT-723's brief and ADR must use this table.
+- **R3, refusals.** What the role removes is 403 `ROLE_NOT_PERMITTED` `{ domain | action, role }`; what the profile already refuses stays `READ_ONLY_PROFILE`; another person's row under `own` is a 404.
+- **R4/R5, `own` (O7).** A SUBMITTER holds `expenses:read/write`; the store guard allows only `SUBMITTER_OWN_WRITES` (their expenses, receipts, the resolved vendor, the lazy category seed) and narrows reads and the two expense writes to their rows in the store (`ExpenseFilter.createdByUserId`, receipts by `uploadedByUserId`). Groups, categories and moves are refused. The upload cap (`countPendingSince`) stays per profile. `GET /v1/entries` keeps only their own expenses on such a firm.
+- **R6, records export (comment 12253).** On a profile where roles apply, the OWNER and the BOOKKEEPER (Basel, 2026-11-29); a SUBMITTER is refused. Elsewhere ADR-156 is unchanged.
+- **R7, role changes.** `memberships.setRole` under the organization's lock and `PUT /admin/v1/organizations/{organizationId}/members/{userId}/role`: a firm keeps one OWNER (`LAST_OWNER`, D4), an owned profile's creator stays OWNER (`PROFILE_CREATOR`), Malafat-synced firms are refused (`MANAGED_IN_MALAFAT`), and so are profiles without firm features (`NOT_FIRM`). This replaces the operator grant's `ROLE_CHANGE_NOT_SUPPORTED` path for firms (ADR-163 D7); the owner's own role change is MUT-306's `PATCH /v1/members/{userId}`, reusing `setRole`.
+- **Portal and phone hiding (2026-11-29, brief §10, DR2 as approved):** a submitter's portal is Expenses only and opens there (`src/hosted/data/roleAccess.ts`, the `ProfileLayout` redirect); the phone hides Income, Convert, money summaries, Clients, Groups and firm-wide actions by `access` and `role`. Two server additions: `/v1/me` `role` is published wherever roles apply (R1), and `income` has nothing to record where capture is `none` (API 1.220.0-mut305). *Override log, MUT-300 C6 ("`role` null while not a firm"):* *What:* role published only when `firm`. *Replaced by:* published wherever roles apply. *Why:* R1 (Basel approved). *Date:* 2026-11-29.
+- **Not here:** DR8's approval queue, invites (MUT-306), approval and `expenses:approve` (MUT-307), `close:write` (MUT-312). The Membership fingerprint (decision 11) already landed with MUT-300's merge.
 
 ---
 
@@ -7673,6 +7685,19 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 2. The unclaimed sweep calls it once per accountant on exactly the days the digest mail is due (a customer of his was reminded today, or an unpaid one goes within a week), after the digest. Body: counts only, never a name or address. The sweep summary gains `pushed`.
 3. Payload `data`: `{ kind: 'unclaimed_digest', customerUserId }`, the customer reminded today, else the one nearest removal. The phone finds that customer in the desk list (`GET /v1/accountant/customers`) and opens its book; when it is not found (claimed or removed meanwhile) it opens the desk.
 4. The phone asks for permission once, after the first customer is added through Add customer, with a short sheet before the system dialog. Not now or a refusal registers nothing and is remembered; nothing else changes. A person who allowed earlier registers silently at launch.
+## ADR-356: The Signup Choice Comes Before the Password and Sets the Business Role; the Business Screen Takes the Full Address (MUT-788, extends ADR-287, ADR-344 and MUT-787)
+
+**Status**: Accepted (2026-11-29; Basel's decisions on the wireframes, plus the full-address and Get-started persistence follow-up the same day).
+
+**Decision**:
+1. A SIGNUP link asks the path first: "For a business" or "For my own expenses", required, no default. Then the password, the passkey offer (MUT-619, when offerable), then the path.
+2. The choice is sent with the redeem as `business`; `User.businessAt` is set in the redeem's transaction (MUT-787's flag, never the accountant flag).
+3. The redeem sends the defaults (ILS, the browser's zone). Name, currency and zone are not asked on the password step.
+4. The business screen asks name, currency, a full address (line, city, optional postal code, country) and creates a BUSINESS profile beside the personal one (MUT-731: Starter allows one).
+5. There is one Get started card: MUT-676's (ADR-345), fed by MUT-675's steps (ADR-344). A business account (`businessAt`, or an owned business profile) gets two more steps, "Add a client" and "Record an expense", first in the list, each done while one of its own business profiles has a client or an expense. The card keeps MUT-676's rule: it stays until every step is done or the person hides it, kept on the server for every device. The earlier separate MUT-788 card with a 14-day window was dropped at the merge with main (no duplicate component).
+
+**Consequences**: The signup choice is the only place `businessAt` is set at signup. A business created later sets it through the profile route (MUT-787). A business sees more than two Get started rows when other steps apply (invoicing, scan, accountant, Claude); the wireframe's "two items only" held for MUT-788's own card, which no longer exists.
+
 ## ADR-342: A Guide's Button Sits Only Where the Person Can Do What It Teaches, and a Guide May Open Over a Page Drawer (MUT-679, epic MUT-672; extends ADR-341)
 
 **Status**: Accepted (2026-11-28; the plan was reviewed by the founder, who asked for the build).
@@ -7685,7 +7710,204 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
 
-## ADR-353: Money Writes on a Malafat Firm Follow the Person's Role, Not a Writer of Record (MUT-712, MUT-715; overrides ADR-037 decision 7 for `payments` and `capture`)
+---
+
+## ADR-361: The Portal Shows Bills Under Spent, One Currency and One Bill per Payment at a Time; a Receipt Becomes a Bill on Its Review Page; Due Soon Is Butter (MUT-309, epic MUT-298; consumes ADR-360)
+
+**Status**: Accepted (2026-11-29; Basel approved the brief's D1–D7 as recommended, "Yes, build it"). Built, not yet run.
+**Context**: MUT-309 puts MUT-308's bills API in the portal. Brief: `.claude/designs/mut-309-portal-bills.md`; wireframe `mut-309-portal-bills-wireframe.html`.
+
+**Decision**:
+1. **Who sees bills**: `profile.firm` and `access.bills` read or read-write, signed in (`billsVisible`); writing needs read-write on a writable profile (`billsWritable`). Nothing else asks the server (no 409 `NOT_A_FIRM` in normal use).
+2. **D1**: a To-review receipt becomes a bill through an Expense · Bill switch on its review page (`?as=bill`), not a drawer over it, so the receipt stays beside the form. Save bill sends `receiptId` (one call, B308-13).
+3. **D2**: Bills is the last Expenses tab (after Receipts), overriding DR1's order, written before the Receipts tab existed.
+4. **D3, override of DR7 on the web**: due soon (today and the next seven days) is butter (`badge-warning`), not peach: DESIGN.md gives peach no web role. Overdue rose, partly paid neutral, paid mint, unpaid-and-later no pill. MUT-310 follows.
+5. **D4**: the portal pays one bill per payment (explicit allocation to that bill). Paying several of one vendor's bills (the API's `vendorId`) is a follow-up.
+6. **D5/D6**: a new bill is due 30 days after its bill date unless changed; "due soon" is seven days.
+7. **D7**: Home's Waiting lane lists bills due, by vendor and days, never amounts (home shows no totals).
+8. **We owe** sits beside Owed to us on the Owed page for the currency the switch shows; the switch covers both sides' currencies; a failed payables read never blanks Owed to us.
+
+**Consequences**: no server change. The VAT row of the expense form is reused by the bill form through a type cast (TD-393). MUT-312 adds the closed-month banner in the same banner slots.
+
+## ADR-360: Vendor Bills Are Firm-Only, Session-Only Liabilities; a Bill Payment Is Fully Allocated to One Vendor and Posts One Read-Only Expense per Allocation; the VAT Share Is Rounded on the Running Total (MUT-308, epic MUT-298; builds ADR-099 d4/d5)
+
+**Status**: Active (built 2026-11-29, not yet verified or merged; Basel's yes needed to merge).
+**Date**: 2026-11-29
+**Context**: MUT-308 builds firm-books §8 (ADR-099 d4): a firm records a bill due later, pays it in parts and sees what it owes, without counting the same money twice. MUT-309 (portal) and MUT-310 (phone) consume the API. Brief: `.claude/designs/mut-308-bills-api.md` (decisions B308-1..17).
+
+**Decision**:
+1. **Firm only, session only.** Every bills route on a profile without `firmEnabledAt` answers 409 `CONFLICT` `NOT_A_FIRM` (an existing code with a reason, no new code). Security `PERSON`: no Malafat key, no delegated token. A new writability row `bills` (`bills:read`, `bills:write`; apiKey none, session read-write, writer USER). Accountants don't read bills yet (not in `ACCOUNTANT_DOMAINS`).
+2. **A bill is a liability, never spend.** Spend is expenses only. Each allocation of a bill payment posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, its VAT share) carrying `billPaymentId` and `billId`. Paying creates the spend and lowers what is owed in one transaction; reversing removes both.
+3. **Posted expenses are read-only** (D7): PATCH, DELETE and move answer 409 `POSTED_BY_BILL` with `billId`. They change only by reversing the payment.
+4. **A bill payment is fully allocated to one vendor's bills in one currency**: explicit allocations adding up to the amount, or `vendorId` for oldest due first. Allocation reuses `payments/allocate.ts` through an adapter (a bill is a receivable whose customer is its vendor) and is checked again inside the write, under the profile's row lock. Numbered `BILLPAY-YYYY-NNNN`, gap-free per profile and year.
+5. **D9's VAT split is computed on the running total**: `round½↑(vat × paidAfter / gross) − vatPostedBefore`, clamped to the part and to what VAT is left; the settling part takes exactly the rest. A settled bill's live shares add up to its VAT exactly, and many small parts never drift.
+6. **Editing a paid bill**: only title, reference, notes, category and due date; money fields and the issue date answer 409 `BILL_HAS_PAYMENTS` (a field re-sent with its current value isn't a change). Deleting is refused while paid; it frees the bill's receipt.
+7. **One receipt, one record** (D8): `expense_receipts.billId` with a CHECK that at most one of `expenseId`/`billId` is set, and FILED exactly when one is.
+8. **No local-mode change**: a device never has a firm, so bill maps stay outside the memory store's snapshot (as issuing), and `ExpenseRecord.billPaymentId`/`billId`, `ExpenseReceiptRecord.billId` are optional fields set only on posted rows. The local format stays 23.
+
+**Not in this ADR**: month close (`PERIOD_CLOSED` on bill writes) is MUT-312; roles (SUBMITTER none on bills) are MUT-305; STAFF bills are MUT-311; vendor credit notes are later.
+
+**Consequences**: MUT-309 reads `GET /v1/me` `access.bills` and the firm flag to show Bills; MUT-310's outbox sends `POST /v1/bill-payments` with an Idempotency-Key and retries safely (MUT-709's client request key). MUT-313's VAT summary leaves out expenses with `billPaymentId` and counts bill VAT by issue date.
+
+## ADR-344: The Get Started State Is Derived From Real Facts and Never Clicked; Its One Stored Answer Is the Person's Dismissal (MUT-675, epic MUT-672)
+
+**Status**: Accepted (2026-11-28; Basel approved the plan's three defaults).
+
+**Context**: The portal's and the phone's Get started cards (MUT-676, MUT-677) must agree on which setup steps are done, and a dismissal must follow the person across devices.
+
+**Decision**:
+1. `GET /v1/me/get-started` returns `{ steps: [{ id, done }], dismissed }`; `POST /v1/me/get-started/dismiss` stores the dismissal. Both are person-level (session or device session, no profile header), on the guarded store, like billing's person reads. Agents and Malafat delegates are refused by the default deny.
+2. The steps are rules over facts (`server/src/get-started/steps.ts`, pure) read by `facts.ts` across every profile the person owns: `invoicing` (any issuing profile has its details and numbering in), `tax_authority` (the connection is good; only on a plan that includes it, ADR-282, and where the server has it configured), `scan` (a scan was ever counted), `accountant` (a pending or active invite on an owned profile; the `accountant_access` feature), `claude` (a live agent grant; the `agent_access` feature). Done follows the fact and un-completes when it reverses. An accountant with a grant gets no steps.
+3. The only stored answer is `users.getStartedDismissedAt` (nullable, first dismissal kept, no backfill). The steps stay listed after a dismissal for the hub.
+4. Nothing about the card is logged and no audit row is written.
+
+**Consequences**: A new step is a rule and a fact, with no migration. The column is named `getStartedDismissedAt` (the users table's camelCase). The API is 1.217.0-mut675 (additive). The Flutter copy of the API contract follows with MUT-677.
+
+## ADR-353: A QR's Exact Fields Win Over the Printed Text (Override of MUT-557 D6; MUT-490)
+
+**Status:** Accepted (2026-11-29, Basel confirmed; MUT-490, epic MUT-298). Overrides MUT-557's D6 ("the text's own reading wins a field"). Plan and code: `server/src/receipts/extract/extract.ts`, `qr-tlv.ts`.
+
+**Context:** the sidecar decodes an e-invoice's QR (MUT-557). A ZATCA or JoFotara QR holds the seller, VAT number, time, total and VAT exactly, so it is more reliable than OCR. MUT-490's acceptance criteria say the QR value wins when it disagrees with the OCR total.
+
+**Decision:**
+1. For each field, a QR reading wins over the printed text's reading of the same field. The reader still never changes a stored field (fill-absent, AC3 of MUT-441).
+2. A QR money reading (currency, total, VAT) replaces the printed money group whole, so no currency or VAT rate from the text stays beside a total it does not describe.
+3. The TLV parser fills money only at three decimals (JOD). Two-decimal SAR totals are left out until the API takes SAR (MUT-278).
+
+**Consequences:** the allocation-number test now asserts the QR wins. No allocation-number QR parser is registered yet, so production is unchanged. A future allocation parser inherits this rule.
+
+## ADR-345: The Get Started Card Is One Shared Row List on Home and a Fourth You Part; a Row Opens Its Guide When a Guide File Exists, Else the Feature (MUT-676, epic MUT-672; builds on ADR-341, ADR-344)
+
+**Status**: Accepted (2026-11-29; Basel approved the plan's five defaults, "Yes, build it").
+
+**Decision**:
+1. The card sits above Home's lanes on Receipts & to-dos only (never on In & out, never signed out on this device). It reads `GET /v1/me/get-started` once per Home mount and on focus (`staleTime: 0`, `refetchOnMount: 'always'`), so a step finished on another page shows at the next visit. Hide is optimistic and rolled back if the server refuses.
+2. The card is shown while steps apply, the person has not hidden it and not every step is done; finished means it simply goes (no done state, no celebration; the scene and motion are specified, not built). `cardVisible`, `progressOf` and `targetOf` are pure (`src/hosted/data/getStarted.ts`).
+3. A row opens its guide when the step has one (`GET_STARTED_GUIDES`) and the file exists (`isGuideId`), else its feature: Scan opens the profile's receipts, Claude opens the Connect Claude drawer over the page, the others the setup or Sharing page of the profile that qualifies. When MUT-680 and MUT-681 add guide files, a step gains its guide with one line.
+4. You gains a fourth part, Get started (`YOU_PARTS`), offered only when the person has steps. It lists every step, whether or not the card was hidden. The card and the hub share `GetStartedRows`.
+5. No analytics: nothing about the card is logged (ADR-344 d4); the guide's own events fire when its viewer opens.
+
+**Consequences**: A new step is the server's rule plus a label and, if it has a guide, one line. The accountant with a grant has no card and no part.
+
+## ADR-354: The Portal Gets Hebrew Too; Arabic and English Stop Being Its Only Languages (Override of the portal's Arabic-and-English-only rule; MUT-682, epic)
+
+**Status:** Accepted (2026-11-29, Basel, in chat). Overrides the portal rule set on 2026-10-27 during MUT-458 planning ("portal shouldn't be in hebrew"), recorded in project memory and the project `CLAUDE.md` ("the portal is Arabic and English"). That rule is replaced by this ADR.
+
+**Context:** MUT-682 (epic, Backlog) makes Hebrew a third interface language across the phone app, the portal, the server and emails. Its 2026-11-22 decisions already put the portal in scope. The earlier rule and the epic contradicted each other, so the rule is replaced rather than left to conflict.
+
+**Decision:**
+1. The portal ships `he.json` next to `ar.json` and `en.json`, with a language picker that offers עברית, RTL layout and the Hebrew font (IBM Plex Sans Hebrew, per MUT-682 decision 4). Tracked by MUT-686.
+2. Default language is unchanged in shape: a Hebrew browser opens in Hebrew, anything else in Arabic (ADR-077 still holds for every other case). A person's own choice overrides it.
+3. Scope limits from MUT-682 stay: the landing page, legal pages and store listings wait for approved copy and a lawyer's review of the Hebrew terms and privacy policy (MUT-689).
+4. The portal's Hebrew copy is drafted from the MUT-682 glossary and must be covered by the missing-key test, so no Hebrew key is absent.
+
+**Consequences:** the portal's "Arabic and English only" constraint no longer applies. The project `CLAUDE.md` line and the portal's i18n notes are updated to match. Hebrew portal work now lands under MUT-686 and MUT-682.
+## ADR-355: A Client's Statement Downloads as a CSV Built in the Browser From the Existing Statement Endpoint; the Drawer Shows the Period, the File Has One Block Per Currency (MUT-9)
+
+**Status**: Accepted (2026-11-29; the brief `.claude/designs/mut-9-client-statement-export.md` was approved by the founder with the recommended answers to D1 to D7).
+
+**Decision**:
+1. **D1: the CSV is built on the device from `GET /v1/customers/{id}/statement`**, not by a new server route. No API change, no migration, no contract bump; one code path signed in and signed out (local mode answers the same route, ADR-217 D9). Billed, received and balance are the server's `totals.debit`, `totals.credit` and `closingBalance`, copied, never recomputed, so they are the figures the ledger card shows and reconcile with Owed by construction (ADR-218). Revisit with a server path when the PDF follow-up needs the archival route.
+2. **D2: the range is the ledger card's Period** (All, This month, Last 3 months, This year); no range picker. A custom From and To is a follow-up.
+3. **D3: Billed is `totals.debit`, Received is `totals.credit`**, as the card does; credit lines read "Credit" in the Type column.
+4. **D4: the CSV writer is duplicated** into `src/lib/csv.ts` (the portal may not import `server/src`), with the server test's vectors copied; TD-381 tracks making the server import the shared file.
+5. **D5: a drawer** (`?statement=true`), not a one-tap download: it shows the period and the currencies the file will hold and hosts the error banner.
+6. **D6: Details** is built from what a statement line has: the origin (installment "2 of 4", retainer month, an Owed's title), the payment method and reference, a credit's or reversal's reason. A richer line title is a separate contract change.
+7. **D7: the phone** export is its own ticket, on the same endpoint and file layout.
+8. **File rules**: UTF-8 BOM, CRLF, RFC 4180 quoting, the OWASP formula guard on text only (amounts stay raw so a negative stays a number); ASCII digits and ISO dates in the data and the same column order in Arabic and English, headers translated; one file with a block per currency, one currency fetched after another; at most 20,000 lines per currency (the period pack's ceiling), else "Choose a shorter period".
+9. **One statement entry point for CSV and PDF** (Basel, 2026-11-29, added after MUT-665's design). The ledger card carries one "Statement" button, never a second "Print / Save PDF" beside it. MUT-665 grows this drawer instead of adding a `StatementPrintDialog`:
+   - **Format, at the top:** For the client (PDF), For the accountant (PDF), Spreadsheet (CSV).
+   - **Period, shared by every format:** the card's Period by default; MUT-803's range goes here.
+   - **PDF only:** currency, language and note. The CSV holds every currency.
+   - **Live link section:** owner only, and only on the PDF formats.
+   - **Signed out:** only Spreadsheet shows, so the drawer is today's.
+   - **Phone:** the same idea applies to MUT-665's send sheet. The CSV (MUT-802) is a third format there, not a separate action.
+   - **What changes for MUT-9:** its button label and its six QA flows change only when MUT-665 ships (one extra step: pick Spreadsheet).
+
+**Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
+
+## ADR-366: Plan Limits Are Stored Change Rows With Effective Dates; an Increase Applies at Once, a Decrease From the First of Next Month; the Lock Enforces the High-Water Count (MUT-950, epic MUT-949)
+
+**Status**: Accepted (2026-11-29; Basel approved D1 to D3). Brief `.claude/designs/mut-950-plan-limits-data.md`. API 1.226.0-mut950.
+
+**Decision**:
+1. **Rows, not a constant:** `plan_limit_changes` is append-only (plan, field, value, previous value, effective-from, created-by, batch, cancelled-at). The value in force is the live row with the latest effective-from not after now; none means the code value (`PLAN_LIMITS` stays the fallback, so with no rows every limit is today's).
+2. **Increase now, decrease next month:** per field, a value above the one in force is effective at once; below it, from the first instant of the next Asia/Jerusalem month, so a running meter never shrinks. A new change to a field cancels its pending ones (the rows stay as history). The operator names only what changes; the rest keeps the table's end state, so an unrelated edit leaves an announced decrease alone.
+3. **Validation on the timeline:** the table must hold now and at every instant an announced change lands: Starter ≤ Solo ≤ Business ≤ Firm per field, whole numbers 0–1,000,000, at least 1 business, document and scan, Starter partners 0 (D3).
+4. **The history is the audit trail (D1):** a plan change belongs to no profile and `AuditEvent` needs one, so the rows carry who and when, and each change is one log line.
+5. **A decrease never locks (D2):** new businesses and partners are refused at the number in force; the read-only lock (`applyBusinessCap`, plan change) uses the highest count ever in force. Consequence: a raise that is later lowered leaves enforcement at the raised count for good.
+6. **One cached read:** the store serves the rows from a one-minute in-process cache (last good rows on a failure, the code values when there never was one); its own writes drop it. A change shows on every instance within a minute. `GET /v1/plans` is public and cached the same way (`ETag`, 304).
+7. **Seen once:** `users.planLimitsSeenAt` is a cursor over announced changes; `GET /v1/billing.planNotices` lists the person's unseen ones for their own plan (a congratulations for an increase, a notice for a decrease); a new person starts at their creation.
+
+**Consequences**: the hard/soft/never-refused sets, the gift rule and the two switches stay in code and env. The operator console (MUT-951), portal (952), website (953) and phone (954) read `GET /v1/plans`. A limit lowered below what someone already uses refuses only the next addition.
+## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
+
+**Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).
+
+**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
+
+**Decision:**
+1. `User.businessAt` (nullable): set by the person's own choice (the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile). A grant never sets it. **The role is never turned off** (Basel, 2026-11-29, mut-789 brief Q3: a private person can add a business to become a business, and stays one); there is no switch under You and no route that clears it.
+2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
+3. `/v1/me` `user.roles = { business, accountant, choiceMade }`, read from the stored timestamps. No grant reads. `choiceMade` is `businessAt` or `privateChosenAt` set.
+4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk. The exception is the public accountant-invite page: it has no `/v1/me` context and is the accountant context itself (the free books are used and Accept was refused), so its plan offer is not role-gated (main, 26d302b4).
+5. Creating a BUSINESS profile (`POST /v1/profiles`) or retyping one to BUSINESS (`PATCH /v1/profiles/{id}`) sets `businessAt` when it is unset; the first time is kept. It is written after the profile's own transaction, idempotently (`users.markBusiness`), not inside it: a lost write only leaves the role off, which the person's next business profile or `POST /v1/me/signup-choice` sets, and Get started already counts owned business profiles (MUT-788).
+6. There is no `PATCH /v1/me/roles` and no You › Account switch: the build's switch was removed on 2026-11-29 because it contradicts the rule in decision 1. The only ways to become a business are the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile. No audit row for any of them (Basel, 2026-11-29).
+7. Portal and phone read the same `roles` from `/v1/me`; the phone (MUT-789) consumes the same contract. The names `choiceMade` and `POST /v1/me/signup-choice` are the ones the phone already codes against (coordinator, 2026-11-29).
+8. The private choice is stored too: `User.privateChosenAt` (nullable, migration `20261129140000_mut787_private_choice`), so the server tells "chose private" from "never chose" and the phone asks the choice only while `choiceMade` is false. It is set by a signup redeem with `business: false` (absent records nothing, for older clients), by `POST /v1/me/signup-choice` `{ choice: "private" }`. It never clears `businessAt`.
+9. `POST /v1/me/signup-choice` `{ choice: "business" | "private" }` (session or device session; strict body; 422 otherwise) records the choice on an existing account, for the phone after a phone-first signup. Repeatable and idempotent: each side keeps its first time; business after private adds the role; private after business keeps it. Answers `AccountRoles`. No audit row.
+10. Signed-out local mode: MUT-788's 24 → 25 step gives every person `businessAt` and `accountantAt` null; this ticket's 25 → 26 step (`addPrivateChosenAt`) gives `privateChosenAt` null, so an older device snapshot never reads `undefined` as a role.
+
+**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).
+
+
+---
+
+## ADR-364: A Client's Statement Prints as Two Server-Made PDFs, and Its Live Link Is One Owner-Made Link per Client and Currency Whose Token Is Derived, Never Stored (MUT-665)
+
+**Status**: Accepted (2026-11-29; brief `.claude/designs/mut-665-statement.md`, approved by the founder; the portal entry follows ADR-355 point 9).
+
+**Decision**:
+1. **The PDFs are made on the server** (`POST /v1/customers/{id}/statement/pdf`, the MUT-640 engine), from `buildStatement`, so their figures are the ledger card's by construction. Two layouts: CLIENT (A4 portrait, letterhead or the name as type, balance box, an optional note of up to 500 characters) and ACCOUNTANT (A4 landscape, every column, carried-forward rows, a checked-by line, and the QR to the live link only while one exists; no "no link" text). Arabic, Hebrew and English, Levantine months in Arabic; Hebrew lives in the PDF labels and the live page only. Over 3000 lines: 422 `STATEMENT_TOO_LONG`. Nothing is stored; printing never makes a link. Signed out (local mode) has no PDF route, so the portal offers only the spreadsheet.
+2. **One live link per client and currency**, owner only (an accountant or other member gets 403 and never sees the section). Creating again returns the live one. A partial unique index (`… WHERE "revokedAt" IS NULL`) makes it race-safe.
+3. **The token is `base64url(HMAC-SHA256(pepper, "statement-link:" + id))`, 22 characters, never stored**; the row keeps its digest. The owner can copy the same URL any time, and a database leak reveals no URL. Rotating `SESSION_TOKEN_PEPPER` turns every statement link off (INFRA.md).
+4. **The URL is `app.mtb3a.com/s#<token>`**: the token travels in the fragment (no server log, no Referer), the portal strips it from the address bar and posts it in the body to `POST /v1/statement-links/view` and `/pdf`. This replaces the brief's `/s/$token` and `GET /v1/public/statement-links/{token}`. Public answers are noindex and no-store, same-origin only, IP rate-limited; the live page shows the latest 500 movements with the opening balance carrying the rest, and its PDF is the client layout without the note.
+5. **Turned off answers 410 `STATEMENT_LINK_OFF`; unknown, archived client or a closing account answer 404 `STATEMENT_LINK_UNAVAILABLE`.** The visitor sees one calm page for both. Undo (`POST …/restore`) works for 10 minutes and only while no newer live link exists (409 `STATEMENT_LINK_REPLACED` / `RESTORE_WINDOW_PASSED`).
+
+**Consequences**: API 1.222.0-mut665, migration `20261129130000_mut665_statement_links`. The issued-document Kit became generic (`KitView`), so issued-document PDF tests guard the change. The phone's send sheet (Flutter) calls the same routes. Hebrew PDF wording needs a Hebrew reader's check before release (D16).
+
+## ADR-362: A Bank or Card Statement Is Read on the Receipts' OCR Service, Two Pages per Task, Into Signed Rows in Their Own Currency; Unreadable Rows Are Returned, Never Dropped (MUT-791, epic MUT-790)
+
+**Status**: Accepted (2026-11-29; Basel accepted the five recommendations D1 to D5). Brief `.claude/designs/mut-791-statement-reading.md`. API 1.221.0-mut791, ships dark (`BANK_STATEMENTS`).
+
+**Decision**:
+1. **One reader, ours (ADR-220 stands):** the statement goes to the same self-hosted OCR service as receipts. No LLM, no third party. A PDF with a text layer is read from it; a scan is OCR'd.
+2. **Two pages per task (D1):** the OCR service reads a window from `X-First-Page` and names the file's `pageTotal`; each task reads one window, saves it and asks for the next. A statement is at most 20 pages (the service's existing refusal).
+3. **Only table rows count:** a table starts at a header naming a date column and a money column, and a card section ends at its printed total. Numbers are read by the column they sit under; without positions, by place (a card's last amount is the charge; a bank's last is the balance).
+4. **Signed from the holder's side, in the row's own currency (ADR-004):** negative is money out. A card's charge is out unless printed negative or named a refund; a bank row takes its debit/credit column, else its minus, else its balance change, else `sign_unknown`. A foreign purchase keeps its original amount and currency beside the charge; an instalment keeps its full price and "n of m". Nothing is converted.
+5. **Nothing guessed:** a row with a date and no readable amount, money and no date, an unsure date or amount (< 0.6), a currency we don't take or none, or an unknowable sign is returned as unreadable with that reason. A card section's printed total is checked against its rows and a mismatch reported.
+6. **Same file, same read; one read, one scan (D3):** the profile's live read of the same SHA-256 is returned instead of a second one. A new read meters `SCAN`/`STATEMENT`; Starter's cap refuses before the file is stored.
+7. **Kept 7 days (D4):** the sweep deletes the read and its file after 7 days; `DELETE` does it now (MUT-793's Confirm). Rows and windows live only in `bank_statement_reads`, never in logs, Sentry or PostHog.
+8. **Row key** for MUT-792: account tail, date, amount, currency, folded description, occurrence index.
+
+**Consequences**: The reader is proven on synthetic layouts modelled on an Israeli card statement, an Arabic dinar bank statement and an English text-only one; real bank layouts beyond these are unverified until Basel's bank statement arrives (TD-382). CSV (MUT-438) can feed the same `StatementReading` later.
+
+## ADR-365: The Landing Is for Businesses and Growing Freelancers; the Accountant Desk Is Sold Directly; "Soon" Names Only What Is Built (Landing refresh 2026-11)
+
+**Date**: 2026-11-29 · **Status**: Active · amends ADR-041's "claims only what ships" for the Soon strip
+
+**Context**: Claude Design's landing refresh adds receipts, invoices, an accountant line and a coming-soon strip. Basel's audience decision (2026-11-29): the landing, App Store, Google Play and online sales address businesses and growing freelancers; the accountant side is a plus for accountants and sells directly.
+
+**Decisions**:
+1. **No accountant desk on the public pages.** The landing carries one small owner-side line: share your books read-only or by PIN link, end access any time. No Client books, customer list, claim codes or accountant plan.
+2. **Invoicing follows Starter.** Invoicing for everyone (MUT-736) ships with the free Starter plan, so the invoices chapter, its FAQ and the hero's "your invoices" show only while `starter` is true; the existing guard (nothing names invoicing while Starter is off) holds.
+3. **"Soon" is for built, unreleased work only** (supplier bills, bank and card statement reading, client statements), tagged Soon in a strip of its own; a live chapter never mentions them. When one releases it moves into a chapter.
+4. **Real phone captures are optional.** A chapter shows its mock; `captures.ts` registers a real capture when one exists on invented, localized data with no QA-only banner and no real-city client name. No placeholder image ships.
+5. **The Malafat band keeps its honesty-tied body** (a linked firm account and the phone app).
+
+**Consequences**: A new landing section names its status (live, Starter-only, Soon) in its test. Adding an accountant-facing claim to a public surface needs a new decision.
+
+## ADR-367: Money Writes on a Malafat Firm Follow the Person's Role, Not a Writer of Record (MUT-712, MUT-715; overrides ADR-037 decision 7 for `payments` and `capture`)
 
 Date: 2026-11-29. Status: accepted (Basel, 2026-11-22 and 2026-11-29).
 
@@ -7699,3 +7921,4 @@ Decisions:
 5. Once members are synced, key-authenticated money writes are refused behind a switch; Malafat writes as the person (MUT-593 token). Reads stay on the key.
 6. Only Firm profiles bind to Malafat (MUT-721). The firm and business kinds are not merged here.
 7. Relates MUT-305 (firm roles for other domains stay out of scope).
+

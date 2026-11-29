@@ -22,7 +22,7 @@ function amountStep(currency: string): string {
 /**
  * Presentational fields shared between the local ExpenseDrawer and the hosted
  * portal's expense drawer (MUT-44 design brief §3, §6a point 1). Field order
- * mirrors the local drawer's one-time-expense block minus the fields that
+ * (MUT-277: Category follows Vendor, then Client and Matter) mirrors the local drawer's one-time-expense block minus the fields that
  * don't apply to both hosts (profile selector, type selector, recurring).
  *
  * No `useT()` here on purpose: the hosted portal keeps its own i18n
@@ -85,8 +85,6 @@ export interface ExpenseFormFieldsProps<T extends ExpenseFormFieldsShape> {
   clientField: ReactNode;
   projectField?: ReactNode;
   disabled?: boolean;
-  /** Hosted edit (MUT-272 review): the currency is shown but can't be picked until the portal sends it with the amount (MUT-277). */
-  currencyDisabled?: boolean;
   /** False only for local's recurring mode, which swaps the date field for its own frequency/start/end block via `dateSlotOverride`. Hosted always leaves this true — it has no recurring mode. */
   showDate?: boolean;
   /** Rendered in the date field's place when `showDate` is false. */
@@ -126,7 +124,6 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
   clientField,
   projectField,
   disabled,
-  currencyDisabled = false,
   showDate = true,
   dateSlotOverride,
   dateMax,
@@ -187,7 +184,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
             name={'currency' as never}
             control={control}
             render={({ field }) => (
-              <Select id="expense-currency" disabled={disabled || currencyDisabled} data-suggested={suggested('currency', hints)} {...field}>
+              <Select id="expense-currency" disabled={disabled} data-suggested={suggested('currency', hints)} {...field}>
                 {currencyOptions.map((code) => (
                   <option key={code} value={code}>
                     {code}
@@ -245,8 +242,6 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
       </div>
 
       <div className="form-group">{vendorField}</div>
-      <div className="form-group">{clientField}</div>
-      {projectField && <div className="form-group">{projectField}</div>}
 
       <div className="form-group">
         <label className="form-label" htmlFor="expense-category">
@@ -277,6 +272,9 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
         )}
         <FieldHint field="category" hints={hints} />
       </div>
+
+      <div className="form-group">{clientField}</div>
+      {projectField && <div className="form-group">{projectField}</div>}
 
       {showNotes && (
         <div className="form-group">

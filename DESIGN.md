@@ -97,6 +97,8 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `show(message, { tone: 'info' })` is polite, for the outcome of something already gone from screen ("Passkey removed").
   - `action` adds one text button (Undo).
   - `icon` replaces the tone's icon (`SaveFeedbackIcon` on a save).
+  - **Placement:** bottom end of the screen. While a drawer is open the toast moves to the other side (inline-start), and on a phone under the drawer header, so it never covers the drawer's footer and Save. It stays above the drawer overlay, so an Undo stays pressable.
+  - `drain` adds the 60 × 3 drain bar (`--accent` on `--border`) that empties over the 6 s; use it on an Undo whose window matters (turning off a statement link, MUT-665). Hidden under reduced motion.
 - **After a save:** `SavedNotice` (`src/hosted/components/SavedNotice.tsx`) says "Expense saved · Show" when the row isn't on screen. When it is, the row tints (`.row-flash`, `useSavedFlashRows`). Don't add a second "saved" toast.
 
 ### Destructive confirm
@@ -137,6 +139,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 - **Scene motion** (gift month, plan upgraded, hand-over, pilot sheet, milestones, activating, claim code, usage meter, undo toast, autofill) is specified in `docs/design/motion/2026-11-27/` (one folder per moment: spec, key frames, still). Celebrations may use `--ease-overshoot`; everything else `--ease-spring`. Under reduced motion show the moment's still. Built so far: `motion-claim-code` (`CodeReveal`) and `motion-activating` (`ActivatingMotion`, MUT-770). A motion on one SVG part that moves on two curves splits them over `translate` and `transform` (and `scale`), each with its own keyframes.
 - **Guides, Get started and help-centre motion** (step done, progress fill, card hide, prompt in and out, prompt to guide, guide step change, all-done, website entrance) is specified in `docs/design/motion/2026-11-27-guides/` in the same layout; the scenes are `guide-*` (the Tax Authority, Claude, Scan, bank-text, accountant and, from MUT-785, invoice guides), `getstarted-done` and `help-*`. A guide step is drawn 160×160 with its subject in the central 120×96, so the portal's list (about 120×96) and the phone's one-step view (160×160) use one file. Built so far: the website entrance, in the portal's guide viewer (MUT-674); the rest is not built yet (epics MUT-672 and MUT-690).
 - **A guide** is a drawer by URL key (`?guide=<id>`, any page, signed in or out): `GuideDrawer` on `Drawer`, opened by `GuideButton` (`hp-link-button` with `GuideIcon`) on the feature's own screen. Body: the hero scene (120 wide), the lead, an ordered list of steps (number, text, scene at 120 wide), the note (`role="note"`, `hp-banner-info` colours), the official source (new tab, `rel="noopener noreferrer"`), then what to do if it goes wrong (`ifStuck`, a plain paragraph) and Need help? (mail). Footer: one primary button, Done, which closes and counts the guide finished; ✕, Escape and the overlay close and count nothing. A `GuideButton` is a link-button with the guide icon beside the screen's primary action, never itself a primary button, and it appears only where the person can do what the guide teaches (the Tax Authority guide's button is beside Connect, not on a plan without the connection). It may open over a page drawer (the issue drawer): closing the guide returns to the page drawer as it was. The hero, the lead and the first step rise once on opening (14 px, 50 ms apart, opacity from .35; no blur, since the title sits in the drawer header); reduced motion shows the still.
+- **Get started** (MUT-676, ADR-345) is a card above Home's lanes on Receipts & to-dos (`GetStartedCard`): a head with `GetStartedIcon`, the title, `n / total` (`--text-micro`, mono, in a `<bdi>`) and a Hide text button; a 4 px bar (`--accent` on `--surface-2`, `role="progressbar"`); then `RowButton` rows (`GetStartedRows`) with a check dot (`--success`, `--on-status` ink when done), the step name (a finished one also says Done to a screen reader) and a mirrored ›. The same rows are You › Get started, a fourth You part offered when the person has steps. No money, no explainer line; it goes when every step is done or it is hidden. Its motion (step done, progress fill, hide) is specified in `docs/design/motion/2026-11-27-guides/` and not built.
 - **A code to read out:** `CodeReveal` (MUT-770, DR-8): Plex Mono at `--text-figure-fluid` on the field ground, LTR in both languages, grouped 3 and 3, heard digit by digit, with Copy. Shown once, with no confirm on close.
 
 ### Sharing page
@@ -168,6 +171,13 @@ Every `Button` presses already. Add `press` to any other control that acts (a ro
 ## Copy
 
 Use utility language: orientation, status, action. Arabic mirrors the English and is checked in RTL. Every string goes through an i18n key in `src/lib/i18n/translations/{en,ar}/`. "Malafat" stays in Latin script inside Arabic text.
+
+### Bills (MUT-309, ADR-361)
+
+- **Where:** Spent › Bills (the last Expenses tab, firm profiles that read bills), the bill drawer (`?bill=`, panes `billPane=pay|edit`), Review receipt's Expense · Bill switch, We owe beside Owed to us on Owed, Bills due on Home.
+- **State pills** use `Badge` through `BillStatusBadge`: overdue = `overdue` (rose, "10 days late"), due today or within seven days = `warning` (butter), partly paid = `neutral`, paid = `paid` (mint); an unpaid bill due later has none. Never peach (D3 overrides DR7 here).
+- **Money:** one currency at a time (`MoneyStrip`, a switch when there are more); Home's group names vendors and days only.
+- **Reverse** confirms in the payment's row with a required reason; **Delete** is the footer's confirm, offered only while nothing is paid.
 
 ### VAT period (MUT-783)
 

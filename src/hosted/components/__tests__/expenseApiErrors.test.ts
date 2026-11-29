@@ -14,6 +14,7 @@ const labels: ExpenseErrorLabels = {
   conflict: 'conflict',
   network: 'network',
   lapsed: 'lapsed',
+  roleNotPermitted: 'role',
 };
 
 function validation(reason: string) {
@@ -88,6 +89,14 @@ describe('the lapse gate (MUT-361)', () => {
     const showToast = vi.fn();
     applyExpenseApiError(new ApiError(402, 'SUBSCRIPTION_LAPSED', 'm', { state: 'READ_ONLY' }), setError, labels, showToast);
     expect(showToast).toHaveBeenCalledWith('lapsed');
+    expect(setError).not.toHaveBeenCalled();
+  });
+
+  it('toasts a firm role refusal with its own copy (MUT-305)', () => {
+    const setError = vi.fn();
+    const showToast = vi.fn();
+    applyExpenseApiError(new ApiError(403, 'ROLE_NOT_PERMITTED', 'role', { domain: 'expenses', role: 'SUBMITTER' }), setError, labels, showToast);
+    expect(showToast).toHaveBeenCalledWith('role');
     expect(setError).not.toHaveBeenCalled();
   });
 });

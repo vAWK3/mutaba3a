@@ -69,7 +69,8 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       const unlinked = `cus_${unique()}`;
       await store.billing.saveAccount(account(unlinked, null));
       await store.billing.saveSubscription({ ...subscription(unlinked), offerId: 'launch-2026', currentPeriodEnd: at(20) });
-      const found = await store.billing.offerRenewalCandidates({ endsAfter: at(10), endsUpTo: at(30) });
+      // Only this test's own payer: other files' offer subscriptions renew in the same window in the shared database.
+      const found = (await store.billing.offerRenewalCandidates({ endsAfter: at(10), endsUpTo: at(30) })).filter((c) => c.userId === user.id);
       expect(found).toEqual([{ stripeSubscriptionId: due.stripeSubscriptionId, offerId: 'launch-2026', currentPeriodEnd: at(20), userId: user.id, email: user.email, locale: user.locale }]);
     });
 
@@ -229,7 +230,8 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.markPilotWatchConsent(user.id, at(9))).toEqual(at(3));
       expect(await store.billing.pilotWatchConsentOf(user.id)).toEqual(at(3));
       expect(await store.billing.markPilotWatchConsent(randomUUID(), at(3))).toBeNull();
-      const page = await store.users.listForOperator({ q: null, limit: 50, cursor: null });
+      // Scoped to this person's own email: the unscoped latest-50 page misses them when other files add accounts.
+      const page = await store.users.listForOperator({ q: user.email, limit: 50, cursor: null });
       expect(page.items.find((i) => i.user.id === user.id)?.pilotWatchConsentAt).toEqual(at(3));
     });
 
@@ -604,6 +606,17 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect((await store.users.getById(user.id))?.monthlySummaryMail).toBe('ON_ALL');
       expect((await store.users.setMonthlySummaryMail(user.id, null, at(4)))?.monthlySummaryMail).toBeNull();
       expect(await store.users.setMonthlySummaryMail(randomUUID(), 'OFF', at(5))).toBeNull();
+    });
+
+    it('setGetStartedDismissedAt stores the first dismissal, keeps it on a repeat, resets, and refuses an unknown person (MUT-675 D3)', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      expect(user.getStartedDismissedAt).toBeNull();
+      expect((await store.users.setGetStartedDismissedAt(user.id, at(3), at(3)))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.setGetStartedDismissedAt(user.id, at(4), at(4)))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.getById(user.id))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.setGetStartedDismissedAt(user.id, null, at(5)))?.getStartedDismissedAt).toBeNull();
+      expect(await store.users.setGetStartedDismissedAt(randomUUID(), at(6), at(6))).toBeNull();
     });
 
     it('setOfferMail stores the opt-out from promotional mail and back to the default (legal rewrite, ADR-279)', async () => {

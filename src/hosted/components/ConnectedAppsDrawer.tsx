@@ -5,7 +5,6 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { api, type ConnectedApp } from '../api/client';
 import { CONNECTED_APPS_KEY } from '../data/oauthQueries';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { AlertIcon } from './Icons';
 import { Drawer } from './Drawer';
 import { MalafatMark } from './MalafatMark';
@@ -65,10 +64,9 @@ function ConnectedAppRow({ app, onFailed }: { app: ConnectedApp; onFailed: (fail
     if (confirming) cancelRef.current?.focus();
   }, [confirming]);
 
-  const timeZone = browserTimezone();
   const meta = [
-    t('hosted.connectedApps.since', { date: formatInstant(app.connectedAt, language, timeZone) }),
-    ...(app.lastUsedAt ? [t('hosted.connectedApps.lastUsed', { date: formatInstant(app.lastUsedAt, language, timeZone) })] : []),
+    t('hosted.connectedApps.since', { date: formatInstant(app.connectedAt, language) }),
+    ...(app.lastUsedAt ? [t('hosted.connectedApps.lastUsed', { date: formatInstant(app.lastUsedAt, language) })] : []),
   ].join(' · ');
 
   function cancel() {

@@ -37,6 +37,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'PATCH /v1/me/malafat-suggestions': 'open',
   'PATCH /v1/me/trial-prompt': 'open',
   'POST /v1/me/terms-acceptance': 'open',
+  // MUT-787: the signup choice is a preference on the person (like the trial prompt), open while locked.
+  'POST /v1/me/signup-choice': 'open',
   'POST /v1/me/password': 'open',
   'DELETE /v1/sessions/current': 'open',
   'DELETE /v1/device-sessions/current': 'open',
@@ -71,6 +73,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/billing/starter': 'open',
   'PUT /v1/billing/active-businesses': 'open',
   'POST /v1/billing/solo-trial/offered': 'open',
+  // MUT-950: the person's own "seen" cursor for plan-limit notices.
+  'POST /v1/billing/plan-limits-seen': 'open',
   // Reference rates: no record of anyone's.
   'GET /v1/fx-rates': 'open',
   // MUT-115: a person's own passkeys are identity, like the password (the sign-in routes are public, never gated).

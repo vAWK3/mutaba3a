@@ -34,7 +34,7 @@ export function ownsItsRecords(profile: Pick<HostedProfile, 'owned' | 'managedIn
 }
 
 /**
- * MUT-712 (ADR-353): a firm Malafat feeds. Its money is the person's role's to write, not ownership's: the server
+ * MUT-712 (ADR-367): a firm Malafat feeds. Its money is the person's role's to write, not ownership's: the server
  * publishes what the role may do (`income`, `access`), and the portal reads that instead of `owned`, so a Bookkeeper
  * (who owns nothing) and a Partner (who owns the firm but not its records) both act by role.
  */

@@ -11,18 +11,18 @@ import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { useMe } from '../../session/me';
 import { useHasFeature, useIsOperator } from '../../session/features';
 import { useIsLocalMode } from '../../session/mode';
-import { useSignOut } from '../../session/useSignOut';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { passkeySupport } from '../../passkeys/webauthn';
+import { youPath, type YouSearch } from '../../shell/youRoutes';
 
 /**
  * You › Account (MUT-425; was the account menu, hosted-portal.md §7.1): Billing with the trial or the open profile's
- * lapse state (eng D6), Your data, Change password, Passkeys (MUT-115), and Sign out set apart; MUT-333's Close my account last, on its own.
- * Signed out on this device (MUT-286) there
- * is no account: Sign in and Your data instead, nothing that needs one.
+ * lapse state (eng D6), Your data, Change password, Passkeys (MUT-115), and one row to the second screen where Sign out
+ * and Close my account are (MUT-333). Signed out on this device (MUT-286) there is no account: Sign in and Your data
+ * instead, nothing that needs one.
  */
-export function YouAccount({ profile }: { profile: HostedProfile | null }) {
+export function YouAccount({ profile, search }: { profile: HostedProfile | null; search: YouSearch }) {
   const t = useT();
   const openSignup = useSelfServiceDoors().openSignup;
   const local = useIsLocalMode();
@@ -59,6 +59,7 @@ export function YouAccount({ profile }: { profile: HostedProfile | null }) {
         {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
+      {/* MUT-787 (ADR-363): the person's own business role */}
       {/* MUT-535: the monthly summary mail, in a group of its own (shown once the server answers) */}
       <MonthlySummarySwitchRow />
       {/* MUT-460 (6A): the operator console's way in, for operators only */}
@@ -68,10 +69,9 @@ export function YouAccount({ profile }: { profile: HostedProfile | null }) {
           <RowNavLink label={t('hosted.operator.title')} to={openSignup ? '/operator/accounts' : '/operator/signups'} />
         </RowGroup>
       )}
-      <SignOutGroup />
-      {/* MUT-333: set apart, last: it can't be undone after 30 days */}
+      {/* MUT-333: Sign out and Close my account are one screen deeper, so neither is an everyday action */}
       <RowGroup>
-        <RowButton tone="danger" label={t('hosted.closeAccount.menu')} sub={t('hosted.closeAccount.rowSub')} onClick={drawers.openCloseAccount} />
+        <RowNavLink label={t('hosted.you.endRow')} to={youPath(profile?.id ?? null, 'end')} search={{ ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) }} />
       </RowGroup>
     </>
   );
@@ -109,12 +109,3 @@ function useBillingRowText(row: BillingRow | null): string | null {
   }
 }
 
-function SignOutGroup() {
-  const t = useT();
-  const { signOut, signingOut } = useSignOut();
-  return (
-    <RowGroup>
-      <RowButton tone="danger" label={t('hosted.auth.signOut')} disabled={signingOut} onClick={() => void signOut()} />
-    </RowGroup>
-  );
-}

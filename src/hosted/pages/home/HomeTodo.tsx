@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -10,6 +10,7 @@ import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/r
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
+import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
@@ -19,18 +20,26 @@ import { useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { clientVatVisible } from '../client-books/vatPeriodRules';
 import { VatPeriodGroup } from './VatPeriodGroup';
+import { BillsDueGroup } from './BillsDueGroup';
+import { useBillsDue } from '../../data/billQueries';
+import { billsVisible, homeBillsDue } from '../../data/billRules';
+import { todayInZone } from '../../format/dates';
 
 /**
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
  * mirrored in Arabic. Nothing here is a total: receipts show status and day, clients show how late, never how much.
  */
-export function HomeTodo({ profile, onAddIncome }: { profile: HostedProfile; onAddIncome: (() => void) | undefined }) {
+export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedProfile; onAddIncome: (() => void) | undefined; heading?: RefObject<HTMLHeadingElement | null> }) {
   const { availability, toReview } = useReceiptsAvailability(profile.id);
   return (
-    <div className="hp-home-lanes">
-      <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
-      <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
-    </div>
+    <>
+      {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
+      <GetStartedCard onHidden={() => heading?.current?.focus()} />
+      <div className="hp-home-lanes">
+        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
+        <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
+      </div>
+    </>
   );
 }
 
@@ -82,16 +91,21 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
   const vatShown = vat !== null && clientVatVisible(vat, new Date());
+  // MUT-309 (S9): bills overdue or due this week, on a firm profile that reads bills; never asked elsewhere.
+  const today = todayInZone(profile.timezone);
+  const billsDue = useBillsDue(profile.id, today, billsVisible(profile, local)).data ?? [];
+  const billsShown = homeBillsDue(billsDue, today, billsDue.length).length > 0;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown) body = <CalmLine />;
   else
     body = (
       <>
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
+        {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}
         {vatShown && vat && <VatPeriodGroup profileId={profile.id} period={vat} />}
         {/* MUT-604's rhythm and period cards will sit under these groups */}

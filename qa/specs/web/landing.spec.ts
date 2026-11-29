@@ -422,12 +422,11 @@ for (const language of ['en', 'ar'] as const) {
     { tag: '@web.landing.phone' },
     async ({ page, step }) => {
       const dict = (language === 'ar' ? ar : en).landing;
-      const copy = dict.phone as { title: string; hintLink: string; storesLabel: string; withAccount: string; store: Record<string, string>; platform: { ios: string; android: string; comingSoon: string } };
+      const copy = dict.phone as { title: string; hint: string; storesLabel: string; withAccount: string; store: Record<string, string>; platform: { ios: string; android: string; comingSoon: string } };
       // The /hosted comparison page and its copy are gone (2026-10-25); the chapter names the platforms itself.
       const platformNames = copy.platform;
       const chapter = page.locator('[data-part="phone"]');
       const stores = chapter.getByRole('list', { name: copy.storesLabel });
-      const hintLink = chapter.getByRole('link', { name: copy.hintLink });
 
       await step('After Get it, the chapter states the split with the laptop-and-phone picture whole', async () => {
         await openLanding(page, language);
@@ -489,14 +488,9 @@ for (const language of ['en', 'ar'] as const) {
         await attachScreenshot(page, `phone-${language}-375`);
       });
 
-      // While signup is closed (no portal answers here) the hint's link is Request an account, which goes to Get MTB3A
-      // and its request form; the open-signup door is covered by the MUT-369 tests below.
-      await step('The underlined link in the hint goes to Get MTB3A', async () => {
-        await expect(hintLink).toHaveAttribute('href', '#get-it');
-        expect((await readColours(hintLink)).decoration).toBe('underline');
-        await hintLink.click();
-        await expect(page).toHaveURL(/#get-it$/);
-        await expect(page.locator('#get-it-title')).toBeInViewport();
+      await step('The chapter says in one line that one account does both', async () => {
+        await expect(chapter.getByText(copy.hint)).toBeVisible();
+        await expect(chapter.getByRole('link', { name: /request an account|اطلب حسابًا|create an account|أنشئ حسابًا/i })).toHaveCount(0);
       });
     },
   );
@@ -650,7 +644,6 @@ const SIGNUP_LINK = (language: 'en' | 'ar') => new RegExp(`^https://[^/]+/signup
 test('While signup is open, the landing leads with Create an account on the portal signup page, in the page language (MUT-369)', { tag: '@web.landing.signup-open' }, async ({ page, step, signupDoor }) => {
   signupDoor!.set('open');
   const getIt = page.locator('[data-part="get-it"]');
-  const phone = page.locator('[data-part="phone"]');
 
   await step('Open the landing page in Arabic, its default: the hero leads with أنشئ حسابًا on /signup?lang=ar', async () => {
     await page.goto('/');
@@ -680,9 +673,7 @@ test('While signup is open, the landing leads with Create an account on the port
     await attachScreenshot(page, 'signup-open-get-it-en');
   });
 
-  await step('The phone chapter and the free-plan answer point at signing up', async () => {
-    await phone.scrollIntoViewIfNeeded();
-    await expect(phone.getByRole('link', { name: new RegExp(`^${en.landing.phone.hintLinkOpen}`) })).toHaveAttribute('href', SIGNUP_LINK('en'));
+  await step('The free-plan answer points at signing up', async () => {
     await page.getByRole('button', { name: en.landing.faq.free.q }).click();
     await expect(page.getByText(en.landing.faq.free.aOpen)).toBeVisible();
   });
@@ -725,6 +716,7 @@ test('While the free Starter plan is on, the landing says it is free with no car
     await page.goto('/');
     await expect(hero.getByText(ar.landing.hero.altNoteStarter)).toBeVisible();
     await expect(hero.getByText(ar.landing.hero.subheadlineStarter)).toBeVisible();
+    await expect(heroCta(page)).toContainText(ar.landing.hero.ctaStarter);
     await attachScreenshot(page, 'starter-hero-ar');
   });
 
@@ -733,10 +725,20 @@ test('While the free Starter plan is on, the landing says it is free with no car
     await expect(hero.getByText(en.landing.hero.altNoteStarter)).toBeVisible();
     await getIt.scrollIntoViewIfNeeded();
     await expect(getIt.getByText(en.landing.getIt.noteStarter)).toBeVisible();
+    await expect(getIt.getByText(en.landing.getIt.leadStarter)).toBeVisible();
+    await expect(getIt.locator('.landing-get-it-options a').first()).toContainText(en.landing.getIt.starterCta);
+  });
+
+  await step('The invoices chapter shows, after receipts, only while Starter is on', async () => {
+    await expect(page.locator('main > [data-part]:nth-child(4)')).toHaveAttribute('data-part', 'chapter-receipts');
+    await expect(page.locator('main > [data-part]:nth-child(5)')).toHaveAttribute('data-part', 'chapter-invoices');
+    await expect(page.locator('[data-part="chapter-invoices"]').getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.invoices.title);
+    await page.locator('[data-part="chapter-invoices"]').scrollIntoViewIfNeeded();
+    await attachScreenshot(page, 'starter-invoices-en');
   });
 
   await step('Open "Is there a free plan?" and "Can I issue invoices and receipts?"', async () => {
-    await expect(faq.getByRole('button')).toHaveCount(10);
+    await expect(faq.getByRole('button')).toHaveCount(9);
     // One answer is open at a time: check each as it opens
     for (const [question, answer] of [[en.landing.faq.free.q, en.landing.faq.free.aStarter], [en.landing.faq.invoices.q, en.landing.faq.invoices.a]]) {
       const button = page.getByRole('button', { name: question });
@@ -758,11 +760,12 @@ test('While the free Starter plan is on, the landing says it is free with no car
     await expect.poll(() => signupDoor!.requests()).toBe(before + 1);
     await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
     await expect(page.locator('main')).not.toContainText(/Starter|invoic/i);
-    await expect(faq.getByRole('button')).toHaveCount(9);
+    await expect(faq.getByRole('button')).toHaveCount(8);
+    await expect(page.locator('[data-part="chapter-invoices"]')).toHaveCount(0);
   });
 });
 
-test('The FAQ answers trying it without an account, reading receipts and the accountant, and backing up both ways', { tag: '@web.landing.faq-month' }, async ({ page, step }) => {
+test('The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)', { tag: '@web.landing.faq-month' }, async ({ page, step }) => {
   const faq = page.locator('[data-part="faq"]');
   const open = async (question: string) => {
     const button = page.getByRole('button', { name: question });
@@ -770,28 +773,83 @@ test('The FAQ answers trying it without an account, reading receipts and the acc
     await button.click();
   };
 
-  await step('Open the landing page in English and scroll to Questions: nine questions', async () => {
+  await step('Open the landing page in English and scroll to Questions: eight questions, no try-it or backup', async () => {
     await openLanding(page, 'en');
     await faq.scrollIntoViewIfNeeded();
-    await expect(faq.getByRole('button')).toHaveCount(9);
+    await expect(faq.getByRole('button')).toHaveCount(8);
+    await expect(faq.getByRole('button').nth(5)).toHaveText(en.landing.faq.signin.q);
+    await expect(faq).not.toContainText(en.landing.faq.try.q);
+    await expect(faq).not.toContainText(en.landing.faq.backup.q);
   });
 
-  await step('Open the try, receipts, accountant and backup questions', async () => {
-    for (const entry of [en.landing.faq.try, en.landing.faq.receipts, en.landing.faq.accountant, en.landing.faq.backup]) {
+  await step('Open the receipts, accountant and protect-your-account questions', async () => {
+    for (const entry of [en.landing.faq.receipts, en.landing.faq.accountant, en.landing.faq.signin]) {
       await open(entry.q);
       await expect(page.getByText(entry.a)).toBeVisible();
     }
-    await expect(faq).toContainText('Try it on this device');
-    await expect(faq).toContainText('you check them before the expense is saved');
-    await expect(faq).toContainText('without being able to change anything');
-    await expect(faq).toContainText('Without an account, download your records from Your data');
+    await expect(faq).toContainText('you check them before saving');
+    await expect(faq).toContainText('without changing anything');
+    await expect(faq).toContainText('two-step sign-in');
     await attachScreenshot(page, 'faq-month-en');
   });
 
-  await step('Switch to Arabic and open «هل يمكنني تجربتها دون حساب؟»', async () => {
+  await step('Switch to Arabic and open «كيف أحمي حسابي؟»', async () => {
     await openLanding(page, 'ar');
-    await open(ar.landing.faq.try.q);
-    await expect(page.getByText(ar.landing.faq.try.a)).toBeVisible();
-    await expect(faq).toContainText('جرّبها على هذا الجهاز');
+    await open(ar.landing.faq.signin.q);
+    await expect(page.getByText(ar.landing.faq.signin.a)).toBeVisible();
   });
 });
+
+/** The 2026-11 refresh: receipts, the accountant card, the Soon strip and the sign-in line, in both languages and at 375. */
+for (const language of ['en', 'ar'] as const) {
+  test(
+    `${language === 'en' ? 'English' : 'Arabic'}: the receipts chapter, the accountant card, the Soon strip and the sign-in line read and fit`,
+    { tag: '@web.landing.refresh-chapters' },
+    async ({ page, step }) => {
+      const dict = (language === 'ar' ? ar : en).landing;
+      await step('Open the landing page and scroll to the receipts chapter: its heading, line and the scan result', async () => {
+        await openLanding(page, language);
+        const receipts = page.locator('[data-part="chapter-receipts"]');
+        await receipts.scrollIntoViewIfNeeded();
+        await expect(receipts.getByRole('heading', { level: 2 })).toHaveText(dict.chapters.receipts.title);
+        await expect(receipts.getByText(dict.chapters.receipts.body)).toBeVisible();
+        await expect(receipts.getByRole('img', { name: dict.mock.receipt.title })).toBeVisible();
+        await attachScreenshot(page, `refresh-receipts-${language}`);
+      });
+
+      await step('Scroll to the accountant card: read-only, never the accountant\u2019s own desk', async () => {
+        const card = page.locator('[data-part="chapter-accountant"]');
+        await card.scrollIntoViewIfNeeded();
+        await expect(card.getByRole('heading', { level: 2 })).toHaveText(dict.chapters.accountant.title);
+        await expect(card.getByText(dict.chapters.accountant.body)).toBeVisible();
+      });
+
+      await step('Scroll to Soon: three dashed cards, each tagged Soon, with their pictures', async () => {
+        const soon = page.locator('[data-part="soon"]');
+        await soon.scrollIntoViewIfNeeded();
+        await expect(soon.getByRole('heading', { level: 2 })).toHaveText(dict.soon.title);
+        await expect(soon.locator('.landing-soon-card')).toHaveCount(3);
+        await expect(soon.locator('.landing-soon-card .landing-chip', { hasText: dict.soon.tag })).toHaveCount(3);
+        await expect(soon.getByRole('img')).toHaveCount(3);
+        await attachScreenshot(page, `refresh-soon-${language}`);
+      });
+
+      await step('The privacy band says the sign-in options once', async () => {
+        const band = page.locator('[data-part="privacy"]');
+        await band.scrollIntoViewIfNeeded();
+        await expect(band.getByText(dict.privacy.signIn)).toBeVisible();
+      });
+
+      await step('At 375 px nothing overflows and the Soon cards stack', async () => {
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.locator('[data-part="soon"]').scrollIntoViewIfNeeded();
+        await expectNoHorizontalOverflow(page, `refresh 375 ${language}`);
+        const cards = await page.locator('.landing-soon-card').all();
+        const first = (await cards[0].boundingBox())!;
+        const second = (await cards[1].boundingBox())!;
+        expect(second.y).toBeGreaterThan(first.y + first.height - 1);
+        await attachScreenshot(page, `refresh-soon-${language}-375`);
+      });
+    },
+  );
+}

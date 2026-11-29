@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 150" width="110" height="150">
+<rect x="6" y="4" width="98" height="142" rx="10" id="page" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="78" y="16" width="14" height="14" rx="4" id="letterhead-logo" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 20H38" id="letterhead-name" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M70 27H52" id="letterhead-line" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+</svg>

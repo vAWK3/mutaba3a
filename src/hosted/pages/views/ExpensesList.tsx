@@ -23,6 +23,8 @@ import { useIsLocalMode } from '../../session/mode';
 import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { canAddClient } from '../../data/incomeAffordances';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
+import { mayOpenPath } from '../../data/roleAccess';
+import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useExpensesTabs } from './ExpenseGroupsList';
@@ -43,6 +45,8 @@ interface ExpenseRow {
   amount: string;
   /** MUT-557: the server's flag (a Business ILS invoice with VAT above the threshold and no allocation number). */
   allocationNumberMissing: boolean;
+  /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
+  postedByBill: boolean;
 }
 
 function shape(
@@ -60,6 +64,7 @@ function shape(
     currency: e.currency,
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
+    postedByBill: Boolean(e.postedBy),
   }));
 }
 
@@ -115,17 +120,27 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {
         key: 'title',
         header: t('hosted.expenses.columns.title'),
-        cell: (r) =>
-          r.allocationNumberMissing ? (
-            <>
-              {r.title}{' '}
-              <Badge variant="warning" size="sm" title={t('hosted.expenses.allocation.missing')} data-testid="expense-allocation-missing">
-                {t('hosted.expenses.allocation.badge')}
-              </Badge>
-            </>
-          ) : (
-            r.title
-          ),
+        cell: (r) => (
+          <>
+            {r.title}
+            {r.allocationNumberMissing && (
+              <>
+                {' '}
+                <Badge variant="warning" size="sm" title={t('hosted.expenses.allocation.missing')} data-testid="expense-allocation-missing">
+                  {t('hosted.expenses.allocation.badge')}
+                </Badge>
+              </>
+            )}
+            {r.postedByBill && (
+              <>
+                {' '}
+                <Badge variant="neutral" size="sm" data-testid="expense-from-bill">
+                  {t('hosted.bills.posted.badge')}
+                </Badge>
+              </>
+            )}
+          </>
+        ),
       },
       { key: 'category', header: t('hosted.expenses.columns.category'), cell: (r) => r.category },
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },
@@ -160,6 +175,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   return (
     <>
       <PageHeader title={t('hosted.destinations.spent')}>{recordButton}</PageHeader>
+      {/* MUT-596 + MUT-305: a person who cannot open Home (a submitter) never reaches the card there, so it sits here */}
+      {!mayOpenPath(profile, `/p/${profile.id}`) && <SecondWayIn />}
       {/* MUT-268 (1A): Expenses · Groups under the one heading, Spent since MUT-424 (the tabs name the lists) */}
       <SectionTabs {...tabs} />
       <FilterBar>

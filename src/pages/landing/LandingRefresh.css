@@ -1,0 +1,542 @@
+/* The 2026-11 landing refresh: chapter art, the receipt and invoice mocks, the accountant card, the Soon strip and
+   the sign-in line in the privacy band. Colours are semantic tokens (both schemes follow the OS through them),
+   spacing and radii are the scale, direction is logical properties, and nothing here moves. */
+
+/* ============================================
+   Chapter art and the optional phone capture beside a mock
+   ============================================ */
+.landing-scene {
+  display: block;
+  margin-block-end: var(--space-5);
+}
+
+.landing-scene svg {
+  display: block;
+  height: auto;
+}
+
+.landing-duo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+
+/* A registered real capture overlaps the mock's edge, on the start side. */
+.landing-phone-capture {
+  flex: none;
+  width: 230px;
+  padding: var(--space-1-5);
+  border-radius: var(--radius-hero);
+  background: var(--text);
+  box-shadow: var(--shadow-2);
+  position: relative;
+  z-index: 1;
+}
+
+.landing-phone-capture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+}
+
+.landing-phone-capture + .landing-mock {
+  margin-inline-start: calc(var(--space-12) * -1);
+  margin-block-end: var(--space-10);
+  position: relative;
+  z-index: 2;
+}
+
+/* ============================================
+   Chips (a status, a tag) used by the new mocks
+   ============================================ */
+.landing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.landing-chip--info {
+  background: var(--accent-subtle);
+  color: var(--on-accent-subtle);
+}
+
+.landing-chip--neutral {
+  background: var(--badge-neutral-bg);
+  color: var(--badge-neutral-text);
+}
+
+.landing-chip--unpaid {
+  background: var(--badge-unpaid-bg);
+  color: var(--badge-unpaid-text);
+}
+
+.landing-chip--overdue {
+  background: var(--badge-overdue-bg);
+  color: var(--badge-overdue-text);
+}
+
+/* ============================================
+   Receipt scan mock
+   ============================================ */
+.landing-mock--scan {
+  max-width: 360px;
+}
+
+.landing-mock-header--split {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.landing-scan-body {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.landing-scan-thumb {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2-5) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.landing-scan-thumb span {
+  display: block;
+  height: var(--space-1);
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.landing-scan-thumb .landing-scan-thumb-short {
+  width: 60%;
+}
+
+.landing-scan-thumb .landing-scan-thumb-total {
+  margin-block-start: var(--space-2);
+  width: 70%;
+  background: var(--accent);
+}
+
+.landing-scan-field {
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.landing-scan-field:last-child {
+  border-block-end: 0;
+}
+
+.landing-scan-field .landing-mock-label {
+  margin-block-end: 0;
+}
+
+.landing-scan-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.landing-mock-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: var(--space-0-5);
+  border-radius: var(--radius-pill);
+  background: var(--success-subtle);
+  color: var(--success);
+}
+
+/* ============================================
+   Invoice document mock
+   ============================================ */
+.landing-mock--doc {
+  max-width: 360px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.landing-doc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+  border-block-end: 2px solid var(--text);
+}
+
+.landing-doc-id {
+  text-align: end;
+}
+
+.landing-doc-kind {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+}
+
+:lang(ar) .landing-doc-kind {
+  font-family: var(--font-heading-ar);
+}
+
+.landing-doc-number {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.landing-doc-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2-5);
+  padding-block: var(--space-3);
+  font-size: var(--text-label);
+}
+
+.landing-doc-meta .landing-mock-label {
+  margin-block-end: 0;
+}
+
+.landing-doc-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2-5);
+  border-block: 1px solid var(--border-subtle);
+  font-size: var(--text-label);
+}
+
+.landing-doc-line bdi,
+.landing-doc-sum bdi {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-doc-sum {
+  margin-block-start: var(--space-2-5);
+  margin-inline-start: auto;
+  width: min(100%, 230px);
+  font-size: var(--text-label);
+}
+
+.landing-doc-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-0-5);
+  color: var(--text-secondary);
+}
+
+.landing-doc-sum .landing-doc-total {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border-subtle);
+  color: var(--text);
+  font-weight: var(--weight-bold);
+}
+
+.landing-doc-langs {
+  display: flex;
+  gap: var(--space-1-5);
+  margin-block-start: var(--space-4);
+  font-size: var(--text-label);
+  color: var(--on-accent-subtle);
+}
+
+.landing-doc-langs span {
+  padding: var(--space-0-5) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  background: var(--accent-subtle);
+}
+
+/* ============================================
+   The accountant card: small, owner's side only
+   ============================================ */
+.landing-accountant {
+  padding-block: var(--space-10);
+}
+
+.landing-accountant-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.landing-accountant-card .landing-scene {
+  margin: 0;
+}
+
+.landing-accountant-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+:lang(ar) .landing-accountant-title {
+  font-family: var(--font-heading-ar);
+  line-height: 1.35;
+}
+
+.landing-accountant-body {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-headline);
+  line-height: var(--leading-relaxed);
+  color: var(--text-secondary);
+}
+
+/* ============================================
+   The Soon strip
+   ============================================ */
+.landing-soon {
+  background: var(--surface-2);
+}
+
+.landing-soon-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block-end: var(--space-10);
+}
+
+.landing-soon-top .landing-scene {
+  margin: 0;
+}
+
+.landing-soon-heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(var(--text-title), 3.5vw, var(--text-figure));
+  font-weight: var(--weight-semibold);
+  line-height: 1.15;
+  color: var(--text);
+}
+
+:lang(ar) .landing-soon-heading {
+  font-family: var(--font-heading-ar);
+  line-height: 1.35;
+}
+
+.landing-soon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.landing-soon-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+  border: 1px dashed color-mix(in oklab, var(--accent) 55%, var(--border));
+}
+
+.landing-soon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2-5);
+}
+
+.landing-soon-title {
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.landing-soon-body {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--text-secondary);
+}
+
+.landing-soon-visual {
+  margin-block-start: auto;
+  padding-block-start: var(--space-2-5);
+}
+
+.landing-mock--mini {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+  background: var(--bg);
+  font-size: var(--text-label);
+}
+
+.landing-mock--mini .landing-mock-section-title {
+  margin-block-start: 0;
+}
+
+.landing-mock--mini .landing-mock-actions {
+  margin-block-start: var(--space-4);
+}
+
+.landing-mock-button--small {
+  padding: var(--space-2) var(--space-4);
+  box-shadow: none;
+}
+
+.landing-bill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1-5) var(--space-2-5);
+  align-items: center;
+  padding-block: var(--space-2-5);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.landing-bill-row:last-child {
+  border-block-end: 0;
+}
+
+.landing-bill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-medium);
+}
+
+.landing-bill-row .landing-chip {
+  justify-self: start;
+}
+
+.landing-bill-action {
+  justify-self: end;
+  font-weight: var(--weight-medium);
+  color: var(--accent-text);
+}
+
+.landing-import-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+.landing-import-box {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-solid);
+  color: var(--on-accent);
+}
+
+.landing-statement-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2-5);
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+.landing-statement-balance {
+  grid-column: 3;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+  text-align: end;
+}
+
+.landing-statement-outs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-block-start: var(--space-2-5);
+}
+
+/* ============================================
+   Privacy band: the sign-in line
+   ============================================ */
+.landing-privacy-sign-in {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-body);
+  opacity: 0.8;
+}
+
+/* ============================================
+   Responsive
+   ============================================ */
+@media (max-width: 900px) {
+  .landing-soon-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .landing-soon-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .landing-accountant-card {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-width: 640px) {
+  /* The page's phone rule gives every .landing-mock-date its own row; these rows keep the date in the line. */
+  .landing-import-row .landing-mock-date,
+  .landing-statement-row .landing-mock-date {
+    grid-column: auto;
+  }
+
+  .landing-soon-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-accountant-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .landing-accountant-title {
+    font-size: var(--text-headline);
+  }
+
+  .landing-accountant-body {
+    font-size: var(--text-body);
+  }
+
+  .landing-phone-capture {
+    width: 180px;
+  }
+
+  .landing-phone-capture + .landing-mock {
+    margin-inline-start: calc(var(--space-6) * -1);
+  }
+}

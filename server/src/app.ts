@@ -38,6 +38,7 @@ import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
 import type { MalafatSignInConfig } from './malafat/sign-in-client.js';
 import { adminBillingRoutes } from './routes/admin-billing.js';
+import { adminPlanLimitsRoutes } from './routes/admin-plan-limits.js';
 import { EMAIL_WEBHOOK_POLICY, emailWebhookRoutes } from './routes/email-webhook.js';
 import { devOutboxRoutes } from './routes/dev-outbox.js';
 import { devAttachmentRoutes } from './routes/dev-attachments.js';
@@ -53,6 +54,7 @@ import { cardFailedMailRoutes } from './routes/card-failed-mail.js';
 import { taxAuthorityReminderRoutes } from './routes/tax-authority-reminders.js';
 import { comebackMailRoutes } from './routes/comeback-mail.js';
 import { MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, monthlySummaryMailRoutes } from './routes/monthly-summary-mail.js';
+import { GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, getStartedRoutes } from './routes/get-started.js';
 import { renewalMailRoutes } from './routes/renewal-mail.js';
 import type { OfferEntry } from './billing/offer.js';
 import type { StripeGateway } from './billing/stripe/gateway.js';
@@ -65,6 +67,7 @@ import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, billingPlanRoutes } from 
 import { billingPlanChangeRoutes } from './routes/billing-plan-change.js';
 import { BILLING_GIFT_ROUTES, billingGiftRoutes } from './routes/billing-gift.js';
 import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, billingStarterRoutes } from './routes/billing-starter.js';
+import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES, plansRoutes } from './routes/plans.js';
 import { adminUserRoutes } from './routes/admin-users.js';
 import { agentAuditFor } from './oauth/audit.js';
 import { OAuthService } from './oauth/service.js';
@@ -113,7 +116,11 @@ import { feeProposalRoutes } from './routes/fee-proposals.js';
 import { installmentRoutes } from './routes/installments.js';
 import { operationRoutes } from './routes/operations.js';
 import { PORTAL_ROUTES, type PortalRouteDependencies } from './routes/portal-routes.js';
+import { billRoutes } from './routes/bills.js';
 import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
+import { renderStatementPdf } from './statements/pdf/render.js';
+import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
+import { statementRoutes } from './routes/statements.js';
 import { signatureDetailsOf, type DocumentSigner } from './issuing/pdf/sign/index.js';
 import { defaultPack, type RegistryLookup, type TaxAuthorityDeps, type UniformFileHouse } from './jurisdictions/index.js';
 import { businessLookupRoutes } from './routes/business-lookup.js';
@@ -123,6 +130,8 @@ import { PERIOD_DOWNLOAD_POLICY, PERIOD_PACK_CONCURRENCY_DEFAULT, PERIOD_PACK_MA
 import { RECEIPT_UPLOAD_POLICY, receiptRoutes } from './routes/receipts.js';
 import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
+import { createStatementReader } from './bank-statements/job.js';
+import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
@@ -304,6 +313,12 @@ export interface AppDependencies {
   /** MUT-441 (R8): checks the read job's Google OIDC token. Null or absent = POST /jobs/v1/receipts/read answers 503. */
   receiptReadVerifier?: ReadJobVerifier | null;
   /**
+   * MUT-791 (BANK_STATEMENTS): statements read on the receipts' OCR service (`receiptReading.ocr`), scheduled by their own
+   * `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and `attachments`. Null or
+   * absent = the /v1/bank-statements routes are not mounted. The job checks the same OIDC token as the receipt read's.
+   */
+  bankStatements?: { dispatcher: ReadDispatcher } | null;
+  /**
    * MUT-559 (ACCOUNTANT_ACCESS, ADR-245): accountant grants. Absent or false = every accountant route answers 404,
    * /v1/me has no `clients`, and selectProfile never reads a grant (the server deploys dark).
    */
@@ -347,6 +362,10 @@ export interface AppDependencies {
   shareLinkViewLimiter?: RateLimiter;
   /** MUT-560 review: view requests per client address per minute. Defaults to SHARE_LINK_VIEW_IP_POLICY. */
   shareLinkViewIpLimiter?: RateLimiter;
+  /** MUT-665: statement links created per owner per hour. Defaults to STATEMENT_LINK_CREATE_POLICY. */
+  statementLinkCreateLimiter?: RateLimiter;
+  /** MUT-665: public statement page requests per client address per minute. Defaults to STATEMENT_LINK_VIEW_IP_POLICY. */
+  statementLinkViewIpLimiter?: RateLimiter;
   /** MUT-560 review: summaries per viewer per minute. Defaults to SHARE_LINK_SUMMARY_POLICY. */
   shareLinkSummaryLimiter?: RateLimiter;
   /**
@@ -366,7 +385,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -453,7 +472,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.217.0-mut712';
+export const API_VERSION = '1.227.0-mut712';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -584,7 +603,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.use('/admin/*', adminAuth(deps.adminToken));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
-  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH ? next() : sharedJobAuth(c, next)));
+  // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
+  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH ? next() : sharedJobAuth(c, next)));
 
   // MUT-61: register CaptureSource as itself before any route references it. The generator otherwise takes the first
   // use it meets as the component; Payment's nullable response field made the shared component nullable, and every
@@ -743,6 +763,19 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logger: deps.logger,
     }),
   );
+  // MUT-665: the statement PDF and live statement links. Hosted only (pdfmake), so outside PORTAL_ROUTES; the public page
+  // reads on the base store, like the share links' visitor routes.
+  app.route(
+    '/',
+    statementRoutes({
+      store,
+      baseStore: deps.store,
+      settings: sessions,
+      render: renderStatementPdf,
+      createLimiter: deps.statementLinkCreateLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
+      viewIpLimiter: deps.statementLinkViewIpLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
+    }),
+  );
   const billingLimiter = deps.billingSessionLimiter ?? new SlidingWindowRateLimiter(BILLING_SESSION_POLICY.perMinute);
   // MUT-362: signed in only and person-level, so outside PORTAL_ROUTES (the signed-out portal has no billing).
   app.route(
@@ -790,6 +823,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', billingGiftRoutes(store));
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
+  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes.
+  app.route('/', plansRoutes(store));
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   const receiptReader =
     deps.receiptReading && deps.attachments
@@ -797,10 +832,18 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id) => receiptReader.readOne(id));
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
+  if (deps.bankStatements && deps.receiptReading && deps.attachments) {
+    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
+    if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
+    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null }));
+  }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));
+  // MUT-308 (ADR-360): bills are a firm feature and a device never has a firm (B308-16), so hosted only, outside PORTAL_ROUTES.
+  app.route('/', billRoutes(store));
   // MUT-255 (decision P1): the receipts library is hosted only, so outside PORTAL_ROUTES; signed-out local mode has none.
   // MUT-389: and only where RECEIPTS_LIBRARY turns it on.
   if (deps.receiptsLibrary) {
@@ -834,7 +877,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
-  app.route('/', adminBillingRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES }));
+  // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
+  app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
+  app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
   // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).
   const billingCountries = deps.billingCountries ?? BILLING_COUNTRIES;
@@ -935,6 +980,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
     }),
   );
+  // MUT-675 (ADR-344): the Get started card's state, person-level, on the guarded store like billing's person reads.
+  app.route('/', getStartedRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   // MUT-571 AC3: the daily Tax Authority re-consent reminders (job + operator), on the unguarded store like the trial mails.
   app.route(
     '/',
@@ -1079,6 +1126,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         'Email (MUT-359): when the deployment configures a mailer, setting a password through a setup link and POST /v1/me/password each send the person a "your password was set/changed" notice in their language; the response never depends on it. POST /v1/email/resend/webhook is Resend\'s Svix-signed bounce and complaint webhook: it suppresses addresses that hard-bounce or complain, so they get no more mail.',
         '',
         'Writability (MUT-39): a session may read a hosted profile\'s ledger but not write it. A session calling an operation that writes customers, projects, agreements, payments or attachments gets 403 READ_ONLY_PROFILE with details { domain, writerOfRecord } (writerOfRecord is MALAFAT when the profile\'s Malafat integration is connected, otherwise null); other operations it may not use answer 403 PRINCIPAL_NOT_ACCEPTED.',
+        '',
+        'Firm roles (MUT-305, ADR-099): on a profile with firm features on, or whose members Malafat syncs, the member\'s role (GET /v1/me `role`) narrows every session domain (firm-books.md §4.2), and GET /v1/me `access` reports the result. A SUBMITTER records expenses and receipts and reads, edits and deletes only their own (another person\'s answers 404, and lists, totals and GET /v1/entries hold only theirs); reads customers and projects; and has no payments, Owed, summaries, conversions, attachments, issuing or members. A BOOKKEEPER does everything an OWNER does, issuing documents and taking the records file included; only the OWNER will manage members. A SUBMITTER can\'t take the records file. Something the role takes away answers 403 ROLE_NOT_PERMITTED with details { domain, role } or { action, role }; a refusal the profile itself makes keeps READ_ONLY_PROFILE. Elsewhere roles change nothing. The operator sets a role with PUT /admin/v1/organizations/{organizationId}/members/{userId}/role.',
         '',
         'Expenses (MUT-42) are a hosted profile\'s own record, written by the signed-in person: /v1/expenses*, /v1/expense-categories* and /v1/summaries/expenses accept sessions only, never an API key, and nothing about them appears in any operation an API key can call (audit and operations included). Each expense keeps its original amount and currency; summaries are per currency. Receipts use the attachments bucket and signed-URL lifetime. The expenses:read / expenses:write scopes are session-only and cannot be issued to a key.',
         '',

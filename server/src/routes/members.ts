@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { roleAllows, roleNotPermitted } from '../auth/firm-roles.js';
 import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import type { LedgerStore, MalafatRole, MembershipRole } from '../repositories/ports.js';
@@ -35,11 +36,14 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/members',
       tags: ['Profiles'],
       summary: 'Who is on this profile, read-only (MUT-596)',
+      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305).',
       security: PERSON,
       responses: { 200: { description: 'Members', content: { 'application/json': { schema: MembersSchema } } }, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = sessionAuth(c);
+      const { organization, user, firmRole } = sessionAuth(c);
+      // MUT-305 (firm-books.md §4.2 members row): a SUBMITTER doesn't see who else is on the firm.
+      if (firmRole && !roleAllows(firmRole, 'members', 'read')) throw roleNotPermitted(firmRole, { domain: 'members' });
       const nameOf = async (userId: string) => (await store.users.getById(userId))?.displayName ?? '';
       if (!isMalafatFirm(organization)) {
         const memberships = await store.memberships.listByOrganization(organization.id);

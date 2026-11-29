@@ -4,13 +4,13 @@ import type { SceneArtProps } from './types';
 export function ClaimedSpotScene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M22 34V24a5 5 0 0 1 5-5h16l9 15z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(32.00 34.00) scale(1.0000) translate(-32.00 -34.00)"} data-part="tab" />
-      <path d={"M22 34V24a5 5 0 0 1 5-5h16l9 15z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(32.00 34.00) scale(1.0000) translate(-32.00 -34.00)"} data-part="tab-claimed" />
+      <path d={"M 22,34 L 22,24 a 5,5 0 0,1 5,-5 l 16,0 l 9,15 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab" />
+      <path d={"M 22,34 L 22,24 a 5,5 0 0,1 5,-5 l 16,0 l 9,15 z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="tab-claimed" />
       <rect x={"20"} y={"32"} width={"80"} height={"52"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="back" />
       <rect x={"20"} y={"46"} width={"80"} height={"38"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="front" />
-      <path d={"M48 64l7 7 15-15"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="check" />
-      <circle cx={"98"} cy={"16"} r={"5"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-      <circle cx={"16"} cy={"40"} r={"2.5"} fill={"var(--m-primary)"} />
+      <path d={"M 48,64 l 7,7 l 15,-15"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="check" />
+      <circle cx={"98"} cy={"16"} r={"5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <circle cx={"16"} cy={"40"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
     </svg>
   );
 }

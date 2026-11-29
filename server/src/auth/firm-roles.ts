@@ -1,0 +1,201 @@
+import { ApiError } from '../errors.js';
+import type { LedgerStore, MembershipRecord, MembershipRole, Organization } from '../repositories/ports.js';
+import type { Access, Domain } from './writability.js';
+
+/**
+ * MUT-305 (ADR-099 decision 2: D1, D6, O7; `.claude/designs/mut-305-firm-roles.md`): firm roles.
+ *
+ * FIRM_ROLE_MATRIX is the code twin of `firm-books.md` §4.2 (between the `firm-role-matrix` markers; a drift test keeps
+ * them identical). It narrows the session column of the writability matrix by the member's role, so the one
+ * derivation (`sessionAccessFor` / `sessionScopesFor` in writability.ts) answers for `requireScope`, the store guard
+ * and GET /v1/me alike. No route carries its own role list.
+ */
+
+export type FirmRole = MembershipRole;
+export const FIRM_ROLES: readonly FirmRole[] = ['OWNER', 'BOOKKEEPER', 'SUBMITTER'];
+
+/** A cell of the brief's table, verbatim. */
+export type RoleCell = 'as session' | 'read-write' | 'read-write + approve' | 'read' | 'own' | 'none';
+
+/** The writability domains, plus the firm domains their tickets add to the writability matrix later (vendors and receipts live in `expenses` today). */
+export type RoleDomain = Domain | 'vendors' | 'receipts' | 'bills' | 'close' | 'members';
+
+export interface FirmRoleRow {
+  domain: RoleDomain;
+  OWNER: RoleCell;
+  BOOKKEEPER: RoleCell;
+  SUBMITTER: RoleCell;
+}
+
+export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
+  { domain: 'customers', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'read' },
+  { domain: 'projects', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'read' },
+  { domain: 'agreements', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  { domain: 'payments', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  { domain: 'attachments', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  { domain: 'summaries', OWNER: 'read', BOOKKEEPER: 'read', SUBMITTER: 'none' },
+  { domain: 'audit', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
+  { domain: 'expenses', OWNER: 'read-write + approve', BOOKKEEPER: 'read-write + approve', SUBMITTER: 'own' },
+  { domain: 'capture', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  { domain: 'identity', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'read-write' },
+  { domain: 'conversions', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  { domain: 'vendors', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'read' },
+  { domain: 'receipts', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'own' },
+  { domain: 'bills', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
+  { domain: 'close', OWNER: 'read-write', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
+  { domain: 'members', OWNER: 'read-write', BOOKKEEPER: 'read', SUBMITTER: 'none' },
+  // MUT-305 R2: every writability domain has a row. A session never holds `integration`. Owners and bookkeepers issue
+  // (Basel, 2026-11-29; overrides MUT-723 D1/D3's "only partners issue" for MTB3A's roles).
+  { domain: 'integration', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
+  { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+];
+
+/**
+ * R1: the role that applies on this profile, or null when none does (today's rules, unchanged). Roles apply where
+ * firm features are on, and on a firm whose members Malafat syncs (MUT-594 syncs their roles on purpose). An
+ * accountant holds no membership, so null.
+ */
+export function firmRoleOf(organization: Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>, membershipRole: MembershipRole | null): FirmRole | null {
+  if (!membershipRole) return null;
+  return organization.firmEnabledAt !== null || organization.memberSyncAt !== null ? membershipRole : null;
+}
+
+export function roleCell(domain: RoleDomain, role: FirmRole): RoleCell {
+  const row = FIRM_ROLE_MATRIX.find((r) => r.domain === domain);
+  if (!row) throw new Error(`No firm role row for ${domain}`);
+  return row[role];
+}
+
+/** The session's access on the profile (`base`), narrowed by a role cell. A role never widens what the profile allows. */
+export function narrowByRole(base: Access, cell: RoleCell): Access {
+  switch (cell) {
+    case 'none':
+      return 'none';
+    case 'read':
+      return base === 'none' ? 'none' : 'read';
+    default:
+      // as session, read-write, read-write + approve, own: whatever the profile gives the session.
+      return base;
+  }
+}
+
+/** Whether the role reads (or writes) a firm domain no writability row carries yet (members). Null role: no narrowing. */
+export function roleAllows(role: FirmRole | null, domain: RoleDomain, need: 'read' | 'write'): boolean {
+  if (!role) return true;
+  const access = narrowByRole('read-write', roleCell(domain, role));
+  return need === 'read' ? access !== 'none' : access === 'read-write';
+}
+
+/** R3: the refusal for something the role, not the profile, takes away. */
+export function roleNotPermitted(role: FirmRole, target: { domain: RoleDomain } | { action: string }): ApiError {
+  const what = 'domain' in target ? target.domain : target.action;
+  return new ApiError('ROLE_NOT_PERMITTED', `Your role on this profile (${role}) can't do this: ${what}`, { ...target, role });
+}
+
+/** R6 (Jira MUT-305 comment 12253; Basel, 2026-11-29): who may take a firm's whole records file away. Never a SUBMITTER. */
+export const RECORDS_EXPORT_ROLES: ReadonlySet<FirmRole> = new Set(['OWNER', 'BOOKKEEPER']);
+
+/**
+ * O7 (§2.4): the `{ write: 'expenses' }` store methods a SUBMITTER's `own` cell allows: recording and changing their
+ * own expenses and receipts (the rows are narrowed by `ownRowsView`; a receipt route reads the receipt first), the
+ * vendor a typed name resolves to, and the lazy category seed a category list runs.
+ */
+export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
+  'expenses.create',
+  'expenses.update',
+  'expenses.softDelete',
+  'expenseCategories.seed',
+  'vendors.resolve',
+  'vendors.touch',
+  'expenseReceipts.create',
+  'expenseReceipts.setKey',
+  'expenseReceipts.complete',
+  'expenseReceipts.softDelete',
+  'expenseReceipts.setSuggested',
+  'expenseReceipts.fileAsExpense',
+  'expenseReceipts.fileOntoExpense',
+  'expenseReceipts.completeOnExpense',
+  'inboxEntries.fileAsExpense',
+]);
+
+/** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, categories, vendors) and moves out of the firm. */
+export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
+  'expenses.moveToProfile',
+  'expenseGroups.create',
+  'expenseGroups.update',
+  'expenseGroups.softDelete',
+  'expenseGroups.setOverride',
+  'expenseGroups.clearOverride',
+  'expenseCategories.create',
+  'expenseCategories.update',
+  'vendors.removeIfUnused',
+  'expenseReceipts.moveToProfile',
+  /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
+  'bankStatementReads.create',
+  'bankStatementReads.remove',
+]);
+
+type MethodAccessLike = 'read' | 'control' | 'operator' | 'sessionOnly' | 'provision' | { read: Domain } | { write: Domain };
+
+/**
+ * The role's own refusal for one classified store method, after the profile's (storeRefusal) passed, or null.
+ * `sessionAccess` is the profile's session access for a domain (writability.ts `sessionAccessFor` with no role).
+ */
+export function roleStoreRefusal(role: FirmRole, sessionAccess: ((domain: Domain) => Access) | null, repo: string, method: string, access: MethodAccessLike): ApiError | null {
+  if (typeof access !== 'object') return null;
+  const domain = 'read' in access ? access.read : access.write;
+  const cell = roleCell(domain, role);
+  const narrowed = narrowByRole(sessionAccess ? sessionAccess(domain) : 'read-write', cell);
+  if ('read' in access) return narrowed === 'none' ? roleNotPermitted(role, { domain }) : null;
+  if (narrowed !== 'read-write') return roleNotPermitted(role, { domain });
+  if (cell === 'own' && !SUBMITTER_OWN_WRITES.has(`${repo}.${method}`)) return roleNotPermitted(role, { domain });
+  return null;
+}
+
+/**
+ * O7: a SUBMITTER's reads and the two expense writes, narrowed to their own rows in the store (the
+ * `accountantExpenseView` pattern), so the list, one row (404), the totals, a group's sum, an edit and a delete agree.
+ */
+export function ownRowsView(userId: string): (repo: string, method: string, args: readonly unknown[]) => unknown[] {
+  const own = { createdByUserId: userId };
+  const uploaded = { uploadedByUserId: userId };
+  return (repo, method, args) => {
+    const merged = (index: number, extra: Record<string, unknown>) => {
+      const next = [...args];
+      while (next.length < index) next.push(undefined);
+      next[index] = { ...(args[index] as object | undefined), ...extra };
+      return next;
+    };
+    switch (`${repo}.${method}`) {
+      case 'expenses.list':
+      case 'expenses.totalsByCurrency':
+        return merged(1, own);
+      case 'expenses.getById':
+        return merged(2, own);
+      case 'expenses.update':
+        return merged(5, own);
+      case 'expenses.softDelete':
+        return merged(4, own);
+      case 'expenseReceipts.list':
+      case 'expenseReceipts.countByFilingStatus':
+        return merged(1, uploaded);
+      case 'expenseReceipts.getById':
+        return merged(2, uploaded);
+      default:
+        return [...args];
+    }
+  };
+}
+
+/**
+ * §2.5: the profiles among a person's `memberships` where their role's expenses cell is `own` and roles apply, for
+ * the cross-profile feed (`FeedPageRequest.ownExpensesOnly`). Reads only the organizations of such memberships.
+ */
+export async function ownOnlyProfilesOf(store: Pick<LedgerStore, 'organizations'>, memberships: ReadonlyArray<Pick<MembershipRecord, 'organizationId' | 'role'>>): Promise<string[]> {
+  const candidates = memberships.filter((m) => roleCell('expenses', m.role) === 'own');
+  const organizations = await Promise.all(candidates.map((m) => store.organizations.getById(m.organizationId)));
+  return candidates.filter((m, i) => {
+    const organization = organizations[i];
+    return organization !== null && organization !== undefined && firmRoleOf(organization, m.role) !== null;
+  }).map((m) => m.organizationId);
+}

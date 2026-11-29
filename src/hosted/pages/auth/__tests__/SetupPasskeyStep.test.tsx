@@ -76,6 +76,8 @@ function setup({ purpose = 'SETUP', prompt = DUE, passkeys: initial = [], locale
 async function setPassword(options: Options = {}) {
   const api = setup(options);
   const view = renderPortal(`/setup#${TOKEN}`);
+  // MUT-788: a signup link opens on "What will you track?"; the password step comes after a tile.
+  if (options.purpose === 'SIGNUP') await view.user.click(await screen.findByRole('button', { name: 'For my own expenses' }));
   const password = await screen.findByLabelText(options.locale === 'ar' ? 'كلمة المرور الجديدة' : 'New password');
   await view.user.type(password, PASSWORD);
   await view.user.click(screen.getByRole('checkbox', { name: /terms of service|شروط الخدمة/ }));
@@ -240,11 +242,14 @@ describe('when the step is not offered', () => {
 });
 
 describe('a new account (signup link)', () => {
-  it('offers the step, then Not now goes on to the personal profile, as before (D13)', async () => {
+  // MUT-788: past the passkey offer a signup goes on to its path (here the personal one's scan tour), not straight Home.
+  it('offers the step, then Not now goes on to the path the person chose (D13, MUT-788)', async () => {
     const { user, router } = await setPassword({ purpose: 'SIGNUP' });
     await screen.findByRole('heading', { level: 1, name: STEP });
     expect(trackPortal).toHaveBeenCalledWith('setup_passkey_offered', { link: 'signup' });
     await user.click(screen.getByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_B}`));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Photograph a receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/setup');
   });
 });

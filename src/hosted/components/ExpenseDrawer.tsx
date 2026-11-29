@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { expenseKey, useCreateExpense, useDeleteExpense, useExpense, useUpdateExpense } from '../data/expenseQueries';
 import { useToast } from './Toast';
+import { AlertIcon } from './Icons';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { QueuedReceipts } from './ReceiptPickButton';
@@ -19,8 +20,9 @@ import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { InGroupsLine } from './groups/InGroupsLine';
-import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
+import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
+import { PostedByBillNote } from './bills/PostedByBillNote';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -100,6 +102,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const createdId = useRef<string | null>(null);
   // Save is one step from the click until the create settles; a second click or Enter in between must not POST again.
   const saving = useRef(false);
+  // MUT-277: "changed elsewhere" is a bar in the drawer above the footer buttons, never a toast over them. It stays until the next Save.
+  const [conflict, setConflict] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -135,17 +139,16 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const onSubmit = async (values: HostedExpenseFormValues) => {
     if (saving.current) return;
     saving.current = true;
+    setConflict(false);
     try {
       if (mode === 'edit' && existingExpense) {
-        // This drawer sends no `currency` on edit (the API takes one only together
-        // with `amount`, ADR-096; a portal currency control is MUT-277), and
-        // UpdateExpenseRequest's optional fields are `string | null`,
-        // where `null` clears the field and omission leaves it unchanged. Both
-        // differ from CreateExpenseRequest, so this body is built separately
+        // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
+        // amount, ADR-096). UpdateExpenseRequest's optional fields are `string | null`, where `null` clears the field
+        // and omission leaves it unchanged. Both differ from CreateExpenseRequest, so this body is built separately
         // rather than sharing one object coerced across the two shapes.
         const body: UpdateExpenseRequest = {
           occurredOn: values.occurredAt,
-          amount: values.amount,
+          ...updateExpenseMoney(existingExpense, values),
           title: values.title || null,
           vendor: values.vendor || null,
           categoryId: values.categoryId || null,
@@ -181,6 +184,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       // A stale version: refetch, so the form refills at the new version and the next Save carries it.
       if (existingExpense && error instanceof ApiError && error.code === 'CONFLICT') {
         void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) });
+        setConflict(true);
+        return;
       }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
@@ -204,6 +209,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   };
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
+  // MUT-309 (D7, ADR-360 d3): an expense a bill payment posted changes only by reversing that payment.
+  const postedBy = mode === 'edit' ? (existingExpense?.postedBy ?? null) : null;
+  const locked = readOnly || postedBy !== null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
 
   if (isLoading) {
@@ -223,7 +231,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       closeLabel={t('common.close')}
       readOnly={readOnly}
       footer={
-        confirmingDelete ? (
+        postedBy ? undefined : confirmingDelete ? (
           <InPlaceConfirm
             message={deleteMessage}
             cancelLabel={t('common.cancel')}
@@ -234,6 +242,12 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
+          {conflict && (
+            <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
+              <AlertIcon />
+              <span>{errorLabels.conflict}</span>
+            </div>
+          )}
           <div className="drawer-footer-left">
             {mode === 'edit' && (
               <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={askDelete}>
@@ -266,9 +280,10 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <CaptureSourceBadge source={existingExpense.captureSource} />
         </p>
       )}
+      {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
-        <ReadOnlyFields readOnly={readOnly}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={readOnly} currencyDisabled={mode === 'edit'} firm={firm} prefillDefaults={mode === 'create'} />
+        <ReadOnlyFields readOnly={locked}>
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
@@ -278,7 +293,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           profileId={profileId}
           expenseId={existingExpense.id}
           receipts={existingExpense.receipts}
-          readOnly={readOnly}
+          readOnly={locked}
           incoming={handOff?.expenseId === existingExpense.id ? handOff.files : undefined}
           onIncomingSettled={handleHandOffSettled}
         />

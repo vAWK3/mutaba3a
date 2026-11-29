@@ -141,4 +141,13 @@ features:
       - The ticket asks for receipts over those months, and the row shows the count and the size before anything downloads
       - The browser saves the zip; period_downloaded counts place owner, file receipts and 2 months, and nothing else
       - With period downloads off on the server the row isn't there (unit-tested)
-
+  - id: viewer-timezone
+    title: An invite's sent and end days are the viewer's own days, not the profile's zone (Basel, 2026-11-29)
+    tier: secondary
+    paths:
+      - src/hosted/pages/sharing/sharingRules.ts
+      - src/hosted/format/dates.ts
+    steps:
+      - From a browser in Los Angeles, open Sharing on a profile in Asia/Jerusalem that has a pending invite sent at 23:30 UTC on 20 November and ending 4 December
+    expect:
+      - The row reads "Sent Nov 20" and "ends Dec 4", the days where the viewer is, and never Nov 21 or Dec 5

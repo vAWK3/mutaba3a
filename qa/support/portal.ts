@@ -47,13 +47,27 @@ export interface StubProfile {
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
   billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'FREELANCER' | 'FIRM' | null; until: string | null };
+  /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
+  hasLogo?: boolean;
+}
+
+/** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
+export interface StubRoles {
+  business: boolean;
+  accountant: boolean;
+  /** MUT-787 (ADR-363): the signup choice was made; a stub person has made it unless a spec says otherwise. */
+  choiceMade?: boolean;
 }
 
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
 export const malafatFirm = (): StubProfile => ({ id: FIRM, name: 'Haddad & Partners', type: null, owned: false, writerOfRecord: 'MALAFAT' });
 
+/** MUT-305: what /v1/me's `access` and `income` say for a firm SUBMITTER (firm-books.md §4.2). */
+const SUBMITTER_ACCESS = { payments: 'none', expenses: 'read-write', capture: 'none', customers: 'read', projects: 'read', summaries: 'none', conversions: 'none', issuing: 'none', attachments: 'none', agreements: 'none' };
+
 export function hostedProfile(p: StubProfile) {
   const fed = p.writerOfRecord === 'MALAFAT';
+  const submitter = p.firm === true && p.role === 'SUBMITTER';
   return {
     id: p.id,
     name: p.name,
@@ -61,12 +75,21 @@ export function hostedProfile(p: StubProfile) {
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
     writerOfRecord: p.writerOfRecord,
-    access: fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
-      ? { payments: 'read', expenses: 'read-write', capture: 'read' }
-      : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
-    income: fed
-      ? { received: (p.moneyRole ?? 'SUBMITTER') !== 'SUBMITTER', owed: p.moneyRole === 'PARTNER', customer: 'linked-or-none', owedNeedsMatter: true }
-      : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false },
+    access: submitter
+      ? { ...SUBMITTER_ACCESS, bills: 'none' }
+      : {
+          // MUT-712: a Malafat firm's money is the person's role's (default SUBMITTER: expenses only).
+          ...(fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
+            ? { payments: 'read', expenses: 'read-write', capture: 'read' }
+            : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
+          // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
+          ...(p.firm ? { bills: 'read-write' } : {}),
+        },
+    income: submitter
+      ? { received: false, owed: false, customer: 'optional', owedNeedsMatter: false }
+      : fed
+        ? { received: (p.moneyRole ?? 'SUBMITTER') !== 'SUBMITTER', owed: p.moneyRole === 'PARTNER', customer: 'linked-or-none', owedNeedsMatter: true }
+        : { received: true, owed: true, customer: 'optional', owedNeedsMatter: false },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,
@@ -77,6 +100,7 @@ export function hostedProfile(p: StubProfile) {
     role: p.firm ? (p.role ?? 'OWNER') : null,
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
+    ...(p.hasLogo ? { hasLogo: true } : {}),
   };
 }
 
@@ -119,6 +143,8 @@ export function meBody(
   language: 'en' | 'ar' = 'en',
   suggestions = { off: false, dismissed: [] as string[] },
   terms: { version: string; accepted: boolean } | null = { version: QA_TERMS_VERSION, accepted: true },
+  /** MUT-787: a plain business owner by default; the accountant surfaces need `accountant: true` (the operator's flag). */
+  roles: StubRoles = { business: true, accountant: false },
 ) {
   return {
     user: {
@@ -134,6 +160,7 @@ export function meBody(
       closure: null as { requestedAt: string; deleteAfter: string } | null,
       // MUT-433: no operator-granted features.
       features: [] as string[],
+      roles: { choiceMade: true, ...roles },
     },
     profiles: profiles.map(hostedProfile),
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
@@ -205,6 +232,8 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/customers') {
       return route.fulfill(json({ items: Array.from({ length: clients }, (_, i) => customer(i)), nextCursor: null }));
     }
+    // MUT-676: no Get started steps (the shape of GET /v1/me/get-started, not a page of items: You reads steps.length).
+    if (method === 'GET' && pathname === '/v1/me/get-started') return route.fulfill(json({ steps: [], dismissed: false }));
     // MUT-260: no receipts library unless a spec turns it on (FakeApi `receipts`), as on a server with it off.
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));

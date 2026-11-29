@@ -24,7 +24,7 @@ export const SCOPES = [
   'attachments:write',
   'summaries:read',
   'audit:read',
-  // MUT-717 (ADR-353): Malafat reads a connected firm's expenses and receipts, never writes them.
+  // MUT-717 (ADR-367): Malafat reads a connected firm's expenses and receipts, never writes them.
   'expenses:read',
 ] as const;
 
@@ -37,7 +37,7 @@ export type KeyScope = (typeof SCOPES)[number];
  * in. Never issuable to a key, never in SCOPES, so the vocabulary Malafat sees
  * is unchanged.
  */
-export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write'] as const;
+export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write'] as const;
 export type SessionOnlyScope = (typeof SESSION_ONLY_SCOPES)[number];
 
 /** Anything requireScope can demand. */

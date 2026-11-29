@@ -1,6 +1,7 @@
 import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
+import { FakeBills, type StubBill } from './billsApi';
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -45,6 +46,17 @@ type VendorVatStub = { treatment: string; rateBasisPoints: number };
 const vendorKey = (name: string | null | undefined): string | undefined => name?.trim().toLowerCase().replace(/\s+/g, ' ') || undefined;
 type Currency = 'ILS' | 'USD' | 'EUR' | 'JOD';
 
+/** MUT-665: a live statement link as the fake keeps it. */
+export interface StubStatementLink {
+  id: string;
+  customerId: string;
+  currency: string;
+  language: string;
+  createdAt: string;
+  openCount: number;
+  revokedAt: string | null;
+}
+
 export interface Logged {
   method: string;
   path: string;
@@ -60,6 +72,9 @@ export type OnceAnswer = { status: number; body?: unknown } | 'abort';
 /** Two-decimal currencies only (ILS/USD/EUR), which is all these fixtures use. */
 const toMinor = (decimal: string) => Math.round(Number(decimal) * 100);
 const toDecimal = (minor: number) => (minor / 100).toFixed(2);
+/** What the live statement route answers: amounts grouped as the PDF prints them, dates as day/month/year. */
+const shown = (minor: number) => (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
 
 export function project(n: number, customerId: string, name: string, currency: Currency = 'ILS') {
   return {
@@ -231,6 +246,8 @@ export interface StubLibraryReceipt {
   completedAt: string | null;
   /** MUT-503: the profile it is on; absent = every profile sees it (the fixtures before moves existed). */
   profileId?: string;
+  /** MUT-309: the bill it was filed on (B308-13). */
+  billId?: string | null;
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -475,10 +492,14 @@ export interface StubVatPeriod {
 
 export interface FakeApiSeed {
   profiles: StubProfile[];
+  /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
+  bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
+  /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
+  clientNames?: string[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
   projects?: ReturnType<typeof project>[];
@@ -558,6 +579,12 @@ export interface FakeApiSeed {
   periodDownloads?: boolean;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details';
+  /**
+   * MUT-676 (ADR-344): the Get started state. `steps` are the ones that apply, in the server's order; `done` are those
+   * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
+   * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
+   */
+  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
   /** MUT-647: what reading an invoice issued elsewhere answers (default: a read invoice 3381 of 1,500.00). */
@@ -934,6 +961,8 @@ export class FakeApi {
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
   private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number }[] = [];
   private readonly conversions;
+  /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
+  readonly statementLinks: StubStatementLink[] = [];
   private readonly groups: StubGroup[];
   private readonly marks: Map<string, Mark>;
   private readonly today: string;
@@ -943,6 +972,7 @@ export class FakeApi {
   private readonly registry;
   private readonly uncategorized: number;
   private readonly onceQueue: { method: string; path: RegExp; answer: OnceAnswer }[] = [];
+  private readonly holds: { method: string; path: RegExp; until: Promise<void> }[] = [];
   private serial = 500;
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
@@ -976,6 +1006,8 @@ export class FakeApi {
   private readonly invoicingReady: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
+  /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
@@ -989,6 +1021,8 @@ export class FakeApi {
 
   /** MUT-783: the owner's VAT period; "Done" moves it to CLIENT_DONE. */
   vatPeriod: StubVatPeriod | null;
+  /** MUT-309: bills, bill payments and payables. */
+  private readonly billsFake: FakeBills;
 
   constructor(seed: FakeApiSeed) {
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
@@ -1001,7 +1035,7 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
-    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
+    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -1023,12 +1057,37 @@ export class FakeApi {
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
+    this.billsFake = new FakeBills(seed.bills ?? [], {
+      today: this.today,
+      postExpense: (x) => {
+        const made = { ...expense(this.serial++, { amount: x.amount, currency: x.currency as Currency, occurredOn: x.occurredOn, vendor: x.vendor, title: x.title, categoryId: x.categoryId }), id: this.nextId(0x9), postedBy: { billId: x.billId, billPaymentId: x.billPaymentId } } as StubExpense;
+        this.expenses.unshift(made);
+        return made.id;
+      },
+      removeExpense: (expenseId) => {
+        const at = this.expenses.findIndex((x) => x.id === expenseId);
+        if (at >= 0) this.expenses.splice(at, 1);
+      },
+      fileReceipt: (receiptId, billId) => {
+        const found = (this.libraryReceipts ?? []).find((r) => r.id === receiptId && r.status === 'READY');
+        if (!found) return 'missing';
+        if (found.filingStatus === 'FILED') return 'filed';
+        found.filingStatus = 'FILED';
+        found.billId = billId;
+        return 'ok';
+      },
+      freeReceipts: (billId) => {
+        for (const r of this.libraryReceipts ?? []) if (r.billId === billId) Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW' });
+      },
+      receiptsOf: (billId) => (this.libraryReceipts ?? []).filter((r) => r.billId === billId),
+    });
     this.accountantAccess = seed.accountantAccess ?? true;
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1123,6 +1182,16 @@ export class FakeApi {
   /** The next request matching method + path gets this answer instead (then normal service resumes). */
   once(method: string, path: RegExp, answer: OnceAnswer): void {
     this.onceQueue.push({ method, path, answer });
+  }
+
+  /**
+   * MUT-665: the next request matching method + path waits until the returned release is called, then is answered
+   * as usual (a slow server, for a wait the page shows).
+   */
+  hold(method: string, path: RegExp): () => void {
+    let release: () => void = () => {};
+    this.holds.push({ method, path, until: new Promise<void>((resolve) => (release = resolve)) });
+    return () => release();
   }
 
   /** Every logged call to method + path, in order. */
@@ -1429,6 +1498,8 @@ export class FakeApi {
 
   private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar'): Promise<boolean> {
     const entry = this.record(request, url);
+    const held = this.holds.findIndex((h) => h.method === entry.method && h.path.test(entry.path));
+    if (held >= 0) await this.holds.splice(held, 1)[0]!.until;
     const queued = this.onceQueue.findIndex((q) => q.method === entry.method && q.path.test(entry.path));
     if (queued >= 0) {
       const [{ answer }] = this.onceQueue.splice(queued, 1);
@@ -1470,6 +1541,8 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -1513,6 +1586,11 @@ export class FakeApi {
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
 
+    // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
+    if (resource === 'bills' || resource === 'bill-payments' || (resource === 'summaries' && id === 'payables')) {
+      const answered = this.billsFake.answer(method, path, query, e.body, e.headers['if-match']);
+      if (answered) return answered;
+    }
     if (resource === 'summaries') {
       if (id === 'organization') return json({ asOf: '2026-10-15', currencies: this.summary });
       if (id === 'activity') return this.activityAnswer(named, q);
@@ -1543,6 +1621,9 @@ export class FakeApi {
       this.customers[at] = saved;
       return json(saved);
     }
+    // MUT-665: the statement PDF (a stub document; the server's figures are its own tests') and the live statement links.
+    if (resource === 'customers' && method === 'POST' && id && sub === 'statement' && subId === 'pdf') return { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa statement' };
+    if ((resource === 'customers' && id && sub === 'statement-links') || resource === 'statement-links') return this.statementLinkAnswer(e, resource, id, sub);
     if (resource === 'customers' && method === 'GET' && id && sub === 'statement') return this.statementAnswer(id, q);
     // MUT-774: the clients list's balance column, from the same lines as the ledger card.
     if (resource === 'customer-balances' && method === 'GET') return this.balancesAnswer();
@@ -1596,14 +1677,82 @@ export class FakeApi {
   private statementAnswer(customerId: string, q: (key: string) => string | undefined) {
     const currency = q('currency') ?? 'ILS';
     const toAmount = (minor: number) => toDecimal(minor);
-    const raw = this.statementRaw(customerId, currency);
+    const all = this.statementRaw(customerId, currency);
+    // MUT-9: the asked range, both ends inclusive, as the server's: what came before `from` is the opening balance.
+    const from = q('from');
+    const to = q('to');
+    const raw = all.filter((x) => (!from || x.date >= from) && (!to || x.date <= to));
+    let running = all.filter((x) => from && x.date < from).reduce((s, x) => s + x.debit - x.credit, 0);
+    const opening = toAmount(running);
+    const lines = raw.map((x) => {
+      running += x.debit - x.credit;
+      return { ...x.line, id: x.id, date: x.date, projectId: x.projectId ?? null, debit: toAmount(x.debit), credit: toAmount(x.credit), runningBalance: toAmount(running), documents: [], due: null };
+    });
+    const closing = toAmount(running);
+    return json({ customerId, currency, projectId: null, from: from ?? null, to: to ?? null, asOf: '2026-10-15', openingBalance: opening, totals: { debit: toAmount(raw.reduce((s, x) => s + x.debit, 0)), credit: toAmount(raw.reduce((s, x) => s + x.credit, 0)) }, closingBalance: closing, lines: q('order') === 'desc' ? lines.reverse() : lines, nextCursor: null });
+  }
+
+  /**
+   * MUT-665: the owner's link routes and the visitor's view, as the server answers them. A link's token is `tok-<id>`;
+   * a turned-off link answers 410 STATEMENT_LINK_OFF to its visitor, an unknown one 404.
+   */
+  private statementLinkAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined) {
+    const { method } = e;
+    const serialize = (l: StubStatementLink) => ({ id: l.id, currency: l.currency, language: l.language, url: `https://portal.example.test/s#tok-${l.id}`, createdAt: l.createdAt, openCount: l.openCount, lastOpenedAt: null });
+    const live = (customerId: string) => this.statementLinks.filter((l) => l.customerId === customerId && l.revokedAt === null);
+    if (resource === 'customers' && id && method === 'GET') return json({ links: live(id).map(serialize) });
+    if (resource === 'customers' && id && method === 'POST') {
+      const body = (e.body ?? {}) as { currency?: string; language?: string };
+      const existing = live(id).find((l) => l.currency === body.currency);
+      if (existing) return json(serialize(existing));
+      const made = { id: uid(0x7, this.statementLinks.length + 1), customerId: id, currency: body.currency ?? 'ILS', language: body.language ?? 'en', createdAt: new Date().toISOString(), openCount: 0, revokedAt: null };
+      this.statementLinks.push(made);
+      return json(serialize(made), 201);
+    }
+    if (id === 'view' || id === 'pdf') {
+      const token = String((e.body as { token?: string } | null)?.token ?? '');
+      const link = this.statementLinks.find((l) => `tok-${l.id}` === token);
+      if (!link) return notFound();
+      if (link.revokedAt) return json({ error: { code: 'STATEMENT_LINK_OFF', message: 'off' } }, 410);
+      if (id === 'pdf') return { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa statement' };
+      link.openCount += 1;
+      return this.liveStatement(link);
+    }
+    const link = this.statementLinks.find((l) => l.id === id);
+    if (!link) return notFound();
+    if (method === 'DELETE') {
+      link.revokedAt = new Date().toISOString();
+      return json(serialize(link));
+    }
+    if (method === 'POST' && sub === 'restore') {
+      if (live(link.customerId).some((l) => l.currency === link.currency)) return conflict('STATEMENT_LINK_REPLACED');
+      link.revokedAt = null;
+      return json(serialize(link));
+    }
+    return notFound();
+  }
+
+  /** MUT-665: POST /v1/statement-links/view, the live page's statement, from the same lines as the ledger card. */
+  private liveStatement(link: StubStatementLink) {
+    const raw = this.statementRaw(link.customerId, link.currency);
     let running = 0;
     const lines = raw.map((x) => {
       running += x.debit - x.credit;
-      return { ...x.line, id: x.id, date: x.date, projectId: null, debit: toAmount(x.debit), credit: toAmount(x.credit), runningBalance: toAmount(running), documents: [], due: null };
+      return { date: dayMonthYear(x.date), movement: x.debit > 0 ? 'Charge' : 'Payment', document: '', debit: x.debit ? shown(x.debit) : '', credit: x.credit ? shown(x.credit) : '', balance: shown(Math.abs(running)) };
     });
-    const closing = toAmount(running);
-    return json({ customerId, currency, projectId: null, from: q('from') ?? null, to: q('to') ?? null, asOf: '2026-10-15', openingBalance: '0.00', totals: { debit: toAmount(raw.reduce((s, x) => s + x.debit, 0)), credit: toAmount(raw.reduce((s, x) => s + x.credit, 0)) }, closingBalance: closing, lines: q('order') === 'desc' ? lines.reverse() : lines, nextCursor: null });
+    const client = this.customers.find((c) => c.id === link.customerId);
+    return json({
+      language: link.language,
+      business: { name: this.profiles[0]?.stub.name ?? 'Business', idLine: null, address: null, logo: null },
+      client: { name: client?.name ?? '' },
+      currency: link.currency,
+      asOf: todayInJerusalem(),
+      opening: '0.00',
+      closing: `₪${shown(Math.abs(running))}`,
+      inCredit: running < 0,
+      truncatedBefore: false,
+      lines,
+    });
   }
 
   /** MUT-774: GET /v1/customer-balances: each client's closing balance per currency; a client with no movement is absent. */
@@ -1624,8 +1773,8 @@ export class FakeApi {
   /** The ledger's lines for one client and currency, oldest first (the server's same-day order). */
   private statementRaw(customerId: string, currency: string) {
     return [
-      ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding } })),
-      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number } })),
+      ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, projectId: r.projectId as string | null, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding, origin: { type: 'ADJUSTMENT', title: r.title ?? null } } })),
+      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: (p as { reference?: string | null }).reference ?? null } })),
       ...this.issuedLines(customerId),
     ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : LINE_RANK[a.line.kind as string]! - LINE_RANK[b.line.kind as string]!));
   }
@@ -1635,7 +1784,7 @@ export class FakeApi {
    * an Owed's charge, a 320's payment, a credit note's credit, a refund's debit.
    */
   private issuedLines(customerId: string) {
-    type Raw = { id: string; date: string; debit: number; credit: number; line: Record<string, Json> };
+    type Raw = { id: string; date: string; projectId?: string | null; debit: number; credit: number; line: Record<string, Json> };
     const out: Raw[] = [];
     for (const state of this.issuing?.values() ?? []) {
       for (const d of [...state.docs].reverse()) {
@@ -1794,13 +1943,23 @@ export class FakeApi {
   }
 
   /** MUT-646: the invoicing setup's routes, the way the server answers them (the gate's own rules: details and numbering). */
+  /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
+  private getStartedAnswer(method: string, sub: string | undefined) {
+    const state = this.getStarted;
+    if (!state) return notFound();
+    if (method === 'POST' && sub === 'dismiss') state.dismissed = true;
+    else if (!(method === 'GET' && !sub)) return notFound();
+    const invoicingDone = [...(this.issuing?.values() ?? [])].some((setup) => !!setup.issuer && setup.numbering) || (this.issuing?.size === 0 && this.invoicingReady);
+    return json({ steps: state.steps.map((id) => ({ id, done: id === 'invoicing' ? invoicingDone : state.done.has(id) })), dismissed: state.dismissed });
+  }
+
   private issuingAnswer(e: Logged, resource: string, id: string | undefined, sub: string | undefined, subId?: string) {
     const profileId = e.headers['x-mutaba3a-profile'];
     const profile = this.profiles.find((p) => p.stub.id === profileId);
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
     let state = this.issuing.get(profileId!);
     if (!state) {
-      state = { issuer: null, logo: null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
+      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
         state.issuer = { ...ISSUER_DEFAULTS, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });

@@ -44,7 +44,7 @@ export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?
 
   const options = (
     <div className="landing-get-it-options">
-      {signupUrl && <OptionTile href={signupUrl} label={t('landing.getIt.createCta')} primary />}
+      {signupUrl && <OptionTile href={signupUrl} label={t(starter ? 'landing.getIt.starterCta' : 'landing.getIt.createCta')} primary />}
       {portalUrl && <OptionTile href={portalUrl} icon={<BrowserIcon size={22} />} label={t('landing.getIt.signInCta')} />}
       {(iosUrl || androidUrl) && (
         <div className="landing-get-it-apps">
@@ -63,7 +63,7 @@ export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?
         <h2 id="get-it-title" className="landing-section-headline">
           {t('landing.getIt.title')}
         </h2>
-        <p className="landing-get-it-lead">{t('landing.getIt.lead')}</p>
+        <p className="landing-get-it-lead">{t(starter ? 'landing.getIt.leadStarter' : 'landing.getIt.lead')}</p>
 
         <div className="landing-get-it-body">
           {open && options}
@@ -73,7 +73,6 @@ export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?
             <h3 id="get-it-request-title" className="landing-get-it-request-title">
               {t(open ? 'landing.getIt.requestCtaOpen' : 'landing.getIt.requestCta')}
             </h3>
-            <p className="landing-get-it-request-hint">{t('landing.getIt.requestHint')}</p>
             <HostedRequestForm titleId="get-it-request-title" />
           </div>
 

@@ -382,3 +382,49 @@ describe('an owned BUSINESS profile is written exactly like the personal one (R1
     expect((await h.app.request('/v1/expenses', json({ amount: '30.00', currency: 'ILS', occurredOn: '2026-10-13' }, on(idem())))).status).toBe(201);
   });
 });
+
+describe('POST /v1/profiles business address and createdAt (MUT-788)', () => {
+  const ADDRESS = { line1: 'Al-Irsal Street 12', city: 'Ramallah', postalCode: '00972', country: 'PS' };
+
+  it('stores the business address and shows it, with createdAt, on the create response and on /v1/me', async () => {
+    const { create, me } = await setup();
+    const created = await read(await create({ ...STUDIO, address: ADDRESS }));
+    expect(created).toMatchObject({ address: ADDRESS, createdAt: expect.any(String) });
+    expect(Number.isNaN(Date.parse(created.createdAt))).toBe(false);
+    const listed = (await me()).profiles.find((p: Loose) => p.id === created.id);
+    expect(listed).toMatchObject({ address: ADDRESS, createdAt: created.createdAt });
+  });
+
+  it('keeps the address null when the business has none, and postalCode null when it is omitted', async () => {
+    const { create, me } = await setup();
+    const without = await read(await create(STUDIO));
+    expect(without.address).toBeNull();
+    const withoutPostal = await read(await create({ ...STUDIO, address: { line1: 'Omar Street 4', city: 'Nablus', country: 'PS' } }));
+    expect(withoutPostal.address).toEqual({ line1: 'Omar Street 4', city: 'Nablus', postalCode: null, country: 'PS' });
+    const listed = (await me()).profiles.find((p: Loose) => p.id === without.id);
+    expect(listed.address).toBeNull();
+  });
+
+  it('shows createdAt and a null address on the personal profile', async () => {
+    const { me } = await setup();
+    const personal = (await me()).profiles.find((p: Loose) => p.isPersonalDefault);
+    expect(personal.createdAt).toEqual(expect.any(String));
+    expect(Number.isNaN(Date.parse(personal.createdAt))).toBe(false);
+    expect(personal.address).toBeNull();
+  });
+
+  it.each([
+    ['an address on a personal profile', { ...STUDIO, type: 'PERSONAL', address: ADDRESS }],
+    ['a three-letter country', { ...STUDIO, address: { ...ADDRESS, country: 'PSE' } }],
+    ['a lowercase country', { ...STUDIO, address: { ...ADDRESS, country: 'ps' } }],
+    ['an empty first line', { ...STUDIO, address: { ...ADDRESS, line1: '' } }],
+    ['a missing city', { ...STUDIO, address: { line1: 'Omar Street 4', country: 'PS' } }],
+    ['a postal code past 20 characters', { ...STUDIO, address: { ...ADDRESS, postalCode: 'x'.repeat(21) } }],
+    ['an unknown address field', { ...STUDIO, address: { ...ADDRESS, floor: '2' } }],
+  ])('refuses %s with 422 VALIDATION_FAILED (MUT-788)', async (_label, body) => {
+    const { create } = await setup();
+    const res = await create(body);
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.code).toBe('VALIDATION_FAILED');
+  });
+});

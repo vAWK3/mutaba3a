@@ -35,11 +35,18 @@ describe('the You page (MUT-425)', () => {
     expect(part('Profiles')).toBe(true);
   });
 
-  it('Profiles lists each profile with its kind and Hosted, and marks the open one', async () => {
+  it('still opens when Get started answers without steps (a page of items from a stub), with no Get started part', async () => {
+    stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([personal, studio])), 'GET /v1/me/get-started': () => ok({ items: [], nextCursor: null }) });
+    renderPortal(`/p/${ORG_A}/you`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+  });
+
+  it('Profiles lists each profile with its kind, and marks the open one', async () => {
     portal(`/p/${ORG_B}/you`);
     const open = await screen.findByRole('button', { name: /Nour Studio/ });
     expect(open).toHaveAttribute('aria-current', 'true');
-    expect(open).toHaveTextContent('Hosted');
     expect(open).toHaveTextContent('Business');
     expect(screen.getByRole('button', { name: /^Personal/ })).not.toHaveAttribute('aria-current');
   });
@@ -121,21 +128,29 @@ describe('the You page (MUT-425)', () => {
       ['Billing', 'billing=true'],
       ['Your data', 'yourData=true'],
       ['Change password', 'changePassword=true'],
-      // MUT-333
-      ['Close my account', 'closeAccount=true'],
     ])('%s opens its drawer by URL', async (name, key) => {
       const { user, router } = portal(`/p/${ORG_A}/you/account`);
       await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
       expect(locationOf(router)).toContain(key);
     });
 
-    it('shows the trial on Billing (eng review D6), Sign out set apart, and Close my account apart after it (MUT-333)', async () => {
+    it('shows the trial on Billing (eng review D6), and only one row for signing out or closing, last (MUT-333)', async () => {
       const trial = me([{ ...personal, billing: ent('ACTIVE', 'TRIAL', new Date(Date.now() + 9.5 * DAY).toISOString()) }]);
-      portal(`/p/${ORG_A}/you/account`, trial);
+      const { user, router } = portal(`/p/${ORG_A}/you/account`, trial);
       expect(await screen.findByRole('button', { name: /^Billing/ })).toHaveTextContent('10 days left in your free trial');
-      const rows = screen.getAllByRole('button').filter((b) => b.classList.contains('hp-you-row'));
-      expect(rows[rows.length - 2]).toHaveTextContent('Sign out');
-      expect(rows[rows.length - 1]).toHaveTextContent('Close my account');
+      expect(screen.queryByRole('button', { name: /^Sign out/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Close my account/ })).toBeNull();
+      const rows = Array.from(document.querySelectorAll('.hp-you-row'));
+      expect(rows[rows.length - 1]).toHaveTextContent('Sign out or close account');
+      await user.click(screen.getByRole('link', { name: /^Sign out or close account/ }));
+      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account/end`));
+    });
+
+    it('the second screen holds Sign out and Close my account, the close one as its own danger row (MUT-333)', async () => {
+      const { user, router } = portal(`/p/${ORG_A}/you/account/end`);
+      expect(await screen.findByRole('button', { name: /^Sign out$/ })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Close my account/ }));
+      expect(locationOf(router)).toContain('closeAccount=true');
     });
   });
 

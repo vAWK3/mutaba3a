@@ -140,6 +140,15 @@ export type ActivitySummary = Schemas['ActivitySummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
+/** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
+export type Bill = Schemas['Bill'];
+export type BillDetail = Schemas['BillDetail'];
+export type BillPayment = Schemas['BillPayment'];
+export type CreateBillRequest = Schemas['CreateBillRequest'];
+export type UpdateBillRequest = Schemas['UpdateBillRequest'];
+export type CreateBillPaymentRequest = Schemas['CreateBillPaymentRequest'];
+export type PayablesSummary = Schemas['PayablesSummary'];
+export type PayablesBlock = PayablesSummary['currencies'][number];
 export type Expense = Schemas['Expense'];
 export type ExpenseDetail = Schemas['ExpenseDetail'];
 export type ExpenseCategory = Schemas['ExpenseCategory'];
@@ -251,6 +260,8 @@ export type OperatorAccountList = Schemas['OperatorAccountList'];
 export type OperatorAccountSearch = Schemas['OperatorAccountSearch'];
 export type OperatorAccountListItem = Schemas['OperatorAccountListItem'];
 export type OperatorAccount = Schemas['OperatorAccount'];
+export type OperatorProvisioningApproval = Schemas['OperatorProvisioningApproval'];
+export type OperatorProvisioningRequest = Schemas['OperatorProvisioningRequest'];
 export type OperatorAccountView = Schemas['OperatorAccountView'];
 export type OperatorAccountStatusResponse = Schemas['OperatorAccountStatusResponse'];
 export type RevokeSessionsResponse = Schemas['RevokeSessionsResponse'];
@@ -720,6 +731,15 @@ export const api = {
   /** MUT-462: a feature flag on or off for the person (idempotent). */
   setOperatorFeature: (userId: string, feature: string, on: boolean) =>
     request<Schemas['FeatureGrantResponse'] | Schemas['FeatureRevokeResponse']>(on ? 'PUT' : 'DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/features/${encodeURIComponent(feature)}`),
+  /** MUT-764: whether the person may create customer accounts, their two daily limits and today's counts. */
+  operatorProvisioning: (userId: string, signal?: AbortSignal) =>
+    request<OperatorProvisioningApproval>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { signal }),
+  /** MUT-764: approve (a full replace: a null limit is the default); needs a fresh step-up. */
+  approveOperatorProvisioning: (userId: string, body: OperatorProvisioningRequest) =>
+    request<OperatorProvisioningApproval>('PUT', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`, { body }),
+  /** MUT-764: withdraw the approval; the limits are kept. */
+  withdrawOperatorProvisioning: (userId: string) =>
+    request<OperatorProvisioningApproval>('DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`),
   /** MUT-462: pending firm requests, oldest first (one page of the most the server gives). */
   operatorFirmRequests: (signal?: AbortSignal) => request<OperatorFirmRequestList>('GET', '/v1/operator/firm-requests', { query: { limit: OPERATOR_LIST_LIMIT }, signal }),
   /** MUT-462: one request and its members, for the owner picker; 404 FIRM_REQUEST_NOT_FOUND once decided. */
@@ -816,6 +836,11 @@ export const api = {
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),
+  /** MUT-787 (ADR-363): You › Account's business switch; only `business` (the accountant role is the operator's). */
+  /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
+  getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
+  /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
+  dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
@@ -1070,6 +1095,20 @@ export const api = {
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),
 
+  // Bills (MUT-309, ADR-360): firm profiles only, session only. Writes carry the attempt's Idempotency-Key or If-Match.
+  bills: (profileId: string, query: Query<'/v1/bills'> = {}, signal?: AbortSignal) =>
+    request<Get<'/v1/bills'>>('GET', '/v1/bills', { profileId, query, signal }),
+  bill: (profileId: string, billId: string) => request<BillDetail>('GET', `/v1/bills/${encodeURIComponent(billId)}`, { profileId }),
+  createBill: (profileId: string, body: CreateBillRequest, idempotencyKey: string) => request<Bill>('POST', '/v1/bills', { profileId, body, idempotencyKey }),
+  updateBill: (profileId: string, billId: string, body: UpdateBillRequest, version: string) =>
+    request<Bill>('PATCH', `/v1/bills/${encodeURIComponent(billId)}`, { profileId, body, ifMatchVersion: version }),
+  deleteBill: (profileId: string, billId: string) => request<void>('DELETE', `/v1/bills/${encodeURIComponent(billId)}`, { profileId }),
+  recordBillPayment: (profileId: string, body: CreateBillPaymentRequest, idempotencyKey: string) =>
+    request<BillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
+  reverseBillPayment: (profileId: string, billPaymentId: string, reason: string, idempotencyKey: string) =>
+    request<BillPayment>('POST', `/v1/bill-payments/${encodeURIComponent(billPaymentId)}/reverse`, { profileId, body: { reason }, idempotencyKey }),
+  payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
   createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string) =>
@@ -1216,6 +1255,19 @@ export const api = {
   shareLinkSummary: (viewerToken: string, signal?: AbortSignal) => request<ShareLinkSummary>('POST', '/v1/share-links/summary', { body: { viewerToken }, signal }),
   shareLinkReceipts: (viewerToken: string, entryKey: string) =>
     request<ShareLinkReceiptList>('POST', '/v1/share-links/expense-receipts', { body: { viewerToken, entryKey } }),
+
+  // MUT-665: a client's statement as a PDF (hosted only), and its live statement links (the owner's).
+  statementPdf: async (profileId: string, customerId: string, body: Schemas['StatementPdfRequest']) =>
+    (await send('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement/pdf`, { profileId, body, accept: 'application/pdf' })).blob(),
+  statementLinks: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<{ links: Schemas['StatementLink'][] }>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, signal }),
+  createStatementLink: (profileId: string, customerId: string, body: Schemas['CreateStatementLinkRequest']) =>
+    request<Schemas['StatementLink']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, body }),
+  turnOffStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('DELETE', `/v1/statement-links/${encodeURIComponent(linkId)}`, { profileId }),
+  restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
+  // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
+  viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

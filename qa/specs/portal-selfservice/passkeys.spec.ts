@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { address, chooseLanguage, lapsePasskeyPromptHide, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseLanguage, chooseSignupPath, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * MUT-115: passkeys on the portal, against the live dev API's real WebAuthn checks (support/selfservice-live.mjs:
@@ -41,7 +41,7 @@ async function addPasskey(page: Page) {
 async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await authenticator.setPresence(false);
   await page.goto('/');
-  await openYou(page, 'account');
+  await openYouEnd(page);
   await youRow(page, 'Sign out').click();
   await expect(page).toHaveURL(/\/sign-in/);
 }
@@ -257,6 +257,7 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
     await authenticator.setPresence(false);
     await page.goto('/');
     await openYou(page, 'account');
+    await page.getByRole('link', { name: /^تسجيل الخروج أو إغلاق الحساب/ }).click();
     await youRow(page, 'تسجيل الخروج').click();
     await expect(page.getByRole('button', { name: 'تسجيل الدخول بمفتاح المرور' })).toBeVisible();
   });
@@ -276,12 +277,18 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    // MUT-788: the signup link opens on "What will you track?"; the private path is the shorter road to Home
+    await chooseSignupPath(page, 'en', 'private');
     await page.getByLabel('New password').fill(PASSWORD);
     await page.getByRole('checkbox', { name: /terms of service/ }).check();
     await page.getByRole('button', { name: 'Create account' }).click();
   });
   await step('MUT-619: the setup page offers a passkey first; press Not now', async () => {
     await skipSetupPasskey(page);
+  });
+  await step('MUT-788: the receipt tour opens capture; Home is one press away', async () => {
+    await passReceiptTour(page, 'en');
+    await page.goto('/');
   });
   await step('Home on Starter (no trial step, TD-371): no passkey card, the offer was just answered', async () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);

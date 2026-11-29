@@ -3,7 +3,7 @@ import { FIRM, malafatFirm } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 
 /**
- * Money on a Malafat firm by the person's role (MUT-712, ADR-353). The in-memory API publishes what /v1/me publishes for
+ * Money on a Malafat firm by the person's role (MUT-712, ADR-367). The in-memory API publishes what /v1/me publishes for
  * each role (`moneyRole` on the stub profile), and records each POST so the body the portal sent is asserted.
  */
 

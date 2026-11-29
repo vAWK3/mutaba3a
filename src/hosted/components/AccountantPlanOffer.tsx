@@ -11,6 +11,8 @@ import { Banner, BuyerChoice } from './billingParts';
 import { countryName, countryOptions } from '../data/countries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { countPublicPage, trackPortal } from '../analytics/portalAnalytics';
+import { useMeOrNull } from '../session/me';
+import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 
 /**
  * MUT-562 over MUT-565's contract (ADR-251): the Accountant plan's offer (SL6): the monthly price from GET /v1/billing
@@ -58,7 +60,17 @@ function checkoutRefusal(error: unknown): 'contactUs' | 'failed' {
   return error instanceof ApiError && apiErrorReason(error) === 'COUNTRY_NEEDS_BUSINESS' ? 'contactUs' : 'failed';
 }
 
+/**
+ * MUT-787: on the desk the offer shows only to an account with the accountant role (`/v1/me` `user.roles`); a grant alone
+ * never shows the plan. The invite page is public, outside the signed-in `/v1/me` context, and it is the accountant
+ * context itself (the free books are used and Accept was refused), so its offer is not role-gated.
+ */
 export function AccountantPlanOffer({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
+  const me = useMeOrNull();
+  return place === 'invite' || isAccountantRole(me) ? <AccountantPlanOfferBody returnPath={returnPath} place={place} /> : null;
+}
+
+function AccountantPlanOfferBody({ returnPath, place }: { returnPath: string; place: PlanOfferPlace }) {
   const { t, language } = useLanguage();
   const ids = useId();
   const billing = useQuery(billingQuery);

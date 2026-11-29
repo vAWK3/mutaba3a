@@ -9,6 +9,7 @@ import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
+import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
 import { startServer } from './listen.js';
@@ -62,7 +63,7 @@ const reporter = createSentryReporter({
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS });
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
 const rateLimiter = new SlidingWindowRateLimiter(config.RATE_LIMIT_PER_MINUTE);
 const signInThrottle = new SignInThrottle();
 const signInIpLimiter = new SlidingWindowRateLimiter(SIGN_IN_POLICY.ipPerMinute);
@@ -219,6 +220,16 @@ const receiptReading =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-791: statements read on the same OCR service and queue, on their own job route.
+const bankStatements =
+  config.BANK_STATEMENTS && receiptReading
+    ? {
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: STATEMENT_READ_JOB_PATH, idField: 'readId' })
+            : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+      }
+    : null;
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
@@ -250,6 +261,7 @@ const app = createApp({
   receiptsLibrary: config.RECEIPTS_LIBRARY,
   receiptReading,
   receiptReadVerifier,
+  bankStatements,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,

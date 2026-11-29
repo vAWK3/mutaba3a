@@ -122,3 +122,43 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
   });
 });
+
+/**
+ * MUT-490 (ADR-353): a Jordan JoFotara / Saudi ZATCA e-invoice's QR is read on the sidecar and parsed by the API's TLV
+ * reader, and its fields win over the printed text. The fixture (made once from uqr, a JoFotara-style TLV) is a receipt
+ * page whose printed lines say TOTAL 22.40 and DATE 05/11/2026 while its QR says seller Al Noor Pharmacy, 115.000
+ * (three decimals: JOD) and 2026-11-20. Needs the sidecar's zxing-cpp (server/ocr/requirements.txt): a venv made before
+ * MUT-557 must be rebuilt (`rm -rf server/ocr/.venv`, then run_local.sh builds it again).
+ */
+const QR_RECEIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'receipts', 'syn-qr-jofotara.png');
+const QR_RECEIPT_NAME = 'pharmacy-einvoice.png';
+
+test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and JOD total win over the printed text', { tag: '@portal-selfservice.receipts.qr-einvoice' }, async ({ page, step }) => {
+  expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
+  const me = await person(page, { agentAccess: false });
+  await grantCoverage(me.id);
+  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${QR_RECEIPT_NAME}` });
+
+  await step('Open Expenses › Receipts', async () => {
+    await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    await expect(page.getByTestId('receipts-upload-input')).toBeAttached();
+  });
+  await step('Upload the pharmacy e-invoice photo (printed total 22.40, a QR saying 115.000 JOD)', async () => {
+    await page.getByTestId('receipts-upload-input').setInputFiles({ name: QR_RECEIPT_NAME, mimeType: 'image/png', buffer: fs.readFileSync(QR_RECEIPT) });
+    await expect(card).toBeVisible();
+  });
+  await step('Open the receipt and wait for the reading to finish', async () => {
+    await card.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+    await expect(page.getByLabel('Amount')).toHaveValue('115.000', { timeout: READ_TIMEOUT_MS });
+  });
+  await step('The amount, currency, date and vendor come from the QR, not from the printed lines', async () => {
+    await expect(page.getByLabel('Currency')).toHaveValue('JOD');
+    await expect(page.getByLabel('Date')).toHaveValue('2026-11-20');
+    const vendor = page.getByLabel('Vendor', { exact: true });
+    await expect(vendor).toHaveValue('Al Noor Pharmacy');
+    for (const field of ['Amount', 'Date']) await expect(page.getByLabel(field)).toHaveAttribute('data-suggested', 'true');
+    await expect(page.getByLabel('Amount')).not.toHaveValue('22.40');
+    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+  });
+});

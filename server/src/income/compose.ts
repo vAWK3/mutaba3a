@@ -33,7 +33,7 @@ export interface IncomeCaptureRules {
 }
 
 /**
- * MUT-61, MUT-712 (ADR-353). On a Malafat firm what a person may capture is their role's (`moneyRulesOf`): Received
+ * MUT-61, MUT-712 (ADR-367). On a Malafat firm what a person may capture is their role's (`moneyRulesOf`): Received
  * for a Partner or Bookkeeper, Owed for a Partner, and only against a matter. Received may name no client (it is
  * saved unsorted and linked later); a client it names must be one Malafat has linked. A personal profile keeps
  * MUT-65's rules. The one source for the route and /v1/me, so the app never has to hardcode either.
@@ -186,7 +186,7 @@ export function isOwnProfile(organization: Pick<Organization, 'ownerUserId' | 'p
 }
 
 /**
- * MUT-712 (ADR-353): whether a person may correct (re-date, credit, reverse) a money record of `kind`. On a Malafat firm
+ * MUT-712 (ADR-367): whether a person may correct (re-date, credit, reverse) a money record of `kind`. On a Malafat firm
  * the role decides, whichever app made the record (Partner Owed and Received, Bookkeeper Received); anywhere else it is
  * the owner rule of MUT-453 as before.
  */

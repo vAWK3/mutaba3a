@@ -123,7 +123,9 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
   await step('Every figure came from this profile', async () => {
     const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/'));
     expect(profileCalls.length).toBeGreaterThan(0);
-    for (const call of profileCalls) expect(call.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
+    // A call names its profile in the X-Mutaba3a-Profile header, or in its path when the route is the profile's own (/v1/profiles/{id}/…, MUT-782).
+    const inPath = (path: string) => path.startsWith(`/v1/profiles/${OFFICE_A}/`);
+    for (const call of profileCalls) expect(inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
   });
 });
 

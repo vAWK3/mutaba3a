@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBusinessCap, businessCapStateOf, enforcedBusinessCapOf } from '../business-cap.js';
 import { STARTER_ENTITLEMENT, type Entitlement } from '../entitlement.js';
+import { highWaterOf, limitsAt } from '../plan-limits.js';
 
 /** MUT-731 (ADR-284, Basel Q5): Starter keeps one business active; the rest read-only until the person picks. */
 const OWNER = 'u1';
@@ -31,6 +32,26 @@ describe('enforcedBusinessCapOf', () => {
     expect(enforcedBusinessCapOf(starter())).toBe(1);
     expect(enforcedBusinessCapOf({ state: 'ACTIVE', tier: 'SOLO' })).toBeNull();
     expect(enforcedBusinessCapOf({ state: 'READ_ONLY', tier: 'STARTER' })).toBeNull();
+  });
+});
+
+describe('the lock follows the limits table (MUT-950, AC4)', () => {
+  const row = (plan: 'starter' | 'solo' | 'business' | 'firm', value: number) => ({ id: plan, plan, field: 'businesses' as const, value, previousValue: 0, effectiveFrom: new Date(0), createdAt: new Date(0), createdBy: 'x', batchId: 'b', cancelledAt: null });
+  const raised = highWaterOf([row('starter', 2)], new Date());
+
+  it('a table with a higher business count raises the cap', () => {
+    expect(enforcedBusinessCapOf(starter(), undefined, raised)).toBe(2);
+    expect(enforcedBusinessCapOf(starter())).toBe(1);
+  });
+
+  it('a decrease never locks: the high-water mark keeps the earlier cap, while new additions use the lowered number', () => {
+    const rows = [{ ...row('starter', 2), effectiveFrom: new Date('2026-10-01T00:00:00Z') }, { ...row('starter', 1), effectiveFrom: new Date('2026-11-01T00:00:00Z') }];
+    const now = new Date('2026-11-29T00:00:00Z');
+    expect(limitsAt(rows, now).starter.businesses).toBe(1);
+    const entitlements = new Map<string, Entitlement>([['a', starter()], ['b', starter()]]);
+    const states = applyBusinessCap(entitlements, [{ organizationId: 'a', ownerUserId: OWNER }, { organizationId: 'b', ownerUserId: OWNER }], new Map(), undefined, highWaterOf(rows, now));
+    expect(entitlements.get('b')).toEqual(STARTER_ENTITLEMENT);
+    expect(states.get(OWNER)).toMatchObject({ cap: 2, readOnly: [], mustChoose: false });
   });
 });
 

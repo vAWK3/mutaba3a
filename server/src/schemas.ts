@@ -651,6 +651,23 @@ const BillingAccountantPlanSchema = z
 
 const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ description: 'Null: no limit on this plan (Malafat, no plan, legacy Freelancer, or Starter until MUT-731).' });
 
+/** MUT-950: one plan's four limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
+export const PlanLimitsSchema = z
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int() })
+  .openapi('PlanLimits');
+
+/** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
+export const PlanNoticeSchema = z
+  .object({
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth']),
+    from: z.number().int(),
+    to: z.number().int(),
+    direction: z.enum(['increase', 'decrease']),
+    effectiveFrom: z.string().datetime().openapi({ description: 'Now for an increase; the first of the next Asia/Jerusalem month for a decrease.' }),
+    announcedAt: z.string().datetime().openapi({ description: 'Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.' }),
+  })
+  .openapi('PlanNotice');
+
 /** MUT-735 (ADR-281): this Asia/Jerusalem month's usage against the payer's plan. */
 export const BillingUsageSchema = z
   .object({
@@ -689,12 +706,7 @@ export const BillingPlanSchema = z
   .object({
     plan: z.enum(['solo', 'business', 'firm']),
     catalog: z.object({ ILS: CatalogPairSchema, USD: CatalogPairSchema }),
-    limits: z.object({
-      businesses: z.number().int(),
-      partners: z.number().int(),
-      documentsPerMonth: z.number().int(),
-      scansPerMonth: z.number().int(),
-    }),
+    limits: PlanLimitsSchema,
     /**
      * MUT-703: the launch offer on this plan's yearly price while its coupon runs (whether this person gets it is
      * `offer.eligible`); null otherwise. Additive since 1.210.0-mut703.
@@ -809,6 +821,8 @@ export const BillingOverviewSchema = z
     currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
+    /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
+    planNotices: z.array(PlanNoticeSchema).optional(),
     /**
      * MUT-731 (ADR-284): the free plan. `chosenAt`: when the person chose "Continue free on Starter" (null: never).
      * `canContinueFree`: they are read-only after cancelling a paid plan and may move to Starter now (POST
@@ -1137,6 +1151,11 @@ export const MonthlySummaryMailSchema = z.object({ on: z.boolean() }).openapi('M
 export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).strict().openapi('MonthlySummaryMailChange');
 /** MUT-535 (D8): the opt-out page's request; the token comes from the mail link's fragment. */
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
+/** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
+export const GetStartedStepSchema = z
+  .object({ id: z.enum(['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude']), done: z.boolean() })
+  .openapi('GetStartedStep');
+export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema), dismissed: z.boolean() }).openapi('GetStarted');
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
@@ -1335,12 +1354,18 @@ export const HostedProfileSchema = z
     firm: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
-    /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. */
+    /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
     /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
+    /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
+    createdAt: z.string().datetime(),
+    /** MUT-788: the business address entered at signup; null on a profile without one (personal profiles always). */
+    address: z.object({ line1: z.string(), city: z.string(), postalCode: z.string().nullable(), country: z.string() }).nullable(),
+    /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
+    hasLogo: z.boolean(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
@@ -1545,6 +1570,18 @@ export const TwoFactorStateSchema = z
   })
   .openapi('TwoFactorState');
 
+/**
+ * MUT-787 (ADR-363): the account's roles, stored on the person. `business`: the person chose "For a business" at
+ * signup, created or retyped a business profile (never turned off). `accountant`: the
+ * operator's flag, set and cleared with desk approval; only the operator changes it. A client-book grant gives neither.
+ * `choiceMade` (since 1.225.0-mut787): the person has made the signup choice, business or private, on any client
+ * (signup, POST /v1/me/signup-choice, or a business profile). The phone asks the choice only while false.
+ */
+export const AccountRolesSchema = z.object({ business: z.boolean(), accountant: z.boolean(), choiceMade: z.boolean() }).openapi('AccountRoles');
+
+/** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.225.0-mut787. "business" or "private" ("For my own expenses"). */
+export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 'private']) }).strict().openapi('SignupChoiceRequest');
+
 export const MeSchema = z
   .object({
     user: z.object({
@@ -1579,6 +1616,8 @@ export const MeSchema = z
       operator: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
+      /** MUT-787 (ADR-363): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
+      roles: AccountRolesSchema,
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
@@ -1644,6 +1683,20 @@ export const MeSchema = z
 const profileName = z.string().trim().min(1).max(80);
 
 /** MUT-182: POST /v1/profiles — a standalone profile the caller will own. Never a Malafat organization; nothing here can link one. */
+/**
+ * MUT-788: a business's full address, entered at signup. The country is ISO 3166-1 alpha-2 in capitals; the server keeps no
+ * country list yet, so any two capitals are accepted.
+ */
+export const OrganizationAddressSchema = z
+  .object({
+    line1: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    postalCode: z.string().trim().min(1).max(20).optional(),
+    country: z.string().regex(/^[A-Z]{2}$/),
+  })
+  .strict()
+  .openapi('OrganizationAddress');
+
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -1656,8 +1709,11 @@ export const CreateProfileRequestSchema = z
      * Additive since 1.145.0-mut731.
      */
     carriedOver: z.boolean().optional(),
+    /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
+    address: OrganizationAddressSchema.optional(),
   })
   .strict()
+  .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .openapi('CreateProfileRequest');
 
 /** MUT-182: PATCH /v1/profiles/{id}. A changed `type` replaces the profile's expense categories (preview it first). */
@@ -1840,6 +1896,8 @@ export const SetupLinkRedeemRequestSchema = z
     recoveryCode: z.string().min(8).max(20).optional(),
     /** MUT-765: required on the link of an account an accountant created (the check's `claim`): the six digits he said. */
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
+    /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. MUT-787: false records the private choice (`roles.choiceMade`); absent records no choice. Ignored for other links. */
+    business: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 
@@ -3000,6 +3058,12 @@ export const CONFLICT_REASONS = [
   // MUT-709: reversing, correcting or undoing a payment an issued receipt or invoice-receipt stands on. details carry
   // documentId, docType and number; the way out is a credit note.
   'HAS_DOCUMENT',
+  // MUT-308 (ADR-360): bills. NOT_A_FIRM on a profile without firm features; BILL_HAS_PAYMENTS for a paid bill's money
+  // or delete; POSTED_BY_BILL (details.billId) for an expense a bill payment posted.
+  'NOT_A_FIRM',
+  'BILL_HAS_PAYMENTS',
+  'POSTED_BY_BILL',
+  'RECEIPT_NOT_READY',
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -3119,6 +3183,14 @@ export const VALIDATION_REASONS = [
   // MUT-559: an owner inviting their own address as an accountant, or a disposable or relay address.
   'SELF_INVITE',
   'INVITE_ADDRESS_REFUSED',
+  // MUT-308 (ADR-360): bills and bill payments.
+  'VENDOR_REQUIRED',
+  'DUE_BEFORE_ISSUE',
+  'ALLOCATIONS_OR_VENDOR',
+  'PAYMENT_NOT_FULLY_ALLOCATED',
+  'BILL_NOT_FOUND',
+  'BILL_NOT_OPEN',
+  'BILL_VENDOR_MISMATCH',
 ] as const;
 
 // ---- Milestone 3: VAT rates, agreements, installments, retainers, receivables ----
@@ -4570,6 +4642,10 @@ export const ExpenseSchema = z
     allocationNumberMissing: z.boolean().openapi({
       description: 'MUT-557: worked out on every read, never stored. True on a firm profile\'s ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557.',
     }),
+    postedBy: z
+      .object({ billId: uuid, billPaymentId: uuid })
+      .nullable()
+      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -4604,6 +4680,8 @@ export const ReceiptSuggestionSchema = z
     email: suggestedField(z.string().min(1).max(254)).optional(),
     /** MUT-557: nine digits, read only beside its label (every reader sends the bare digits). Since 1.106.0-mut557. */
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
+    /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.225.0-mut787. */
+    unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4622,6 +4700,7 @@ export const ExpenseReceiptSchema = z
     id: uuid,
     /** MUT-255: null while the receipt waits in the library. */
     expenseId: uuid.nullable(),
+    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.' }),
     filename: z.string(),
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),
@@ -6360,3 +6439,196 @@ export const ClientVatPeriodsResponseSchema = z
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
   .openapi('VatPeriodSweepSummary');
+
+
+// ---- MUT-308 (ADR-360): vendor bills, bill payments, payables -------------------------------------------------
+
+const billText = (max: number) => z.string().max(max);
+const BILL_FIRM_ONLY = 'Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.';
+
+export const BillStatusSchema = z.enum(['OPEN', 'SETTLED']).openapi('BillStatus');
+export const BillPaymentStateSchema = z.enum(['UNPAID', 'PARTIAL', 'SETTLED']).openapi('BillPaymentState');
+
+export const BillSchema = z
+  .object({
+    id: uuid,
+    vendorId: uuid,
+    vendor: z.string().openapi({ description: 'The vendor as typed' }),
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'The bill\'s total (gross), in its own currency; never converted' }),
+    vat: ExpenseVatSchema.nullable().openapi({ description: 'Net, VAT and gross (= amount); null = no VAT recorded' }),
+    issueDate: IsoDateSchema,
+    dueDate: IsoDateSchema,
+    status: BillStatusSchema,
+    paymentState: BillPaymentStateSchema,
+    paid: AmountSchema.openapi({ description: 'What POSTED bill payments paid on it' }),
+    outstanding: AmountSchema,
+    overdue: z.boolean().openapi({ description: 'Outstanding and due before the profile\'s today' }),
+    daysOverdue: z.number().int().nonnegative(),
+    title: z.string().nullable(),
+    reference: z.string().nullable().openapi({ description: 'The vendor\'s own invoice number' }),
+    notes: z.string().nullable(),
+    categoryId: uuid.nullable(),
+    receiptIds: z.array(uuid),
+    createdByUserId: uuid.nullable(),
+    version: z.number().int(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('Bill');
+
+export const BillPageSchema = z.object({ items: z.array(BillSchema), nextCursor: z.string().nullable() }).openapi('BillPage');
+
+export const BillPaymentOnBillSchema = z
+  .object({
+    billPaymentId: uuid,
+    number: z.string(),
+    paidOn: IsoDateSchema,
+    method: PaymentMethodSchema,
+    status: PaymentStatusSchema,
+    amount: AmountSchema.openapi({ description: 'What this payment paid on this bill' }),
+    vat: AmountSchema.nullable().openapi({ description: 'Its share of the bill\'s VAT; null when the bill has none recorded' }),
+    postedExpenseId: uuid.nullable(),
+  })
+  .openapi('BillPaymentOnBill');
+
+export const BillDetailSchema = BillSchema.extend({
+  payments: z.array(BillPaymentOnBillSchema).openapi({ description: 'Newest paid first, POSTED and REVERSED' }),
+  receipts: z.array(ExpenseReceiptSchema),
+}).openapi('BillDetail');
+
+const billBody = {
+  vendor: billText(200).openapi({ description: 'The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED' }),
+  vendorDetails: VendorDetailsSchema.optional(),
+  currency: CurrencySchema,
+  amount: AmountSchema.openapi({ description: 'The total (gross), greater than zero, in the currency\'s digits' }),
+  vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'The VAT inside the amount (split by the server, as an expense\'s). Absent or null records none' }),
+  issueDate: IsoDateSchema.openapi({ description: 'Not more than ten years before or after the profile\'s today (422 DATE_INVALID)' }),
+  dueDate: IsoDateSchema.openapi({ description: 'On or after issueDate (422 DUE_BEFORE_ISSUE)' }),
+  title: billText(200).nullable().optional(),
+  reference: billText(120).nullable().optional(),
+  categoryId: uuid.nullable().optional(),
+  notes: billText(2000).nullable().optional(),
+};
+
+export const CreateBillRequestSchema = z
+  .object({
+    ...billBody,
+    receiptId: uuid.optional().openapi({ description: 'D8: a READY To-review receipt of this profile, filed to the bill in the same write. 404 unknown; 409 RECEIPT_ALREADY_FILED; 409 RECEIPT_NOT_READY' }),
+  })
+  .strict()
+  .openapi('CreateBillRequest');
+
+export const UpdateBillRequestSchema = z
+  .object({
+    vendor: billBody.vendor.optional(),
+    vendorDetails: billBody.vendorDetails,
+    currency: CurrencySchema.optional(),
+    amount: AmountSchema.optional().openapi({ description: 'Read in the merged currency\'s digits; a currency changes only with its amount (422 AMOUNT_REQUIRED)' }),
+    vat: billBody.vat,
+    issueDate: IsoDateSchema.optional(),
+    dueDate: IsoDateSchema.optional(),
+    title: billBody.title,
+    reference: billBody.reference,
+    categoryId: billBody.categoryId,
+    notes: billBody.notes,
+  })
+  .strict()
+  .openapi('UpdateBillRequest');
+
+export const ListBillsQuerySchema = z.object({
+  ...pageQuery,
+  status: BillStatusSchema.optional(),
+  vendorId: uuid.optional(),
+  currency: CurrencySchema.optional(),
+  dueOnOrBefore: IsoDateSchema.optional().openapi({ param: { description: 'Bills due on or before this day (the phone\'s "due this week")' } }),
+  overdue: z.enum(['true']).optional().openapi({ param: { description: 'Only OPEN bills due before the profile\'s today' } }),
+});
+
+export const BillIdParamSchema = z.object({ billId: uuid });
+
+export const BillAllocationSchema = z
+  .object({
+    id: uuid,
+    billId: uuid,
+    amount: AmountSchema,
+    vat: AmountSchema.nullable().openapi({ description: 'D9: this share of the bill\'s VAT, rounded on the running total so a settled bill\'s live shares add up to its VAT exactly; null when the bill has none' }),
+    postedExpenseId: uuid.nullable().openapi({ description: 'The expense this share posted (read-only, soft-deleted by a reversal)' }),
+  })
+  .openapi('BillAllocation');
+
+export const BillPaymentSchema = z
+  .object({
+    id: uuid,
+    number: z.string().openapi({ description: 'BILLPAY-YYYY-NNNN, gap-free per profile and year of paidOn' }),
+    vendorId: uuid.openapi({ description: 'The one vendor every bill it pays shares' }),
+    currency: CurrencySchema,
+    amount: AmountSchema,
+    paidOn: IsoDateSchema,
+    method: PaymentMethodSchema,
+    reference: z.string().nullable(),
+    notes: z.string().nullable(),
+    status: PaymentStatusSchema,
+    reversedAt: z.string().datetime().nullable(),
+    reversalReason: z.string().nullable(),
+    allocations: z.array(BillAllocationSchema),
+    createdByUserId: uuid.nullable(),
+    version: z.number().int(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('BillPayment');
+
+export const BillPaymentPageSchema = z.object({ items: z.array(BillPaymentSchema), nextCursor: z.string().nullable() }).openapi('BillPaymentPage');
+
+export const CreateBillPaymentRequestSchema = z
+  .object({
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'Greater than zero; fully allocated (422 PAYMENT_NOT_FULLY_ALLOCATED)' }),
+    paidOn: IsoDateSchema.openapi({ description: PAST_MONEY_DATE }),
+    method: PaymentMethodSchema,
+    reference: billText(120).nullable().optional(),
+    notes: billText(2000).nullable().optional(),
+    allocations: z
+      .array(z.object({ billId: uuid, amount: AmountSchema }).strict())
+      .min(1)
+      .max(200)
+      .optional()
+      .openapi({ description: 'Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR)' }),
+    vendorId: uuid.optional().openapi({ description: 'Pay this vendor\'s open bills in the currency, oldest due first' }),
+  })
+  .strict()
+  .openapi('CreateBillPaymentRequest');
+
+export const ListBillPaymentsQuerySchema = z.object({
+  ...pageQuery,
+  billId: uuid.optional(),
+  vendorId: uuid.optional(),
+  status: PaymentStatusSchema.optional(),
+});
+
+export const BillPaymentIdParamSchema = z.object({ billPaymentId: uuid });
+
+export const ReverseBillPaymentRequestSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict().openapi('ReverseBillPaymentRequest');
+
+export const PayablesQuerySchema = z.object({
+  asOf: IsoDateSchema.optional().openapi({ param: { description: 'The day the aging is counted from; the profile\'s today when absent' } }),
+});
+
+export const PayablesSummarySchema = z
+  .object({
+    asOf: IsoDateSchema,
+    currencies: z.array(
+      z.object({
+        currency: CurrencySchema,
+        outstanding: AmountSchema,
+        overdue: AmountSchema,
+        openBills: z.number().int(),
+        overdueBills: z.number().int(),
+        aging: z.object({ notDue: AmountSchema, days1To30: AmountSchema, days31To60: AmountSchema, days60Plus: AmountSchema }),
+      }),
+    ).openapi({ description: 'One block per currency with open bills, by code; never summed across currencies' }),
+  })
+  .openapi('PayablesSummary');
+
+export const BILLS_DESCRIPTION = BILL_FIRM_ONLY;

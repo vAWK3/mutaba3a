@@ -18,6 +18,7 @@ import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { DocumentsList } from './DocumentsList';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
+import { StatementDrawer } from '../../components/ledger/StatementDrawer';
 import { PageHeader, StatusBadge } from './shared';
 
 /**
@@ -42,7 +43,9 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const summary = useCustomerSummary(profile.id, customerId);
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
   // MUT-133: drawer state lives beside the tab's filters, never in them (eng review R1).
-  const { filters: rest, drawer } = splitIncomeDrawer(search);
+  const { filters: withStatement, drawer } = splitIncomeDrawer(search);
+  // MUT-9: the statement drawer's key sits beside the filters too.
+  const { statement: statementOpen, ...rest } = withStatement;
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -87,6 +90,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
                   period={search.period ?? 'all'}
                   writable={writable}
                   onChange={(next) => setSearch({ ...rest, currency: next.currency, period: next.period === 'all' ? undefined : next.period })}
+                  onExport={() => setSearch({ ...rest, statement: true })}
                   openLine={(line) => {
                     // A row opens what can be done with it here: record a payment on what is still owed, else re-date it.
                     if (line.kind === 'CHARGE' && canSettle && !isZeroDecimal(line.outstanding)) return () => setSearch({ ...rest, settle: line.receivableId });
@@ -110,6 +114,19 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               <ClientBusinessDetails profileId={profile.id} client={client} writable={canAddClient(profile, writable)} />
               <ClientSummary customerId={customerId} notFound={notFound} />
             </>
+          )}
+          {statementOpen && tab === 'ledger' && currencies.length > 0 && (
+            <StatementDrawer
+              profileId={profile.id}
+              customerId={customerId}
+              clientName={client.name}
+              currencies={currencies}
+              period={search.period ?? 'all'}
+              currency={search.currency as Currency | undefined}
+              // MUT-665: the live link is the owner's to publish (the server answers 403 to anyone else).
+              owner={profile.owned}
+              onClose={() => setSearch(rest)}
+            />
           )}
           <IncomeDrawerHost
             profile={profile}

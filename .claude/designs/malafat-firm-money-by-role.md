@@ -1,6 +1,6 @@
 # MUT-712 / MUT-715: Malafat firm money by role
 
-Status: brief written 2026-11-29 on `claude/mut-712-firm-money-by-role-12385f`. Basel's rules of 2026-11-22 and 2026-11-29 (relayed by the starting session) are the approval to build; ADR-353 is the override log.
+Status: brief written 2026-11-29 on `claude/mut-712-firm-money-by-role-12385f`. Basel's rules of 2026-11-22 and 2026-11-29 (relayed by the starting session) are the approval to build; ADR-367 is the override log.
 
 ## Problem
 On a Malafat firm the portal and phone are read-only for money (`writerOfRecord: MALAFAT`, ADR-037), expenses never reach Malafat, and Malafat writes with one firm-wide key so MTB3A can't tell who acts. A partner away from the desk can't record Owed; a bookkeeper can't record a payment.

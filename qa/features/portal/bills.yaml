@@ -1,0 +1,144 @@
+app: portal
+area: bills
+title: "Vendor bills: add, pay in parts, reverse, We owe and Bills due (فواتير الموردين)"
+tier: secondary
+# MUT-309 (epic MUT-298; MUT-308's routes, ADR-360): a firm records what it owes vendors, pays a bill in parts, reverses a
+# payment and sees what it owes per currency. The server's routes are in the in-memory API (qa/support/billsApi.ts via
+# qa/support/portalApi.ts). Design: .claude/designs/mut-309-portal-bills.md (S1–S10, D1–D7).
+paths:
+  - src/hosted/pages/views/BillsList.tsx
+  - src/hosted/components/bills/**
+  - src/hosted/components/billForm/**
+  - src/hosted/components/BillStatusBadge.tsx
+  - src/hosted/components/MoneyStrip.tsx
+  - src/hosted/data/billRules.ts
+  - src/hosted/data/billQueries.ts
+  - src/hosted/pages/home/BillsDueGroup.tsx
+  - src/hosted/components/CountingAmount.tsx
+  - src/components/illustrations/generated/BillPaidScene.tsx
+  - src/components/illustrations/generated/BillPaidRtlScene.tsx
+  - src/components/illustrations/generated/BillsEmptyScene.tsx
+  - src/components/illustrations/generated/BillsEmptyRtlScene.tsx
+features:
+  - id: add-by-hand
+    title: An owner adds a bill by hand; it is listed unpaid and We owe counts it
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Spent › Bills on a firm profile with no bills
+      - Add bill with a vendor and ₪1,170, keeping the due date 30 days after the bill date
+    expect:
+      - The empty list says "No bills yet" with Add bill
+      - The bill opens after Save; the list shows it with ₪1,170.00 left; We owe reads ₪1,170.00
+  - id: from-receipt
+    title: A To-review receipt becomes a bill in one step and leaves To review
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open a To-review receipt and choose Bill
+      - Save bill
+      - Open the bill
+    expect:
+      - The bill form is filled from the receipt (vendor, amount, bill date) and the due date is 30 days later
+      - The receipt is no longer To review
+      - The bill shows its receipt
+  - id: pay-in-two-parts
+    title: A bill paid in two parts reads Partly paid, then Paid, and Spent lists two expenses from it
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open the bill and record a payment of ₪500
+      - Record a payment of the rest
+      - Open Spent › Expenses
+    expect:
+      - After ₪500 the bill reads Partly paid with ₪670.00 left
+      - After the rest it reads Paid and offers no Record payment
+      - Expenses lists two rows marked Bill, ₪500.00 and ₪670.00
+  - id: reverse-reopens
+    title: Reversing a payment, with a reason, makes the bill owe that money again and removes its expense
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open a partly paid bill and choose Reverse payment
+      - Confirm without a reason, then with one
+    expect:
+      - Without a reason it says "Give a reason" and nothing is sent
+      - With one the payment reads Reversed, the bill has ₪1,170.00 left and its expense is gone from Expenses
+  - id: posted-expense-read-only
+    title: An expense posted by a bill payment opens read-only and links to its bill
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open an expense that came from a bill payment
+      - Open its bill
+    expect:
+      - The drawer says "From bill · vendor" and that it changes only by reversing the payment; no Save, no Delete
+      - Open bill opens that bill's drawer
+  - id: overdue-marked
+    title: An overdue bill is marked and sits in its aging bucket
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Bills with one bill 10 days late and one due in 3 days
+      - Filter to Overdue
+    expect:
+      - The late bill reads "10 days late", the other "Due in 3 days"
+      - The aging row puts ₪1,170.00 in 1–30 days
+      - Overdue lists only the late bill
+  - id: we-owe
+    title: Owed shows Owed to us and We owe side by side, per currency, never summed
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Owed with open bills in ILS and USD
+      - Switch to USD
+    expect:
+      - Owed to us and We owe sit side by side for ILS; We owe links to Bills
+      - USD switches both; no figure adds ILS and USD
+  - id: home-due
+    title: Home lists bills overdue and due this week by vendor and days, with no amounts
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open home with one bill 10 days late and one due in 3 days
+      - Open a bill from the group
+    expect:
+      - Bills due lists the late bill first, then the one due soon, with no amounts
+      - The link opens that bill's drawer
+  - id: not-on-personal
+    title: A profile that is not a firm shows nothing of bills
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Spent, Owed and home on a business profile that is not a firm
+    expect:
+      - No Bills tab, no We owe, no Bills due, and no bills call
+  - id: arabic-rtl
+    title: Bills read right to left in Arabic at 375 px
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Bills and a bill in Arabic at 375 px
+    expect:
+      - The page is right to left, says فواتير الموردين and علينا, and has no horizontal overflow
+  # 2026-11-29: Claude Design's art and motion (.claude/designs/mut-309-motion-notes.md)
+  - id: empty-art
+    title: The empty Bills list shows its scene, the nuqta dropping in
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open Spent › Bills on a firm profile with no bills
+    expect:
+      - The bills-empty scene sits above "No bills yet" and Add bill
+  - id: paid-moment
+    title: Paying what is left turns the pill to Paid and shows the paid spot once
+    tier: secondary
+    tickets: [MUT-309]
+    steps:
+      - Open an unpaid bill and Record payment, typing ₪500 then ₪1,170
+      - Record the payment
+      - Close the drawer and open the bill again
+    expect:
+      - Left after this follows the amount and lands on ₪0.00
+      - The pill reads Paid, the paid spot shows above it, a screen reader hears "Payment recorded · ₪0.00 left" and focus is on the drawer title
+      - Reopened, the bill reads Paid with no spot

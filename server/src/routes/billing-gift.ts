@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import { ownedProfilesOf, profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { capOf } from '../usage/caps.js';
 import { giftCovers, giftUntil } from '../usage/gift.js';
 import { usageMonthOf } from '../usage/month.js';
@@ -69,7 +70,7 @@ export function billingGiftRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (giftCovers(gift, meter, month)) return c.json({ meter: body.meter, until: giftUntil(month).toISOString() }, 200);
       if (gift.usedAt) throw new ApiError('GIFT_USED', 'The over-cap gift was already used on this account');
       const plan = await personPlanOf(store, payer, now);
-      const cap = capOf(plan, meter);
+      const cap = capOf(plan, meter, await limitsOf(store, now));
       if (!store.billing.paidHardCaps || !PAID_HARD_CAP_PLANS.has(plan) || cap === null) throw notAvailable();
       const used = (await store.usage.countersFor(userSubjectKey(payer), [month])).find((counter) => counter.meter === meter)?.count ?? 0;
       if (used < cap) throw notAvailable();

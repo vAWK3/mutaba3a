@@ -1,0 +1,128 @@
+app: portal-selfservice
+area: signup-path
+title: Signup choice on /setup and its two paths (MUT-788)
+tier: secondary
+# MUT-788 (.claude/designs/mut-788-tests.md): a signup link opens on "What will you track?", then the password, the passkey
+# offer (when offerable), then the path the choice picked. Runs on the live dev API with the memory mailer, as the signup
+# flows do (qa/specs/portal-selfservice/signup.spec.ts), and reads /v1/me (MUT-787's roles) and /v1/me/get-started (MUT-675)
+# back through the page's own session.
+paths:
+  - src/hosted/pages/auth/SetupPage.tsx
+  - src/hosted/pages/auth/SignupChoiceStep.tsx
+  - src/hosted/pages/auth/SignupBusinessStep.tsx
+  - src/hosted/pages/auth/SignupScanTour.tsx
+  - src/hosted/pages/auth/signupPath.ts
+  - src/hosted/pages/auth/signupBusiness.ts
+  - src/hosted/components/AddClientDrawer.tsx
+  - src/components/icons/generated/Choice*
+  - server/src/get-started/steps.ts
+  - server/src/get-started/facts.ts
+  - src/hosted/pages/views/ClientsPage.tsx
+  - src/hosted/data/filters.ts
+  - src/hosted/hosted.css
+  - server/src/routes/account-setup.ts
+  - server/src/routes/profiles.ts
+features:
+  - id: signup-business-path
+    title: A person chooses "For a business", sets a password, skips the passkey, fills the business screen (name, full address) and lands on Home with the Get started card
+    tier: secondary
+    tickets: [MUT-788, MUT-787]
+    paths:
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+      - src/hosted/pages/auth/signupBusiness.ts
+      - server/src/organization-address.ts
+      - server/src/routes/me.ts
+    steps:
+      - Open the signup mail's link
+      - Press "For a business"
+      - Type a password, tick the terms, press Create account; press Not now on the passkey offer
+      - Fill Business name, Address, City, Postal code and Country; press Continue
+    expect:
+      - The choice is the first screen, with no password field until a tile is chosen
+      - The business screen asks name, currency (ILS), address and country; the postal code is optional
+      - Home opens on the new business profile with the "Get started" card and its two items
+      - /v1/me says the account has the business role and not the accountant role
+  - id: signup-private-path
+    title: A person chooses "For my own expenses" and walks the three receipt screens to capture
+    tier: secondary
+    tickets: [MUT-788, MUT-787]
+    paths:
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/pages/auth/SignupScanTour.tsx
+      - src/hosted/pages/auth/signupPath.ts
+      - server/src/routes/me.ts
+    steps:
+      - Open the signup mail's link and press "For my own expenses"
+      - Type a password, tick the terms, press Create account; press Not now on the passkey offer
+      - Press Next on "Photograph a receipt" and on "The amount and date are read for you"
+      - On "Every receipt lands in your month" (with "12 scans a month") press "Scan a receipt"
+    expect:
+      - Three step dots, one active; English keeps the left-to-right drawing on scan 2
+      - Pressing "Scan a receipt" opens capture
+      - /v1/me says the account has no business role, and its Get started steps have no client or expense step
+  - id: signup-private-arabic
+    title: In Arabic the receipt screens read right to left; scans 2 and 3 take the mirrored drawing
+    tier: secondary
+    tickets: [MUT-788]
+    paths:
+      - src/hosted/pages/auth/SignupScanTour.tsx
+      - src/hosted/pages/auth/signupPath.ts
+      - src/components/illustrations/generated/**
+      - src/hosted/hosted.css
+    steps:
+      - In Arabic, open the signup mail's link, press "لمصروفاتي الشخصية" and set the password
+      - Read scan 1, press Next, read scan 2, press Next, read scan 3
+    expect:
+      - The page is right to left
+      - Scan 1 has the neutral drawing; scans 2 and 3 have the right-to-left drawing
+      - Scan 3 says "12 مسحًا في الشهر"
+  - id: signup-business-required
+    title: The business screen asks for the name, address, city and country, and the postal code is optional
+    tier: secondary
+    tickets: [MUT-788]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+      - src/hosted/pages/auth/signupBusiness.ts
+      - server/src/routes/profiles.ts
+    steps:
+      - Sign up on the business path and reach "Your business"
+      - Press Continue with nothing filled
+      - Fill the name, then the address, city and country, leaving the postal code empty; press Continue
+    expect:
+      - The currency starts at ILS
+      - Four errors show (name, address, city, country) and no business is created
+      - Filling a field removes only its own error
+      - With the postal code empty the business is created once and Home opens
+  - id: home-get-started
+    title: The Get started card (MUT-676) leads a business with "Add a client" and "Record an expense"; a client ticks its row
+    tier: secondary
+    tickets: [MUT-788, MUT-676, MUT-675]
+    paths:
+      - src/hosted/components/AddClientDrawer.tsx
+      - server/src/get-started/steps.ts
+      - server/src/get-started/facts.ts
+    steps:
+      - In Arabic, sign up on the business path and reach Home
+      - Press "Add a client" and type a name
+      - Return to Home
+    expect:
+      - The client row reads done; the expense row stays open
+      - The card stays until every step is done or the person hides it (MUT-676's rule, kept by the server on every device)
+      - The server lists client done and expense open, in that order, ahead of the other steps
+  - id: get-started-dismiss-everywhere
+    title: Hiding the Get started card on one device hides it on every device of the person, and the steps stay listed
+    tier: secondary
+    tickets: [MUT-675, MUT-676]
+    paths:
+      - server/src/routes/get-started.ts
+      - src/hosted/data/getStartedQueries.ts
+      - src/hosted/pages/home/GetStartedCard.tsx
+    steps:
+      - Sign up on the business path; the card is on Home
+      - Press Hide
+      - Sign in again as the same person in a second session and read the Get started state
+    expect:
+      - The server lists client and expense first, both open, and the card is not dismissed
+      - The card is gone at once
+      - The second session reads the card as dismissed, with every step still listed

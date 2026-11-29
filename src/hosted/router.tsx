@@ -18,7 +18,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
@@ -34,6 +34,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { BillsPage } from './pages/views/BillsList';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
@@ -46,6 +47,7 @@ import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
+import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { DeskPill } from './pages/client-books/DeskPill';
@@ -165,6 +167,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
   const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share', component: ShareLinkPage });
+  /** MUT-665: a live statement link's page; public, the token in the fragment. */
+  const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
 
@@ -372,6 +376,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const { receiptId } = receiptRoute.useParams();
       // Keyed: another receipt starts a fresh form and attempt key (A2)
       return <ReceiptReviewPage key={receiptId} receiptId={receiptId} search={omitShellOverlay(receiptRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
+  const billsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/bills',
+    validateSearch: parseBillsPage,
+    component: function Bills() {
+      return <BillsPage search={omitShellOverlay(billsRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -623,6 +638,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     welcomeRoute,
     acceptInviteRoute,
     shareLinkRoute,
+    statementLinkRoute,
     mailOffRoute,
     authedRoute.addChildren([
       rootRedirectRoute,
@@ -656,6 +672,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupRoute,
         receiptsRoute,
         receiptRoute,
+        billsRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,

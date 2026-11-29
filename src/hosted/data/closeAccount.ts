@@ -35,17 +35,8 @@ export function closeAccountImpactOf(me: Pick<Me, 'user' | 'profiles'>): CloseAc
 /** The hourly job may run up to an hour after the deadline; the day shown allows for it, as the mail does. */
 const PURGE_JOB_LAG_MS = 60 * 60 * 1000;
 
-/** The deletion day, long form, in the person's personal-profile zone (the mail's rule), else the browser's. */
-export function closingDayLabel(deleteAfter: string, language: Language, timeZone: string | null): string {
+/** The deletion day, long form, in the viewer's local time zone (Basel, 2026-11-29). */
+export function closingDayLabel(deleteAfter: string, language: Language): string {
   const instant = new Date(new Date(deleteAfter).getTime() + PURGE_JOB_LAG_MS);
-  const format = (zone: string | undefined) => new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'long', ...(zone ? { timeZone: zone } : {}) }).format(instant);
-  try {
-    return format(timeZone ?? undefined);
-  } catch {
-    return format(undefined);
-  }
-}
-
-export function personalTimeZoneOf(me: Pick<Me, 'profiles'>): string | null {
-  return me.profiles.find((p) => p.isPersonalDefault)?.timezone ?? null;
+  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'long' }).format(instant);
 }

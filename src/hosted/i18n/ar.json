@@ -240,7 +240,6 @@
     "shell": {
       "sections": "الأقسام",
       "switcher": {
-        "hosted": "مستضاف",
         "sourceMalafat": "الإيرادات تُسجَّل في «ملفات»",
         "sourceExpensesOnly": "المصروفات فقط",
         "newProfile": "+ ملف جديد",
@@ -273,8 +272,10 @@
       "parts": {
         "profiles": "الملفات",
         "account": "الحساب",
-        "app": "التطبيق"
+        "app": "التطبيق",
+        "getStarted": "ابدأ"
       },
+      "endRow": "تسجيل الخروج أو إغلاق الحساب",
       "groups": {
         "preferences": "التفضيلات",
         "more": "المزيد"
@@ -297,9 +298,10 @@
       "none": "هذا الملف للمصروفات.",
       "role": "دورك لا يسمح بتسجيل الإيرادات هنا."
     },
+    "roleNotPermitted": "دورك في هذا الملف لا يسمح بذلك.",
     "filters": {
       "client": "العميل",
-      "matter": "القضية",
+      "matter": "الملف",
       "currency": "العملة",
       "status": "الحالة",
       "kind": "النوع",
@@ -397,16 +399,16 @@
       "dueToday": "مستحق اليوم",
       "notYetDue": "لم يستحق بعد",
       "unallocated": "غير مخصّص بعد",
-      "matters": "القضايا",
+      "matters": "الملفات",
       "matterColumns": {
-        "matter": "القضية",
+        "matter": "الملف",
         "agreed": "المتفق عليه",
         "posted": "المفوتر",
         "paid": "المدفوع",
         "outstanding": "المستحق",
         "status": "الحالة"
       },
-      "noMatters": "لا قضايا بأتعاب لهذا العميل بعد.",
+      "noMatters": "لا ملفات بأتعاب لهذا العميل بعد.",
       "business": {
         "title": "بيانات المنشأة",
         "add": "إضافة بيانات المنشأة",
@@ -460,15 +462,15 @@
       }
     },
     "matters": {
-      "add": "إضافة قضية",
-      "addFailed": "تعذّرت إضافة القضية. حاول مجدداً.",
-      "needsClient": "اختر عميلاً أولاً لإضافة قضية."
+      "add": "إضافة ملف",
+      "addFailed": "تعذّرت إضافة الملف. حاول مجدداً.",
+      "needsClient": "اختر عميلاً أولاً لإضافة ملف."
     },
     "receivables": {
       "title": "المستحقات",
       "columns": {
         "client": "العميل",
-        "matter": "القضية",
+        "matter": "الملف",
         "due": "الاستحقاق",
         "gross": "المبلغ",
         "paid": "المدفوع",
@@ -503,7 +505,7 @@
       "hideAllocations": "إخفاء أين ذهبت هذه الدفعة",
       "allocations": {
         "title": "خُصّصت إلى",
-        "matter": "القضية",
+        "matter": "الملف",
         "amount": "المبلغ",
         "remaining": "المتبقي على ذلك المستحق",
         "none": "لم تُخصَّص لأي مستحق بعد."
@@ -564,8 +566,8 @@
         "vendorAlias": "يطابق «{name}»",
         "client": "العميل",
         "clientPlaceholder": "ابحث عن عميل",
-        "matter": "القضية",
-        "matterPlaceholder": "ابحث عن قضية",
+        "matter": "الملف",
+        "matterPlaceholder": "ابحث عن ملف",
         "category": "الفئة",
         "categoryPlaceholder": "اختر فئة",
         "notes": "ملاحظات",
@@ -599,8 +601,8 @@
       "errors": {
         "categoryArchived": "هذه الفئة لم تعد متاحة — اختر فئة أخرى",
         "customerNotFound": "هذا العميل لم يعد متاحاً",
-        "projectNotFound": "هذه القضية لم تعد متاحة",
-        "projectCustomerMismatch": "هذه القضية تابعة لعميل آخر",
+        "projectNotFound": "هذا الملف لم يعد متاحاً",
+        "projectCustomerMismatch": "هذا الملف تابع لعميل آخر",
         "amountInvalid": "أدخل مبلغاً صالحاً",
         "dateInvalid": "أدخل تاريخاً صالحاً",
         "dateTooOld": "لا يمكن أن يكون التاريخ قبل أكثر من عشر سنوات",
@@ -739,8 +741,8 @@
       "dueDate": "تاريخ الاستحقاق (اختياري)",
       "dueDateHint": "إن تُرك فارغاً: ١٥ من الشهر التالي.",
       "method": "طريقة الدفع",
-      "matter": "القضية (اختياري)",
-      "matterPlaceholder": "اختر قضية",
+      "matter": "الملف (اختياري)",
+      "matterPlaceholder": "اختر ملفاً",
       "notes": "ملاحظات (اختياري)",
       "notesPlaceholder": "أي شيء يستحق التذكّر",
       "saved": {
@@ -760,12 +762,12 @@
         "clientRequiredOwed": "المستحق يحتاج إلى عميل",
         "clientRequired": "اختر عميلاً",
         "clientNotFound": "هذا العميل غير موجود في هذا الملف",
-        "matterNotFound": "هذه القضية غير موجودة في هذا الحساب",
-        "matterMismatch": "هذه القضية تابعة لعميل آخر",
-        "matterCurrency": "هذه القضية بعملة {currency}. سجّل الدخل بعملة {currency} أو اختر قضية أخرى.",
+        "matterNotFound": "هذا الملف غير موجود في هذا الحساب",
+        "matterMismatch": "هذا الملف تابع لعميل آخر",
+        "matterCurrency": "هذا الملف بعملة {currency}. سجّل الدخل بعملة {currency} أو اختر ملفاً آخر.",
         "saveFailed": "تعذّر حفظ هذا القيد. حاول مرة أخرى.",
         "network": "تعذّر الاتصال. حاول مرة أخرى.",
-        "matterRequiredOwed": "اختر قضية"
+        "matterRequiredOwed": "اختر الملف"
       },
       "clientInMalafat": "العميل غير موجود؟ أضفه في ملفات.",
       "clientInMalafatReceived": "العميل غير موجود؟ أضفه في ملفات، أو اتركه فارغًا واربطه لاحقًا."
@@ -1200,8 +1202,9 @@
         "filedTitle": "إيصال مُدرج",
         "fromReceipt": "من الإيصال",
         "fromReceiptUnsure": "من الإيصال — تحقّق منه",
-        "receiptSays": "يقول الإيصال {currency} {amount}",
-        "receiptSaysCurrency": "يقول الإيصال {currency}",
+        "receiptSays": "يقول الإيصال {currency} {amount}. اختر عملته.",
+        "receiptSaysCurrency": "يقول الإيصال {currency}. اختر عملته.",
+        "pickCurrency": "اختر عملة هذا الإيصال",
         "reading": "جارٍ قراءة الإيصال…",
         "approve": "وافق وأدرِج",
         "approving": "جارٍ الإدراج…",
@@ -1806,6 +1809,40 @@
         "title": "الحسابات متاحة بالطلب حاليًا",
         "body": "اطلب حسابًا وسنُعدّه معك.",
         "link": "اطلب حسابًا"
+      },
+      "choice": {
+        "title": "ماذا ستتابع؟",
+        "business": "لعمل تجاري",
+        "private": "لمصروفاتي الشخصية"
+      },
+      "business": {
+        "title": "عملك",
+        "name": "اسم العمل",
+        "line1": "العنوان",
+        "city": "المدينة",
+        "postalCode": "الرمز البريدي (اختياري)",
+        "country": "البلد",
+        "continue": "متابعة",
+        "errors": {
+          "name": "أدخل اسم العمل.",
+          "line1": "أدخل العنوان.",
+          "city": "أدخل المدينة.",
+          "country": "اختر البلد."
+        }
+      },
+      "scan1": {
+        "title": "صوّر إيصالًا"
+      },
+      "scan2": {
+        "title": "المبلغ والتاريخ يُقرآن لك"
+      },
+      "scan3": {
+        "title": "كل إيصال يدخل شهرك",
+        "count": "12 مسحًا في الشهر"
+      },
+      "scan": {
+        "next": "التالي",
+        "cta": "صوّر إيصالًا"
       }
     },
     "recover": {
@@ -2151,6 +2188,26 @@
       "needHelp": "تحتاج مساعدة؟",
       "opensInNewTab": "يفتح في تبويب جديد"
     },
+    "getStarted": {
+      "title": "ابدأ",
+      "hide": "إخفاء",
+      "progress": "{done} من {total} مكتمل",
+      "done": "تم",
+      "steps": {
+        "invoicing": "تفاصيل الفوترة",
+        "tax_authority": "ربط سلطة الضرائب",
+        "scan": "امسح أول إيصال",
+        "accountant": "شارك مع محاسبك",
+        "claude": "ربط Claude",
+        "client": "أضف عميلًا",
+        "expense": "سجّل مصروفًا"
+      },
+      "close": "إغلاق",
+      "add": "أضف",
+      "addClientTitle": "أضف عميلًا",
+      "clientName": "اسم العميل",
+      "clientNameRequired": "أدخل اسم العميل."
+    },
     "connect": {
       "title": "ربط Claude",
       "rowSub": "اسمح لـClaude الخاص بك بقراءة سجلاتك والإضافة إليها",
@@ -2460,6 +2517,23 @@
         "ends": "تنتهي",
         "presetDays": "{count} يومًا",
         "dayInvalid": "اختر يومًا بعد اليوم، أو «بلا تاريخ انتهاء»."
+      },
+      "provisioning": {
+        "title": "عملاء المحاسب",
+        "approve": "إنشاء حسابات للعملاء",
+        "notApproved": "غير معتمد",
+        "today": "اليوم · أُنشئ {created} من {createLimit} · بحث {lookups} من {lookupLimit}",
+        "createLimit": "الإنشاء في اليوم",
+        "lookupLimit": "البحث في اليوم",
+        "defaultValue": "{count} (الافتراضي)",
+        "edit": "تعديل",
+        "save": "حفظ",
+        "hint": "من 1 إلى 1000. الفراغ يعني الافتراضي.",
+        "invalid": "عدد صحيح من 1 إلى 1000.",
+        "withdrawQ": "إيقاف {email} عن إنشاء حسابات للعملاء؟",
+        "withdraw": "سحب الاعتماد",
+        "withdrawWithPasskey": "سحب بمفتاح المرور",
+        "tapAgain": "اضغط مرة أخرى للتأكيد بمفتاح المرور."
       },
       "features": {
         "title": "الميزات",
@@ -3858,6 +3932,74 @@
       },
       "empty": {
         "title": "لا حركات بعد"
+      },
+      "statement": {
+        "button": "كشف الحساب",
+        "title": "كشف حساب",
+        "range": "من {from} إلى {to}",
+        "download": "تنزيل",
+        "done": "تم تنزيل كشف الحساب.",
+        "failed": "تعذّر تجهيز كشف الحساب. حاول مرة ثانية.",
+        "tooLarge": "حركات كثيرة لملف واحد. اختر فترة أقصر.",
+        "csv": {
+          "title": "كشف حساب",
+          "period": "الفترة",
+          "generated": "تاريخ الإصدار",
+          "currency": "العملة",
+          "cols": {
+            "date": "التاريخ",
+            "type": "النوع",
+            "number": "الرقم",
+            "matter": "الملف",
+            "details": "التفاصيل",
+            "billed": "المطلوب",
+            "received": "المستلم",
+            "balance": "الرصيد"
+          },
+          "opening": "الرصيد الافتتاحي",
+          "total": "المجموع",
+          "inCredit": "العميل دائن",
+          "installment": "{position} من {of}"
+        },
+        "format": "الصيغة",
+        "formats": {
+          "CLIENT": "للعميل",
+          "ACCOUNTANT": "للمحاسب",
+          "CSV": "جدول بيانات"
+        },
+        "formatNotes": {
+          "CLIENT": "PDF",
+          "ACCOUNTANT": "PDF",
+          "CSV": "CSV"
+        },
+        "period": "الفترة",
+        "currency": "العملة",
+        "language": "لغة الكشف",
+        "languages": {
+          "ar": "العربية",
+          "he": "עברית",
+          "en": "English"
+        },
+        "note": "ملاحظة للعميل",
+        "open": "فتح PDF",
+        "empty": "لا حركات في هذه الفترة",
+        "making": "يُنشأ الكشف…",
+        "makingSlow": "الكشف طويل، ما زال يُنشأ…",
+        "link": {
+          "title": "رابط الكشف الحي",
+          "none": "لا رابط مفعّل",
+          "create": "إنشاء رابط",
+          "on": "مفعّل",
+          "meta": "مرات الفتح: {count} · أُنشئ {date}",
+          "copy": "نسخ الرابط",
+          "copied": "نُسخ الرابط",
+          "off": "إطفاء",
+          "confirm": "إطفاء الرابط؟",
+          "offDone": "أُطفئ الرابط",
+          "undo": "تراجع",
+          "failed": "تعذّر تحديث الرابط. حاول مرة ثانية.",
+          "restoreFailed": "لا يمكن إرجاع الرابط. أنشئ رابطاً جديداً."
+        }
       }
     },
     "twoFactor": {
@@ -4230,6 +4372,165 @@
         "MONTHLY": "شهرياً",
         "YEARLY": "سنوياً",
         "NONE": "بدون"
+      }
+    },
+    "bills": {
+      "tab": "فواتير الموردين",
+      "add": "إضافة فاتورة",
+      "tableLabel": "فواتير الموردين",
+      "weOwe": "علينا",
+      "overdue": "المتأخر",
+      "notHere": "فواتير الموردين غير متاحة في هذا الملف",
+      "saved": "حُفظت الفاتورة",
+      "deleted": "حُذفت الفاتورة",
+      "save": "حفظ الفاتورة",
+      "aging": {
+        "label": "الأعمار",
+        "notDue": "غير مستحقة",
+        "days1To30": "1–30 يومًا",
+        "days31To60": "31–60 يومًا",
+        "days60Plus": "أكثر من 60 يومًا"
+      },
+      "filter": {
+        "open": "المفتوحة",
+        "overdue": "المتأخرة",
+        "paid": "المدفوعة"
+      },
+      "columns": {
+        "vendor": "المورّد",
+        "due": "الاستحقاق",
+        "status": "الحالة",
+        "amount": "المبلغ",
+        "left": "المتبقي"
+      },
+      "empty": {
+        "title": "لا فواتير بعد",
+        "filtered": "لا فواتير هنا"
+      },
+      "state": {
+        "UNPAID": "غير مدفوعة",
+        "PARTIAL": "مدفوعة جزئيًا",
+        "SETTLED": "مدفوعة"
+      },
+      "due": {
+        "late": {
+          "zero": "متأخرة",
+          "one": "متأخرة يومًا واحدًا",
+          "two": "متأخرة يومين",
+          "few": "متأخرة {count} أيام",
+          "many": "متأخرة {count} يومًا",
+          "other": "متأخرة {count} يوم"
+        },
+        "inDays": {
+          "zero": "تستحق اليوم",
+          "one": "تستحق غدًا",
+          "two": "تستحق بعد يومين",
+          "few": "تستحق بعد {count} أيام",
+          "many": "تستحق بعد {count} يومًا",
+          "other": "تستحق بعد {count} يوم"
+        },
+        "today": "تستحق اليوم",
+        "on": "تستحق في {date}"
+      },
+      "drawer": {
+        "newTitle": "فاتورة مورّد جديدة",
+        "editTitle": "تعديل الفاتورة",
+        "payTitle": "تسجيل دفعة · {vendor}"
+      },
+      "fields": {
+        "vendor": "المورّد",
+        "amount": "المبلغ",
+        "currency": "العملة",
+        "issueDate": "تاريخ الفاتورة",
+        "dueDate": "تاريخ الاستحقاق",
+        "title": "العنوان",
+        "reference": "رقم فاتورة المورّد",
+        "category": "الفئة",
+        "notes": "ملاحظات"
+      },
+      "terms": {
+        "label": "الاستحقاق",
+        "onIssue": "في تاريخ الفاتورة",
+        "days": "{count} يومًا"
+      },
+      "detail": {
+        "amounts": "المبالغ",
+        "total": "الإجمالي",
+        "paid": "المدفوع",
+        "left": "المتبقي",
+        "vat": "ضريبة القيمة المضافة",
+        "payments": "الدفعات",
+        "receipt": "الإيصال",
+        "openReceipt": "فتح الإيصال"
+      },
+      "pay": {
+        "amount": "المبلغ",
+        "date": "التاريخ",
+        "method": "طريقة الدفع",
+        "reference": "المرجع",
+        "leftAfter": "المتبقي بعد هذه الدفعة",
+        "submit": "تسجيل دفعة",
+        "recorded": "سُجّلت الدفعة · المتبقي {amount}"
+      },
+      "edit": {
+        "action": "تعديل",
+        "locked": "دُفع جزء منها، فلا يتغيّر المبلغ ولا تاريخ الفاتورة."
+      },
+      "reverse": {
+        "action": "عكس الدفعة",
+        "confirm": "عكس {number}؟ يعود {amount} إلى ما علينا.",
+        "reason": "السبب",
+        "reasonRequired": "اكتب السبب"
+      },
+      "delete": {
+        "confirm": "حذف فاتورة {vendor} بمبلغ {amount}؟"
+      },
+      "errors": {
+        "vendorRequired": "أدخل اسم المورّد",
+        "amountRequired": "أدخل المبلغ",
+        "amountInvalid": "أدخل مبلغًا أكبر من صفر",
+        "dateRequired": "أدخل التاريخ",
+        "dueBeforeIssue": "قبل تاريخ الفاتورة",
+        "overLeft": "أكثر من المتبقي ({amount})",
+        "hasPayments": "دُفع جزء منها، فلا يتغيّر المبلغ.",
+        "stale": "تغيّرت هذه الفاتورة. نعرض أحدث نسخة.",
+        "notOpen": "هذه الفاتورة مدفوعة بالكامل.",
+        "gone": "حُذفت هذه الفاتورة.",
+        "category": "اختر فئة أخرى",
+        "unreachable": "تعذّر الوصول إلى متابعة. حاول مجددًا.",
+        "generic": "تعذّر الحفظ. حاول مجددًا.",
+        "paidOnInvalid": "اختر تاريخًا حتى اليوم",
+        "dateInvalid": "اختر تاريخًا خلال عشر سنوات",
+        "vatRateInvalid": "أدخل نسبة بين 0 و100"
+      },
+      "home": {
+        "title": "فواتير مستحقة",
+        "count": {
+          "zero": "لا فواتير مستحقة",
+          "one": "فاتورة مستحقة واحدة",
+          "two": "فاتورتان مستحقتان",
+          "few": "{count} فواتير مستحقة",
+          "many": "{count} فاتورة مستحقة",
+          "other": "{count} فاتورة مستحقة"
+        },
+        "seeAll": "عرض كل الفواتير"
+      },
+      "owed": {
+        "toUs": "لنا",
+        "link": "فواتير الموردين"
+      },
+      "posted": {
+        "from": "من فاتورة مورّد · {vendor}",
+        "lock": "يتغيّر فقط بعكس الدفعة.",
+        "open": "فتح الفاتورة",
+        "badge": "فاتورة مورّد"
+      },
+      "receipt": {
+        "saveAs": "حفظ كـ",
+        "expense": "مصروف",
+        "bill": "فاتورة مورّد",
+        "saved": "حُفظ كفاتورة مورّد",
+        "onBill": "مُدرج في هذه الفاتورة"
       }
     }
   }

@@ -11,7 +11,7 @@ const ARABIC_INDIC = /[٠-٩]/;
 
 describe('Arabic dates read Levantine months (MUT-587)', () => {
   it('the close-account deletion day', () => {
-    const day = closingDayLabel('2026-11-23T10:00:00Z', 'ar', 'Asia/Jerusalem');
+    const day = closingDayLabel('2026-11-23T10:00:00Z', 'ar');
     expect(day).toBe('23 تشرين الثاني 2026');
   });
 

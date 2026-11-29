@@ -144,6 +144,7 @@ describe('POST /v1/expenses', () => {
       vat: null, // MUT-302: none sent, "No VAT recorded"
       allocationNumber: null, // MUT-557
       allocationNumberMissing: false,
+      postedBy: null, // MUT-308: not posted by a bill payment
       version: 1,
       createdAt: '2026-10-20T09:00:00.000Z',
       updatedAt: '2026-10-20T09:00:00.000Z',

@@ -101,3 +101,28 @@ describe('LedgerCard (MUT-664)', () => {
     expect(formatMonth('2026-01-05', 'ar')).toContain('كانون الثاني');
   });
 });
+
+describe('LedgerCard Statement button (MUT-9, ADR-355 point 9)', () => {
+  it('shows the button in the controls row when the page can export, and presses through to onExport', async () => {
+    stubApi({ [`GET /v1/customers/${C}/statement`]: () => ok(page([])) });
+    const onExport = vi.fn();
+    const { user } = renderCard({ onExport });
+    await user.click(await screen.findByRole('button', { name: 'Statement' }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no button where nothing wires an export (the card is unchanged)', async () => {
+    stubApi({ [`GET /v1/customers/${C}/statement`]: () => ok(page([])) });
+    renderCard();
+    await screen.findByTestId('ledger-empty');
+    expect(screen.queryByRole('button', { name: 'Statement' })).toBeNull();
+  });
+
+  it('a client with no currency at all is not offered one', async () => {
+    stubApi({});
+    renderCard({ currencies: [], onExport: vi.fn() });
+    await screen.findByTestId('ledger-empty');
+    expect(screen.queryByRole('button', { name: 'Statement' })).toBeNull();
+  });
+});
+

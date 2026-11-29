@@ -1,7 +1,7 @@
 import type { MembershipRole } from '../repositories/ports.js';
 
 /**
- * MUT-712 (ADR-353): who may record money on a Malafat firm. The single source for the store guard, the routes,
+ * MUT-712 (ADR-367): who may record money on a Malafat firm. The single source for the store guard, the routes,
  * `GET /v1/me` and the apps; nothing else branches on a role for money.
  *
  *   OWNER (Partner)                          Owed, received payments, expenses

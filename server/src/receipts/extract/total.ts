@@ -262,7 +262,11 @@ function labelledTotal(rows: readonly Row[], parts: Parts, exponent: number | nu
   // MUT-514: not change either (`Total 15.40` beside the 20.00 handed over and its 4.60 change).
   const payments = new Set(rows.filter(parts.kinds.isPayment).flatMap((r) => moneyIn(r.text, exponent, parts.integers)));
   const printed = new Set([...parts.all.map((a) => a.minor), ...(parts.vat ? [parts.vat.minor] : [])]);
-  const isSubtotal = (minor: bigint) => candidates.some((c) => c.minor > minor && printed.has(c.minor - minor) && !discounts.has(c.minor - minor) && !payments.has(c.minor - minor));
+  // MUT-632: nor the amount before VAT of another labelled total, at a rate the receipt prints or its currency charges
+  // (`סה"כ 32,269.83` beside `סה"כ לתשלום 38,078.40` whose VAT row OCR lost).
+  const isPreVat = (minor: bigint) => candidates.some((c) => c.minor > minor && parts.rates.some((rate) => near(minor * (BASIS + BigInt(rate)), c.minor * BASIS, ROUNDING * BASIS)));
+  const isSubtotal = (minor: bigint) =>
+    candidates.some((c) => c.minor > minor && printed.has(c.minor - minor) && !discounts.has(c.minor - minor) && !payments.has(c.minor - minor)) || isPreVat(minor);
   const isPreDiscount = (minor: bigint) => [...discounts].some((d) => candidates.some((c) => c.minor === minor - d));
   let best: MoneyReading | null = null;
   for (const { row, minor } of candidates) {
@@ -467,7 +471,7 @@ export interface MoneyOptions {
 export function readMoney(rows: readonly Row[], exponent: number | null, knownRates: readonly number[] = [], options: MoneyOptions = {}): MoneyFields {
   const parts = partsOf(rows, exponent, knownRates);
   const largest = largestReadings(rows, parts);
-  const total = isStatement(rows, parts, exponent)
+  const decided = isStatement(rows, parts, exponent)
     ? null
     : firstSure([
         { read: () => labelledTotal(rows, parts, exponent, options.loneCardSlip ?? true), binding: true },
@@ -476,6 +480,15 @@ export function readMoney(rows: readonly Row[], exponent: number | null, knownRa
         { read: () => sumOfTwo(largest, parts), binding: false },
         { read: () => repeatedLargest(largest), binding: false },
       ]);
+  // MUT-632: a total voted for by amounts that add or differ to it is not smaller than an amount printed on a voting row,
+  // unless one of those amounts less a printed discount is the total; item amounts that coincide on a small figure twice, beside
+  // a larger one, are not a total. Applied last, so the rules still disagree with one another as before.
+  const discounts = new Set(rows.filter((row) => hasKeyword(row.folded, DISCOUNT)).flatMap((row) => moneyIn(row.text, exponent, parts.integers)));
+  const belowLargest = (reading: MoneyReading) => {
+    const larger = parts.voting.filter((a) => a.minor > reading.minor);
+    return larger.length > 0 && !larger.some((a) => discounts.has(a.minor - reading.minor));
+  };
+  const total = decided && decided.rule === RULE_TWO_AMOUNTS_AGREE && belowLargest(decided) ? null : decided;
   const vat = readVat(parts, total, exponent);
   return { total, vat, vatRate: readRate(parts, vat, total) };
 }

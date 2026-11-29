@@ -13,6 +13,7 @@ import {
   periodOf,
   periodSearch,
   presetPeriod,
+  isAccountantRole,
   showsClientBooks,
   totalsOf,
   visibleRows,
@@ -115,6 +116,15 @@ describe('the list', () => {
     expect(showsClientBooks(undefined)).toBe(false);
     expect(showsClientBooks([])).toBe(false);
     expect(showsClientBooks([{}])).toBe(true);
+  });
+
+  it('gives the accountant role only from the operator flag on /v1/me (MUT-787)', () => {
+    expect(isAccountantRole(undefined)).toBe(false);
+    expect(isAccountantRole({ user: { roles: { business: true, accountant: false } } })).toBe(false);
+    expect(isAccountantRole({ user: { roles: { business: false, accountant: true } } })).toBe(true);
+    expect(isAccountantRole({ user: { roles: { business: true, accountant: true } } })).toBe(true);
+    // A grant alone (clients listed) is not the role.
+    expect(isAccountantRole({ clients: [{}], user: { roles: { business: true, accountant: false } } })).toBe(false);
   });
 
   it('names a period in either language with Western digits', () => {

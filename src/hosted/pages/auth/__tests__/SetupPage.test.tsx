@@ -437,46 +437,48 @@ describe('a signup link (MUT-368)', () => {
     ...extra,
   });
 
-  async function createAccount(user: ReturnType<typeof renderPortal>['user'], password: HTMLElement) {
-    await user.type(password, PASSWORD);
+  /** MUT-788: a signup link opens on the choice; the password field comes after a tile. */
+  async function openSignup(extra: Record<string, Handler> = {}) {
+    const api = stubApi(routes(extra));
+    const view = renderPortal(`/setup#${TOKEN}`);
+    await screen.findByRole('heading', { level: 1, name: 'What will you track?' });
+    return { ...view, api };
+  }
+
+  /** MUT-788: a signup link asks the path first (the choice), then the password. */
+  async function createAccount(user: ReturnType<typeof renderPortal>['user']) {
+    const tile = screen.queryByRole('button', { name: 'For my own expenses' });
+    if (tile) await user.click(tile);
+    await user.type(await screen.findByLabelText('New password'), PASSWORD);
     await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
   }
 
-  it('is worded as finishing a new account, and asks for a name (optional), a currency and a time zone', async () => {
+  it('starts with the choice "What will you track?", then the password step, with no name, currency or time zone (MUT-788)', async () => {
     chooseEnglish();
-    await openForm(signupRoutes());
-    expect(screen.getByRole('heading', { level: 1, name: 'Finish creating your account' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Your name (optional)')).toHaveValue('');
-    expect(screen.getByLabelText('Main currency')).toHaveValue('ILS');
-    expect(screen.getByText('Time zone')).toBeInTheDocument();
+    const { user } = await openSignup(signupRoutes());
+    expect(screen.getByRole('heading', { level: 1, name: 'What will you track?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'For my own expenses' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finish creating your account' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your name (optional)')).toBeNull();
+    expect(screen.queryByLabelText('Main currency')).toBeNull();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
   });
 
-  it('sends the currency and time zone with the redeem, leaves a blank name out, and lands on the personal profile (D9, D13)', async () => {
+  it('sends the default currency, the browser time zone and the choice with the redeem, and no display name (D9, MUT-788)', async () => {
     chooseEnglish();
-    const { api, user, router, password } = await openForm(signupRoutes());
-    await createAccount(user, password);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
-    const body = redeems(api)[0]!.body as Record<string, unknown>;
-    expect(body).toMatchObject({ token: TOKEN, password: PASSWORD, defaultCurrency: 'ILS', timezone: expect.any(String) });
-    expect(body).not.toHaveProperty('displayName');
-  });
-
-  it('sends a typed name trimmed, and the currency picked', async () => {
-    chooseEnglish();
-    const { api, user, password } = await openForm(signupRoutes());
-    await user.type(screen.getByLabelText('Your name (optional)'), '  Rana Saleh  ');
-    await user.selectOptions(screen.getByLabelText('Main currency'), 'USD');
-    await createAccount(user, password);
+    const { api, user } = await openSignup(signupRoutes());
+    await createAccount(user);
     await waitFor(() => expect(redeems(api)).toHaveLength(1));
-    expect(redeems(api)[0]!.body).toMatchObject({ displayName: 'Rana Saleh', defaultCurrency: 'USD' });
+    const body = redeems(api)[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ token: TOKEN, password: PASSWORD, defaultCurrency: 'ILS', timezone: expect.any(String), business: false });
+    expect(body).not.toHaveProperty('displayName');
   });
 
   it('an account waiting for review shows the under-review screen, and never tries to sign in (MUT-367)', async () => {
     chooseEnglish();
-    const { api, user, password } = await openForm(signupRoutes({ [REDEEM]: () => ok({ email: EMAIL, status: 'PENDING_REVIEW' }) }));
-    await createAccount(user, password);
+    const { api, user } = await openSignup(signupRoutes({ [REDEEM]: () => ok({ email: EMAIL, status: 'PENDING_REVIEW' }) }));
+    await createAccount(user);
     expect(await screen.findByRole('heading', { level: 1, name: "We're reviewing your account" })).toBeInTheDocument();
     expect(screen.getByText("We'll email you within 2 working days.")).toBeInTheDocument();
     expect(api.count(SIGN_IN)).toBe(0);
@@ -484,27 +486,26 @@ describe('a signup link (MUT-368)', () => {
 
   it('a sign-in refused as under review shows the same screen', async () => {
     chooseEnglish();
-    const { user, password } = await openForm(signupRoutes({ [SIGN_IN]: () => fail(403, 'ACCOUNT_UNDER_REVIEW') }));
-    await createAccount(user, password);
+    const { user } = await openSignup(signupRoutes({ [SIGN_IN]: () => fail(403, 'ACCOUNT_UNDER_REVIEW') }));
+    await createAccount(user);
     expect(await screen.findByRole('heading', { level: 1, name: "We're reviewing your account" })).toBeInTheDocument();
   });
 
   it('Sign out there ends a session someone already had on this browser (D16)', async () => {
     chooseEnglish();
     setMode('remote');
-    const { api, user, password } = await openForm(signupRoutes({ 'GET /v1/me': () => ok(me()), [REDEEM]: () => ok({ email: EMAIL, status: 'PENDING_REVIEW' }), 'DELETE /v1/sessions/current': () => new Response(null, { status: 204 }) }));
-    await createAccount(user, password);
+    const { api, user } = await openSignup(signupRoutes({ 'GET /v1/me': () => ok(me()), [REDEEM]: () => ok({ email: EMAIL, status: 'PENDING_REVIEW' }), 'DELETE /v1/sessions/current': () => new Response(null, { status: 204 }) }));
+    await createAccount(user);
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(api.count('DELETE /v1/sessions/current')).toBe(1));
   });
 
-  it('a refused time zone is said at the time zone, never as the password rule (review P1-2)', async () => {
+  it('a refused time zone is said under the form, never as the password rule (review P1-2)', async () => {
     chooseEnglish();
-    const { user, password } = await openForm(signupRoutes({ [REDEEM]: () => fail(422, 'VALIDATION_FAILED', { fields: ['timezone'] }) }));
-    await createAccount(user, password);
+    const { user } = await openSignup(signupRoutes({ [REDEEM]: () => fail(422, 'VALIDATION_FAILED', { fields: ['timezone'] }) }));
+    await createAccount(user);
     expect(await screen.findByText('Choose a valid time zone')).toBeInTheDocument();
     expect(screen.queryByText('Use at least 12 characters.')).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Time zone' })).toHaveAttribute('aria-invalid', 'true');
   });
 });
 
@@ -539,8 +540,11 @@ describe('a dead link the person can replace (MUT-368 D2)', () => {
 
   it('a link that expires while the form is open keeps the purpose the check named', async () => {
     chooseEnglish();
-    const { user, password } = await openForm({ [CHECK]: valid({ purpose: 'SIGNUP' }), [REDEEM]: unusable('expired'), ...doors(true, true) });
-    await user.type(password, PASSWORD);
+    const api = stubApi(routes({ [CHECK]: valid({ purpose: 'SIGNUP' }), [REDEEM]: unusable('expired'), ...doors(true, true) }));
+    const { user } = renderPortal(`/setup#${TOKEN}`);
+    await user.click(await screen.findByRole('button', { name: 'For my own expenses' }));
+    expect(api.count(CHECK)).toBe(1);
+    await user.type(await screen.findByLabelText('New password'), PASSWORD);
     await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByRole('link', { name: 'Send a new link' })).toHaveAttribute('href', '/signup');

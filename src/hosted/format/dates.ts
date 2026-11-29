@@ -5,7 +5,7 @@ import type { Language } from '../../lib/i18n/types';
  * Two kinds of time on the wire (M6): calendar dates (`YYYY-MM-DD`, already in
  * the organization's calendar) and instants (ISO date-times). A calendar date is
  * formatted as that same day in UTC, so no zone can move it to the day before;
- * an instant is shown in the organization's own zone.
+ * an instant is shown in the viewer's own (device) time zone, never the profile's.
  */
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,19 +30,20 @@ export function formatDay(value: string | null | undefined, language: Language):
   return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 }
 
-export function formatInstant(value: string | null | undefined, language: Language, timeZone: string): string {
+/** An instant as a day in the viewer's local time zone (Basel, 2026-11-29: never the profile's zone). */
+export function formatInstant(value: string | null | undefined, language: Language): string {
   if (!value) return MISSING;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return MISSING;
-  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeZone }).format(date);
+  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium' }).format(date);
 }
 
-/** MUT-753: an instant as "27 January 2027" (Levantine month names in Arabic, ADR-253), in `timeZone`. */
-export function formatLongDay(value: string | null | undefined, language: Language, timeZone: string): string {
+/** MUT-753: an instant as "27 January 2027" (Levantine month names in Arabic, ADR-253), in the viewer's local zone. */
+export function formatLongDay(value: string | null | undefined, language: Language): string {
   if (!value) return MISSING;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return MISSING;
-  return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(date);
+  return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
 const KIB = 1024;

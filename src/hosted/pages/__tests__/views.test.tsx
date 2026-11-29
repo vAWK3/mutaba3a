@@ -308,14 +308,14 @@ const profileRows = () => within(document.querySelector<HTMLElement>('.hp-you-bo
 describe('Profile switcher (You › Profiles)', () => {
   const both = [profile(), profile({ id: ORG_B, name: 'Nour — personal', writerOfRecord: null })];
 
-  it('shows each profile with its Hosted chip and source, and says where local profiles live', async () => {
+  it('shows each profile with its source, and marks the open one', async () => {
     const { user } = portal(`/p/${ORG_A}`, {}, both);
     await user.click(await screen.findByRole('link', { name: 'You · Haddad & Partners' }));
     await screen.findByRole('navigation', { name: 'You' });
     const [first, second] = profileRows();
     expect(first).toHaveAttribute('aria-current', 'true');
-    expect(first).toHaveTextContent('Haddad & PartnersHostedIncome recorded by Malafat');
-    expect(second).toHaveTextContent('Nour — personalHostedExpenses only');
+    expect(first).toHaveTextContent('Haddad & PartnersIncome recorded by Malafat');
+    expect(second).toHaveTextContent('Nour — personalExpenses only');
   });
 
   it('lands on the new profile home (MUT-657), sends its header, and never shows the old figures', async () => {
@@ -640,10 +640,10 @@ describe('Profile switcher entries (MUT-183; You › Profiles since MUT-425)', (
     await user.click(await screen.findByRole('link', { name: 'You · Haddad & Partners' }));
     await screen.findByRole('navigation', { name: 'You' });
     expect(profileRows().map((r) => r.textContent)).toEqual([
-      '✓Haddad & PartnersHostedIncome recorded by Malafat',
-      'Nour StudioHostedBusiness',
-      'Khalil AccountingHostedExpenses only',
-      'PersonalHostedYour built-in profile',
+      '✓Haddad & PartnersIncome recorded by Malafat',
+      'Nour StudioBusiness',
+      'Khalil AccountingExpenses only',
+      'PersonalYour built-in profile',
     ]);
     const actions = within(document.querySelectorAll<HTMLElement>('.hp-you-box')[1]).getAllByRole('button');
     expect(actions.map((item) => item.textContent)).toEqual(['+ New profile', 'Manage profiles']);

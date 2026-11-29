@@ -236,7 +236,6 @@
     "shell": {
       "sections": "Sections",
       "switcher": {
-        "hosted": "Hosted",
         "sourceMalafat": "Income recorded by Malafat",
         "sourceExpensesOnly": "Expenses only",
         "newProfile": "+ New profile",
@@ -269,8 +268,10 @@
       "parts": {
         "profiles": "Profiles",
         "account": "Account",
-        "app": "App"
+        "app": "App",
+        "getStarted": "Get started"
       },
+      "endRow": "Sign out or close account",
       "groups": {
         "preferences": "Preferences",
         "more": "More"
@@ -293,6 +294,7 @@
       "none": "This profile is for expenses.",
       "role": "Your role doesn't record income here."
     },
+    "roleNotPermitted": "Your role on this profile can't do this.",
     "filters": {
       "client": "Client",
       "matter": "Matter",
@@ -1160,8 +1162,9 @@
         "filedTitle": "Filed receipt",
         "fromReceipt": "From the receipt",
         "fromReceiptUnsure": "From the receipt — check it",
-        "receiptSays": "The receipt says {currency} {amount}",
-        "receiptSaysCurrency": "The receipt says {currency}",
+        "receiptSays": "The receipt says {currency} {amount}. Pick its currency.",
+        "receiptSaysCurrency": "The receipt says {currency}. Pick its currency.",
+        "pickCurrency": "Pick the currency of this receipt",
         "reading": "Reading the receipt…",
         "approve": "Approve and file",
         "approving": "Filing…",
@@ -1698,6 +1701,40 @@
         "title": "Accounts are by request for now",
         "body": "Ask for one and we'll set it up with you.",
         "link": "Request an account"
+      },
+      "choice": {
+        "title": "What will you track?",
+        "business": "For a business",
+        "private": "For my own expenses"
+      },
+      "business": {
+        "title": "Your business",
+        "name": "Business name",
+        "line1": "Address",
+        "city": "City",
+        "postalCode": "Postal code (optional)",
+        "country": "Country",
+        "continue": "Continue",
+        "errors": {
+          "name": "Enter the business name.",
+          "line1": "Enter the address.",
+          "city": "Enter the city.",
+          "country": "Choose the country."
+        }
+      },
+      "scan1": {
+        "title": "Photograph a receipt"
+      },
+      "scan2": {
+        "title": "The amount and date are read for you"
+      },
+      "scan3": {
+        "title": "Every receipt lands in your month",
+        "count": "12 scans a month"
+      },
+      "scan": {
+        "next": "Next",
+        "cta": "Scan a receipt"
       }
     },
     "recover": {
@@ -2019,6 +2056,26 @@
       "needHelp": "Need help?",
       "opensInNewTab": "opens in a new tab"
     },
+    "getStarted": {
+      "title": "Get started",
+      "hide": "Hide",
+      "progress": "{done} of {total} done",
+      "done": "Done",
+      "steps": {
+        "invoicing": "Invoicing details",
+        "tax_authority": "Connect the Tax Authority",
+        "scan": "Scan your first receipt",
+        "accountant": "Share with your accountant",
+        "claude": "Connect Claude",
+        "client": "Add a client",
+        "expense": "Record an expense"
+      },
+      "close": "Close",
+      "add": "Add",
+      "addClientTitle": "Add a client",
+      "clientName": "Client name",
+      "clientNameRequired": "Enter the client’s name."
+    },
     "connect": {
       "title": "Connect Claude",
       "rowSub": "Let your own Claude read and add your records",
@@ -2316,6 +2373,23 @@
         "ends": "Ends",
         "presetDays": "{count} days",
         "dayInvalid": "Choose a day after today, or No end date."
+      },
+      "provisioning": {
+        "title": "Accountant customers",
+        "approve": "Create customer accounts",
+        "notApproved": "Not approved",
+        "today": "Today · {created} of {createLimit} created · {lookups} of {lookupLimit} looked up",
+        "createLimit": "Created per day",
+        "lookupLimit": "Lookups per day",
+        "defaultValue": "{count} (default)",
+        "edit": "Edit",
+        "save": "Save",
+        "hint": "1 to 1000. Blank uses the default.",
+        "invalid": "A whole number from 1 to 1000.",
+        "withdrawQ": "Stop {email} creating customer accounts?",
+        "withdraw": "Withdraw",
+        "withdrawWithPasskey": "Withdraw with passkey",
+        "tapAgain": "Tap again to confirm with your passkey."
       },
       "features": {
         "title": "Features",
@@ -3607,6 +3681,74 @@
       },
       "empty": {
         "title": "No movements yet"
+      },
+      "statement": {
+        "button": "Statement",
+        "title": "Statement",
+        "range": "{from} to {to}",
+        "download": "Download",
+        "done": "Statement downloaded.",
+        "failed": "Couldn't prepare the statement. Try again.",
+        "tooLarge": "Too many movements for one file. Choose a shorter period.",
+        "csv": {
+          "title": "Statement",
+          "period": "Period",
+          "generated": "Generated",
+          "currency": "Currency",
+          "cols": {
+            "date": "Date",
+            "type": "Type",
+            "number": "Number",
+            "matter": "Matter",
+            "details": "Details",
+            "billed": "Billed",
+            "received": "Received",
+            "balance": "Balance"
+          },
+          "opening": "Opening balance",
+          "total": "Total",
+          "inCredit": "Client in credit",
+          "installment": "{position} of {of}"
+        },
+        "format": "Format",
+        "formats": {
+          "CLIENT": "For the client",
+          "ACCOUNTANT": "For the accountant",
+          "CSV": "Spreadsheet"
+        },
+        "formatNotes": {
+          "CLIENT": "PDF",
+          "ACCOUNTANT": "PDF",
+          "CSV": "CSV"
+        },
+        "period": "Period",
+        "currency": "Currency",
+        "language": "Statement language",
+        "languages": {
+          "ar": "العربية",
+          "he": "עברית",
+          "en": "English"
+        },
+        "note": "Note to the client",
+        "open": "Open PDF",
+        "empty": "No movements in this period",
+        "making": "Making the statement…",
+        "makingSlow": "Long statement, still making it…",
+        "link": {
+          "title": "Live statement link",
+          "none": "No active link",
+          "create": "Create link",
+          "on": "On",
+          "meta": "Opened: {count} · Created {date}",
+          "copy": "Copy link",
+          "copied": "Link copied",
+          "off": "Turn off",
+          "confirm": "Turn off the link?",
+          "offDone": "Link turned off",
+          "undo": "Undo",
+          "failed": "Couldn't update the link. Try again.",
+          "restoreFailed": "The link can't come back. Create a new one."
+        }
       }
     },
     "twoFactor": {
@@ -3959,6 +4101,153 @@
         "MONTHLY": "Monthly",
         "YEARLY": "Yearly",
         "NONE": "None"
+      }
+    },
+    "bills": {
+      "tab": "Bills",
+      "add": "Add bill",
+      "tableLabel": "Bills",
+      "weOwe": "We owe",
+      "overdue": "Overdue",
+      "notHere": "Bills aren't available on this profile",
+      "saved": "Bill saved",
+      "deleted": "Bill deleted",
+      "save": "Save bill",
+      "aging": {
+        "label": "Aging",
+        "notDue": "Not due",
+        "days1To30": "1–30 days",
+        "days31To60": "31–60 days",
+        "days60Plus": "Over 60 days"
+      },
+      "filter": {
+        "open": "Open",
+        "overdue": "Overdue",
+        "paid": "Paid"
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "due": "Due",
+        "status": "Status",
+        "amount": "Amount",
+        "left": "Left"
+      },
+      "empty": {
+        "title": "No bills yet",
+        "filtered": "No bills here"
+      },
+      "state": {
+        "UNPAID": "Unpaid",
+        "PARTIAL": "Partly paid",
+        "SETTLED": "Paid"
+      },
+      "due": {
+        "late": {
+          "one": "{count} day late",
+          "other": "{count} days late"
+        },
+        "inDays": {
+          "one": "Due tomorrow",
+          "other": "Due in {count} days"
+        },
+        "today": "Due today",
+        "on": "Due {date}"
+      },
+      "drawer": {
+        "newTitle": "New bill",
+        "editTitle": "Edit bill",
+        "payTitle": "Record payment · {vendor}"
+      },
+      "fields": {
+        "vendor": "Vendor",
+        "amount": "Amount",
+        "currency": "Currency",
+        "issueDate": "Bill date",
+        "dueDate": "Due date",
+        "title": "Title",
+        "reference": "Vendor's invoice no.",
+        "category": "Category",
+        "notes": "Notes"
+      },
+      "terms": {
+        "label": "Due",
+        "onIssue": "On the bill date",
+        "days": "{count} days"
+      },
+      "detail": {
+        "amounts": "Amounts",
+        "total": "Total",
+        "paid": "Paid",
+        "left": "Left",
+        "vat": "VAT",
+        "payments": "Payments",
+        "receipt": "Receipt",
+        "openReceipt": "Open receipt"
+      },
+      "pay": {
+        "amount": "Amount",
+        "date": "Date",
+        "method": "Method",
+        "reference": "Reference",
+        "leftAfter": "Left after this",
+        "submit": "Record payment",
+        "recorded": "Payment recorded · {amount} left"
+      },
+      "edit": {
+        "action": "Edit",
+        "locked": "Paid in part, so the amount and bill date can't change."
+      },
+      "reverse": {
+        "action": "Reverse payment",
+        "confirm": "Reverse {number}? {amount} goes back to what we owe.",
+        "reason": "Reason",
+        "reasonRequired": "Give a reason"
+      },
+      "delete": {
+        "confirm": "Delete the bill from {vendor} for {amount}?"
+      },
+      "errors": {
+        "vendorRequired": "Enter the vendor",
+        "amountRequired": "Enter the amount",
+        "amountInvalid": "Enter an amount above zero",
+        "dateRequired": "Enter a date",
+        "dueBeforeIssue": "Before the bill date",
+        "overLeft": "More than what's left ({amount})",
+        "hasPayments": "Paid in part, so the amount can't change.",
+        "stale": "This bill changed. Showing the latest.",
+        "notOpen": "This bill is already paid.",
+        "gone": "This bill was deleted.",
+        "category": "Pick another category",
+        "unreachable": "Couldn't reach MTB3A. Try again.",
+        "generic": "Couldn't save. Try again.",
+        "paidOnInvalid": "Pick a date up to today",
+        "dateInvalid": "Pick a date within ten years",
+        "vatRateInvalid": "Enter a rate between 0 and 100"
+      },
+      "home": {
+        "title": "Bills due",
+        "count": {
+          "one": "{count} bill due",
+          "other": "{count} bills due"
+        },
+        "seeAll": "See all bills"
+      },
+      "owed": {
+        "toUs": "Owed to us",
+        "link": "Bills"
+      },
+      "posted": {
+        "from": "From bill · {vendor}",
+        "lock": "Changes only by reversing the payment.",
+        "open": "Open bill",
+        "badge": "Bill"
+      },
+      "receipt": {
+        "saveAs": "Save as",
+        "expense": "Expense",
+        "bill": "Bill",
+        "saved": "Saved as a bill",
+        "onBill": "Filed on this bill"
       }
     }
   }

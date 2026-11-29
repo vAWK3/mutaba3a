@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
@@ -13,6 +13,7 @@ import { useToast } from '../components/Toast';
 import { SentenceWithEmail } from '../pages/auth/CheckEmailNotice';
 import { CODE_LENGTH, codeDigits } from '../pages/auth/signInCode';
 import { ME_KEY, useMe } from '../session/me';
+import { dropEnrolment, keepEnrolment, keptEnrolment } from './enrolmentResume';
 import { TwoFactorFields } from './TwoFactorFields';
 import { answerOf, EMPTY_TWO_FACTOR_INPUT, twoFactorFailure, type TwoFactorFailure, type TwoFactorInput, type TwoFactorMethod } from './twoFactor';
 
@@ -48,11 +49,32 @@ function bannerOf(error: unknown): Banner {
 export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
   const t = useT();
   const queryClient = useQueryClient();
+  const userId = useMe().user.id;
   const state = useQuery({ queryKey: TWO_FACTOR_KEY, queryFn: ({ signal }) => api.twoFactorState(signal) });
-  const [pane, setPane] = useState<Pane>({ kind: 'overview' });
+  // A setup step left for the authenticator app (or a reload meanwhile) picks up where it was, for three minutes.
+  const [pane, setPane] = useState<Pane>(() => {
+    const kept = keptEnrolment(userId);
+    return kept ? { kind: 'prove', enrolment: kept } : { kind: 'overview' };
+  });
   const [banner, setBanner] = useState<Banner | null>(null);
 
+  useEffect(() => {
+    if (pane.kind !== 'prove') return;
+    const { enrolment } = pane;
+    const keepWhileAway = () => {
+      if (document.visibilityState === 'hidden') keepEnrolment(userId, enrolment);
+    };
+    document.addEventListener('visibilitychange', keepWhileAway);
+    window.addEventListener('pagehide', keepWhileAway);
+    return () => {
+      document.removeEventListener('visibilitychange', keepWhileAway);
+      window.removeEventListener('pagehide', keepWhileAway);
+    };
+  }, [pane, userId]);
+
   function go(next: Pane, withBanner: Banner | null = null) {
+    if (next.kind === 'prove') keepEnrolment(userId, next.enrolment);
+    else dropEnrolment();
     setBanner(withBanner);
     setPane(next);
   }

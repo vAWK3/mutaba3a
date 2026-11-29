@@ -2,9 +2,10 @@ import { tryGetContext } from 'hono/context-storage';
 import { ApiError } from '../errors.js';
 import type { AuditEventInput, LedgerStore } from '../repositories/ports.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
+import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
 import type { MembershipRole } from '../repositories/ports.js';
-import { accountantReadOnly, shareLinkReadOnly, mayRead, mayWriteFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
+import { accountantReadOnly, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * The third layer of the writability matrix (hosted-portal.md §5, ADR-037
@@ -84,6 +85,11 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-535: the person's monthly summary choice from You › Account (identity row); the signed opt-out link writes
     // through the unguarded store, its token standing in for the session.
     setMonthlySummaryMail: { write: 'identity' },
+    setGetStartedDismissedAt: { write: 'identity' },
+    // MUT-787 (ADR-363): the person's own business role, from You › Account or a business profile they create.
+    markBusiness: { write: 'identity' },
+    // MUT-787 (ADR-363): the person's own signup choice, recorded after a phone-first signup.
+    recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
@@ -101,7 +107,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'operator', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -405,6 +411,7 @@ export const STORE_ACCESS: StoreAccess = {
     putIssuer: { write: 'issuing' },
     // MUT-646: the invoicing setup.
     getSetup: { read: 'issuing' },
+    logoOrganizationIds: { read: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
@@ -559,6 +566,34 @@ export const STORE_ACCESS: StoreAccess = {
    * profile); the accountant's two writes are session-only routes under /v1/clients on the store beneath the guard, so an
    * accountant principal on a profile (read-only, ADR-245) reaches none of them. The daily sweep is the operator's door.
    */
+  /**
+   * MUT-308 (ADR-360): a firm's bills and bill payments, a session-only domain like expenses (Malafat's key has `none`).
+   * The routes check firm features themselves; the payment posts expenses inside its own transaction.
+   */
+  bills: {
+    create: { write: 'bills' },
+    getById: { read: 'bills' },
+    list: { read: 'bills' },
+    openBills: { read: 'bills' },
+    update: { write: 'bills' },
+    softDelete: { write: 'bills' },
+    receipts: { read: 'bills' },
+    receiptIdsOf: { read: 'bills' },
+    allocationsOfBill: { read: 'bills' },
+    recordPayment: { write: 'bills' },
+    findPaymentByClientRequestKey: { read: 'bills' },
+    getPayment: { read: 'bills' },
+    listPayments: { read: 'bills' },
+    reversePayment: { write: 'bills' },
+  },
+  // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
+  // "change seen" is a signed-in person's own state.
+  planLimits: {
+    rows: 'read',
+    apply: 'operator',
+    seenAtOf: 'sessionOnly',
+    markSeen: 'sessionOnly',
+  },
   vatPeriods: {
     settingOf: 'sessionOnly',
     setKind: 'sessionOnly',
@@ -590,6 +625,21 @@ export const STORE_ACCESS: StoreAccess = {
     deleteEndedViewers: 'operator',
   },
   /**
+   * MUT-665: an owner creates, lists, turns off and restores statement links from their session (the route checks they
+   * own the profile); the accountant print reads the live one for its QR (`findLive`, a read). The public page reads
+   * and counts opens on the store beneath any guard, so those methods are refused to every principal.
+   */
+  statementLinks: {
+    create: 'sessionOnly',
+    listLive: 'sessionOnly',
+    getById: 'sessionOnly',
+    findLive: 'read',
+    revoke: 'sessionOnly',
+    restore: 'sessionOnly',
+    findByTokenDigest: 'operator',
+    recordOpen: 'operator',
+  },
+  /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.
    */
@@ -617,6 +667,19 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
+  // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
+  // expiry run on the store beneath the guard.
+  bankStatementReads: {
+    create: { write: 'expenses' },
+    get: { read: 'expenses' },
+    remove: { write: 'expenses' },
+    claim: 'operator',
+    saveWindow: 'operator',
+    finish: 'operator',
+    release: 'operator',
+    listPendingForSweep: 'operator',
+    listExpired: 'operator',
+  },
 };
 
 export interface StoreGuard {
@@ -651,29 +714,44 @@ export function accountantExpenseView(repo: string, method: string, args: readon
 }
 
 /** The decision for one classified method, for a principal on a profile whose writer of record is `profileWriter`. */
-export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, role?: MembershipRole | null): ApiError | null {
+export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, moneyRole?: MembershipRole | null): ApiError | null {
   if (access === 'read' || access === 'control') return null;
   if (access === 'sessionOnly' || access === 'provision') return principal === 'session' ? null : principalNotAccepted();
   if (access === 'operator' || ('read' in access && !mayRead(principal, access.read))) {
     return principalNotAccepted();
   }
   if ('read' in access) return null;
-  return mayWriteFor(principal, access.write, profileWriter, role) ? null : writeRefusal(access.write, profileWriter, role);
+  return mayWriteFor(principal, access.write, profileWriter, null, moneyRole) ? null : writeRefusal(access.write, profileWriter, moneyRole);
 }
 
 function principalNotAccepted(): ApiError {
   return new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
 }
 
-export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, role?: MembershipRole | null): StoreGuard {
-  return {
+/** MUT-305: the member's firm role on the selected profile and who they are, when roles apply there (`firmRoleOf`). */
+export interface FirmMember {
+  role: FirmRole;
+  userId: string;
+}
+
+/**
+ * The guard for an API key or a member's session. MUT-305 (ADR-099 D1, O7): with a firm role, a method the profile
+ * allows is refused when the role takes it away (ROLE_NOT_PERMITTED; the profile's own refusal answers first), and a
+ * role whose expenses cell is `own` has its reads and expense writes narrowed to its own rows (`ownRowsView`).
+ * MUT-712: `moneyRole` is the membership role that decides money (`payments`, `capture`) on a Malafat firm.
+ */
+export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null, moneyRole?: MembershipRole | null): StoreGuard {
+  const guard: StoreGuard = {
     assertCanCall(repo, method) {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
-      const refusal = storeRefusal(principal, profileWriter, access, role);
+      const refusal = storeRefusal(principal, profileWriter, access, moneyRole);
       if (refusal) throw refusal;
+      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, moneyRole), repo, method, access) : null;
+      if (byRole) throw byRole;
     },
   };
+  return firm && roleCell('expenses', firm.role) === 'own' ? { ...guard, narrow: ownRowsView(firm.userId) } : guard;
 }
 
 /**

@@ -57,11 +57,11 @@ describe('reading the allocation number (D2)', () => {
     expect(allocation(receipt(['ספק בע"מ', `מספר הקצאה ${ALLOCATION} ח.פ ${REG_VALID_COMPANY}`, 'סה"כ 100.00']))).toBe(ALLOCATION);
   });
 
-  it('a QR parser fills what the text did not read, and never replaces what it did (D6)', () => {
+  it('a QR parser fills what the text did not read, and its exact reading wins over the printed one (MUT-490 precedence; MUT-557 D6 said text wins, to confirm)', () => {
     const parser = (payload: string) => (payload.startsWith('IL:') ? { allocationNumber: payload.slice(3) } : null);
     const read = (rows: string[]) => extractReceipt({ lines: receipt(rows), qr: ['IL:111222333'] }, { readerVersion: READER, qrParsers: [parser] }).allocationNumber;
     expect(read(['ספק בע"מ', 'סה"כ 100.00'])).toEqual({ value: '111222333', source: 'qr', confidence: 1 });
-    expect(read(['ספק בע"מ', `מספר הקצאה ${ALLOCATION}`, 'סה"כ 100.00'])?.value).toBe(ALLOCATION);
+    expect(read(['ספק בע"מ', `מספר הקצאה ${ALLOCATION}`, 'סה"כ 100.00'])?.value).toBe('111222333');
   });
 
   it('the row under the label is not read when it is a registration row', () => {

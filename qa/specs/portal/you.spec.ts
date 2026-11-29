@@ -1,8 +1,8 @@
 import { test, expect } from '../../support/qa';
-import { attachScreenshot } from '../../support/brand';
+import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * The You page (MUT-425, epic MUT-423): Profiles · Account · App, which replaced the profile switcher and the account
@@ -134,5 +134,116 @@ test('a locked profile still opens the You page under the locked banner, and Bil
     await youRow(page, 'Billing').click();
     await expect(page).toHaveURL(/billing=true/);
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+  });
+});
+
+test('Sign out and Close my account are one screen deeper than Account, and Back returns to Account', { tag: '@portal.you.account-end' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+  const tabs = page.locator('nav.hp-section-tabs--segmented');
+
+  await step('Open You › Account from Payments: one row leads to Sign out or close account, and neither action is on the part itself', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await openYou(page, 'account');
+    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Sign out/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Close my account/ })).toHaveCount(0);
+  });
+
+  await step('Press the row: the second screen has Sign out and Close my account, and Account stays the current tab', async () => {
+    await openYouEnd(page);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end\\?from=payments$`));
+    await expect(youRow(page, 'Sign out')).toBeVisible();
+    await expect(youRow(page, 'Close my account')).toBeVisible();
+    await expect(tabs.getByRole('link').nth(1)).toHaveAttribute('aria-current', 'page');
+  });
+
+  await step('Close my account opens its drawer over the second screen, and Back closes it', async () => {
+    await youRow(page, 'Close my account').click();
+    await expect(page.getByRole('dialog', { name: 'Close my account' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/you\/account\/end/);
+  });
+
+  await step('Back again returns to Account', async () => {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/you/account\\?from=payments$`));
+    await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
+  });
+});
+
+test('on a 375px phone in Arabic the Sign out or close account screen reads right to left and fits', { tag: '@portal.you.account-end-arabic' }, async ({ page, step }) => {
+  await page.setViewportSize(PHONE);
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+
+  await step('Open the second screen in Arabic: the link, then Sign out and Close my account', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/account`, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByRole('link', { name: /^تسجيل الخروج أو إغلاق الحساب/ }).click();
+    await expect(page).toHaveURL(/\/you\/account\/end/);
+    await expect(page.getByRole('button', { name: /^تسجيل الخروج/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^إغلاق حسابي/ })).toBeVisible();
+  });
+
+  await step('The screen fits: no sideways scroll', async () => {
+    await expectNoHorizontalOverflow(page, 'Sign out or close account, Arabic, 375');
+    await attachScreenshot(page, 'portal-you-end-ar-375');
+  });
+});
+
+test('each profile shows its invoicing logo in You › Profiles and Manage profiles, and the Hosted chip is gone', { tag: '@portal.you.profile-logos' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), hasLogo: true }, office(OFFICE_B, 'Nour Accounting')],
+    invoicing: 'ready',
+  });
+  const logo = (name: string) => page.locator('.hp-you-box button', { hasText: name }).locator('img.hp-profile-logo');
+
+  await step('Open You › Profiles: the studio has its logo, the other profile has none', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await openYou(page, 'profiles');
+    await expect(logo('Nour Studio')).toHaveCount(1);
+    await expect(logo('Nour Studio')).toHaveAttribute('src', /^data:image\/png/);
+    await expect(logo('Nour Accounting')).toHaveCount(0);
+    const asked = api.calls('GET', /^\/v1\/issuer\/logo$/);
+    expect(asked.length).toBeGreaterThan(0);
+    // only the profile that has a logo is asked for one
+    expect(asked.every((call) => call.headers['x-mutaba3a-profile'] === OFFICE_A)).toBe(true);
+  });
+
+  await step('The Hosted chip is gone from every profile row', async () => {
+    await expect(page.getByRole('main').getByText('Hosted', { exact: true })).toHaveCount(0);
+  });
+
+  await step('Manage profiles shows the same logo on the studio row', async () => {
+    await youRow(page, 'Manage profiles').click();
+    const drawer = page.getByRole('dialog', { name: 'Profiles' });
+    await expect(drawer.locator('img.hp-profile-logo')).toHaveCount(1);
+  });
+});
+
+test('Get started is a fourth part of You only while the person has steps; without them its address goes to Profiles', { tag: '@portal.you.get-started-tab' }, async ({ page, step }) => {
+  const tabs = page.locator('nav.hp-section-tabs--segmented').getByRole('link');
+
+  await step('With steps: Profiles, Account, App and Get started, and the last one opens the hub', async () => {
+    const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], getStarted: { steps: ['scan', 'claude'], done: ['scan'] } });
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'App', 'Get started']);
+    await tabs.nth(3).click();
+    await expect(page).toHaveURL(/\/you\/get-started/);
+    await expect(page.locator('.hp-you-box').getByRole('button')).toHaveCount(2);
+  });
+
+  await step('With no steps: three parts, and /you/get-started goes to Profiles', async () => {
+    const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], getStarted: { steps: [] } });
+    await api.open(page, `/p/${OFFICE_A}/you/get-started`);
+    await expect(page).not.toHaveURL(/get-started/);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you$`));
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'App']);
+  });
+
+  await step('On a server without Get started: the same three parts', async () => {
+    const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'App']);
   });
 });

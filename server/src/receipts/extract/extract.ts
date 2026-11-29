@@ -1,9 +1,10 @@
 import type { ReceiptSuggestion, SuggestedField, SuggestionSource } from '../../repositories/ports.js';
 import { buyerOf, normalizeIdentifier } from './buyer.js';
 import { isConfident, round2 } from './confidence.js';
-import { exponentOf, inferFromDecimals, readCurrency } from './currency.js';
+import { exponentOf, inferFromDecimals, readCurrency, readUnsupportedCurrency } from './currency.js';
 import { dateWindow, readDate } from './dates.js';
 import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
+import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
 import { orderedRows, pdfRows } from './rows.js';
 import { knownVatRates, readMoney } from './total.js';
@@ -60,6 +61,8 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   const moneyOptions = { loneCardSlip: options.loneCardSlip };
   const totalRow = readMoney(rows, null, [], moneyOptions).total?.row ?? null;
   const currency = readCurrency(rows, totalRow) ?? inferFromDecimals(rows);
+  // MUT-633: a currency MTB3A doesn't take is said, never left to a fallback to the profile's currency.
+  const unsupported = currency ? null : readUnsupportedCurrency(rows);
   const money = readMoney(rows, exponentOf(currency), knownVatRates(currency?.code ?? null), moneyOptions);
   const date = readDate(rows, dateWindow(options.receivedOn));
   const buyer = buyerOf(rows, options.buyerIds);
@@ -74,6 +77,7 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     date: date ? field(date.iso, date.rule, date.conf) : undefined,
     totalMinor: money.total ? field(money.total.minor.toString(), money.total.rule, money.total.conf) : undefined,
     currency: currency ? field(currency.code, currency.rule, currency.conf) : undefined,
+    unsupportedCurrency: unsupported ? field(unsupported.code, unsupported.rule, unsupported.conf) : undefined,
     vatMinor: money.vat ? field(money.vat.minor.toString(), money.vat.rule, money.vat.conf) : undefined,
     vatRateBasisPoints: money.vatRate ? field(money.vatRate.basisPoints, money.vatRate.rule, money.vatRate.conf) : undefined,
     vendorName: vendor ? field(vendor.value, vendor.rule, vendor.conf) : undefined,
@@ -83,9 +87,18 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     allocationNumber: allocationNumber ? field(allocationNumber.value, allocationNumber.rule, allocationNumber.conf) : undefined,
   };
   const read = Object.fromEntries(Object.entries(suggestion).filter(([, v]) => v !== undefined));
-  // MUT-557 (D6): a QR's exact fields fill what the text did not give (the text's own reading wins a field).
-  const filled = { ...readQrFields(input.qr ?? [], options.qrParsers), ...read } as unknown as ReceiptSuggestion;
+  // MUT-490: a QR's exact fields win over the printed text's reading of the same field. A QR money reading replaces the
+  // printed money group whole, so no currency or VAT rate from the text stays beside a total it doesn't describe.
+  const qr = readQrFields(input.qr ?? [], options.qrParsers);
+  const printed = Object.keys(qr).some((field) => (MONEY_GROUP as readonly string[]).includes(field)) ? withoutMoneyGroup(read) : read;
+  const filled = { ...printed, ...qr } as unknown as ReceiptSuggestion;
+  // MUT-633: a QR that names the currency settles it; the printed text's "unsupported" note no longer applies.
+  if (filled.currency) delete filled.unsupportedCurrency;
   return { suggestion: filled, buyerIdentifiers: buyer.ownIdentifiers, vendorIdentifiers: vendorIdentifiersOf(rows) };
+}
+
+function withoutMoneyGroup(read: Partial<ReceiptSuggestion>): Partial<ReceiptSuggestion> {
+  return Object.fromEntries(Object.entries(read).filter(([field]) => !(MONEY_GROUP as readonly string[]).includes(field)));
 }
 
 /**

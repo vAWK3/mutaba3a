@@ -4,19 +4,15 @@ import type { SceneArtProps } from './types';
 export function GuideBanktext2Scene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"translate(20 32)"}>
-        <path d={"M14 22H36A10 10 0 0 1 46 32V44A10 10 0 0 1 36 54H26L14 63V54A10 10 0 0 1 4 44V32A10 10 0 0 1 14 22Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="bubble" />
-        <path d={"M12 33h22M12 42h12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M50 38q16-14 30 0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M73.1 36.7L80 38L78.7 31.1"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <g>
-          <g data-part="mark">
-            <path d={"M81.5 47.5A14 14 0 0 1 95.5 33.5V47.5Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-            <path d={"M95.5 52.5V54.6A11.9 11.9 0 0 1 83.6 66.5H81.5A14 14 0 0 1 95.5 52.5Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-            <path d={"M100.5 52.5H114.5A14 14 0 0 1 100.5 66.5Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-            <circle cx={"107.5"} cy={"40.5"} r={"7.0"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-          </g>
-        </g>
+      <path d={"M 34,54 L 56,54 A 10,10 0 0,1 66,64 L 66,76 A 10,10 0 0,1 56,86 L 46,86 L 34,95 L 34,86 A 10,10 0 0,1 24,76 L 24,64 A 10,10 0 0,1 34,54 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="bubble" />
+      <path d={"M 32,65 l 22,0 M 32,74 l 12,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 70,70 q 16,-14 30,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 93.1,68.7 L 100,70 L 98.7,63.1"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <g data-part="mark">
+        <path d={"M 101.5,79.5 A 14,14 0 0,1 115.5,65.5 L 115.5,79.5 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 115.5,84.5 L 115.5,86.6 A 11.9,11.9 0 0,1 103.6,98.5 L 101.5,98.5 A 14,14 0 0,1 115.5,84.5 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 120.5,84.5 L 134.5,84.5 A 14,14 0 0,1 120.5,98.5 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"127.5"} cy={"72.5"} r={"7"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       </g>
     </svg>
   );

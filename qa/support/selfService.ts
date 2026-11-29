@@ -294,6 +294,17 @@ export function lapsePasskeyPromptHide(email: string): void {
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 
+/** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
+export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en'): Promise<void> {
+  const { origin } = liveState();
+  const asked = await fetch(`${origin}/v1/signups`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+  });
+  expect(asked.status, `signup ${await asked.clone().text()}`).toBe(202);
+}
+
 /** Sign a page's browser in through the portal's own form. */
 export async function signInThroughForm(page: Page, email: string, password: string, language: 'en' | 'ar' = 'en'): Promise<void> {
   await page.goto('/sign-in');
@@ -320,6 +331,36 @@ export const SETUP_PASSKEY = {
 export async function skipSetupPasskey(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: SETUP_PASSKEY[language].title })).toBeVisible();
   await page.getByRole('button', { name: SETUP_PASSKEY[language].notNow }).click();
+}
+
+/** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
+export const SIGNUP_CHOICE = {
+  en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية' },
+} as const;
+
+/**
+ * MUT-788: a signup link opens on the choice before the password; flows about something else press a tile and go on.
+ * `private` is the shorter road to the app for a flow that never needs a business profile (its tour ends on capture).
+ */
+export async function chooseSignupPath(page: Page, language: 'en' | 'ar', path: 'business' | 'private'): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: SIGNUP_CHOICE[language].title })).toBeVisible();
+  await page.getByRole('button', { name: SIGNUP_CHOICE[language][path] }).click();
+}
+
+const SCAN_TOUR = {
+  en: { scan1: 'Photograph a receipt', next: 'Next', cta: 'Scan a receipt' },
+  ar: { scan1: 'صوّر إيصالًا', next: 'التالي', cta: 'صوّر إيصالًا' },
+} as const;
+
+/** MUT-788: the private path's three receipt screens, pressed through (Next, Next, then the button that opens capture). */
+export async function passReceiptTour(page: Page, language: 'en' | 'ar'): Promise<void> {
+  const copy = SCAN_TOUR[language];
+  await expect(page.getByRole('heading', { level: 1, name: copy.scan1 })).toBeVisible();
+  await page.getByRole('button', { name: copy.next }).click();
+  await page.getByRole('button', { name: copy.next }).click();
+  await page.getByRole('button', { name: copy.cta }).click();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
 }
 
 /**
@@ -353,6 +394,20 @@ export function codeFromMail(mail: Mail): string {
   const code = mail.text.match(/^\d{6}$/m)?.[0];
   expect(code, `a 6-digit code on its own line in the ${mail.template} mail`).toBeTruthy();
   return code!;
+}
+
+/** MUT-950: the operator changes plan limits through the admin route (an increase now, a decrease from next month). */
+export async function setPlanLimits(limits: Record<string, Record<string, number>>): Promise<{ limits: Record<string, Record<string, number>>; scheduled: { plan: string; field: string; value: number; effectiveFrom: string }[]; cancelled: number }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/plan-limits`, { method: 'PUT', headers: admin(), body: JSON.stringify({ limits }) });
+  expect(res.status, `plan limits ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as Awaited<ReturnType<typeof setPlanLimits>>;
+}
+
+/** MUT-950: the limits in force, as the operator sees them. */
+export async function planLimitsInForce(): Promise<Record<string, Record<string, number>>> {
+  const res = await fetch(`${liveState().origin}/admin/v1/plan-limits`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { limits: Record<string, Record<string, number>> }).limits;
 }
 
 /** MUT-702/735: the operator grants a person a plan (an operator grant names the tier), as /admin does. */

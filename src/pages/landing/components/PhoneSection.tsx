@@ -52,29 +52,16 @@ function StoreEntry({ platform }: { platform: Platform }) {
   );
 }
 
-function PhoneExtra({ signupUrl }: { signupUrl: string | null }) {
+function PhoneStores() {
   const t = useT();
   return (
-    <>
-      <p className="landing-phone-hint">
-        {t(`${T}.hint`)}{' '}
-        {signupUrl ? (
-          <a href={signupUrl} target="_blank" rel="noopener noreferrer">
-            {t(`${T}.hintLinkOpen`)}
-            <span className="sr-only"> {t('common.opensInNewTab')}</span>
-          </a>
-        ) : (
-          <a href="#get-it">{t(`${T}.hintLink`)}</a>
-        )}
-      </p>
-      <ul className="landing-phone-stores" aria-label={t(`${T}.storesLabel`)}>
-        {PLATFORMS.map((platform) => (
-          <li key={platform}>
-            <StoreEntry platform={platform} />
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="landing-phone-stores" aria-label={t(`${T}.storesLabel`)}>
+      {PLATFORMS.map((platform) => (
+        <li key={platform}>
+          <StoreEntry platform={platform} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -83,16 +70,16 @@ function PhoneExtra({ signupUrl }: { signupUrl: string | null }) {
  * /hosted's laptop-and-phone picture and, under the paragraph, each phone
  * platform's state read from `MOBILE_APP_LINKS` (never hardcoded).
  */
-export function PhoneSection({ signupUrl = null }: { signupUrl?: string | null }) {
+export function PhoneSection() {
   const t = useT();
   return (
     <ChapterSection
       part="phone"
       title={t(`${T}.title`)}
-      body={t(`${T}.body`)}
+      body={t(`${T}.hint`)}
       visual={<HostedDevicesMock />}
       flip
-      extra={<PhoneExtra signupUrl={signupUrl} />}
+      extra={<PhoneStores />}
     />
   );
 }

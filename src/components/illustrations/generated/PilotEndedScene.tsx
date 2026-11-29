@@ -4,30 +4,30 @@ import type { SceneArtProps } from './types';
 export function PilotEndedScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M18 140h124"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
+      <path d={"M 18,140 l 124,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
       <g data-part="calendar">
         <rect x={"38"} y={"40"} width={"44"} height={"50"} rx={"7"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M38 52h44M50 35v9M70 35v9"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"48"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} />
-        <circle cx={"60"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} />
-        <circle cx={"72"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} />
+        <path d={"M 38,52 l 44,0 M 50,35 l 0,9 M 70,35 l 0,9"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"48"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"60"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"72"} cy={"62"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
       <g data-part="receipt">
-        <path d={"M88 48h30v50h-30z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M96 58h14M96 67h9"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 88,48 l 30,0 l 0,50 l -30,0 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 96,58 l 14,0 M 96,67 l 9,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
       <g data-part="sheet">
         <rect x={"64"} y={"58"} width={"34"} height={"44"} rx={"5"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M72 68h12M72 77h18"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 72,68 l 12,0 M 72,77 l 18,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
       <g data-part="box">
         <rect x={"28"} y={"84"} width={"104"} height={"56"} rx={"14"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M28 98L80 110L132 98"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 28,98 L 80,110 L 132,98"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
-      <circle cx={"80"} cy={"124"} r={"8"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"80"} cy={"124"} r={"8"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="sparkles">
-        <path d={"M136 46v10M131 51h10"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"22"} cy={"64"} r={"3"} fill={"var(--m-primary)"} />
+        <path d={"M 136,46 l 0,10 M 131,51 l 10,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"22"} cy={"64"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
     </svg>
   );

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="120" height="96">
+<path d="M 30,6 l 60,0 l 0,80 l -5,-5 l -5,5 l -5,-5 l -5,5 l -5,-5 l -5,5 l -5,-5 l -5,5 l -5,-5 l -5,5 l -5,-5 l -5,5 z" id="receipt" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 40,38 l 40,0" id="line-1" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" opacity="0.350"/>
+<path d="M 40,56 l 26,0" id="line-2" fill="none" stroke="#795DBA" stroke-width="6" stroke-linecap="round" opacity="0.350"/>
+<circle cx="77" cy="56" r="4.5" id="nuqta" fill="#E89960" stroke="none" opacity="0.350"/>
+<path d="M 40,74 l 32,0" id="line-3" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" opacity="0.350"/>
+</svg>

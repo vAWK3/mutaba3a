@@ -47,7 +47,7 @@ export function ownsProfile(organization: Pick<Organization, 'ownerUserId' | 'pe
 }
 
 /**
- * MUT-721 (ADR-353 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
+ * MUT-721 (ADR-367 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
  * (business and firm unified) changes this alone: today only an organization with no profile type, a firm.
  */
 export function canConnectToMalafat(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): boolean {

@@ -15,10 +15,12 @@ interface ChapterSectionProps {
   flip?: boolean;
   /** Anything the chapter adds under its paragraph, in the copy column (MUT-173: the phone platforms). */
   extra?: ReactNode;
+  /** The chapter's scene, above its heading in the copy column (2026-11 refresh). */
+  art?: ReactNode;
 }
 
 /** One idea per chapter: a big line, a short paragraph, and one visual. */
-export function ChapterSection({ part, title, body, visual, flip = false, extra }: ChapterSectionProps) {
+export function ChapterSection({ part, title, body, visual, flip = false, extra, art }: ChapterSectionProps) {
   const headingId = `${part}-title`;
   const figureRef = useRef<HTMLElement>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -51,6 +53,7 @@ export function ChapterSection({ part, title, body, visual, flip = false, extra 
     >
       <div className="landing-container landing-chapter-layout">
         <div className="landing-chapter-copy">
+          {art}
           <h2 id={headingId} className="landing-chapter-title">
             {title}
           </h2>

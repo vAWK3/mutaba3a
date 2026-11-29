@@ -11,7 +11,7 @@ import type { AppEnv, SessionAuth, SessionIdentity } from './middleware.js';
  * route work: the facts are read here, the rules are gate.ts's. Only called while the gate is on (BILLING_GATE).
  */
 
-export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing'>;
+export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing' | 'planLimits'>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

@@ -116,6 +116,8 @@ describe('GET /v1/billing (MUT-362)', () => {
       pilot: null,
       pilotEnded: null,
       planChange: { canUpgradeTo: [], canDowngradeTo: [] },
+      // MUT-950: nothing announced for this person.
+      planNotices: [],
       comeback: null,
       // MUT-565: accountant access is off in this harness.
       accountantPlan: null,

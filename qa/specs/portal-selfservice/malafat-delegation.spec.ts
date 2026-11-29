@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
 import { connectMalafat, malafatAs, malafatSeat, OFFICE, startMalafatSignIn, type MalafatPerson } from '../../support/malafat';
 import { openYou, youRow } from '../../support/you';
 
@@ -67,8 +67,10 @@ test('A lawyer new to MTB3A signs in with Malafat; the consent creates the accou
     await openYou(page, 'profiles');
     await expect(youRow(page, OFFICE.name)).toBeVisible();
   });
-  await step('Home offers a second way to sign in, beside Malafat', async () => {
-    await page.goto('/');
+  await step('Open the office, an associate cannot see Home: they land on Spent, which offers a second way to sign in, beside Malafat', async () => {
+    await page.goto(`/p/${person.organizationId}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${person.organizationId}/expenses`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Spent' })).toBeVisible();
     await expect(page.getByText('Add a second way to sign in')).toBeVisible();
     await expect(page.getByText(/next to Malafat/)).toBeVisible();
   });
@@ -139,8 +141,22 @@ test('A partner invites the office’s accountant from the portal; an associate 
   });
 });
 
-// Basel, 2026-11-13: "own list only" and "no firm totals" are MUT-305's (firm roles are inert until it lands, ADR-099).
-test('An associate records an expense on the office', { tag: '@portal-selfservice.malafat-delegation.submitter-expense' }, async ({ page, step }) => {
+// Basel, 2026-11-13: "own list only" and "no firm totals" are MUT-305's. MUT-305 (brief §7 scenario 1): an associate
+// is a SUBMITTER, so the partner's expense is not in their list. "No firm totals" waits for the portal follow-up.
+test('An associate records an expense on the office and sees only their own', { tag: '@portal-selfservice.malafat-delegation.submitter-expense' }, async ({ page, browser, step }) => {
+  await step("As a partner, record an expense on the office", async () => {
+    const other = await browser.newContext();
+    const partnerPage = await other.newPage();
+    await chooseLanguage(partnerPage, 'en');
+    const partner = await malafatSeat('PARTNER', 'nadia');
+    await firstSignIn(partnerPage, partner);
+    const res = await partnerPage.request.post('/v1/expenses', {
+      headers: { origin: liveState().origin, 'x-mutaba3a-profile': partner.organizationId, 'idempotency-key': `qa-partner-expense-${Date.now()}` },
+      data: { occurredOn: new Date().toISOString().slice(0, 10), amount: '480.00', currency: 'ILS', title: 'Partner court fee' },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    await other.close();
+  });
   const associate = await malafatSeat('ASSOCIATE', 'hadi');
   await firstSignIn(page, associate);
   await step("As an associate, open the office's Expenses and record an expense", async () => {
@@ -153,8 +169,9 @@ test('An associate records an expense on the office', { tag: '@portal-selfservic
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
   });
-  await step('Their expense is listed on the office', async () => {
+  await step('Their expense is listed on the office, and the partner’s is not', async () => {
     await expect(page.getByRole('row', { name: /Associate filing stamp/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Partner court fee/ })).toHaveCount(0);
   });
 });
 
@@ -217,8 +234,9 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
 test('An account Malafat made sets its own password with no current one, and the suggestion goes', { tag: '@portal-selfservice.malafat-delegation.second-way-in' }, async ({ page, step }) => {
   const person = await malafatSeat('ASSOCIATE', 'mona');
   await firstSignIn(page, person);
-  await step('After a first sign-in with Malafat, press Set a password on Home', async () => {
-    await page.goto('/');
+  await step('After a first sign-in with Malafat, open the office (an associate lands on Spent) and press Set a password', async () => {
+    await page.goto(`/p/${person.organizationId}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${person.organizationId}/expenses`));
     await page.getByRole('button', { name: 'Set a password' }).click();
   });
   const drawer = page.getByRole('dialog', { name: 'Set a password' });

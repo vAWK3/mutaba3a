@@ -199,8 +199,9 @@ test('Edit an expense: attach a receipt, download and remove it, and save a chan
     await fileInput.setInputFiles({ name: 'taxi-receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 receipt') });
     await expect(drawer.getByText('taxi-receipt.pdf')).toBeVisible();
     expect(api.last('POST', /\/receipts$/)?.body).toEqual({ filename: 'taxi-receipt.pdf', mimeType: 'application/pdf', sizeBytes: 16 });
-    expect(api.storage.some((r) => r.method === 'PUT' && r.url.startsWith(`${STORAGE}/upload/`))).toBe(true);
-    expect(api.calls('POST', /\/complete$/)).toHaveLength(1);
+    // The row shows as soon as the receipt is created; the bytes go up and the upload is completed after that.
+    await expect.poll(() => api.storage.some((r) => r.method === 'PUT' && r.url.startsWith(`${STORAGE}/upload/`))).toBe(true);
+    await expect.poll(() => api.calls('POST', /\/complete$/).length).toBe(1);
   });
 
   await step('Download it: the browser saves it from the signed link', async () => {
@@ -220,7 +221,10 @@ test('Edit an expense: attach a receipt, download and remove it, and save a chan
     await expect(drawer).toHaveCount(0);
     const patch = api.last('PATCH', /^\/v1\/expenses\//);
     expect(patch?.headers['if-match']).toBe('1');
-    expect(patch?.body).toMatchObject({ amount: '45.00', title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    expect(patch?.body).toMatchObject({ title: 'Taxi to the district court', categoryId: travel.id, customerId: null });
+    // MUT-277: amount and currency travel only when one of them changed; here neither did, so the server keeps both.
+    expect(patch?.body).not.toHaveProperty('amount');
+    expect(patch?.body).not.toHaveProperty('currency');
     await expect(page.getByRole('table', { name: 'Expenses' })).toContainText('Taxi to the district court');
   });
 });
@@ -357,6 +361,57 @@ test('An expense changed on another device: Save is refused, the drawer shows th
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('PATCH', /^\/v1\/expenses\//)?.headers['if-match']).toBe('2');
+  });
+});
+
+test('An expense’s currency is changed in its edit drawer: ILS → USD saves 86.40 USD, a JOD 3-decimal amount is refused in USD, a stale version is refused (MUT-277)', { tag: '@portal.expenses.edit-currency' }, async ({ page, step }) => {
+  const hosting = expense(1, { amount: '86.40', currency: 'ILS', title: 'Hosting', categoryId: travel.id });
+  const visa = expense(2, { amount: '12.345', currency: 'JOD', title: 'Visa fee', categoryId: travel.id });
+  const taxi = expense(3, { amount: '40.00', currency: 'ILS', title: 'Taxi', categoryId: travel.id });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [travel], expenses: [hosting, visa, taxi] });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+  const table = page.getByRole('table', { name: 'Expenses' });
+
+  await step('Open Hosting (86.40 ILS), switch Currency to USD and save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await table.getByRole('row', { name: /Hosting/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('86.40');
+    await drawer.getByLabel('Currency').selectOption('USD');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer).toHaveCount(0);
+    const patch = api.last('PATCH', /^\/v1\/expenses\//);
+    expect(patch?.body).toMatchObject({ amount: '86.40', currency: 'USD' });
+    expect(patch?.headers['if-match']).toBe('1');
+    await expect(table.getByRole('row', { name: /Hosting/ })).toContainText('$');
+  });
+
+  await step('Open Visa fee (12.345 JOD), switch to USD and save: refused at the amount, nothing sent', async () => {
+    const before = api.calls('PATCH', /^\/v1\/expenses\//).length;
+    await table.getByRole('row', { name: /Visa fee/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.345');
+    await drawer.getByLabel('Currency').selectOption('USD');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.345');
+    expect(api.calls('PATCH', /^\/v1\/expenses\//)).toHaveLength(before);
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  await step('Open Taxi; meanwhile it changes elsewhere; switch its currency and save: refused', async () => {
+    await table.getByRole('row', { name: /Taxi/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('40.00');
+    taxi.version = 2;
+    await drawer.getByLabel('Currency').selectOption('EUR');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    // MUT-277: a bar in the drawer above Cancel and Save, not a toast over them
+    const bar = drawer.getByRole('alert');
+    await expect(bar).toContainText('This expense changed elsewhere — showing the latest version');
+    await expect(drawer).toBeVisible();
+    const barBox = await bar.boundingBox();
+    const cancelBox = await drawer.getByRole('button', { name: 'Cancel' }).boundingBox();
+    expect(barBox && cancelBox && barBox.y + barBox.height <= cancelBox.y).toBe(true);
+    await expect(page.locator('.hp-toast')).toHaveCount(0);
   });
 });
 
