@@ -47,7 +47,7 @@ Sizes are the width used on the phone. Each asset ships **plain** and, where mar
 | `private-review` | Private 2 (check details) | 120 × 96 | A receipt with three lines (vendor, amount, date) | yes (the lines start on the right) | new | M2: lines draw in |
 | `private-saved` | Private 3 (saved) | 160 × 160 | A check mark on a receipt, a peach dot beside it | no (one file, mirror-free) | new. `milestone-first-scan` is not reused: it is a "your first" badge with directional text bars. | M3: check draws once |
 | `getstarted-card` | Business 5 (Home card) | 120 × 96 | A card with three open boxes | yes (the card's text side) | new. The done state is the existing `getstarted-done.svg`, reused as is. | M4: card rise; step fill (existing spec) |
-| `choice-business` | Choice (business option) | 26 px glyph in a 48 px tile | A storefront with an awning, a door and a window | no | new **icon**, not a scene. Line icon, `currentColor`, 24 px grid, 1.8 stroke. | none |
+| `choice-business` | Choice (business option) | 26 px glyph in a 48 px tile | A storefront with an awning, a door and a window | no | **icon**, not a scene: MUT-788's `choice-business.svg` on main (line icon, `currentColor`, 24 px grid, 2 stroke like the rest of the icon set). The 1.8 stroke this brief first asked for was wrong. | none |
 | `choice-person` | Choice (private option) | 26 px glyph in a 48 px tile | A person bust | no | **exists:** `assets/icons/source/person.svg`. Use it, unchanged. | none |
 
 Not needed (lists and forms carry no art): business name, currency, country, the Home skeleton lines.
@@ -126,7 +126,7 @@ Files are in the worktree at their repo paths, uncommitted:
 
 Follow-ups, not changed here:
 - Four of the 51 files applied earlier draw a mirrored dashed `<rect>`: `guide-claude-1-rtl`, `guide-invoice-1-rtl`, `guide-tax-1-rtl`, `help-not-found-rtl`. A rectangle's dash, like a circle's, starts at an implied corner and direction, so its dashes may sit slightly off from the original. That is a small visual shift, and motion is not affected.
-- Six scenes in neither batch still carry a `transform`. Four rotate, which the generator supports: `destructive-confirmation`, `milestone-personal`, `more-needed`, `receipts-sent`. Two mirror with `matrix(-1 …)`, which breaks the no-mirror rule: `more-needed-rtl`, `receipts-sent-rtl`.
+- **Fixed 2026-11-29:** `more-needed-rtl` and `receipts-sent-rtl` no longer mirror with `matrix(-1 …)`. The mirror is written into the coordinates: x becomes 160 − x, arc sweeps flip, and each part's `rotate(a cx cy)` becomes `rotate(−a, 160 − cx, cy)`. The dashed slot is a path drawn in the mirrored direction, so its dashes stay put. Ids and colours are unchanged, and a 4× render matches the originals pixel for pixel. Their part rotations stay, as in the LTR files, because the generator supports `rotate` as a part's base pose. The scenes that still rotate are `destructive-confirmation`, `milestone-personal`, `more-needed`, `receipts-sent` and these two.
 
 Checked by reading the files: three colours only (`#F4F2FB`, `#795DBA`, `#E89960`), no `<text>`, no `transform` attributes, named parts for every moving piece, one peach mark per scene.
 
