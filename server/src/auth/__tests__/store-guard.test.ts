@@ -105,6 +105,12 @@ describe('STORE_ACCESS', () => {
       'accountantGrants.signupAndAccept',
       'accountantGrants.touchViewed',
       'apiKeys.create',
+      'bankStatementReads.claim',
+      'bankStatementReads.finish',
+      'bankStatementReads.listExpired',
+      'bankStatementReads.listPendingForSweep',
+      'bankStatementReads.release',
+      'bankStatementReads.saveWindow',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
       'billing.beginStripeEvent',

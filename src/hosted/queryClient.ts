@@ -29,11 +29,16 @@ export function isClosingRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ACCOUNT_CLOSING';
 }
 
+/** MUT-305: the member's firm role changed under the page (an operator or owner changed it): `/v1/me` follows. */
+export function isRoleRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ROLE_NOT_PERMITTED';
+}
+
 /** `defaultOptions` replaces the portal's own (tests: no retries, no stale time); the lapse handling stays. */
 export function createPortalQueryClient(defaultOptions?: DefaultOptions): QueryClient {
   const rereadMe = (error: unknown) => {
     // cancelRefetch false: a page of refused reads re-reads /v1/me once, not once per query (review).
-    if (isLapseRefusal(error) || isClosingRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
+    if (isLapseRefusal(error) || isClosingRefusal(error) || isRoleRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: rereadMe }),

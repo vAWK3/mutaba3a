@@ -73,6 +73,9 @@ def create_app(settings: Settings | None = None, factory: str | None = None) -> 
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
         hint = request.headers.get("x-capture-hint", "photo").strip().lower()
         hint = hint if hint in HINTS else "photo"
+        # MUT-791: the PDF page to start on (1-based); absent or not a number in range reads from the first, as before.
+        first = request.headers.get("x-first-page", "1").strip()
+        first_page = int(first) if first.isdigit() and 1 <= int(first) <= config.MAX_PDF_PAGES else 1
         if content_type not in config.ACCEPTED_TYPES:
             return _done(refuse("unreadable"), started, "unsupported_type")
         declared = request.headers.get("content-length")
@@ -89,7 +92,7 @@ def create_app(settings: Settings | None = None, factory: str | None = None) -> 
         except TimeoutError:
             return _done(refuse("timeout"), started, "timeout")
         try:
-            result = await asyncio.to_thread(state["worker"].run, bytes(body), content_type, hint, max(0.0, deadline - loop.time()))
+            result = await asyncio.to_thread(state["worker"].run, bytes(body), content_type, hint, max(0.0, deadline - loop.time()), first_page)
         except Refusal as refusal:
             return _done(refuse(refusal.code), started, refusal.code)
         except WorkerError:

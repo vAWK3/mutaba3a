@@ -170,6 +170,13 @@ Every `Button` presses already. Add `press` to any other control that acts (a ro
 
 Use utility language: orientation, status, action. Arabic mirrors the English and is checked in RTL. Every string goes through an i18n key in `src/lib/i18n/translations/{en,ar}/`. "Malafat" stays in Latin script inside Arabic text.
 
+### Bills (MUT-309, ADR-361)
+
+- **Where:** Spent › Bills (the last Expenses tab, firm profiles that read bills), the bill drawer (`?bill=`, panes `billPane=pay|edit`), Review receipt's Expense · Bill switch, We owe beside Owed to us on Owed, Bills due on Home.
+- **State pills** use `Badge` through `BillStatusBadge`: overdue = `overdue` (rose, "10 days late"), due today or within seven days = `warning` (butter), partly paid = `neutral`, paid = `paid` (mint); an unpaid bill due later has none. Never peach (D3 overrides DR7 here).
+- **Money:** one currency at a time (`MoneyStrip`, a switch when there are more); Home's group names vendors and days only.
+- **Reverse** confirms in the payment's row with a required reason; **Delete** is the footer's confirm, offered only while nothing is paid.
+
 ### VAT period (MUT-783)
 
 - **State chips** use `Badge` with the state's glyph beside the word (`VatBadge`): waiting for client = neutral, client sent = info, confirmed = success, more needed = warning (a notice, never the error colour). The word is the meaning; colour and glyph only help.

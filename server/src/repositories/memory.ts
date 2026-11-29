@@ -145,6 +145,8 @@ import type {
   PasskeyRepository,
   PushDeviceRecord,
   PushDeviceRepository,
+  BankStatementReadRecord,
+  BankStatementReadRepository,
   FeaturesRepository,
   OAuthAuthorizationRequestRecord,
   ExternalIdentityRecord,
@@ -4992,6 +4994,82 @@ export class MemoryLedgerStore implements LedgerStore {
         }
       }
       return removed;
+    },
+  };
+
+  // ---- MUT-791: bank statement reads ----
+  private readonly statementReadMap = new Map<string, BankStatementReadRecord>();
+
+  private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
+    return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null };
+  }
+
+  readonly bankStatementReads: BankStatementReadRepository = {
+    create: async (input) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bank_statement_reads.organizationId');
+      const live = [...this.statementReadMap.values()].find(
+        (r) => r.organizationId === input.organizationId && r.fileSha256 === input.fileSha256 && r.status !== 'FAILED' && r.expiresAt > input.at,
+      );
+      if (live) return { kind: 'exists', record: this.statementReadCopy(live) };
+      const record: BankStatementReadRecord = {
+        id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
+        mimeType: input.mimeType, sizeBytes: input.sizeBytes, status: 'PENDING', failReason: null, pagesTotal: null, pagesDone: 0, attempts: 0, leaseUntil: null,
+        firstClaimedAt: null, windows: [], result: null, expiresAt: input.expiresAt, version: 1, createdAt: input.at, updatedAt: input.at,
+      };
+      this.statementReadMap.set(record.id, record);
+      return { kind: 'created', record: this.statementReadCopy(record) };
+    },
+    get: async (organizationId, id) => {
+      const r = this.statementReadMap.get(id);
+      return r && r.organizationId === organizationId ? this.statementReadCopy(r) : null;
+    },
+    claim: async (id, at, leaseMs) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.status !== 'PENDING') return { kind: 'none' };
+      if (r.leaseUntil && r.leaseUntil > at) return { kind: 'busy' };
+      Object.assign(r, { attempts: r.attempts + 1, leaseUntil: new Date(at.getTime() + leaseMs), firstClaimedAt: r.firstClaimedAt ?? at, version: r.version + 1, updatedAt: at });
+      return { kind: 'claimed', record: this.statementReadCopy(r) };
+    },
+    saveWindow: async (id, version, input, at) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.version !== version || r.status !== 'PENDING') return 'stale';
+      Object.assign(r, {
+        windows: [...r.windows, structuredClone(input.window)], pagesDone: input.pagesDone, pagesTotal: input.pagesTotal,
+        attempts: 0, leaseUntil: null, firstClaimedAt: null, version: r.version + 1, updatedAt: at,
+      });
+      return 'saved';
+    },
+    finish: async (id, version, outcome, at) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.version !== version || r.status !== 'PENDING') return 'stale';
+      Object.assign(r, {
+        status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
+        windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
+      });
+      return 'saved';
+    },
+    release: async (id) => {
+      const r = this.statementReadMap.get(id);
+      if (r) r.leaseUntil = null;
+    },
+    listPendingForSweep: async (at, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.status === 'PENDING' && (r.leaseUntil === null || r.leaseUntil <= at))
+        .sort(compareByCreatedAtThenId)
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
+    listExpired: async (at, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.expiresAt <= at)
+        .sort(compareByCreatedAtThenId)
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
+    remove: async (organizationId, id) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      this.statementReadMap.delete(id);
+      return this.statementReadCopy(r);
     },
   };
 

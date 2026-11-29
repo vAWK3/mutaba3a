@@ -8,7 +8,7 @@ import { useIsLocalMode } from '../session/mode';
  */
 export function ProfileLogo({ profile }: { profile: HostedProfile }) {
   const local = useIsLocalMode();
-  const src = useIssuerLogoUrl(profile.id, !local && profile.hasLogo);
+  const src = useIssuerLogoUrl(profile.id, !local && profile.hasLogo === true);
   if (!src) return null;
   return <img className="hp-profile-logo" src={src} alt="" />;
 }

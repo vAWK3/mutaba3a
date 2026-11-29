@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.219.0-mut308
+  version: 1.221.0-mut791
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13949,6 +13949,224 @@ components:
           format: uuid
       required:
         - receiptId
+    StatementRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - DONE
+            - FAILED
+        failReason:
+          type: string
+          nullable: true
+        pagesTotal:
+          type: integer
+          nullable: true
+        pagesDone:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        reading:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - card
+                - bank
+                - unknown
+            accountTail:
+              type: string
+              nullable: true
+              description: The last four digits of the card or account; never more.
+            statementDate:
+              type: string
+              nullable: true
+            currency:
+              type: string
+              nullable: true
+              enum:
+                - ILS
+                - USD
+                - EUR
+                - JOD
+                - null
+            transactions:
+              type: array
+              items:
+                $ref: "#/components/schemas/StatementTransaction"
+            unreadable:
+              type: array
+              items:
+                $ref: "#/components/schemas/StatementUnreadableRow"
+            checks:
+              type: array
+              items:
+                type: object
+                properties:
+                  page:
+                    type: integer
+                  printedMinor:
+                    type: string
+                  readMinor:
+                    type: string
+                  matches:
+                    type: boolean
+                required:
+                  - page
+                  - printedMinor
+                  - readMinor
+                  - matches
+              description: Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread.
+          required:
+            - kind
+            - accountTail
+            - statementDate
+            - currency
+            - transactions
+            - unreadable
+            - checks
+      required:
+        - id
+        - status
+        - failReason
+        - pagesTotal
+        - pagesDone
+        - expiresAt
+        - createdAt
+        - reading
+    StatementTransaction:
+      type: object
+      properties:
+        page:
+          type: integer
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+        category:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          pattern: ^-?\d+$
+          description: "Signed, in minor units of `currency`: negative is money out, positive money in."
+        currency:
+          type: string
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+        original:
+          type: object
+          nullable: true
+          properties:
+            amountMinor:
+              type: string
+              pattern: ^\d+$
+            currency:
+              type: string
+              enum:
+                - ILS
+                - USD
+                - EUR
+                - JOD
+          required:
+            - amountMinor
+            - currency
+          description: "What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price."
+        installment:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            of:
+              type: integer
+          required:
+            - number
+            - of
+        balanceMinor:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+        rowKey:
+          type: string
+          description: The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it).
+      required:
+        - page
+        - date
+        - description
+        - category
+        - amountMinor
+        - currency
+        - original
+        - installment
+        - balanceMinor
+        - rowKey
+    StatementUnreadableRow:
+      type: object
+      properties:
+        page:
+          type: integer
+        text:
+          type: string
+          description: The row as printed, for the person to type in.
+        reason:
+          type: string
+          enum:
+            - date_unreadable
+            - amount_unreadable
+            - currency_unknown
+            - sign_unknown
+            - low_confidence
+      required:
+        - page
+        - text
+        - reason
+    StatementReadJobResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - window
+            - done
+            - failed
+            - busy
+            - none
+            - retry
+            - swept
+        enqueued:
+          type: integer
+        failed:
+          type: integer
+        expired:
+          type: integer
+        enqueueErrors:
+          type: integer
+      required:
+        - status
+    StatementReadJobRequest:
+      type: object
+      properties:
+        readId:
+          type: string
+          format: uuid
+      required:
+        - readId
     BusinessLookup:
       type: object
       properties:
@@ -33412,6 +33630,213 @@ paths:
               schema:
                 anyOf:
                   - $ref: "#/components/schemas/ReceiptReadJobResult"
+                  - $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads:
+    post:
+      tags:
+        - Bank statements
+      summary: Upload a bank or card statement to be read into its transactions (MUT-791)
+      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The same file was already being read, or read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRead"
+        "202":
+          description: Reading
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRead"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}:
+    get:
+      tags:
+        - Bank statements
+      summary: "A statement read: its progress, and once DONE its rows (MUT-791)"
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      responses:
+        "200":
+          description: The read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRead"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Bank statements
+      summary: Delete a statement read and its file now (MUT-791)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/bank-statements/read:
+    post:
+      tags:
+        - Bank statements
+      summary: Read the next pages of a statement (Cloud Tasks), or sweep (Cloud Scheduler) (MUT-791)
+      description: "With `{readId}`: claim the read for 90 s and read its next two pages; the last window ends it DONE. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes on one window, and delete expired reads with their files. Google OIDC only."
+      security:
+        - googleOidc: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatementReadJobRequest"
+      responses:
+        "200":
+          description: An end state, a window read, or the sweep ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementReadJobResult"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "retry: the OCR service timed out or is unavailable; or JOBS_NOT_CONFIGURED"
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/StatementReadJobResult"
                   - $ref: "#/components/schemas/ErrorEnvelope"
   /v1/business-lookup:
     get:

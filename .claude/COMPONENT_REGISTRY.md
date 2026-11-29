@@ -1874,6 +1874,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 
 | Unit | Purpose |
 |---|---|
+| `data/roleAccess.ts` `destinationsFor`, `mayOpenPath`, `roleLandingPath`, `maySeeExpenseGroups`, `mayMoveReceiptsFrom`, `maySeeMembers`, `mayExportRecords` (MUT-305) | What a firm role sees (DR2: a SUBMITTER's portal is Expenses only); reads `/v1/me` `role`, never decides access (the server does). Views never branch on `role` themselves. | `HostedShell`, `ProfileLayout`, Expenses tabs, receipt Move, You › Profiles, Your data |
 | `data/incomeAffordances.ts` `incomeAffordancesFor(profile)`, `isSettleable(receivable)` | The one gate for portal income writes (personal profile only; `kinds`, `customer`, `canSettle`) and which rows the settle route accepts. Views never branch on `isPersonalDefault` themselves. |
 | `data/attemptKey.ts` `useAttemptKey()` / `createAttemptKey()` | Idempotency-Key per save attempt (see PATTERNS). Used by income, settle, expense and conversion creates. |
 | `data/incomeQueries.ts` `useReceivable`, `useCreateIncome`, `useSettleReceivable`, `settleMutationKey` | Fresh receivable read; income/settle writes that invalidate receivables, payments, the receivable and summaries. |
@@ -2677,6 +2678,18 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/claimedSeen.ts` | `hasSeenClaimed`, `markClaimedSeen` (localStorage): the `claimed-spot` Scene once per client | `CustomerDrawer` |
 | `CodeReveal` (MUT-770) | `<CodeReveal code labelledBy />`, used by the two drawers | `AddCustomerDrawer`, `CustomerDrawer` |
 
+## MUT-791 — bank statement reading (server)
+
+| Module | Exports | Used by |
+|---|---|---|
+| `server/src/bank-statements/read.ts` | `readStatement(windows)`, `rowKeyOf`, `MIN_CONFIDENCE` | the statement job; MUT-792 (classify, match), MUT-505 (vendor statements) may reuse |
+| `server/src/bank-statements/tokens.ts` | `datesIn`, `dateOrderOf`, `resolveDate`, `moneyIn`, `toMinor`, `currenciesNamed` | the reader and its column roles |
+| `server/src/bank-statements/columns.ts` | `isHeader`, `columnsOf`, `columnOf` | the reader |
+| `server/src/bank-statements/layout.ts` | `statementLines`, `linesFromBoxes`, `linesFromText` | the reader |
+| `server/src/bank-statements/job.ts` | `createStatementReader`, `statementStorageKey`, `STATEMENT_RETENTION_MS`, `MAX_STATEMENT_ROWS` | `app.ts`, `routes/bank-statements.ts` |
+| `server/src/routes/bank-statements.ts` | `bankStatementRoutes`, `serializeStatementRead`, `STATEMENT_READ_JOB_PATH` | `app.ts`, `index.ts` (task path) |
+| `server/src/receipts/reading/cloud-tasks.ts` | `CloudTasksDispatcher` now takes `jobPath`, `idField` | receipt and statement reads on one queue |
+
 ## MUT-750 slice A — price lines before Checkout (portal)
 
 | Module | Exports | Used by |
@@ -2730,3 +2743,20 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |
 
 - Operator console, accountant approval (2026-11-28): `OperatorProvisioningSection.tsx` is a `RowGroup` of `RowSwitch` + `RowButton` rows and an in-row limit editor, built from `useOperatorRun` / `OperatorConfirm`; reads `useOperatorProvisioning(userId)`; no new shared component.
+
+## MUT-309 — vendor bills in the portal (ADR-361)
+
+| Where | Exports | Used by |
+|---|---|---|
+| `src/hosted/data/billRules.ts` | `billsVisible`, `billsWritable`, `billTone`, `billDueLabel`, `addDays`, `daysBetween`, `defaultDueDate`, `payAmountError`, `canonicalAmount`, `leftAfter`, `billPaymentBody`, `billListQuery`, `homeBillsDue`, `payablesBlock`, `owedCurrencies`, `DUE_SOON_DAYS`, `TERM_CHIPS` (pure) | every bills surface |
+| `src/hosted/data/billQueries.ts` | `useBills`, `useBill`, `useBillsDue`, `usePayablesSummary`, `useCreateBill`, `useUpdateBill`, `useDeleteBill`, `useRecordBillPayment`, `useReverseBillPayment`, `invalidateBills` | the pages and panes below |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStrip({ label, currency, stats, title?, action? })`, `MoneyStatCell`: one currency's figures in `.hp-strip` (lifted from OverviewPage) | Owed, Bills, the bill drawer |
+| `src/hosted/components/BillStatusBadge.tsx` | `BillStatusBadge({ bill, today, always? })`: DR7's pill for bills (D3: butter for due soon) | Bills list, bill drawer |
+| `src/hosted/components/billForm/` | `BillFields`, `useBillForm`, `billFormSchema`, `emptyBillValues`, `billValuesOf`, `createBillBody`, `updateBillBody` | New bill, Edit, Review receipt › Bill |
+| `src/hosted/components/bills/BillDrawer.tsx` | `BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, onClose, onDeleted })`: details, `BillPayPane`, `BillEditPane` swapped in one drawer | `BillsList` |
+| `src/hosted/components/bills/` | `NewBillDrawer`, `BillPayPane`, `BillEditPane`, `BillPaymentRow` (Reverse in the row), `BillAmounts`, `ReceiptBillForm`, `PostedByBillNote`, `billRefusal`/`endsAttempt` (`billApiErrors.ts`) | the bill drawer, Review receipt, ExpenseDrawer |
+| `src/hosted/pages/views/BillsList.tsx` | `BillsPage` (route `/expenses/bills`) | `router.tsx` |
+| `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
+| `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
+| `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
+

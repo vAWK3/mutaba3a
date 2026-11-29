@@ -30,6 +30,10 @@ export interface CloudTasksDispatcherOptions {
   /** READ_OIDC_AUDIENCE: the token's audience, which the job route checks (R8). */
   audience: string;
   client?: TasksClient;
+  /** MUT-791: another job on the same queue (the statement read); default the receipt read. */
+  jobPath?: string;
+  /** MUT-791: the body's id field for that job; default `receiptId`. */
+  idField?: string;
 }
 
 /**
@@ -42,7 +46,7 @@ export class CloudTasksDispatcher implements ReadDispatcher {
 
   constructor(private readonly options: CloudTasksDispatcherOptions) {
     this.client = options.client ?? (new CloudTasksClient() as unknown as TasksClient);
-    this.url = `${options.apiOrigin.replace(/\/+$/, '')}${RECEIPT_READ_JOB_PATH}`;
+    this.url = `${options.apiOrigin.replace(/\/+$/, '')}${options.jobPath ?? RECEIPT_READ_JOB_PATH}`;
   }
 
   async enqueue(receiptId: string, attempt: number): Promise<void> {
@@ -56,7 +60,7 @@ export class CloudTasksDispatcher implements ReadDispatcher {
             httpMethod: 'POST',
             url: this.url,
             headers: { 'Content-Type': 'application/json' },
-            body: Buffer.from(JSON.stringify({ receiptId })).toString('base64'),
+            body: Buffer.from(JSON.stringify({ [this.options.idField ?? 'receiptId']: receiptId })).toString('base64'),
             oidcToken: { serviceAccountEmail: this.options.invokerServiceAccount, audience: this.options.audience },
           },
         },
