@@ -22,7 +22,8 @@ API version 1.217.0-mut712. All changes are additive except the member-role mapp
 ## 3. Money written by Malafat (MUT-718, MAL-1604): server ready, switch off
 - Owed and Received via `POST /v1/income` already accept the delegated person token (MUT-593); the role table above applies and the refusal is `403 READ_ONLY_PROFILE` with `details.role`. Malafat maps it to a clear message.
 - The person token (`delegated`) is now also accepted on: `POST /v1/receivables/{id}/credits`, `POST /v1/receivables/{id}/settle`, `POST /v1/payments/{id}/reverse`, `PATCH /v1/payments/{id}`, `PUT /v1/payments/{id}/client`.
-- **Not done yet (blocked on a design for each, then MAL-1604):** `/v1/payments` (create with allocations), allocations, corrections, agreements, retainers and fee proposals have no person-token variant. Until they do, the switch below must stay off.
+- **Payments and allocations (API 1.228.0-mut718, ADR-368):** `POST /v1/allocations/preview`, `POST /v1/payments`, `POST /v1/payments/{id}/allocations`, `POST /v1/payments/{id}/correct` and `/correct/preview` accept the person token. The payment is `origin integration`, `capturedBy` the person, the audit USER via malafat; a Submitter is 403 with `details.role`. The key still works unchanged.
+- **Still key-only:** `PUT /v1/payments/{id}/receipt-number`, agreements, retainers and fee proposals. The switch below catches only `payments:write` routes, so it can be turned on once Malafat moves the payment routes above (MAL-1604); agreements and retainers stay on the key until their own ticket.
 - Config `MALAFAT_REFUSE_KEY_MONEY_WRITES=true` makes the server refuse key calls to `payments:write` routes on a firm with synced members: `403 PRINCIPAL_NOT_ACCEPTED`, `details.reason: USE_PERSON_TOKEN`. Default false. Reads are never affected.
 
 ## 4. Edit and reverse by role (MAL-1603)

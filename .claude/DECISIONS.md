@@ -7922,3 +7922,13 @@ Decisions:
 6. Only Firm profiles bind to Malafat (MUT-721). The firm and business kinds are not merged here.
 7. Relates MUT-305 (firm roles for other domains stay out of scope).
 
+
+## ADR-368: Malafat Acting as the Person May Use the Allocation Engine (MUT-718 follow-up; extends ADR-367 d5)
+
+Date: 2026-11-29. Status: accepted (Basel, "Start the person-token follow-up for payments and allocations").
+
+1. `POST /v1/allocations/preview`, `POST /v1/payments`, `POST /v1/payments/{id}/allocations`, `POST /v1/payments/{id}/correct` and its preview accept the delegated person token as well as the key. The route-security rule "delegated only where a session already goes" has this one named exception (`PERSON_ENGINE_OPERATIONS`): the portal and phone record money through `/v1/income`, never through the engine.
+2. The role table is unchanged and not repeated: `payments:write` is held by a Partner or a Bookkeeper only, so the scope check refuses the rest with the role in the error.
+3. A person's payment is `origin INTEGRATION` (made in Malafat) with `createdByUserId` the person; the audit is `USER` via Malafat. A key's payment is unchanged.
+4. A person's catch-up posting of due items runs as SYSTEM on the unguarded store, as for a session read; the call site is listed in the unguarded-store guard test.
+5. Still key-only: `PUT /v1/payments/{id}/receipt-number` (an integration label), agreements, retainers and fee proposals (Malafat-only domains, a separate ticket). The `MALAFAT_REFUSE_KEY_MONEY_WRITES` switch therefore still catches only `payments:write`.

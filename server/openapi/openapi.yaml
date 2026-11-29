@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.227.0-mut712
+  version: 1.228.0-mut718
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -26653,6 +26653,7 @@ paths:
       description: Writes nothing. Give `customerId`, `currency`, `amount` for a new payment, or `paymentId` to allocate a posted payment’s unallocated funds. Explicit `allocations` win over `strategy`; neither leaves everything unallocated. The token covers the allocation set and the version of every eligible receivable, so a payment or credit posted in between is refused with 409 PREVIEW_STALE at post time.
       security:
         - apiKey: []
+        - delegated: []
       requestBody:
         required: true
         content:
@@ -26704,6 +26705,7 @@ paths:
       description: "One transaction: the payment, its allocations, every allocated receivable’s paid amount and status, and the payment number PAY-YYYY-NNNN. The previewToken must match the allocation set and the current receivable balances (409 PREVIEW_STALE otherwise). Unallocated funds stay on the payment. MUT-709: a retry with the same Idempotency-Key after a 5xx answers with the payment the earlier attempt recorded, never a second one."
       security:
         - apiKey: []
+        - delegated: []
       parameters:
         - schema:
             type: string
@@ -27149,6 +27151,7 @@ paths:
       summary: Allocate a posted payment’s unallocated funds, from a { paymentId } preview
       security:
         - apiKey: []
+        - delegated: []
       parameters:
         - schema:
             type: string
@@ -27298,6 +27301,7 @@ paths:
       description: Writes nothing. The allocation preview's fields, plus `reversal` (what the original's reversal releases) and the receiptNumber the corrected payment will carry. `balances` run from the ledger now to the ledger after the correction; `eligible` lists the receivables as they would read once the original is reversed. reasonCode and note are optional here and not part of the token. The token covers the original and its version, the body, and the version of every receivable involved, so anything that moves in between is 409 PREVIEW_STALE at correct. The customer and currency are the original’s. reference, notes and receiptNumber left out keep the original’s; null clears them. Send allocations (`[]` leaves the amount unallocated) or a strategy (explicit allocations win); they may re-pay what the original paid, since its allocations are released first. Only a POSTED payment this key recorded (a person’s capture is 422 PAYMENT_NOT_CORRECTABLE; a reversed one is 409 PAYMENT_NOT_POSTED, the state reverse calls ALREADY_REVERSED and the allocation preview answers as a 422, with details.reversedAt and details.replacedByPaymentId). receivedOn may keep the original’s date or a later one below the ten-year floor (ADR-225). A correction that changes nothing is 422 NOTHING_TO_CORRECT; an archived customer is 422 CUSTOMER_ARCHIVED.
       security:
         - apiKey: []
+        - delegated: []
       parameters:
         - schema:
             type: string
@@ -27362,6 +27366,7 @@ paths:
       description: "One transaction: the original is REVERSED (reversalReason the note, or the code; reversalReasonCode the code) and the corrected payment is recorded with replacesPaymentId, a new number and its allocations; or nothing is written. reasonCode is required, and OTHER needs a note (422 REASON_REQUIRED). The previewToken must match (409 PREVIEW_STALE otherwise, also when the original or a receivable changed while writing). A replay with the same Idempotency-Key returns the stored answer, a refusal included, so after a 409 send a new key. Answers both payments. Audits payment.corrected on the original, payment.recorded on the new one, and receivable.settled for each receivable it settles. The customer and currency are the original’s. reference, notes and receiptNumber left out keep the original’s; null clears them. Send allocations (`[]` leaves the amount unallocated) or a strategy (explicit allocations win); they may re-pay what the original paid, since its allocations are released first. Only a POSTED payment this key recorded (a person’s capture is 422 PAYMENT_NOT_CORRECTABLE; a reversed one is 409 PAYMENT_NOT_POSTED, the state reverse calls ALREADY_REVERSED and the allocation preview answers as a 422, with details.reversedAt and details.replacedByPaymentId). receivedOn may keep the original’s date or a later one below the ten-year floor (ADR-225). A correction that changes nothing is 422 NOTHING_TO_CORRECT; an archived customer is 422 CUSTOMER_ARCHIVED."
       security:
         - apiKey: []
+        - delegated: []
       parameters:
         - schema:
             type: string

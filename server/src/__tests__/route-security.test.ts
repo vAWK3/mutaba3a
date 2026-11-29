@@ -562,13 +562,19 @@ describe('route security declarations', () => {
   });
 });
 
+/**
+ * MUT-718 (ADR-368): Malafat's allocation engine, reached as the person. No portal or phone session uses these (they
+ * record money through /v1/income and settle), so they are the one place the token goes where a session does not.
+ */
+const PERSON_ENGINE_OPERATIONS = ['POST /v1/allocations/preview', 'POST /v1/payments', 'POST /v1/payments/{paymentId}/allocations', 'POST /v1/payments/{paymentId}/correct/preview', 'POST /v1/payments/{paymentId}/correct'];
+
 describe('Malafat’s delegated token (MUT-593, ADR-254)', () => {
   const delegated = () => operations.filter((op) => (op.security ?? []).some((req) => 'delegated' in req));
 
   it('is opted into the brief’s person features, and only where a person may already go', () => {
     expect(delegated().length).toBeGreaterThan(40);
     const withoutPerson = delegated().filter((op) => !accepts(op, 'session') || !accepts(op, 'deviceSession')).map((op) => op.key);
-    expect(withoutPerson).toEqual([]);
+    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS].sort());
   });
 
   it('never reaches a credential, session, account, billing, agent, operator or cross-profile route', () => {

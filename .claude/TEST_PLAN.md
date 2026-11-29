@@ -5406,3 +5406,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Portal: affordances by published rules (`incomeAffordances.test.ts`), the form's matter rule (`incomeForm.test.ts`); release-QA `portal.malafat-money.*` (3 flows, passed against the dev server).
 - Phone: `auth_test.dart`, `income_corrections_test.dart`.
 
+
+## MUT-718 follow-up: payments through the person token (2026-11-29)
+- `server/src/__tests__/routes-delegated-payments.test.ts`: a Partner previews, records and corrects as themself (audit USER via malafat, payment names them); a Bookkeeper allocates later; a Submitter is 403 with the role; an invoiced payment is 409 HAS_DOCUMENT; the key is unchanged.
+- `route-security.test.ts`: the five engine routes are the only delegated routes a session does not reach.

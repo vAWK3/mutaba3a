@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-11-29 — MUT-718 follow-up: payments and allocations through the person token (ADR-368, API 1.228.0-mut718)
+
+**What.** The allocation engine (`POST /v1/allocations/preview`, `/v1/payments`, `/v1/payments/{id}/allocations`, `/correct`, `/correct/preview`) accepts the delegated person token as well as the key. A person's payment is `origin integration` with `createdByUserId` the person; the audit is USER via Malafat; a Submitter is refused with their role; the key is unchanged.
+**Why.** So Malafat can write money as the person and `MALAFAT_REFUSE_KEY_MONEY_WRITES` can be turned on (MAL-1604).
+**Files.** `server/src/routes/payments.ts` (`moneyActorOf`, `createdByOf`, `postLazily`), `server/src/__tests__/routes-delegated-payments.test.ts` (new), `route-security.test.ts` (`PERSON_ENGINE_OPERATIONS`), `writability-routes.test.ts` (the lazy-posting call site), `.claude/designs/mut-718-person-token-payments.md`, ADR-368, the contract notes.
+**Not done.** Receipt-number, agreements, retainers and fee proposals stay on the key. No portal or phone screen changed, so no release-QA flow (Malafat-side QA is MAL-1604).
+
 ## [Unreleased] - 2026-11-29 - Second way in reaches a submitter on Spent (MUT-596, MUT-305)
 
 ### Fixed
