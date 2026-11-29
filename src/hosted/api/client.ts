@@ -836,6 +836,7 @@ export const api = {
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),
+  /** MUT-787 (ADR-363): You › Account's business switch; only `business` (the accountant role is the operator's). */
   /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
   getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
@@ -1254,6 +1255,19 @@ export const api = {
   shareLinkSummary: (viewerToken: string, signal?: AbortSignal) => request<ShareLinkSummary>('POST', '/v1/share-links/summary', { body: { viewerToken }, signal }),
   shareLinkReceipts: (viewerToken: string, entryKey: string) =>
     request<ShareLinkReceiptList>('POST', '/v1/share-links/expense-receipts', { body: { viewerToken, entryKey } }),
+
+  // MUT-665: a client's statement as a PDF (hosted only), and its live statement links (the owner's).
+  statementPdf: async (profileId: string, customerId: string, body: Schemas['StatementPdfRequest']) =>
+    (await send('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement/pdf`, { profileId, body, accept: 'application/pdf' })).blob(),
+  statementLinks: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<{ links: Schemas['StatementLink'][] }>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, signal }),
+  createStatementLink: (profileId: string, customerId: string, body: Schemas['CreateStatementLinkRequest']) =>
+    request<Schemas['StatementLink']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/statement-links`, { profileId, body }),
+  turnOffStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('DELETE', `/v1/statement-links/${encodeURIComponent(linkId)}`, { profileId }),
+  restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
+  // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
+  viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

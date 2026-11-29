@@ -1763,6 +1763,8 @@ export interface UserRecord {
   businessAt: Date | null;
   /** MUT-787: the operator's accountant role; null = not an accountant. Set and cleared with desk approval. */
   accountantAt: Date | null;
+  /** MUT-787 (ADR-363): when the person chose "for my own expenses" (signup choice) or turned business off; null = none recorded. */
+  privateChosenAt: Date | null;
   /** MUT-535 (D6): the monthly summary mail; null = the default (on, without Malafat-covered profiles). */
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
@@ -1893,6 +1895,17 @@ export interface UserRepository {
    * kept, so a repeat or a second device changes nothing); null clears it. Null for an unknown user.
    */
   setGetStartedDismissedAt(id: string, dismissedAt: Date | null, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-787 (ADR-363): gives the person the business role (`businessAt`) while none is stored; the first time is kept, so a
+   * repeat, a second business profile or a second device changes nothing. The role is never turned off. Null for an unknown user.
+   */
+  markBusiness(id: string, at: Date): Promise<UserRecord | null>;
+  /**
+   * MUT-787 (ADR-363): the signup choice for an existing account (POST /v1/me/signup-choice). `business` sets
+   * `businessAt` when unset; `private` sets `privateChosenAt` when unset and never clears `businessAt`. Idempotent.
+   * Null for an unknown user.
+   */
+  recordSignupChoice(id: string, choice: SignupChoice, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
@@ -1943,6 +1956,9 @@ export interface UserRepository {
    */
   listForOperator(input: { q: string | null; limit: number; cursor: OperatorAccountCursor | null; pilot?: boolean | undefined }): Promise<{ items: OperatorAccountListItem[]; nextCursor: OperatorAccountCursor | null }>;
 }
+
+/** MUT-787 (ADR-363): the signup choice: "For a business" or "For my own expenses". */
+export type SignupChoice = 'business' | 'private';
 
 /** MUT-527: where the operator's account list continues: the last row's sort key. */
 export interface OperatorAccountCursor {
@@ -2434,6 +2450,8 @@ export interface RedeemSignupLinkInput {
   trialStartsAt: Date | null;
   /** MUT-788: the business role (`User.businessAt`) when the person chose "For a business"; null otherwise. */
   businessAt?: Date | null;
+  /** MUT-787 (ADR-363): the private choice (`User.privateChosenAt`) when the person chose "For my own expenses"; null otherwise. */
+  privateChosenAt?: Date | null;
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
@@ -3237,6 +3255,8 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
+  /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
+  statementLinks: StatementLinkRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -3408,6 +3428,64 @@ export interface ShareLinkRepository {
    * links and their audit rows stay (they carry no visitor data). Answers how many viewer rows went.
    */
   deleteEndedViewers(input: { endedBefore: Date }): Promise<number>;
+}
+
+// ---- MUT-665: live statement links ------------------------------------------
+
+/**
+ * MUT-665: a public, read-only page of one client's statement in one currency, opened by a link the owner shares
+ * (and the QR on the accountant's print). At most one live link per client and currency. The token is never stored:
+ * it is derived from the id (statements/links.ts), and the row keeps only its digest.
+ */
+export interface StatementLinkRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  /** he | ar | en: the live page's and its PDF's language. */
+  language: string;
+  tokenDigest: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+}
+
+export interface CreateStatementLinkInput {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  language: string;
+  tokenDigest: string;
+  createdByUserId: string;
+  at: Date;
+}
+
+export type CreateStatementLinkResult = { kind: 'created'; link: StatementLinkRecord } | { kind: 'existing'; link: StatementLinkRecord };
+
+export interface StatementLinkRepository {
+  /**
+   * One live link per (organization, customer, currency): answers the live one when it exists (`existing`), else
+   * creates. Race-safe: a partial unique index backs the check (Postgres), and the loser reads the winner's row.
+   */
+  create(input: CreateStatementLinkInput): Promise<CreateStatementLinkResult>;
+  /** The customer's live links, one per currency at most. */
+  listLive(organizationId: string, customerId: string): Promise<StatementLinkRecord[]>;
+  getById(organizationId: string, id: string): Promise<StatementLinkRecord | null>;
+  /** The live link for a client and currency, or null (the accountant print's QR). */
+  findLive(organizationId: string, customerId: string, currency: string): Promise<StatementLinkRecord | null>;
+  findByTokenDigest(tokenDigest: string): Promise<StatementLinkRecord | null>;
+  /** Turns a live link off. Null when there is none to turn off (unknown or already off). */
+  revoke(input: { organizationId: string; id: string; at: Date }): Promise<StatementLinkRecord | null>;
+  /**
+   * The Undo: turns an off link back on, only if no newer live link exists for its client and currency (`conflict`);
+   * `gone` when the link is unknown or still live.
+   */
+  restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
+  /** One more open by a visitor (the JSON page, not its PDF). */
+  recordOpen(input: { id: string; at: Date }): Promise<void>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
@@ -4506,6 +4584,8 @@ export interface ReceiptSuggestion {
   email?: SuggestedField<string> | undefined;
   /** MUT-557: an Israeli tax invoice's allocation number (מספר הקצאה), nine digits, read only beside its label. */
   allocationNumber?: SuggestedField<string> | undefined;
+  /** MUT-633: the ISO code of a currency MTB3A doesn't take that the receipt names (GBP, SAR…), set instead of `currency`. */
+  unsupportedCurrency?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */

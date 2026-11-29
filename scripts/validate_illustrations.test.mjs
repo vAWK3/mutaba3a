@@ -124,9 +124,17 @@ test('milestone requires both personal and firm variants', () => {
   assert.ok(result.ok.includes('milestone-personal.svg'));
 });
 
-test('the real MOMENTS manifest matches the briefs: 5 MUT-345 + 6 MUT-558 + 17 scenes and 11 -rtl (2026-11-27) files', () => {
+test('the real MOMENTS manifest matches the briefs: 5 MUT-345 + 6 MUT-558 + 17 scenes and 11 -rtl (2026-11-27) + 4 MUT-665 glyphs with -rtl', () => {
   const totalFiles = MOMENTS.flatMap(expectedFilenames).length;
-  assert.equal(totalFiles, 11 + 17 + 11);
+  assert.equal(totalFiles, 11 + 17 + 11 + 8);
+});
+
+test('MUT-665: the statement layout glyphs, quiet and selected, each ship -rtl', () => {
+  const byName = Object.fromEntries(MOMENTS.map((m) => [m.name, m]));
+  for (const name of ['statement-layout-client', 'statement-layout-client-selected', 'statement-layout-accountant', 'statement-layout-accountant-selected']) {
+    assert.equal(byName[name]?.rtl, true, `${name} ships -rtl`);
+    assert.equal(byName[name]?.tier, 'minimal', `${name} is still`);
+  }
 });
 
 test('MUT-350: every moment is classified grand or minimal', () => {

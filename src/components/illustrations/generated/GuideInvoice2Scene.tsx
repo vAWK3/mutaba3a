@@ -4,14 +4,12 @@ import type { SceneArtProps } from './types';
 export function GuideInvoice2Scene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"translate(20 32)"}>
-        <path d={"M30 30l-6-4M90 30l6-4M28 44h-7M92 44h7"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"42"} y={"6"} width={"36"} height={"52"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"60"} cy={"30"} r={"5"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        <rect x={"16"} y={"56"} width={"88"} height={"34"} rx={"17"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeDasharray={"2 5"} strokeLinecap={"round"} />
-        <rect x={"22"} y={"62"} width={"76"} height={"22"} rx={"11"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M44 73h32"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      </g>
+      <path d={"M 50,62 l -6,-4 M 110,62 l 6,-4 M 48,76 l -7,0 M 112,76 l 7,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"62"} y={"38"} width={"36"} height={"52"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"80"} cy={"62"} r={"5"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <rect x={"36"} y={"88"} width={"88"} height={"34"} rx={"17"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeLinecap={"round"} strokeDasharray={"2 5"} />
+      <rect x={"42"} y={"94"} width={"76"} height={"22"} rx={"11"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 64,105 l 32,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
     </svg>
   );
 }

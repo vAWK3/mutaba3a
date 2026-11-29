@@ -197,6 +197,8 @@ const ACCOUNTANT_OPERATIONS = [
 const SHARE_LINK_OPERATIONS = ['POST /v1/profiles/{profileId}/share-links', 'GET /v1/profiles/{profileId}/share-links', 'DELETE /v1/profiles/{profileId}/share-links/{linkId}'];
 
 /** MUT-228: reference exchange rates — session-only, naming no X-Mutaba3a-Profile (like /v1/me). */
+/** MUT-665: an owner's live statement links (session-only, on the profile named by X-Mutaba3a-Profile). */
+const STATEMENT_LINK_OPERATIONS = ['GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore'];
 const FX_OPERATIONS = ['GET /v1/fx-rates'];
 
 /** MUT-270: the entries feed — session-only, naming no X-Mutaba3a-Profile (it reads across the person's memberships). */
@@ -332,6 +334,7 @@ const SESSION_OPERATIONS = [
   ...PROFILE_OPERATIONS,
   ...ACCOUNTANT_OPERATIONS,
   ...SHARE_LINK_OPERATIONS,
+  ...STATEMENT_LINK_OPERATIONS,
   ...FX_OPERATIONS,
   ...ENTRIES_OPERATIONS,
   ...RECORDS_EXPORT_OPERATIONS,
@@ -347,6 +350,8 @@ const SESSION_OPERATIONS = [
   'GET /v1/customers/{customerId}',
   // MUT-478: the statement is a read like the customer summary, so the portal (and its local mode) can show it later
   'GET /v1/customers/{customerId}/statement',
+  // MUT-665: the statement as a PDF, read like the statement (POST only because of the note).
+  'POST /v1/customers/{customerId}/statement/pdf',
   'GET /v1/fee-proposals',
   'GET /v1/fee-proposals/{proposalId}',
   ...MEMBER_OPERATIONS,
@@ -385,6 +390,8 @@ const SESSION_OPERATIONS = [
   'PATCH /v1/me/monthly-summary-mail',
   'GET /v1/me/get-started',
   'POST /v1/me/get-started/dismiss',
+  // MUT-787: the person's business role switch (organization-independent, like GET /v1/me)
+  'POST /v1/me/signup-choice',
   'GET /v1/payments',
   'GET /v1/payments/{paymentId}',
   'GET /v1/projects',
@@ -428,6 +435,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/share-links/check', 'POST /v1/share-links/unlock', 'POST /v1/share-links/entries', 'POST /v1/share-links/summary', 'POST /v1/share-links/expense-receipts',
   // MUT-314: the period download's stream (the ticket is its credential) and a share link's mint.
   'POST /v1/period-downloads/stream', 'POST /v1/share-links/download-ticket',
+  // MUT-665: a live statement link's visitor has no account; the token travels in the body.
+  'POST /v1/statement-links/view', 'POST /v1/statement-links/pdf',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
@@ -438,9 +447,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;
@@ -626,7 +635,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -636,7 +645,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

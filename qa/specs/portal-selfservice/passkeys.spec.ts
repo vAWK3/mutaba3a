@@ -257,6 +257,7 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
     await authenticator.setPresence(false);
     await page.goto('/');
     await openYou(page, 'account');
+    await page.getByRole('link', { name: /^تسجيل الخروج أو إغلاق الحساب/ }).click();
     await youRow(page, 'تسجيل الخروج').click();
     await expect(page.getByRole('button', { name: 'تسجيل الدخول بمفتاح المرور' })).toBeVisible();
   });

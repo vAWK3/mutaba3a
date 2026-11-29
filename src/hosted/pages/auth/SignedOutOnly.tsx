@@ -11,7 +11,7 @@ import { CheckingSession } from './BootScreens';
  */
 export function SignedOutOnly({ children }: { children: ReactNode }) {
   const remote = useMode() === 'remote';
-  const session = useQuery({ ...meQuery, enabled: remote });
+  const session = useQuery({ ...meQuery, enabled: remote, retryOnMount: false });
   if (!remote) return children;
   if (session.isPending) return <CheckingSession />;
   if (session.data) return <Navigate to="/" replace />;

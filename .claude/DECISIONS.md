@@ -7826,9 +7826,9 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
-## ADR-363: Plan Limits Are Stored Change Rows With Effective Dates; an Increase Applies at Once, a Decrease From the First of Next Month; the Lock Enforces the High-Water Count (MUT-950, epic MUT-949)
+## ADR-365: Plan Limits Are Stored Change Rows With Effective Dates; an Increase Applies at Once, a Decrease From the First of Next Month; the Lock Enforces the High-Water Count (MUT-950, epic MUT-949)
 
-**Status**: Accepted (2026-11-29; Basel approved D1 to D3). Brief `.claude/designs/mut-950-plan-limits-data.md`. API 1.222.0-mut950.
+**Status**: Accepted (2026-11-29; Basel approved D1 to D3). Brief `.claude/designs/mut-950-plan-limits-data.md`. API 1.226.0-mut950.
 
 **Decision**:
 1. **Rows, not a constant:** `plan_limit_changes` is append-only (plan, field, value, previous value, effective-from, created-by, batch, cancelled-at). The value in force is the live row with the latest effective-from not after now; none means the code value (`PLAN_LIMITS` stays the fallback, so with no rows every limit is today's).
@@ -7840,6 +7840,41 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 7. **Seen once:** `users.planLimitsSeenAt` is a cursor over announced changes; `GET /v1/billing.planNotices` lists the person's unseen ones for their own plan (a congratulations for an increase, a notice for a decrease); a new person starts at their creation.
 
 **Consequences**: the hard/soft/never-refused sets, the gift rule and the two switches stay in code and env. The operator console (MUT-951), portal (952), website (953) and phone (954) read `GET /v1/plans`. A limit lowered below what someone already uses refuses only the next addition.
+## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
+
+**Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).
+
+**Context:** The Accountant plan and desk showed to anyone holding a client-book grant or desk approval, so business and private users saw "Accountant plan". A grant is a relationship (someone reads my books); a role is a classification the operator or the person sets.
+
+**Decision:**
+1. `User.businessAt` (nullable): set by the person's own choice (the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile). A grant never sets it. **The role is never turned off** (Basel, 2026-11-29, mut-789 brief Q3: a private person can add a business to become a business, and stays one); there is no switch under You and no route that clears it.
+2. `User.accountantAt` (nullable): the operator's role. Set and cleared in the same write as desk approval (`setApproval`), backfilled from `accountantProvisioningEnabledAt`. Desk approval keeps its own meaning (may create customer accounts).
+3. `/v1/me` `user.roles = { business, accountant, choiceMade }`, read from the stored timestamps. No grant reads. `choiceMade` is `businessAt` or `privateChosenAt` set.
+4. The accountant plan offer, its copy, the client-books corner and the desk prompt show only on `roles.accountant`. Grant reads are unchanged: a grant holder without the role keeps the access the API already gives, and the UI hides the desk. The exception is the public accountant-invite page: it has no `/v1/me` context and is the accountant context itself (the free books are used and Accept was refused), so its plan offer is not role-gated (main, 26d302b4).
+5. Creating a BUSINESS profile (`POST /v1/profiles`) or retyping one to BUSINESS (`PATCH /v1/profiles/{id}`) sets `businessAt` when it is unset; the first time is kept. It is written after the profile's own transaction, idempotently (`users.markBusiness`), not inside it: a lost write only leaves the role off, which the person's next business profile or `POST /v1/me/signup-choice` sets, and Get started already counts owned business profiles (MUT-788).
+6. There is no `PATCH /v1/me/roles` and no You › Account switch: the build's switch was removed on 2026-11-29 because it contradicts the rule in decision 1. The only ways to become a business are the signup choice, `POST /v1/me/signup-choice` "business", or creating or retyping a BUSINESS profile. No audit row for any of them (Basel, 2026-11-29).
+7. Portal and phone read the same `roles` from `/v1/me`; the phone (MUT-789) consumes the same contract. The names `choiceMade` and `POST /v1/me/signup-choice` are the ones the phone already codes against (coordinator, 2026-11-29).
+8. The private choice is stored too: `User.privateChosenAt` (nullable, migration `20261129140000_mut787_private_choice`), so the server tells "chose private" from "never chose" and the phone asks the choice only while `choiceMade` is false. It is set by a signup redeem with `business: false` (absent records nothing, for older clients), by `POST /v1/me/signup-choice` `{ choice: "private" }`. It never clears `businessAt`.
+9. `POST /v1/me/signup-choice` `{ choice: "business" | "private" }` (session or device session; strict body; 422 otherwise) records the choice on an existing account, for the phone after a phone-first signup. Repeatable and idempotent: each side keeps its first time; business after private adds the role; private after business keeps it. Answers `AccountRoles`. No audit row.
+10. Signed-out local mode: MUT-788's 24 → 25 step gives every person `businessAt` and `accountantAt` null; this ticket's 25 → 26 step (`addPrivateChosenAt`) gives `privateChosenAt` null, so an older device snapshot never reads `undefined` as a role.
+
+**Rejected:** deriving the role from grants (makes every client-invite acceptor an accountant); a single enum (an account can be both a business and an accountant).
+
+
+---
+
+## ADR-364: A Client's Statement Prints as Two Server-Made PDFs, and Its Live Link Is One Owner-Made Link per Client and Currency Whose Token Is Derived, Never Stored (MUT-665)
+
+**Status**: Accepted (2026-11-29; brief `.claude/designs/mut-665-statement.md`, approved by the founder; the portal entry follows ADR-355 point 9).
+
+**Decision**:
+1. **The PDFs are made on the server** (`POST /v1/customers/{id}/statement/pdf`, the MUT-640 engine), from `buildStatement`, so their figures are the ledger card's by construction. Two layouts: CLIENT (A4 portrait, letterhead or the name as type, balance box, an optional note of up to 500 characters) and ACCOUNTANT (A4 landscape, every column, carried-forward rows, a checked-by line, and the QR to the live link only while one exists; no "no link" text). Arabic, Hebrew and English, Levantine months in Arabic; Hebrew lives in the PDF labels and the live page only. Over 3000 lines: 422 `STATEMENT_TOO_LONG`. Nothing is stored; printing never makes a link. Signed out (local mode) has no PDF route, so the portal offers only the spreadsheet.
+2. **One live link per client and currency**, owner only (an accountant or other member gets 403 and never sees the section). Creating again returns the live one. A partial unique index (`… WHERE "revokedAt" IS NULL`) makes it race-safe.
+3. **The token is `base64url(HMAC-SHA256(pepper, "statement-link:" + id))`, 22 characters, never stored**; the row keeps its digest. The owner can copy the same URL any time, and a database leak reveals no URL. Rotating `SESSION_TOKEN_PEPPER` turns every statement link off (INFRA.md).
+4. **The URL is `app.mtb3a.com/s#<token>`**: the token travels in the fragment (no server log, no Referer), the portal strips it from the address bar and posts it in the body to `POST /v1/statement-links/view` and `/pdf`. This replaces the brief's `/s/$token` and `GET /v1/public/statement-links/{token}`. Public answers are noindex and no-store, same-origin only, IP rate-limited; the live page shows the latest 500 movements with the opening balance carrying the rest, and its PDF is the client layout without the note.
+5. **Turned off answers 410 `STATEMENT_LINK_OFF`; unknown, archived client or a closing account answer 404 `STATEMENT_LINK_UNAVAILABLE`.** The visitor sees one calm page for both. Undo (`POST …/restore`) works for 10 minutes and only while no newer live link exists (409 `STATEMENT_LINK_REPLACED` / `RESTORE_WINDOW_PASSED`).
+
+**Consequences**: API 1.222.0-mut665, migration `20261129130000_mut665_statement_links`. The issued-document Kit became generic (`KitView`), so issued-document PDF tests guard the change. The phone's send sheet (Flutter) calls the same routes. Hebrew PDF wording needs a Hebrew reader's check before release (D16).
 
 ## ADR-362: A Bank or Card Statement Is Read on the Receipts' OCR Service, Two Pages per Task, Into Signed Rows in Their Own Currency; Unreadable Rows Are Returned, Never Dropped (MUT-791, epic MUT-790)
 

@@ -4,22 +4,16 @@ import type { SceneArtProps } from './types';
 export function HelpClusterDocumentsScene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"rotate(-14 60 92)"}>
-        <rect x={"55"} y={"6"} width={"10"} height={"8"} rx={"2.5"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"40"} y={"12"} width={"40"} height={"58"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M49 24h11M49 34h18M49 44h14"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      </g>
-      <g transform={"rotate(0 60 92)"}>
-        <rect x={"55"} y={"6"} width={"10"} height={"8"} rx={"2.5"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"40"} y={"12"} width={"40"} height={"58"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M49 24h11M49 34h18M49 44h14"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      </g>
-      <g transform={"rotate(14 60 92)"}>
-        <rect x={"55"} y={"6"} width={"10"} height={"8"} rx={"2.5"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <rect x={"40"} y={"12"} width={"40"} height={"58"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M49 24h11M49 34h18M49 44h14"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-      </g>
-      <circle cx={"12"} cy={"30"} r={"3"} fill={"var(--m-primary)"} />
+      <path d={"M 36.7689776627,9.15937227926 L 41.6204562941,7.94976280127 A 2.5,2.5 -14 0,1 44.6510003488,9.77069737796 L 45.3767660356,12.6815845568 A 2.5,2.5 -14 0,1 43.5558314589,15.7121286115 L 38.7043528275,16.9217380895 A 2.5,2.5 -14 0,1 35.6738087728,15.1008035128 L 34.948043086,12.189916334 A 2.5,2.5 -14 0,1 36.7689776627,9.15937227926 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 27.0621081842,17.7632484363 L 54.2303885199,10.9894353595 A 6,6 -14 0,1 61.5036942511,15.3596783436 L 72.6321014487,59.9932817523 A 6,6 -14 0,1 68.2618584647,67.2665874835 L 41.0935781289,74.0404005603 A 6,6 -14 0,1 33.8202723977,69.6701575763 L 22.6918652001,25.0365541676 A 6,6 -14 0,1 27.0621081842,17.7632484363 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 32.8760581102,28.6810314648 l 10.673252989,-2.6611408516 M 35.2952770662,38.3839887276 l 17.465323073,-4.35459412079 M 37.7144960222,48.0869459903 l 13.5841401679,-3.3869065384"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"55"} y={"6"} width={"10"} height={"8"} rx={"2.5"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <rect x={"40"} y={"12"} width={"40"} height={"58"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 49,24 l 11,0 M 49,34 l 18,0 M 49,44 l 14,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 78.3795437059,7.94976280127 L 83.2310223373,9.15937227926 A 2.5,2.5 14 0,1 85.051956914,12.189916334 L 84.3261912272,15.1008035128 A 2.5,2.5 14 0,1 81.2956471725,16.9217380895 L 76.4441685411,15.7121286115 A 2.5,2.5 14 0,1 74.6232339644,12.6815845568 L 75.3489996512,9.77069737796 A 2.5,2.5 14 0,1 78.3795437059,7.94976280127 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 65.7696114801,10.9894353595 L 92.9378918158,17.7632484363 A 6,6 14 0,1 97.3081347999,25.0365541676 L 86.1797276023,69.6701575763 A 6,6 14 0,1 78.9064218711,74.0404005603 L 51.7381415353,67.2665874835 A 6,6 14 0,1 47.3678985513,59.9932817523 L 58.4963057489,15.3596783436 A 6,6 14 0,1 65.7696114801,10.9894353595 Z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 65.7774359117,23.3587497616 l 10.673252989,2.6611408516 M 63.3582169557,33.0617070244 l 17.465323073,4.35459412079 M 60.9389979997,42.7646642872 l 13.5841401679,3.3869065384"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <circle cx={"12"} cy={"30"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
     </svg>
   );
 }

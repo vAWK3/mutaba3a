@@ -22,7 +22,7 @@ import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -357,7 +357,7 @@ function delegationEnded(): ApiError {
  * records export) is refused, and so are the few ACCOUNTANT_EXCLUDED_ROUTES. The third layer is the store guard (accountantStoreGuard).
  */
 function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined): void {
-  if (method !== 'GET' && method !== 'HEAD') throw accountantReadOnly();
+  if (method !== 'GET' && method !== 'HEAD' && !ACCOUNTANT_READ_POSTS.has(endpoint)) throw accountantReadOnly();
   if (!access || !accountantMayRead(endpoint, access.scopes)) throw accountantReadOnly();
 }
 

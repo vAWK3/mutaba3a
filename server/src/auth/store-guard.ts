@@ -85,6 +85,10 @@ export const STORE_ACCESS: StoreAccess = {
     // through the unguarded store, its token standing in for the session.
     setMonthlySummaryMail: { write: 'identity' },
     setGetStartedDismissedAt: { write: 'identity' },
+    // MUT-787 (ADR-363): the person's own business role, from You › Account or a business profile they create.
+    markBusiness: { write: 'identity' },
+    // MUT-787 (ADR-363): the person's own signup choice, recorded after a phone-first signup.
+    recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
@@ -616,6 +620,21 @@ export const STORE_ACCESS: StoreAccess = {
     touchViewer: 'operator',
     // MUT-382: the hourly purge job's sweep of ended links' viewers.
     deleteEndedViewers: 'operator',
+  },
+  /**
+   * MUT-665: an owner creates, lists, turns off and restores statement links from their session (the route checks they
+   * own the profile); the accountant print reads the live one for its QR (`findLive`, a read). The public page reads
+   * and counts opens on the store beneath any guard, so those methods are refused to every principal.
+   */
+  statementLinks: {
+    create: 'sessionOnly',
+    listLive: 'sessionOnly',
+    getById: 'sessionOnly',
+    findLive: 'read',
+    revoke: 'sessionOnly',
+    restore: 'sessionOnly',
+    findByTokenDigest: 'operator',
+    recordOpen: 'operator',
   },
   /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key

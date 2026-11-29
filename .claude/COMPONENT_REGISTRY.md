@@ -2240,6 +2240,14 @@ Since MUT-325 its Restore confirm also says when the file came from an account (
 
 ### RadioCards — `src/hosted/components/RadioCards.tsx` (new, MUT-362 DR9)
 **Purpose**: native radio cards (label + one-line note, arrow keys, optional disabled-with-reason card) on the `hp-type-card` styles. `ProfileTypeCards` wraps it for Personal | Business; Billing uses it for For yourself | For a business. Use it for any two-to-four-way choice that needs a note per option.
+MUT-665: an option may carry `art` (a small drawing at the card's start, decoration only), as the Statement drawer's layout glyphs do.
+
+### StatementLinkSection — `src/hosted/components/ledger/StatementLinkSection.tsx` (new, MUT-665)
+**Purpose**: the Statement drawer's live link for one client and currency: No active link + Create link, or On with the open count and date, Copy link and Turn off (an `InPlaceConfirm` row, then an Undo toast that calls restore). Owner only; the drawer shows it on the PDF formats. Data: `src/hosted/data/statementLinks.ts` (`useStatementLinks`, `useStatementLinkActions`, writing the list in place). Tests: `components/ledger/__tests__/StatementDrawerPdf.test.tsx`. Its Undo toast carries the drain bar (`drain: true`).
+
+### Statement drawer, round 2 (MUT-665, 2026-11-29)
+- `src/hosted/data/statementFormat.ts`: `STATEMENT_FORMATS`, `statementFormatKey(userId, profileId)` (`mutaba3a-statement-format:<user>:<profile>`), `readStatementFormat`, `rememberStatementFormat` (localStorage in try/catch, the `firmBanner.ts` precedent), `initialStatementFormat({ signedOut, owner, remembered, offered? })`. Any other per-profile "open on the last choice" UI state reuses this shape. Tests: `data/__tests__/statementFormat.test.ts`.
+- `src/hosted/components/ledger/useStatementMaking.ts`: `useStatementMaking()` → `{ phase, start, finish, stop }` for a server-made file: nothing for `LOADER_DELAY_MS`, `making`, `slow` at `LOADER_SLOW_MS`, `ready` held `STATEMENT_READY_HOLD_MS`. Rendered by the drawer's `MakingStatus` (`.hp-statement-making*`). Reuse it for any other "the server is making a file" wait in a drawer. Tests: `ledger/__tests__/useStatementMaking.test.ts`.
 
 ### exportHostedRecords — `src/hosted/local/hostedExport.ts` (new, MUT-325)
 **Purpose**: builds the local-mode records file from the signed-in export routes: per-profile `records.json` merged, receipts fetched 4 at a time (429 waited out, two failed tries or a wrong size → left out and counted), zipped by `zipRecordsArchive`. Typed by `session/recordsExportContract.ts`. Tests: `local/__tests__/hostedExport.test.ts`, `hosted-export-parity.test.ts`, `hosted-export-large.test.ts`.
@@ -2707,7 +2715,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/planChangeQueries.ts` | `useChangePlan`, `useUndoPlanChange`, `useScheduledToast`, `changeTargetsOf`, `scheduledChangeOf`, `pendingChangeOf`, `planChangePreviewQuery`, `changeFailureOf` | Billing drawer, `ChangePlan` |
 | `src/hosted/components/ChangePlan.tsx` | `ChangePlanBody`, `ChangePlanFooter`, `ChangeDoneBody`, `ScheduledChangeLine` | Billing drawer |
 | `src/hosted/components/InPlaceConfirm.tsx` | `extraAction` (a third button) | cancel flow's Move to Starter |
-| `src/hosted/components/Toast.tsx` | option `motion: 'undo'` (undo-toast spec) | scheduled plan change |
+| `src/hosted/components/Toast.tsx` | option `motion: 'undo'` (undo-toast spec); MUT-665 option `drain` (the 6 s drain bar; a held toast resumes with the time it had left) | scheduled plan change; statement link Turn off |
 | `src/hosted/components/Scene.tsx` | motions `plan-upgraded`, `gift-month` | done pane, MUT-733's gift notice |
 | `src/hosted/pages/operator/OperatorPlanHistory.tsx` | `OperatorPlanHistory` | operator account page |
 
@@ -2762,4 +2770,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
 | `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
 | `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
+| `src/hosted/components/CountingAmount.tsx` | `CountingAmount({ value, currency, delayMs? })`: a money figure that counts on the spring (minor units), a dash for null, a 150 ms fade under reduced motion; digits aria-hidden, the final figure in `.sr-only`, no live region (2026-11-29 art) | Record payment's Left after this, the bill drawer's Left |
+| `src/hosted/components/bills/BillStatePill.tsx` | `BillStatePill({ bill, today, swap? })`: the drawer's pill that turns to Paid in place after a payment (`.hp-bill-pill`) | `BillDrawer` |
+| `src/hosted/components/BillStatusBadge.tsx` | also `useBillBadge(bill, today, always?)`: variant, tone and words | `BillStatusBadge`, `BillStatePill` |
+| `src/hosted/components/QueryView.tsx` | `Empty` gains `art?` (a scene above the title) and `className?` | Bills' No bills yet |
+| `src/hosted/components/MoneyStrip.tsx` | `MoneyStat` gains `figure?` (drawn instead of the plain amount) | `BillAmounts({ countLeft })` |
+| `src/hosted/components/Scene.tsx` | `SceneMotion` gains `bill-paid`; the drop-in reads `--scene-drop-distance`, `--scene-drop-duration`, `--scene-drop-ease` | the bill drawer's spot, `.hp-bills-empty` |
 

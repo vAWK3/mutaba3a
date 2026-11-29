@@ -494,3 +494,44 @@ test('A receipt from a known vendor opens with its last category filled in, unde
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
 });
+
+test('A receipt in a currency MTB3A doesn\'t take says so, and Approve is refused until the currency is picked (MUT-633)', { tag: '@portal.receipts.unsupported-currency' }, async ({ page, step }) => {
+  const gbp = {
+    readerVersion: 'qa',
+    totalMinor: { value: '18', source: 'ocr', confidence: 0.9 },
+    unsupportedCurrency: { value: 'GBP', source: 'ocr', confidence: 0.9 },
+    vendorName: { value: 'Pret', source: 'ocr', confidence: 0.9 },
+  };
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries, travel],
+    receipts: [libraryReceipt(1, { filename: 'pret.jpg', mimeType: 'image/jpeg', suggested: gbp })],
+  });
+  const first = libraryReceipt(1).id;
+  const approve = new RegExp(`^/v1/receipts/${first}/approve$`);
+
+  await step('Open a receipt the reader read in GBP', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open pret.jpg' }).click();
+    await expect(page.getByLabel('Vendor')).toHaveValue('Pret');
+  });
+
+  await step('The amount says what the receipt read and asks for a currency', async () => {
+    await expect(page.locator('[data-hint-for="amount"]')).toHaveText('The receipt says GBP 0.18. Pick its currency.');
+  });
+
+  await step('Approve and file is refused until the currency is picked', async () => {
+    await page.getByLabel('Amount').fill('0.18');
+    await page.getByLabel('Category').selectOption({ label: 'Travel' });
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(page.getByRole('alert')).toContainText('Pick the currency of this receipt');
+    expect(api.last('POST', approve)).toBeUndefined();
+  });
+
+  await step('Pick a currency and Approve files the receipt in it', async () => {
+    await page.getByLabel(/^Currency/).selectOption('EUR');
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}/receipts$`));
+    expect(api.last('POST', approve)?.body).toMatchObject({ amount: '0.18', currency: 'EUR' });
+  });
+});

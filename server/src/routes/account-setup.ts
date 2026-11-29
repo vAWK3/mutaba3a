@@ -220,7 +220,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       tags: ['Sessions'],
       summary: 'Set your password through a setup link (signs out every session; does not sign in)',
       description:
-        'For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); absent or false leaves it off. Setup and reset links ignore it.',
+        'For a SIGNUP link, `business` (optional, MUT-788) true gives the new account the business role (`roles.business` on /v1/me); false leaves it off and records the private choice (MUT-787: `roles.choiceMade`); absent records no choice. Setup and reset links ignore it.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: SetupLinkRedeemRequestSchema } } } },
       responses: {
@@ -356,6 +356,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       review: outcome.review,
       trialStartsAt: outcome.trialStartsAt,
       businessAt: body.business ? at : null,
+      // MUT-787 (ADR-363): an explicit false is the private choice; absent (an older client) records none.
+      privateChosenAt: body.business === false ? at : null,
       terms: acceptance,
       auditFor: ({ userId, personalOrganizationId }) => [
         { organizationId: personalOrganizationId, actorType: 'USER', actorId: userId, action: 'organization.created', entityType: 'organization', entityId: personalOrganizationId, metadata: { personal: true, ownerUserId: userId }, requestId },

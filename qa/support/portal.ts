@@ -53,6 +53,8 @@ export interface StubProfile {
 export interface StubRoles {
   business: boolean;
   accountant: boolean;
+  /** MUT-787 (ADR-363): the signup choice was made; a stub person has made it unless a spec says otherwise. */
+  choiceMade?: boolean;
 }
 
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
@@ -153,7 +155,7 @@ export function meBody(
       closure: null as { requestedAt: string; deleteAfter: string } | null,
       // MUT-433: no operator-granted features.
       features: [] as string[],
-      roles,
+      roles: { choiceMade: true, ...roles },
     },
     profiles: profiles.map(hostedProfile),
     limits: { ownedProfiles: profiles.filter((p) => p.owned).length, maxOwnedProfiles: 6 },
@@ -225,6 +227,8 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/customers') {
       return route.fulfill(json({ items: Array.from({ length: clients }, (_, i) => customer(i)), nextCursor: null }));
     }
+    // MUT-676: no Get started steps (the shape of GET /v1/me/get-started, not a page of items: You reads steps.length).
+    if (method === 'GET' && pathname === '/v1/me/get-started') return route.fulfill(json({ steps: [], dismissed: false }));
     // MUT-260: no receipts library unless a spec turns it on (FakeApi `receipts`), as on a server with it off.
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));

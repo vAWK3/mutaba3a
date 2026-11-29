@@ -4,16 +4,16 @@ import type { SceneArtProps } from './types';
 export function CodeLockedScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M126 22a15 15 0 1 0 14 22a12 12 0 1 1-14-22z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="moon" />
+      <path d={"M 126,22 a 15,15 0 1,0 14,22 a 13.0384,13.0384 0 1,1 -14,-22 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="moon" />
       <g data-part="stars">
-        <circle cx={"30"} cy={"38"} r={"3"} fill={"var(--m-primary)"} />
-        <path d={"M108 18v8M104 22h8"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"30"} cy={"38"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <path d={"M 108,18 l 0,8 M 104,22 l 8,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
       <g data-part="lock">
-        <path d={"M64 70v-12a16 16 0 0 1 32 0v12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 64,70 l 0,-12 a 16,16 0 0,1 32,0 l 0,12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
         <rect x={"52"} y={"68"} width={"56"} height={"42"} rx={"10"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       </g>
-      <circle cx={"80"} cy={"87"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"80"} cy={"87"} r={"6"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="pin-tag">
         <rect x={"44"} y={"120"} width={"72"} height={"24"} rx={"8"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
         <circle cx={"62"} cy={"132"} r={"3.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} />

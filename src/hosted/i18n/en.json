@@ -1158,8 +1158,9 @@
         "filedTitle": "Filed receipt",
         "fromReceipt": "From the receipt",
         "fromReceiptUnsure": "From the receipt — check it",
-        "receiptSays": "The receipt says {currency} {amount}",
-        "receiptSaysCurrency": "The receipt says {currency}",
+        "receiptSays": "The receipt says {currency} {amount}. Pick its currency.",
+        "receiptSaysCurrency": "The receipt says {currency}. Pick its currency.",
+        "pickCurrency": "Pick the currency of this receipt",
         "reading": "Reading the receipt…",
         "approve": "Approve and file",
         "approving": "Filing…",
@@ -3677,7 +3678,7 @@
         "title": "No movements yet"
       },
       "statement": {
-        "button": "Download statement",
+        "button": "Statement",
         "title": "Statement",
         "range": "{from} to {to}",
         "download": "Download",
@@ -3703,6 +3704,45 @@
           "total": "Total",
           "inCredit": "Client in credit",
           "installment": "{position} of {of}"
+        },
+        "format": "Format",
+        "formats": {
+          "CLIENT": "For the client",
+          "ACCOUNTANT": "For the accountant",
+          "CSV": "Spreadsheet"
+        },
+        "formatNotes": {
+          "CLIENT": "PDF",
+          "ACCOUNTANT": "PDF",
+          "CSV": "CSV"
+        },
+        "period": "Period",
+        "currency": "Currency",
+        "language": "Statement language",
+        "languages": {
+          "ar": "العربية",
+          "he": "עברית",
+          "en": "English"
+        },
+        "note": "Note to the client",
+        "open": "Open PDF",
+        "empty": "No movements in this period",
+        "making": "Making the statement…",
+        "makingSlow": "Long statement, still making it…",
+        "link": {
+          "title": "Live statement link",
+          "none": "No active link",
+          "create": "Create link",
+          "on": "On",
+          "meta": "Opened: {count} · Created {date}",
+          "copy": "Copy link",
+          "copied": "Link copied",
+          "off": "Turn off",
+          "confirm": "Turn off the link?",
+          "offDone": "Link turned off",
+          "undo": "Undo",
+          "failed": "Couldn't update the link. Try again.",
+          "restoreFailed": "The link can't come back. Create a new one."
         }
       }
     },

@@ -2955,7 +2955,7 @@ A "to do" that follows from the ledger (a document due, an income class) is a pu
 ### Pattern: a split that must reconcile is computed per item and summed, and a property test checks the sum (MUT-660)
 `splitIncome` adds each payment's split, so All = Invoice + Not for invoice holds by construction; a seeded random test asserts it for every currency.
 
-## Pattern: a plan's limit is read from the table in force, never from `PLAN_LIMITS` (MUT-950, ADR-363)
+## Pattern: a plan's limit is read from the table in force, never from `PLAN_LIMITS` (MUT-950, ADR-365)
 **Where**: `server/src/billing/plan-limits.ts` (pure), `plan-limits-store.ts` (`limitsOf`, `highWaterLimitsOf`), `store.planLimits`; the stamp carries `limits`.
 **Rule**: code that needs a number from `PLAN_LIMITS` takes a `LimitsTable` (`limitsOf(store, now)`, or `stamp.limits` on a metered action) and passes it to `capOf`, `hardCapOf`, `stockLimitOf`, `meterView` or `usageView`; the optional `table` defaults to the code values, which is only for pure unit tests. The lock against existing businesses uses `highWaterLimitsOf`, never the number in force. A new limit field is added to `PlanLimits`, `LIMIT_FIELDS` and the schema, not read ad hoc.
 
@@ -3020,3 +3020,12 @@ ADR-245 refuses an accountant every write through a profile. When an accountant 
 **Where**: `src/hosted/data/statementExport.ts` (all the pages, abortable, capped), `src/hosted/format/statementCsv.ts` (pure builder), `StatementDrawer` (fetch, build, save), `src/hosted/data/download.ts` `saveBlobAs`.
 **Rule**: when the bytes are the person's own data from a route the portal already reads, build the file in the page: no new route, and local mode works for free. The builder takes resolved labels and today's date and never calls `Number()`; amounts are the API's decimal strings. The drawer shows what the file will hold, cancels in-flight requests when closed, and keeps the drawer open with a banner on failure.
 
+
+## Patterns added by MUT-665 round 2 (2026-11-29)
+
+### A drawer opens on the choice last made for this profile
+A drawer's starting choice that should follow the person (the Statement drawer's format) is kept in localStorage per person and profile (`<feature>:<userId>:<profileId>`, read and written in try/catch, the `firmBanner.ts` precedent), never on the server. It is read once in the `useState` initializer and resolved by one pure function against what this viewer is offered: a kept value outside the offer, an unknown value or a throwing storage falls back to the role's default; signed out reads and writes nothing. Write on the pick and again on use.
+**Instances**: `src/hosted/data/statementFormat.ts`.
+
+### A server-made file's wait in a drawer
+`useStatementMaking` arms the wait on the tap: nothing for `LOADER_DELAY_MS`, the status line and an indeterminate bar, a "still making it" line at `LOADER_SLOW_MS` after the tap; on ready the bar fills and holds a frame before the hand-over, and a file ready before the delay animates nothing. The `role="status"` region is always rendered (empty until the wait shows) so its words are announced.

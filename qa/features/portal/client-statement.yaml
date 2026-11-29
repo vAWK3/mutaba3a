@@ -1,8 +1,8 @@
 app: portal
 area: client-statement
-title: Client statement download (CSV)
+title: Client statement (CSV and PDF) and its live link
 tier: secondary
-# MUT-9 (ADR-355): "Download statement" on a client's ledger card opens a drawer (`?statement=true`); Download builds a CSV on
+# MUT-9 (ADR-355): "Statement" on a client's ledger card opens a drawer (`?statement=true`); Download builds a CSV on
 # the device from the statement endpoint's pages (one block per currency, never summed) and saves it. Nobody is stopped
 # when it breaks, so none of it is core.
 paths:
@@ -11,6 +11,13 @@ paths:
   - src/hosted/format/statementCsv.ts
   - src/hosted/data/statementExport.ts
   - src/lib/csv.ts
+# MUT-665 (ADR-355 point 9): the same drawer makes the two PDFs and manages the live link; the public page is /s#token.
+  - src/hosted/components/ledger/StatementLinkSection.tsx
+  - src/hosted/data/statementLinks.ts
+  - src/hosted/components/RadioCards.tsx
+# MUT-665 round 2 (Basel, 2026-11-29): the remembered format, the making wait, Undo's drain bar.
+  - src/hosted/data/statementFormat.ts
+  - src/hosted/components/ledger/useStatementMaking.ts
 features:
   - id: export-csv
     title: A client's statement for the chosen period downloads as one CSV with its movements and billed, received and balance totals
@@ -22,7 +29,7 @@ features:
     steps:
       - Open a client who has two charges and a payment
       - Choose Last 3 months on the ledger card
-      - Press Download statement, then Download
+      - Press Statement, pick Spreadsheet, then Download
     expect:
       - The drawer shows the client, the period's range and the currency
       - A statement-<client>-<from>_<to>.csv is saved, starting with the UTF-8 byte-order mark
@@ -33,7 +40,7 @@ features:
     tier: secondary
     steps:
       - Open a client with shekel and dollar movements
-      - Press Download statement, then Download
+      - Press Statement, pick Spreadsheet, then Download
     expect:
       - The drawer lists ILS and USD
       - The file has an ILS block and a USD block, each with its own billed, received and balance totals
@@ -44,7 +51,7 @@ features:
     steps:
       - Open a client whose only movement is older than this month
       - Choose This month on the ledger card
-      - Press Download statement, then Download
+      - Press Statement, pick Spreadsheet, then Download
     expect:
       - The ledger card shows no movements, and the button is still there
       - The file has the opening balance, no movement rows, zero billed and received, and a balance equal to the opening balance
@@ -56,7 +63,7 @@ features:
       - src/hosted/i18n/ar.json
     steps:
       - Open a client with an Arabic name and an Arabic matter containing a comma, a quote and a line break, in Arabic
-      - Press the download button, then Download
+      - Press كشف الحساب, pick جدول بيانات, then Download
     expect:
       - The file name keeps the Arabic name
       - The headers are Arabic and the data cells keep Western digits and ISO dates
@@ -68,7 +75,7 @@ features:
       - src/hosted/local/**
     steps:
       - Open the portal signed out and add a client with 900.00 owed and 400.00 paid
-      - Open the client, press Download statement, then Download
+      - Open the client, press Statement, then Download
     expect:
       - A CSV is saved with the client's name, the charge, the payment and the totals
       - No request reached the server
@@ -76,10 +83,110 @@ features:
     title: A statement that cannot be prepared says so, saves nothing, and a retry works
     tier: secondary
     steps:
-      - Open a client and press Download statement
+      - Open a client, press Statement and pick Spreadsheet
       - Make the statement request fail, then press Download
       - Press Download again
     expect:
       - A banner says "Couldn't prepare the statement. Try again." and the drawer stays open
       - No file was saved, and Download is available again
       - The retry saves the file and the drawer closes
+  - id: pdf-client
+    title: For the client, the PDF is made for the chosen period, currency, language and note, and opens
+    tier: secondary
+    paths:
+      - src/hosted/api/client.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open a client with a charge and a payment, and choose Last 3 months
+      - Press Statement (For the client is picked)
+      - Pick Hebrew as the statement language, write a note, press Open PDF
+    expect:
+      - The drawer starts on For the client, the card's currency and the UI language
+      - A statement-<client>-<from>_<to>.pdf opens and the drawer closes
+      - The server is asked for the client layout with the period, currency, language and note
+  - id: pdf-accountant
+    title: For the accountant, the landscape PDF has no note and opens
+    tier: secondary
+    steps:
+      - Open a client and press Statement
+      - Pick For the accountant, press Open PDF
+    expect:
+      - The note field goes away
+      - The PDF opens
+      - The server is asked for the accountant layout with no note and no range
+  - id: live-link
+    title: The owner creates the live link, it opens the live statement, and turned off it shows the no-longer-active page
+    tier: secondary
+    paths:
+      - src/hosted/pages/statement-link/**
+      - src/hosted/pages/share-link/privatePage.ts
+      - src/hosted/router.tsx
+    steps:
+      - Open a client and press Statement
+      - Press Create link, then Copy link
+      - Open the link
+      - Back on the client, press Statement, Turn off, and Turn off again
+      - Open the old link
+    expect:
+      - The section says No active link, then On with Copy link; "Link copied" appears
+      - The live page shows the statement with the client and the balance
+      - Turn off asks first; then No active link and a "Link turned off" toast with Undo
+      - The old link shows "This statement link is no longer active"
+  - id: pdf-opening-only
+    title: A period with no movements but an opening balance still makes the PDF, showing that balance alone
+    tier: secondary
+    steps:
+      - Open a client whose only movement is older than this month, and choose This month
+      - Press Statement
+      - Press Open PDF
+    expect:
+      - Open PDF is ready and nothing says the period is empty
+      - The PDF opens for this month's range
+  - id: pdf-empty-period
+    title: A period with no movements and no opening balance keeps Open PDF off
+    tier: secondary
+    steps:
+      - Open a client who owed and paid in full before this month, and choose This month
+      - Press Statement
+    expect:
+      - Open PDF is disabled and "No movements in this period" shows
+      - Nothing is asked of the server
+  - id: pdf-remember-format
+    title: The Statement drawer opens on the format last used for this profile, across reloads
+    tier: secondary
+    paths:
+      - src/hosted/data/statementFormat.ts
+    steps:
+      - Open a client and press Statement
+      - Pick For the accountant and press Open PDF
+      - Press Statement again
+      - Pick Spreadsheet, cancel, reload the page and press Statement
+    expect:
+      - The drawer first opens on For the client
+      - It then opens on For the accountant
+      - After the reload it opens on Spreadsheet, with Download
+  - id: pdf-making-wait
+    title: A PDF that takes a while shows "Making the statement…" with a bar, then the still-making line, then opens
+    tier: secondary
+    paths:
+      - src/hosted/components/ledger/useStatementMaking.ts
+    steps:
+      - Open a client, press Statement, and press Open PDF while the server is slow
+      - Wait three seconds
+      - Let the server answer
+    expect:
+      - The status says "Making the statement…" with its bar, and Open PDF is busy
+      - 'The line "Long statement, still making it…" appears'
+      - The PDF opens and the drawer closes
+  - id: live-link-undo
+    title: Turning the live link off offers Undo with a 6-second draining bar, and Undo brings the same link back
+    tier: secondary
+    paths:
+      - src/hosted/components/Toast.tsx
+    steps:
+      - Open a client, press Statement and Create link
+      - Press Turn off, and Turn off again
+      - Press Undo
+    expect:
+      - '"Link turned off" shows with Undo and a draining bar'
+      - The same link is on again

@@ -31,6 +31,9 @@ function client(over: Partial<AccountantClientWithStats> = {}): AccountantClient
   };
 }
 const ended = client({ profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh', status: 'ended', endedReason: 'revoked', endedAt: '2026-11-01T00:00:00.000Z', entriesThisMonth: null, lastActivityAt: null });
+/** MUT-787: the desk and the plan offer show only to the accountant role (`/v1/me` user.roles), not to a grant alone. */
+const asAccountant = (m: ReturnType<typeof me>) => ({ ...m, user: { ...m.user, roles: { business: false, accountant: true } } });
+
 const meRow = (row: AccountantClientWithStats): AccountantClient => {
   const copy: Partial<AccountantClientWithStats> = { ...row };
   delete copy.entriesThisMonth;
@@ -58,7 +61,7 @@ const receivedEntry = {
 
 function portal(path: string, routes: Record<string, Handler> = {}, clients = [client(), ended]) {
   const api = stubApi({
-    'GET /v1/me': () => ok({ ...me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })]), clients: clients.map(meRow) }),
+    'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])), clients: clients.map(meRow) }),
     ...emptyProfileRoutes(),
     'GET /v1/billing': () => ok({ configured: false }),
     'GET /v1/clients': () => ok({ items: clients }),
@@ -260,7 +263,7 @@ describe('the Accountant plan on the desk (MUT-565, gated on its fields)', () =>
   it('shows "readable of freeLimit", fades a needsPlan row and offers the plan with the catalog’s price', async () => {
     const locked = client({ profileId: '12121212-1212-4121-8121-121212121212', name: 'Sweets', ownerName: 'Omar Nassar', needsPlan: true } as never);
     const api = stubApi({
-      'GET /v1/me': () => ok({ ...me([profile({ owned: true })]), clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
+      'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true })])), clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
       ...emptyProfileRoutes(),
       'GET /v1/clients': () => ok({ items: [{ ...client(), needsPlan: false }, locked] }),
       'GET /v1/billing': () => ok({ configured: true, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } }),
@@ -287,7 +290,7 @@ describe('the Accountant plan on the desk (MUT-565, gated on its fields)', () =>
   it('a locked client’s own page (the 402 panel) counts one offer view at client_books', async () => {
     const locked = client({ profileId: '12121212-1212-4121-8121-121212121212', name: 'Sweets', ownerName: 'Omar Nassar', needsPlan: true } as never);
     stubApi({
-      'GET /v1/me': () => ok({ ...me([profile({ owned: true })]), clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
+      'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true })])), clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
       ...emptyProfileRoutes(),
       'GET /v1/clients': () => ok({ items: [{ ...client(), needsPlan: false }, locked] }),
       'GET /v1/billing': () => ok({ configured: true, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } }),
@@ -312,7 +315,7 @@ describe('the Accountant plan offer (review fixes 2 and 4)', () => {
   const PLAN = { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } };
   function open(billing: Handler, checkout: Handler = () => ok({ url: 'https://checkout.stripe.com/c/pay/x' })) {
     const api = stubApi({
-      'GET /v1/me': () => ok({ ...me([profile({ owned: true })]), clients: [client(), locked()].map(meRow), clientBooks: { count: 4, freeLimit: 3, cap: 3, readable: 3, plan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false } } }),
+      'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true })])), clients: [client(), locked()].map(meRow), clientBooks: { count: 4, freeLimit: 3, cap: 3, readable: 3, plan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false } } }),
       ...emptyProfileRoutes(),
       'GET /v1/clients': () => ok({ items: [client(), locked()] }),
       'GET /v1/billing': billing,

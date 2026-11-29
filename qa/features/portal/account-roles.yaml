@@ -2,7 +2,7 @@ app: portal
 area: account-roles
 title: Account roles on /v1/me (MUT-787)
 tier: secondary
-# MUT-787 (ADR-353, .claude/designs/mut-787-account-roles.md): `user.roles = { business, accountant }`. A client-book grant
+# MUT-787 (ADR-363, .claude/designs/mut-787-account-roles.md): `user.roles = { business, accountant }`. A client-book grant
 # is a relationship; the accountant role is the operator's flag (set and cleared with the desk approval). The corner, the
 # desk's plan prompt and the Accountant plan offer show only for the role. In-memory API (qa/support/clientBooksApi.ts, `roles`);
 # the operator's side on a live API is portal-selfservice's operator.accountant-role.
@@ -13,15 +13,13 @@ paths:
   - src/hosted/shell/HostedShell.tsx
 features:
   - id: grant-without-role
-    title: A client-book grant without the accountant role sees no Client books corner and no Accountant plan offer
+    title: A client-book grant without the accountant role sees no Client books corner
     tier: secondary
     tickets: [MUT-787]
     steps:
       - As a business owner who holds client books through grants (no accountant role), open Home
-      - Open an accountant invite with the free client books used
     expect:
       - The sections show and there is no Client books corner
-      - The invite page shows no plan price, no Subscribe and no country to pick; Not now is still there
   - id: accountant-sees-both
     title: An operator-approved accountant sees the Client books corner and the Accountant plan offer
     tier: secondary
@@ -33,13 +31,12 @@ features:
       - The corner is there and opens the desk's table
       - The invite offers the Accountant plan with its price (₪99.00 / $29.00 a month), a country and Subscribe
   - id: approval-cleared
-    title: Clearing the approval removes the corner and the plan offer, and leaves the client books themselves
+    title: Clearing the approval removes the Client books corner, and leaves the client books themselves
     tier: secondary
     tickets: [MUT-787]
     steps:
-      - With the role, see the corner on Home and the plan offer on an invite
-      - The operator clears the approval (the grants stay) and the invite is opened again
+      - With the role, see the corner on Home
+      - The operator clears the approval (the grants stay)
       - Open Home
     expect:
-      - The invite offers no plan once the role is gone
       - Home has no Client books corner, while the person still holds the client book

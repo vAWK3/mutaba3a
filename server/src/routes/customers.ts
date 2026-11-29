@@ -318,7 +318,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 }
 
 /** MUT-664: the documents on each line of a page and the one it is due; none when invoicing is off for the profile. */
-async function tagsFor(store: LedgerStore, organization: Organization, customerId: string, currency: string, lines: readonly StatementLine[], invoicingForAll: boolean): Promise<Map<string, StatementLineTags> | undefined> {
+export async function tagsFor(store: LedgerStore, organization: Organization, customerId: string, currency: string, lines: readonly StatementLine[], invoicingForAll: boolean): Promise<Map<string, StatementLineTags> | undefined> {
   if (lines.length === 0 || !(await invoicingOn(store, organization, invoicingForAll))) return undefined;
   const issued: IssuedDocumentRecord[] = [];
   let cursor: { createdAt: Date; id: string } | null = null;

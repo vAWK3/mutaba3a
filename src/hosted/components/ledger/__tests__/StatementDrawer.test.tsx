@@ -60,6 +60,10 @@ function readBytes(blob: Blob): Promise<Uint8Array> {
     reader.readAsArrayBuffer(blob);
   });
 }
+/** MUT-665: signed in, the drawer opens on a PDF format; the CSV is the Spreadsheet format (ADR-355 point 9). */
+async function spreadsheet(user: ReturnType<typeof portal>['user'], dialog: HTMLElement) {
+  await user.click(dialog.querySelector<HTMLInputElement>('input[type="radio"][value="CSV"]')!);
+}
 const saved = () => vi.mocked(saveBlobAs).mock.calls[0]!;
 const statementCalls = (calls: StubRequest[]) => calls.filter((c) => c.url.pathname === `/v1/customers/${C1}/statement`);
 
@@ -70,11 +74,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('the Download statement button (MUT-9)', () => {
+describe('the Statement button (MUT-9; one entry point with MUT-665, ADR-355 point 9)', () => {
   it('sits in the ledger card and opens the drawer through the URL, not a page', async () => {
     const { user, router } = portal(`/p/${ORG_A}/clients/${C1}`);
-    await user.click(await screen.findByRole('button', { name: 'Download statement' }));
+    await user.click(await screen.findByRole('button', { name: 'Statement' }));
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     expect(locationOf(router)).toContain('statement=true');
     expect(within(dialog).getByText('All movements')).toBeInTheDocument();
     expect(within(dialog).getByText('ILS')).toBeInTheDocument();
@@ -85,8 +90,9 @@ describe('the Download statement button (MUT-9)', () => {
   });
 
   it('opens straight from the URL, keeping the period beside it', async () => {
-    portal(`/p/${ORG_A}/clients/${C1}?period=quarter&statement=true`);
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?period=quarter&statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     expect(within(dialog).getByText(/\d{4} to .*\d{4}/)).toBeInTheDocument();
     expect(within(dialog).queryByText('All movements')).toBeNull();
   });
@@ -96,6 +102,7 @@ describe('downloading the statement (MUT-9)', () => {
   it('fetches every currency oldest first for the period, saves one CSV named after the client and the range, toasts, closes', async () => {
     const { user, api, router } = portal(`/p/${ORG_A}/clients/${C1}?period=quarter&statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     await screen.findByText('Statement downloaded.');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -128,7 +135,9 @@ describe('downloading the statement (MUT-9)', () => {
   it('the file carries the same balance the ledger card shows for the period', async () => {
     const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
     expect(await screen.findByTestId('ledger-closing')).toHaveTextContent('1,200.00');
-    await user.click(within(await screen.findByRole('dialog', { name: 'Statement' })).getByRole('button', { name: 'Download' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     await screen.findByText('Statement downloaded.');
     const csv = new TextDecoder().decode(await readBytes(saved()[0] as Blob));
     expect(csv).toContain('Total,,,,,1700.00,500.00,1200.00');
@@ -139,6 +148,7 @@ describe('downloading the statement (MUT-9)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'كشف حساب' });
+    await spreadsheet(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'تنزيل' }));
     await screen.findByText('تم تنزيل كشف الحساب.');
     const csv = new TextDecoder().decode(await readBytes(saved()[0] as Blob));
@@ -154,6 +164,7 @@ describe('downloading the statement (MUT-9)', () => {
       [STATEMENT]: (r) => (failing && r.url.searchParams.get('order') === 'asc' ? fail(500, 'INTERNAL') : statementHandler(r)),
     });
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't prepare the statement. Try again.");
     expect(saveBlobAs).not.toHaveBeenCalled();
@@ -168,6 +179,7 @@ describe('downloading the statement (MUT-9)', () => {
   it('too many movements for one file says so and asks for a shorter period', async () => {
     const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     vi.mocked(fetchFullStatement).mockRejectedValueOnce(new StatementTooLargeError());
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Too many movements for one file. Choose a shorter period.');
@@ -179,6 +191,7 @@ describe('downloading the statement (MUT-9)', () => {
       [STATEMENT]: (r) => (r.url.searchParams.get('order') === 'asc' ? never() : statementHandler(r)),
     });
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     await waitFor(() => expect(statementCalls(api.calls).some((c) => c.url.searchParams.get('order') === 'asc')).toBe(true));
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));

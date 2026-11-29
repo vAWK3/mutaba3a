@@ -4,20 +4,18 @@ import type { SceneArtProps } from './types';
 export function MilestoneFirstInvoiceRtlScene({ size = 120, className }: SceneArtProps) {
   return (
     <svg width={size} height={Math.round((size * 96) / 120)} viewBox={"0 0 120 96"} className={className} aria-hidden="true" focusable="false">
-      <g transform={"matrix(-1 0 0 1 120 0)"}>
-        <rect x={"22"} y={"10"} width={"44"} height={"66"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <path d={"M32 23h16M32 34h24M32 45h22M32 62h10M44 62h12"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <g transform={"translate(74.00 52.00) scale(1.0000) translate(-74.00 -52.00)"} data-part="badge">
-          <path d={"M68 64l-6 17 7-3 4 6 3-16M80 64l6 17-7-3-4 6-3-16"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-          <circle cx={"74"} cy={"52"} r={"16"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-          <circle cx={"74"} cy={"52"} r={"10.5"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeDasharray={"2 5"} strokeLinecap={"round"} />
-        </g>
-        <circle cx={"74"} cy={"52.00"} r={"6"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
-        <g data-part="confetti">
-          <rect x={"105.22"} y={"11.30"} width={"7.0"} height={"7.0"} rx={"2"} fill={"var(--m-peach-strong)"} transform={"rotate(20 108.72 14.80) translate(108.72 14.80) scale(1.000) translate(-108.72 -14.80)"} />
-          <circle cx={"111.12"} cy={"45.04"} r={"2.50"} fill={"var(--m-primary)"} />
-          <circle cx={"91.28"} cy={"8.80"} r={"3.00"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
-        </g>
+      <rect x={"54"} y={"10"} width={"44"} height={"66"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 88,23 l -16,0 M 88,34 l -24,0 M 88,45 l -22,0 M 88,62 l -10,0 M 76,62 l -12,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <g data-part="badge">
+        <path d={"M 52,64 l 6,17 l -7,-3 l -4,6 l -3,-16 M 40,64 l -6,17 l 7,-3 l 4,6 l 3,-16"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"46"} cy={"52"} r={"16"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <path d={"M 35.5,52 A 10.5,10.5 0 0,0 56.5,52 A 10.5,10.5 0 0,0 35.5,52 Z"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={2} strokeLinecap={"round"} strokeDasharray={"2 5"} />
+      </g>
+      <circle cx={"46"} cy={"52"} r={"6"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
+      <g data-part="confetti">
+        <path d={"M 11.4924684295,10.9980456123 L 8.67339056718,12.0241060422 A 2,2 160 0,0 7.47804561226,14.5875315705 L 8.50410604224,17.4066094328 A 2,2 160 0,0 11.0675315705,18.6019543877 L 13.8866094328,17.5758939578 A 2,2 160 0,0 15.0819543877,15.0124684295 L 14.0558939578,12.1933905672 A 2,2 160 0,0 11.4924684295,10.9980456123 Z"} fill={"var(--m-peach-strong)"} stroke={"none"} />
+        <circle cx={"8.88"} cy={"45.04"} r={"2.5"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"28.72"} cy={"8.8"} r={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
       </g>
     </svg>
   );

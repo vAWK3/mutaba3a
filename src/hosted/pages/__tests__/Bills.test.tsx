@@ -5,12 +5,16 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { page } from './fixtures';
 import { B1, B2, B3, BP1, TODAY, bill, billDetail, billPayment, day, firmProfile, partlyPaid, paymentOnBill, payables } from './billFixtures';
 
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
+
 /** MUT-309: Spent › Bills and the bill drawer (design brief §3, S1–S6). */
 
 const BILLS = `/p/${ORG_A}/expenses/bills`;
 const CATEGORIES = { items: [{ id: 'cat-1', name: 'Office supplies', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] };
 
 beforeEach(() => {
+  trackPortal.mockClear();
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
@@ -348,5 +352,144 @@ describe('Edit (S5)', () => {
     await user.type(amount, '1200');
     await user.click(within(pane).getByRole('button', { name: 'Save' }));
     expect(await within(pane).findByRole('alert')).toHaveTextContent("Paid in part, so the amount can't change.");
+  });
+});
+
+describe('MUT-309 art and motion (Claude Design, 2026-11-29)', () => {
+  /** A bill with 670.00 left; paying it all settles it on the next read. */
+  function settling(routes: Record<string, Handler> = {}) {
+    let state = partlyPaid();
+    let payments = [paymentOnBill()];
+    return portal(`${BILLS}?bill=${B1}`, {
+      'GET /v1/bills': () => ok(page([state])),
+      [`GET /v1/bills/${B1}`]: () => ok(billDetail(state, payments)),
+      'POST /v1/bill-payments': ({ body }) => {
+        const amount = (body as { amount: string }).amount;
+        const left = amount === '670.00' ? '0.00' : '170.00';
+        state = partlyPaid({ paid: amount === '670.00' ? '1170.00' : '1000.00', outstanding: left, status: left === '0.00' ? 'SETTLED' : 'OPEN', paymentState: left === '0.00' ? 'SETTLED' : 'PARTIAL', version: 3 });
+        payments = [...payments, paymentOnBill({ billPaymentId: 'f2222222-2222-4222-8222-222222222222', number: 'BILLPAY-2026-0008', amount })];
+        return ok(billPayment({ amount }), 201);
+      },
+      ...routes,
+    });
+  }
+
+  async function payFromDrawer(user: ReturnType<typeof renderPortal>['user'], amount?: string) {
+    const drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    await user.click(within(drawer).getByRole('button', { name: 'Record payment' }));
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    if (amount) {
+      await user.clear(within(pane).getByLabelText(/^Amount\b/));
+      await user.type(within(pane).getByLabelText(/^Amount\b/), amount);
+    }
+    await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
+  }
+
+  it('the empty Bills list shows the bills-empty scene, its nuqta dropping in', async () => {
+    portal(BILLS);
+    await screen.findByText('No bills yet');
+    const scene = document.querySelector('.hp-bills-empty [data-scene="bills-empty"]');
+    expect(scene).not.toBeNull();
+    expect(scene).toHaveAttribute('data-scene-art', 'bills-empty');
+    expect(scene).not.toHaveAttribute('data-placeholder');
+    expect(scene).toHaveClass('hp-scene--drop-in');
+    expect(scene?.querySelector('[data-part="nuqta"]')).not.toBeNull();
+  });
+
+  it('shows the -rtl drawing in Arabic', async () => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    portal(BILLS);
+    await waitFor(() => expect(document.querySelector('[data-scene="bills-empty"]')).toHaveAttribute('data-scene-art', 'bills-empty-rtl'));
+  });
+
+  it('a filter with nothing in it has no art', async () => {
+    const { user } = portal(BILLS);
+    await screen.findByText('No bills yet');
+    await user.click(screen.getByRole('tab', { name: 'Overdue' }));
+    await waitFor(() => expect(screen.queryByText('No bills yet')).not.toBeInTheDocument());
+    expect(document.querySelector('[data-scene="bills-empty"]')).toBeNull();
+  });
+
+  it('"Left after this" keeps the final figure for screen readers while the digits move, and announces nothing', async () => {
+    const { user } = portal(`${BILLS}?bill=${B1}&billPane=pay`, { [`GET /v1/bills/${B1}`]: () => ok(billDetail(partlyPaid(), [paymentOnBill()])) });
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    const row = within(pane).getByText('Left after this').parentElement!;
+    expect(row.querySelector('[aria-live]')).toBeNull();
+    expect(row.querySelector('.hp-counting[aria-hidden="true"]')).not.toBeNull();
+    await user.clear(within(pane).getByLabelText(/^Amount\b/));
+    await user.type(within(pane).getByLabelText(/^Amount\b/), '500');
+    expect(row.querySelector('.sr-only')).toHaveTextContent('₪170.00');
+    await waitFor(() => expect(row.querySelector('.hp-counting')).toHaveTextContent('₪170.00'), { timeout: 3000 });
+  });
+
+  it('over what is left, the figure is a dash', async () => {
+    const { user } = portal(`${BILLS}?bill=${B1}&billPane=pay`, { [`GET /v1/bills/${B1}`]: () => ok(billDetail(partlyPaid(), [paymentOnBill()])) });
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    await user.clear(within(pane).getByLabelText(/^Amount\b/));
+    await user.type(within(pane).getByLabelText(/^Amount\b/), '900');
+    const row = within(pane).getByText('Left after this').parentElement!;
+    expect(row.querySelector('.hp-counting')).toHaveTextContent('—');
+  });
+
+  it('the last payment: the pill turns to Paid, the bill-paid spot shows, the live region says so and focus goes to the drawer title', async () => {
+    const { user } = settling();
+    await payFromDrawer(user);
+    const drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    expect(await within(drawer).findByText('Payment recorded · ₪0.00 left')).toBeInTheDocument();
+    await waitFor(() => expect(drawer.querySelector('.hp-bill-pill')).toHaveTextContent('Paid'));
+    const spot = drawer.querySelector('[data-scene="bill-paid"]');
+    expect(spot).not.toBeNull();
+    expect(spot).toHaveClass('hp-scene--bill-paid');
+    for (const part of ['paper', 'stamp', 'check']) expect(spot?.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(drawer.querySelector('.drawer-title')));
+  });
+
+  it('the spot shows once: not after Edit and back, and not when the drawer is reopened', async () => {
+    const { user } = settling();
+    await payFromDrawer(user);
+    let drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    await waitFor(() => expect(drawer.querySelector('[data-scene="bill-paid"]')).not.toBeNull());
+
+    await user.click(within(drawer).getByRole('button', { name: 'Edit' }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit bill' });
+    await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
+    drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    expect(drawer.querySelector('[data-scene="bill-paid"]')).toBeNull();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(within(await screen.findByRole('table', { name: 'Bills' })).getByText('Al-Quds Office Supplies'));
+    drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    expect(drawer.querySelector('.hp-bill-pill')).toHaveTextContent('Paid');
+    expect(drawer.querySelector('[data-scene="bill-paid"]')).toBeNull();
+  });
+
+  it('a payment that leaves something owed shows no spot', async () => {
+    const { user } = settling();
+    await payFromDrawer(user, '500');
+    const drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    expect(await within(drawer).findByText('Payment recorded · ₪170.00 left')).toBeInTheDocument();
+    expect(drawer.querySelector('[data-scene="bill-paid"]')).toBeNull();
+  });
+
+  it('counts bill_payment_recorded once the server confirms: currency, paid in full, which payment, where; no amount or vendor', async () => {
+    const { user, api } = settling();
+    await payFromDrawer(user);
+    await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: true, part_number: 2, place: 'drawer' }));
+  });
+
+  it('counts a part payment as not in full', async () => {
+    const { user } = settling();
+    await payFromDrawer(user, '500');
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: false, part_number: 2, place: 'drawer' }));
+  });
+
+  it('counts nothing when the server refuses the payment', async () => {
+    const { user, api } = settling({ 'POST /v1/bill-payments': () => fail(422, 'VALIDATION_FAILED', { reason: 'ALLOCATION_EXCEEDS_OUTSTANDING', billId: B1, outstanding: '170.00' }) });
+    await payFromDrawer(user);
+    await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
+    await screen.findByText("More than what's left (₪170.00)");
+    expect(trackPortal).not.toHaveBeenCalledWith('bill_payment_recorded', expect.anything());
   });
 });

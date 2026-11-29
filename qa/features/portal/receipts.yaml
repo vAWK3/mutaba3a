@@ -181,3 +181,19 @@ features:
       - Category is Travel with "Last used for this vendor" under it and the peach autofill underline
       - Approve sends Travel
       - The chosen category stays and the line goes
+  - id: unsupported-currency
+    title: A receipt in a currency MTB3A doesn't take says so, and Approve is refused until the currency is picked (MUT-633)
+    tier: secondary
+    tickets: [MUT-633]
+    paths:
+      - src/hosted/lib/receiptSuggestion.ts
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - server/src/receipts/**
+    steps:
+      - Open a To-review receipt the reader read as GBP 0.18
+      - Fill the amount and a category and press Approve and file
+      - Pick a currency and press Approve and file
+    expect:
+      - The amount's note reads "The receipt says GBP 0.18. Pick its currency."
+      - Approve is refused with "Pick the currency of this receipt"; nothing is sent
+      - After the pick, POST /v1/receipts/{id}/approve carries the chosen currency

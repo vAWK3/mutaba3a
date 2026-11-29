@@ -103,6 +103,8 @@ import type {
   CreateShareLinkResult,
   ShareLinkRecord,
   ShareLinkRepository,
+  StatementLinkRecord,
+  StatementLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -514,6 +516,17 @@ export class PrismaLedgerStore implements LedgerStore {
     setGetStartedDismissedAt: async (id, dismissedAt, at) => {
       if (dismissedAt === null) await this.prisma.user.updateMany({ where: { id }, data: { getStartedDismissedAt: null, updatedAt: at } });
       else await this.prisma.user.updateMany({ where: { id, getStartedDismissedAt: null }, data: { getStartedDismissedAt: dismissedAt, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
+    markBusiness: async (id, at) => {
+      // MUT-787 (ADR-363): a conditional write, so a repeat, a second business profile or a second device keeps the first time.
+      await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
+      return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
+    recordSignupChoice: async (id, choice, at) => {
+      // MUT-787 (ADR-363): conditional writes, so a repeat or a second device keeps the first time; private never clears business.
+      if (choice === 'business') await this.prisma.user.updateMany({ where: { id, businessAt: null }, data: { businessAt: at, updatedAt: at } });
+      else await this.prisma.user.updateMany({ where: { id, privateChosenAt: null }, data: { privateChosenAt: at, updatedAt: at } });
       return mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
     setMonthlySummaryMail: async (id, choice, at) => {
@@ -1677,6 +1690,66 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   /** MUT-560 (ADR-247). The link's row lock serialises the viewer cap; the failed-PIN count is one conditional UPDATE. */
+  readonly statementLinks: StatementLinkRepository = {
+    create: async (input) => {
+      const live = () => this.prisma.statementLink.findFirst({ where: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, revokedAt: null } });
+      const existing = await live();
+      if (existing) return { kind: 'existing', link: toStatementLink(existing) };
+      try {
+        const row = await translate(() =>
+          this.prisma.statementLink.create({
+            data: { id: input.id, organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, language: input.language, tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at },
+          }),
+        );
+        return { kind: 'created', link: toStatementLink(row) };
+      } catch (err) {
+        // A racing create for the same client and currency won (the partial unique index): answer its link.
+        if (err instanceof UniqueViolation) {
+          const winner = await live();
+          if (winner) return { kind: 'existing', link: toStatementLink(winner) };
+        }
+        throw err;
+      }
+    },
+    listLive: async (organizationId, customerId) =>
+      (await this.prisma.statementLink.findMany({ where: { organizationId, customerId, revokedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toStatementLink),
+    getById: async (organizationId, id) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { id, organizationId } });
+      return row ? toStatementLink(row) : null;
+    },
+    findLive: async (organizationId, customerId, currency) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { organizationId, customerId, currency, revokedAt: null } });
+      return row ? toStatementLink(row) : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const row = await this.prisma.statementLink.findUnique({ where: { tokenDigest } });
+      return row ? toStatementLink(row) : null;
+    },
+    revoke: async ({ organizationId, id, at }) => {
+      const { count } = await this.prisma.statementLink.updateMany({ where: { id, organizationId, revokedAt: null }, data: { revokedAt: at } });
+      if (count === 0) return null;
+      const row = await this.prisma.statementLink.findUnique({ where: { id } });
+      return row ? toStatementLink(row) : null;
+    },
+    restore: async ({ organizationId, id }) => {
+      const row = await this.prisma.statementLink.findFirst({ where: { id, organizationId } });
+      if (!row || row.revokedAt === null) return { kind: 'gone' };
+      try {
+        const { count } = await translate(() => this.prisma.statementLink.updateMany({ where: { id, organizationId, revokedAt: { not: null } }, data: { revokedAt: null } }));
+        if (count === 0) return { kind: 'gone' };
+      } catch (err) {
+        // A newer live link holds the client and currency (the partial unique index).
+        if (err instanceof UniqueViolation) return { kind: 'conflict' };
+        throw err;
+      }
+      const restored = await this.prisma.statementLink.findUnique({ where: { id } });
+      return restored ? { kind: 'restored', link: toStatementLink(restored) } : { kind: 'gone' };
+    },
+    recordOpen: async ({ id, at }) => {
+      await this.prisma.statementLink.updateMany({ where: { id }, data: { openCount: { increment: 1 }, lastOpenedAt: at } });
+    },
+  };
+
   readonly shareLinks: ShareLinkRepository = {
     create: (input) =>
       translate(() =>
@@ -2354,6 +2427,7 @@ export class PrismaLedgerStore implements LedgerStore {
               emailVerifiedAt: input.at,
               trialStartedAt: input.trialStartsAt,
               businessAt: input.businessAt ?? null,
+              privateChosenAt: input.privateChosenAt ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
@@ -4955,6 +5029,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.userIdempotencyKey.deleteMany({ where: { userId } });
         await tx.entitlementGrant.deleteMany({ where: { userId } });
         await tx.billingRetentionEvent.deleteMany({ where: { userId } });
+        // MUT-734: the person's plan changes (also ON DELETE CASCADE).
+        await tx.billingPlanChange.deleteMany({ where: { userId } });
         await tx.billingSubscription.deleteMany({ where: { billingAccount: { userId } } });
         await tx.billingAccount.deleteMany({ where: { userId } });
         await tx.signupReview.deleteMany({ where: { userId } });
@@ -5380,6 +5456,22 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
     data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null },
   });
   return count === 0 ? null : toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: found.id } }));
+}
+
+function toStatementLink(row: Prisma.StatementLinkGetPayload<object>): StatementLinkRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    customerId: row.customerId,
+    currency: row.currency,
+    language: row.language,
+    tokenDigest: row.tokenDigest,
+    createdByUserId: row.createdByUserId,
+    createdAt: row.createdAt,
+    revokedAt: row.revokedAt,
+    openCount: row.openCount,
+    lastOpenedAt: row.lastOpenedAt,
+  };
 }
 
 function toShareLink(row: Prisma.ShareLinkGetPayload<object>): ShareLinkRecord {
@@ -6325,7 +6417,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
  */
 async function insertPerson(
   tx: Prisma.TransactionClient,
-  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null },
+  input: Omit<CreateUserInput, 'setupLink'> & { status: UserStatus; emailVerifiedAt: Date | null; trialStartedAt: Date | null; businessAt?: Date | null; privateChosenAt?: Date | null },
 ) {
   const user = await tx.user.create({
     data: {
@@ -6339,6 +6431,7 @@ async function insertPerson(
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
       businessAt: input.businessAt ?? null,
+      privateChosenAt: input.privateChosenAt ?? null,
       createdAt: input.at,
       updatedAt: input.at,
     },
@@ -6425,6 +6518,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     closure: closureOf(row),
     operatorAt: row.operatorAt,
     businessAt: row.businessAt,
+    privateChosenAt: row.privateChosenAt,
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,

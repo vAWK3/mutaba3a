@@ -4,26 +4,26 @@ import type { SceneArtProps } from './types';
 export function GiftMonthScene({ size = 160, className }: SceneArtProps) {
   return (
     <svg width={size} height={size} viewBox={"0 0 160 160"} className={className} aria-hidden="true" focusable="false">
-      <path d={"M24 140h112"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
-      <path d={"M26 62h108"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} opacity={"0.550"} data-part="limit" />
-      <path d={"M60 116h40l-4 24h-32z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot" />
-      <path d={"M80 106Q75 72.00 80 38.00"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="stem" />
-      <path d={"M80 90q-18-2-22-14q16-2 22 14z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(80.00 90.00) scale(1.0000) translate(-80.00 -90.00)"} />
-      <path d={"M80 76q18-2 22-14q-16-2-22 14z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(80.00 76.00) scale(1.0000) translate(-80.00 -76.00)"} />
-      <path d={"M80 52q-13-1-16-11q12-1 16 11z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} transform={"translate(80.00 52.00) scale(1.0000) translate(-80.00 -52.00)"} />
+      <path d={"M 24,140 l 112,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="ground" />
+      <path d={"M 26,62 l 108,0"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} strokeDasharray={"6 7"} opacity={"0.550"} data-part="limit" />
+      <path d={"M 60,116 l 40,0 l -4,24 l -32,0 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot" />
+      <path d={"M 80,106 Q 75,72 80,38"} fill={"none"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="stem" />
+      <path d={"M 80,90 q -18,-2 -22,-14 q 16,-2 22,14 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 80,76 q 18,-2 22,-14 q -16,-2 -22,14 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+      <path d={"M 80,52 q -13,-1 -16,-11 q 12,-1 16,11 z"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
       <rect x={"54"} y={"106"} width={"52"} height={"12"} rx={"6"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} data-part="pot-rim" />
       <g data-part="bow">
-        <path d={"M80 112l-11-7v14zM80 112l11-7v14z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
-        <circle cx={"80"} cy={"112"} r={"3.5"} fill={"var(--m-primary)"} />
+        <path d={"M 80,112 l -11,-7 l 0,14 z M 80,112 l 11,-7 l 0,14 z"} fill={"var(--m-peach-strong)"} stroke={"var(--m-primary)"} strokeWidth={3} strokeLinecap={"round"} strokeLinejoin={"round"} />
+        <circle cx={"80"} cy={"112"} r={"3.5"} fill={"var(--m-primary)"} stroke={"none"} />
       </g>
-      <circle cx={"80"} cy={"29.95"} r={"9.00"} fill={"var(--m-peach-strong)"} data-part="nuqta" />
+      <circle cx={"80"} cy={"29.95"} r={"9"} fill={"var(--m-peach-strong)"} stroke={"none"} data-part="nuqta" />
       <g data-part="confetti">
-        <rect x={"27.04"} y={"26.00"} width={"8"} height={"8"} rx={"2"} fill={"var(--m-peach-strong)"} transform={"rotate(20 31.04 30.00) translate(31.04 30.00) scale(1.000) translate(-31.04 -30.00)"} />
-        <rect x={"122.80"} y={"13.00"} width={"8"} height={"8"} rx={"2"} fill={"var(--m-primary)"} transform={"rotate(-25 126.80 17.00) translate(126.80 17.00) scale(1.000) translate(-126.80 -17.00)"} />
-        <circle cx={"134.56"} cy={"52.32"} r={"4.00"} fill={"var(--m-peach-strong)"} />
-        <circle cx={"28.08"} cy={"63.04"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"57.60"} cy={"9.84"} r={"3.00"} fill={"var(--m-primary)"} />
-        <circle cx={"103.32"} cy={"4.56"} r={"3.00"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
+        <path d={"M 30.5286953317,25.5571892302 L 34.2874658149,26.9252698035 A 2,2 20 0,1 35.4828107698,29.4886953317 L 34.1147301965,33.2474658149 A 2,2 20 0,1 31.5513046683,34.4428107698 L 27.7925341851,33.0747301965 A 2,2 20 0,1 26.5971892302,30.5113046683 L 27.9652698035,26.7525341851 A 2,2 20 0,1 30.5286953317,25.5571892302 Z"} fill={"var(--m-peach-strong)"} stroke={"none"} />
+        <path d={"M 123.296911379,14.2200053753 L 126.922142527,12.5295323284 A 2,2 -25 0,1 129.579994625,13.496911379 L 131.270467672,17.1221425271 A 2,2 -25 0,1 130.303088621,19.7799946247 L 126.677857473,21.4704676716 A 2,2 -25 0,1 124.020005375,20.503088621 L 122.329532328,16.8778574729 A 2,2 -25 0,1 123.296911379,14.2200053753 Z"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"134.56"} cy={"52.32"} r={"4"} fill={"var(--m-peach-strong)"} stroke={"none"} />
+        <circle cx={"28.08"} cy={"63.04"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"57.6"} cy={"9.84"} r={"3"} fill={"var(--m-primary)"} stroke={"none"} />
+        <circle cx={"103.32"} cy={"4.56"} r={"3"} fill={"var(--m-field-bg)"} stroke={"var(--m-primary)"} strokeWidth={2} />
       </g>
     </svg>
   );

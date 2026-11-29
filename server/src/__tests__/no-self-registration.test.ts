@@ -19,7 +19,10 @@ const FORBIDDEN = /sign-?up|register|invite|forgot|reset/i;
  * account; signing up from it creates one only for the invited address, which the mailed link proves, and signs no one
  * in (the person signs in afterwards, as after /setup). Behind ACCOUNTANT_ACCESS.
  */
-const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set(['/v1/signups', '/oauth/register', '/v1/accountant-invites/check', '/v1/accountant-invites/accept', '/v1/accountant-invites/signup']);
+/**
+ * MUT-787: `/v1/me/signup-choice` records business or private on a signed-in account that already exists; it creates nothing.
+ */
+const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set(['/v1/signups', '/oauth/register', '/v1/accountant-invites/check', '/v1/accountant-invites/accept', '/v1/accountant-invites/signup', '/v1/me/signup-choice']);
 /**
  * The operator surface: /admin/ (the token) and, since MUT-459 (ADR-212), /v1/operator/ (a signed-in operator; 404 for
  * everyone else). Its signup-review routes decide on someone else's signup; they open no door to anyone.
@@ -137,6 +140,9 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/share-links/unlock',
       'POST /v1/sign-in-codes',
       'POST /v1/signups',
+      // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
+      'POST /v1/statement-links/pdf',
+      'POST /v1/statement-links/view',
       // MUT-710 (D5): resends the second step's emailed code for a challenge token; mails only that challenge's person.
       'POST /v1/two-factor/email-code',
     ]);

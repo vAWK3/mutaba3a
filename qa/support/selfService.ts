@@ -294,6 +294,17 @@ export function lapsePasskeyPromptHide(email: string): void {
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 
+/** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
+export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en'): Promise<void> {
+  const { origin } = liveState();
+  const asked = await fetch(`${origin}/v1/signups`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+  });
+  expect(asked.status, `signup ${await asked.clone().text()}`).toBe(202);
+}
+
 /** Sign a page's browser in through the portal's own form. */
 export async function signInThroughForm(page: Page, email: string, password: string, language: 'en' | 'ar' = 'en'): Promise<void> {
   await page.goto('/sign-in');
