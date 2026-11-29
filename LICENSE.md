@@ -2,7 +2,7 @@
 
 ## Mutaba3a Personal & Educational License (MPEL) v1.0
 
-Copyright (c) 2026 elMokhtbr and contributors.
+Copyright (c) 2026 Barmajiyat Ltd and contributors.
 
 This license governs the use, copying, modification, and distribution of the Mutaba3a software and associated source code (the “Software”).
 

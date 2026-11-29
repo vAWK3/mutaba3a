@@ -2,7 +2,7 @@
 
 - **Date:** 2026-10-08
 - **Input:** the approved "MUT/MAL Money v1" joint plan (sections 1–19), section 18.1 "Mandatory repository audit"
-- **Repos audited:** `elMokhtbr/Mutaba3a/mini-crm` at `9c10354` (v0.0.63); `Barmajiyat/Malafat/dev/web/crm-platform` at current main
+- **Repos audited:** `Barmajiyat/Mutaba3a/mini-crm` at `9c10354` (v0.0.63); `Barmajiyat/Malafat/dev/web/crm-platform` at current main
 - **Feeds:** MUT-32 (architecture decision), MUT-26 (extraction feasibility), MAL-869/870/871 (CRM-side spikes), MAL-939 (epic)
 - **Status:** findings complete; one decision required before Milestone 1 can be proposed
 
