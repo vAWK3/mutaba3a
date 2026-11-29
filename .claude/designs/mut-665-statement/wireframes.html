@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTB3A Client Statement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+/* MUT-665 wireframes. MTB3A roles (as in mut-710-wireframes.html); Plex stands in for Thmanyah. One dataset everywhere: the P1 dataset (balance 4,500 ₪). */
+:root {
+  --bg: #FCF6ED; --surface: #FFFCF7; --field: #F4F2FB; --line: #E6E2ED;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --on-primary: #FFFCF7;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --mint: #BAEBD4; --mint-ink: #00513E; --overlay: rgba(57,47,75,.28); --frame: #D9D3E3; --paper-desk: #E9E5DF;
+  --font: "IBM Plex Sans Arabic", "IBM Plex Sans Hebrew", "Thmanyah Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #221B2D; --surface: #2E273C; --field: #3B334C; --line: #4B435A; --ink: #F4EEE4; --ink2: #BAB3C8;
+  --primary: #BCA9F7; --on-primary: #221B2D; --lav: #453A64; --lav-ink: #DBCEFF;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99; --mint: #134E39; --mint-ink: #A5E9CA;
+  --overlay: rgba(10,6,16,.5); --frame: #4B435A; --paper-desk: #17121F; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #221B2D; --surface: #2E273C; --field: #3B334C; --line: #4B435A; --ink: #F4EEE4; --ink2: #BAB3C8;
+  --primary: #BCA9F7; --on-primary: #221B2D; --lav: #453A64; --lav-ink: #DBCEFF;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99; --mint: #134E39; --mint-ink: #A5E9CA;
+  --overlay: rgba(10,6,16,.5); --frame: #4B435A; --paper-desk: #17121F; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; margin: 0 }
+button, select, textarea, input { font: inherit; color: inherit }
+.wrap { padding: 20px max(16px, env(safe-area-inset-left, 0px)) 48px; max-width: 1400px; margin: 0 auto; display: grid; gap: 18px }
+header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between }
+header.top h1 { font-size: 26px; margin: 0; font-weight: 700 }
+header.top p { margin: 4px 0 0; color: var(--ink2); font-size: 14px; max-width: 70ch }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.ctl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); gap: 2px }
+.seg button { border: 0; background: none; color: var(--ink2); font-size: 13px; padding: 5px 11px; border-radius: 999px; cursor: pointer; min-height: 30px }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 500 }
+.flows { display: flex; flex-wrap: wrap; gap: 6px }
+.flows button { font-size: 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 14px; cursor: pointer; min-height: 40px }
+.flows button[aria-current="true"] { border-color: var(--primary); background: var(--lav); color: var(--lav-ink); font-weight: 500 }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+.stepbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px }
+.stepbar strong { font-size: 17px }
+.stepbar .note { color: var(--ink2); font-size: 13px; margin: 2px 0 0; max-width: 90ch; direction: ltr; text-align: left }
+.stepbar .what { min-width: 0; flex: 1 1 520px }
+.pager { display: flex; gap: 6px; align-items: center }
+.pager button { font-size: 13px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 12px; cursor: pointer; min-height: 36px }
+.pager button:disabled { opacity: .4; cursor: default }
+.pager span { font-family: var(--mono); font-size: 12px; color: var(--ink2) }
+.steps { display: flex; flex-wrap: wrap; gap: 4px }
+.steps button { font-size: 12px; border: 1px solid var(--line); background: none; border-radius: 8px; padding: 3px 9px; cursor: pointer; color: var(--ink2); min-height: 28px }
+.steps button[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start }
+.stage.single { grid-template-columns: minmax(0, 1fr) }
+@media (max-width: 1150px) { .stage { grid-template-columns: minmax(0, 1fr) } .phone-col { justify-self: center } }
+.label { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); margin: 0 0 8px; direction: ltr; text-align: left }
+.scroll-x { overflow-x: auto; border-radius: 16px }
+
+/* desktop frame */
+.desk { width: 940px; height: 700px; border: 1px solid var(--frame); border-radius: 16px; background: var(--bg); position: relative; overflow: hidden }
+.chrome { height: 34px; display: flex; align-items: center; gap: 6px; padding-inline: 12px; border-bottom: 1px solid var(--line); background: var(--surface); direction: ltr }
+.chrome i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: block }
+.chrome .url { margin-inline-start: 12px; font-family: var(--mono); font-size: 11px; color: var(--ink2) }
+.desk .page { padding: 22px 36px; height: calc(100% - 34px); position: relative; overflow: hidden }
+.pill { display: flex; gap: 4px; justify-content: center; margin-bottom: 18px }
+.pill span { font-size: 12px; padding: 5px 13px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink2) }
+.pill span.on { background: var(--lav); color: var(--lav-ink); border-color: transparent }
+.client-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 12px }
+.client-head h2 { margin: 0; font-size: 24px }
+.client-head .sub { font-size: 12px; color: var(--ink2) }
+.tabs { display: flex; gap: 2px; padding: 3px; background: var(--field); border-radius: 999px; width: max-content; margin-bottom: 12px }
+.tabs span { font-size: 13px; padding: 5px 14px; border-radius: 999px; color: var(--ink2) }
+.tabs span.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08) }
+.btn { border: 0; border-radius: 12px; min-height: 40px; padding: 0 16px; cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+.btn.primary { background: var(--primary); color: var(--on-primary); font-weight: 600 }
+.btn.quiet { background: var(--field); color: var(--ink) }
+.btn.danger { background: var(--field); color: var(--rose-ink); font-weight: 600 }
+.btn:disabled { opacity: .45; cursor: default }
+.mini-ledger { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; font-size: 12.5px }
+.mini-ledger div { display: grid; grid-template-columns: 90px 1fr 80px 80px 90px; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--line) }
+.mini-ledger div:first-child { border-top: 0; color: var(--ink2); background: var(--field) }
+.mini-ledger .num { text-align: end; font-variant-numeric: tabular-nums }
+.overlay { position: absolute; inset: 0; background: var(--overlay) }
+.dialog { position: absolute; inset-inline: 0; margin-inline: auto; top: 26px; width: 620px; max-height: calc(100% - 52px); overflow: auto; background: var(--surface); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.2); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px }
+.dialog h3 { margin: 0; font-size: 18px }
+.radio-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.rcard { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--field); cursor: pointer; border: 0; text-align: start }
+.rcard[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--primary); background: var(--lav); color: var(--lav-ink) }
+.rcard b { display: block; font-size: 14px }
+.rcard small { font-size: 11.5px; color: var(--ink2) }
+.rcard[aria-checked="true"] small { color: var(--lav-ink) }
+.thumb { flex: none; background: #fff; border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.2); padding: 4px; display: flex; flex-direction: column; gap: 2px }
+.thumb.p { width: 36px; height: 50px } .thumb.l { width: 50px; height: 36px }
+.thumb i { display: block; height: 2px; background: #c9c9c9 } .thumb i.k { height: 4px; width: 60%; background: #111 } .thumb i.r { height: 1px; background: #111 }
+.fields { display: flex; gap: 10px; flex-wrap: wrap }
+.field { flex: 1 1 150px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink2) }
+.field select, .field textarea { background: var(--field); border: 0; border-radius: 10px; padding: 8px 10px; min-height: 38px; color: var(--ink); resize: none }
+.fold { overflow: hidden; transition: max-height 350ms cubic-bezier(.2,.8,.2,1), opacity 200ms; max-height: 90px }
+.fold.closed { max-height: 0; opacity: 0 }
+.row-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap }
+.msg { padding: 9px 12px; border-radius: 10px; font-size: 13px; display: flex; align-items: center; gap: 10px; justify-content: space-between }
+.msg.status { background: var(--field); color: var(--ink2) }
+.msg.alert { background: var(--rose); color: var(--rose-ink) }
+.msg.warn { background: var(--butter); color: var(--butter-ink) }
+.bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; width: 160px } .bar i { display: block; height: 100%; width: 55%; background: var(--primary) }
+.linkbox { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px }
+.linkbox .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
+.linkbox h4 { margin: 0; font-size: 14px }
+.chip { font-size: 11.5px; padding: 2px 10px; border-radius: 999px; font-weight: 600 }
+.chip.on { background: var(--mint); color: var(--mint-ink) }
+.urlrow { display: flex; gap: 8px; align-items: center }
+.urlrow input { flex: 1; min-width: 0; direction: ltr; text-align: left; font-family: var(--mono); font-size: 12px; background: var(--field); border: 0; border-radius: 10px; padding: 8px 10px }
+.meta { font-size: 12px; color: var(--ink2) }
+.toast { position: absolute; inset-inline: 0; margin-inline: auto; bottom: 22px; width: max-content; max-width: 90%; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 9px 16px; font-size: 13px; display: flex; gap: 14px; align-items: center }
+.toast .undo { color: var(--lav); font-weight: 600 }
+.toast .drain { width: 60px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden } .toast .drain i { display: block; height: 100%; width: 40%; background: var(--lav) }
+.confirm { position: absolute; inset-inline: 0; margin-inline: auto; top: 200px; width: 320px; background: var(--surface); border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 16px; display: grid; gap: 12px; z-index: 3 }
+.confirm b { font-size: 15px }
+.newtab { position: absolute; top: 18px; inset-inline-end: 18px; width: 380px; height: 560px; border: 1px solid var(--frame); border-radius: 12px; background: var(--paper-desk); box-shadow: 0 18px 40px rgba(0,0,0,.2); overflow: hidden }
+.newtab .chrome .url { font-size: 10px }
+
+/* phone frame */
+.phone { width: 375px; height: 780px; border-radius: 46px; padding: 11px; background: #1d1d1f; flex: none }
+.screen { width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: var(--bg); position: relative }
+.screen .app { padding: 54px 16px 0; display: flex; flex-direction: column; gap: 10px }
+.screen .topbar { display: flex; justify-content: space-between; font-size: 15px; color: var(--primary) }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; top: 64px; background: var(--surface); border-radius: 26px 26px 0 0; padding: 12px 16px 22px; display: flex; flex-direction: column; gap: 10px; overflow: hidden }
+.grabber { width: 38px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; flex: none }
+.sheet h3 { margin: 0; font-size: 18px }
+.list { border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; font-size: 14px }
+.list div { display: flex; justify-content: space-between; padding: 10px 12px; border-top: 1px solid var(--line) } .list div:first-child { border-top: 0 }
+.list span:first-child { color: var(--ink2) }
+.sheet .big { min-height: 50px; border-radius: 16px; font-size: 16px; width: 100%; margin-top: auto }
+.menu { position: absolute; top: 96px; inset-inline-end: 16px; width: 210px; background: var(--surface); border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.2); font-size: 14px; overflow: hidden; z-index: 2 }
+.menu div { padding: 11px 14px; border-top: 1px solid var(--line) } .menu div:first-child { border-top: 0 } .menu div.hi { background: var(--lav); color: var(--lav-ink); font-weight: 600 }
+.share { position: absolute; inset-inline: 8px; bottom: 8px; top: 140px; background: #f2f2f7; color: #1d1d1f; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 12px; direction: ltr }
+.share .file { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid rgba(0,0,0,.1); padding-bottom: 12px }
+.share .apps { display: flex; justify-content: space-between; font-size: 11px; text-align: center }
+.share .apps span { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 62px } .share .apps i { width: 52px; height: 52px; border-radius: 13px; background: #d1d1d6; display: block }
+.share .acts { background: #fff; border-radius: 12px } .share .acts div { padding: 11px 14px; border-top: 1px solid rgba(0,0,0,.06); font-size: 15px } .share .acts div:first-child { border-top: 0 }
+
+/* paper */
+.paper-stage { background: var(--paper-desk); border-radius: 16px; padding: 24px; display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; align-items: flex-start }
+.paper-wrap { position: relative; flex: none }
+.paper-cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; direction: ltr; text-align: left }
+.paper { background: #fff; color: #1a1a1a; box-shadow: 0 2px 14px rgba(0,0,0,.14); transform-origin: top left; position: absolute; top: 0; left: 0; display: flex; flex-direction: column }
+.paper.a4p { width: 794px; height: 1123px; padding: 56px 56px 40px; gap: 18px }
+.paper.a4l { width: 1123px; height: 794px; padding: 40px 48px 30px; gap: 12px }
+.paper table { width: 100%; border-collapse: collapse }
+.paper th, .paper td { padding: 7px 6px; text-align: start; vertical-align: top }
+.paper td.n, .paper th.n { text-align: end; font-variant-numeric: tabular-nums }
+.paper .logo { border: 1.5px dashed #8a8a8a; border-radius: 8px; display: grid; place-items: center; font-size: 11px; color: #5f5f64; flex: none }
+.paper .foot { margin-top: auto; display: flex; align-items: center; gap: 10px; border-top: 1px solid #c9c9c9; padding-top: 10px; font-size: 11px; color: #5f5f64 }
+.paper .mark { width: 18px; height: 18px; border-radius: 5px; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; flex: none }
+.paper .box { align-self: flex-end; min-width: 300px; border-radius: 10px; padding: 12px 18px }
+.paper .runhead { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; font-size: 12px; color: #4a4a4a; gap: 12px }
+.slot { border: 1.5px dashed var(--primary); border-radius: 12px; display: grid; place-items: center; color: var(--primary); font-size: 11px; text-align: center; padding: 6px; direction: ltr }
+
+/* live page */
+.live { background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line); padding: 24px; display: flex; flex-direction: column; gap: 14px }
+.live table { width: 100%; border-collapse: collapse; font-size: 13.5px }
+.live th { font-size: 11.5px; color: var(--ink2); font-weight: 500; background: var(--field); padding: 8px 10px; text-align: start }
+.live td { padding: 8px 10px; border-top: 1px solid var(--line) }
+.live .n { text-align: end; font-variant-numeric: tabular-nums }
+.duebox { border: 1.5px solid var(--ink); border-radius: 12px; padding: 10px 16px }
+.duebox .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums }
+.off { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 70px 24px }
+.off h2 { margin: 0; font-size: 20px } .off p { margin: 0; color: var(--ink2) }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; direction: ltr; text-align: left }
+.notes div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--ink2) }
+.notes b { color: var(--ink); display: block; font-size: 13px; margin-bottom: 2px }
+@media (prefers-reduced-motion: reduce) { .fold { transition: none } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>MUT-665 · Client statement</h1>
+      <p>Print, save or send a client's statement: "For the client" (P1) and "For the accountant" (P3), the live link, and its public page. One dataset throughout (balance 4,500 ₪). Dashed purple boxes are Claude Design slots.</p>
+    </div>
+    <div class="controls">
+      <span class="ctl">UI <span class="seg" id="ui-lang"><button data-v="ar">العربية</button><button data-v="en">English</button></span></span>
+      <span class="ctl">Statement <span class="seg" id="pdf-lang"><button data-v="ar">العربية</button><button data-v="he">עברית</button><button data-v="en">English</button></span></span>
+      <span class="ctl">Viewer <span class="seg" id="viewer"><button data-v="owner">Owner</button><button data-v="acc">Accountant</button></span></span>
+      <span class="ctl">Theme <span class="seg" id="theme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></span></span>
+    </div>
+  </header>
+
+  <nav class="flows" id="flows" aria-label="Flows"></nav>
+
+  <div class="stepbar">
+    <div class="what"><strong id="step-title"></strong><p class="note" id="step-note"></p></div>
+    <div class="pager"><button id="prev" type="button">‹</button><span id="count"></span><button id="next" type="button">›</button></div>
+  </div>
+  <div class="steps" id="steps"></div>
+
+  <main id="stage"></main>
+
+  <section class="notes" id="notes"></section>
+</div>
+
+<script>
+// ───────────────────────── data: the P1 dataset ─────────────────────────
+const ROWS = [
+  { date: '02/10/2026', ref: 'O-118', due: '01/11/2026', debit: '3,400.00', credit: '', bal: '3,400.00', doc: 1031, t: 0 },
+  { date: '20/10/2026', ref: 'P-342', due: '', debit: '', credit: '1,400.00', bal: '2,000.00', doc: 2205, t: 1 },
+  { date: '01/11/2026', ref: 'O-131', due: '01/12/2026', debit: '6,000.00', credit: '', bal: '8,000.00', doc: 1044, t: 0 },
+  { date: '05/11/2026', ref: 'P-355', due: '', debit: '', credit: '2,000.00', bal: '6,000.00', doc: 2210, t: 1 },
+  { date: '12/11/2026', ref: 'C-3', due: '', debit: '', credit: '500.00', bal: '5,500.00', doc: 3, t: 2 },
+  { date: '22/11/2026', ref: 'P-371', due: '', debit: '', credit: '1,000.00', bal: '4,500.00', doc: null, t: 3 }
+];
+const TOTALS = { debit: '9,400.00', credit: '4,900.00', bal: '4,500.00' };
+const TOKEN = 'q7Kd2Xr9pLmA4tZ0bN3wYe';
+const LINK = 'https://app.mtb3a.com/s/' + TOKEN;
+
+// statement (PDF and live page) strings: ar / he / en
+const P = {
+  ar: { dir: 'rtl', biz: 'استوديو نور للتصميم', meta1: 'ע.מ. 301234567 · شارع الكرمة 12، حيفا', meta2: '04-8123456 · studio@nour.co.il', metaShort: 'ע.מ. 301234567 · حيفا',
+    title: 'بطاقة حساب العميل', notTax: 'كشف حساب للاطلاع · ليس مستنداً ضريبياً', notTaxShort: 'ليس مستنداً ضريبياً', to: 'إلى', client: 'شركة الأفق م.ض.', clientMeta: 'ח.פ. 514392817 · شارع هرتسل 40، حيفا',
+    periodL: 'الفترة', period: '1 تشرين الأول – 30 تشرين الثاني 2026', currency: 'العملة: شيكل جديد (₪)', cur: 'شيكل جديد (₪)', issued: 'تاريخ الإصدار: 30 تشرين الثاني 2026', printed: 'طُبع 30/11/2026 14:20',
+    c6: ['التاريخ', 'الحركة', 'المستند', 'مدين', 'دائن', 'الرصيد'], c9: ['التاريخ', 'رقم القيد', 'الحركة', 'نوع المستند', 'رقم المستند', 'الاستحقاق', 'مدين', 'دائن', 'الرصيد'],
+    opening: 'رصيد افتتاحي', totals: 'المجموع', totalsClose: 'المجموع والرصيد الختامي', carriedNext: 'يُنقل إلى الصفحة التالية', carriedFwd: 'منقول من الصفحة السابقة',
+    dueL: 'الرصيد المستحق حتى 30 تشرين الثاني 2026', dueShort: 'الرصيد المستحق', note: 'يرجى إبلاغنا خلال 14 يوماً بأي ملاحظة على هذا الكشف.', made: 'أُعدّ عبر متابعة · mtb3a.com', page: (x, y) => `صفحة ${x} من ${y}`,
+    qr: 'امسح الرمز لفتح الكشف الحي', sign: 'دُقّق بواسطة / الختم', logo: 'شعار العمل', mark: 'م',
+    mv: ['تصميم الموقع · المرحلة 1', 'دفعة · تحويل بنكي', 'المرحلة 2', 'دفعة · تحويل بنكي', 'خصم المرحلة 1', 'دفعة · شيك'], chq: 'دفعة · شيك 004512',
+    types: ['فاتورة ضريبية', 'إيصال', 'إشعار دائن', '—'],
+    live: 'كشف حساب', updated: 'محدّث حتى 30 تشرين الثاني 2026', download: 'تنزيل PDF', offT: 'هذا الرابط لم يعد فعّالاً', offB: 'تواصل مع استوديو نور للتصميم.' },
+  he: { dir: 'rtl', biz: 'סטודיו נור לעיצוב', meta1: 'עוסק מורשה 301234567 · רחוב הכרמל 12, חיפה', meta2: '04-8123456 · studio@nour.co.il', metaShort: 'עוסק מורשה 301234567 · חיפה',
+    title: 'כרטסת לקוח', notTax: 'דף חשבון לעיון · אינו מסמך מס', notTaxShort: 'אינו מסמך מס', to: 'לכבוד', client: 'הורייזן בע"מ', clientMeta: 'ח.פ. 514392817 · רחוב הרצל 40, חיפה',
+    periodL: 'תקופה', period: '1 באוקטובר – 30 בנובמבר 2026', currency: 'מטבע: שקל חדש (₪)', cur: 'שקל חדש (₪)', issued: 'תאריך הפקה: 30 בנובמבר 2026', printed: 'הודפס ב-30/11/2026 14:20',
+    c6: ['תאריך', 'תנועה', 'מסמך', 'חובה', 'זכות', 'יתרה'], c9: ['תאריך', 'מס׳ פעולה', 'תנועה', 'סוג מסמך', 'מס׳ מסמך', 'תאריך פירעון', 'חובה', 'זכות', 'יתרה'],
+    opening: 'יתרת פתיחה', totals: 'סה"כ', totalsClose: 'סה"כ ויתרת סגירה', carriedNext: 'מועבר לעמוד הבא', carriedFwd: 'מועבר מהעמוד הקודם',
+    dueL: 'יתרה לתשלום נכון ל-30 בנובמבר 2026', dueShort: 'יתרה לתשלום', note: 'נבקש לקבל הערות על דף חשבון זה בתוך 14 יום.', made: 'הופק באמצעות MTB3A · mtb3a.com', page: (x, y) => `עמוד ${x} מתוך ${y}`,
+    qr: 'סרקו את הקוד לפתיחת דף החשבון המעודכן', sign: 'נבדק על ידי / חותמת', logo: 'לוגו העסק', mark: 'מ',
+    mv: ['עיצוב אתר · שלב 1', 'תשלום · העברה בנקאית', 'שלב 2', 'תשלום · העברה בנקאית', 'הנחה על שלב 1', 'תשלום · שיק'], chq: 'תשלום · שיק 004512',
+    types: ['חשבונית מס', 'קבלה', 'חשבונית זיכוי', '—'],
+    live: 'דף חשבון', updated: 'מעודכן ל-30 בנובמבר 2026', download: 'הורדת PDF', offT: 'הקישור הזה כבר לא פעיל', offB: 'פנו לסטודיו נור לעיצוב.' },
+  en: { dir: 'ltr', biz: 'Nour Design Studio', meta1: 'Licensed dealer 301234567 · 12 HaKarmel St, Haifa', meta2: '04-8123456 · studio@nour.co.il', metaShort: 'Licensed dealer 301234567 · Haifa',
+    title: 'Client ledger card', notTax: 'Statement for information · not a tax document', notTaxShort: 'Not a tax document', to: 'To', client: 'Horizon Ltd', clientMeta: 'Co. 514392817 · 40 Herzl St, Haifa',
+    periodL: 'Period', period: '1 October – 30 November 2026', currency: 'Currency: new shekel (₪)', cur: 'New shekel (₪)', issued: 'Issued: 30 November 2026', printed: 'Printed 30/11/2026 14:20',
+    c6: ['Date', 'Movement', 'Document', 'Debit', 'Credit', 'Balance'], c9: ['Date', 'Entry no.', 'Movement', 'Document type', 'Document no.', 'Due', 'Debit', 'Credit', 'Balance'],
+    opening: 'Opening balance', totals: 'Totals', totalsClose: 'Totals and closing balance', carriedNext: 'Carried to the next page', carriedFwd: 'Carried forward from the previous page',
+    dueL: 'Balance owed as of 30 November 2026', dueShort: 'Balance owed', note: 'Please let us know within 14 days of any remark on this statement.', made: 'Prepared with MTB3A · mtb3a.com', page: (x, y) => `Page ${x} of ${y}`,
+    qr: 'Scan to open the live statement', sign: 'Checked by / stamp', logo: 'Business logo', mark: 'M',
+    mv: ['Website · phase 1', 'Payment · bank transfer', 'Phase 2', 'Payment · bank transfer', 'Phase 1 discount', 'Payment · cheque'], chq: 'Payment · cheque 004512',
+    types: ['Tax invoice', 'Receipt', 'Credit note', '—'],
+    live: 'Statement', updated: 'Up to date as of 30 November 2026', download: 'Download PDF', offT: 'This statement link is no longer active', offB: 'Contact Nour Design Studio.' }
+};
+
+// app strings: ar / en (neither app has a Hebrew UI; Hebrew lives in the statement only)
+const U = {
+  ar: { dir: 'rtl', profile: 'استوديو نور', tabs: ['الرئيسية', 'المستحق', 'المقبوض', 'المصروف', 'العملاء'], client: 'شركة الأفق', clientSub: 'ח.פ. 514392817', ledger: 'بطاقة الحساب', docs: 'المستندات', details: 'التفاصيل',
+    printBtn: 'طباعة / حفظ PDF', dlgTitle: 'كشف حساب · شركة الأفق', forClient: 'للعميل', forClientSub: 'A4 عمودي · ترويسة عملك', forAcc: 'للمحاسب', forAccSub: 'A4 أفقي · كل الأعمدة',
+    period: 'الفترة', periodVal: '1 تشرين الأول – 30 تشرين الثاني 2026', periodShort: '1 تشرين الأول – 30 تشرين الثاني', emptyPeriod: '1 – 31 آب 2026', currency: 'العملة', lang: 'لغة الكشف',
+    note: 'ملاحظة للعميل', noteVal: 'يرجى إبلاغنا خلال 14 يوماً بأي ملاحظة.', cancel: 'إلغاء', open: 'فتح PDF', make: 'إنشاء PDF', making: 'يُنشأ الكشف…', slow: 'الكشف طويل، ما زال يُنشأ…',
+    failed: 'تعذّر إنشاء الكشف.', retry: 'حاول مجدداً', popup: 'منع المتصفح فتح التبويب.', download: 'تنزيل PDF', empty: 'لا حركات في هذه الفترة', offline: 'يحتاج اتصالاً',
+    linkT: 'رابط الكشف الحي', linkB: 'أي شخص لديه الرابط يفتح الكشف.', none: 'لا رابط مفعّل', create: 'إنشاء رابط', on: 'مفعّل', meta: 'فُتح 3 مرات · أُنشئ 22 تشرين الثاني', copy: 'نسخ', share: 'مشاركة', off: 'إطفاء الرابط',
+    copied: 'نُسخ الرابط', offToast: 'أُطفئ الرابط', undo: 'تراجع', confirmOff: 'إطفاء الرابط؟', confirmBtn: 'إطفاء', send: 'إرسال كشف حساب', menu: ['تسجيل دفعة', 'مستحق جديد', 'إرسال كشف حساب', 'تعديل'],
+    back: '‹ العملاء', edit: 'تعديل', owes: 'المستحق', file: 'كشف-حساب-شركة-الأفق-2026-11.pdf', fileMeta: 'PDF · صفحة واحدة', apps: ['WhatsApp', 'Mail', 'Messages', 'Files'], acts: ['Print', 'Save to Files', 'Copy'] },
+  en: { dir: 'ltr', profile: 'Nour Studio', tabs: ['Home', 'Owed', 'Paid', 'Spent', 'Clients'], client: 'Horizon Ltd', clientSub: 'Co. 514392817', ledger: 'Ledger card', docs: 'Documents', details: 'Details',
+    printBtn: 'Print / Save PDF', dlgTitle: 'Statement · Horizon Ltd', forClient: 'For the client', forClientSub: 'A4 portrait · your letterhead', forAcc: 'For the accountant', forAccSub: 'A4 landscape · all columns',
+    period: 'Period', periodVal: '1 Oct – 30 Nov 2026', periodShort: '1 Oct – 30 Nov', emptyPeriod: '1 – 31 Aug 2026', currency: 'Currency', lang: 'Statement language',
+    note: 'Note to the client', noteVal: 'Please let us know within 14 days of any remark.', cancel: 'Cancel', open: 'Open PDF', make: 'Make PDF', making: 'Making the statement…', slow: 'Long statement, still making it…',
+    failed: 'The statement couldn’t be made.', retry: 'Try again', popup: 'The browser blocked the new tab.', download: 'Download PDF', empty: 'No movements in this period', offline: 'Needs a connection',
+    linkT: 'Live statement link', linkB: 'Anyone with the link can open the statement.', none: 'No active link', create: 'Create link', on: 'On', meta: 'Opened 3 times · created 22 Nov', copy: 'Copy', share: 'Share', off: 'Turn off the link',
+    copied: 'Link copied', offToast: 'Link turned off', undo: 'Undo', confirmOff: 'Turn off the link?', confirmBtn: 'Turn off', send: 'Send statement', menu: ['Record payment', 'New Owed', 'Send statement', 'Edit'],
+    back: '‹ Clients', edit: 'Edit', owes: 'Owed', file: 'statement-horizon-ltd-2026-11.pdf', fileMeta: 'PDF · 1 page', apps: ['WhatsApp', 'Mail', 'Messages', 'Files'], acts: ['Print', 'Save to Files', 'Copy'] }
+};
+const LANG_NAMES = { ar: 'العربية', he: 'עברית', en: 'English' };
+
+// ───────────────────────── flows and steps ─────────────────────────
+// Each "send" step is one state, drawn twice: the portal dialog and the phone sheet.
+const FLOWS = [
+  { id: 'send', name: 'Print / send', steps: [
+    { t: 'Entry points', s: { entry: true }, n: 'Portal: "Print / Save PDF" on the client page\'s ledger card. Phone: the ledger card ⋯ menu › "Send statement" (also from the client screen, MUT-663 A). Signed out (local mode), the portal hides the button.' },
+    { t: 'Pick: for the client', s: { layout: 'client', link: 'on' }, n: 'Layout radio cards, period and currency prefilled from the card, statement language (defaults to the UI language; Hebrew is pickable here only, D17), note. Portal dialog 200 ms fade; phone sheet rises (MMotion.nav 420 ms). Focus lands on the first layout card. The phone sheet gains the language row the canvas board lacked.' },
+    { t: 'Pick: for the accountant', s: { layout: 'acc', link: 'on' }, n: 'The note folds away (MMotion.toggle 350 ms) because the accountant layout never prints it. The last layout picked is remembered per profile.' },
+    { t: 'Making', s: { layout: 'client', link: 'on', making: true }, n: 'Nothing changes for 400 ms (loaderDelay), then the status line with a progress bar; after 3 s the "still making it" line. role=status. Reduce Motion: a static bar. The server renders with the MUT-640 engine; figures come from buildStatement, so they match the card.' },
+    { t: 'Failed', s: { layout: 'client', link: 'on', failed: true }, n: 'Inline error with Try again (repeats the same request), never a modal. Phone: mediumImpact once. Portal only: if the browser blocks the new tab, a Download PDF link instead.' },
+    { t: 'Ready', s: { layout: 'client', link: 'on', ready: true }, n: 'Portal: the PDF opens in a new tab through openPdf(); the browser prints or saves it. Phone: the system share sheet with the file named in the statement\'s language; lightImpact when ready. The temp file is deleted after the sheet closes.' },
+    { t: 'No link yet', s: { layout: 'client', link: 'none' }, n: 'Owner only. One live link per client and currency (D23); creating again returns the existing one. A link is never created by printing.' },
+    { t: 'Link on · copied', s: { layout: 'client', link: 'on', copied: true }, n: 'Copy writes the link to the clipboard; "Link copied" toast 2 s; phone lightImpact. Phone also has Share (shareText). The URL is on app.mtb3a.com.' },
+    { t: 'Turn off · confirm', s: { layout: 'client', link: 'on', confirm: true }, n: 'A short confirm before turning off.' },
+    { t: 'Turned off · Undo', s: { layout: 'client', link: 'none', undo: true }, n: 'The section returns to "No active link" and a 6 s toast with Undo (restore, allowed for 10 minutes while no newer link exists). The old URL now shows the off page (410).' },
+    { t: 'Accountant viewer', s: { layout: 'acc', link: 'hidden', viewer: 'acc' }, n: 'An accountant can print both layouts; "For the accountant" is preselected. The live link section is hidden (link routes answer 403).' },
+    { t: 'Empty period · offline', s: { layout: 'client', link: 'on', empty: true }, n: 'No movements in the period: Open / Make is disabled with "No movements in this period". Phone offline: the button is disabled with "Needs a connection".' }
+  ]},
+  { id: 'p1', name: 'PDF · For the client', steps: [
+    { t: 'P1 · with logo', s: { pdf: 'p1', logo: true, pages: 1 }, n: 'A4 portrait. Letterhead from MUT-646 (logo and issuer details), client block, period, debit/credit/balance table with an opening row, a framed balance box, the note, and the MTB3A footer mark with page x of y. "Not a tax document" under the title.' },
+    { t: 'P1 · no logo', s: { pdf: 'p1', logo: false, pages: 1 }, n: 'No logo set: the business name is set as type, larger (AC2).' },
+    { t: 'P1 · two pages', s: { pdf: 'p1', logo: true, pages: 2 }, n: 'A long statement: page 1 ends with "Carried to the next page" and the running balance; page 2 repeats the running header (business, title, client, period, currency) and the table header, starts with "Carried forward", and carries the totals, balance box and note on the last page only. The split is deterministic (N rows per page). Shown here with the same six rows split 3 + 3.' },
+    { t: 'P1 · blue ink', s: { pdf: 'p1', logo: true, pages: 1, ink: 'blue' }, n: 'The business\'s invoice-style ink: black or blue on white. Reads in greyscale.' }
+  ]},
+  { id: 'p3', name: 'PDF · For the accountant', steps: [
+    { t: 'P3 · live link exists', s: { pdf: 'p3', qr: true }, n: 'A4 landscape. Nine columns, totals with the closing balance, the print time, a "Checked by / stamp" line, and the QR to the live statement link for this client and currency.' },
+    { t: 'P3 · no live link', s: { pdf: 'p3', qr: false }, n: 'Decision (Basel, 2026-11-29): with no live link, the QR block and its caption are hidden. Nothing is printed in their place; the checked-by line and page count keep their positions.' }
+  ]},
+  { id: 'live', name: 'Live page', steps: [
+    { t: 'Desktop', s: { live: 'desk' }, n: 'Public route /s/$token on app.mtb3a.com. No sign-in, noindex. Business header, balance, every movement in that currency (D13), Download PDF (the client layout in the link\'s language, without the note), "not a tax document", the MTB3A mark. Its language is the link\'s language; strings come from the page\'s own ar/he/en dictionary. No motion.' },
+    { t: 'Phone width', s: { live: 'phone' }, n: 'Balance first, then movements as two-line rows, then Download. Touch targets ≥ 44 px.' },
+    { t: 'Off or unknown', s: { live: 'off' }, n: 'Turned off (410), unknown, deleted client or closed account (404): the same calm page with the business name only, no figures (D23). The art reuses the existing link-closed scene.' }
+  ]}
+];
+
+// ───────────────────────── state ─────────────────────────
+const st = { flow: 'send', step: 0, ui: 'ar', pdf: 'ar', viewer: 'owner', theme: 'auto' };
+try { Object.assign(st, JSON.parse(localStorage.getItem('mut665-wf') || '{}')) } catch (e) {}
+const save = () => { try { localStorage.setItem('mut665-wf', JSON.stringify(st)) } catch (e) {} };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = (id) => document.getElementById(id);
+
+// ───────────────────────── portal ─────────────────────────
+function ledgerMini(u) {
+  const p = P[st.ui];
+  return `<div class="mini-ledger"><div><span>${esc(p.c6[0])}</span><span>${esc(p.c6[1])}</span><span class="num">${esc(p.c6[3])}</span><span class="num">${esc(p.c6[4])}</span><span class="num">${esc(p.c6[5])}</span></div>` +
+    ROWS.slice(0, 5).map((r, i) => `<div><span><bdi>${r.date}</bdi></span><span>${esc(p.mv[i])}</span><span class="num">${r.debit}</span><span class="num">${r.credit}</span><span class="num">${r.bal}</span></div>`).join('') + `</div>`;
+}
+function layoutCards(u, s) {
+  const c = s.layout === 'client';
+  return `<div class="radio-cards" role="radiogroup" aria-label="Layout">
+    <button type="button" class="rcard" role="radio" aria-checked="${c}"><span class="thumb p"><i class="k"></i><i class="r"></i><i></i><i></i><i></i></span><span><b>${esc(u.forClient)}</b><small>${esc(u.forClientSub)}</small></span></button>
+    <button type="button" class="rcard" role="radio" aria-checked="${!c}"><span class="thumb l"><i class="r"></i><i></i><i></i><i></i></span><span><b>${esc(u.forAcc)}</b><small>${esc(u.forAccSub)}</small></span></button></div>`;
+}
+function langSelect(u) {
+  return `<label class="field">${esc(u.lang)}<select>${['ar', 'he', 'en'].map((l) => `<option ${l === st.ui ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}</select></label>`;
+}
+function linkSection(u, s, phone) {
+  if (s.link === 'hidden' || st.viewer === 'acc') return '';
+  const head = `<div class="head"><h4>${esc(u.linkT)}</h4>${s.link === 'on' ? `<span class="chip on">${esc(u.on)}</span>` : ''}</div>`;
+  if (s.link === 'none') return `<div class="linkbox">${head}<div class="meta">${esc(u.none)}</div><div><button type="button" class="btn quiet">${esc(u.create)}</button></div></div>`;
+  return `<div class="linkbox">${head}<div class="meta">${esc(u.linkB)}</div>
+    <div class="urlrow"><input readonly value="${LINK}" aria-label="${esc(u.linkT)}"><button type="button" class="btn primary">${esc(u.copy)}</button>${phone ? `<button type="button" class="btn quiet">${esc(u.share)}</button>` : ''}</div>
+    <div class="meta">${esc(u.meta)}</div><div><button type="button" class="btn danger">${esc(u.off)}</button></div></div>`;
+}
+function statusLines(u, s, phone) {
+  let h = '';
+  if (s.making) h += `<div class="msg status" role="status"><span>${esc(u.making)}</span><span class="bar"><i></i></span></div><div class="meta">+3 s: ${esc(u.slow)}</div>`;
+  if (s.failed) h += `<div class="msg alert" role="alert"><span>${esc(u.failed)}</span><button type="button" class="btn quiet" style="min-height:32px">${esc(u.retry)}</button></div>` +
+    (phone ? '' : `<div class="msg warn" role="alert"><span>${esc(u.popup)}</span><button type="button" class="btn quiet" style="min-height:32px">${esc(u.download)}</button></div>`);
+  return h;
+}
+function portal(s) {
+  const u = U[st.ui];
+  const acc = st.viewer === 'acc' || s.viewer === 'acc';
+  const layout = acc && s.layout !== 'client' ? 'acc' : s.layout;
+  const s2 = Object.assign({}, s, { layout });
+  let body = `<div class="pill">${u.tabs.map((t, i) => `<span class="${i === 4 ? 'on' : ''}">${esc(t)}</span>`).join('')}</div>
+    <div class="client-head"><div><h2>${esc(u.client)}</h2><div class="sub">${esc(u.clientSub)}</div></div><button type="button" class="btn ${s.entry ? 'primary' : 'quiet'}">${esc(u.printBtn)}</button></div>
+    <div class="tabs"><span class="on">${esc(u.ledger)}</span><span>${esc(u.docs)}</span><span>${esc(u.details)}</span></div>${ledgerMini(u)}`;
+  if (!s.entry) {
+    body += `<div class="overlay"></div><div class="dialog" role="dialog" aria-label="${esc(u.dlgTitle)}"><h3>${esc(u.dlgTitle)}</h3>${layoutCards(u, s2)}
+      <div class="fields"><label class="field">${esc(u.period)}<select><option>${esc(s.empty ? u.emptyPeriod : u.periodVal)}</option></select></label><label class="field">${esc(u.currency)}<select><option>₪ · 4,500</option><option>$ · 300</option></select></label>${langSelect(u)}</div>
+      <div class="fold ${layout === 'acc' ? 'closed' : ''}"><label class="field">${esc(u.note)}<textarea rows="2">${esc(u.noteVal)}</textarea></label></div>
+      ${statusLines(u, s2, false)}
+      <div class="row-end">${s.empty ? `<span class="meta" style="align-self:center">${esc(u.empty)}</span>` : ''}<button type="button" class="btn quiet">${esc(u.cancel)}</button><button type="button" class="btn primary" ${s.empty || s.making ? 'disabled' : ''}>${esc(u.open)}</button></div>
+      ${linkSection(u, s2, false)}</div>`;
+    if (s.ready) body += `<div class="newtab"><div class="chrome"><i></i><i></i><i></i><span class="url">statement-horizon-ltd-2026-11.pdf</span></div><div style="padding:14px;display:grid;place-items:center">${pdfThumb()}</div></div>`;
+    if (s.confirm) body += `<div class="confirm"><b>${esc(u.confirmOff)}</b><div class="row-end"><button type="button" class="btn quiet">${esc(u.cancel)}</button><button type="button" class="btn danger">${esc(u.confirmBtn)}</button></div></div>`;
+    if (s.copied) body += `<div class="toast">${esc(u.copied)}</div>`;
+    if (s.undo) body += `<div class="toast">${esc(u.offToast)}<span class="undo">${esc(u.undo)}</span><span class="drain"><i></i></span></div>`;
+  }
+  return `<div><p class="label">Portal · app.mtb3a.com</p><div class="scroll-x"><div class="desk" dir="${u.dir}"><div class="chrome"><i></i><i></i><i></i><span class="url">app.mtb3a.com/p/nour/clients/horizon</span></div><div class="page">${body}</div></div></div></div>`;
+}
+
+// ───────────────────────── phone ─────────────────────────
+function phone(s) {
+  const u = U[st.ui];
+  const acc = st.viewer === 'acc' || s.viewer === 'acc';
+  const layout = acc && s.layout !== 'client' ? 'acc' : s.layout;
+  const s2 = Object.assign({}, s, { layout });
+  const p = P[st.ui];
+  let app = `<div class="app"><div class="topbar"><span>${esc(u.back)}</span><span>⋯</span></div><div style="font-size:24px;font-weight:700">${esc(u.client)}</div>
+    <div class="tabs" style="width:100%"><span class="on" style="flex:1;text-align:center">${esc(u.ledger)}</span><span style="flex:1;text-align:center">${esc(u.details)}</span></div>
+    <div class="list">${ROWS.slice(0, 5).map((r, i) => `<div><span>${esc(p.mv[i])}</span><span style="font-variant-numeric:tabular-nums">${r.bal}</span></div>`).join('')}</div></div>`;
+  if (s.entry) return wrapPhone(app + `<div class="menu">${u.menu.map((m, i) => `<div class="${i === 2 ? 'hi' : ''}">${esc(m)}</div>`).join('')}</div>`, u);
+  let sheet;
+  if (s.ready) {
+    sheet = `<div class="share"><div class="file"><span style="width:42px;height:56px;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:none"></span><div style="min-width:0"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(u.file)}</div><div style="font-size:12px;color:#6e6e73">${esc(u.fileMeta)}</div></div></div>
+      <div class="apps">${u.apps.map((a) => `<span><i></i>${a}</span>`).join('')}</div><div class="acts">${u.acts.map((a) => `<div>${a}</div>`).join('')}</div></div>`;
+    return wrapPhone(app + `<div class="overlay"></div>` + sheet, u);
+  }
+  sheet = `<div class="overlay"></div><div class="sheet"><span class="grabber"></span><h3>${esc(u.dlgTitle)}</h3>${layoutCards(u, s2)}
+    <div class="list"><div><span>${esc(u.period)}</span><span>${esc(s.empty ? u.emptyPeriod : u.periodShort)} ›</span></div><div><span>${esc(u.currency)}</span><span>₪ · 4,500 ›</span></div><div><span>${esc(u.lang)}</span><span>${LANG_NAMES[st.ui]} ›</span></div></div>
+    <div class="fold ${layout === 'acc' ? 'closed' : ''}"><label class="field">${esc(u.note)}<textarea rows="2">${esc(u.noteVal)}</textarea></label></div>
+    ${statusLines(u, s2, true)}${linkSection(u, s2, true)}
+    ${s.empty ? `<div class="meta" style="text-align:center;margin-top:auto">${esc(u.empty)} · ${esc(u.offline)}</div>` : ''}
+    <button type="button" class="btn primary big" ${s.empty || s.making ? 'disabled' : ''} style="${s.empty ? 'margin-top:0' : ''}">${esc(u.make)}</button></div>`;
+  let extra = '';
+  if (s.confirm) extra += `<div class="confirm" style="width:300px;top:300px"><b>${esc(u.confirmOff)}</b><div class="row-end"><button type="button" class="btn quiet">${esc(u.cancel)}</button><button type="button" class="btn danger">${esc(u.confirmBtn)}</button></div></div>`;
+  if (s.copied) extra += `<div class="toast" style="bottom:90px">${esc(u.copied)}</div>`;
+  if (s.undo) extra += `<div class="toast" style="bottom:90px">${esc(u.offToast)}<span class="undo">${esc(u.undo)}</span><span class="drain"><i></i></span></div>`;
+  return wrapPhone(app + sheet + extra, u);
+}
+function wrapPhone(inner, u) {
+  return `<div class="phone-col"><p class="label">Phone · iPhone 16</p><div class="phone"><div class="screen" dir="${u.dir}">${inner}</div></div></div>`;
+}
+
+// ───────────────────────── PDFs ─────────────────────────
+const INK = { black: '#111111', blue: '#1d3f8f' };
+function rowCells6(p, r, i) {
+  const doc = r.doc == null ? '—' : `${p.types[r.t]} ${r.doc}`;
+  return `<tr style="border-bottom:1px solid #c9c9c9"><td><bdi>${r.date}</bdi></td><td>${esc(p.mv[i])}</td><td style="color:#4a4a4a">${esc(doc)}</td><td class="n">${r.debit}</td><td class="n">${r.credit}</td><td class="n">${r.bal}</td></tr>`;
+}
+function rowCells9(p, r, i) {
+  return `<tr style="border-bottom:1px solid #c9c9c9"><td><bdi>${r.date}</bdi></td><td><bdi>${r.ref}</bdi></td><td>${esc(i === 5 ? p.chq : p.mv[i])}</td><td>${esc(p.types[r.t])}</td><td>${r.doc == null ? '—' : r.doc}</td><td><bdi>${r.due}</bdi></td><td class="n">${r.debit}</td><td class="n">${r.credit}</td><td class="n" style="font-weight:600">${r.bal}</td></tr>`;
+}
+function letterhead(p, ink, logo) {
+  return `<div style="display:flex;align-items:flex-start;gap:20px">${logo ? `<div class="logo" style="width:120px;height:64px">${esc(p.logo)}</div>` : ''}
+    <div style="flex:1"><div style="font-size:${logo ? 18 : 26}px;font-weight:700;color:${ink}">${esc(p.biz)}</div><div style="font-size:12px;color:#4a4a4a;line-height:1.6">${esc(p.meta1)}<br>${esc(p.meta2)}</div></div></div>
+    <div style="height:2px;background:${ink}"></div>`;
+}
+function footer(p, ink, x, y) {
+  return `<div class="foot"><span class="mark" style="background:${ink}">${esc(p.mark)}</span><span style="flex:1">${esc(p.made)} · ${esc(p.notTaxShort)}</span><span style="font-weight:700">${esc(p.page(x, y))}</span></div>`;
+}
+function p1Page(p, ink, logo, part, of) {
+  const head6 = `<thead><tr style="border-bottom:1.5px solid ${ink};color:${ink}">${p.c6.map((c, i) => `<th class="${i >= 3 ? 'n' : ''}">${esc(c)}</th>`).join('')}</tr></thead>`;
+  const rows = of === 1 ? ROWS : part === 1 ? ROWS.slice(0, 3) : ROWS.slice(3);
+  const last = part === of;
+  let top;
+  if (part === 1) {
+    top = letterhead(p, ink, logo) + `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:26px;color:${ink}">${esc(p.title)}</h1><span style="font-size:12px;color:#4a4a4a">${esc(p.notTax)}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:13px;line-height:1.7"><div><div style="font-size:11px;color:#5f5f64;font-weight:700">${esc(p.to)}</div><div style="font-weight:700;font-size:15px">${esc(p.client)}</div><div>${esc(p.clientMeta)}</div></div>
+      <div><div style="font-size:11px;color:#5f5f64;font-weight:700">${esc(p.periodL)}</div><div>${esc(p.period)}</div><div>${esc(p.currency)}</div><div>${esc(p.issued)}</div></div></div>`;
+  } else {
+    top = `<div class="runhead" style="border-bottom:1.5px solid ${ink}"><span style="font-weight:700;color:${ink}">${esc(p.biz)} · ${esc(p.title)}</span><span>${esc(p.client)} · ${esc(p.period)} · ₪</span></div>`;
+  }
+  let body = '';
+  if (part === 1) body += `<tr style="border-bottom:1px solid #c9c9c9;color:#4a4a4a"><td><bdi>01/10/2026</bdi></td><td colspan="4">${esc(p.opening)}</td><td class="n">0.00</td></tr>`;
+  else body += `<tr style="border-bottom:1px solid #c9c9c9;color:#4a4a4a;font-style:italic"><td colspan="5">${esc(p.carriedFwd)}</td><td class="n">8,000.00</td></tr>`;
+  body += rows.map((r) => rowCells6(p, r, ROWS.indexOf(r))).join('');
+  if (last) body += `<tr style="border-top:1.5px solid ${ink};font-weight:700"><td colspan="3">${esc(p.totals)}</td><td class="n">${TOTALS.debit}</td><td class="n">${TOTALS.credit}</td><td class="n">${TOTALS.bal}</td></tr>`;
+  else body += `<tr style="border-top:1px solid ${ink};color:#4a4a4a;font-style:italic"><td colspan="5">${esc(p.carriedNext)}</td><td class="n">8,000.00</td></tr>`;
+  const tail = last ? `<div class="box" style="border:1.5px solid ${ink}"><div style="font-size:12px;color:#4a4a4a">${esc(p.dueL)}</div><div style="font-size:26px;font-weight:700;color:${ink};font-variant-numeric:tabular-nums">4,500.00 ₪</div></div>
+    <div style="font-size:12px;color:#4a4a4a;line-height:1.6">${esc(p.note)}</div>` : '';
+  return `<div class="paper a4p" dir="${p.dir}" style="font-size:12.5px">${top}<table style="font-size:12.5px">${head6}<tbody>${body}</tbody></table>${tail}${footer(p, ink, part, of)}</div>`;
+}
+function qrSvg() {
+  // a stand-in QR: three finder patterns and a fixed module pattern (not scannable)
+  const n = 25, m = [];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const inF = (fx, fy) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7;
+    if (inF(0, 0) || inF(n - 7, 0) || inF(0, n - 7)) continue;
+    if (rnd() > .52) m.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  }
+  const finder = (fx, fy) => `<rect x="${fx}" y="${fy}" width="7" height="7"/><rect x="${fx + 1}" y="${fy + 1}" width="5" height="5" fill="#fff"/><rect x="${fx + 2}" y="${fy + 2}" width="3" height="3"/>`;
+  return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" width="76" height="76" role="img" aria-label="QR to the live statement" shape-rendering="crispEdges"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><g fill="#111">${finder(0, 0)}${finder(n - 7, 0)}${finder(0, n - 7)}${m.join('')}</g></svg>`;
+}
+function p3Page(p, ink, qr) {
+  const head = `<thead><tr style="border-bottom:1.5px solid ${ink};color:${ink};background:#f3f3f3">${p.c9.map((c, i) => `<th class="${i >= 6 ? 'n' : ''}" style="font-weight:700">${esc(c)}</th>`).join('')}</tr></thead>`;
+  const body = `<tr style="border-bottom:1px solid #c9c9c9;color:#4a4a4a"><td><bdi>01/10/2026</bdi></td><td colspan="7">${esc(p.opening)}</td><td class="n">0.00</td></tr>` +
+    ROWS.map((r, i) => rowCells9(p, r, i)).join('') +
+    `<tr style="border-top:1.5px solid ${ink};font-weight:700"><td colspan="6">${esc(p.totalsClose)}</td><td class="n">${TOTALS.debit}</td><td class="n">${TOTALS.credit}</td><td class="n">${TOTALS.bal}</td></tr>`;
+  const qrBlock = qr ? `<div style="flex:none">${qrSvg()}</div><div style="font-size:11px;color:#4a4a4a;line-height:1.6;flex:1">${esc(p.qr)}<br>${esc(p.made)}</div>` : `<div style="font-size:11px;color:#4a4a4a;flex:1">${esc(p.made)}</div>`;
+  return `<div class="paper a4l" dir="${p.dir}" style="font-size:11.5px">
+    <div style="display:flex;align-items:center;gap:16px;border-bottom:2px solid ${ink};padding-bottom:12px"><div class="logo" style="width:84px;height:44px">${esc(p.logo)}</div>
+      <div style="flex:1"><div style="font-size:16px;font-weight:700;color:${ink}">${esc(p.biz)}</div><div style="font-size:11px;color:#4a4a4a">${esc(p.metaShort)}</div></div>
+      <div style="flex:1;text-align:center"><div style="font-size:18px;font-weight:700;color:${ink}">${esc(p.title)}</div><div style="font-size:11.5px;color:#4a4a4a">${esc(p.client)} · ${esc(p.clientMeta.split(' · ')[0])}</div></div>
+      <div style="flex:1;text-align:end;font-size:11px;color:#4a4a4a;line-height:1.6">${esc(p.period)}<br>${esc(p.cur)} · ${esc(p.notTaxShort)}<br>${esc(p.printed)}</div></div>
+    <table style="font-size:11.5px">${head}<tbody>${body}</tbody></table>
+    <div style="margin-top:auto;display:flex;align-items:flex-end;gap:24px;border-top:1px solid #c9c9c9;padding-top:10px">${qrBlock}
+      <div style="font-size:11.5px;min-width:240px"><div style="border-bottom:1px solid #4a4a4a;height:30px"></div><div style="color:#4a4a4a;margin-top:4px">${esc(p.sign)}</div></div>
+      <div style="font-size:11px;font-weight:700;color:#5f5f64">${esc(p.page(1, 1))}</div></div></div>`;
+}
+function scaled(html, w, h, s, cap) {
+  return `<div><p class="paper-cap">${cap}</p><div class="paper-wrap" style="width:${Math.round(w * s)}px;height:${Math.round(h * s)}px"><div style="position:absolute;top:0;left:0;transform:scale(${s});transform-origin:top left">${html}</div></div></div>`;
+}
+function pdfThumb() {
+  return scaled(p1Page(P[st.pdf], INK.black, true, 1, 1), 794, 1123, .42, '');
+}
+function pdfStage(s) {
+  const p = P[st.pdf], ink = INK[s.ink || 'black'];
+  const wide = window.innerWidth;
+  if (s.pdf === 'p1') {
+    if (s.pages === 2) {
+      const sc = wide > 1300 ? .66 : .5;
+      return `<div class="paper-stage">${scaled(p1Page(p, ink, s.logo, 1, 2), 794, 1123, sc, 'Page 1 of 2')}${scaled(p1Page(p, ink, s.logo, 2, 2), 794, 1123, sc, 'Page 2 of 2: running header and table header repeat')}</div>`;
+    }
+    return `<div class="paper-stage">${scaled(p1Page(p, ink, s.logo, 1, 1), 794, 1123, wide > 1000 ? .8 : .5, 'A4 portrait · ' + LANG_NAMES[st.pdf])}</div>`;
+  }
+  return `<div class="paper-stage">${scaled(p3Page(p, ink, s.qr), 1123, 794, wide > 1300 ? 1 : wide > 900 ? .72 : .4, 'A4 landscape · ' + LANG_NAMES[st.pdf] + (s.qr ? ' · live link exists' : ' · no live link: QR block hidden'))}</div>`;
+}
+
+// ───────────────────────── live page ─────────────────────────
+function liveDesk(p) {
+  return `<div class="live" dir="${p.dir}"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:12px">
+    <div style="width:96px;height:52px;flex:none;color:var(--ink2);border:1.5px dashed var(--ink2);border-radius:8px;display:grid;place-items:center;font-size:11px">${esc(p.logo)}</div>
+    <div style="flex:1;min-width:200px"><div style="font-size:20px;font-weight:700">${esc(p.biz)}</div><div class="meta">${esc(p.metaShort)}</div></div>
+    <button type="button" class="btn primary">${esc(p.download)}</button></div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-end"><div style="flex:1;min-width:220px"><h1 style="margin:0;font-size:24px">${esc(p.live)}</h1><div class="meta">${esc(p.client)} · ${esc(p.cur)}</div><div class="meta">${esc(p.updated)}</div></div>
+    <div class="duebox"><div class="meta">${esc(p.dueShort)}</div><div class="v">4,500.00 ₪</div></div></div>
+    <div style="overflow-x:auto;border-radius:12px;box-shadow:0 0 0 1px var(--line)"><table style="min-width:620px"><thead><tr>${p.c6.map((c, i) => `<th class="${i >= 3 ? 'n' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>
+    <tr style="color:var(--ink2)"><td><bdi>01/10/2026</bdi></td><td colspan="4">${esc(p.opening)}</td><td class="n">0.00</td></tr>
+    ${ROWS.map((r, i) => `<tr><td><bdi>${r.date}</bdi></td><td>${esc(p.mv[i])}</td><td style="color:var(--ink2)">${esc(r.doc == null ? '—' : p.types[r.t] + ' ' + r.doc)}</td><td class="n">${r.debit}</td><td class="n">${r.credit}</td><td class="n" style="font-weight:600">${r.bal}</td></tr>`).join('')}
+    </tbody></table></div><div class="meta">${esc(p.notTax)}</div><div class="meta" style="border-top:1px solid var(--line);padding-top:10px">${esc(p.made)}</div></div>`;
+}
+function livePhone(p) {
+  return `<div class="phone-col"><p class="label">Phone width · the client's browser</p><div class="phone"><div class="screen" dir="${p.dir}" style="overflow:auto"><div style="padding:54px 16px 20px;display:flex;flex-direction:column;gap:12px">
+    <div style="font-size:16px;font-weight:700">${esc(p.biz)}</div><div style="font-size:18px;font-weight:700">${esc(p.live)}</div><div class="meta">${esc(p.client)} · ${esc(p.cur)}</div>
+    <div class="duebox"><div class="meta">${esc(p.dueShort)}</div><div class="v" style="font-size:24px">4,500.00 ₪</div></div>
+    ${ROWS.map((r, i) => `<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px"><span style="width:44px;color:var(--ink2)"><bdi>${r.date.slice(0, 5)}</bdi></span><span style="flex:1">${esc(p.mv[i])}<br><span class="meta">${esc(r.doc == null ? '—' : p.types[r.t] + ' ' + r.doc)}</span></span><span style="text-align:end;font-variant-numeric:tabular-nums">${r.debit ? '+' + r.debit.replace('.00', '') : '−' + r.credit.replace('.00', '')}<br><span class="meta">${r.bal.replace('.00', '')}</span></span></div>`).join('')}
+    <button type="button" class="btn primary" style="min-height:48px">${esc(p.download)}</button><div class="meta">${esc(p.notTaxShort)} · ${esc(p.made)}</div></div></div></div></div>`;
+}
+function liveOff(p) {
+  return `<div class="live" dir="${p.dir}"><div class="off"><div class="slot" style="width:160px;height:160px">existing scene<br>link-closed.svg<br>160 × 160</div><h2>${esc(p.offT)}</h2><p>${esc(p.offB)}</p><div class="meta">${esc(p.made)}</div></div></div>`;
+}
+function liveStage(s) {
+  const p = P[st.pdf];
+  const frame = (inner) => `<div><p class="label">Public page · ${LINK.replace('https://', '')}</p><div class="scroll-x"><div class="desk" style="height:auto;min-height:640px"><div class="chrome"><i></i><i></i><i></i><span class="url">${LINK.replace('https://', '')}</span></div><div class="page" style="height:auto;overflow:visible">${inner}</div></div></div></div>`;
+  if (s.live === 'phone') return `<div class="stage">${frame(liveDesk(p))}${livePhone(p)}</div>`;
+  if (s.live === 'off') return `<div class="stage single">${frame(liveOff(p))}</div>`;
+  return `<div class="stage single">${frame(liveDesk(p))}</div>`;
+}
+
+// ───────────────────────── notes (Claude Design slots and motion) ─────────────────────────
+const NOTES = {
+  send: [
+    ['Motion', 'Dialog 200 ms fade (portal). Sheet rise MMotion.nav 420 ms; layout pick and note fold MMotion.toggle 350 ms. Loader: nothing before 400 ms, progress after, "still making it" after 3 s. Chip fade 200 ms; "Link copied" 2 s; Undo toast 6 s with a draining bar.'],
+    ['Haptics (phone)', 'selectionClick on layout pick; lightImpact when the PDF is ready and on copy / turn off; mediumImpact once on failure.'],
+    ['Claude Design slots', 'Layout thumbnails (P1 portrait, P3 landscape) as tiny direction-neutral glyphs; the making-the-statement wait (≤ 2 s loop, must not look like the brand loader). See the prompt.'],
+    ['Copy', 'Minimal: labels, status and actions only. No explanations in the UI.']
+  ],
+  p1: [
+    ['Engine', 'Server-made PDF on the MUT-640 engine; fonts embedded; RTL for ar/he. pdfmake headerRows: 1 repeats the table header; carried rows come from a deterministic split.'],
+    ['Months', 'Arabic months are Levantine (تشرين الأول …), from a table, never Intl.'],
+    ['Hebrew', 'Title "כרטסת לקוח", subline "דף חשבון לעיון · אינו מסמך מס" (D16). A Hebrew reader checks one sample per layout before release.'],
+    ['Not in the PDF', 'No art; the only marks are the business logo (when set) and the small MTB3A footer mark.']
+  ],
+  p3: [
+    ['QR', 'Points to the live link for this client and currency (app.mtb3a.com/s/…). Hidden, with its caption, when no live link exists. A link is never created by printing.'],
+    ['Columns', 'Date, entry no., movement, document type, document no., due date, debit, credit, balance. Document type and number come from MUT-664a\'s statement lines.']
+  ],
+  live: [
+    ['Host', 'app.mtb3a.com/s/$token (decision 2026-11-29). The token is 22 characters, derived by HMAC from the link id; never stored.'],
+    ['Off page art', 'Reuse assets/illustrations/source/link-closed.svg; no new scene needed.'],
+    ['Privacy', 'noindex, IP rate limit, open count. No links into internal entries or documents.']
+  ]
+};
+
+// ───────────────────────── render ─────────────────────────
+function setSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))) }
+function render() {
+  const flow = FLOWS.find((f) => f.id === st.flow) || FLOWS[0];
+  if (st.step >= flow.steps.length) st.step = 0;
+  const step = flow.steps[st.step];
+  document.documentElement.lang = st.ui; document.documentElement.dir = U[st.ui].dir;
+  if (st.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = st.theme;
+  setSeg('ui-lang', st.ui); setSeg('pdf-lang', st.pdf); setSeg('viewer', st.viewer); setSeg('theme', st.theme);
+  $('flows').innerHTML = FLOWS.map((f) => `<button type="button" data-f="${f.id}" aria-current="${f.id === flow.id}">${esc(f.name)}</button>`).join('');
+  $('steps').innerHTML = flow.steps.map((s, i) => `<button type="button" data-i="${i}" aria-current="${i === st.step}">${i + 1} · ${esc(s.t)}</button>`).join('');
+  $('step-title').textContent = `${st.step + 1}. ${step.t}`;
+  $('step-note').textContent = step.n;
+  $('count').textContent = `${st.step + 1} / ${flow.steps.length}`;
+  $('prev').disabled = st.step === 0; $('next').disabled = st.step === flow.steps.length - 1;
+  const s = step.s;
+  let html;
+  if (flow.id === 'send') html = `<div class="stage">${portal(s)}${phone(s)}</div>`;
+  else if (flow.id === 'live') html = liveStage(s);
+  else html = pdfStage(s);
+  $('stage').innerHTML = html;
+  $('notes').innerHTML = (NOTES[flow.id] || []).map(([t, d]) => `<div><b>${esc(t)}</b>${esc(d)}</div>`).join('');
+  save();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.closest('#flows')) { st.flow = b.dataset.f; st.step = 0 }
+  else if (b.closest('#steps')) st.step = +b.dataset.i;
+  else if (b.id === 'prev') st.step = Math.max(0, st.step - 1);
+  else if (b.id === 'next') st.step += 1;
+  else if (b.closest('#ui-lang')) st.ui = b.dataset.v;
+  else if (b.closest('#pdf-lang')) st.pdf = b.dataset.v;
+  else if (b.closest('#viewer')) st.viewer = b.dataset.v;
+  else if (b.closest('#theme')) st.theme = b.dataset.v;
+  else return;
+  render();
+});
+window.addEventListener('resize', () => { if (st.flow !== 'send') render() });
+render();
+</script>
+</body>
+</html>

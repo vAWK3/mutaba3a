@@ -4,6 +4,7 @@ Status: design brief, awaiting Basel's approval (2026-11-29).
 Jira: MUT-665 (Planned). Blocked by MUT-664 (Done). Relates MUT-640 (PDF engine), MUT-646 (letterhead and logo), MUT-560 (share links), MUT-478 (statement build).
 Full plan: `~/.gstack/projects/vAWK3-mutaba3a/mut-665-plan.md`. Design: canvas `M4eNpADUeUzannZb18FGa9` (pages MUT-665 · Statement, Gap-HebrewPDFs, Decisions); P1/P3 artifact `ALywGybLFmhydHpKECjAx2`.
 Test plan: `.claude/designs/mut-665-statement-tests.md`.
+Wireframes: `.claude/designs/mut-665-statement/wireframes.html` (supersede the canvas boards where they differ). Claude Design brief and assets: `.claude/designs/mut-665-statement/claude-design-prompt.md`, `mtb3a-client-statement-2026-11-29.zip`.
 
 ## Decisions (Basel)
 
@@ -100,7 +101,8 @@ About 24 hours: server PDF 7 h, links 4 h, portal 5 h, phone 5 h, QA 3 h.
 
 ## Open items
 
-- Redraw the 665-Pages page 2 board to the P1 dataset (artifact change, not yet made).
+- The canvas's 665-Pages board still shows the old figures and `mtb3a.com/s/…`; the repo wireframes carry the P1 dataset and `app.mtb3a.com`. Redraw the board only if the canvas stays the reference.
+- Claude Design deliverables (layout glyphs, making-the-statement motion, link specs) not yet produced.
 - Hebrew wording check (D16), by a Hebrew reader.
 - Confirm MUT-663 is merged. The build order needs it before 665, and it was not verified.
 - Confirm `MMotion` and `ShareOut` exist in the Flutter repo.

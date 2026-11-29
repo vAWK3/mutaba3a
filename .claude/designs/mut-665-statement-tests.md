@@ -44,7 +44,7 @@ Brief: `.claude/designs/mut-665-statement.md`. Written before implementation (TD
 - Portal: Print / Save PDF in both layouts; live link create → open → turn off → off page.
 - iOS: share the PDF (`ios.clients.statement`).
 - Run each once until it passes: `release-qa run --attach --only <id>`.
-- Fixture: the P1 dataset (opening 0, billed 9,400, credited 4,900, balance 4,500; invoices 1031 and 1044, receipts 2205, 2210 and 2219, credit note 3).
+- Fixture: the P1 dataset (opening 0, billed 9,400, credited 4,900, balance 4,500; invoices 1031 and 1044, receipts 2205 and 2210, credit note 3, and a cheque payment of 1,000 with no receipt yet).
 
 ## Commands
 

@@ -28,6 +28,16 @@
 
 ---
 
+## 2026-11-29 · MUT-665 design: client statement wireframes and Claude Design brief (no code)
+
+### Added
+- Design brief and test plan: `.claude/designs/mut-665-statement.md`, `mut-665-statement-tests.md`. Basel's decisions: full scope; public page on `app.mtb3a.com/s/$token`; the accountant layout hides the QR block when no live link exists; QA fixture and boards use the P1 dataset (balance 4,500 ₪).
+- Wireframes `.claude/designs/mut-665-statement/wireframes.html`: print / send (portal dialog beside the phone sheet, 12 states, owner and accountant), the client PDF (logo, no logo, two pages, blue ink), the accountant PDF (with and without a live link), and the live page (desktop, phone, off). Statement language ar / he / en; UI ar / en. Adds the phone sheet's statement-language row (D17), which the canvas board lacked.
+- Claude Design brief `claude-design-prompt.md` and assets zip `mtb3a-client-statement-2026-11-29.zip`: two layout glyphs, the making-the-statement wait, link motion specs; the undo toast and the off page reuse existing art and motion.
+
+### Files
+`.claude/designs/mut-665-statement.md`, `.claude/designs/mut-665-statement-tests.md`, `.claude/designs/mut-665-statement/{wireframes.html,claude-design-prompt.md,mtb3a-client-statement-2026-11-29.zip}`
+
 ## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
 
 ### Added
