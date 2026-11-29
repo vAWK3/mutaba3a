@@ -132,14 +132,14 @@ describe('runVatPeriodSweep: when each kind pings', () => {
     expect(periods).toEqual([2, 3]);
   });
 
-  it('an exempt dealer is pinged yearly, with no filing day in the mail', async () => {
+  it('an exempt dealer is pinged yearly, due by 31 March', async () => {
     const w = world();
     const c = await client(w, { dealer: 'EXEMPT' });
     expect(await w.sweep(at(2026, 6, 1))).toMatchObject({ announced: 0 });
     await w.sweep(at(2027, 1, 1));
     const mail = w.mail.of('vat-period-client', c.ownerEmail);
     expect(mail).toHaveLength(1);
-    expect(mail[0]!.vars).toMatchObject({ period: { kind: 'YEARLY', year: 2026 }, dueOn: null });
+    expect(mail[0]!.vars).toMatchObject({ period: { kind: 'YEARLY', year: 2026 }, dueOn: { year: 2027, month: 3, day: 31 } });
   });
 
   it('NONE never pings: a nonprofit by default, or whatever the accountant chose', async () => {

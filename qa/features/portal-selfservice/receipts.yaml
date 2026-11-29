@@ -61,3 +61,22 @@ features:
       - Open the new receipt and wait for the reading to finish
     expect:
       - The amount fills in as 200.00 USD, the date as 2026-11-09 and the vendor as Studio Shubak Ltd, each marked "From the receipt"
+  # MUT-490 (ADR-353): an e-invoice's QR (Saudi ZATCA, Jordan's JoFotara: a base64 TLV) is read by the sidecar's zxing-cpp and
+  # parsed by the API; its exact fields win over the printed text's. Synthetic fixture: no real invoice. The payload has no
+  # currency, so the total is read only when it prints three decimals (JOD); a two-decimal SAR total is left out (MUT-278).
+  - id: qr-einvoice
+    title: An e-invoice with a JoFotara QR is read from the QR; its seller, date and JOD total win over the printed text
+    tier: secondary
+    tickets: [MUT-490]
+    paths:
+      - server/src/receipts/extract/qr-tlv.ts
+      - server/src/receipts/extract/qr.ts
+      - server/src/receipts/extract/extract.ts
+      - server/ocr/app/qr.py
+    steps:
+      - Open Expenses › Receipts as any person (MUT-659: reading needs no grant)
+      - Upload a pharmacy receipt photo whose printed lines say TOTAL 22.40 and DATE 05/11/2026 and whose QR says Al Noor Pharmacy, 115.000, 2026-11-20
+      - Open the new receipt and wait for the reading to finish
+    expect:
+      - The amount fills in as 115.000 JOD (not the printed 22.40) and the date as 2026-11-20, each marked "From the receipt"
+      - The vendor fills in as Al Noor Pharmacy

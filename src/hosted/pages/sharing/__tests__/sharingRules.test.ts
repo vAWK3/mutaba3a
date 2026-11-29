@@ -8,7 +8,6 @@ import { downloadErrorOf, monthName, monthOptions, monthSpan, foldDigits, grantR
  * the page; every invite refusal mapped to its slot (field or banner) in one table.
  */
 
-const TZ = 'Asia/Jerusalem';
 const NOW = new Date('2026-11-06T10:00:00.000Z');
 
 function grant(overrides: Partial<AccountantGrant> = {}): AccountantGrant {
@@ -46,25 +45,25 @@ describe('sharingOpen (D8)', () => {
 
 describe('dates on the rows', () => {
   it('shows a day as day and short month in the profile zone, Western digits in Arabic', () => {
-    expect(shortDay('2026-10-12T09:00:00.000Z', 'en', TZ)).toBe('Oct 12');
-    expect(shortDay('2026-10-12T09:00:00.000Z', 'ar', TZ)).toMatch(/^12 /);
+    expect(shortDay('2026-10-12T09:00:00.000Z', 'en')).toBe('Oct 12');
+    expect(shortDay('2026-10-12T09:00:00.000Z', 'ar')).toMatch(/^12 /);
     // 23:30 UTC on the 11th is already the 12th in Jerusalem
-    expect(shortDay('2026-10-11T23:30:00.000Z', 'en', TZ)).toBe('Oct 12');
+    expect(shortDay('2026-10-11T23:30:00.000Z', 'en')).toBe('Oct 12');
   });
 
   it('says how long ago in calendar days of the profile zone', () => {
-    expect(relativeDay('2026-11-06T06:00:00.000Z', NOW, 'en', TZ)).toBe('today');
-    expect(relativeDay('2026-11-05T06:00:00.000Z', NOW, 'en', TZ)).toBe('yesterday');
-    expect(relativeDay('2026-11-04T06:00:00.000Z', NOW, 'en', TZ)).toBe('2 days ago');
-    expect(relativeDay('2026-10-20T06:00:00.000Z', NOW, 'en', TZ)).toBe('2 weeks ago');
-    expect(relativeDay('2026-11-04T06:00:00.000Z', NOW, 'ar', TZ)).toBe('أول أمس');
-    expect(relativeDay('2026-11-02T06:00:00.000Z', NOW, 'ar', TZ)).toMatch(/^قبل 4 /);
+    expect(relativeDay('2026-11-06T06:00:00.000Z', NOW, 'en')).toBe('today');
+    expect(relativeDay('2026-11-05T06:00:00.000Z', NOW, 'en')).toBe('yesterday');
+    expect(relativeDay('2026-11-04T06:00:00.000Z', NOW, 'en')).toBe('2 days ago');
+    expect(relativeDay('2026-10-20T06:00:00.000Z', NOW, 'en')).toBe('2 weeks ago');
+    expect(relativeDay('2026-11-04T06:00:00.000Z', NOW, 'ar')).toBe('أول أمس');
+    expect(relativeDay('2026-11-02T06:00:00.000Z', NOW, 'ar')).toMatch(/^قبل 4 /);
   });
 });
 
 describe('grantRow', () => {
   it('active: Since, viewed when, chip Active, action Stop', () => {
-    const row = grantRow(grant(), NOW, 'en', TZ);
+    const row = grantRow(grant(), NOW, 'en');
     expect(row).toMatchObject({ label: 'Sami Khoury', email: 'sami@khoury-cpa.com', initial: 'SK', chip: 'active', action: 'stop' });
     expect(row.meta).toEqual([
       { key: 'hosted.sharing.accountants.since', vars: { date: 'Oct 12' } },
@@ -73,11 +72,11 @@ describe('grantRow', () => {
   });
 
   it('active, never opened: not viewed yet', () => {
-    expect(grantRow(grant({ lastViewedAt: null }), NOW, 'en', TZ).meta[1]).toEqual({ key: 'hosted.sharing.accountants.notViewed' });
+    expect(grantRow(grant({ lastViewedAt: null }), NOW, 'en').meta[1]).toEqual({ key: 'hosted.sharing.accountants.notViewed' });
   });
 
   it('pending: Sent and ends, chip Pending, action Cancel; with no name the email is the label, shown once', () => {
-    const row = grantRow(grant({ status: 'pending', name: null, email: 'maya@ledger.co', invitedAt: '2026-11-03T09:00:00.000Z', expiresAt: '2026-11-17T09:00:00.000Z', acceptedAt: null, lastViewedAt: null }), NOW, 'en', TZ);
+    const row = grantRow(grant({ status: 'pending', name: null, email: 'maya@ledger.co', invitedAt: '2026-11-03T09:00:00.000Z', expiresAt: '2026-11-17T09:00:00.000Z', acceptedAt: null, lastViewedAt: null }), NOW, 'en');
     expect(row).toMatchObject({ label: 'maya@ledger.co', email: null, initial: 'M', chip: 'pending', action: 'cancel' });
     expect(row.meta).toEqual([
       { key: 'hosted.sharing.accountants.sent', vars: { date: 'Nov 3' } },
@@ -86,7 +85,7 @@ describe('grantRow', () => {
   });
 
   it('expired: not accepted within 14 days, chip Expired, action Invite again', () => {
-    const row = grantRow(grant({ status: 'expired', acceptedAt: null, lastViewedAt: null }), NOW, 'en', TZ);
+    const row = grantRow(grant({ status: 'expired', acceptedAt: null, lastViewedAt: null }), NOW, 'en');
     expect(row).toMatchObject({ chip: 'expired', action: 'inviteAgain' });
     expect(row.meta).toEqual([]);
   });
@@ -199,7 +198,7 @@ const link = (overrides: Partial<ShareLink> = {}): ShareLink => ({
 
 describe('linkRow', () => {
   it('active: months, ends, last opened, viewers, Turn off', () => {
-    expect(linkRow(link(), NOW, 'en', TZ)).toEqual({
+    expect(linkRow(link(), NOW, 'en')).toEqual({
       period: { key: 'hosted.sharing.links.months', vars: { months: 'Aug – Oct 2026' } },
       ends: 'Nov 13',
       ended: null,
@@ -211,11 +210,11 @@ describe('linkRow', () => {
   });
 
   it('locked: chip Locked, still Turn off; never opened reads null', () => {
-    expect(linkRow(link({ status: 'locked', endedAt: '2026-11-06T08:00:00.000Z', lastOpenedAt: null }), NOW, 'en', TZ)).toMatchObject({ chip: 'locked', canTurnOff: true, lastOpened: null });
+    expect(linkRow(link({ status: 'locked', endedAt: '2026-11-06T08:00:00.000Z', lastOpenedAt: null }), NOW, 'en')).toMatchObject({ chip: 'locked', canTurnOff: true, lastOpened: null });
   });
 
   it.each(['expired', 'revoked'] as const)('%s: Ended on its day, no action; whole profile worded', (status) => {
-    const row = linkRow(link({ status, endedAt: '2026-11-01T10:00:00.000Z', period: 'WHOLE_PROFILE', from: null, to: '2026-10-25' }), NOW, 'en', TZ);
+    const row = linkRow(link({ status, endedAt: '2026-11-01T10:00:00.000Z', period: 'WHOLE_PROFILE', from: null, to: '2026-10-25' }), NOW, 'en');
     expect(row).toMatchObject({ chip: 'ended', canTurnOff: false, ended: { key: 'hosted.sharing.links.ended', vars: { date: 'Nov 1' } }, period: { key: 'hosted.sharing.links.wholeProfile' } });
   });
 
@@ -240,7 +239,7 @@ describe('linkErrorOf', () => {
 describe('review 3: a link past its expiry while the page is open', () => {
   it('reads Ended on its expiry day, with no Turn off, though the list still says active', () => {
     const later = new Date('2026-11-13T09:00:01.000Z');
-    expect(linkRow(link(), later, 'en', TZ)).toMatchObject({ chip: 'ended', canTurnOff: false, ended: { key: 'hosted.sharing.links.ended', vars: { date: 'Nov 13' } } });
+    expect(linkRow(link(), later, 'en')).toMatchObject({ chip: 'ended', canTurnOff: false, ended: { key: 'hosted.sharing.links.ended', vars: { date: 'Nov 13' } } });
     expect(liveLinks([link()], later)).toBe(0);
   });
 });

@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, liveState, mailTo, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseSignupPath, liveState, mailTo, passReceiptTour, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -67,6 +67,8 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     await page.getByRole('link', { name: BUTTON }).click();
     // The portal strips the token from the address bar on arrival (MUT-236), so the URL ends at /setup.
     await expect(page).toHaveURL(/\/setup$/);
+    // MUT-788: a signup link opens on the choice, and the password screen follows it
+    await chooseSignupPath(page, 'ar', 'private');
     await expect(page.getByRole('heading', { level: 1, name: 'أكمل إنشاء حسابك' })).toBeVisible();
   });
 });
@@ -83,10 +85,14 @@ test("An Arabic account's closing mail faces its directional art right to left",
     await page.getByRole('button', { name: 'متابعة' }).click();
     await expect(page.getByText(email)).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
     await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
     await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
+    // MUT-788: the private path is the receipt tour; its last screen opens capture, then Home is a click away
+    await passReceiptTour(page, 'ar');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'الرئيسية' })).toBeVisible();
   });
 

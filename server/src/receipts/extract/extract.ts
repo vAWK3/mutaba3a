@@ -4,6 +4,7 @@ import { isConfident, round2 } from './confidence.js';
 import { exponentOf, inferFromDecimals, readCurrency } from './currency.js';
 import { dateWindow, readDate } from './dates.js';
 import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
+import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
 import { orderedRows, pdfRows } from './rows.js';
 import { knownVatRates, readMoney } from './total.js';
@@ -83,9 +84,16 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     allocationNumber: allocationNumber ? field(allocationNumber.value, allocationNumber.rule, allocationNumber.conf) : undefined,
   };
   const read = Object.fromEntries(Object.entries(suggestion).filter(([, v]) => v !== undefined));
-  // MUT-557 (D6): a QR's exact fields fill what the text did not give (the text's own reading wins a field).
-  const filled = { ...readQrFields(input.qr ?? [], options.qrParsers), ...read } as unknown as ReceiptSuggestion;
+  // MUT-490: a QR's exact fields win over the printed text's reading of the same field. A QR money reading replaces the
+  // printed money group whole, so no currency or VAT rate from the text stays beside a total it doesn't describe.
+  const qr = readQrFields(input.qr ?? [], options.qrParsers);
+  const printed = Object.keys(qr).some((field) => (MONEY_GROUP as readonly string[]).includes(field)) ? withoutMoneyGroup(read) : read;
+  const filled = { ...printed, ...qr } as unknown as ReceiptSuggestion;
   return { suggestion: filled, buyerIdentifiers: buyer.ownIdentifiers, vendorIdentifiers: vendorIdentifiersOf(rows) };
+}
+
+function withoutMoneyGroup(read: Partial<ReceiptSuggestion>): Partial<ReceiptSuggestion> {
+  return Object.fromEntries(Object.entries(read).filter(([field]) => !(MONEY_GROUP as readonly string[]).includes(field)));
 }
 
 /**

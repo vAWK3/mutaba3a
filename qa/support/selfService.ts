@@ -322,6 +322,36 @@ export async function skipSetupPasskey(page: Page, language: 'en' | 'ar' = 'en')
   await page.getByRole('button', { name: SETUP_PASSKEY[language].notNow }).click();
 }
 
+/** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
+export const SIGNUP_CHOICE = {
+  en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية' },
+} as const;
+
+/**
+ * MUT-788: a signup link opens on the choice before the password; flows about something else press a tile and go on.
+ * `private` is the shorter road to the app for a flow that never needs a business profile (its tour ends on capture).
+ */
+export async function chooseSignupPath(page: Page, language: 'en' | 'ar', path: 'business' | 'private'): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: SIGNUP_CHOICE[language].title })).toBeVisible();
+  await page.getByRole('button', { name: SIGNUP_CHOICE[language][path] }).click();
+}
+
+const SCAN_TOUR = {
+  en: { scan1: 'Photograph a receipt', next: 'Next', cta: 'Scan a receipt' },
+  ar: { scan1: 'صوّر إيصالًا', next: 'التالي', cta: 'صوّر إيصالًا' },
+} as const;
+
+/** MUT-788: the private path's three receipt screens, pressed through (Next, Next, then the button that opens capture). */
+export async function passReceiptTour(page: Page, language: 'en' | 'ar'): Promise<void> {
+  const copy = SCAN_TOUR[language];
+  await expect(page.getByRole('heading', { level: 1, name: copy.scan1 })).toBeVisible();
+  await page.getByRole('button', { name: copy.next }).click();
+  await page.getByRole('button', { name: copy.next }).click();
+  await page.getByRole('button', { name: copy.cta }).click();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
+}
+
 /**
  * MUT-710: turns two-step sign-in on for `email`, through the API as the You › Account drawer does (sign in, start an
  * enrolment with the current password, confirm with a code). The authenticator method returns its secret, so a spec can

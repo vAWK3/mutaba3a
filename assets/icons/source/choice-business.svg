@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
-<path d="M4.5 11v9.5h15V11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M3 9.5l1.6-5.5h14.8L21 9.5a2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M8 20.5V15h4v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="14.5" y="14" width="3" height="3" rx="0.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="awning" d="M3.5 4h17l1.5 5H2z"/><path id="shop" d="M4 9v11h16V9"/><path id="door" d="M10 20v-5h4v5"/><circle id="nuqta" cx="17" cy="13" r="1.5" fill="currentColor" stroke="none"/></svg>

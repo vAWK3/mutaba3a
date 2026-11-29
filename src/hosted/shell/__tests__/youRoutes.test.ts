@@ -26,6 +26,10 @@ describe('youRoutes', () => {
     expect(youPath(P, 'profiles')).toBe(`/p/${P}/you`);
     expect(youPath(P, 'account')).toBe(`/p/${P}/you/account`);
     expect(youPath(null, 'app')).toBe('/you/app');
+    // MUT-676: Get started is a part of its own, with and without a profile
+    expect(youPath(P, 'get-started')).toBe(`/p/${P}/you/get-started`);
+    expect(youPath(null, 'get-started')).toBe('/you/get-started');
+    expect(isYouPath(`/p/${P}/you/get-started`)).toBe(true);
     expect(youPath(null, 'profiles')).toBe('/you');
   });
 

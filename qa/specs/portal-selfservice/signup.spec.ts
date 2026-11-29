@@ -44,6 +44,12 @@ const COPY = {
 
 type Language = keyof typeof COPY;
 
+/** MUT-788: the choice on /setup (before the password) and the business screen (name and full address). */
+const CHOICE = {
+  en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', country: 'Country', next: 'Continue' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'متابعة' },
+} as const;
+
 async function askForLink(page: Page, email: string, language: Language) {
   await page.goto('/signup');
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].title })).toBeVisible();
@@ -52,10 +58,11 @@ async function askForLink(page: Page, email: string, language: Language) {
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].sent })).toBeVisible();
 }
 
-/** Open the signup mail's link and finish /setup; returns the mail. */
+/** Open the signup mail's link and finish /setup (the business choice first); returns the mail. */
 async function finishSetup(page: Page, email: string, language: Language) {
   const mail = await mailTo(email, 'finish-signup');
   await page.goto(setupLinkIn(mail));
+  await page.getByRole('button', { name: CHOICE[language].business }).click();
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].finish })).toBeVisible();
   await page.getByLabel(COPY[language].password).fill(PASSWORD);
   await page.getByRole('checkbox', { name: COPY[language].terms }).check();
@@ -63,9 +70,16 @@ async function finishSetup(page: Page, email: string, language: Language) {
   return mail;
 }
 
-/** MUT-619: a new account signed in by /setup is offered a passkey first; these flows press Not now, then reach Home. */
+/** MUT-619: a new account signed in by /setup is offered a passkey first; these flows press Not now, then the business screen, then Home. */
 async function expectHomeAfterSetup(page: Page, language: Language) {
   await skipSetupPasskey(page, language);
+  const c = CHOICE[language];
+  await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
+  await page.getByLabel(c.name).fill('QA business');
+  await page.getByLabel(c.line1).fill('1 Test Street');
+  await page.getByLabel(c.city).fill('Ramallah');
+  await page.getByLabel(c.country).selectOption('PS');
+  await page.getByRole('button', { name: c.next }).click();
   await expectHome(page, language);
 }
 
@@ -98,11 +112,14 @@ test('A new person signs up in Arabic and lands signed in on their personal prof
     const mail = await mailTo(arabic, 'finish-signup');
     expect(mail.locale).toBe('ar');
     await page.goto(setupLinkIn(mail));
+    // MUT-788: the choice is the first screen; the password comes after it
+    await expect(page.getByRole('heading', { level: 1, name: CHOICE.ar.title })).toBeVisible();
+    await expect(page.getByLabel(COPY.ar.password)).toHaveCount(0);
+    await page.getByRole('button', { name: CHOICE.ar.business }).click();
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
     await expect(page.getByLabel('الحساب')).toHaveValue(arabic);
-    await expect(page.getByLabel('العملة الرئيسية')).toHaveValue('ILS');
   });
-  await step('Type a password, tick the terms and press Create account: Home of the personal profile, signed in', async () => {
+  await step('Type a password, tick the terms and press Create account; the passkey offer, then the business screen, then Home', async () => {
     await page.getByLabel(COPY.ar.password).fill(PASSWORD);
     await page.getByRole('checkbox', { name: COPY.ar.terms }).check();
     await page.getByRole('button', { name: COPY.ar.create }).click();
@@ -291,8 +308,11 @@ test('At 375 px in Arabic, every signup screen fits with nothing scrolling sidew
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.sent })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'check your email at 375 px');
   });
-  await step('/setup for the new account fits', async () => {
+  await step('/setup for the new account fits: the choice first, then the password', async () => {
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await expect(page.getByRole('heading', { level: 1, name: CHOICE.ar.title })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'the signup choice at 375 px');
+    await page.getByRole('button', { name: CHOICE.ar.business }).click();
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
     await expectNoHorizontalOverflow(page, '/setup at 375 px');
   });

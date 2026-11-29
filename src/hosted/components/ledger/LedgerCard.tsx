@@ -29,9 +29,11 @@ export interface LedgerCardProps {
   onChange: (next: { currency?: Currency; period?: LedgerPeriod }) => void;
   /** What a row opens (record a payment, re-date), or null where nothing can be done here: the row is then plain text. */
   openLine: (line: StatementLine) => (() => void) | null;
+  /** MUT-9: opens the statement download; without it the card has no "Download statement" button. */
+  onExport?: () => void;
 }
 
-export function LedgerCard({ profileId, customerId, currencies, currency, period, writable, onChange, openLine }: LedgerCardProps) {
+export function LedgerCard({ profileId, customerId, currencies, currency, period, writable, onChange, openLine, onExport }: LedgerCardProps) {
   const { t, language } = useLanguage();
   const active = currency && currencies.includes(currency) ? currency : currencies[0];
   const statement = useCustomerStatement(profileId, customerId, active, period);
@@ -66,6 +68,11 @@ export function LedgerCard({ profileId, customerId, currencies, currency, period
           </select>
         </label>
         {!writable && <span className="hp-chip">{t('hosted.ledger.viewOnly')}</span>}
+        {onExport && (
+          <Button variant="secondary" size="sm" className="hp-ledger-export" onClick={onExport} data-testid="ledger-export">
+            {t('hosted.ledger.statement.button')}
+          </Button>
+        )}
       </div>
       <QueryView queries={[statement]} data={statement.data} loading={<Skeleton />}>
         {({ head, lines }) =>

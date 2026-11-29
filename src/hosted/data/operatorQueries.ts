@@ -51,6 +51,13 @@ export function patchOperatorAccount(queryClient: QueryClient, userId: string, p
   void queryClient.invalidateQueries({ queryKey: ['operator', 'accounts', 'list'] });
 }
 
+/** MUT-764: whether an accountant may create customer accounts, with the limits and today's counts. */
+export const operatorProvisioningKey = (userId: string) => ['operator', 'accounts', userId, 'provisioning'] as const;
+
+export function useOperatorProvisioning(userId: string) {
+  return useQuery({ queryKey: operatorProvisioningKey(userId), queryFn: ({ signal }) => api.operatorProvisioning(userId, signal), refetchOnWindowFocus: true });
+}
+
 /** MUT-462 (14A): an account's billing grants, newest first. */
 export const operatorBillingGrantsKey = (userId: string) => ['operator', 'accounts', userId, 'billing-grants'] as const;
 
