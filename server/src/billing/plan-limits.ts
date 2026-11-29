@@ -158,6 +158,28 @@ export function planLimitChange(rows: readonly PlanLimitRow[], proposed: LimitsT
   return { changes, cancel };
 }
 
+export interface PlanNotice {
+  field: LimitField;
+  from: number;
+  to: number;
+  direction: 'increase' | 'decrease';
+  /** When it takes (or took) effect: now for an increase, the first of next month for a decrease. */
+  effectiveFrom: Date;
+  announcedAt: Date;
+}
+
+/**
+ * The changes to the person's own plan announced after their "seen" cursor, oldest first: an increase is a
+ * congratulation, a decrease a notice. Pure; the cursor (`seenAt`) is what makes each show once.
+ */
+export function noticesOf(rows: readonly PlanLimitRow[], plan: LimitedPlan | null, seenAt: Date, now: Date): PlanNotice[] {
+  if (plan === null) return [];
+  return live(rows)
+    .filter((r) => r.plan === plan && r.value !== r.previousValue && r.createdAt.getTime() > seenAt.getTime() && r.createdAt.getTime() <= now.getTime())
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || LIMIT_FIELDS.indexOf(a.field) - LIMIT_FIELDS.indexOf(b.field))
+    .map((r) => ({ field: r.field, from: r.previousValue, to: r.value, direction: r.value > r.previousValue ? ('increase' as const) : ('decrease' as const), effectiveFrom: r.effectiveFrom, announcedAt: r.createdAt }));
+}
+
 function dedupe(problems: readonly LimitProblem[]): LimitProblem[] {
   const seen = new Set<string>();
   return problems.filter((p) => {

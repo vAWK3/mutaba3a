@@ -1,5 +1,5 @@
 import type { LedgerStore } from '../repositories/ports.js';
-import { highWaterOf, limitsAt, scheduledAfter, type LimitsTable, type ScheduledChange } from './plan-limits.js';
+import { highWaterOf, limitsAt, LIMITED_PLANS, noticesOf, scheduledAfter, type LimitedPlan, type LimitsTable, type PlanNotice, type ScheduledChange } from './plan-limits.js';
 
 type LimitsStore = Pick<LedgerStore, 'planLimits'>;
 
@@ -20,4 +20,15 @@ export async function highWaterLimitsOf(store: MaybeLimitsStore, now: Date): Pro
 export async function limitsViewOf(store: LimitsStore, now: Date): Promise<{ limits: LimitsTable; scheduled: ScheduledChange[] }> {
   const rows = await store.planLimits.rows();
   return { limits: limitsAt(rows, now), scheduled: scheduledAfter(rows, now) };
+}
+
+/**
+ * MUT-950: the changes to the person's own plan they have not seen (GET /v1/billing `planNotices`). A person who has
+ * never seen any starts at their own creation, so a new account is never shown history.
+ */
+export async function planNoticesOf(store: LimitsStore, user: { id: string; createdAt: Date }, plan: string | null, now: Date): Promise<PlanNotice[]> {
+  const limited = LIMITED_PLANS.find((p): p is LimitedPlan => p === plan) ?? null;
+  if (limited === null) return [];
+  const [rows, seenAt] = await Promise.all([store.planLimits.rows(), store.planLimits.seenAtOf(user.id)]);
+  return noticesOf(rows, limited, seenAt ?? user.createdAt, now);
 }

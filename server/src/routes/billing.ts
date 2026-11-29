@@ -45,7 +45,7 @@ import { businessCapView as viewOf } from '../billing/business-cap.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
 import { currentPlanOf, PLAN_NAMES, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
-import { limitsOf } from '../billing/plan-limits-store.js';
+import { limitsOf, planNoticesOf } from '../billing/plan-limits-store.js';
 import { accountantPlanSubscriptions, resolveAccountantPlan } from '../billing/accountant-plan.js';
 import { catalogOf, catalogOrNothing, NO_CATALOG, planCatalogsOrNothing, yearlySwitchLine } from '../billing/yearly-switch-line.js';
 import type { PlanGateway } from '../billing/stripe/plan-gateway.js';
@@ -195,6 +195,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           currentPlan: currentPlanOf(owned.entitlements),
           // MUT-735 (ADR-281): one primary-key read of this month's counters.
           usage: await billingUsage(store, user.id, owned, now),
+          // MUT-950: the person's unseen plan-limit changes (a congratulations for an increase, a notice for a decrease).
+          planNotices: (await planNoticesOf(store, user, currentPlanOf(owned.entitlements), now)).map((n) => ({ ...n, effectiveFrom: n.effectiveFrom.toISOString(), announcedAt: n.announcedAt.toISOString() })),
           // MUT-731 (ADR-284): Starter's choice and the pick-your-business state, from the same coverage read.
           ...starterView(store, user.id, owned),
           // MUT-702 Part B (ADR-288): the plans on sale and the saved billing address (prefill).
