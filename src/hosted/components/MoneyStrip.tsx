@@ -13,6 +13,8 @@ export interface MoneyStat {
   value: string;
   /** Rose ink when not zero (Overdue). */
   danger?: boolean;
+  /** MUT-309: draws the figure instead of the plain amount (a bill's Left counting to 0.00 after the last payment). */
+  figure?: ReactNode;
 }
 
 export function MoneyStrip({ label, currency, stats, title, action, className = '' }: { label: string; currency: Currency; stats: MoneyStat[]; title?: string; action?: ReactNode; className?: string }) {
@@ -31,12 +33,12 @@ export function MoneyStrip({ label, currency, stats, title, action, className = 
   );
 }
 
-export function MoneyStatCell({ label, value, currency, danger = false }: MoneyStat & { currency: Currency }) {
+export function MoneyStatCell({ label, value, currency, danger = false, figure }: MoneyStat & { currency: Currency }) {
   return (
     <div className="hp-stat">
       <span className="hp-stat-label">{label}</span>
       <span className={`hp-stat-value ${danger && !isZeroDecimal(value) ? 'hp-danger' : ''}`}>
-        <DecimalAmount value={value} currency={currency} />
+        {figure ?? <DecimalAmount value={value} currency={currency} />}
       </span>
     </div>
   );

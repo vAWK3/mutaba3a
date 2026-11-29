@@ -1621,8 +1621,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* ---------- Scenes (MUT-561): brand art on a page, painted with tokens; the empty states' drop-in ---------- */
 .hp-scene { display: inline-flex; justify-content: center; color: var(--text); }
 .hp-scene svg { display: block; max-width: 100%; height: auto; }
-.hp-scene--drop-in [data-part="nuqta"] { animation: hp-scene-drop 900ms var(--ease-overshoot) both; }
-@keyframes hp-scene-drop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+/* A page may tune the drop-in (MUT-309's bills-empty: 18 px, 600 ms, the spring); the defaults are the shared one */
+.hp-scene--drop-in [data-part="nuqta"] { animation: hp-scene-drop var(--scene-drop-duration, 900ms) var(--scene-drop-ease, var(--ease-overshoot)) both; }
+@keyframes hp-scene-drop { from { opacity: 0; transform: translateY(calc(-1 * var(--scene-drop-distance, 24px))); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .hp-scene--drop-in [data-part="nuqta"] { animation: none; }
 }
@@ -2311,8 +2312,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-gm-confetti { from { translate: var(--dx) var(--dy); scale: 0; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .hp-scene--plan-upgraded *, .hp-scene--gift-month * { animation: none !important; }
-  .hp-scene--plan-upgraded, .hp-scene--gift-month { animation: hp-pu-fade 150ms linear both; }
+  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid * { animation: none !important; }
+  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid { animation: hp-pu-fade 150ms linear both; }
 }
 
 /* MUT-734 (wireframe mut-734 A): Change plan, the list and the preview in one pane; the scheduled line with Undo. */
@@ -2467,6 +2468,35 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-posted-by-bill { margin-block-end: var(--space-4); }
 .hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
 .hp-receipt-save-as { margin-block-end: var(--space-4); }
+
+/* MUT-309 art and motion (Claude Design, 2026-11-29: .claude/designs/mut-309-motion-notes.md) */
+/* 3. bills-empty: only the nuqta drops, 18 px on the spring, 600 ms, once */
+.hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }
+.hp-bills-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
+/* 1. Left after this, and Left after the last payment: steady width while the digits count */
+.hp-counting { font-variant-numeric: tabular-nums; }
+/* 2. The pill turns to Paid: ground cross-fades, words slide 4 px, width springs, all 260 ms */
+.hp-bill-pill-holder { display: inline-flex; }
+.hp-bill-pill { position: relative; overflow: hidden; transition: background-color 260ms var(--ease-spring), color 260ms var(--ease-spring), inline-size 260ms var(--ease-spring); }
+.hp-bill-pill-out { position: absolute; inset-inline-start: var(--space-1-5); animation: hp-bill-word-out 260ms var(--ease-spring) both; }
+.hp-bill-pill--swap .hp-bill-pill-in { animation: hp-bill-word-in 260ms var(--ease-spring) both; }
+@keyframes hp-bill-word-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px); } }
+@keyframes hp-bill-word-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* The bill-paid spot, once, above the pill: paper rises 8 px (200 ms), stamp lands (120-420 ms), check draws (300-480 ms) */
+.hp-bill-paid-spot { display: block; inline-size: fit-content; margin-block-end: var(--space-2); }
+.hp-scene--bill-paid [data-part="paper"] { animation: hp-bp-rise 200ms var(--ease-spring) both; }
+.hp-scene--bill-paid [data-part="stamp"] { transform-box: fill-box; transform-origin: center; animation: hp-bp-stamp 300ms var(--ease-overshoot) 120ms both; }
+.hp-scene--bill-paid [data-part="check"] { stroke-dasharray: 21; animation: hp-bp-check 180ms var(--ease-spring) 300ms both; }
+@keyframes hp-bp-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes hp-bp-stamp { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes hp-bp-check { from { stroke-dashoffset: 21; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-bill-pill { transition: none; }
+  .hp-bill-pill-out { display: none; }
+  .hp-bill-pill--swap .hp-bill-pill-in { animation: none; }
+  .hp-bill-pill--swap { animation: hp-fade-in-still 150ms linear both; }
+}
+
 @media (max-width: 480px) {
   .hp-bill-method-options { flex-direction: column; }
   .hp-bills-aging .hp-stat { flex: 1 1 45%; border-inline-end: 0; padding-inline-start: 0; }

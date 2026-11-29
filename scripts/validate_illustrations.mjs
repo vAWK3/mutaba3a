@@ -52,6 +52,11 @@ export const MOMENTS = [
   { name: 'link-expired', pair: false, tier: 'minimal' },
   { name: 'code-locked', pair: false, tier: 'minimal' },
   { name: 'ledger-empty', pair: false, tier: 'minimal' },
+  // MUT-309 (portal vendor bills): the empty Bills list drops its nuqta in; the
+  // paid spot shows once in the bill drawer after the last payment. Both read
+  // left to right, so each ships a -rtl drawing.
+  { name: 'bills-empty', pair: false, tier: 'minimal', rtl: true },
+  { name: 'bill-paid', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

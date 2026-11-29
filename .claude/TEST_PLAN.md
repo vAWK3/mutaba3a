@@ -5337,6 +5337,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/pages/__tests__/BillsElsewhere.test.tsx`: Review receipt › Bill (prefill, one POST with `receiptId`, no approve, toast), no switch without bills, filed on a bill, RECEIPT_ALREADY_FILED; Owed (side by side, one switch over both, We owe with nothing owed to us, non-firm unchanged and never asks); Home (order, days, no amounts, link, query; absent and never asked without bills); posted expense (Bill badge, read-only drawer with From bill and Open bill, the link opens the bill).
 - Release-QA `portal.bills.{add-by-hand,from-receipt,pay-in-two-parts,reverse-reopens,posted-expense-read-only,overdue-marked,we-owe,home-due,not-on-personal,arabic-rtl}`.
 
+## MUT-309 art, motion and `bill_payment_recorded` (2026-11-29, written first; affected files run once, full suite left to the test session)
+- `src/hosted/components/__tests__/CountingAmount.test.tsx`: first value at once with hidden digits and a spoken final figure, no live region; waits for the pause then lands exactly; a newer value replaces a pending count; a dash at once; reduced motion swaps at once; tabular numerals.
+- `src/hosted/components/__tests__/Scene.test.tsx`: `bills-empty` and `bill-paid` drawn with `-rtl` drawings; tokens only (nuqta in peach-strong); bill-paid's parts and motion class; the bills drop-in and bill-paid CSS use the motion tokens and rest on the still under reduced motion.
+- `src/hosted/pages/__tests__/Bills.test.tsx`: the empty list's scene with the drop-in (and its `-rtl` art in Arabic; none on a filtered empty); Left after this (spoken final figure, hidden moving digits, no live region, a dash over what's left); the last payment (pill Paid, the spot with its parts, the live region, focus on the drawer title); the spot once (not after Edit and back, not on reopening); none after a part payment; `bill_payment_recorded` with `{ currency, paid_in_full, part_number, place }` once confirmed, false for a part, none on refusal.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.17.0 pinned; the event's emitters and exact shape.
+- Release-QA `portal.bills.{empty-art,paid-moment}` (written, not yet run).
+
 ## MUT-305 — portal hiding (2026-11-29, written first, not yet run)
 - `src/hosted/data/__tests__/roleAccess.test.ts`: a submitter's destinations (Spent only), the pages they may open (Expenses, its Receipts, You) and where they land; every other role and a null role unchanged; groups, receipt move, members and export.
 - `src/hosted/pages/__tests__/firmRoles.test.tsx`: through the real router, a submitter's pill, the redirect from nine pages to Expenses, no summaries read on the way in, no Groups tab; a bookkeeper's whole pill and home.
