@@ -7,7 +7,8 @@ import { entitlementsWithFactsFor, memberProfilesForBilling, serializeEntitlemen
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
-import { currentPlanOf, FREE_PLAN, PLAN_LIMITS } from '../billing/plans.js';
+import { currentPlanOf, FREE_PLAN } from '../billing/plans.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
@@ -132,7 +133,7 @@ export async function buildMe(
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
-  const starterCap = currentPlan === FREE_PLAN ? PLAN_LIMITS.starter.businesses + 1 : null;
+  const starterCap = currentPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
   const planView = billingRead
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;

@@ -1,4 +1,5 @@
 import type { BillingPlanChangeRecord, BillingSubscriptionRecord } from '../repositories/ports.js';
+import type { LimitsTable } from './plan-limits.js';
 import { changeTimingOf, FREE_PLAN, PLAN_LIMITS, PLAN_NAMES, TIER_OF, type FreePlanName, type PlanName, type ProfilePlanTier } from './plans.js';
 
 /**
@@ -46,6 +47,8 @@ export interface PlanChangeInput {
   ownedBusinesses: readonly string[];
   /** The businesses the person picked to keep active (only needed when the target holds fewer). */
   chosenActive: readonly string[] | null;
+  /** MUT-950: the high-water limits the business lock enforces (billing/plan-limits.ts); absent = the code values. */
+  limits?: LimitsTable;
 }
 
 export type PlanChangeDecision =
@@ -72,7 +75,7 @@ export function planChangeOf(input: PlanChangeInput): PlanChangeDecision {
     if (timing === 'same') return { refused: 'SAME_PLAN' };
     if (timing === 'now') return { kind: 'upgrade' };
   }
-  const cap = PLAN_LIMITS[target].businesses;
+  const cap = (input.limits ?? PLAN_LIMITS)[target].businesses;
   const kept = keptBusinesses(input.ownedBusinesses, input.chosenActive, cap);
   if (!kept) return { refused: 'ACTIVE_BUSINESSES_REQUIRED', cap };
   return { kind: target === FREE_PLAN ? 'to_starter' : 'downgrade', effectiveAt: current.currentPeriodEnd, cap, ...kept };

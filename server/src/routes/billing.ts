@@ -43,7 +43,9 @@ import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-rea
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
-import { currentPlanOf, PLAN_LIMITS, PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import { currentPlanOf, PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { accountantPlanSubscriptions, resolveAccountantPlan } from '../billing/accountant-plan.js';
 import { catalogOf, catalogOrNothing, NO_CATALOG, planCatalogsOrNothing, yearlySwitchLine } from '../billing/yearly-switch-line.js';
 import type { PlanGateway } from '../billing/stripe/plan-gateway.js';
@@ -174,7 +176,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const accountantPlan = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
       const yearlySwitch = shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
       const [plans, billingAddress] = provider
-        ? await Promise.all([plansView(catalogs.plans, shownOffers), summary.account ? addressOrNothing(provider, summary.account.stripeCustomerId, options.logger, requestId) : null])
+        ? await Promise.all([plansView(catalogs.plans, shownOffers, await limitsOf(store, now)), summary.account ? addressOrNothing(provider, summary.account.stripeCustomerId, options.logger, requestId) : null])
         : [[], null];
       return c.json(
         {
@@ -538,6 +540,7 @@ async function billingUsage(store: LedgerStore, userId: string, owned: Awaited<R
     plan,
     counts: { DOCUMENTS: count('DOCUMENTS'), SCANS: count('SCANS') },
     businessesOwned: owned.profiles.filter((p) => profileTypeOf(p) === 'BUSINESS').length,
+    limits: await limitsOf(store, now),
   });
   // MUT-733 (ADR-293): the gifted meter's `graceUntil`, and whether the gift can still be taken (PAID_HARD_CAPS only).
   if (!store.billing.paidHardCaps) return view;
@@ -583,7 +586,7 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     // MUT-777 (ADR-333): the tester's yes to watched sessions.
     watchConsentAt: watchConsentAt?.toISOString() ?? null,
     pricesExpected: PILOT_PRICES_EXPECTED,
-    plans: pilotPlansOf(PILOT_PRICES),
+    plans: pilotPlansOf(PILOT_PRICES, await limitsOf(store, now)),
   };
 }
 
@@ -1030,7 +1033,7 @@ async function planOfferFor(
  * MUT-702 Part B: GET /v1/billing `plans`. A provider failure hides them (empty) rather than failing the read. MUT-703:
  * each with its launch (first year per currency) and come-back (while open to this person).
  */
-async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | null) {
+async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | null, limits: LimitsTable) {
   if (!catalogs) return [];
   return PLAN_NAMES.map((plan) => {
     const launch = offers?.launches[plan] ?? null;
@@ -1039,7 +1042,7 @@ async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | nul
     return {
       plan,
       catalog: { ILS: amountsOf(catalogs[plan].ILS), USD: amountsOf(catalogs[plan].USD) },
-      limits: { ...PLAN_LIMITS[plan] },
+      limits: { ...limits[plan] },
       launch: launch ? { id: launch.id, firstYear: firstAmountsOf(launch, catalogs[plan]) } : null,
       comeback: back ? { id: back.id, firstMonth: back.firstMonth, listMonth: back.listMonth, firstYear: yearly ? back.firstYear : null, listYear: yearly ? back.listYear : null } : null,
     };
