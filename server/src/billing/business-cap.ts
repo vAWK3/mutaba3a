@@ -1,3 +1,4 @@
+import type { LimitsTable } from './plan-limits.js';
 import { ENFORCED_BUSINESS_CAPS, PLAN_LIMITS, planOfTier } from './plans.js';
 
 /** MUT-734 (ADR-291): which entitlements a cap applies to: Starter's always; a paid plan's with PAID_BUSINESS_CAPS on. */
@@ -35,12 +36,17 @@ export interface BusinessCapState {
   mustChoose: boolean;
 }
 
-/** The cap of an entitlement's plan when the plan's business count is enforced; null otherwise. */
-export function enforcedBusinessCapOf(entitlement: Pick<Entitlement, 'tier' | 'state'>, enforced: ReadonlySet<string> = ENFORCED_BUSINESS_CAPS): number | null {
+/**
+ * The cap of an entitlement's plan when the plan's business count is enforced; null otherwise. MUT-950 (AC4): `table` is
+ * the HIGH-WATER table (billing/plan-limits.ts `highWaterOf`), the highest business count each plan ever had in force,
+ * so lowering a plan's count blocks new businesses (profiles.ts uses the number in force) but never locks one that
+ * exists. Without a table, the code values.
+ */
+export function enforcedBusinessCapOf(entitlement: Pick<Entitlement, 'tier' | 'state'>, enforced: ReadonlySet<string> = ENFORCED_BUSINESS_CAPS, table: LimitsTable = PLAN_LIMITS): number | null {
   if (entitlement.tier === null || entitlement.state !== 'ACTIVE') return null;
   const plan = planOfTier(entitlement.tier);
   if (!enforced.has(plan) || !Object.hasOwn(PLAN_LIMITS, plan)) return null;
-  return PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS].businesses;
+  return table[plan as keyof LimitsTable].businesses;
 }
 
 /** One owner's businesses against the cap. `businesses` are already only the Starter-covered ones. */
@@ -61,13 +67,14 @@ export function applyBusinessCap(
   owned: readonly OwnedBusiness[],
   chosen: ReadonlyMap<string, readonly string[] | null>,
   enforced: ReadonlySet<string> = ENFORCED_BUSINESS_CAPS,
+  table: LimitsTable = PLAN_LIMITS,
 ): Map<string, BusinessCapState> {
   const byOwner = new Map<string, string[]>();
   // MUT-734: one cap per owner (an owner's businesses share the plan that covers them: Starter's, or their subscription's).
   const capOf = new Map<string, number>();
   for (const { organizationId, ownerUserId } of owned) {
     const entitlement = entitlements.get(organizationId);
-    const ownerCap = entitlement && cappedSource(entitlement, enforced) ? enforcedBusinessCapOf(entitlement, enforced) : null;
+    const ownerCap = entitlement && cappedSource(entitlement, enforced) ? enforcedBusinessCapOf(entitlement, enforced, table) : null;
     if (ownerCap === null) continue;
     capOf.set(ownerUserId, Math.min(capOf.get(ownerUserId) ?? ownerCap, ownerCap));
     byOwner.set(ownerUserId, [...(byOwner.get(ownerUserId) ?? []), organizationId]);
