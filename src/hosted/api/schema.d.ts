@@ -34982,7 +34982,7 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
-            /** @description MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665. */
+            /** @description MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.223.0-mut633. */
             postedBy: {
                 /** Format: uuid */
                 billId: string;
@@ -36232,7 +36232,7 @@ export interface components {
             expenseId: string | null;
             /**
              * Format: uuid
-             * @description MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.
+             * @description MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.223.0-mut633.
              */
             billId: string | null;
             filename: string;
@@ -36321,6 +36321,12 @@ export interface components {
                 confidence: number;
             };
             allocationNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                confidence: number;
+            };
+            unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor";

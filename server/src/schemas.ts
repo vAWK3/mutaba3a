@@ -4611,7 +4611,7 @@ export const ExpenseSchema = z
     postedBy: z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
-      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
+      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.223.0-mut633.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -4646,6 +4646,8 @@ export const ReceiptSuggestionSchema = z
     email: suggestedField(z.string().min(1).max(254)).optional(),
     /** MUT-557: nine digits, read only beside its label (every reader sends the bare digits). Since 1.106.0-mut557. */
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
+    /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.223.0-mut633. */
+    unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4664,7 +4666,7 @@ export const ExpenseReceiptSchema = z
     id: uuid,
     /** MUT-255: null while the receipt waits in the library. */
     expenseId: uuid.nullable(),
-    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.' }),
+    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.223.0-mut633.' }),
     filename: z.string(),
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),
