@@ -37,6 +37,12 @@ export interface ToastOptions {
    * fade); its action fades it out in 150 ms before it goes. Info toasts only.
    */
   motion?: 'undo';
+  /**
+   * MUT-665 (`docs/design/motion/2026-11-29/statement-link`): a 60 × 3 drain bar that empties over the toast's 6 s,
+   * from inline-end toward inline-start. It stops while the toast is hovered or focused, and the toast then runs out
+   * only the time it had left, so the bar and the clock agree. Hidden from readers; hidden under reduced motion.
+   */
+  drain?: boolean;
 }
 export type ShowToast = (message: string, options?: ToastOptions) => void;
 
@@ -53,6 +59,7 @@ interface ToastState {
   icon?: ReactNode;
   detail?: string;
   motion?: 'undo';
+  drain?: boolean;
   /** MUT-734: fading out after its action (150 ms), then gone. */
   leaving?: boolean;
   /** Bumped on every show, so an identical second message re-renders and is announced again. */
@@ -62,10 +69,14 @@ interface ToastState {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** When the running timer ends, and what a held drain toast has left (MUT-665). */
+  const deadline = useRef(0);
+  const left = useRef(TOAST_MS);
 
-  const startTimer = useCallback(() => {
+  const startTimer = useCallback((ms: number = TOAST_MS) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), TOAST_MS);
+    deadline.current = Date.now() + ms;
+    timer.current = setTimeout(() => setToast(null), ms);
   }, []);
 
   const show = useCallback<ShowToast>(
@@ -78,6 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         icon: options?.icon,
         detail: options?.detail,
         motion: options?.motion,
+        drain: options?.drain,
         id: (current?.id ?? 0) + 1,
       }));
       startTimer();
@@ -88,8 +100,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const info = toast?.tone === 'info' ? toast : null;
-  // While the pointer or focus is on a toast with an action, it stays (craft spec 2: until the next action).
-  const hold = { onPointerEnter: () => clearTimeout(timer.current), onPointerLeave: startTimer, onFocus: () => clearTimeout(timer.current), onBlur: startTimer };
+  // While the pointer or focus is on a toast with an action, it stays (craft spec 2: until the next action). A drain
+  // toast then resumes with the time it had left, as its bar does (MUT-665); the others start their 6 s again.
+  const pause = () => {
+    clearTimeout(timer.current);
+    left.current = Math.max(0, deadline.current - Date.now());
+  };
+  const resume = () => startTimer(toast?.drain ? left.current : TOAST_MS);
+  const hold = { onPointerEnter: pause, onPointerLeave: resume, onFocus: pause, onBlur: resume };
   const button = (action: ToastAction, quiet: boolean) => (
     <button
       type="button"
@@ -139,6 +157,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <span key={info.id}>{info.message}</span>
             )}
             {actionButton(info)}
+            {info.drain && (
+              <span className="hp-toast-drain" aria-hidden="true">
+                <i key={info.id} />
+              </span>
+            )}
           </>
         )}
       </div>

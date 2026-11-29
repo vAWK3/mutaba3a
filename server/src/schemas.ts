@@ -4611,7 +4611,7 @@ export const ExpenseSchema = z
     postedBy: z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
-      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.219.0-mut308.' }),
+      .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -4664,7 +4664,7 @@ export const ExpenseReceiptSchema = z
     id: uuid,
     /** MUT-255: null while the receipt waits in the library. */
     expenseId: uuid.nullable(),
-    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.219.0-mut308.' }),
+    billId: uuid.nullable().openapi({ description: 'MUT-308 (D8): the bill this receipt is filed to, instead of an expense; at most one of expenseId and billId is set. Since 1.222.0-mut665.' }),
     filename: z.string(),
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),

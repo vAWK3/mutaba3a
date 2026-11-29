@@ -96,6 +96,22 @@ Written under the "build only, no tests today" rule; one QA session runs them. O
 - Edited so they still hold after MUT-787/788 and the You second screen (re-run these too): `portal-selfservice.{signup.create,signup.375,mail.mail-frame,mail.mail-directional-art,passkeys.suggest-first-sign-in}`, `portal-live.*` (they sign up through `finishSignupInPage`), and every desk spec (`client-books`, `accountant-desk`, `accountant-invite`, `vat-period`, `direction`, `share-link`: the stub is an approved accountant now).
 - Not covered by a flow: VAT yearly due date 31 March (server unit tests only), "Add a business" (no such entry exists on main).
 
+## MUT-665 — statement PDFs and live links (2026-11-29, written, not run)
+
+Build-only session; a test session runs these first (Node 22, `--maxWorkers=3`).
+- Server unit: `server/src/statements/pdf/__tests__/{model,layout}.test.ts` (fixtures in `fixtures.ts`): figures equal `buildStatement`, client in credit, logo or name as type, note only on the client layout, rtl/ltr per language, header repeated and page x of y, A4 landscape for the accountant, QR only with a live link.
+- Server routes: `server/src/__tests__/routes-statements.test.ts` (PDF totals, accountant 403 on links, 422 over 3000 lines, one live link per client and currency, turn off → 410, unknown → 404, restore window and 409s, open count, noindex, IP limit); `route-security.test.ts` (`STATEMENT_LINK_OPERATIONS`); the version pins at 1.222.0-mut665.
+- Portal: `src/hosted/components/ledger/__tests__/StatementDrawerPdf.test.tsx` (formats, defaults, PDF body and file name, accountant layout, 422 and failure banners, empty period, owner-only link: create, copy, confirm + turn off + Undo, follows currency, hidden on Spreadsheet, signed out CSV only); `StatementDrawer.test.tsx` and `LedgerCard.test.tsx` updated (Statement button, pick Spreadsheet); `src/hosted/pages/statement-link/__tests__/StatementLinkPage.test.tsx`; `scripts/validate_illustrations.test.mjs` (8 more glyph files).
+- Release-QA: `portal.client-statement.{pdf-client,pdf-accountant,live-link}` new; `portal.client-statement.export-*` re-run (one extra step).
+- Also run `server/src/issuing/pdf/__tests__` (the Kit became generic) and `test:db` (the new migration).
+- **Round 2 (Basel's decisions, 2026-11-29), written, not run:**
+  - `src/hosted/data/__tests__/statementFormat.test.ts`: key per person and profile, round trip, unknown value and throwing storage read nothing, `initialStatementFormat` (signed out CSV; owner/other defaults; kept format wins when offered).
+  - `src/hosted/components/ledger/__tests__/useStatementMaking.test.ts` (fake timers): nothing before 400 ms, making at 400, slow at 3 s, ready holds 140 ms, ready before 400 ms animates nothing, stop and unmount clear timers.
+  - `src/hosted/components/__tests__/Toast.test.tsx` › drain bar: present and `aria-hidden` with `drain`, restarts per show, absent without; held while focused then runs out only the time left; 6 s without a hold.
+  - `StatementDrawerPdf.test.tsx`: opening balance alone enables Open PDF; the wait at 400 ms in an always-present status region; quick PDF shows no wait; a failure clears it; the remembered format (pick, use, reload-equivalent, other profile, non-owner, unknown value, signed out); the Undo toast's drain bar.
+  - `server/src/__tests__/routes-statements.test.ts`: no movements with an opening balance prints both layouts with "Opening balance"; no movements and no opening still 200.
+  - Release-QA: `portal.client-statement.{pdf-opening-only,pdf-empty-period,pdf-remember-format,pdf-making-wait,live-link-undo}`.
+
 ## Vendor bills and payables (MUT-308, 2026-11-29)
 
 Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.

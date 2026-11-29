@@ -8,8 +8,14 @@ import type { PdfViewModel } from './model.js';
  */
 export type Node = Record<string, unknown>;
 
-export interface Kit {
-  vm: PdfViewModel;
+/** MUT-665: what the kit reads from a view model; the statement PDF builds on the same kit with its own model. */
+export interface KitView {
+  rtl: boolean;
+  ink: string;
+}
+
+export interface Kit<V extends KitView = PdfViewModel> {
+  vm: V;
   chain: readonly PdfFontFamily[];
   start: 'left' | 'right';
   end: 'left' | 'right';
@@ -23,11 +29,11 @@ export interface Kit {
   pair(label: string, value: string, style?: Node): Node;
 }
 
-export function kit(vm: PdfViewModel, chain: readonly PdfFontFamily[]): Kit {
+export function kit<V extends KitView>(vm: V, chain: readonly PdfFontFamily[]): Kit<V> {
   const start = vm.rtl ? 'right' : 'left';
   const end = vm.rtl ? 'left' : 'right';
   const runs = (value: string) => fontRuns(value, chain).map((r) => ({ text: r.text, font: r.font }));
-  const k: Kit = {
+  const k: Kit<V> = {
     vm,
     chain,
     start,
@@ -77,7 +83,7 @@ export function footer(k: Kit, size = 8) {
   });
 }
 
-export function logoNode(k: Kit, fit: [number, number]): Node | null {
+export function logoNode(k: Kit<KitView & { logo: Buffer | null }>, fit: [number, number]): Node | null {
   if (!k.vm.logo) return null;
   const png = k.vm.logo.subarray(0, 4).toString('hex') === '89504e47';
   return { image: `data:image/${png ? 'png' : 'jpeg'};base64,${k.vm.logo.toString('base64')}`, fit };

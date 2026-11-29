@@ -97,6 +97,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `show(message, { tone: 'info' })` is polite, for the outcome of something already gone from screen ("Passkey removed").
   - `action` adds one text button (Undo).
   - `icon` replaces the tone's icon (`SaveFeedbackIcon` on a save).
+  - `drain` adds the 60 × 3 drain bar (`--accent` on `--border`) that empties over the 6 s; use it on an Undo whose window matters (turning off a statement link, MUT-665). Hidden under reduced motion.
 - **After a save:** `SavedNotice` (`src/hosted/components/SavedNotice.tsx`) says "Expense saved · Show" when the row isn't on screen. When it is, the row tints (`.row-flash`, `useSavedFlashRows`). Don't add a second "saved" toast.
 
 ### Destructive confirm

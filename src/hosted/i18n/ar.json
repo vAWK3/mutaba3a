@@ -3928,7 +3928,7 @@
         "title": "لا حركات بعد"
       },
       "statement": {
-        "button": "تنزيل كشف الحساب",
+        "button": "كشف الحساب",
         "title": "كشف حساب",
         "range": "من {from} إلى {to}",
         "download": "تنزيل",
@@ -3954,6 +3954,45 @@
           "total": "المجموع",
           "inCredit": "العميل دائن",
           "installment": "{position} من {of}"
+        },
+        "format": "الصيغة",
+        "formats": {
+          "CLIENT": "للعميل",
+          "ACCOUNTANT": "للمحاسب",
+          "CSV": "جدول بيانات"
+        },
+        "formatNotes": {
+          "CLIENT": "PDF",
+          "ACCOUNTANT": "PDF",
+          "CSV": "CSV"
+        },
+        "period": "الفترة",
+        "currency": "العملة",
+        "language": "لغة الكشف",
+        "languages": {
+          "ar": "العربية",
+          "he": "עברית",
+          "en": "English"
+        },
+        "note": "ملاحظة للعميل",
+        "open": "فتح PDF",
+        "empty": "لا حركات في هذه الفترة",
+        "making": "يُنشأ الكشف…",
+        "makingSlow": "الكشف طويل، ما زال يُنشأ…",
+        "link": {
+          "title": "رابط الكشف الحي",
+          "none": "لا رابط مفعّل",
+          "create": "إنشاء رابط",
+          "on": "مفعّل",
+          "meta": "مرات الفتح: {count} · أُنشئ {date}",
+          "copy": "نسخ الرابط",
+          "copied": "نُسخ الرابط",
+          "off": "إطفاء",
+          "confirm": "إطفاء الرابط؟",
+          "offDone": "أُطفئ الرابط",
+          "undo": "تراجع",
+          "failed": "تعذّر تحديث الرابط. حاول مرة ثانية.",
+          "restoreFailed": "لا يمكن إرجاع الرابط. أنشئ رابطاً جديداً."
         }
       }
     },
