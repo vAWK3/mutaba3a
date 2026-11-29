@@ -41,6 +41,17 @@
 - MUT-801 (TD-391): route tests that a SUBMITTER gets 403 `ROLE_NOT_PERMITTED` (domain `bills`) on every `/v1/bills*`, `/v1/bill-payments*` and `/v1/summaries/payables` call, that an OWNER and a BOOKKEEPER read them, and that `/v1/me` shows `access.bills` (`none` for a submitter, `read-write` for a bookkeeper). No code change: the `bills` row of `FIRM_ROLE_MATRIX` (`firm-roles.ts`, drift-tested against `firm-books.md` §4.2) already narrows the domain, which MUT-305 and MUT-308 each assumed the other would add.
 - Not done: MUT-800 (month close covers bills). The server has no month close at all (no `PERIOD_CLOSED`; MUT-312 is unbuilt), so there is nothing to check bill writes against yet.
 
+## [Unreleased] - 2026-11-29 - Receipt bench re-run and two wrong totals (MUT-632)
+
+### Fixed
+- MUT-632: the bench (78 real receipts, 50 synthetic) was re-read with the current sidecar and compared with the pre-MUT-632/636/637 extractor: 0 fields lost. Two confidently wrong totals on the real bench (the allocation invoices) are gone: a labelled amount that another labelled total equals at the receipt's VAT rate is the amount before VAT, not the total (`סה"כ 32,269.83` beside `סה"כ לתשלום 38,078.40` whose VAT row OCR lost), and a total voted for by coinciding item amounts is dropped when a larger amount is printed, unless a printed discount explains it (`total.ts`).
+- Paz Afek (256.74) now reads total, date and currency. Alon (299.00) is an OCR limit: a crumpled slip whose `סה"כ` row reads as `29900 :0120`; nothing is read. The Sonol and Arkan receipts are not in the bench folder (their label shapes are covered by `mut632-637-reading.test.ts`).
+
+### Files
+`server/src/receipts/extract/total.ts`, test `server/src/receipts/extract/__tests__/mut632-wrong-totals.test.ts`.
+
+---
+
 ## [Unreleased] - 2026-11-29 - Receipt reading fixes (MUT-632, MUT-633 server, MUT-636, MUT-637)
 
 ### Fixed
