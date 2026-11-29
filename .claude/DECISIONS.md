@@ -7684,3 +7684,18 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 4. There is no expired-connection banner in the portal; the entry for an ended or ending connection is step 5's own lines, which carry the button.
 
 **Consequences**: Each new guide's story decides its own entry points by the same rule. A guide about a plan-gated action never shows its button to a plan without it. The phone shows the same file with MUT-677.
+
+## ADR-353: Money Writes on a Malafat Firm Follow the Person's Role, Not a Writer of Record (MUT-712, MUT-715; overrides ADR-037 decision 7 for `payments` and `capture`)
+
+Date: 2026-11-29. Status: accepted (Basel, 2026-11-22 and 2026-11-29).
+
+**Override log.** *Why:* every money record already lives in MTB3A's ledger and Malafat stores none (ADR-150, Malafat side); locking the portal and phone out only stopped partners and bookkeepers from recording money away from the desk. *What replaces it:* for the `payments` and `capture` rows of `WRITABILITY_MATRIX`, a session on a Malafat firm is judged by the membership role synced from Malafat (Partner OWNER; Bookkeeper BOOKKEEPER; Office admin, Associate, Intern SUBMITTER): Owed by OWNER only, received payments by OWNER and BOOKKEEPER, expenses by every member. The `customers`, `projects` and `agreements` rows keep `writerOfRecord: MALAFAT` and stay read-only for sessions. *Date:* 2026-11-29.
+
+Decisions:
+1. Role table in `server/src/auth/money-roles.ts`, the one source for the store guard, the routes, `GET /v1/me` and the apps.
+2. Office admin maps to SUBMITTER; the new Malafat Bookkeeper role maps to BOOKKEEPER (MUT-713).
+3. Edits and reversals follow the record's kind, whichever app made it, and are refused once a document has been issued (credit note, MUT-709).
+4. Malafat's key reads a connected firm's expenses and receipts (`expenses:read` key scope), never writes them.
+5. Once members are synced, key-authenticated money writes are refused behind a switch; Malafat writes as the person (MUT-593 token). Reads stay on the key.
+6. Only Firm profiles bind to Malafat (MUT-721). The firm and business kinds are not merged here.
+7. Relates MUT-305 (firm roles for other domains stay out of scope).

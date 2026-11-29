@@ -1307,7 +1307,9 @@ export const HostedProfileSchema = z
         received: z.boolean(),
         owed: z.boolean(),
         /** For Received: `linked-required` means a client is required and must be one Malafat has linked (customer.externalReference set). */
-        customer: z.enum(['optional', 'linked-required']),
+        customer: z.enum(['optional', 'linked-required', 'linked-or-none']),
+        /** MUT-712: Owed must name a matter (422 PROJECT_REQUIRED_FOR_OWED). `linked-or-none` (a Malafat firm): Received may name no client; a client it names must be Malafat-linked. */
+        owedNeedsMatter: z.boolean(),
       })
       .openapi('IncomeCaptureRules'),
     /** MUT-120: true on the signed-in user's own personal profile (exactly one), false everywhere else. Clients read this, not writerOfRecord. */
@@ -5600,7 +5602,7 @@ export const SyncMembersRequestSchema = z
         z.object({
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
-          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER' }),
+          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)

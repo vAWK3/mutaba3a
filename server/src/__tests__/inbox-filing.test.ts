@@ -5,6 +5,7 @@ import { SCOPES } from '../auth/scopes.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-66 filing: an unsorted entry becomes a real record on one chosen
@@ -344,6 +345,7 @@ describe('POST /v1/inbox/{id}/file-as-income on a personal profile', () => {
   /** On a Malafat-fed profile the matrix refuses in middleware, before the handler can look at the kind. */
   it('refuses an expense entry on a Malafat-fed profile with READ_ONLY_PROFILE, not the kind conflict', async () => {
     const s = await setup();
+    await reroleMember(s.h.store, s.userId, s.m.id, 'SUBMITTER');
     const entry = await s.capture(EXPENSE_ENTRY);
     const res = await s.fileIncome(entry.id, { kind: 'received' }, s.m.id);
     expect(res.status).toBe(403);
@@ -452,8 +454,9 @@ describe('POST /v1/inbox/{id}/file-as-income on a personal profile', () => {
 
 describe('POST /v1/inbox/{id}/file-as-income on a Malafat-fed profile', () => {
   /** AC 3, both halves: the refusal, and the entry still being there afterwards. */
-  it('refuses every shape with READ_ONLY_PROFILE and leaves the entry in place', async () => {
+  it('refuses every shape with READ_ONLY_PROFILE and leaves the entry in place (a Submitter, MUT-712)', async () => {
     const s = await setup();
+    await reroleMember(s.h.store, s.userId, s.m.id, 'SUBMITTER');
     const c = await customer(s, s.p.id);
     for (const body of [{ kind: 'received' }, { kind: 'owed', customerId: c.id }]) {
       const entry = await s.capture(INCOME_ENTRY);
@@ -462,7 +465,7 @@ describe('POST /v1/inbox/{id}/file-as-income on a Malafat-fed profile', () => {
       expect(res.status).toBe(403);
       const error = (await read(res)).error;
       expect(error.code).toBe('READ_ONLY_PROFILE');
-      expect(error.details).toEqual({ domain: 'payments', writerOfRecord: 'MALAFAT' });
+      expect(error.details).toEqual({ domain: 'payments', writerOfRecord: 'MALAFAT', role: 'SUBMITTER' });
       expect((await s.listInbox()).map((e) => e.id)).toContain(entry.id);
       await s.h.app.request(`/v1/inbox/${entry.id}`, { method: 'DELETE', headers: s.me() });
     }
@@ -471,6 +474,7 @@ describe('POST /v1/inbox/{id}/file-as-income on a Malafat-fed profile', () => {
   /** The refusal must happen before the transaction, not as a rollback of one that started. */
   it('never reaches the store at all', async () => {
     const s = await setup();
+    await reroleMember(s.h.store, s.userId, s.m.id, 'SUBMITTER');
     const entry = await s.capture(INCOME_ENTRY);
     s.h.calls.length = 0;
     await s.fileIncome(entry.id, { kind: 'received' }, s.m.id);

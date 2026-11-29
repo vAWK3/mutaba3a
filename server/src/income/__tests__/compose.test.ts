@@ -4,7 +4,9 @@ import { MemoryLedgerStore } from '../../repositories/memory.js';
 import { assertNotFuture, dueDateAfterRedate, dueDateForOwed, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, owedVatFields, pastMoneyDate, redateTo, resolveIncomeLinks } from '../compose.js';
 
 const PERSONAL = incomeCaptureRulesFor(null);
-const MALAFAT = incomeCaptureRulesFor('MALAFAT');
+const PERSONAL_RULES = incomeCaptureRulesFor(null);
+/** The strict shape (client required and Malafat-linked): kept so resolveIncomeLinks' linked-required branch stays covered. */
+const MALAFAT = { received: true, owed: false, customer: 'linked-required' as const, owedNeedsMatter: false };
 
 async function fixture() {
   const store = new MemoryLedgerStore();
@@ -19,10 +21,13 @@ async function fixture() {
 
 describe('incomeCaptureRulesFor (MUT-61)', () => {
   it('a personal profile keeps MUT-65: Received and Owed, client optional for Received', () => {
-    expect(PERSONAL).toEqual({ received: true, owed: true, customer: 'optional' });
+    expect(PERSONAL_RULES).toEqual({ received: true, owed: true, customer: 'optional', owedNeedsMatter: false });
   });
-  it('a Malafat-fed profile: Received only, for a client Malafat has linked', () => {
-    expect(MALAFAT).toEqual({ received: true, owed: false, customer: 'linked-required' });
+  it('MUT-712: a Malafat firm follows the role: Partner Owed and Received, Bookkeeper Received, Submitter and an accountant none', () => {
+    expect(incomeCaptureRulesFor('MALAFAT', 'OWNER')).toEqual({ received: true, owed: true, customer: 'linked-or-none', owedNeedsMatter: true });
+    expect(incomeCaptureRulesFor('MALAFAT', 'BOOKKEEPER')).toMatchObject({ received: true, owed: false });
+    expect(incomeCaptureRulesFor('MALAFAT', 'SUBMITTER')).toMatchObject({ received: false, owed: false });
+    expect(incomeCaptureRulesFor('MALAFAT', null)).toMatchObject({ received: false, owed: false });
   });
 });
 

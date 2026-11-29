@@ -108,9 +108,9 @@ export function hostedProfileFor(
     timezone: organization.timezone,
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord)])),
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, membership?.role ?? null)])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
-    income: incomeCaptureRulesFor(writerOfRecord),
+    income: incomeCaptureRulesFor(writerOfRecord, membership?.role ?? null),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.
     isPersonalDefault: organization.personalOwnerUserId === userId,
     // MUT-182: the caller's own (theirs to rename and retype), its type, and the If-Match for doing so.

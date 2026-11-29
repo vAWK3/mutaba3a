@@ -3151,6 +3151,7 @@
       "pending": "لم يسجّل الدخول بعد",
       "role": {
         "PARTNER": "شريك",
+        "BOOKKEEPER": "محاسب",
         "OFFICE_ADMIN": "مدير المكتب",
         "ASSOCIATE": "محامٍ مشارك",
         "INTERN": "متدرّب"

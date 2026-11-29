@@ -238,7 +238,7 @@ export function describeLedgerStoreOAuthContract(name: string, makeStore: () => 
     async function syncedFirm(store: LedgerStore) {
       const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
       const tenantId = `tenant-${unique()}`;
-      return { org, tenantId, sync: (members: Array<{ subject: string; email: string; role: 'PARTNER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN' }>, at: Date) => store.externalIdentities.syncMembers({ organizationId: org.id, tenantId, members, at, audit: [] }) };
+      return { org, tenantId, sync: (members: Array<{ subject: string; email: string; role: 'PARTNER' | 'BOOKKEEPER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN' }>, at: Date) => store.externalIdentities.syncMembers({ organizationId: org.id, tenantId, members, at, audit: [] }) };
     }
 
     it('syncs seats: pending until claimed once, re-roled, removed with the membership, and marks the firm', async () => {
@@ -300,7 +300,7 @@ export function describeLedgerStoreOAuthContract(name: string, makeStore: () => 
     it('links a Malafat person once: a new link, a pending seat with its membership, never another account’s', async () => {
       const store = await makeStore();
       const { org, tenantId, sync } = await syncedFirm(store);
-      await sync([{ subject: 'seat-1', email: 'a@firm.ps', role: 'OFFICE_ADMIN' }], at(1));
+      await sync([{ subject: 'seat-1', email: 'a@firm.ps', role: 'BOOKKEEPER' }], at(1));
       const { user: a } = await store.users.create(userInput());
       const { user: b } = await store.users.create(userInput());
       const link = (subject: string, userId: string) => store.externalIdentities.link({ provider: 'MALAFAT', tenantId, subject, userId, email: 'x@firm.ps', malafatRole: 'PARTNER', organizationId: org.id, at: at(2), audit: [] });

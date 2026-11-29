@@ -7,7 +7,8 @@ import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { isOwnCapture, isOwnProfile, redateTo } from '../income/compose.js';
+import { writeRefusal } from '../auth/writability.js';
+import { isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { eligibleFor, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
@@ -354,12 +355,14 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole } = sessionAuth(c);
+      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
       const now = c.get('now')();
       const receivedOn = redateTo(c.req.valid('json').receivedOn, 'received', organization, now, 'receivedOn');
       const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
       const payment = await store.payments.getById(organization.id, c.req.valid('param').paymentId);
-      if (!payment || !isOwnProfile(organization, user.id, membershipRole) || !isOwnCapture(payment, user.id)) throw notFound();
+      // MUT-712: on a Malafat firm the role decides and any posted payment is the person's to re-date, whichever app made it.
+      const mayDate = mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received');
+      if (!payment || !mayDate || (writerOfRecord === 'MALAFAT' ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
       const updated = await redateOwnCapture(store, c, payment, receivedOn, notFound);
       return c.json(await viewOf(organization.id, updated, todayFor(organization, now)), 200);
     },
@@ -461,8 +464,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-453 (D1, owner-only, qa-reconcile): a person corrects money only on a profile they own (its creator or a
       // co-owner), before any lookup; a firm's members, a disconnected Malafat firm's included, never.
       if (actor.actorType === 'USER') {
-        const { organization: org, user, membershipRole } = sessionAuth(c);
-        if (!isOwnProfile(org, user.id, membershipRole)) throw notOwner();
+        const { organization: org, user, membershipRole, writerOfRecord } = sessionAuth(c);
+        if (writerOfRecord === 'MALAFAT') {
+          if (!mayCorrectMoney(org, user.id, membershipRole, writerOfRecord, 'received')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        } else if (!isOwnProfile(org, user.id, membershipRole)) throw notOwner();
       }
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -471,14 +476,16 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
       // MUT-453 (review D5): a disconnected Malafat firm reads as writer-null, so its session holds payments:write; Malafat's
       // own payments stay its to reverse. 404, not 403, as settle answers for a receivable it may not touch.
-      if (actor.actorType === 'USER' && payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
+      // MUT-712: on a Malafat firm a person reverses any payment their role covers, whichever app made it.
+      const onMalafat = actor.actorType === 'USER' && sessionAuth(c).writerOfRecord === 'MALAFAT';
+      if (actor.actorType === 'USER' && !onMalafat && payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       if (payment.status === 'REVERSED') throw alreadyReversed(payment);
       // MUT-709: never the money an issued receipt or invoice-receipt stands on.
       await assertNoMoneyDocument(store, organization.id, payment.id);
       const allocations = await store.payments.listAllocations(organization.id, payment.id);
       // MUT-453 (review fix): a person's reversal never reopens an entry Malafat posted (an installment or retainer
       // charge its key once applied this capture to); like undo's ALREADY_ALLOCATED, only what a person put on the books.
-      if (actor.actorType === 'USER' && allocations.length > 0) {
+      if (actor.actorType === 'USER' && !onMalafat && allocations.length > 0) {
         const targets = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
         if (targets.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       }
@@ -635,10 +642,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
  * caller's own 404, so a row undone mid-request answers in that route's words.
  */
 export async function redateOwnCapture(store: LedgerStore, c: Context<AppEnv>, payment: PaymentRecord, receivedOn: IsoDate, notFound: () => ApiError): Promise<PaymentRecord> {
-  const { organization, user } = sessionAuth(c);
+  const { organization, user, writerOfRecord } = sessionAuth(c);
   const expected = c.get('expectedVersion');
   if (payment.version !== expected) throw versionMismatch(payment.version);
-  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')());
+  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')(), writerOfRecord === 'MALAFAT');
   if (result.kind === 'not_found') throw notFound();
   if (result.kind === 'stale') throw versionMismatch(result.record.version);
   await store.audit.append({

@@ -21,7 +21,7 @@ import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '.
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
-import { accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -279,6 +279,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   if (closure && endpoint && !CLOSING_OPEN_ENDPOINTS.has(endpoint)) throw closingRefusal(closure);
   if (identity.via && endpoint && options.organizationIndependent.has(endpoint)) assertDelegatedPersonRoute(c, identity.via, endpoint);
   let profileWriter: ProfileWriter = null;
+  let membershipRole: MembershipRole | null | undefined;
   // MUT-361 (ADR-181): the lapse gate, before any route work. An unmatched route (null endpoint) is never gated: its 404 answers.
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
@@ -288,6 +289,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
+    membershipRole = auth.membershipRole;
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
     if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint));
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
@@ -297,7 +299,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter));
+  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, membershipRole));
 }
 
 /**
@@ -518,7 +520,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord),
+      scopes: sessionScopesFor(writerOfRecord, membership.role),
       writerOfRecord,
       membershipRole: membership.role,
       access: 'member',
@@ -631,6 +633,10 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
     const granted = auth.kind === 'apiKey' ? auth.apiKey.scopes : auth.scopes;
     if (!hasScope(granted, scope)) {
       const domain = domainOfScope(scope);
+      // MUT-712: money on a Malafat firm is refused by role, and says which.
+      if (auth.kind === 'session' && scope.endsWith(':write') && domain && auth.writerOfRecord === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) {
+        throw writeRefusal(domain, auth.writerOfRecord, auth.membershipRole);
+      }
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && matrixRow(domain).writerOfRecord === 'MALAFAT') {
         throw writeRefusal(domain, auth.writerOfRecord);
       }

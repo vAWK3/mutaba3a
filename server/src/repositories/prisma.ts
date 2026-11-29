@@ -3315,9 +3315,9 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     // One transaction (MUT-223 pre-landing review, write-race fix): the updated row stays locked until commit, so the re-read is exactly this
     // write — never an undo or a second re-date that landed between two separate statements (404 with no audit row).
-    redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate) =>
+    redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<ReceivableRecord>> => {
-        const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, createdByUserId: userId, deletedAt: null };
+        const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, ...(anyMaker ? {} : { createdByUserId: userId }), deletedAt: null };
         const { count } = await tx.receivable.updateMany({ where: { ...owned, version: expectedVersion }, data: { postingDate, ...(dueDate ? { dueDate } : {}), version: { increment: 1 } } });
         if (count === 1) return { kind: 'updated', record: await tx.receivable.findUniqueOrThrow({ where: { id } }) };
         const record = await tx.receivable.findFirst({ where: owned });
@@ -3457,9 +3457,9 @@ export class PrismaLedgerStore implements LedgerStore {
       return { result: payment.reversalReason === CAPTURE_UNDO_REASON ? 'already-reversed' : 'reversed-elsewhere', payment };
     },
     // Same single-transaction shape as receivables.redateAdjustment (MUT-223 pre-landing review).
-    redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at) =>
+    redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
-        const owned = { id: paymentId, organizationId, origin: 'CAPTURE' as const, createdByUserId: userId, status: 'POSTED' as const };
+        const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
         const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { receivedOn, version: { increment: 1 }, updatedAt: at } });
         if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
         const record = await tx.payment.findFirst({ where: owned });

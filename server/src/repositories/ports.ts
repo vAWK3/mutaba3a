@@ -352,7 +352,7 @@ export interface IntegrationRepository {
 // ---- MUT-594/595: Malafat seats (ADR-254 D2, D3, D4, D7) ------------------------------------------------------
 
 /** A person's role in Malafat, as its member sync and userinfo name it. */
-export type MalafatRole = 'PARTNER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
+export type MalafatRole = 'PARTNER' | 'BOOKKEEPER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
 
 export interface ExternalIdentityRecord {
   id: string;
@@ -1463,7 +1463,8 @@ export interface ReceivableRepository {
    * live ADJUSTMENT row this user created, at `expectedVersion`. `not_found` covers every other row, so a stale
    * answer never reveals a row the user may not touch. MUT-392 (D3): a `dueDate`, when given, moves in the same write.
    */
-  redateAdjustment(organizationId: string, id: string, userId: string, expectedVersion: number, postingDate: IsoDate, dueDate?: IsoDate): Promise<UpdateResult<ReceivableRecord>>;
+  /** MUT-712: `anyMaker` (a Malafat firm, the role already checked) drops the maker condition: an Owed entry any app made. */
+  redateAdjustment(organizationId: string, id: string, userId: string, expectedVersion: number, postingDate: IsoDate, dueDate?: IsoDate, anyMaker?: boolean): Promise<UpdateResult<ReceivableRecord>>;
 }
 
 // ---- Milestone 4: payments, allocations, credits ----------------------------
@@ -1695,7 +1696,8 @@ export interface PaymentRepository {
    * MUT-223: moves a POSTED CAPTURE payment's `receivedOn` (allocations untouched) and bumps `version`; same
    * conditional-write and `not_found` rules as `receivables.redateAdjustment`. The number keeps its year.
    */
-  redateCapture(organizationId: string, paymentId: string, userId: string, expectedVersion: number, receivedOn: IsoDate, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /** MUT-712: `anyMaker` (a Malafat firm, the role already checked) drops the origin and maker conditions: any posted payment. */
+  redateCapture(organizationId: string, paymentId: string, userId: string, expectedVersion: number, receivedOn: IsoDate, at: Date, anyMaker?: boolean): Promise<UpdateResult<PaymentRecord>>;
   /**
    * MUT-481 (D5): sets or clears the receipt number of a POSTED payment on its version, bumping it. `stale` carries the
    * record (REVERSED, or another version) so the caller can tell the two apart; `not_found` for another organization.

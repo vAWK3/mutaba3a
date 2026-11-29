@@ -1,5 +1,7 @@
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import type { MembershipRole } from '../repositories/ports.js';
+import { mayWritePayments } from './money-roles.js';
 import { isScope, type Scope } from './scopes.js';
 
 /**
@@ -103,20 +105,33 @@ export function mayWrite(principal: Principal, domain: Domain): boolean {
  */
 export const PROFILE_DEPENDENT_DOMAINS: ReadonlySet<Domain> = new Set(['customers', 'projects', 'payments']);
 
-/** The session column for `domain`, as a function of the profile rather than the static matrix, for the three profile-dependent rows. */
-export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter): Access {
+/**
+ * MUT-712 (ADR-353): on a Malafat firm the `payments` and `capture` rows follow the person's membership role, not a
+ * writer of record. `role` undefined is the legacy question (no role known): payments stay read, capture stays open.
+ * A role of null (an accountant) or SUBMITTER holds neither.
+ */
+export const ROLE_GATED_DOMAINS: ReadonlySet<Domain> = new Set(['payments', 'capture']);
+
+function malafatMoneyAccess(domain: Domain, role: MembershipRole | null | undefined): Access {
+  if (role === undefined) return domain === 'capture' ? 'read-write' : 'read';
+  return mayWritePayments(role) ? 'read-write' : 'read';
+}
+
+/** The session column for `domain`, as a function of the profile (and, on a Malafat firm, the role) rather than the static matrix. */
+export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): Access {
+  if (profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) return malafatMoneyAccess(domain, role);
   if (!PROFILE_DEPENDENT_DOMAINS.has(domain)) return matrixRow(domain).session;
   return profileWriter === null ? 'read-write' : 'read';
 }
 
 /** `sessionScopes()`, but correct for a specific profile: the scopes a session actually holds there. */
-export function sessionScopesFor(profileWriter: ProfileWriter): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter), s))).filter(isScope);
+export function sessionScopesFor(profileWriter: ProfileWriter, role?: MembershipRole | null): readonly Scope[] {
+  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role), s))).filter(isScope);
 }
 
-/** `mayWrite`, but correct for a session on a specific profile (the three profile-dependent rows); unchanged for every other case. */
-export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter): boolean {
-  if (principal === 'session' && PROFILE_DEPENDENT_DOMAINS.has(domain)) return profileWriter === null;
+/** `mayWrite`, but correct for a session on a specific profile; unchanged for every other case. */
+export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): boolean {
+  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role) === 'read-write';
   return mayWrite(principal, domain);
 }
 
@@ -126,7 +141,11 @@ export function mayWriteFor(principal: Principal, domain: Domain, profileWriter:
  * writer of record so the UI can explain; anywhere else the principal simply
  * has no business there. Neither names another organization.
  */
-export function writeRefusal(domain: Domain, profileWriter: ProfileWriter): ApiError {
+export function writeRefusal(domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): ApiError {
+  // MUT-712: money on a Malafat firm is refused by role, and the refusal says so (the apps read details.role).
+  if (profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain) && role !== undefined) {
+    return new ApiError('READ_ONLY_PROFILE', `Your role can't record this on a Malafat firm`, { domain, writerOfRecord: profileWriter, role });
+  }
   if (matrixRow(domain).writerOfRecord !== 'MALAFAT') {
     return new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
   }

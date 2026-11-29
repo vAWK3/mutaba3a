@@ -6,6 +6,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { InsufficientCapacity, MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { provisionUser } from './helpers/provision.js';
+import { reroleMember } from './helpers/roles.js';
 
 /** MUT-65 (locked-in AC 11): POST /v1/receivables/{id}/settle — a personal profile's own receivable, no preview/allocation dance. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,7 +60,8 @@ async function person(h: Harness, organizationIds: string[]) {
   for (const organizationId of rest) await h.app.request(`/admin/v1/users/${created.user.id}/memberships`, json({ organizationId }, admin));
   const res = await h.app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
-  return (profile: string, extra: Record<string, string> = {}) => ({ cookie: `${COOKIE}=${token}`, 'x-mutaba3a-profile': profile, ...SAME_ORIGIN, ...extra });
+  const as = (profile: string, extra: Record<string, string> = {}) => ({ cookie: `${COOKIE}=${token}`, 'x-mutaba3a-profile': profile, ...SAME_ORIGIN, ...extra });
+  return Object.assign(as, { userId: created.user.id as string });
 }
 
 async function owed(h: Harness, as: (p: string, e?: Record<string, string>) => Record<string, string>, profile: string, amount = '500.00') {
@@ -221,8 +223,9 @@ describe('POST /v1/receivables/{id}/settle', () => {
     expect(list.items).toHaveLength(1);
   });
 
-  it('on M (Malafat-fed) → 403 READ_ONLY_PROFILE { domain: payments }, before any receivable lookup', async () => {
+  it('on M (Malafat-fed), a Submitter → 403 READ_ONLY_PROFILE { domain: payments }, before any receivable lookup (MUT-712)', async () => {
     const { h, m, as } = await setup();
+    await reroleMember(h.store, as.userId, m.id, 'SUBMITTER');
     const res = await h.app.request('/v1/receivables/00000000-0000-4000-8000-0000000000aa/settle', json({}, { ...as(m.id), ...idem() }));
     expect(res.status).toBe(403);
     expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { domain: 'payments', writerOfRecord: 'MALAFAT' } });

@@ -5,7 +5,8 @@ import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreem
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
-import { isOwnProfile, pastMoneyDate } from '../income/compose.js';
+import { writeRefusal } from '../auth/writability.js';
+import { isOwnProfile, mayCorrectMoney, pastMoneyDate } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
@@ -180,8 +181,11 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const actor = actorOf(c);
       // MUT-453 (D1, owner-only, qa-reconcile): as reverse; checked before any lookup.
       if (actor.actorType === 'USER') {
-        const { user, membershipRole } = sessionAuth(c);
-        if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
+        const { user, membershipRole, writerOfRecord } = sessionAuth(c);
+        // MUT-712: on a Malafat firm the role decides (Owed is a Partner's); elsewhere the owner rule.
+        if (writerOfRecord === 'MALAFAT') {
+          if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        } else if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
       }
       const body = c.req.valid('json');
       const now = c.get('now')();

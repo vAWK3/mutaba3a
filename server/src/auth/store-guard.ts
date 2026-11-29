@@ -3,6 +3,7 @@ import { ApiError } from '../errors.js';
 import type { AuditEventInput, LedgerStore } from '../repositories/ports.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import type { AppEnv } from './middleware.js';
+import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, shareLinkReadOnly, mayRead, mayWriteFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
 /**
@@ -648,26 +649,26 @@ export function accountantExpenseView(repo: string, method: string, args: readon
 }
 
 /** The decision for one classified method, for a principal on a profile whose writer of record is `profileWriter`. */
-export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess): ApiError | null {
+export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, role?: MembershipRole | null): ApiError | null {
   if (access === 'read' || access === 'control') return null;
   if (access === 'sessionOnly' || access === 'provision') return principal === 'session' ? null : principalNotAccepted();
   if (access === 'operator' || ('read' in access && !mayRead(principal, access.read))) {
     return principalNotAccepted();
   }
   if ('read' in access) return null;
-  return mayWriteFor(principal, access.write, profileWriter) ? null : writeRefusal(access.write, profileWriter);
+  return mayWriteFor(principal, access.write, profileWriter, role) ? null : writeRefusal(access.write, profileWriter, role);
 }
 
 function principalNotAccepted(): ApiError {
   return new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
 }
 
-export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter): StoreGuard {
+export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, role?: MembershipRole | null): StoreGuard {
   return {
     assertCanCall(repo, method) {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
-      const refusal = storeRefusal(principal, profileWriter, access);
+      const refusal = storeRefusal(principal, profileWriter, access, role);
       if (refusal) throw refusal;
     },
   };

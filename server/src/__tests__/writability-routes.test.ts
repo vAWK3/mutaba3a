@@ -13,6 +13,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { provisionUser } from './helpers/provision.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-39: the writability matrix (hosted-portal.md §5) as route behaviour.
@@ -128,7 +129,8 @@ async function partner(h: Harness, organizationIds: string[]) {
   for (const organizationId of rest) await h.app.request(`/admin/v1/users/${created.user.id}/memberships`, json({ organizationId }, admin));
   const res = await h.app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
-  return (profile: string, extra: Record<string, string> = {}) => ({ cookie: `${COOKIE}=${token}`, 'x-mutaba3a-profile': profile, ...SAME_ORIGIN, ...extra });
+  const as = (profile: string, extra: Record<string, string> = {}) => ({ cookie: `${COOKIE}=${token}`, 'x-mutaba3a-profile': profile, ...SAME_ORIGIN, ...extra });
+  return Object.assign(as, { userId: created.user.id as string });
 }
 
 // ---- the inventory, read the way authenticate() reads it -------------------
@@ -263,6 +265,8 @@ describe('the acceptance criteria’s entity writes, refused with nothing writte
     h.clock.now = new Date('2026-10-26T09:00:00Z');
     receivableId = (await read(await h.app.request('/v1/receivables', { headers: a.auth }))).items[0].id;
     as = await partner(h, [a.org.id]);
+    // MUT-712: money on a Malafat firm is the role's; a Submitter holds none of it, so these stay refused.
+    await reroleMember(h.base, as.userId, a.org.id, 'SUBMITTER');
   });
 
   const cases: Array<[label: string, path: () => string, body: () => unknown, domain: string]> = [
@@ -273,7 +277,7 @@ describe('the acceptance criteria’s entity writes, refused with nothing writte
     ['customer: creating one', () => '/v1/customers', () => ({ name: 'New client' }), 'customers'],
     // MUT-65
     ['project: creating one', () => '/v1/projects', () => ({ customerId: a.customer.id, name: 'New matter', currency: 'ILS' }), 'projects'],
-    ['income: Owed, with client', () => '/v1/income', () => ({ kind: 'owed', amount: '50.00', currency: 'ILS', occurredOn: '2026-10-26', customerId: a.customer.id }), 'payments'],
+    ['income: Owed, with client', () => '/v1/income', () => ({ kind: 'owed', amount: '50.00', currency: 'ILS', occurredOn: '2026-10-26', customerId: a.customer.id }), 'capture'],
     ['receivable: settle', () => `/v1/receivables/${receivableId}/settle`, () => ({}), 'payments'],
   ];
 
@@ -296,11 +300,11 @@ describe('the acceptance criteria’s entity writes, refused with nothing writte
 
   // MUT-61's one intended change to this table: Received is no longer refused by the matrix (the capture row admits
   // it), but a Malafat-fed profile's client rule still refuses this body before anything is written.
-  it('income: Received, no client → 422 CUSTOMER_REQUIRED, nothing written (was 403 before MUT-61)', async () => {
+  it('income: Received by a Submitter → 403 READ_ONLY_PROFILE by role, nothing written (MUT-712; MUT-61 had a 422 here)', async () => {
     h.calls.length = 0;
     const res = await h.app.request('/v1/income', json({ kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-10-26' }, { ...as(a.org.id), ...idem() }));
-    expect(res.status).toBe(422);
-    expect((await read(res)).error.details).toMatchObject({ reason: 'CUSTOMER_REQUIRED' });
+    expect(res.status).toBe(403);
+    expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { domain: 'capture', role: 'SUBMITTER' } });
     expect(writes(h.calls)).toEqual([]);
   });
 });

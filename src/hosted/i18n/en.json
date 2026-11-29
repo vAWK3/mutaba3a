@@ -2980,6 +2980,7 @@
       "pending": "hasn't signed in yet",
       "role": {
         "PARTNER": "Partner",
+        "BOOKKEEPER": "Bookkeeper",
         "OFFICE_ADMIN": "Office admin",
         "ASSOCIATE": "Associate",
         "INTERN": "Intern"

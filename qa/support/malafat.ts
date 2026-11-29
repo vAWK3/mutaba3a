@@ -13,7 +13,7 @@ import { liveState } from './selfService';
  * share the firm without sharing people.
  */
 
-export type MalafatRole = 'PARTNER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
+export type MalafatRole = 'PARTNER' | 'BOOKKEEPER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
 export interface MalafatPerson {
   sub: string;
   email: string;

@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
-import { dueDateAfterRedate, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, owedDueDate, owedVatFields, redateTo, resolveIncomeLinks } from '../income/compose.js';
+import { dueDateAfterRedate, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, mayCorrectMoney, owedDueDate, owedVatFields, redateTo, resolveIncomeLinks } from '../income/compose.js';
 import { ifMatch } from '../if-match.js';
 import { OWED_REDATED } from './audit.js';
 import { redateOwnCapture } from './payments.js';
@@ -47,11 +47,12 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 201: { description: 'Captured', content: { 'application/json': { schema: IncomeCaptureResponseSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, writerOfRecord, via } = sessionAuth(c);
+      const { organization, user, writerOfRecord, via, membershipRole } = sessionAuth(c);
       const body = c.req.valid('json');
-      const rules = incomeCaptureRulesFor(writerOfRecord);
-      // Owed is the payments row's write (a Receivable); where Malafat owns receivables it is refused before anything else.
-      if (body.kind === 'owed' && !rules.owed) throw writeRefusal('payments', writerOfRecord);
+      const rules = incomeCaptureRulesFor(writerOfRecord, membershipRole);
+      // Owed is the payments row's write (a Receivable); on a Malafat firm the role decides (MUT-712), refused before anything else.
+      if (body.kind === 'owed' && !rules.owed) throw writeRefusal('payments', writerOfRecord, membershipRole);
+      if (body.kind === 'received' && !rules.received) throw writeRefusal('capture', writerOfRecord, membershipRole);
       const now = c.get('now')();
       const today = todayFor(organization, now);
       const occurredOn = incomeMoneyDate(body.occurredOn, body.kind, today, 'occurredOn');
@@ -186,22 +187,24 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: IncomeResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole } = sessionAuth(c);
+      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
       const raw = assertIsoDate(c.req.valid('json').occurredOn, 'occurredOn');
+      const onMalafat = writerOfRecord === 'MALAFAT';
       const now = c.get('now')();
       const { incomeId } = c.req.valid('param');
       const notFound = () => new ApiError('NOT_FOUND', 'No such income entry');
-      if (!isOwnProfile(organization, user.id, membershipRole)) throw notFound();
+      if (!onMalafat && !isOwnProfile(organization, user.id, membershipRole)) throw notFound();
 
       const receivable = await store.receivables.getById(organization.id, incomeId);
       if (receivable) {
-        if (receivable.origin !== 'ADJUSTMENT' || receivable.createdByUserId !== user.id) throw notFound();
+        // MUT-712: on a Malafat firm any Owed entry is a Partner's to re-date, whichever app made it.
+        if (receivable.origin !== 'ADJUSTMENT' || (onMalafat ? !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed') : receivable.createdByUserId !== user.id)) throw notFound();
         const occurredOn = redateTo(raw, 'owed', organization, now, 'occurredOn');
         const expected = c.get('expectedVersion');
         if (receivable.version !== expected) throw versionMismatch(receivable.version);
         // Decided on this read; the write is conditional on its version, so the row it was decided from is the row it changes.
         const dueDate = dueDateAfterRedate(receivable.dueDate, occurredOn);
-        const result = await store.receivables.redateAdjustment(organization.id, receivable.id, user.id, expected, occurredOn, dueDate);
+        const result = await store.receivables.redateAdjustment(organization.id, receivable.id, user.id, expected, occurredOn, dueDate, onMalafat);
         if (result.kind === 'not_found') throw notFound();
         if (result.kind === 'stale') throw versionMismatch(result.record.version);
         const moved = dueDate ? { dueFrom: receivable.dueDate, dueTo: dueDate } : {};
@@ -210,7 +213,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
 
       const payment = await store.payments.getById(organization.id, incomeId);
-      if (!payment || !isOwnCapture(payment, user.id)) throw notFound();
+      if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
       const occurredOn = redateTo(raw, 'received', organization, now, 'occurredOn');
       // Checked on this read, not in the write (eng review D3): on an owned profile only settle allocates, and only to the
       // payment it creates, because POST /v1/payments/{id}/allocations is API-key only (routes/payments.ts) and API keys
