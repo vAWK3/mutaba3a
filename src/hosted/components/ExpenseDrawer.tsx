@@ -19,7 +19,7 @@ import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { InGroupsLine } from './groups/InGroupsLine';
-import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
+import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
@@ -137,15 +137,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     saving.current = true;
     try {
       if (mode === 'edit' && existingExpense) {
-        // This drawer sends no `currency` on edit (the API takes one only together
-        // with `amount`, ADR-096; a portal currency control is MUT-277), and
-        // UpdateExpenseRequest's optional fields are `string | null`,
-        // where `null` clears the field and omission leaves it unchanged. Both
-        // differ from CreateExpenseRequest, so this body is built separately
+        // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
+        // amount, ADR-096). UpdateExpenseRequest's optional fields are `string | null`, where `null` clears the field
+        // and omission leaves it unchanged. Both differ from CreateExpenseRequest, so this body is built separately
         // rather than sharing one object coerced across the two shapes.
         const body: UpdateExpenseRequest = {
           occurredOn: values.occurredAt,
-          amount: values.amount,
+          ...updateExpenseMoney(existingExpense, values),
           title: values.title || null,
           vendor: values.vendor || null,
           categoryId: values.categoryId || null,
@@ -268,7 +266,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       )}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={readOnly}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={readOnly} currencyDisabled={mode === 'edit'} firm={firm} prefillDefaults={mode === 'create'} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={readOnly} firm={firm} prefillDefaults={mode === 'create'} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
