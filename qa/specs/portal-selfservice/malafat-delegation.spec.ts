@@ -67,8 +67,10 @@ test('A lawyer new to MTB3A signs in with Malafat; the consent creates the accou
     await openYou(page, 'profiles');
     await expect(youRow(page, OFFICE.name)).toBeVisible();
   });
-  await step('Home offers a second way to sign in, beside Malafat', async () => {
-    await page.goto('/');
+  await step('Open the office, an associate cannot see Home: they land on Spent, which offers a second way to sign in, beside Malafat', async () => {
+    await page.goto(`/p/${person.organizationId}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${person.organizationId}/expenses`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Spent' })).toBeVisible();
     await expect(page.getByText('Add a second way to sign in')).toBeVisible();
     await expect(page.getByText(/next to Malafat/)).toBeVisible();
   });
@@ -232,8 +234,9 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
 test('An account Malafat made sets its own password with no current one, and the suggestion goes', { tag: '@portal-selfservice.malafat-delegation.second-way-in' }, async ({ page, step }) => {
   const person = await malafatSeat('ASSOCIATE', 'mona');
   await firstSignIn(page, person);
-  await step('After a first sign-in with Malafat, press Set a password on Home', async () => {
-    await page.goto('/');
+  await step('After a first sign-in with Malafat, open the office (an associate lands on Spent) and press Set a password', async () => {
+    await page.goto(`/p/${person.organizationId}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${person.organizationId}/expenses`));
     await page.getByRole('button', { name: 'Set a password' }).click();
   });
   const drawer = page.getByRole('dialog', { name: 'Set a password' });

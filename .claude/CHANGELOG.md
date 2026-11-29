@@ -5,6 +5,15 @@
 
 ---
 
+## [Unreleased] - 2026-11-29 - Second way in reaches a submitter on Spent (MUT-596, MUT-305)
+
+### Fixed
+- A Malafat associate is a SUBMITTER (MUT-305), who cannot open Home, so MUT-596's card «Add a second way to sign in» (only on Home) never reached them and Malafat stayed their only way in. The same `SecondWayIn` card now sits under the heading of Spent for a person `mayOpenPath` (roleAccess) says cannot open the profile's Home. Everyone who can see Home keeps it on Home only; same conditions, same Not now, no new strings.
+- Tests: `MalafatAccountScreens.test.tsx` (submitter sees it on Spent and the profile opens there, Not now hides it, a person with Home does not get it on Spent). QA: `first-sign-in` and `second-way-in` open the office and use the card on Spent.
+- Files: `src/hosted/pages/views/ExpensesList.tsx`, `src/hosted/components/__tests__/MalafatAccountScreens.test.tsx`, `qa/specs/portal-selfservice/malafat-delegation.spec.ts`, `qa/features/portal-selfservice/malafat-delegation.yaml`.
+
+---
+
 ## [Unreleased] - 2026-11-29 - test:db isolation (no product change)
 
 ### Fixed (tests only)
