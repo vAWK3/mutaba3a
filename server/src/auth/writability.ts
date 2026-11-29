@@ -13,7 +13,7 @@ import { isScope, type Scope } from './scopes.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -44,7 +44,7 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'agreements', scopes: ['agreements:read', 'agreements:write'], routes: '/v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'payments', scopes: ['payments:read', 'payments:write'], routes: '/v1/receivables*, /v1/payments*, /v1/allocations/*, /v1/retainers/{id}/charges, /v1/operations/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'attachments', scopes: ['attachments:read', 'attachments:write'], routes: '/v1/attachments*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
-  { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses)', apiKey: 'read', session: 'read', writerOfRecord: null },
+  { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses, payables)', apiKey: 'read', session: 'read', writerOfRecord: null },
   { domain: 'audit', scopes: ['audit:read'], routes: '/v1/audit', apiKey: 'read', session: 'none', writerOfRecord: null },
   { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-61: a person recording money they were handed, on any hosted profile — a Malafat-fed one included. Its own
@@ -56,6 +56,9 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'conversions', scopes: ['conversions:read', 'conversions:write'], routes: '/v1/conversions*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-568 (ADR-260): issued documents. Session-only; the routes also need the owner's `invoicing` feature and refuse a Malafat-connected profile.
   { domain: 'issuing', scopes: ['issuing:read', 'issuing:write'], routes: '/v1/issuer*, /v1/issuing/*, /v1/issued-documents*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
+  // MUT-308 (ADR-360): a firm's vendor bills and what it paid on them. Session-only; the routes also need firm features
+  // on (409 NOT_A_FIRM). MUT-305 narrows it by role (firm-books §4.2: SUBMITTER none).
+  { domain: 'bills', scopes: ['bills:read', 'bills:write'], routes: '/v1/bills*, /v1/bill-payments*, /v1/summaries/payables', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
 ];
 
 function granted(access: Access, scope: string): boolean {

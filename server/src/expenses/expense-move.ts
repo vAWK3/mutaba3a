@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertNotPostedByBill } from '../bills/posted.js';
 import { validationError } from '../agreements/compose.js';
 import { movedReceiptStorageKey } from '../attachments/rules.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
@@ -55,6 +56,8 @@ async function gate(deps: ReceiptDeps, actor: ReceiptActor, expenseId: string, t
   if (targetProfileId === organization.id) throw validationError('SAME_PROFILE', 'The expense is already on this profile');
   const expense = await deps.store.expenses.getById(organization.id, expenseId);
   if (!expense) throw new ApiError('NOT_FOUND', 'No such expense', { reason: 'EXPENSE_NOT_FOUND' });
+  // MUT-308 (D7): a bill payment's expense stays with its bill.
+  assertNotPostedByBill(expense);
   // The source is gated for a lapse at the door (a write); the preview, a read, checks it here as the move would.
   await agentWriteGate(deps.store, organization, actor.now, billingGate);
   if ((await profileWriterOf(deps.store, organization.id)) === 'MALAFAT') throw malafatProfile();

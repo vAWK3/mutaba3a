@@ -3194,7 +3194,8 @@ export interface LedgerStore {
   /** MUT-735 (ADR-281): the usage ledger, its per-payer counters and the route statistics. Written by the server; read by the operator. */
   usage: UsageRepository;
   /** MUT-780 (ADR-351): phone push tokens; the person's own register/remove (sessionOnly), the sender reads them unguarded. */
-  pushDevices: PushDeviceRepository;
+  pushDevices: PushDeviceRepository;  /** MUT-308 (ADR-360): a firm's vendor bills, bill payments and allocations; session only (store guard `bills`). */
+  bills: BillRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -3980,6 +3981,12 @@ export interface ExpenseRecord {
   vatMinor: bigint | null;
   /** MUT-557 (ADR-246): the supplier invoice's Israeli allocation number, nine digits; null = none recorded. */
   allocationNumber: string | null;
+  /**
+   * MUT-308 (ADR-360, D7): set on an expense a bill payment posted, which is read-only; both or neither. Optional: the
+   * memory store sets them only on posted rows, so a device's records (never a firm, B308-16) keep their shape.
+   */
+  billPaymentId?: string | null;
+  billId?: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -4505,6 +4512,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState {
   organizationId: string;
   /** MUT-255: null while the receipt waits in the library as To review. */
   expenseId: string | null;
+  /** MUT-308 (D8): the bill it was filed to instead of an expense (at most one of the two). Optional, as `ExpenseRecord.billId`. */
+  billId?: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -5726,4 +5735,212 @@ export interface VatPeriodRepository {
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
   review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-308 (ADR-360): vendor bills, bill payments and their allocations ----------------------------------------
+
+/** A bill is OPEN until what was paid on it equals its gross (CHECK in Postgres). */
+export type BillStatus = 'OPEN' | 'SETTLED';
+
+/**
+ * What the firm owes a vendor (firm-books §8.1). Never spend itself: its payments post the expenses (B5). Session only,
+ * firm profiles only; Malafat's key never reads it (store guard `bills`).
+ */
+export interface BillRecord {
+  id: string;
+  organizationId: string;
+  vendorId: string;
+  /** The vendor as typed. */
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  /** MUT-302's four, split out of the gross; all null = no VAT recorded. */
+  vatTreatment: VatTreatment | null;
+  vatRateBasisPoints: number | null;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  issueDate: IsoDate;
+  dueDate: IsoDate;
+  status: BillStatus;
+  /** Σ allocations of POSTED bill payments. Outstanding = gross − paid. */
+  paidMinor: bigint;
+  title: string | null;
+  /** The vendor's own invoice number. */
+  reference: string | null;
+  notes: string | null;
+  categoryId: string | null;
+  /** Null once that person deleted their account. */
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface CreateBillInput {
+  organizationId: string;
+  vendorId: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  vatTreatment: VatTreatment | null;
+  vatRateBasisPoints: number | null;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  issueDate: IsoDate;
+  dueDate: IsoDate;
+  title: string | null;
+  reference: string | null;
+  notes: string | null;
+  categoryId: string | null;
+  createdByUserId: string;
+  /** A READY To-review receipt of this profile to file to the bill in the same transaction (D8); null for none. */
+  receiptId: string | null;
+}
+
+/** Absent = unchanged; null clears an optional field. */
+export type UpdateBillPatch = Partial<Pick<CreateBillInput, 'vendorId' | 'vendor' | 'currency' | 'grossMinor' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'issueDate' | 'dueDate' | 'title' | 'reference' | 'notes' | 'categoryId'>>;
+
+/** B308-11: the fields a bill keeps once anything is paid on it. */
+export const BILL_MONEY_FIELDS = ['vendorId', 'vendor', 'currency', 'grossMinor', 'vatTreatment', 'vatRateBasisPoints', 'netMinor', 'vatMinor', 'issueDate'] as const satisfies readonly (keyof UpdateBillPatch)[];
+
+export interface BillFilter {
+  status?: BillStatus;
+  vendorId?: string;
+  currency?: string;
+  /** Due on or before this day. */
+  dueOnOrBefore?: IsoDate;
+  /** OPEN and due before this day (overdue as of it). */
+  overdueAsOf?: IsoDate;
+}
+
+/** Soonest due first: (dueDate, id) ascending. */
+export interface BillCursor {
+  dueDate: IsoDate;
+  id: string;
+}
+
+export type CreateBillResult = { kind: 'created'; bill: BillRecord } | { kind: 'receipt_not_found' } | { kind: 'receipt_not_ready' } | { kind: 'receipt_already_filed' };
+
+export type UpdateBillResult = { kind: 'updated'; bill: BillRecord } | { kind: 'stale'; bill: BillRecord } | { kind: 'has_payments'; bill: BillRecord } | { kind: 'not_found' };
+
+export type DeleteBillResult = { kind: 'deleted'; bill: BillRecord; changed: boolean } | { kind: 'has_payments' } | { kind: 'not_found' };
+
+/** BILLPAY-YYYY-NNNN; reversed, never edited (firm-books §8.1). */
+export interface BillPaymentRecord {
+  id: string;
+  organizationId: string;
+  number: string;
+  /** The one vendor every bill it pays shares (B308-5). */
+  vendorId: string;
+  currency: string;
+  amountMinor: bigint;
+  /** = amountMinor while POSTED (B308-4); 0 once REVERSED. */
+  allocatedMinor: bigint;
+  paidOn: IsoDate;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  status: PaymentStatus;
+  reversedAt: Date | null;
+  reversalReason: string | null;
+  requestId: string | null;
+  /** MUT-709's retry rule: sha256 of the recording request's Idempotency-Key. */
+  clientRequestKey: string | null;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One bill's share of one payment. Kept after a reversal (history); live while its payment is POSTED. */
+export interface BillAllocationRecord {
+  id: string;
+  organizationId: string;
+  billPaymentId: string;
+  billId: string;
+  amountMinor: bigint;
+  /** D9's share of the bill's VAT; null when the bill has no VAT recorded. */
+  vatMinor: bigint | null;
+  /** The expense this share posted (B5). */
+  expenseId: string | null;
+  createdAt: Date;
+}
+
+export interface BillPaymentView {
+  payment: BillPaymentRecord;
+  allocations: BillAllocationRecord[];
+}
+
+export interface RecordBillPaymentInput {
+  organizationId: string;
+  currency: string;
+  amountMinor: bigint;
+  paidOn: IsoDate;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  /** Explicit; or null with `vendorId` for oldest due first (bills/allocate.ts). */
+  allocations: { billId: string; amountMinor: bigint }[] | null;
+  vendorId: string | null;
+  createdByUserId: string;
+  requestId: string | null;
+  clientRequestKey: string | null;
+}
+
+export interface BillAllocationRefusal {
+  reason: 'AMOUNT_INVALID' | 'ALLOCATION_DUPLICATE' | 'BILL_NOT_FOUND' | 'BILL_NOT_OPEN' | 'BILL_VENDOR_MISMATCH' | 'CURRENCY_MISMATCH' | 'ALLOCATION_EXCEEDS_OUTSTANDING' | 'ALLOCATION_EXCEEDS_PAYMENT' | 'PAYMENT_NOT_FULLY_ALLOCATED';
+  billId?: string;
+  outstandingMinor?: bigint;
+  excessMinor?: bigint;
+}
+
+export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView } | { kind: 'refused'; error: BillAllocationRefusal };
+
+export type ReverseBillPaymentResult = { kind: 'reversed'; view: BillPaymentView } | { kind: 'already_reversed'; view: BillPaymentView } | { kind: 'not_found' };
+
+export interface BillPaymentFilter {
+  billId?: string;
+  vendorId?: string;
+  status?: PaymentStatus;
+}
+
+/** Newest paid first: (paidOn, id) descending. */
+export interface BillPaymentCursor {
+  paidOn: IsoDate;
+  id: string;
+}
+
+/**
+ * MUT-308 (ADR-360): a firm's bills and what it paid on them. Every write is one transaction under the profile's row
+ * lock (Postgres) and writes the audit rows its `audit` callback returns in it. Session only (store guard `bills`).
+ */
+export interface BillRepository {
+  create(input: CreateBillInput, at: Date, audit: (bill: BillRecord) => AuditEventInput[]): Promise<CreateBillResult>;
+  /** A live bill of this profile, or null. */
+  getById(organizationId: string, id: string): Promise<BillRecord | null>;
+  list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;
+  /** Every live OPEN bill of the profile (the payables summary). */
+  openBills(organizationId: string): Promise<BillRecord[]>;
+  /** Optimistic; B308-11: a money field with anything paid is `has_payments`, nothing written. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateBillPatch, at: Date, audit: AuditEventInput[]): Promise<UpdateBillResult>;
+  /** Soft; refused while a POSTED payment pays it; frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */
+  softDelete(organizationId: string, id: string, at: Date, audit: AuditEventInput[]): Promise<DeleteBillResult>;
+  /** The live receipts filed to the bill. */
+  receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
+  /** The live receipt ids filed to each of these bills, in one read (a list page); a bill with none is absent. */
+  receiptIdsOf(organizationId: string, billIds: readonly string[]): Promise<Map<string, string[]>>;
+  /** Every allocation on the bill with its payment, newest payment first (POSTED and REVERSED). */
+  allocationsOfBill(organizationId: string, billId: string): Promise<{ allocation: BillAllocationRecord; payment: BillPaymentRecord }[]>;
+  /**
+   * Plans the payment on the bills as they are under the lock (bills/allocate.ts), then numbers it, writes it and its
+   * allocations, posts one expense per allocation with its VAT share (bills/posting.ts) and raises each bill's paid.
+   * A refusal writes nothing and uses no number.
+   */
+  recordPayment(input: RecordBillPaymentInput, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<RecordBillPaymentResult>;
+  findPaymentByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<BillPaymentView | null>;
+  getPayment(organizationId: string, id: string): Promise<BillPaymentView | null>;
+  listPayments(organizationId: string, filter: BillPaymentFilter, page: { limit: number; cursor: BillPaymentCursor | null }): Promise<{ items: BillPaymentView[]; nextCursor: BillPaymentCursor | null }>;
+  /** Whole (B308-10): REVERSED, each bill loses that money, each posted expense soft-deleted. */
+  reversePayment(organizationId: string, id: string, reason: string, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<ReverseBillPaymentResult>;
 }

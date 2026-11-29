@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Vendor bills and payables (MUT-308, 2026-11-29)
+
+Written first (TDD), **not run yet**: the building session ran nothing; a separate session verifies.
+
+- Pure: `server/src/bills/__tests__/vat-share.test.ts` (D9 running-total split, exact sum, never above the part), `allocate.test.ts` (full allocation, one vendor, one currency, oldest due first, every refusal), `aging.test.ts` (bucket edges at 0/1/30/31/60/61 days, per currency, payment state, days overdue).
+- Store contract on memory and Postgres: `server/src/repositories/__tests__/store-contract-bills.ts` (`store-memory-bills.test.ts`, `store-prisma-bills.test.ts` under `test:db`): PARTIAL then SETTLED, posted expenses and VAT shares, spend totals, reversal, refusals write nothing and use no number, oldest-first, client request key, list order and filters, money lock, delete and receipt freeing, vendor kept, payment list, audit in the same write.
+- Routes: `server/src/__tests__/routes-bills.test.ts`: NOT_A_FIRM on every route, no API key, `/v1/me` access; create/validate/edit/delete; AC1 (two parts, reversal reopens), AC3 (spend totals = payments only), D7 (posted expense PATCH/DELETE/move 409), oldest-first and the 422s, idempotent retry, ALREADY_REVERSED; AC2 aging per currency; due-by and overdue lists; D8 receipt filing.
+- Updated: `route-security.test.ts` (BILL_OPERATIONS session and device only), `routes-expenses.test.ts` (`postedBy: null` in the full shape), the API version pins.
+
 ## VAT period in the portal (MUT-783, 2026-11-28)
 
 - **Rules** (`client-books/__tests__/vatPeriodRules.test.ts`): period words (Levantine months in Arabic, the year for a yearly period), the filing day, when home shows a period (a confirmed one for a month), who may say Done and who may review, the filter counts.

@@ -2705,3 +2705,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/vat-periods/pack.ts` | `vatPackFor(country)` (MUT-782) | the sweep and the VAT period routes: the pack by the profile's country |
 | `server/src/routes/vat-periods.ts` | `periodView`, `effectiveKind` (MUT-782) | the client's Done and read, the accountant's period, review and desk read |
 | `server/src/jurisdictions/il/vat-periods.ts` | `latestEndedVatPeriod`, `vatFilingDueDate`, `defaultVatPeriodKind` (MUT-782) | `pack.vat.periods`: what a country's clients file and when |
+| `server/src/bills/vat-share.ts` | `billVatShare` (MUT-308, D9) | a bill payment's posting: each allocation's share of the bill's VAT |
+| `server/src/bills/allocate.ts` | `planBillPayment` (MUT-308): `payments/allocate.ts` adapted to bills | both stores' `bills.recordPayment`, under the profile lock |
+| `server/src/bills/posting.ts` | `postingFor` (MUT-308, B5) | the expense one allocation posts |
+| `server/src/bills/state.ts` | `billPaymentState`, `billOutstanding`, `daysOverdue`, `changesPaidMoney` (MUT-308) | serializers, aging, both stores' money lock |
+| `server/src/bills/aging.ts` | `payablesSummary` (MUT-308) | `GET /v1/summaries/payables`; MUT-309's "We owe" |
+| `server/src/bills/posted.ts` | `assertNotPostedByBill` (MUT-308, D7) | expense PATCH, DELETE and move |
+| `server/src/routes/bills.ts` | `billRoutes` (MUT-308) | `/v1/bills*`, `/v1/bill-payments*`, `/v1/summaries/payables` |

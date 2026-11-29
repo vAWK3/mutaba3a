@@ -556,6 +556,26 @@ export const STORE_ACCESS: StoreAccess = {
    * profile); the accountant's two writes are session-only routes under /v1/clients on the store beneath the guard, so an
    * accountant principal on a profile (read-only, ADR-245) reaches none of them. The daily sweep is the operator's door.
    */
+  /**
+   * MUT-308 (ADR-360): a firm's bills and bill payments, a session-only domain like expenses (Malafat's key has `none`).
+   * The routes check firm features themselves; the payment posts expenses inside its own transaction.
+   */
+  bills: {
+    create: { write: 'bills' },
+    getById: { read: 'bills' },
+    list: { read: 'bills' },
+    openBills: { read: 'bills' },
+    update: { write: 'bills' },
+    softDelete: { write: 'bills' },
+    receipts: { read: 'bills' },
+    receiptIdsOf: { read: 'bills' },
+    allocationsOfBill: { read: 'bills' },
+    recordPayment: { write: 'bills' },
+    findPaymentByClientRequestKey: { read: 'bills' },
+    getPayment: { read: 'bills' },
+    listPayments: { read: 'bills' },
+    reversePayment: { write: 'bills' },
+  },
   vatPeriods: {
     settingOf: 'sessionOnly',
     setKind: 'sessionOnly',

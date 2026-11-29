@@ -28,6 +28,23 @@
 
 ---
 
+## 2026-11-29 · MUT-308: hosted API for vendor bills, bill payments and payables (ADR-360; API 1.217.0-mut308)
+
+### Added
+- Firm profiles record what they owe vendors: `GET/POST /v1/bills`, `GET/PATCH/DELETE /v1/bills/{billId}`; pay them: `GET/POST /v1/bill-payments`, `GET /v1/bill-payments/{id}`, `POST /v1/bill-payments/{id}/reverse`; and read payables aged per currency: `GET /v1/summaries/payables`. Session only (`PERSON`), firm only (409 `NOT_A_FIRM`), new writability row `bills` (`bills:read`, `bills:write`).
+- A bill payment is fully allocated to one vendor's bills (explicit, or `vendorId` oldest due first through `payments/allocate.ts`), numbered `BILLPAY-YYYY-NNNN`, and posts one read-only expense per allocation with its share of the bill's VAT (D9, rounded on the running total). Reversal reopens the bills and removes the posted expenses in the same transaction.
+- A bill can file a READY To-review receipt (`receiptId`); deleting the bill frees it (D8).
+- `Expense.postedBy` (`{ billId, billPaymentId }` or null) and `ExpenseReceipt.billId` in responses; PATCH, DELETE and move of a posted expense answer 409 `POSTED_BY_BILL`.
+
+### Technical
+- Migration `20261129100000_mut308_bills`: `bills`, `bill_payments`, `bill_allocations`, `bill_payment_counters`, `BillStatus`; `expenses.billPaymentId`/`billId` (pair CHECK), `expense_receipts.billId` (one-record CHECK, filed CHECK widened). Purge order and user columns updated.
+- New pure modules `server/src/bills/` (`vat-share`, `allocate`, `posting`, `state`, `aging`, `compose`, `cursor`, `posted`); `BillRepository` on both stores (`store-contract-bills.ts`); `routes/bills.ts`.
+- No local snapshot change (format stays 23): bills live outside the snapshot, and the new expense/receipt link fields are optional, set only on posted rows (B308-16).
+- Not verified in the building session: no tests, typecheck, lint or build were run (Basel's rule, 2026-11-29: a separate session verifies). OpenAPI and `src/hosted/api/schema.d.ts` were regenerated with their generators.
+- Files: `server/prisma/schema.prisma`, the migration, `server/src/{app,schemas,serializers}.ts`, `auth/{scopes,writability,store-guard}.ts`, `repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `routes/{bills,expenses}.ts`, `expenses/expense-move.ts`, `payments/numbering.ts`, `bills/*`, tests (`bills/__tests__/*`, `store-contract-bills.ts` + memory/Prisma runners, `routes-bills.test.ts`; route-security, expense shape and version pins updated), `.claude/designs/hosted-portal.md` (matrix row), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+---
+
 ## 2026-11-28 · MUT-783: two failing style tests found by the release pass
 
 ### Fixed

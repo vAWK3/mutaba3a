@@ -228,10 +228,20 @@ import type {
   BillingPlanChangeRecord,
   BillingPlanChangeKindRecord,
   BillingPlanChangeStateRecord,
+  BillAllocationRecord,
+  BillCursor,
+  BillFilter,
+  BillPaymentRecord,
+  BillPaymentView,
+  BillRecord,
+  BillRepository,
 } from './ports.js';
 import { CAPTURE_UNDO_REASON, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
-import { ledgerYear, receivableNumber } from '../payments/numbering.js';
+import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
+import { planBillPayment } from '../bills/allocate.js';
+import { postingFor } from '../bills/posting.js';
+import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
@@ -3591,6 +3601,167 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
+  // ---- MUT-308 (ADR-360): vendor bills, bill payments and allocations -------------------------------------------
+
+  readonly bills: BillRepository = {
+    create: (input, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { receiptId, ...fields } = input;
+          if (receiptId) {
+            // D8: the receipt is held while it is filed, so a second filing (to a bill or an expense) waits and then sees it FILED.
+            const [receipt] = await tx.$queryRaw<Array<{ status: string; filingStatus: string; expenseId: string | null; billId: string | null }>>`SELECT "status", "filingStatus", "expenseId", "billId" FROM "expense_receipts" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR NO KEY UPDATE`;
+            if (!receipt) return { kind: 'receipt_not_found' as const };
+            if (receipt.filingStatus === 'FILED' || receipt.expenseId !== null || receipt.billId !== null) return { kind: 'receipt_already_filed' as const };
+            if (receipt.status !== 'READY') return { kind: 'receipt_not_ready' as const };
+          }
+          const bill: BillRecord = await tx.bill.create({ data: { ...fields, status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at } });
+          if (receiptId) await tx.expenseReceipt.update({ where: { id: receiptId }, data: { billId: bill.id, filingStatus: 'FILED', version: { increment: 1 } } });
+          const events = audit(bill);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'created' as const, bill };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+    getById: (organizationId, id) => this.prisma.bill.findFirst({ where: { id, organizationId, deletedAt: null } }),
+    list: async (organizationId, filter, page) => {
+      const rows: BillRecord[] = await this.prisma.bill.findMany({
+        where: { organizationId, deletedAt: null, AND: [...billWhere(filter), billCursorWhere(page.cursor)] },
+        orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+        take: page.limit + 1,
+      });
+      const items = rows.slice(0, page.limit);
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
+    },
+    openBills: (organizationId) => this.prisma.bill.findMany({ where: { organizationId, deletedAt: null, status: 'OPEN' }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] }),
+    update: (organizationId, id, expectedVersion, patch, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const bill = await lockLiveBill(tx, organizationId, id);
+          if (!bill) return { kind: 'not_found' as const };
+          if (bill.version !== expectedVersion) return { kind: 'stale' as const, bill };
+          if (changesPaidMoney(bill, patch)) return { kind: 'has_payments' as const, bill };
+          const data: Prisma.BillUncheckedUpdateInput = { version: { increment: 1 }, updatedAt: at };
+          for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
+          const updated: BillRecord = await tx.bill.update({ where: { id }, data });
+          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return { kind: 'updated' as const, bill: updated };
+        }),
+      ),
+    softDelete: (organizationId, id, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        const [row] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "bills" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (!row) return { kind: 'not_found' as const };
+        const bill: BillRecord = await tx.bill.findUniqueOrThrow({ where: { id } });
+        if (bill.deletedAt) return { kind: 'deleted' as const, bill, changed: false };
+        if (bill.paidMinor > 0n) return { kind: 'has_payments' as const };
+        const deleted: BillRecord = await tx.bill.update({ where: { id }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
+        // D8: deleting the record frees its receipt, back under To review.
+        await tx.expenseReceipt.updateMany({ where: { organizationId, billId: id, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return { kind: 'deleted' as const, bill: deleted, changed: true };
+      }, RECEIPT_TX_OPTIONS),
+    receipts: async (organizationId, billId) => (await this.prisma.expenseReceipt.findMany({ where: { organizationId, billId, deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseReceipt),
+    receiptIdsOf: async (organizationId, billIds) => {
+      const ids = new Map<string, string[]>();
+      if (billIds.length === 0) return ids;
+      const rows = await this.prisma.expenseReceipt.findMany({ where: { organizationId, billId: { in: [...billIds] }, deletedAt: null }, select: { id: true, billId: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+      for (const r of rows) if (r.billId) ids.set(r.billId, [...(ids.get(r.billId) ?? []), r.id]);
+      return ids;
+    },
+    allocationsOfBill: async (organizationId, billId) => {
+      const rows = await this.prisma.billAllocation.findMany({
+        where: { organizationId, billId },
+        include: { billPayment: true },
+        orderBy: [{ billPayment: { paidOn: 'desc' } }, { billPayment: { createdAt: 'desc' } }, { id: 'desc' }],
+      });
+      return rows.map(({ billPayment, ...allocation }) => ({ allocation, payment: billPayment }));
+    },
+    recordPayment: (input, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { organizationId } = input;
+          // One payment at a time per profile: the plan below reads the bills as the lock leaves them.
+          await lockOrganization(tx, organizationId);
+          const candidates: BillRecord[] = input.allocations
+            ? await tx.bill.findMany({ where: { organizationId, deletedAt: null, id: { in: input.allocations.map((a) => a.billId) } } })
+            : input.vendorId
+              ? await tx.bill.findMany({ where: { organizationId, deletedAt: null, vendorId: input.vendorId, currency: input.currency, status: 'OPEN' } })
+              : [];
+          const plan = planBillPayment({ currency: input.currency, amountMinor: input.amountMinor, allocations: input.allocations, vendorId: input.vendorId }, candidates);
+          if (!plan.ok) return { kind: 'refused' as const, error: plan.error };
+          const number = await nextBillPaymentNumberTx(tx, organizationId, input.paidOn);
+          const payment: BillPaymentRecord = await tx.billPayment.create({
+            data: {
+              organizationId,
+              number,
+              vendorId: plan.vendorId,
+              currency: input.currency,
+              amountMinor: input.amountMinor,
+              allocatedMinor: input.amountMinor,
+              paidOn: input.paidOn,
+              method: input.method,
+              reference: input.reference,
+              notes: input.notes,
+              status: 'POSTED',
+              requestId: input.requestId,
+              clientRequestKey: input.clientRequestKey,
+              createdByUserId: input.createdByUserId,
+              version: 1,
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
+          const byId = new Map(candidates.map((b) => [b.id, b]));
+          const allocations: BillAllocationRecord[] = [];
+          for (const [i, planned] of plan.allocations.entries()) {
+            const bill = byId.get(planned.billId)!;
+            const posted = await tx.billAllocation.aggregate({ where: { organizationId, billId: bill.id, billPayment: { status: 'POSTED' } }, _sum: { vatMinor: true } });
+            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId });
+            const expense = await createExpenseRow(tx, posting.expense, at);
+            allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
+            const paid = bill.paidMinor + planned.amountMinor;
+            await tx.bill.update({ where: { id: bill.id }, data: { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: { increment: 1 }, updatedAt: at } });
+          }
+          const view: BillPaymentView = { payment, allocations };
+          const events = audit(view);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'recorded' as const, view };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+    findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { organizationId, clientRequestKey }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
+    getPayment: async (organizationId, id) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { id, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
+    listPayments: async (organizationId, filter, page) => {
+      const and: Prisma.BillPaymentWhereInput[] = [];
+      if (filter.billId) and.push({ allocations: { some: { billId: filter.billId } } });
+      if (filter.vendorId) and.push({ vendorId: filter.vendorId });
+      if (filter.status) and.push({ status: filter.status });
+      if (page.cursor) and.push({ OR: [{ paidOn: { lt: page.cursor.paidOn } }, { paidOn: page.cursor.paidOn, id: { lt: page.cursor.id } }] });
+      const rows = await this.prisma.billPayment.findMany({ where: { organizationId, AND: and }, include: BILL_PAYMENT_WITH_ALLOCATIONS, orderBy: [{ paidOn: 'desc' }, { id: 'desc' }], take: page.limit + 1 });
+      const items = rows.slice(0, page.limit).map((r) => billPaymentViewOf(r)!);
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { paidOn: last.payment.paidOn, id: last.payment.id } : null };
+    },
+    reversePayment: (organizationId, id, reason, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, organizationId);
+          const found = billPaymentViewOf(await tx.billPayment.findFirst({ where: { id, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS }));
+          if (!found) return { kind: 'not_found' as const };
+          if (found.payment.status === 'REVERSED') return { kind: 'already_reversed' as const, view: found };
+          const payment: BillPaymentRecord = await tx.billPayment.update({ where: { id }, data: { status: 'REVERSED', reversedAt: at, reversalReason: reason, allocatedMinor: 0n, version: { increment: 1 }, updatedAt: at } });
+          for (const a of found.allocations) {
+            await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: { decrement: a.amountMinor }, status: 'OPEN', version: { increment: 1 }, updatedAt: at } });
+            if (a.expenseId) await tx.expense.updateMany({ where: { id: a.expenseId, organizationId, deletedAt: null }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
+          }
+          const view: BillPaymentView = { payment, allocations: found.allocations };
+          const events = audit(view);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'reversed' as const, view };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+  };
+
   // ---- MUT-267: expense groups (ADR-094) ------------------------------------
 
   readonly expenseGroups: ExpenseGroupRepository = {
@@ -3839,7 +4010,7 @@ export class PrismaLedgerStore implements LedgerStore {
     // names go by ON DELETE CASCADE.
     removeIfUnused: (organizationId, id) =>
       translate(async () => {
-        const deleted = await this.prisma.$executeRaw`DELETE FROM "vendors" v WHERE v."id" = ${id}::uuid AND v."organizationId" = ${organizationId}::uuid AND NOT EXISTS (SELECT 1 FROM "expenses" e WHERE e."vendorId" = v."id")`;
+        const deleted = await this.prisma.$executeRaw`DELETE FROM "vendors" v WHERE v."id" = ${id}::uuid AND v."organizationId" = ${organizationId}::uuid AND NOT EXISTS (SELECT 1 FROM "expenses" e WHERE e."vendorId" = v."id") AND NOT EXISTS (SELECT 1 FROM "bills" b WHERE b."vendorId" = v."id")`;
         return deleted > 0;
       }),
   };
@@ -6719,4 +6890,43 @@ function toRetained(row: RetainedRow): RetainedIssuingProfile {
 
 function toRetentionEvent(row: { id: string; organizationId: string; action: string; metadata: Prisma.JsonValue; createdAt: Date }): IssuingRetentionEventRecord {
   return { id: row.id, organizationId: row.organizationId, action: row.action as IssuingRetentionAction, metadata: row.metadata as JsonObject, createdAt: row.createdAt };
+}
+
+
+// ---- MUT-308 (ADR-360): bill helpers ----------------------------------------------------------------------------
+
+const BILL_PAYMENT_WITH_ALLOCATIONS = { allocations: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } } satisfies Prisma.BillPaymentInclude;
+
+function billPaymentViewOf(row: (BillPaymentRecord & { allocations: BillAllocationRecord[] }) | null): BillPaymentView | null {
+  if (!row) return null;
+  const { allocations, ...payment } = row;
+  return { payment, allocations };
+}
+
+function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
+  const and: Prisma.BillWhereInput[] = [];
+  if (filter.status) and.push({ status: filter.status });
+  if (filter.vendorId) and.push({ vendorId: filter.vendorId });
+  if (filter.currency) and.push({ currency: filter.currency });
+  if (filter.dueOnOrBefore) and.push({ dueDate: { lte: filter.dueOnOrBefore } });
+  if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
+  return and;
+}
+
+function billCursorWhere(cursor: BillCursor | null): Prisma.BillWhereInput {
+  if (!cursor) return {};
+  return { OR: [{ dueDate: { gt: cursor.dueDate } }, { dueDate: cursor.dueDate, id: { gt: cursor.id } }] };
+}
+
+/** The live bill, held FOR UPDATE for the rest of the transaction; null when it isn't there (or is deleted). */
+async function lockLiveBill(tx: Tx, organizationId: string, id: string): Promise<BillRecord | null> {
+  const [row] = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "bills" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+  return row ? tx.bill.findUniqueOrThrow({ where: { id } }) : null;
+}
+
+/** BILLPAY-YYYY-NNNN from the profile's counter; the caller holds the profile's row lock, so numbers are gap-free. */
+async function nextBillPaymentNumberTx(tx: Tx, organizationId: string, paidOn: string): Promise<string> {
+  const year = ledgerYear(paidOn);
+  const counter = await tx.billPaymentCounter.upsert({ where: { organizationId_year: { organizationId, year } }, create: { organizationId, year, next: 1 }, update: { next: { increment: 1 } } });
+  return billPaymentNumber(year, counter.next);
 }
