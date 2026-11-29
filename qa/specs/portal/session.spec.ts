@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment, receivable } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { openYou, openYouEnd, youRow } from '../../support/you';
 
 /**
  * The portal session (mut-43-auth-states.md): AuthGate sends a signed-out
@@ -75,11 +75,11 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
 
   await step('Sign out while offline: still signed in, and told why', async () => {
     api.once('DELETE', /^\/v1\/sessions\/current$/, 'abort');
-    await openYou(page, 'account');
+    await openYouEnd(page);
     await youRow(page, 'Sign out').click();
     await expect(page.getByRole('alert')).toContainText("Couldn't sign out. Check your connection and try again.");
-    // MUT-425: still signed in, on You › Account where Sign out was pressed
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account`));
+    // Still signed in, on the Sign out or close account screen where Sign out was pressed
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end`));
     await expect(youRow(page, 'Sign out')).toBeEnabled();
   });
 
@@ -121,7 +121,7 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
   });
 
   await step('Sign out in the other tab', async () => {
-    await openYou(other, 'account');
+    await openYouEnd(other);
     await youRow(other, 'Sign out').click();
     await expect(other).toHaveURL(/\/sign-in\?reason=signed_out$/);
   });

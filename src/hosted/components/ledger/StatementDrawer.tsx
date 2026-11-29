@@ -15,7 +15,7 @@ import { AlertIcon } from '../Icons';
 import { useToast } from '../Toast';
 
 /**
- * MUT-9 (ADR-354): download the client's statement as a CSV. A drawer over the ledger card (`?statement=true`): it shows
+ * MUT-9 (ADR-355): download the client's statement as a CSV. A drawer over the ledger card (`?statement=true`): it shows
  * the period the card shows and what the file will hold (one block per currency, never summed), and Download fetches
  * every page of every currency, builds the file on this device and saves it. The range is the page's Period (D2); no
  * inputs. Signed out, the local backend answers the same route, so the code path is the same. Closing the drawer

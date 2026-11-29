@@ -5269,7 +5269,22 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `analytics-taxonomy.test.ts`: contract 2.16.0 pinned, the three-value `guide` enum.
 - The Issued list and the ready setup are proven by QA `portal.guides.invoice-from-issued-and-setup` (both pages need most of the issuing API stubbed, which the flows already do); `portal.guides.accountant-from-sharing`; `portal.guides.tax-guide-ended-state`.
 
-## MUT-9 — client statement download (2026-11-29, ADR-354)
+## MUT-675 — the Get started state (2026-11-28)
+- `server/src/get-started/__tests__/steps.test.ts` (pure): features gate the steps, a fixed order, any-profile rule for invoicing, the Tax Authority step follows the connection and is absent without the plan or the configuration, scan, accountant and Claude by their own facts, an accountant with a grant gets none.
+- `server/src/__tests__/routes-get-started.test.ts` (real app, memory store): 401 without a session, the steps for a fresh account, features, invoicing follows the setup, the Tax Authority step follows the connection and un-completes when the consent ends and is gone on Starter, scan, the accountant invite pending/active/stopped, an accountant with a grant, dismissal per person and on a second device, the first time kept, nothing logged.
+- `routes-get-started-agent.test.ts`: the Claude step follows a live grant and `agent_access`; an agent token is refused.
+- The store contract (`store-contract-billing.ts`, memory and Prisma, run against Postgres with `test:db`): the dismissal setter.
+- `route-security.test.ts`: both routes are identity operations.
+
+## Operator console: accountant approval (2026-11-28)
+`OperatorAccountPage.test.tsx` › "accountant customers": approve at once with the stored limits, counts and default limits, withdraw confirms first and keeps limits, Cancel, set and blank a limit (the other kept), invalid limits send nothing, Cancel the editor, lapsed step-up opens the passkey sheet, a failed save keeps the switch off, own account inert, Arabic. QA: `portal-selfservice.operator.accountant-approval`.
+
+## MUT-676 — the portal's Get started card and hub (2026-11-29)
+- `src/hosted/data/__tests__/getStarted.test.ts` (pure): progress counts, when the card shows (not dismissed, steps, not all done, not signed out, state known), the guide when its file exists else the feature, the profile chosen for each feature route, null when none qualifies.
+- `src/hosted/pages/__tests__/HomeGetStarted.test.tsx`: the card (steps, "2 / 4", progressbar values, above the lanes, no money), Arabic first and right to left, only the steps that apply, a row opens its guide and closing keeps the card, Scan/Claude open their feature, a done row is ticked in words and still opens its guide, the count follows a completed step, Hide removes at once / posts once / returns focus to the heading, a refused Hide brings the card back, no card when hidden / empty / all done / on In & out / unreadable; You › Get started (the fourth part, every step after a Hide, a row opens its guide, not offered with no steps and by address goes to Profiles).
+- `src/hosted/shell/__tests__/youRoutes.test.ts`: the new part's path with and without a profile.
+- Release-QA `portal.get-started.*` (card-appears, step-opens-guide, completed-step-ticks, dismiss-removes).
+## MUT-9 — client statement download (2026-11-29, ADR-355)
 - `src/lib/__tests__/csv.test.ts`: the server writer's vectors (BOM, CRLF, quoting, formula guard, negatives raw).
 - `src/hosted/format/__tests__/statementCsv.test.ts`: layout, totals reconcile with the rows in BigInt minor units, the server's totals copied as given, two currencies never summed, empty range, escaping (comma, quote, newline), Arabic headers and BOM bytes, Details per line kind, file name (Arabic kept, unsafe characters stripped, 60 cap, all-range).
 - `src/hosted/data/__tests__/statementExport.test.ts`: cursor chain, ascending 500 a page with the range, an empty range, the 20,000-line refusal, abort.

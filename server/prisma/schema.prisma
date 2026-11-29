@@ -333,6 +333,9 @@ model User {
   operatorAt                      DateTime?
   /// MUT-535 (D6): the monthly summary mail: 'OFF' | 'ON_ALL'; NULL = the default (on, without Malafat-covered profiles).
   monthlySummaryMail              String?    @db.VarChar(8)
+  /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
+  /// dismissal's time is kept. The steps themselves are derived from real facts and never stored.
+  getStartedDismissedAt           DateTime?
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-735 (ADR-281, Basel 2026-11-25): MUT-733's over-cap gift is one per account, ever. When it was used, and on

@@ -5,7 +5,6 @@ import { ApiError, api, apiErrorReason, type BillingOverview, type PlanChangePre
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { useToast } from '../components/Toast';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { ME_KEY } from '../session/me';
 import { BILLING_KEY } from './billingQueries';
 
@@ -145,7 +144,7 @@ export function useScheduledToast() {
   const toast = useToast();
   const undo = useUndoPlanChange();
   return (result: PlanChangeResult) =>
-    toast(t('hosted.billing.change.fromDate', { plan: t(`hosted.plan.name.${result.change.toPlan.toLowerCase()}`), date: formatInstant(result.change.effectiveAt, language, browserTimezone()) }), {
+    toast(t('hosted.billing.change.fromDate', { plan: t(`hosted.plan.name.${result.change.toPlan.toLowerCase()}`), date: formatInstant(result.change.effectiveAt, language) }), {
       tone: 'info',
       motion: 'undo',
       action: { label: t('hosted.billing.change.undo'), onAction: () => undo.mutate() },

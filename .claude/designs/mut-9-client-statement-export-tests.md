@@ -1,6 +1,6 @@
 # MUT-9: Client statement export, test plan (Phase 2)
 
-Brief: `mut-9-client-statement-export.md` (approved, D1 to D7 as recommended). ADR-354. Node 22.
+Brief: `mut-9-client-statement-export.md` (approved, D1 to D7 as recommended). ADR-355. Node 22.
 
 ## Unit (Vitest, written before the code)
 

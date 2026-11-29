@@ -5,7 +5,7 @@ import { OFFICE_A, customer, office, signedOutServer } from '../../support/porta
 import { FakeApi, apiError, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem } from '../../support/portalApi';
 
 /**
- * MUT-9 (ADR-354): the client statement download. A button on the ledger card opens a drawer (`?statement=true`);
+ * MUT-9 (ADR-355): the client statement download. A button on the ledger card opens a drawer (`?statement=true`);
  * Download fetches the statement endpoint's pages, builds the CSV on the device and saves it. The in-memory API
  * (qa/support/portalApi.ts) answers the statement with the asked range, the way the server does; dates are relative to
  * today so the periods hold whenever this runs.

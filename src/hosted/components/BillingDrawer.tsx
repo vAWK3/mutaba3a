@@ -52,7 +52,6 @@ import {
 } from '../data/billingView';
 import { countryName, countryOptions } from '../data/countries';
 import { formatInstant, formatLongDay } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { trialWelcomeApplies } from '../data/trialPrompt';
 import { useAnswerTrialPrompt } from '../data/trialPromptQueries';
 import { ME_KEY, useMe } from '../session/me';
@@ -552,8 +551,8 @@ function PanelStatus({
 }) {
   const t = useT();
   const tp = useTp();
-  const day = (iso: string | null) => (iso ? formatInstant(iso, language, browserTimezone()) : '');
-  const longDay = (iso: string | null) => (iso ? formatLongDay(iso, language, browserTimezone()) : '');
+  const day = (iso: string | null) => (iso ? formatInstant(iso, language) : '');
+  const longDay = (iso: string | null) => (iso ? formatLongDay(iso, language) : '');
   const copy = panelCopy(panel, t, tp, day, longDay, planNameOf(plan, t));
   const { chip, tone, headline } = copy;
   // MUT-525 DD3: a list-price plan says what it renews at (founder prices and a plan that ends keep today's line).
@@ -856,7 +855,7 @@ function SwitchedBanner({ result, language }: { result: YearlySwitchResult; lang
     <Banner
       tone="ok"
       text={sentence(t, 'hosted.billing.switch.done', {
-        date: result.renewsOn ? formatInstant(result.renewsOn, language, browserTimezone()) : '',
+        date: result.renewsOn ? formatInstant(result.renewsOn, language) : '',
         yearly: <Amount minor={result.yearlyAmount} currency={result.currency} language={language} />,
       })}
     />
@@ -950,7 +949,7 @@ function ProfilesList({ profiles }: { profiles: BillingProfile[] }) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
-  const day = (iso: string | null) => (iso ? formatInstant(iso, language, browserTimezone()) : '');
+  const day = (iso: string | null) => (iso ? formatInstant(iso, language) : '');
   return (
     <div className="hp-billing-profiles">
       <h4>{t('hosted.billing.profilesTitle')}</h4>
@@ -1280,7 +1279,7 @@ function SubscribeBody({ billing, title, form, onBack }: { billing: BillingOverv
           <p className="hp-billing-fine">{t('hosted.billing.plan.vat')}</p>
         </>
       ) : (
-        firstCharge && <p className="hp-billing-fine">{t('hosted.billing.subscribe.firstCharge', { date: formatInstant(firstCharge, language, browserTimezone()) })}</p>
+        firstCharge && <p className="hp-billing-fine">{t('hosted.billing.subscribe.firstCharge', { date: formatInstant(firstCharge, language) })}</p>
       )}
       <p className="hp-billing-fine">{t('hosted.billing.subscribe.headsUp')}</p>
       {billing.catalog.ILS === null && billing.catalog.USD === null && <Banner tone="info" text={t('hosted.billing.openSoon')} />}
@@ -1324,7 +1323,7 @@ function WelcomeBody({ welcome }: { welcome: TrialWelcome }) {
   const headline = useRef<HTMLHeadingElement>(null);
   const shown = useRef(false);
   const tp = useTp();
-  const date = welcome.endsAt ? formatInstant(welcome.endsAt, language, browserTimezone()) : '';
+  const date = welcome.endsAt ? formatInstant(welcome.endsAt, language) : '';
   // Review: someone first signing in days into the trial (an approval that waited) reads the days left, not "has started".
   const left = welcome.endsAt ? daysLeft(welcome.endsAt, new Date()) : TRIAL_LENGTH_DAYS;
   const heading = left >= TRIAL_LENGTH_DAYS - 1 ? t('hosted.billing.welcome.headline') : tp('hosted.billing.headline.trialDaysLeft', left);

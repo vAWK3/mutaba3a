@@ -5,7 +5,6 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { api, ApiError, type Schemas } from '../api/client';
 import { OAUTH_GRANTS_KEY } from '../data/oauthQueries';
 import { formatInstant } from '../format/dates';
-import { browserTimezone } from '../format/timezones';
 import { useHasFeature } from '../session/features';
 import { CopyField } from './CopyField';
 import { AlertIcon } from './Icons';
@@ -89,11 +88,10 @@ function GrantRow({ grant, onFailed }: { grant: Grant; onFailed: (failed: boolea
     if (confirming) cancelRef.current?.focus();
   }, [confirming]);
 
-  const timeZone = browserTimezone();
   const meta = [
     t(`hosted.connect.trust.${grant.trust}`),
-    t('hosted.connect.connectedOn', { date: formatInstant(grant.connectedAt, language, timeZone) }),
-    grant.lastUsedAt ? t('hosted.connect.lastUsed', { date: formatInstant(grant.lastUsedAt, language, timeZone) }) : t('hosted.connect.neverUsed'),
+    t('hosted.connect.connectedOn', { date: formatInstant(grant.connectedAt, language) }),
+    grant.lastUsedAt ? t('hosted.connect.lastUsed', { date: formatInstant(grant.lastUsedAt, language) }) : t('hosted.connect.neverUsed'),
     grant.scopes.includes('write') ? t('hosted.connect.scopeWrite') : t('hosted.connect.scopeRead'),
   ].join(' · ');
 

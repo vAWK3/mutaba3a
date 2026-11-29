@@ -1134,6 +1134,11 @@ export const MonthlySummaryMailSchema = z.object({ on: z.boolean() }).openapi('M
 export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).strict().openapi('MonthlySummaryMailChange');
 /** MUT-535 (D8): the opt-out page's request; the token comes from the mail link's fragment. */
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
+/** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
+export const GetStartedStepSchema = z
+  .object({ id: z.enum(['invoicing', 'tax_authority', 'scan', 'accountant', 'claude']), done: z.boolean() })
+  .openapi('GetStartedStep');
+export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema), dismissed: z.boolean() }).openapi('GetStarted');
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
@@ -1336,6 +1341,8 @@ export const HostedProfileSchema = z
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
+    /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
+    hasLogo: z.boolean(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles

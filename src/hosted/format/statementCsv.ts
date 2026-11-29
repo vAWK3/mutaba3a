@@ -6,7 +6,7 @@ import { isZeroDecimal } from './DecimalAmount';
  * MUT-9: the client statement as a CSV, built from the statement endpoint's own pages. Pure: no fetch, no clock (the
  * date is passed in), no i18n runtime (the caller resolves every label with `t()`), and no `Number()` anywhere. Amounts
  * are the canonical decimal strings the API sent, written as they are: billed, received and balance are the server's
- * `totals` and `closingBalance`, never recomputed here, so they are the figures the ledger card shows (ADR-354).
+ * `totals` and `closingBalance`, never recomputed here, so they are the figures the ledger card shows (ADR-355).
  *
  * Column order is the same in Arabic and English (the sheet mirrors itself for an RTL locale); digits and dates are
  * ASCII so a spreadsheet reads them as numbers and dates; no bidi marks go into a cell.

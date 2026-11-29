@@ -296,8 +296,9 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 22 (MUT-660): `custs` gained `documentsPreference`; `recs` and `pays` gained `notForInvoice`.
  *    MUT-643 (same unreleased version): a new `refunds` map.
  * 23 (ADR-279): `people` gained `offerMail`.
+ * 24 (MUT-675): `people` gained `getStartedDismissedAt`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 23;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 24;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -742,6 +743,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!u) return null;
       Object.assign(u, { malafatSuggestions: applyMalafatChange(u.malafatSuggestions, change), updatedAt: at });
       return { ...u, malafatSuggestions: u.malafatSuggestions && { ...u.malafatSuggestions, dismissed: [...u.malafatSuggestions.dismissed] } };
+    },
+    setGetStartedDismissedAt: async (id, dismissedAt, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      if (dismissedAt === null) Object.assign(u, { getStartedDismissedAt: null, updatedAt: at });
+      else if (u.getStartedDismissedAt === null) Object.assign(u, { getStartedDismissedAt: dismissedAt, updatedAt: at });
+      return { ...u };
     },
     setMonthlySummaryMail: async (id, choice, at) => {
       const u = this.people.get(id);
@@ -1364,6 +1372,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.issuingSetupMap.get(organizationId);
       return r ? { ...r } : null;
     },
+    logoOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => !!this.issuingSetupMap.get(id)?.logoId)),
     markSetup: async (organizationId, mark, at) => {
       const r = this.setupRow(organizationId);
       r[mark] ??= at;
@@ -2652,6 +2661,7 @@ export class MemoryLedgerStore implements LedgerStore {
       closure: null,
       operatorAt: null,
       monthlySummaryMail: null,
+      getStartedDismissedAt: null,
       offerMail: null,
       createdAt: input.at,
       updatedAt: input.at,

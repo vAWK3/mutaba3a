@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operator: accountant approval, wireframes</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1c1b19;--mute:#76736c;--line:#e4e1da;--accent:#1f6f5c;--accent-ink:#fff;--danger:#b3261e;--warn-bg:#fff4e0;--warn:#8a5a00;--chip:#efece5}
+  @media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#1f1e1b;--ink:#f0ede6;--mute:#9b978d;--line:#333029;--accent:#4fb59c;--accent-ink:#0d1f1a;--danger:#f2877f;--warn-bg:#33270f;--warn:#e8b65a;--chip:#2a2824}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:18px;margin:0 0 4px}
+  .lead{color:var(--mute);margin:0 0 16px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  .bar button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit}
+  .bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr;gap:28px}
+  .state h3{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+  .page{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:640px}
+  .crumb{color:var(--mute);font-size:13px;margin-bottom:6px}
+  .email{font-size:17px;font-weight:600;margin:0}
+  .badges{display:flex;gap:6px;margin:6px 0 16px}
+  .chip{background:var(--chip);border-radius:999px;padding:2px 10px;font-size:12px}
+  .skel{height:34px;border-radius:8px;background:var(--chip);margin-bottom:8px;opacity:.6}
+  .skel.s{height:22px;width:60%}
+  .group{margin:18px 0 0}
+  .group>.label{font-size:12px;color:var(--mute);margin:0 0 6px;padding:0 4px;text-transform:uppercase;letter-spacing:.04em}
+  .rows{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line);min-height:52px}
+  .row:first-child{border-top:0}
+  .row .t{display:flex;flex-direction:column}
+  .row .sub{color:var(--mute);font-size:13px}
+  .val{display:flex;align-items:center;gap:10px;color:var(--mute)}
+  .val b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .link{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:4px}
+  .sw{width:44px;height:26px;border-radius:999px;background:var(--line);border:0;position:relative;cursor:pointer;flex:none}
+  .sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+  .sw[aria-checked=true]{background:var(--accent)}
+  .sw[aria-checked=true]::after{inset-inline-start:21px}
+  .sw[disabled]{opacity:.5;cursor:default}
+  .confirm{padding:14px;border-top:1px solid var(--line);background:var(--warn-bg);color:var(--warn)}
+  .confirm p{margin:0 0 10px;color:var(--ink)}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+  .btn.p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.d{background:var(--danger);border-color:var(--danger);color:#fff}
+  .edit{padding:12px 14px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .edit input{width:96px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+  .edit .hint{color:var(--mute);font-size:13px}
+  .banner{display:flex;gap:8px;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--line);background:var(--warn-bg);color:var(--warn);font-size:14px}
+  .banner.err{color:var(--danger)}
+  .note{margin:10px 0 0;color:var(--mute);font-size:13px;max-width:640px}
+  .note b{color:var(--ink)}
+  .legend{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:640px;margin-bottom:24px;font-size:14px}
+  .legend ul{margin:6px 0 0;padding-inline-start:18px}
+  .tog{display:none}
+  .tog.on{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Accountant approval in the Operator console</h1>
+  <p class="lead">Wireframes. Desktop only: the Operator console has no phone version. Everything below is clickable. New group on the account page, after Features.</p>
+
+  <div class="bar" role="group" aria-label="Language">
+    <button id="en" aria-pressed="true">English</button>
+    <button id="ar" aria-pressed="false">العربية (RTL)</button>
+  </div>
+
+  <div class="legend">
+    <strong>Where it goes</strong>
+    <ul>
+      <li>Operator › Accounts › one account: a new group <b data-k="group"></b> between Features and Usage.</li>
+      <li>Same pieces as Features: <code>RowGroup</code>, <code>RowSwitch</code>, <code>OperatorConfirm</code> (passkey step-up). No new component.</li>
+      <li>One switch approves or withdraws. Two limit rows show the default until you set one. One line of today's counts.</li>
+      <li>Every change is audited by the server already (approved / withdrawn, with the limits).</li>
+    </ul>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <p class="note">Not in this change: the list of created-but-unclaimed customer accounts (<code>GET /v1/operator/provisioned-accounts</code>). Say if you want it as a second group.</p>
+</div>
+
+<script>
+const T = {
+  en: {
+    group: 'Accountant customers', crumb: 'Accounts', approve: 'Create customer accounts', today: (c, cl, l, ll) => `Today · ${c} of ${cl} created · ${l} of ${ll} looked up`,
+    todayOff: 'Not approved', createLimit: 'Created per day', lookupLimit: 'Lookups per day', def: 'default', edit: 'Edit', save: 'Save', cancel: 'Cancel',
+    min: '1 to 1000', blank: 'Blank uses the default',
+    withdrawQ: (e) => `Stop ${e} creating customer accounts?`, withdraw: 'Withdraw', withdrawPk: 'Withdraw with passkey',
+    approveBtn: 'Approve', approvePk: 'Approve with passkey', stepUp: 'Confirm with your passkey to continue.', failed: 'Could not save. Try again.',
+    invalid: 'A whole number from 1 to 1000.', pending: 'Not available until the account is approved.',
+    states: ['1 · Loading', '2 · Not approved', '3 · Approved, defaults', '4 · Editing limits', '5 · Limit invalid', '6 · Withdraw confirm', '7 · Passkey needed', '8 · Save failed', '9 · The operator’s own account']
+  },
+  ar: {
+    group: 'عملاء المحاسب', crumb: 'الحسابات', approve: 'إنشاء حسابات للعملاء', today: (c, cl, l, ll) => `اليوم · أُنشئ ${c} من ${cl} · بحث ${l} من ${ll}`,
+    todayOff: 'غير معتمد', createLimit: 'الإنشاء في اليوم', lookupLimit: 'البحث في اليوم', def: 'الافتراضي', edit: 'تعديل', save: 'حفظ', cancel: 'إلغاء',
+    min: '1 إلى 1000', blank: 'الفراغ يعني الافتراضي',
+    withdrawQ: (e) => `إيقاف ${e} عن إنشاء حسابات للعملاء؟`, withdraw: 'سحب الاعتماد', withdrawPk: 'سحب بمفتاح المرور',
+    approveBtn: 'اعتماد', approvePk: 'اعتماد بمفتاح المرور', stepUp: 'أكّد بمفتاح المرور للمتابعة.', failed: 'تعذّر الحفظ. حاول مرة أخرى.',
+    invalid: 'عدد صحيح من 1 إلى 1000.', pending: 'غير متاح حتى يُعتمد الحساب.',
+    states: ['١ · جارٍ التحميل', '٢ · غير معتمد', '٣ · معتمد، الافتراضي', '٤ · تعديل الحدود', '٥ · حد غير صالح', '٦ · تأكيد السحب', '٧ · مطلوب مفتاح المرور', '٨ · فشل الحفظ', '٩ · حساب المشغّل نفسه']
+  }
+};
+let L = 'en';
+const EMAIL = 'haitham@example.com';
+const st = {}; // per-card local state
+
+function head() {
+  return `<div class="crumb">${T[L].crumb} › <span dir="ltr">${EMAIL}</span></div>
+  <p class="email" dir="ltr">${EMAIL}</p><div class="badges"><span class="chip">Active</span><span class="chip">Accountant</span></div>`;
+}
+function sw(on, dis, id) { return `<button class="sw" role="switch" aria-checked="${on}" ${dis ? 'disabled' : ''} data-sw="${id}"></button>`; }
+function limits(id, o) {
+  const t = T[L];
+  const row = (key, label, val, defv) => `<div class="row"><span class="t">${label}</span><span class="val"><b>${val ?? defv}</b>${val == null ? `<span>(${t.def})</span>` : ''}<button class="link" data-edit="${id}:${key}">${t.edit}</button></span></div>`;
+  return row('c', t.createLimit, o.cl, 50) + row('l', t.lookupLimit, o.ll, 100);
+}
+function card(i) {
+  const t = T[L], id = 'c' + i, s = st[id] || (st[id] = {});
+  let body = '';
+  if (i === 0) body = `<div class="skel"></div><div class="skel"></div><div class="skel s"></div>`;
+  if (i === 1) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.todayOff}</span></span>${sw(false, false, id)}</div></div>`;
+  if (i === 2) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.today(3, 50, 12, 100)}</span></span>${sw(true, false, id)}</div>${limits(id, {})}</div>`;
+  if (i === 3) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.today(3, 50, 12, 100)}</span></span>${sw(true, false, id)}</div>
+    <div class="row"><span class="t">${t.createLimit}</span></div>
+    <div class="edit"><input value="25" inputmode="numeric" aria-label="${t.createLimit}"><button class="btn p">${t.save}</button><button class="btn">${t.cancel}</button><span class="hint">${t.min} · ${t.blank}</span></div>
+    <div class="row"><span class="t">${t.lookupLimit}</span><span class="val"><b>100</b><span>(${t.def})</span></span></div></div>`;
+  if (i === 4) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.today(3, 50, 12, 100)}</span></span>${sw(true, false, id)}</div>
+    <div class="row"><span class="t">${t.createLimit}</span></div>
+    <div class="edit"><input value="0" inputmode="numeric" aria-invalid="true" aria-label="${t.createLimit}"><button class="btn p">${t.save}</button><button class="btn">${t.cancel}</button><span class="hint" style="color:var(--danger)">${t.invalid}</span></div>
+    <div class="row"><span class="t">${t.lookupLimit}</span><span class="val"><b>100</b><span>(${t.def})</span></span></div></div>`;
+  if (i === 5) body = `<div class="rows"><div class="confirm"><p>${t.withdrawQ('<bdi dir="ltr">' + EMAIL + '</bdi>')}</p><div class="btns"><button class="btn d">${t.withdraw}</button><button class="btn">${t.cancel}</button></div></div></div>`;
+  if (i === 6) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.todayOff}</span></span>${sw(false, false, id)}</div>
+    <div class="banner">${t.stepUp}</div><div class="edit"><button class="btn p">${t.approvePk}</button><button class="btn">${t.cancel}</button></div></div>`;
+  if (i === 7) body = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.todayOff}</span></span>${sw(false, false, id)}</div><div class="banner err" role="alert">${t.failed}</div></div>`;
+  if (i === 8) body = `<div class="rows"><div class="row"><span class="t">${t.approve}</span>${sw(false, true, id)}</div></div>`;
+  const live = [1, 2].includes(i);
+  return `<div class="state"><h3>${t.states[i]}</h3><div class="page" data-card="${id}">${head()}<div class="group"><div class="label">${t.group}</div>${body}</div>
+  ${live ? `<div class="note">${i === 1 ? 'Tap the switch: approving acts at once (the passkey sheet if the step-up has lapsed, state 7).' : 'Tap the switch to withdraw (state 6). Tap Edit to set a limit (state 4).'}</div>` : ''}</div></div>`;
+}
+function render() {
+  document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
+  document.getElementById('grid').innerHTML = T.en.states.map((_, i) => card(i)).join('');
+  document.querySelectorAll('[data-k=group]').forEach(e => e.textContent = T[L].group);
+  document.getElementById('en').setAttribute('aria-pressed', L === 'en'); document.getElementById('ar').setAttribute('aria-pressed', L === 'ar');
+}
+document.getElementById('en').onclick = () => { L = 'en'; render(); };
+document.getElementById('ar').onclick = () => { L = 'ar'; render(); };
+document.getElementById('grid').addEventListener('click', (e) => {
+  const sw = e.target.closest('[data-sw]'); if (!sw) return;
+  const on = sw.getAttribute('aria-checked') === 'true';
+  const page = sw.closest('.page'), id = sw.dataset.sw, t = T[L];
+  const body = page.querySelector('.group');
+  const rows = (html) => { body.innerHTML = `<div class="label">${t.group}</div>${html}`; };
+  if (on) rows(`<div class="rows"><div class="confirm"><p>${t.withdrawQ('<bdi dir="ltr">' + EMAIL + '</bdi>')}</p><div class="btns"><button class="btn d" data-do="off">${t.withdraw}</button><button class="btn" data-do="back">${t.cancel}</button></div></div></div>`);
+  else rows(`<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.today(0, 50, 0, 100)}</span></span>${`<button class="sw" role="switch" aria-checked="true" data-sw="${id}"></button>`}</div>${limits(id, {})}</div>`);
+});
+document.getElementById('grid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  const page = b.closest('.page'), t = T[L], body = page.querySelector('.group'), id = page.dataset.card;
+  const off = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.todayOff}</span></span><button class="sw" role="switch" aria-checked="false" data-sw="${id}"></button></div></div>`;
+  const on = `<div class="rows"><div class="row"><span class="t">${t.approve}<span class="sub">${t.today(3, 50, 12, 100)}</span></span><button class="sw" role="switch" aria-checked="true" data-sw="${id}"></button></div>${limits(id, {})}</div>`;
+  body.innerHTML = `<div class="label">${t.group}</div>` + (b.dataset.do === 'off' ? off : on);
+});
+render();
+</script>
+</body>
+</html>

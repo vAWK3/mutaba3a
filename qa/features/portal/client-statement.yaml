@@ -2,7 +2,7 @@ app: portal
 area: client-statement
 title: Client statement download (CSV)
 tier: secondary
-# MUT-9 (ADR-354): "Download statement" on a client's ledger card opens a drawer (`?statement=true`); Download builds a CSV on
+# MUT-9 (ADR-355): "Download statement" on a client's ledger card opens a drawer (`?statement=true`); Download builds a CSV on
 # the device from the statement endpoint's pages (one block per currency, never summed) and saves it. Nobody is stopped
 # when it breaks, so none of it is core.
 paths:

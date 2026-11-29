@@ -28,7 +28,58 @@
 
 ---
 
-## 2026-11-29 · MUT-9: download a client's statement as a CSV (ADR-354)
+## 2026-11-29 · MUT-676: the portal's Get started card and the You › Get started part (epic MUT-672)
+
+### Added
+- The card above Home's Receipts & to-dos lanes: "n / total", a progress bar and a row per step the server says applies (`GetStartedCard`, `GetStartedRows`); a row opens its guide or the feature; Hide is for good, on every device. `src/hosted/data/{getStarted,getStartedQueries}.ts`, `api.getStarted` / `api.dismissGetStarted`.
+- You › Get started: a fourth You part (`/p/:id/you/get-started`, `YouGetStarted`), offered when the person has steps, listing every step whether or not the card was hidden.
+- i18n `hosted.getStarted.*` and `hosted.you.parts.getStarted` (ar and en); `.hp-getstarted*` in `hosted.css`.
+- Release-QA: `portal.get-started.{card-appears,step-opens-guide,completed-step-ticks,dismiss-removes}`; FakeApi seeds the state (`getStarted`), the invoicing step follows the setup the person finishes.
+- Tests: `getStarted.test.ts` (pure rules), `HomeGetStarted.test.tsx` (card and hub), `youRoutes.test.ts`.
+- ADR-345. No API change, no migration, no analytics.
+
+### Files
+`src/hosted/{api/client.ts,data/getStarted*.ts,components/GetStartedRows.tsx,pages/home/{GetStartedCard,HomeTodo}.tsx,pages/views/HomePage.tsx,pages/you/{YouGetStarted,YouPage}.tsx,shell/youRoutes.ts,hosted.css,i18n/{en,ar}.json}`, `qa/{features/portal/get-started.yaml,specs/portal/get-started.spec.ts,support/portalApi.ts}`.
+
+## 2026-11-28 · MUT-675: the server's Get started state (epic MUT-672)
+
+### Added
+- `GET /v1/me/get-started` (steps `invoicing`, `tax_authority`, `scan`, `accountant`, `claude`, each with `done`, plus `dismissed`) and `POST /v1/me/get-started/dismiss`: `server/src/routes/get-started.ts`, `server/src/get-started/{steps,facts}.ts`. Person-level, session or device session. Steps come from real facts across the profiles the person owns, each only when its feature is on; they un-complete when the fact reverses; an accountant with a grant gets none. API 1.217.0-mut675.
+- Migration `20261128160000_mut675_get_started_dismissed`: `users.getStartedDismissedAt`, nullable, no default, no backfill. Port `setGetStartedDismissedAt` (the first dismissal's time is kept), in the Prisma and memory stores, classified `{ write: 'identity' }` in the store guard.
+- OpenAPI and the portal's `src/hosted/api/schema.d.ts` regenerated. Both routes are in `route-security.test.ts`'s identity lists.
+- Tests: `steps.test.ts`, `routes-get-started.test.ts`, `routes-get-started-agent.test.ts`, the store contract.
+
+### Files
+`server/src/{routes/get-started,get-started/*,schemas,app,auth/store-guard,records-file/export}.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/prisma/{schema.prisma,migrations/…}`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-11-29 · Dates in Western digits; instants in the viewer's time zone
+
+- **Instants show in the viewer's own (device) time zone**, never the profile's: `formatInstant` and `formatLongDay` (`src/hosted/format/dates.ts`) lost their zone argument; `shortDay`, `relativeDay`, `grantRow`, `linkRow` (`pages/sharing/sharingRules.ts`) too; `closingDayLabel` (`data/closeAccount.ts`) too, and its `personalTimeZoneOf` helper is gone. Callers in billing, passkeys, connected apps, Claude connections, the documents list, the share-link pages and the account-closing page follow.
+- **Calendar dates keep their zone**: the billing month, `dayIn` for download periods, `todayInZone` and the usage month stay as they were.
+- **Digits:** every portal date goes through `getLocale`, whose Arabic tag is `ar-PS-u-nu-latn` (Western digits). A test now checks the Arabic output.
+- Tests: `format/__tests__/format.test.tsx` (device zone; Western digits in Arabic), `pages/sharing/__tests__/sharingRules.test.ts`, `components/__tests__/CloseAccountDrawer.test.tsx`, `format/__tests__/levantineDates.test.ts`.
+- Not in this change: the sign-out tests in `session/`, `shell/` and `pages/__tests__/pressFeedback` fail because Sign out moved one screen deeper in the You page (uncommitted work outside this change).
+
+## 2026-11-28 · Profiles: no "Hosted" chip; issuer logo in the profile rows; all times 24-hour
+
+- **Removed** the "Hosted" chip from You › Profiles (`pages/you/YouProfiles.tsx`) and its i18n key `hosted.shell.switcher.hosted` (en, ar).
+- **Added** `components/ProfileLogo.tsx`: the profile's issuer logo (MUT-646) shown before its name in You › Profiles and Manage profiles, when `HostedProfile.hasLogo` is true (not signed out). The bytes come from `GET /v1/issuer/logo` as before.
+- **API (1.146.0):** `HostedProfile` gains `hasLogo: boolean`. `hostedProfileFor` takes it; `/v1/me` and `/v1/profiles` read it through one batched `store.issuing.logoOrganizationIds(ids)` (memory, Prisma, store guard `read: issuing`), never one query per profile. OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Flutter counterpart: `mutaba3a-flutter` CHANGELOG 0.3.0 (Settings › Profiles logo; 24-hour times already held).
+- **24-hour time:** `operator/time.ts` `instantText` and `clockText` now use `hourCycle: 'h23'`, so no am/pm in English or Arabic. Server formatters already used `h23`.
+- Tests: updated the chip assertions in `pages/__tests__/views.test.tsx` and `pages/you/__tests__/YouPage.test.tsx`; added `operator/__tests__/time.test.ts`.
+## 2026-11-28 · Operator console: approve an accountant to create customer accounts (web 0.5.1)
+
+**What:** Operator › Accounts › one account has a new group, "Accountant customers" (عملاء المحاسب), after Features: a switch to approve or withdraw the person, today's counts, and the two daily limits (Created per day, Lookups per day; whole numbers 1 to 1000, blank is the default of 50 and 100). Approving acts at once (passkey sheet only when the step-up has lapsed); withdrawing confirms in the row first and keeps the limits. The operator's own account shows the switch inert.
+**Why:** MUT-764 shipped the approval as an API only (`PUT/DELETE /v1/operator/accounts/{id}/accountant-provisioning`); the console had no screen for it, so no accountant could be approved from the portal. No server change.
+**Files:** `src/hosted/pages/operator/OperatorProvisioningSection.tsx` (new), `OperatorAccountPage.tsx`, `src/hosted/api/client.ts` (3 calls), `src/hosted/data/operatorQueries.ts` (`useOperatorProvisioning`), `src/hosted/i18n/{en,ar}.json` (`hosted.operator.provisioning`), `src/hosted/hosted.css`, tests in `OperatorAccountPage.test.tsx`, QA feature `portal-selfservice/operator` › `accountant-approval`, wireframes in `.claude/designs/operator-accountant-approval/`.
+
+## 2026-11-28 · MUT-782: yearly VAT period due 31 March; reminders on in production.tfvars
+
+### Changed
+- Basel confirmed the 15th as the filing day and 31 March of the following year as a yearly period's due date. `vatFilingDueDate` (`server/src/jurisdictions/il/vat-periods.ts`) now returns it for YEARLY, so the exempt dealer's mail names the day. Tests: `jurisdictions/il/__tests__/vat-periods.test.ts`, `vat-periods/__tests__/run.test.ts`.
+- `vat_period_reminders = true` set in the local, gitignored `production.tfvars` (not applied; the migration goes first, `docs/operations/before-release.md`).
+## 2026-11-29 · MUT-9: download a client's statement as a CSV (ADR-355)
 
 ### Added
 - **Download statement** on the client's ledger card (`LedgerCard`, `onExport`) opens the `StatementDrawer` over the page (`?statement=true`, beside the filters, never in them). Download fetches every page of every currency of the card's Period (`fetchFullStatement`, oldest first, 500 a page, one currency after another, refused past 20,000 lines, cancelled quietly when the drawer closes), builds the file on the device (`buildStatementCsv`: UTF-8 BOM, CRLF, one block per currency, never summed, the server's `totals` and `closingBalance` copied, never recomputed) and saves it through `saveBlobAs` as `statement-<client>-<from>_<to>.csv`.
@@ -189,6 +240,40 @@
 
 ### Files
 `src/hosted/data/billingView.ts`, `billingPlans.ts`, `components/BillingDrawer.tsx`, `ChangePlan.tsx`, `i18n/{ar,en}.json`, tests `BillingDrawer.mut703.test.tsx`, `planOffers.test.ts`, `qa/features/portal/plans.yaml`, `qa/specs/portal/plans.spec.ts`, `qa/support/portalApi.ts`.
+
+## [Unreleased] - 2026-11-29 — MUT-490: a receipt's ZATCA / JoFotara QR gives exact fields (server reader)
+
+**Why:** a QR on an e-invoice holds the seller, VAT no., time, total and VAT exactly; reading it beats OCR guesses. The sidecar already returned QR payloads (MUT-557), but no parser was registered.
+
+### Added
+- `server/src/receipts/extract/qr-tlv.ts`: `parseTlvQr`, the base64 TLV of tags 1–5 (seller, VAT no., time, total, VAT; long-form lengths and Phase 2 tags skipped). Registered in `QR_PARSERS`.
+- Money only when the decimals name the currency: three decimals is JOD (JoFotara); a two-decimal SAR total is left out until the API takes SAR (MUT-278).
+
+### Changed
+- `extract.ts`: a QR's field wins over the printed text's reading of that field (MUT-490 AC). A QR money reading replaces the printed money group whole (currency, total, VAT, VAT rate).
+- Override: MUT-557 D6 said the text wins. Its allocation-number test now asserts the QR wins. No allocation QR parser is registered yet, so nothing changes in production. Basel to confirm.
+
+### Files
+- `server/src/receipts/extract/{qr-tlv,qr,extract}.ts`, tests in `server/src/receipts/extract/__tests__/{qr-tlv,qr,allocation}.test.ts`.
+
+## [Unreleased] - 2026-11-28 — You › Account: sign out and close one screen deeper
+
+### Changed
+- You › Account shows one row, "Sign out or close account", that opens a second screen (`/you/account/end`, the You part `end`) with Sign out and Close my account (the close drawer is unchanged). Both were on the Account part before.
+
+### Technical
+- `src/hosted/shell/youRoutes.ts`: `end` joins `YOU_PARTS` (not a tab). `src/hosted/pages/you/YouEnd.tsx` is the new screen; `YouAccount.tsx` takes `search` to carry `from`/`back`.
+- Tests: `YouPage.test.tsx` (the row and the second screen), `CloseAccountDrawer.test.tsx` (opens from the second screen).
+- Not updated: the QA specs that sign out or close from the Account part (`qa/specs/portal/account.spec.ts`, `session.spec.ts`, `usage-analytics.spec.ts`, `terms`, `shell`) still expect the old place.
+
+## [Unreleased] - 2026-11-28 — MUT-710 (portal): two-step setup survives the trip to the authenticator app
+
+### Fixed
+- You › Account › Two-step sign-in: the setup step (QR code and key, or the emailed code) is kept for three minutes after the page was left, so a reload while switching to the app that shows the code resumes it instead of returning to the settings.
+
+### Technical
+- `src/hosted/twoFactor/enrolmentResume.ts`: keeps the enrolment in sessionStorage per person, cleared on Cancel, on success and on any other step change; not restored past the server's `expiresAt`.
+- Tests: `enrolmentResume.test.ts`, and a reload case in `TwoFactorDrawer.test.tsx`.
 
 ## [Unreleased] - 2026-11-28 — TD-371: the self-service QA API runs Starter and open sign-up
 

@@ -606,6 +606,17 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.users.setMonthlySummaryMail(randomUUID(), 'OFF', at(5))).toBeNull();
     });
 
+    it('setGetStartedDismissedAt stores the first dismissal, keeps it on a repeat, resets, and refuses an unknown person (MUT-675 D3)', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      expect(user.getStartedDismissedAt).toBeNull();
+      expect((await store.users.setGetStartedDismissedAt(user.id, at(3), at(3)))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.setGetStartedDismissedAt(user.id, at(4), at(4)))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.getById(user.id))?.getStartedDismissedAt).toEqual(at(3));
+      expect((await store.users.setGetStartedDismissedAt(user.id, null, at(5)))?.getStartedDismissedAt).toBeNull();
+      expect(await store.users.setGetStartedDismissedAt(randomUUID(), at(6), at(6))).toBeNull();
+    });
+
     it('setOfferMail stores the opt-out from promotional mail and back to the default (legal rewrite, ADR-279)', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

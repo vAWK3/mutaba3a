@@ -1,7 +1,7 @@
 # MUT-9: Client statement export (CSV) for a date range (design brief, Phase 1)
 
 Status: PLAN, awaiting Basel's approval. Not built. Jira MUT-9 (Backlog, epic MUT-1, optional).
-Claims at build (renumber if taken): **ADR-354**, **no API change** (no contract bump), **no migration**.
+Claims at build (renumber if taken): **ADR-355**, **no API change** (no contract bump), **no migration**.
 Note: the repo has no `docs/` folder (CLAUDE.md names `docs/admin-panel/*` and `docs/roadmap/ROADMAP.md`); nothing there to consult or update. The sources used: `.claude/designs/mut-478-customer-statement.md`, ADR-217, ADR-218, `MUT-314-period-download.md`, `DESIGN.md`.
 
 ## 1. Problem and acceptance criteria
@@ -144,7 +144,7 @@ Files likely touched:
 - `src/hosted/i18n/en.json`, `ar.json`, `hosted.css` (a few lines for the drawer's currency rows, reusing `.hp-ledger-*` and `.hp-chip`).
 - Tests: `src/lib/__tests__/csv.test.ts`, `src/hosted/format/__tests__/statementCsv.test.ts`, `src/hosted/data/__tests__/statementExport.test.ts`, `src/hosted/components/ledger/__tests__/StatementDrawer.test.tsx`, a `LedgerCard` test for the button.
 - QA: `qa/features/portal/client-statement.yaml`, `qa/specs/portal/client-statement.spec.ts`.
-- Docs: CHANGELOG, DECISIONS (ADR-354), COMPONENT_REGISTRY (StatementDrawer), PATTERNS (one line), TECH_DEBT (the duplicated CSV writer), TEST_PLAN, SYSTEM_OVERVIEW (a line under the portal's client page).
+- Docs: CHANGELOG, DECISIONS (ADR-355), COMPONENT_REGISTRY (StatementDrawer), PATTERNS (one line), TECH_DEBT (the duplicated CSV writer), TEST_PLAN, SYSTEM_OVERVIEW (a line under the portal's client page).
 
 Signed in vs signed out: **identical code path.** Signed out, `api.customerStatement` is answered by the local Hono routes over IndexedDB (the lazy `@mut/local-backend` chunk); the file is built and saved in the same tab. A QA scenario covers local mode explicitly (it is the "no data leaves the device" promise made literal for signed-out people).
 
