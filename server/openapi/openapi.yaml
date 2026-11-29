@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.221.0-mut791
+  version: 1.222.0-mut950
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12541,6 +12541,10 @@ components:
             - null
         usage:
           $ref: "#/components/schemas/BillingUsage"
+        planNotices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanNotice"
         starter:
           anyOf:
             - type: object
@@ -12967,6 +12971,40 @@ components:
         - meters
         - businesses
         - partners
+    PlanNotice:
+      type: object
+      properties:
+        field:
+          type: string
+          enum:
+            - businesses
+            - partners
+            - documentsPerMonth
+            - scansPerMonth
+        from:
+          type: integer
+        to:
+          type: integer
+        direction:
+          type: string
+          enum:
+            - increase
+            - decrease
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: Now for an increase; the first of the next Asia/Jerusalem month for a decrease.
+        announcedAt:
+          type: string
+          format: date-time
+          description: Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.
+      required:
+        - field
+        - from
+        - to
+        - direction
+        - effectiveFrom
+        - announcedAt
     BillingPlan:
       type: object
       properties:
@@ -13015,21 +13053,7 @@ components:
             - ILS
             - USD
         limits:
-          type: object
-          properties:
-            businesses:
-              type: integer
-            partners:
-              type: integer
-            documentsPerMonth:
-              type: integer
-            scansPerMonth:
-              type: integer
-          required:
-            - businesses
-            - partners
-            - documentsPerMonth
-            - scansPerMonth
+          $ref: "#/components/schemas/PlanLimits"
         launch:
           $ref: "#/components/schemas/BillingPlanLaunch"
         comeback:
@@ -13038,6 +13062,22 @@ components:
         - plan
         - catalog
         - limits
+    PlanLimits:
+      type: object
+      properties:
+        businesses:
+          type: integer
+        partners:
+          type: integer
+        documentsPerMonth:
+          type: integer
+        scansPerMonth:
+          type: integer
+      required:
+        - businesses
+        - partners
+        - documentsPerMonth
+        - scansPerMonth
     BillingPlanLaunch:
       type: object
       nullable: true
@@ -13918,6 +13958,69 @@ components:
           format: date-time
       required:
         - offeredAt
+    PublicPlans:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            type: object
+            properties:
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              limits:
+                $ref: "#/components/schemas/PlanLimits"
+              scheduled:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field:
+                      type: string
+                      enum:
+                        - businesses
+                        - partners
+                        - documentsPerMonth
+                        - scansPerMonth
+                    value:
+                      type: integer
+                    effectiveFrom:
+                      type: string
+                      format: date-time
+                  required:
+                    - field
+                    - value
+                    - effectiveFrom
+                description: Announced changes, soonest first. A decrease lists here until the first of next month.
+            required:
+              - plan
+              - limits
+              - scheduled
+      required:
+        - plans
+    PlanLimitsSeen:
+      type: object
+      properties:
+        seenAt:
+          type: string
+          format: date-time
+      required:
+        - seenAt
+    PlanLimitsSeenRequest:
+      type: object
+      properties:
+        through:
+          type: string
+          format: date-time
+          description: The `announcedAt` of the latest notice the person was shown.
+      required:
+        - through
+      additionalProperties: false
     ReceiptReadJobResult:
       type: object
       properties:
@@ -16846,6 +16949,330 @@ components:
         - digests
         - failed
         - incomplete
+    AdminPlanLimits:
+      type: object
+      properties:
+        limits:
+          type: object
+          properties:
+            starter:
+              $ref: "#/components/schemas/PlanLimits"
+            solo:
+              $ref: "#/components/schemas/PlanLimits"
+            business:
+              $ref: "#/components/schemas/PlanLimits"
+            firm:
+              $ref: "#/components/schemas/PlanLimits"
+          required:
+            - starter
+            - solo
+            - business
+            - firm
+        scheduled:
+          type: array
+          items:
+            type: object
+            properties:
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              field:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documentsPerMonth
+                  - scansPerMonth
+              value:
+                type: integer
+              effectiveFrom:
+                type: string
+                format: date-time
+            required:
+              - plan
+              - field
+              - value
+              - effectiveFrom
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              field:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documentsPerMonth
+                  - scansPerMonth
+              value:
+                type: integer
+              previousValue:
+                type: integer
+              effectiveFrom:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              createdBy:
+                type: string
+              batchId:
+                type: string
+                format: uuid
+              cancelledAt:
+                type: string
+                nullable: true
+                format: date-time
+            required:
+              - id
+              - plan
+              - field
+              - value
+              - previousValue
+              - effectiveFrom
+              - createdAt
+              - createdBy
+              - batchId
+              - cancelledAt
+      required:
+        - limits
+        - scheduled
+        - history
+    AdminPlanLimitsApplied:
+      type: object
+      properties:
+        changed:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              field:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documentsPerMonth
+                  - scansPerMonth
+              value:
+                type: integer
+              previousValue:
+                type: integer
+              effectiveFrom:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              createdBy:
+                type: string
+              batchId:
+                type: string
+                format: uuid
+              cancelledAt:
+                type: string
+                nullable: true
+                format: date-time
+            required:
+              - id
+              - plan
+              - field
+              - value
+              - previousValue
+              - effectiveFrom
+              - createdAt
+              - createdBy
+              - batchId
+              - cancelledAt
+          description: The rows written; empty when nothing changed.
+        cancelled:
+          type: integer
+          description: Announced changes the request replaced.
+        limits:
+          type: object
+          properties:
+            starter:
+              $ref: "#/components/schemas/PlanLimits"
+            solo:
+              $ref: "#/components/schemas/PlanLimits"
+            business:
+              $ref: "#/components/schemas/PlanLimits"
+            firm:
+              $ref: "#/components/schemas/PlanLimits"
+          required:
+            - starter
+            - solo
+            - business
+            - firm
+        scheduled:
+          type: array
+          items:
+            type: object
+            properties:
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              field:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documentsPerMonth
+                  - scansPerMonth
+              value:
+                type: integer
+              effectiveFrom:
+                type: string
+                format: date-time
+            required:
+              - plan
+              - field
+              - value
+              - effectiveFrom
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              plan:
+                type: string
+                enum:
+                  - starter
+                  - solo
+                  - business
+                  - firm
+              field:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documentsPerMonth
+                  - scansPerMonth
+              value:
+                type: integer
+              previousValue:
+                type: integer
+              effectiveFrom:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+              createdBy:
+                type: string
+              batchId:
+                type: string
+                format: uuid
+              cancelledAt:
+                type: string
+                nullable: true
+                format: date-time
+            required:
+              - id
+              - plan
+              - field
+              - value
+              - previousValue
+              - effectiveFrom
+              - createdAt
+              - createdBy
+              - batchId
+              - cancelledAt
+      required:
+        - changed
+        - cancelled
+        - limits
+        - scheduled
+        - history
+    AdminPlanLimitsRequest:
+      type: object
+      properties:
+        limits:
+          type: object
+          properties:
+            starter:
+              type: object
+              properties:
+                businesses:
+                  type: integer
+                partners:
+                  type: integer
+                documentsPerMonth:
+                  type: integer
+                scansPerMonth:
+                  type: integer
+              additionalProperties: false
+            solo:
+              type: object
+              properties:
+                businesses:
+                  type: integer
+                partners:
+                  type: integer
+                documentsPerMonth:
+                  type: integer
+                scansPerMonth:
+                  type: integer
+              additionalProperties: false
+            business:
+              type: object
+              properties:
+                businesses:
+                  type: integer
+                partners:
+                  type: integer
+                documentsPerMonth:
+                  type: integer
+                scansPerMonth:
+                  type: integer
+              additionalProperties: false
+            firm:
+              type: object
+              properties:
+                businesses:
+                  type: integer
+                partners:
+                  type: integer
+                documentsPerMonth:
+                  type: integer
+                scansPerMonth:
+                  type: integer
+              additionalProperties: false
+          additionalProperties: false
+      required:
+        - limits
+      additionalProperties: false
     CreateEntitlementGrantRequest:
       type: object
       properties:
@@ -33590,6 +34017,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/plans:
+    get:
+      tags:
+        - Plans
+      summary: "What each plan includes: its limits in force and the changes announced"
+      description: "MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`."
+      security: []
+      responses:
+        "200":
+          description: The plans, Starter first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPlans"
+        "304":
+          description: Unchanged since the `ETag` sent in `If-None-Match`
+  /v1/billing/plan-limits-seen:
+    post:
+      tags:
+        - Plans
+      summary: Mark the plan-limit notices shown up to a point as seen
+      description: "MUT-950: moves the person’s cursor forward to `through` (never past now, never back), so each notice and congratulations in GET /v1/billing `planNotices` shows once. Open in the lapse gate: it is the person’s own state."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanLimitsSeenRequest"
+      responses:
+        "200":
+          description: The cursor now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanLimitsSeen"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/receipts/read:
     post:
       tags:
@@ -38527,6 +38998,54 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/plan-limits:
+    get:
+      tags:
+        - Admin
+      summary: The plans’ limits in force, the announced changes and the history
+      responses:
+        "200":
+          description: The limits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlanLimits"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Admin
+      summary: Change plan limits
+      description: "MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPlanLimitsRequest"
+      responses:
+        "200":
+          description: What was written, and the limits now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPlanLimitsApplied"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: The limits break the rules
           content:
             application/json:
               schema:

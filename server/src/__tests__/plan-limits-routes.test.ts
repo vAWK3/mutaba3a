@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
-import { limitsAt, type LimitsTable } from '../billing/plan-limits.js';
 import { PLAN_LIMITS } from '../billing/plans.js';
 import { createLogger } from '../logger.js';
 import { planLimitActions } from '../operator/actions/planLimits.js';
 import { TOKEN_ACTOR } from '../operator/actor.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { businessOf, idem, issuingHarness, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
  * MUT-950 (epic MUT-949): plan limits as data. The public plans list, an operator change taking effect (now for an
@@ -29,14 +28,6 @@ function harness() {
 
 const operator = (h: AccountantHarness) => planLimitActions({ store: h.store as MemoryLedgerStore, logger: createLogger('silent') });
 const ctx = (h: AccountantHarness) => ({ actor: TOKEN_ACTOR, at: h.now(), requestId: 'req-test', requestUrl: 'http://localhost/admin' });
-
-/** The table in force with `patch` laid over it, as the operator would submit it. */
-async function proposing(h: AccountantHarness, patch: Partial<Record<keyof LimitsTable, Partial<LimitsTable['solo']>>>): Promise<LimitsTable> {
-  const current = limitsAt(await (h.store as MemoryLedgerStore).planLimits.rows(), h.now());
-  const out: Record<string, unknown> = {};
-  for (const plan of Object.keys(current) as (keyof LimitsTable)[]) out[plan] = { ...current[plan], ...patch[plan] };
-  return out as LimitsTable;
-}
 
 async function starterBusiness(h: AccountantHarness) {
   const who = await person(h);
@@ -78,7 +69,7 @@ describe('GET /v1/plans', () => {
     expect(etag).toMatch(/^"[0-9a-f]{24}"$/);
     const again = await h.app.request('/v1/plans', { headers: { 'if-none-match': etag } });
     expect(again.status).toBe(304);
-    await operator(h).apply(ctx(h), await proposing(h, { solo: { documentsPerMonth: 80 } }));
+    await operator(h).apply(ctx(h), { solo: { documentsPerMonth: 80 } });
     const changed = await h.app.request('/v1/plans', { headers: { 'if-none-match': etag } });
     expect(changed.status).toBe(200);
     expect(changed.headers.get('etag')).not.toBe(etag);
@@ -86,7 +77,7 @@ describe('GET /v1/plans', () => {
 
   it('shows an increase at once, and a decrease as scheduled with its date, leaving today’s number (AC2, AC3)', async () => {
     const h = harness();
-    await operator(h).apply(ctx(h), await proposing(h, { solo: { documentsPerMonth: 80 }, business: { scansPerMonth: 400 } }));
+    await operator(h).apply(ctx(h), { solo: { documentsPerMonth: 80 }, business: { scansPerMonth: 400 } });
     const body = await read(await h.app.request('/v1/plans'));
     const solo = body.plans.find((p: { plan: string }) => p.plan === 'solo');
     const business = body.plans.find((p: { plan: string }) => p.plan === 'business');
@@ -102,7 +93,7 @@ describe('GET /v1/plans', () => {
 describe('the operator action', () => {
   it('refuses an invalid table with every problem named, and writes nothing (AC5)', async () => {
     const h = harness();
-    await expect(operator(h).apply(ctx(h), await proposing(h, { starter: { partners: 1 }, solo: { documentsPerMonth: 999 } }))).rejects.toMatchObject({
+    await expect(operator(h).apply(ctx(h), { starter: { partners: 1 }, solo: { documentsPerMonth: 999 } })).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
       details: { problems: expect.arrayContaining([{ plan: 'starter', field: 'partners', reason: 'starter-partners' }, { plan: 'business', field: 'documentsPerMonth', reason: 'order' }]) },
     });
@@ -112,8 +103,8 @@ describe('the operator action', () => {
   it('records who changed what and when; the history keeps a replaced decrease', async () => {
     const h = harness();
     const actions = operator(h);
-    await actions.apply(ctx(h), await proposing(h, { business: { scansPerMonth: 400 } }));
-    await actions.apply(ctx(h), await proposing(h, { business: { scansPerMonth: 450 } }));
+    await actions.apply(ctx(h), { business: { scansPerMonth: 400 } });
+    await actions.apply(ctx(h), { business: { scansPerMonth: 450 } });
     const { history, scheduled } = await actions.view(h.now());
     expect(history.map((r) => [r.plan, r.field, r.previousValue, r.value, r.createdBy, r.cancelledAt !== null])).toEqual([
       ['business', 'scansPerMonth', 500, 400, 'admin', true],
@@ -123,11 +114,58 @@ describe('the operator action', () => {
   });
 });
 
+describe('/admin/v1/plan-limits', () => {
+  const put = (h: AccountantHarness, limits: unknown, headers: Record<string, string> = ADMIN) => h.app.request('/admin/v1/plan-limits', json({ limits }, headers, 'PUT'));
+
+  it('needs the admin token', async () => {
+    const h = harness();
+    expect((await h.app.request('/admin/v1/plan-limits')).status).toBe(401);
+    expect((await put(h, { solo: { documentsPerMonth: 80 } }, {})).status).toBe(401);
+  });
+
+  it('changes the named limits, answers with what was written and the history, and shows on /v1/plans', async () => {
+    const h = harness();
+    const res = await put(h, { solo: { documentsPerMonth: 80 }, business: { scansPerMonth: 400 } });
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body.changed.map((r: { plan: string; field: string; value: number; createdBy: string }) => [r.plan, r.field, r.value, r.createdBy])).toEqual(
+      expect.arrayContaining([['solo', 'documentsPerMonth', 80, 'admin'], ['business', 'scansPerMonth', 400, 'admin']]),
+    );
+    expect(body.limits.solo.documentsPerMonth).toBe(80);
+    expect(body.scheduled).toEqual([{ plan: 'business', field: 'scansPerMonth', value: 400, effectiveFrom: '2026-11-30T22:00:00.000Z' }]);
+    const view = await read(await h.app.request('/admin/v1/plan-limits', { headers: ADMIN }));
+    expect(view.history).toHaveLength(2);
+    const plans = await read(await h.app.request('/v1/plans'));
+    expect(plans.plans.find((p: { plan: string }) => p.plan === 'solo').limits.documentsPerMonth).toBe(80);
+  });
+
+  it('answers 422 with every problem, and an unknown plan or field is refused', async () => {
+    const h = harness();
+    const bad = await put(h, { starter: { partners: 1 }, solo: { documentsPerMonth: 999 } });
+    expect(bad.status).toBe(422);
+    expect((await read(bad)).error.details.problems).toEqual(expect.arrayContaining([{ plan: 'starter', field: 'partners', reason: 'starter-partners' }]));
+    expect((await put(h, { solo: { seats: 3 } })).status).toBe(422);
+    expect((await put(h, { enterprise: { businesses: 3 } })).status).toBe(422);
+    expect((await put(h, { solo: { documentsPerMonth: -1 } })).status).toBe(422);
+  });
+
+  it('an announced decrease survives an unrelated change, and naming the value in force cancels it', async () => {
+    const h = harness();
+    await put(h, { business: { scansPerMonth: 400 } });
+    await put(h, { solo: { documentsPerMonth: 60 } });
+    expect((await read(await h.app.request('/admin/v1/plan-limits', { headers: ADMIN }))).scheduled).toHaveLength(1);
+    const cancelled = await read(await put(h, { business: { scansPerMonth: 500 } }));
+    expect(cancelled.cancelled).toBe(1);
+    expect(cancelled.scheduled).toEqual([]);
+    expect(cancelled.limits.business.scansPerMonth).toBe(500);
+  });
+});
+
 describe('Starter at the new numbers (AC6)', () => {
   it('refuses with 409 PLAN_LIMIT at a raised number, not before', async () => {
     const h = harness();
     const w = await starterBusiness(h);
-    await operator(h).apply(ctx(h), await proposing(h, { starter: { documentsPerMonth: 5 }, solo: { documentsPerMonth: 50 } }));
+    await operator(h).apply(ctx(h), { starter: { documentsPerMonth: 5 }, solo: { documentsPerMonth: 50 } });
     for (let i = 0; i < 5; i++) expect((await h.app.request('/v1/issued-documents', json(invoice(w.customerId), { ...w.on, ...idem() }))).status).toBe(201);
     const refused = await h.app.request('/v1/issued-documents', json(invoice(w.customerId), { ...w.on, ...idem() }));
     expect(refused.status).toBe(409);
@@ -137,7 +175,7 @@ describe('Starter at the new numbers (AC6)', () => {
   it('a decrease leaves this month alone and refuses from the next (AC3)', async () => {
     const h = harness();
     const w = await starterBusiness(h);
-    await operator(h).apply(ctx(h), await proposing(h, { starter: { documentsPerMonth: 2 } }));
+    await operator(h).apply(ctx(h), { starter: { documentsPerMonth: 2 } });
     for (let i = 0; i < 3; i++) expect((await h.app.request('/v1/issued-documents', json(invoice(w.customerId), { ...w.on, ...idem() }))).status).toBe(201);
     expect((await h.app.request('/v1/issued-documents', json(invoice(w.customerId), { ...w.on, ...idem() }))).status).toBe(409);
     h.setNow(new Date('2026-11-30T22:30:00Z'));
@@ -154,7 +192,7 @@ describe('the notice shows once', () => {
     await businessOf(h, who, 'Barmajiyat');
     expect((await read(await h.app.request('/v1/billing', { headers: who.auth }))).planNotices).toEqual([]);
     h.setNow(new Date('2026-11-07T09:00:00Z'));
-    await operator(h).apply(ctx(h), await proposing(h, { starter: { documentsPerMonth: 5 } }));
+    await operator(h).apply(ctx(h), { starter: { documentsPerMonth: 5 } });
     h.setNow(new Date('2026-11-08T09:00:00Z'));
     const first = (await read(await h.app.request('/v1/billing', { headers: who.auth }))).planNotices;
     expect(first).toEqual([{ field: 'documentsPerMonth', from: 3, to: 5, direction: 'increase', effectiveFrom: '2026-11-07T09:00:00.000Z', announcedAt: '2026-11-07T09:00:00.000Z' }]);

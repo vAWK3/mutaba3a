@@ -87,6 +87,21 @@ export function scheduledAfter(rows: readonly PlanLimitRow[], at: Date): Schedul
   return scheduledRows(rows, at).map(({ plan, field, value, effectiveFrom }) => ({ plan, field, value, effectiveFrom }));
 }
 
+/** The table the operator will have once everything announced has taken effect: what the console shows, and edits. */
+export function endStateAt(rows: readonly PlanLimitRow[], at: Date): LimitsTable {
+  const inForceNow = limitsAt(rows, at);
+  const announced = scheduledAfter(rows, at);
+  return build((plan, field) => announced.filter((s) => s.plan === plan && s.field === field).at(-1)?.value ?? inForceNow[plan][field]);
+}
+
+/** Only the plans and fields named in a patch. */
+export type PlanLimitsPatch = { [P in LimitedPlan]?: { [F in LimitField]?: number | undefined } | undefined };
+
+/** `table` with a patch laid over it (a new table; neither input changes). */
+export function applyPatch(table: LimitsTable, patch: PlanLimitsPatch): LimitsTable {
+  return build((plan, field) => patch[plan]?.[field] ?? table[plan][field]);
+}
+
 export interface LimitProblem {
   plan: LimitedPlan;
   field: LimitField;

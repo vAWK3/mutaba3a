@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Logger } from '../../logger.js';
-import { limitsAt, planLimitChange, PlanLimitsInvalid, scheduledAfter, type LimitsTable, type PlanLimitRow, type ScheduledChange } from '../../billing/plan-limits.js';
+import { applyPatch, endStateAt, limitsAt, planLimitChange, PlanLimitsInvalid, scheduledAfter, type LimitsTable, type PlanLimitRow, type PlanLimitsPatch, type ScheduledChange } from '../../billing/plan-limits.js';
 import { ApiError } from '../../errors.js';
 import type { LedgerStore } from '../../repositories/ports.js';
 import { byLabelOf, type ActionContext } from '../actor.js';
@@ -42,15 +42,16 @@ export function planLimitActions(options: PlanLimitActionOptions) {
   }
 
   /**
-   * Moves the plans to `proposed`, the full table the operator wants to end up with. A value above the one in force takes
-   * effect now, below it on the first of next month (billing/plan-limits.ts). 422 VALIDATION_FAILED, naming each plan and
-   * field, for a table that breaks the rules now or when a scheduled change lands.
+   * Changes the named limits and leaves every other one as it will end up (an announced decrease stays announced unless
+   * its field is named). A value above the one in force takes effect now, below it on the first of next month
+   * (billing/plan-limits.ts); naming the value in force cancels an announced change. 422 VALIDATION_FAILED, naming each
+   * plan and field, for a table that breaks the rules now or when an announced change lands.
    */
-  async function apply(ctx: ActionContext, proposed: LimitsTable): Promise<PlanLimitsApplied> {
+  async function apply(ctx: ActionContext, patch: PlanLimitsPatch): Promise<PlanLimitsApplied> {
     const rows = await store.planLimits.rows({ fresh: true });
     let change;
     try {
-      change = planLimitChange(rows, proposed, ctx.at);
+      change = planLimitChange(rows, applyPatch(endStateAt(rows, ctx.at), patch), ctx.at);
     } catch (err) {
       if (err instanceof PlanLimitsInvalid) throw new ApiError('VALIDATION_FAILED', 'These plan limits break the rules', { problems: err.problems.map((p) => ({ plan: p.plan, field: p.field, reason: p.reason })) });
       throw err;
