@@ -12,7 +12,8 @@ import { isAccountantRole, showsClientBooks } from '../pages/client-books/client
 import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { AccountDrawers } from './AccountDrawers';
-import { DESTINATIONS, destinationOf, destinationPath } from './destinations';
+import { destinationOf, destinationPath } from './destinations';
+import { destinationsFor } from '../data/roleAccess';
 import { ProfileDrawers } from './ProfileDrawers';
 import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
@@ -101,7 +102,8 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
           {pill}
           {!pill && sections && (
             <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
-              {DESTINATIONS.map((destination) => (
+              {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
+              {destinationsFor(profile).map((destination) => (
                 <Link
                   key={destination.key}
                   to={destinationPath(profile.id, destination.key)}

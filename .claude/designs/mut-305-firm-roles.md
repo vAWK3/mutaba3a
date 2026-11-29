@@ -130,3 +130,35 @@ Scenario 1 is observable on the portal today (the server filters). Scenarios 2�
 ## 9. Decisions
 
 **Decided by Basel, 2026-11-29:** R1 approved (roles apply on Malafat-synced firms). R2: owners and bookkeepers both issue. R6: bookkeepers may export too; submitters can't. R7 approved (operator role route, creator stays OWNER).
+
+## 10. Portal and phone hiding (2026-11-29, Basel: "build the portal and phone hiding for roles")
+
+Design rule DR2 (MUT-299 plan, approved with the brief on 2026-10-19) decides what a submitter sees: **Expenses only, and the profile opens there.** Nothing new is drawn; existing controls are hidden, so no wireframe. An OWNER and a BOOKKEEPER keep everything (§9: a bookkeeper issues and exports).
+
+### 10.1 Server additions (found while mapping the phone)
+- `GET /v1/me` `role` is published wherever roles apply (R1), a Malafat-synced firm included; MUT-300 published it only while `firm` was true.
+- `GET /v1/me` `income` follows the role: where capture is `none` (a SUBMITTER), `received` and `owed` are false, so the phone, which builds Received / Owed from `income`, offers neither. API `1.220.0-mut305`.
+
+### 10.2 Portal (`src/hosted/data/roleAccess.ts`, read from `/v1/me` `role`)
+- The pill: Spent alone (`destinationsFor`).
+- `ProfileLayout` sends a submitter from any page their role doesn't have (home, Owed, Receivables, Payments, Clients, Conversions, Documents, Reports, Expense groups) to `/p/:id/expenses` (`mayOpenPath`, `roleLandingPath`), before the page asks the server for anything.
+- Expenses tabs: Expenses and Receipts; no Groups.
+- Receipt Move is hidden (Gallery and Review); expense Move was already owners-only.
+- You › Profiles: no Malafat members list for a submitter. Your data lists only the profiles the person may export.
+- `ROLE_NOT_PERMITTED`: the expense drawer and receipt review toast "Your role on this profile can't do this."; any role refusal re-reads `/v1/me`, so a role changed under the page takes effect at once.
+
+### 10.3 Phone (`mutaba3a-flutter`, `HostedProfile.role` and access getters)
+- `HostedProfile` parses `role` (unknown or absent: none, never a throw, as MUT-787's `AccountRoles`) and gains access getters (`canWrite(domain)`, `canRead(domain)`, `isSubmitter`).
+- Capture: Income is not offered where `income` allows neither kind (already driven by `incomeRules`, now false for a submitter); Convert is hidden where conversions aren't writable.
+- Recent: no summary card where summaries aren't readable; no To issue strip where issuing isn't readable; no Clients segment, no Groups entry for a submitter; Record payment, New Owed, corrections, Move expense and Move receipt hidden where the role lacks them.
+- Settings: Manage categories hidden where the role can't change them (a submitter).
+- Reports: no firm figures for a submitter (the verdict already leaves out firms a person staffs).
+- `403 ROLE_NOT_PERMITTED` maps to its own error kind, terminal for the outbox (a refused write is never retried), with copy "Your role on this profile can't do this." in English and Arabic.
+
+### 10.4 QA scenarios
+5. **Portal: a submitter's portal is their Expenses.** Sign in as a firm submitter. Outcome: the pill shows Spent only; opening the profile, Owed or Clients lands on Expenses; Expenses has no Groups tab.
+6. **Portal: a bookkeeper keeps everything.** Sign in as a firm bookkeeper. Outcome: all five pill items and home.
+7. **Phone: a submitter records an expense only.** Open the app as a firm submitter. Outcome: Expense and Receipt only (no Income, no Convert), Recent shows no summary card and no Clients or Groups.
+
+Specced in `qa/features/portal/firm-roles.yaml` (portal) and the phone's `qa/features/ios/capture.yaml` and `recent.yaml`; none has run (Basel's rule: one Sonnet QA session runs all finished work).
+

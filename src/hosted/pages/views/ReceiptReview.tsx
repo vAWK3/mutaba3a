@@ -26,6 +26,7 @@ import { formatDay } from '../../format/dates';
 import { LOW_CONFIDENCE, suggestionToFormValues, type SuggestedField, type SuggestionPrefill } from '../../lib/receiptSuggestion';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
+import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { hasOtherProfiles, useMovedToast } from '../../components/useMovedToast';
 import type { ReceiptReviewSearch } from '../../data/filters';
@@ -82,7 +83,8 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const queue = useReceipts(profile.id, 'to_review');
   const movedToast = useMovedToast();
   // MUT-503 (DR2): Move only where there is somewhere to move to and this profile may be written.
-  const canMove = writable && hasOtherProfiles(me, profile.id);
+  // MUT-305: a firm submitter's receipts stay on the firm.
+  const canMove = writable && hasOtherProfiles(me, profile.id) && mayMoveReceiptsFrom(profile);
   /** DR4: on to the next receipt to review, as Approve does, with the toast naming where this one went. */
   const onMoved = (target: HostedProfile) => {
     const next = nextReceiptId(queue.data, receiptId);

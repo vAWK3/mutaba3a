@@ -5332,3 +5332,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `LedgerCard.test.tsx`: the button only where `onExport` is wired; none for a client with no currency. `filters.test.ts`: `?statement=true`.
 - QA `portal.client-statement.{export-csv,export-multicurrency,export-empty-range,export-arabic,export-local,export-error}`.
 
+## MUT-305 — portal hiding (2026-11-29, written first, not yet run)
+- `src/hosted/data/__tests__/roleAccess.test.ts`: a submitter's destinations (Spent only), the pages they may open (Expenses, its Receipts, You) and where they land; every other role and a null role unchanged; groups, receipt move, members and export.
+- `src/hosted/pages/__tests__/firmRoles.test.tsx`: through the real router, a submitter's pill, the redirect from nine pages to Expenses, no summaries read on the way in, no Groups tab; a bookkeeper's whole pill and home.
+- `src/hosted/__tests__/queryClient.test.ts` (role refusal re-reads `/v1/me`), `components/__tests__/expenseApiErrors.test.ts` (role refusal toast), `server/src/__tests__/routes-firm-roles.test.ts` (`income` false for a submitter, true for a bookkeeper).
+- QA `@portal.firm-roles.submitter-expenses-only`, `@portal.firm-roles.bookkeeper-keeps-everything`.
+

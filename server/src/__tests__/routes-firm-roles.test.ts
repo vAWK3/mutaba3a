@@ -148,6 +148,8 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
     const profile = me.profiles.find((p: { id: string }) => p.id === firm.id);
     expect(profile).toMatchObject({ firm: true, role: 'SUBMITTER' });
     expect(profile.access).toMatchObject({ expenses: 'read-write', customers: 'read', payments: 'none', summaries: 'none', conversions: 'none', capture: 'none', issuing: 'none' });
+    // The phone builds its Received / Owed choices from `income`: a submitter records no income (MUT-305 portal+phone).
+    expect(profile.income).toMatchObject({ received: false, owed: false });
   });
 });
 
@@ -161,6 +163,7 @@ describe('a BOOKKEEPER', () => {
     expect((await h.app.request('/v1/members', { headers: lina.on() })).status).toBe(200);
     expect((await h.app.request('/v1/records-export', { headers: lina.on() })).status).toBe(200);
     const me = await read(await h.app.request('/v1/me', { headers: lina.me() }));
+    expect(me.profiles.find((p: { role: string | null }) => p.role === 'BOOKKEEPER').income).toMatchObject({ received: true, owed: true });
     expect(me.profiles.find((p: { role: string | null }) => p.role === 'BOOKKEEPER').access).toMatchObject({ issuing: 'read-write', payments: 'read-write' });
   });
 });

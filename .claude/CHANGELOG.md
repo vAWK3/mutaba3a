@@ -28,6 +28,22 @@
 
 ---
 
+## 2026-11-29 · MUT-305: portal and phone hide what a firm role can't do
+
+### Added
+- Portal `data/roleAccess.ts`: a firm SUBMITTER's pill is Spent alone, `ProfileLayout` sends them from any other page to `/p/:id/expenses` (DR2), Expenses has no Groups tab, receipt Move is hidden, You › Profiles shows them no members list, and Your data lists only profiles the person may export.
+- `ROLE_NOT_PERMITTED` in the portal: the expense drawer and receipt review toast "Your role on this profile can't do this."; any role refusal re-reads `/v1/me` (`isRoleRefusal`). Keys `hosted.roleNotPermitted` (en, ar).
+- QA: `qa/features/portal/firm-roles.yaml` + `qa/specs/portal/firm-roles.spec.ts` (submitter Expenses only, bookkeeper keeps everything); the in-memory API's stub profile narrows `access` and `income` for a SUBMITTER. Not run.
+
+### Changed
+- `GET /v1/me`: `role` is published wherever roles apply (a Malafat-synced firm too, R1), and `income` has `received` and `owed` false where the role has no capture. API `1.220.0-mut305`.
+
+### Technical
+- Why: Basel asked for the portal and phone hiding after the server enforcement (MUT-305). The phone half is in `mutaba3a-flutter` on `feature/mut-305-role-hiding`.
+- Tests (written first, not run): `src/hosted/data/__tests__/roleAccess.test.ts`, `src/hosted/pages/__tests__/firmRoles.test.tsx`, `src/hosted/__tests__/queryClient.test.ts`, `src/hosted/components/__tests__/expenseApiErrors.test.ts`, `server/src/__tests__/routes-firm-roles.test.ts` (income).
+
+---
+
 ## 2026-11-29 · Release-QA specs for the work since web v0.5.0 (nothing run; a QA session runs them)
 
 ### Added

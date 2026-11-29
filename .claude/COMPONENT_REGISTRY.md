@@ -1874,6 +1874,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 
 | Unit | Purpose |
 |---|---|
+| `data/roleAccess.ts` `destinationsFor`, `mayOpenPath`, `roleLandingPath`, `maySeeExpenseGroups`, `mayMoveReceiptsFrom`, `maySeeMembers`, `mayExportRecords` (MUT-305) | What a firm role sees (DR2: a SUBMITTER's portal is Expenses only); reads `/v1/me` `role`, never decides access (the server does). Views never branch on `role` themselves. | `HostedShell`, `ProfileLayout`, Expenses tabs, receipt Move, You › Profiles, Your data |
 | `data/incomeAffordances.ts` `incomeAffordancesFor(profile)`, `isSettleable(receivable)` | The one gate for portal income writes (personal profile only; `kinds`, `customer`, `canSettle`) and which rows the settle route accepts. Views never branch on `isPersonalDefault` themselves. |
 | `data/attemptKey.ts` `useAttemptKey()` / `createAttemptKey()` | Idempotency-Key per save attempt (see PATTERNS). Used by income, settle, expense and conversion creates. |
 | `data/incomeQueries.ts` `useReceivable`, `useCreateIncome`, `useSettleReceivable`, `settleMutationKey` | Fresh receivable read; income/settle writes that invalidate receivables, payments, the receivable and summaries. |

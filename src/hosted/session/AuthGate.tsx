@@ -21,6 +21,7 @@ import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog
 import { SOLO_TRIAL_CHECKOUT, SoloTrialStep } from '../pages/onboarding/SoloTrialStep';
 import { IssueOfferProvider } from '../components/IssueOffer';
 import { billingGateOf } from '../data/trialPrompt';
+import { mayOpenPath, roleLandingPath } from '../data/roleAccess';
 import { pickShellOverlay } from '../data/filters';
 import { useSignOut } from './useSignOut';
 
@@ -173,6 +174,9 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   const onYouPage = useLocation({ select: (location) => isYouPath(location.pathname) });
   const { profiles } = me;
   const profile = profiles.find((candidate) => candidate.id === profileId);
+  // MUT-305 (DR2): a firm submitter opens on Expenses, and a page their role doesn't have sends them there. A boolean
+  // select, as above.
+  const roleBlocked = useLocation({ select: (location) => (profile ? !mayOpenPath(profile, location.pathname) : false) });
   const open = useLostAccess((s) => s.open);
   const remember = useLostAccess((s) => s.remember);
   useEffect(() => {
@@ -192,6 +196,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   // MUT-425 (eng E1, D7): the You page stays reachable on a locked profile, under its banner: Billing, Sign out and
   // the other profiles are exactly what a locked person needs.
   const locked = billingGateOf(me, profile) === 'locked' && !onYouPage;
+  if (roleBlocked) return <Navigate to={roleLandingPath(profile)} replace />;
   return (
     <ProfileProvider profile={profile}>
       <HostedShell profile={profile}>

@@ -293,6 +293,7 @@
       "personal": "Income on this profile is recorded from the phone app.",
       "none": "This profile is for expenses."
     },
+    "roleNotPermitted": "Your role on this profile can't do this.",
     "filters": {
       "client": "Client",
       "matter": "Matter",

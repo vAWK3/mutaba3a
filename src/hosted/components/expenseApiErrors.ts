@@ -24,6 +24,8 @@ export interface ExpenseErrorLabels {
   network: string;
   /** MUT-361: the lapse gate refused the write (the profile went read-only under the page). */
   lapsed: string;
+  /** MUT-305: the member's firm role refused it (an expense that isn't theirs, or a role changed under the page). */
+  roleNotPermitted: string;
 }
 
 export function applyExpenseApiError(
@@ -39,6 +41,11 @@ export function applyExpenseApiError(
 
   if (error.code === 'SUBSCRIPTION_LAPSED') {
     showToast(labels.lapsed);
+    return;
+  }
+
+  if (error.code === 'ROLE_NOT_PERMITTED') {
+    showToast(labels.roleNotPermitted);
     return;
   }
 

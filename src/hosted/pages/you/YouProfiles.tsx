@@ -9,6 +9,7 @@ import { RowButton, RowGroup } from '../../components/YouRows';
 import { SharingEntryRow } from '../../components/SharingEntryRow';
 import { InvoicingEntryRow } from '../../components/InvoicingEntryRow';
 import { atProfileCap, canCreateProfile } from '../../data/profileRules';
+import { maySeeMembers } from '../../data/roleAccess';
 import { useMe } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { useProfileDrawers } from '../../shell/ProfileDrawers';
@@ -70,7 +71,8 @@ export function YouProfiles({ active }: { active: HostedProfile | null }) {
       {/* MUT-646: the open profile's invoicing setup, where issuing is on for it */}
       {active && <InvoicingEntryRow profile={active} />}
       {/* MUT-596: the open firm's members, read-only, when Malafat manages them */}
-      {active?.managedInMalafat && !local && <MalafatMembersSection profileId={active.id} />}
+      {/* MUT-305: not for a firm submitter (the server answers 403) */}
+      {active?.managedInMalafat && !local && maySeeMembers(active) && <MalafatMembersSection profileId={active.id} />}
       <RowGroup>
         <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={newProfileSub} onClick={drawers.openNew} />
         <RowButton tone="action" label={t('hosted.shell.switcher.manage')} onClick={drawers.openManage} />
