@@ -1,3 +1,5 @@
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { PLAN_LIMITS } from '../billing/plans.js';
 import { capOf, NEAR_SHARE } from '../usage/caps.js';
 import { meterOf, USAGE_METERS, type UsageMeter } from '../usage/kinds.js';
 import { BUCKET_COUNT } from '../usage/route-buckets.js';
@@ -18,6 +20,9 @@ import type {
  * for "the same transaction". At a cap it refuses before writing anything (the memory store has no rollback).
  */
 export class MemoryUsage implements UsageRepository {
+  /** MUT-950: the limits in force, for the operator's near-cap lists. Default: the code values. */
+  constructor(private readonly limits: () => Promise<LimitsTable> = async () => PLAN_LIMITS) {}
+
   private readonly events = new Map<string, UsageEventInput>();
   private readonly counters = new Map<string, UsageCounterRecord>();
   private readonly routes = new Map<string, RouteUsageDelta>();
@@ -69,13 +74,14 @@ export class MemoryUsage implements UsageRepository {
   }
 
   readonly standing: UsageRepository['standing'] = async (month) => {
+    const table = await this.limits();
     const per = new Map<string, { plan: UsageCounterRecord['plan']; near: boolean; capped: boolean; over: boolean }>();
     for (const c of this.monthCounters(month)) {
       const p = per.get(c.subjectKey) ?? { plan: c.plan, near: false, capped: false, over: false };
       if (c.plan > p.plan) p.plan = c.plan; // the same pick as Postgres's max(plan)
-      p.near ||= matches(c, 'near');
-      p.capped ||= matches(c, 'capped');
-      p.over ||= matches(c, 'over');
+      p.near ||= matches(c, 'near', table);
+      p.capped ||= matches(c, 'capped', table);
+      p.over ||= matches(c, 'over', table);
       per.set(c.subjectKey, p);
     }
     const plans = new Map<string, UsagePlanStanding>();
@@ -91,8 +97,9 @@ export class MemoryUsage implements UsageRepository {
   };
 
   readonly people: UsageRepository['people'] = async (query) => {
+    const table = await this.limits();
     const counters = this.monthCounters(query.month).filter((c) => !query.plan || c.plan === query.plan);
-    const keys = [...new Set(counters.filter((c) => !query.filter || matches(c, query.filter)).map((c) => c.subjectKey))]
+    const keys = [...new Set(counters.filter((c) => !query.filter || matches(c, query.filter, table)).map((c) => c.subjectKey))]
       .filter((k) => query.after === null || k > query.after)
       .sort();
     const page = keys.slice(0, query.limit);
@@ -201,8 +208,8 @@ export class MemoryUsage implements UsageRepository {
   };
 }
 
-function matches(c: UsageCounterRecord, filter: NonNullable<UsagePeopleQuery['filter']>): boolean {
-  const cap = capOf(c.plan, c.meter);
+function matches(c: UsageCounterRecord, filter: NonNullable<UsagePeopleQuery['filter']>, table: LimitsTable): boolean {
+  const cap = capOf(c.plan, c.meter, table);
   if (cap === null) return false;
   if (filter === 'near') return c.count >= cap * NEAR_SHARE && c.count < cap;
   if (filter === 'capped') return c.count === cap;

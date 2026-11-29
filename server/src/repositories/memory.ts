@@ -7,6 +7,7 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { randomUUID } from 'node:crypto';
 import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { KeyedQueue } from './keyed-queue.js';
@@ -1760,7 +1761,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-731: the memory store's scan cap, checked before the flip (Postgres rolls the flip back instead). */
   private refuseAtScanCap(usage: UsageStamp, at: Date): void {
-    const cap = hardCapOf(usage.plan, 'SCANS', usage.caps);
+    const cap = hardCapOf(usage.plan, 'SCANS', usage.caps, usage.limits);
     if (cap === null) return;
     const used = this.usage.countNow(usage.subjectKey, usageMonthOf(at), 'SCANS');
     if (used >= cap) throw new UsageCapReached(used, cap);
@@ -4783,7 +4784,7 @@ export class MemoryLedgerStore implements LedgerStore {
         r.status = 'READY';
         r.completedAt = at;
         // MUT-735 (ADR-281): only the call that flips it counts the scan.
-        if (usage) this.usage.recordNow(usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps));
+        if (usage) this.usage.recordNow(usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps, usage.limits));
         // MUT-441 (R10 #5): with the flip, never on its own.
         if (read) Object.assign(r, { readStatus: read, ...(read === 'PENDING' ? { readRequestedAt: at } : {}) });
       }
@@ -4974,7 +4975,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.usage) this.refuseAtScanCap(params.usage, at);
       r.status = 'READY';
       r.completedAt = at;
-      if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps));
+      if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
       return { kind: 'completed', receipt: { ...r } };
     },
     editRates: async (range) =>
@@ -4987,7 +4988,7 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-270: the entries feed -------------------------------------------
 
   // ---- MUT-735 (ADR-281): usage metering ----
-  readonly usage = new MemoryUsage();
+  readonly usage = new MemoryUsage(() => limitsOf(this, new Date()));
 
   // ---- MUT-780 (ADR-351): phone push tokens, by session id; outside the snapshot like sessions ----
   private readonly pushDeviceBySession = new Map<string, PushDeviceRecord>();

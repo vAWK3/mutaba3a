@@ -12,7 +12,7 @@ import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
-import type { LimitedPlan, LimitField, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
+import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -5557,6 +5557,8 @@ export interface UsageStamp {
   actorUserId: string | null;
   /** MUT-733 (ADR-293): the paid caps and the over-cap gift, decided with the plan (usage/plan-of.ts). Absent = Starter only. */
   caps?: { paidHardCaps: boolean; giftMeter: 'DOCUMENTS' | 'SCANS' | null; giftAvailable: boolean };
+  /** MUT-950: the plans' limits in force when the stamp was made (billing/plan-limits.ts). Absent = the code values. */
+  limits?: LimitsTable;
 }
 
 export interface UsageEventInput extends UsageStamp {
@@ -6102,8 +6104,11 @@ export interface BankStatementReadRepository {
 
 /** MUT-950: stored plan-limit changes (billing/plan-limits.ts decides what they mean). */
 export interface PlanLimitsRepository {
-  /** Every row, cancelled ones too, oldest first. A few dozen at most: changes are made by hand, a few times a year. */
-  rows(): Promise<PlanLimitRow[]>;
+  /**
+   * Every row, cancelled ones too, oldest first. A few dozen at most: changes are made by hand, a few times a year. The
+   * Prisma store serves them from a one-minute cache (billing/plan-limits-cache.ts); `fresh` reads the database.
+   */
+  rows(options?: { fresh?: boolean }): Promise<PlanLimitRow[]>;
   /** Appends the changes and cancels the pending rows they replace, in one transaction; returns the rows it appended. */
   apply(input: { changes: NewPlanLimitChange[]; cancel: { plan: LimitedPlan; field: LimitField }[]; createdBy: string; batchId: string; at: Date }): Promise<PlanLimitRow[]>;
   /** The instant the person last saw plan-limit changes, or null (never). */

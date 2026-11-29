@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { capOf, hardCapOf, levelOf, meterView } from '../caps.js';
+import { limitsAt } from '../../billing/plan-limits.js';
+import { capOf, hardCapOf, levelOf, meterView, stockLimitOf, usageView } from '../caps.js';
 import { assertDetail, DETAIL_VOCABULARY, doorOf, meterOf, USAGE_KINDS } from '../kinds.js';
 import { lastMonths, resetsOn, usageMonthOf } from '../month.js';
 import { BUCKET_UPPER_MS, bucketOf, p95Of } from '../route-buckets.js';
@@ -123,6 +124,41 @@ describe('caps', () => {
   it('a meter view names the meter in lower case, with its limit and level', () => {
     expect(meterView('DOCUMENTS', 41, 'solo')).toEqual({ meter: 'documents', used: 41, limit: 50, level: 'near' });
     expect(meterView('SCANS', 7, 'malafat')).toEqual({ meter: 'scans', used: 7, limit: null, level: 'ok' });
+  });
+});
+
+describe('caps from a resolved table (MUT-950)', () => {
+  const table = limitsAt(
+    [
+      { id: 'a', plan: 'solo', field: 'documentsPerMonth', value: 80, previousValue: 50, effectiveFrom: new Date(0), createdAt: new Date(0), createdBy: 'x', batchId: 'b', cancelledAt: null },
+      { id: 'b', plan: 'starter', field: 'documentsPerMonth', value: 5, previousValue: 3, effectiveFrom: new Date(0), createdAt: new Date(0), createdBy: 'x', batchId: 'b', cancelledAt: null },
+      { id: 'c', plan: 'business', field: 'partners', value: 4, previousValue: 2, effectiveFrom: new Date(0), createdAt: new Date(0), createdBy: 'x', batchId: 'b', cancelledAt: null },
+    ],
+    new Date(),
+  );
+
+  it('answers as before when no table is given, and from the table when one is', () => {
+    expect(capOf('solo', 'DOCUMENTS')).toBe(50);
+    expect(capOf('solo', 'DOCUMENTS', table)).toBe(80);
+    expect(capOf('solo', 'SCANS', table)).toBe(100);
+    expect(capOf('freelancer', 'DOCUMENTS', table)).toBeNull();
+  });
+
+  it('Starter’s hard cap follows the table (AC6)', () => {
+    expect(hardCapOf('starter', 'DOCUMENTS', null, table)).toBe(5);
+    expect(hardCapOf('starter', 'DOCUMENTS')).toBe(3);
+  });
+
+  it('a paid hard cap follows the table too', () => {
+    expect(hardCapOf('solo', 'DOCUMENTS', { paidHardCaps: true, giftMeter: null, giftAvailable: false }, table)).toBe(80);
+  });
+
+  it('meter and stock limits and the usage view follow the table', () => {
+    expect(meterView('DOCUMENTS', 70, 'solo', table)).toEqual({ meter: 'documents', used: 70, limit: 80, level: 'near' });
+    expect(stockLimitOf('business', 'partners', table)).toBe(4);
+    expect(stockLimitOf('business', 'partners')).toBe(2);
+    const view = usageView({ month: '2026-11', resetsOn: '2026-12-01', plan: 'solo', counts: { DOCUMENTS: 60, SCANS: 0 }, businessesOwned: 1, limits: table });
+    expect(view.meters[0]?.limit).toBe(80);
   });
 });
 
