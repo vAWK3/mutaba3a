@@ -580,7 +580,8 @@ test('Operator times are 24-hour: the passkey confirmation and a reset link’s 
   await step('Make a reset link for a person: "Works until" ends in a date and HH:mm with no am/pm', async () => {
     await openAccount(page, person.email);
     await accessRow(page, /Send reset link/).click();
-    await page.getByRole('button', { name: 'Make link with passkey' }).click();
+    // The passkey was just confirmed on Your settings, so the step-up is fresh and the button reads plain "Make link".
+    await page.getByRole('button', { name: /^Make link/ }).click();
     await expect(page.getByLabel(/^Reset link for/)).toHaveValue(/\/setup#/);
     const valid = page.getByText(/^Works until /);
     await expect(valid).toBeVisible();

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, liveSession, liveState, mailTo, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, liveSession, liveState, mailTo, requestSignupLink, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -18,6 +18,7 @@ type Language = keyof typeof COPY;
 
 /** The mail's link, the choice, the password, and the passkey offer pressed through (Not now). */
 async function signUp(page: Page, email: string, language: Language, path: 'business' | 'private') {
+  await requestSignupLink(email, language);
   const mail = await mailTo(email, 'finish-signup');
   await page.goto(setupLinkIn(mail));
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].choice })).toBeVisible();
@@ -95,7 +96,7 @@ test('A person chooses for their own expenses and walks the three receipt screen
   });
   await step('Scan 3 shows "12 scans a month"; "Scan a receipt" opens capture', async () => {
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
-    await expect(page.getByText(c.count)).toBeVisible();
+    await expect(page.getByText(c.count, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: c.scanCta }).click();
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/expenses/);
   });
@@ -129,7 +130,7 @@ test('In Arabic the receipt screens read right to left: scans 2 and 3 take the m
     await expect(page.getByRole('heading', { level: 1, name: c.scan3 })).toBeVisible();
     await expect(scene).toHaveAttribute('data-scene', 'signup-scan-3');
     await expect(scene).toHaveAttribute('data-dir', 'rtl');
-    await expect(page.getByText(c.count)).toBeVisible();
+    await expect(page.getByText(c.count, { exact: true })).toBeVisible();
   });
 });
 

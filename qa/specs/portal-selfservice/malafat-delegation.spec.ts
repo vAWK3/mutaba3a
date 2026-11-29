@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
 import { connectMalafat, malafatAs, malafatSeat, OFFICE, startMalafatSignIn, type MalafatPerson } from '../../support/malafat';
 import { openYou, youRow } from '../../support/you';
 
@@ -149,10 +149,10 @@ test('An associate records an expense on the office and sees only their own', { 
     const partner = await malafatSeat('PARTNER', 'nadia');
     await firstSignIn(partnerPage, partner);
     const res = await partnerPage.request.post('/v1/expenses', {
-      headers: { 'x-mutaba3a-profile': partner.organizationId, 'idempotency-key': `qa-partner-expense-${Date.now()}` },
+      headers: { origin: liveState().origin, 'x-mutaba3a-profile': partner.organizationId, 'idempotency-key': `qa-partner-expense-${Date.now()}` },
       data: { occurredOn: new Date().toISOString().slice(0, 10), amount: '480.00', currency: 'ILS', title: 'Partner court fee' },
     });
-    expect(res.status()).toBe(201);
+    expect(res.status(), await res.text()).toBe(201);
     await other.close();
   });
   const associate = await malafatSeat('ASSOCIATE', 'hadi');
