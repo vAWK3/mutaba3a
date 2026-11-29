@@ -18,6 +18,10 @@
 
 ## Open Debt
 
+### TD-393: The bill form reuses the expense VAT row through a cast (MUT-309, 2026-11-29)
+
+`BillFields` passes its form to `ExpenseVatRow` as `HostedExpenseForm['form']` (`form as unknown as …`). It works because the bill form's `amount`, `currency`, `vatTreatment` and `vatRate` have the expense form's names and types, but the compiler can't hold that. Fix: type `ExpenseVatRow`'s `form` as a `UseFormReturn` over just those four fields (a shared `VatFormFields` type) and drop the cast.
+
 ### TD-392: Bill writes don't check the month close yet (MUT-308, 2026-11-29; fix: MUT-800)
 
 firm-books §9.2 refuses bill creates, edits, deletes, payments and reversals dated in a closed month with `PERIOD_CLOSED`. Month close is MUT-312, not built; when it lands, its check goes into `bills.create/update/softDelete/recordPayment/reversePayment` in both stores, in the transaction (§9.3).
@@ -3532,4 +3536,14 @@ When resolving debt:
 **Where**: `src/lib/csv.ts` and `server/src/period-pack/csv.ts` (MUT-314). The vectors in `src/lib/__tests__/csv.test.ts` are the server test's.
 **Why deferred**: `src/hosted` may not import `server/src`, and moving the server's writer to a shared place touches the server build and MUT-314's tests.
 **Cost**: a fix to one writer (quoting, the formula guard) must be made in both. Pay it by having the server import the shared file, in a server change that runs `period-pack` tests.
+
+### TD-382: The statement reader is proven on synthetic layouts only (MUT-791)
+**Where**: `server/src/bank-statements/` and its fixtures.
+**Why deferred**: the layouts are modelled on one real Isracard statement (kept out of the repo) plus invented Arabic and English bank statements; no real bank statement was available yet.
+**Cost**: a bank whose header words or column order differ may read rows as `sign_unknown` or miss its header (then every dated line with money is read, and its prose can show as unreadable). Pay it with Basel's bank statement in the out-of-repo bench, adding header words or a layout, never real text in the repo.
+
+### TD-383: A right-to-left text layer's Latin names depend on the OCR service's order repair (MUT-791)
+**Where**: `server/ocr/app/pipeline.py` (`layer_fixer`) feeding `bank-statements/layout.ts`.
+**Why deferred**: some generated Hebrew PDFs store Latin merchant names reversed; the reader takes the service's repaired runs as they come.
+**Cost**: such a name may read backwards in the description (the amount, date and sign are unaffected). Check on the real bench; fix in the service's repair, not in the reader.
 

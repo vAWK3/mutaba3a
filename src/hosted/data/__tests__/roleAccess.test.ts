@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { DESTINATIONS } from '../../shell/destinations';
+import { destinationsFor, isSubmitter, mayExportRecords, mayMoveReceiptsFrom, mayOpenPath, maySeeExpenseGroups, maySeeMembers, roleLandingPath } from '../roleAccess';
+import { profile } from '../../__tests__/harness';
+
+/**
+ * MUT-305 (ADR-099 decision 2; firm-books plan DR2, approved 2026-10-19): the portal hides what a firm role can't do.
+ * The server decides (`role` and `access` on GET /v1/me); these rules only read them. A null role is every profile
+ * where roles don't apply, and nothing changes there.
+ */
+const submitter = profile({ firm: true, role: 'SUBMITTER' });
+const bookkeeper = profile({ firm: true, role: 'BOOKKEEPER' });
+const owner = profile({ firm: true, role: 'OWNER' });
+const plain = profile();
+const ALL = DESTINATIONS.map((d) => d.key);
+
+describe('isSubmitter', () => {
+  it('is the SUBMITTER role only', () => {
+    expect(isSubmitter(submitter)).toBe(true);
+    for (const p of [bookkeeper, owner, plain]) expect(isSubmitter(p)).toBe(false);
+  });
+});
+
+describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
+  it('gives a submitter Spent alone', () => {
+    expect(destinationsFor(submitter).map((d) => d.key)).toEqual(['spent']);
+  });
+
+  it('leaves every other role, and profiles without roles, with all five', () => {
+    for (const p of [bookkeeper, owner, plain]) expect(destinationsFor(p).map((d) => d.key)).toEqual(ALL);
+  });
+});
+
+describe('mayOpenPath and roleLandingPath (DR2: the profile opens on Expenses)', () => {
+  const id = submitter.id;
+
+  it('lets a submitter open Expenses, its Receipts and the You page', () => {
+    for (const path of [`/p/${id}/expenses`, `/p/${id}/expenses/receipts`, `/p/${id}/expenses/receipts/r-1`, `/p/${id}/you`, `/p/${id}/you/account`]) {
+      expect(mayOpenPath(submitter, path), path).toBe(true);
+    }
+  });
+
+  it('keeps a submitter off home, client money, conversions, documents, reports and groups', () => {
+    for (const path of [`/p/${id}`, `/p/${id}/`, `/p/${id}/owed`, `/p/${id}/receivables`, `/p/${id}/payments`, `/p/${id}/clients`, `/p/${id}/clients/c-1`, `/p/${id}/conversions`, `/p/${id}/documents`, `/p/${id}/reports`, `/p/${id}/expenses/groups`, `/p/${id}/expenses/groups/g-1`]) {
+      expect(mayOpenPath(submitter, path), path).toBe(false);
+    }
+  });
+
+  it('opens every page for every other role', () => {
+    for (const p of [bookkeeper, owner, plain]) {
+      for (const path of [`/p/${p.id}`, `/p/${p.id}/owed`, `/p/${p.id}/payments`, `/p/${p.id}/expenses/groups`, `/p/${p.id}/reports`]) expect(mayOpenPath(p, path), path).toBe(true);
+    }
+  });
+
+  it('lands a submitter on the profile’s Expenses', () => {
+    expect(roleLandingPath(submitter)).toBe(`/p/${id}/expenses`);
+  });
+});
+
+describe('the firm actions a role keeps', () => {
+  it('a submitter sees no groups, moves no receipts, lists no members and takes no records file', () => {
+    expect(maySeeExpenseGroups(submitter)).toBe(false);
+    expect(mayMoveReceiptsFrom(submitter)).toBe(false);
+    expect(maySeeMembers(submitter)).toBe(false);
+    expect(mayExportRecords(submitter)).toBe(false);
+  });
+
+  it('an owner and a bookkeeper keep all of them (R6: a bookkeeper exports too)', () => {
+    for (const p of [owner, bookkeeper, plain]) {
+      expect(maySeeExpenseGroups(p)).toBe(true);
+      expect(mayMoveReceiptsFrom(p)).toBe(true);
+      expect(maySeeMembers(p)).toBe(true);
+      expect(mayExportRecords(p)).toBe(true);
+    }
+  });
+});

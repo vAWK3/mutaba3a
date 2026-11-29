@@ -1,0 +1,32 @@
+app: portal
+area: firm-roles
+title: Firm roles in the portal (MUT-305)
+tier: secondary
+# MUT-305 (.claude/designs/mut-305-firm-roles.md §10; DR2 approved 2026-10-19): a firm SUBMITTER's portal is their
+# Expenses; an OWNER and a BOOKKEEPER keep everything. The server enforces every rule; the portal hides what it would
+# refuse. In-memory API (qa/support/portal.ts: `firm` + `role` on a StubProfile).
+paths:
+  - src/hosted/data/roleAccess.ts
+features:
+  - id: submitter-expenses-only
+    title: A firm submitter's portal is their Expenses
+    tier: secondary
+    tickets: [MUT-305]
+    paths:
+      - src/hosted/session/AuthGate.tsx
+      - src/hosted/shell/HostedShell.tsx
+      - src/hosted/pages/views/ExpenseGroupsList.tsx
+    steps:
+      - As a firm submitter, open the profile
+      - Open Owed and Clients by their addresses
+    expect:
+      - The pill shows Spent only
+      - Every page lands on Expenses, which has no Groups tab
+  - id: bookkeeper-keeps-everything
+    title: A firm bookkeeper keeps the whole portal
+    tier: secondary
+    tickets: [MUT-305]
+    steps:
+      - As a firm bookkeeper, open the profile
+    expect:
+      - Home opens, and the pill shows Home, Owed, Paid, Spent and Clients

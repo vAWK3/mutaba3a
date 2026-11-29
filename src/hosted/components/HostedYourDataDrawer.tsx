@@ -6,6 +6,7 @@ import type { ExportProgress } from '../session/recordsExportContract';
 import { recordsExportTransport } from '../data/recordsExportTransport';
 import { saveBlobAs } from '../data/download';
 import { useMe } from '../session/me';
+import { mayExportRecords } from '../data/roleAccess';
 import { isRecordsFileRefused } from '../session/localBackendContract';
 import { AlertIcon } from './Icons';
 import { Drawer } from './Drawer';
@@ -34,8 +35,10 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const me = useMe();
+  // MUT-305 (R6): a firm submitter's firm isn't theirs to take; the server refuses its records file.
+  const exportable = me.profiles.filter(mayExportRecords);
   const ids = useId();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(me.profiles.map((p) => p.id)));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(exportable.map((p) => p.id)));
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -62,7 +65,7 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
     setProgress(null);
     try {
       const { exportHostedRecords } = await import('@mut/records-export');
-      const profileIds = me.profiles.map((p) => p.id).filter((id) => picked.has(id));
+      const profileIds = exportable.map((p) => p.id).filter((id) => picked.has(id));
       const { blob, missingReceipts } = await exportHostedRecords({ profileIds, transport: recordsExportTransport, signal: abort.signal, onProgress: setProgress });
       saveBlobAs(blob, exportFileName(new Date()));
       toast(t('hosted.yourData.downloaded'), { tone: 'info' });
@@ -89,7 +92,7 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
         <fieldset className="hp-your-data-profiles" disabled={running}>
           <legend>{t('hosted.yourData.profiles')}</legend>
           <ul className="hp-pick-list">
-            {me.profiles.map((p) => (
+            {exportable.map((p) => (
               <li key={p.id}>
                 <label className="hp-pick" htmlFor={`${ids}-${p.id}`}>
                   <input id={`${ids}-${p.id}`} type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />

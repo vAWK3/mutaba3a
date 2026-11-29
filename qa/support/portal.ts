@@ -58,8 +58,12 @@ export interface StubRoles {
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
 export const malafatFirm = (): StubProfile => ({ id: FIRM, name: 'Haddad & Partners', type: null, owned: false, writerOfRecord: 'MALAFAT' });
 
+/** MUT-305: what /v1/me's `access` and `income` say for a firm SUBMITTER (firm-books.md §4.2). */
+const SUBMITTER_ACCESS = { payments: 'none', expenses: 'read-write', capture: 'none', customers: 'read', projects: 'read', summaries: 'none', conversions: 'none', issuing: 'none', attachments: 'none', agreements: 'none' };
+
 export function hostedProfile(p: StubProfile) {
   const fed = p.writerOfRecord === 'MALAFAT';
+  const submitter = p.firm === true && p.role === 'SUBMITTER';
   return {
     id: p.id,
     name: p.name,
@@ -67,10 +71,18 @@ export function hostedProfile(p: StubProfile) {
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
     writerOfRecord: p.writerOfRecord,
-    access: fed
-      ? { payments: 'read', expenses: 'read-write', capture: 'read-write' }
-      : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
-    income: fed ? { received: true, owed: false, customer: 'linked-required' } : { received: true, owed: true, customer: 'optional' },
+    access: submitter
+      ? { ...SUBMITTER_ACCESS, bills: 'none' }
+      : {
+          ...(fed ? { payments: 'read', expenses: 'read-write', capture: 'read-write' } : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
+          // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
+          ...(p.firm ? { bills: 'read-write' } : {}),
+        },
+    income: submitter
+      ? { received: false, owed: false, customer: 'optional' }
+      : fed
+        ? { received: true, owed: false, customer: 'linked-required' }
+        : { received: true, owed: true, customer: 'optional' },
     isPersonalDefault: p.personalDefault ?? false,
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,

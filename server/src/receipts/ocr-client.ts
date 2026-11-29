@@ -8,9 +8,11 @@ import type { OcrLine } from './extract/types.js';
  *     body          the receipt's original bytes
  *     Content-Type  the receipt's MIME type
  *     X-Capture-Hint  `scanned` (the phone's Scan, already cleaned) or `photo` (everything else: full preprocessing)
+ *     X-First-Page   MUT-791: the PDF page (1-based) to read from, two pages at most; absent = 1 (a receipt)
  *     Authorization  `Bearer <Google ID token, audience OCR_URL>` in production; none against a local http sidecar
  *
- *   200  { engine, lines: [{ text, conf 0..1, box [x0, y0, x1, y1], script? }], pdfText?, pages, qr? }
+ *   200  { engine, lines: [{ text, conf 0..1, box [x0, y0, x1, y1], script?, page? }], pdfText?, pages, pageTotal?, qr? }
+ *        pageTotal, page: MUT-791, how many pages the file has and the page each line was read on (absent from an older sidecar)
  *        qr: MUT-557, the QR payloads it decoded (at most 8, each at most 4,096 chars); absent from an older sidecar = []
  *        engine pdf-text: pdfText is the text layer, and lines (MUT-590) the same layer placed on the page at conf 1;
  *        lines are [] past the run cap, on a pdfium error, or from an older sidecar (the API then reads pdfText by line)
@@ -65,6 +67,7 @@ const OcrLineSchema = z.object({
   box: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   // A script this side doesn't know is simply unknown, not a broken answer.
   script: z.enum(['arab', 'hebr', 'latn']).optional().catch(undefined),
+  page: z.number().int().min(1).max(1_000).optional().catch(undefined),
 });
 
 export const OcrResultSchema = z.object({
@@ -72,10 +75,11 @@ export const OcrResultSchema = z.object({
   lines: z.array(OcrLineSchema).max(5_000),
   pdfText: z.string().max(200_000).optional(),
   pages: z.number().int().min(0).max(100),
+  pageTotal: z.number().int().min(0).max(1_000).optional().catch(undefined),
   // MUT-557 (A3): an older sidecar sends none, and a QR list this side can't take is no QR, never a failed read.
   qr: z.array(z.string().min(1).max(4_096)).max(8).default([]).catch([]),
 });
-export type OcrResult = { engine: string; lines: OcrLine[]; pdfText?: string | undefined; pages: number; qr?: string[] | undefined };
+export type OcrResult = { engine: string; lines: OcrLine[]; pdfText?: string | undefined; pages: number; pageTotal?: number | undefined; qr?: string[] | undefined };
 
 const OcrRefusalSchema = z.object({ error: z.enum(['unreadable', 'too_large', 'timeout']) });
 
@@ -83,6 +87,8 @@ export interface OcrReadInput {
   body: ReadableStream<Uint8Array> | Uint8Array;
   contentType: string;
   hint: CaptureHintHeader;
+  /** MUT-791: read a PDF from this page (1-based); absent = from the first. */
+  firstPage?: number | undefined;
 }
 
 export interface OcrClient {
@@ -129,7 +135,7 @@ export class HttpOcrClient implements OcrClient {
     try {
       res = await this.fetchFn(this.url, {
         method: 'POST',
-        headers: { 'content-type': input.contentType, 'x-capture-hint': input.hint, ...auth },
+        headers: { 'content-type': input.contentType, 'x-capture-hint': input.hint, ...(input.firstPage && input.firstPage > 1 ? { 'x-first-page': String(input.firstPage) } : {}), ...auth },
         // Node's and the DOM's BodyInit differ on Uint8Array's buffer type; tsconfig.hosted-local checks this file under the DOM lib.
         body: input.body as unknown as NonNullable<RequestInit['body']>,
         signal: AbortSignal.timeout(this.timeoutMs),

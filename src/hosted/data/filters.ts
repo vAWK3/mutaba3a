@@ -1,6 +1,7 @@
 import type { Currency } from '../api/client';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { PERIODS, type Period } from './reports';
+import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
 
@@ -219,11 +220,35 @@ export interface ReceiptsPageSearch {
 export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
   compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
 
-/** MUT-503: a receipt's review page; `move` opens its Move drawer. */
+/** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;
+  as?: 'bill';
 }
-export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch => compact({ move: raw.move === true || raw.move === 'true' ? true : undefined });
+export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
+  compact({ move: raw.move === true || raw.move === 'true' ? true : undefined, as: raw.as === 'bill' ? ('bill' as const) : undefined });
+
+/**
+ * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`
+ * swaps its pane (pay, edit), `newBill` adds one.
+ */
+export const BILL_PANES = ['pay', 'edit'] as const;
+export type BillPane = (typeof BILL_PANES)[number];
+export interface BillsPageSearch {
+  status?: BillFilter;
+  currency?: Currency;
+  bill?: string;
+  billPane?: BillPane;
+  newBill?: true;
+}
+export const parseBillsPage = (raw: Raw): BillsPageSearch =>
+  compact({
+    status: oneOf(raw.status, BILL_FILTERS),
+    currency: oneOf(raw.currency, CURRENCIES),
+    bill: id(raw.bill),
+    billPane: oneOf(raw.billPane, BILL_PANES),
+    newBill: one(raw.newBill),
+  });
 
 export const INCOME_KINDS = ['received', 'owed'] as const;
 
