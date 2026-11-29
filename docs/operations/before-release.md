@@ -351,3 +351,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
   - Connected apps lists Malafat.
   - Change password still asks for the current password (MUT-596 item).
   - If Malafat's key is ever compromised: `npm run oauth:client -- disable --url "$URL" --client-id <id>`.
+
+### MUT-712: Malafat firm money by role (API 1.217.0-mut712)
+- **Release scope:** API and portal; the phone ships from the Flutter repo (MUT-720).
+- **Operator steps, in this order:**
+  1. Malafat re-issues the firm's key with the optional scope `expenses:read` (`GET /v1/integration` lists it under `missingOptionalScopes` until then); without it Malafat shows no expenses.
+  2. Malafat sends the full member list again with its new `BOOKKEEPER` role. Until it does, an office admin is still a BOOKKEEPER here and can record received payments.
+  3. Only after Malafat writes money as the person for every route (MAL-1604, and the server routes in the contract notes marked follow-up) turn on `MALAFAT_REFUSE_KEY_MONEY_WRITES=true`. Leave it off before then.
+- **Check:** a Partner records Owed on a matter from the portal and sees it in Malafat; a Bookkeeper records a payment; an associate cannot; `GET /v1/expenses?projectId=…` with the key lists a matter's expenses.
