@@ -38,6 +38,7 @@ import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
 import type { MalafatSignInConfig } from './malafat/sign-in-client.js';
 import { adminBillingRoutes } from './routes/admin-billing.js';
+import { adminPlanLimitsRoutes } from './routes/admin-plan-limits.js';
 import { EMAIL_WEBHOOK_POLICY, emailWebhookRoutes } from './routes/email-webhook.js';
 import { devOutboxRoutes } from './routes/dev-outbox.js';
 import { devAttachmentRoutes } from './routes/dev-attachments.js';
@@ -66,6 +67,7 @@ import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, billingPlanRoutes } from 
 import { billingPlanChangeRoutes } from './routes/billing-plan-change.js';
 import { BILLING_GIFT_ROUTES, billingGiftRoutes } from './routes/billing-gift.js';
 import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, billingStarterRoutes } from './routes/billing-starter.js';
+import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES, plansRoutes } from './routes/plans.js';
 import { adminUserRoutes } from './routes/admin-users.js';
 import { agentAuditFor } from './oauth/audit.js';
 import { OAuthService } from './oauth/service.js';
@@ -335,6 +337,8 @@ export interface AppDependencies {
    * refused, the token endpoint serves no confidential client, and Connected apps and the operator switch answer 404.
    */
   malafatDelegation?: boolean;
+  /** MUT-718 (MALAFAT_REFUSE_KEY_MONEY_WRITES): refuse Malafat's key a money write on a firm with synced members. Absent or false = allowed. */
+  refuseKeyMoneyWrites?: boolean;
   /** MUT-596 (OAUTH_CLIENT_LOCAL_HTTP): a confidential client may publish its keys over http on this machine (local QA). */
   oauthClientLocalHttp?: boolean;
   /** MUT-595 (MALAFAT_SIGN_IN): Sign in with Malafat; null or absent = its routes answer 404. */
@@ -381,7 +385,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -468,7 +472,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.225.0-mut787';
+export const API_VERSION = '1.229.0-mut718';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -591,6 +595,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       delegation: { service: oauthService, on: malafatDelegation },
+      ...(deps.refuseKeyMoneyWrites ? { refuseKeyMoneyWrites: true } : {}),
     }),
   );
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.
@@ -818,6 +823,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', billingGiftRoutes(store));
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
+  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes.
+  app.route('/', plansRoutes(store));
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   const receiptReader =
     deps.receiptReading && deps.attachments
@@ -870,7 +877,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
-  app.route('/', adminBillingRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES }));
+  // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
+  app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
+  app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
   // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).
   const billingCountries = deps.billingCountries ?? BILLING_COUNTRIES;

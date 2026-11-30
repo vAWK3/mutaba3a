@@ -4,6 +4,7 @@ import type { AuditEventInput, LedgerStore } from '../repositories/ports.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
+import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
 /**
@@ -286,6 +287,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-223: re-dating a person's own capture (a settle payment included: settle writes origin CAPTURE).
     redateCapture: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
+    linkCustomer: { write: 'payments' },
   },
   attachments: {
     create: { write: 'attachments' },
@@ -433,6 +435,7 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
     moneyDocumentOn: 'read',
+    invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
@@ -583,6 +586,14 @@ export const STORE_ACCESS: StoreAccess = {
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
   },
+  // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
+  // "change seen" is a signed-in person's own state.
+  planLimits: {
+    rows: 'read',
+    apply: 'operator',
+    seenAtOf: 'sessionOnly',
+    markSeen: 'sessionOnly',
+  },
   vatPeriods: {
     settingOf: 'sessionOnly',
     setKind: 'sessionOnly',
@@ -703,14 +714,14 @@ export function accountantExpenseView(repo: string, method: string, args: readon
 }
 
 /** The decision for one classified method, for a principal on a profile whose writer of record is `profileWriter`. */
-export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess): ApiError | null {
+export function storeRefusal(principal: Principal, profileWriter: ProfileWriter, access: MethodAccess, moneyRole?: MembershipRole | null, viaMalafat = false): ApiError | null {
   if (access === 'read' || access === 'control') return null;
   if (access === 'sessionOnly' || access === 'provision') return principal === 'session' ? null : principalNotAccepted();
   if (access === 'operator' || ('read' in access && !mayRead(principal, access.read))) {
     return principalNotAccepted();
   }
   if ('read' in access) return null;
-  return mayWriteFor(principal, access.write, profileWriter) ? null : writeRefusal(access.write, profileWriter);
+  return mayWriteFor(principal, access.write, profileWriter, null, moneyRole, viaMalafat) ? null : writeRefusal(access.write, profileWriter, moneyRole);
 }
 
 function principalNotAccepted(): ApiError {
@@ -727,15 +738,16 @@ export interface FirmMember {
  * The guard for an API key or a member's session. MUT-305 (ADR-099 D1, O7): with a firm role, a method the profile
  * allows is refused when the role takes it away (ROLE_NOT_PERMITTED; the profile's own refusal answers first), and a
  * role whose expenses cell is `own` has its reads and expense writes narrowed to its own rows (`ownRowsView`).
+ * MUT-712: `moneyRole` is the membership role that decides money (`payments`, `capture`) on a Malafat firm.
  */
-export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null): StoreGuard {
+export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): StoreGuard {
   const guard: StoreGuard = {
     assertCanCall(repo, method) {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
-      const refusal = storeRefusal(principal, profileWriter, access);
+      const refusal = storeRefusal(principal, profileWriter, access, moneyRole, viaMalafat);
       if (refusal) throw refusal;
-      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter), repo, method, access) : null;
+      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, moneyRole, viaMalafat), repo, method, access) : null;
       if (byRole) throw byRole;
     },
   };

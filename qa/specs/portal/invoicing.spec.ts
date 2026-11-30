@@ -978,7 +978,8 @@ test('saving a shekel income while the setup is incomplete says Finish setting u
     const firm = new FakeApi({ profiles: [{ id: OFFICE_A, name: 'Haddad & Partners', type: 'BUSINESS', owned: true, writerOfRecord: 'MALAFAT' }], clients: 1, invoicing: true });
     await firm.open(page, `/p/${OFFICE_A}/receivables`);
     await page.evaluate(() => localStorage.clear());
-    await recordOwed('590');
+    // MUT-712: a Malafat firm's money is the person's role's (this person is a Submitter): nothing to record, so no hint.
+    await expect(page.locator('[data-income-add]')).toHaveCount(0);
     await expect(toast).not.toContainText(hintLine);
     await expect(page.locator('[data-testid^="finish-setup-"]')).toHaveCount(0);
 

@@ -291,7 +291,8 @@
     "readOnly": {
       "malafat": "To change income here, use Malafat.",
       "personal": "Income on this profile is recorded from the phone app.",
-      "none": "This profile is for expenses."
+      "none": "This profile is for expenses.",
+      "role": "Your role doesn't record income here."
     },
     "roleNotPermitted": "Your role on this profile can't do this.",
     "filters": {
@@ -361,6 +362,7 @@
     "clients": {
       "title": "Clients",
       "search": "Search clients",
+      "add": "Add client",
       "columns": {
         "name": "Client",
         "outstanding": "Outstanding",
@@ -757,8 +759,11 @@
         "matterMismatch": "This matter belongs to another client",
         "matterCurrency": "This matter is in {currency}. Record it in {currency}, or choose another matter.",
         "saveFailed": "Couldn't save this entry. Try again.",
-        "network": "Couldn't connect. Try again."
-      }
+        "network": "Couldn't connect. Try again.",
+        "matterRequiredOwed": "Choose the matter"
+      },
+      "clientInMalafat": "Not listed? Add the client in Malafat.",
+      "clientInMalafatReceived": "Not listed? Add the client in Malafat, or leave it empty and link it later."
     },
     "settle": {
       "record": "Record payment",
@@ -3054,6 +3059,7 @@
       "pending": "hasn't signed in yet",
       "role": {
         "PARTNER": "Partner",
+        "BOOKKEEPER": "Bookkeeper",
         "OFFICE_ADMIN": "Office admin",
         "ASSOCIATE": "Associate",
         "INTERN": "Intern"
@@ -3987,7 +3993,8 @@
         "postalCode": "Postal code",
         "back": "Back",
         "stripe": "Continue to Stripe",
-        "opening": "Opening Stripe…"
+        "opening": "Opening Stripe…",
+        "inclVat": "Includes VAT {percent}%"
       },
       "errors": {
         "notApproved": "You can't add customers yet",

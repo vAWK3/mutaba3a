@@ -34,6 +34,17 @@ export const never = () => new Promise<Response>(() => {});
 export const ORG_A = '11111111-1111-4111-8111-111111111111';
 export const ORG_B = '22222222-2222-4222-8222-222222222222';
 
+/** MUT-712: what /v1/me publishes on a Malafat firm for a Partner (Owed on a matter and Received). */
+export const partnerMoney = {
+  access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
+  income: { received: true, owed: true, customer: 'linked-or-none', owedNeedsMatter: true },
+} as const;
+/** MUT-712: for a Bookkeeper (Received only). */
+export const bookkeeperMoney = {
+  access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' },
+  income: { received: true, owed: false, customer: 'linked-or-none', owedNeedsMatter: true },
+} as const;
+
 export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
   return {
     id: ORG_A,
@@ -42,9 +53,10 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
     writerOfRecord: 'MALAFAT',
-    access: { payments: 'read', expenses: 'read-write', capture: 'read-write' },
-    // What /v1/me publishes for a Malafat-fed profile (MUT-61, MUT-120).
-    income: { received: true, owed: false, customer: 'linked-required' },
+    // What /v1/me publishes for a Submitter on a Malafat firm (MUT-712): expenses only. Partner and Bookkeeper shapes
+    // are `partnerMoney` and `bookkeeperMoney` below.
+    access: { payments: 'read', expenses: 'read-write', capture: 'read' },
+    income: { received: false, owed: false, customer: 'linked-or-none', owedNeedsMatter: true },
     isPersonalDefault: false,
     // MUT-182: a firm — nobody's own profile, untyped.
     owned: false,

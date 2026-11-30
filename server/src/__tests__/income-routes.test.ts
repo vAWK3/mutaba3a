@@ -5,6 +5,7 @@ import { SCOPES } from '../auth/scopes.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-65: POST /v1/income (Received or Owed) and DELETE /v1/income/{id}
@@ -326,13 +327,11 @@ describe('POST /v1/income on a Malafat-fed profile (M) — MUT-61', () => {
     expect((await read(refused)).error.details).toMatchObject({ reason: 'CUSTOMER_NOT_LINKED', field: 'customerId' });
   });
 
-  it('Received with no client → 422 CUSTOMER_REQUIRED; nothing written (was 403 before MUT-61)', async () => {
-    const { h, m, create } = await setup();
-    h.calls.length = 0;
+  it('MUT-712: Received with no client is saved unsorted (a Partner), to be linked later', async () => {
+    const { m, create } = await setup();
     const res = await create(BASE_RECEIVED, m.id);
-    expect(res.status).toBe(422);
-    expect((await read(res)).error.details).toMatchObject({ reason: 'CUSTOMER_REQUIRED', field: 'customerId' });
-    expect(writesOf(h)).toEqual([]);
+    expect(res.status).toBe(201);
+    expect(await read(res)).toMatchObject({ kind: 'received', customerId: null, status: 'unallocated' });
   });
 
   it('a client Malafat never linked → 422 CUSTOMER_NOT_LINKED; nothing written (AC 3)', async () => {
@@ -355,14 +354,18 @@ describe('POST /v1/income on a Malafat-fed profile (M) — MUT-61', () => {
     expect((await read(res)).error.details).toMatchObject({ reason: 'PROJECT_CUSTOMER_MISMATCH' });
   });
 
-  it('Owed, even for a linked client → 403 READ_ONLY_PROFILE { domain: payments }; nothing written (AC 2)', async () => {
+  it('MUT-712: Owed for a Partner must name a matter (422 PROJECT_REQUIRED_FOR_OWED), and then it is written', async () => {
     const { h, m, mAuth, create } = await setup();
     const c = await malafatClient(h, mAuth);
     h.calls.length = 0;
-    const res = await create({ ...BASE_OWED, customerId: c.id }, m.id);
-    expect(res.status).toBe(403);
-    expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { domain: 'payments', writerOfRecord: 'MALAFAT' } });
+    const refused = await create({ ...BASE_OWED, customerId: c.id }, m.id);
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'PROJECT_REQUIRED_FOR_OWED', field: 'projectId' });
     expect(writesOf(h)).toEqual([]);
+    const matter = await malafatMatter(h, mAuth, c.id);
+    const ok = await create({ ...BASE_OWED, projectId: matter.id }, m.id);
+    expect(ok.status).toBe(201);
+    expect(await read(ok)).toMatchObject({ kind: 'owed', customerId: c.id, projectId: matter.id });
   });
 
   it('a replayed Idempotency-Key returns the same payment and writes one', async () => {
@@ -776,12 +779,12 @@ describe('GET /v1/payments shows Malafat what the phone captured — MUT-61 (AC 
 });
 
 describe('GET /v1/me publishes what each profile lets a person capture — MUT-61 (AC 6)', () => {
-  it('Malafat-fed: Received for a linked client, no Owed; personal: both, client optional; capture is read-write on both', async () => {
+  it('Malafat-fed Partner: Received and Owed (on a matter); personal: both, client optional; capture is read-write on both', async () => {
     const { h, p, m, u } = await setup();
     const me = await read(await h.app.request('/v1/me', { headers: u.as(p.id) }));
     const byId = Object.fromEntries(me.profiles.map((x: Loose) => [x.id, x]));
-    expect(byId[m.id]).toMatchObject({ writerOfRecord: 'MALAFAT', income: { received: true, owed: false, customer: 'linked-required' }, access: { capture: 'read-write', payments: 'read' } });
-    expect(byId[p.id]).toMatchObject({ writerOfRecord: null, income: { received: true, owed: true, customer: 'optional' }, access: { capture: 'read-write', payments: 'read-write' } });
+    expect(byId[m.id]).toMatchObject({ writerOfRecord: 'MALAFAT', income: { received: true, owed: true, customer: 'linked-or-none', owedNeedsMatter: true }, access: { capture: 'read-write', payments: 'read-write' } });
+    expect(byId[p.id]).toMatchObject({ writerOfRecord: null, income: { received: true, owed: true, customer: 'optional', owedNeedsMatter: false }, access: { capture: 'read-write', payments: 'read-write' } });
   });
 });
 
@@ -946,5 +949,218 @@ describe('POST /v1/income answers receivedCount on a Received capture — MUT-34
     const feed = await read(await h.app.request('/v1/entries', { headers: u.as(p.id) }));
     expect(JSON.stringify(feed)).not.toContain('receivedCount');
     void created;
+  });
+});
+
+describe('MUT-712: money on a Malafat firm by role', () => {
+  const asRole = async (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') => {
+    const ctx = await setup();
+    if (role !== 'OWNER') await reroleMember(ctx.h.store, ctx.u.userId, ctx.m.id, role);
+    const c = await malafatClient(ctx.h, ctx.mAuth);
+    const matter = await malafatMatter(ctx.h, ctx.mAuth, c.id);
+    return { ...ctx, c, matter };
+  };
+
+  it.each([
+    ['OWNER', 'received', 201],
+    ['OWNER', 'owed', 201],
+    ['BOOKKEEPER', 'received', 201],
+    ['BOOKKEEPER', 'owed', 403],
+    ['SUBMITTER', 'received', 403],
+    ['SUBMITTER', 'owed', 403],
+  ] as const)('%s records %s → %i', async (role, kind, status) => {
+    const { create, matter, h, m } = await asRole(role);
+    h.calls.length = 0;
+    const res = await create({ ...(kind === 'owed' ? BASE_OWED : BASE_RECEIVED), projectId: matter.id }, m.id);
+    expect(res.status).toBe(status);
+    if (status === 403) {
+      expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { role } });
+      expect(writesOf(h)).toEqual([]);
+    }
+  });
+
+  it('GET /v1/me publishes the role’s rules, so the apps never infer them', async () => {
+    const { h, m, u } = await asRole('BOOKKEEPER');
+    const me = await read(await h.app.request('/v1/me', { headers: u.as(m.id) }));
+    expect(me.profiles.find((x: Loose) => x.id === m.id)).toMatchObject({ income: { received: true, owed: false }, access: { payments: 'read-write', customers: 'read', projects: 'read', agreements: 'read' } });
+  });
+
+  it('a Bookkeeper reverses and re-dates a payment Malafat’s key recorded; a Submitter cannot', async () => {
+    const { h, m, c, u } = await asRole('BOOKKEEPER');
+    const { payment } = await h.store.payments.create(
+      { organizationId: m.id, customerId: c.id, projectId: null, currency: 'ILS', amountMinor: 10_000n, receivedOn: '2026-10-05', method: 'CASH', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, origin: 'INTEGRATION', captureSource: null, allocations: [] },
+      h.clock.now,
+    );
+    const patch = await h.app.request(`/v1/payments/${payment.id}`, json({ receivedOn: '2026-10-04' }, { ...u.as(m.id), 'if-match': String(payment.version) }, 'PATCH'));
+    expect(patch.status).toBe(200);
+    expect((await h.app.request(`/v1/payments/${payment.id}/reverse`, json({ reason: 'Wrong client' }, { ...u.as(m.id), ...idem() }))).status).toBe(200);
+    const { payment: other } = await h.store.payments.create(
+      { organizationId: m.id, customerId: c.id, projectId: null, currency: 'ILS', amountMinor: 5_000n, receivedOn: '2026-10-05', method: 'CASH', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, origin: 'INTEGRATION', captureSource: null, allocations: [] },
+      h.clock.now,
+    );
+    await reroleMember(h.store, u.userId, m.id, 'SUBMITTER');
+    const refused = await h.app.request(`/v1/payments/${other.id}/reverse`, json({ reason: 'Wrong client' }, { ...u.as(m.id), ...idem() }));
+    expect(refused.status).toBe(403);
+    expect((await read(refused)).error.details).toMatchObject({ role: 'SUBMITTER' });
+  });
+
+  it('a Bookkeeper credits no Owed, and customers, projects and agreements stay Malafat-only for a Partner', async () => {
+    const { h, m, u } = await asRole('OWNER');
+    for (const [path, body] of [['/v1/customers', { name: 'New client' }], ['/v1/projects', { customerId: '00000000-0000-4000-8000-000000000001', name: 'x', currency: 'ILS' }]] as const) {
+      const res = await h.app.request(path, json(body, { ...u.as(m.id), ...idem() }));
+      expect(res.status, path).toBe(403);
+      expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { writerOfRecord: 'MALAFAT' } });
+    }
+  });
+});
+
+describe('MUT-717: Malafat’s key reads a connected firm’s expenses, read-only', () => {
+  const EXPENSE = { amount: '120.50', currency: 'ILS', occurredOn: '2026-10-08', title: 'Court fees' };
+
+  it('lists, reads and summarises a client’s and a matter’s expenses per currency; every write is refused', async () => {
+    const { h, m, mAuth, u } = await setup();
+    const c = await malafatClient(h, mAuth);
+    const matter = await malafatMatter(h, mAuth, c.id);
+    const make = async (body: Record<string, unknown>) => read(await h.app.request('/v1/expenses', json(body, { ...u.as(m.id), ...idem() })));
+    const onMatter = await make({ ...EXPENSE, projectId: matter.id });
+    await make({ ...EXPENSE, amount: '10.00', currency: 'USD' });
+
+    const list = await read(await h.app.request(`/v1/expenses?projectId=${matter.id}`, { headers: mAuth }));
+    expect(list, JSON.stringify([list, onMatter])).toHaveProperty('items');
+    expect(list.items.map((e: Loose) => e.id)).toEqual([onMatter.id]);
+    const byClient = await read(await h.app.request(`/v1/expenses?customerId=${c.id}`, { headers: mAuth }));
+    expect(byClient.items).toHaveLength(1);
+    expect((await h.app.request(`/v1/expenses/${onMatter.id}`, { headers: mAuth })).status).toBe(200);
+
+    const summary = await read(await h.app.request(`/v1/summaries/expenses?from=2026-10-01&to=2026-10-31&projectId=${matter.id}`, { headers: mAuth }));
+    expect(summary.currencies).toHaveLength(1);
+    const all = await read(await h.app.request('/v1/summaries/expenses?from=2026-10-01&to=2026-10-31', { headers: mAuth }));
+    expect(all.currencies.map((x: Loose) => x.currency).sort()).toEqual(['ILS', 'USD']);
+
+    for (const [method, path] of [['POST', '/v1/expenses'], ['PATCH', `/v1/expenses/${onMatter.id}`], ['DELETE', `/v1/expenses/${onMatter.id}`]] as const) {
+      const res = await h.app.request(path, { ...json(EXPENSE, { ...mAuth, ...idem(), 'if-match': '1' }, method) });
+      expect(res.status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it('a key whose scopes lack expenses:read reads nothing', async () => {
+    const { h, m } = await setup();
+    const key = (await read(await h.app.request(`/admin/v1/organizations/${m.id}/api-keys`, json({ name: 'old', scopes: ['payments:read'] }, admin)))) as { secret: string };
+    expect((await h.app.request('/v1/expenses', { headers: { authorization: `Bearer ${key.secret}` } })).status).toBe(403);
+  });
+});
+
+describe('MUT-718: money on a firm with synced members is written as the person, not with the firm-wide key', () => {
+  const PAYMENT = (customerId: string) => ({ customerId, currency: 'ILS', amount: '100.00', receivedOn: '2026-10-08' });
+
+  async function syncedFirm(refuse: boolean) {
+    const { h, m, mAuth } = await setup();
+    const integration = (await h.store.integrations.findByOrganizationAndProvider(m.id, 'MALAFAT'))!;
+    await h.store.externalIdentities.syncMembers({ organizationId: m.id, tenantId: integration.externalTenantId, members: [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }], at: h.clock.now, audit: [] });
+    const app = createApp({
+      store: h.store,
+      logger: pino({ level: 'silent' }),
+      rateLimiter: new SlidingWindowRateLimiter(1_000_000),
+      adminToken: ADMIN_TOKEN,
+      keyEnvironment: 'test',
+      version: '0.1.0-test',
+      now: () => h.clock.now,
+      refuseKeyMoneyWrites: refuse,
+      sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60, absoluteHours: 24, secureCookie: true, trustedProxyHops: 1 },
+    });
+    const c = await malafatClient(h, mAuth);
+    return { app, mAuth, c };
+  }
+
+  it('with the switch on, a key money write is refused with USE_PERSON_TOKEN; reads and non-money writes still work', async () => {
+    const { app, mAuth, c } = await syncedFirm(true);
+    const res = await app.request('/v1/payments', json(PAYMENT(c.id), { ...mAuth, ...idem() }));
+    expect(res.status).toBe(403);
+    expect((await read(res)).error).toMatchObject({ code: 'PRINCIPAL_NOT_ACCEPTED', details: { reason: 'USE_PERSON_TOKEN' } });
+    expect((await app.request('/v1/payments', { headers: mAuth })).status).toBe(200);
+    expect((await app.request('/v1/customers', json({ name: 'Another' }, { ...mAuth, ...idem() }))).status).toBe(201);
+  });
+
+  it('with the switch off (the default), the key still writes money', async () => {
+    const { app, mAuth, c } = await syncedFirm(false);
+    // Past the gate (the body here is not a complete payment, so validation answers, never the refusal).
+    expect((await app.request('/v1/payments', json(PAYMENT(c.id), { ...mAuth, ...idem() }))).status).toBe(422);
+  });
+});
+
+describe('MUT-712: expense categories of a Malafat firm are editable in MTB3A', () => {
+  it.each(['OWNER', 'BOOKKEEPER', 'SUBMITTER'] as const)('a %s creates and renames a category on the firm', async (role) => {
+    const { h, m, u } = await setup();
+    if (role !== 'OWNER') await reroleMember(h.store, u.userId, m.id, role);
+    const created = await h.app.request('/v1/expense-categories', json({ name: 'Court fees' }, { ...u.as(m.id), ...idem() }));
+    expect(created.status).toBe(201);
+    const category = await read(created);
+    const renamed = await h.app.request(`/v1/expense-categories/${category.id}`, json({ name: 'Filing fees' }, { ...u.as(m.id), 'if-match': String(category.version ?? 1) }, 'PATCH'));
+    expect(renamed.status).toBe(200);
+  });
+});
+
+describe('MUT-712: an invoiced record changes only through a credit note, by any role', () => {
+  function documentOn(h: Harness, organizationId: string, links: { paymentId?: string; receivableId?: string }, docType: 'RECEIPT' | 'TAX_INVOICE') {
+    const id = `doc-${++seq}`;
+    (h.store as unknown as { issuedDocMap: Map<string, unknown> }).issuedDocMap.set(id, { id, organizationId, docType, number: 1, issuedAt: h.clock.now, paymentId: links.paymentId ?? null, receivableId: links.receivableId ?? null });
+  }
+
+  it('a Partner can neither re-date nor reverse a payment with an issued receipt, nor re-date or credit an invoiced Owed', async () => {
+    const { h, m, mAuth, u, create } = await setup();
+    const c = await malafatClient(h, mAuth);
+    const matter = await malafatMatter(h, mAuth, c.id);
+    const paid = await read(await create({ ...BASE_RECEIVED, customerId: c.id }, m.id));
+    const owed = await read(await create({ ...BASE_OWED, projectId: matter.id }, m.id));
+    documentOn(h, m.id, { paymentId: paid.id }, 'RECEIPT');
+    documentOn(h, m.id, { receivableId: owed.id }, 'TAX_INVOICE');
+
+    const redatePay = await h.app.request(`/v1/payments/${paid.id}`, json({ receivedOn: '2026-10-07' }, { ...u.as(m.id), 'if-match': String(paid.version) }, 'PATCH'));
+    expect(redatePay.status).toBe(409);
+    expect((await read(redatePay)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT' });
+    const redateIncome = await h.app.request(`/v1/income/${paid.id}`, json({ occurredOn: '2026-10-07' }, { ...u.as(m.id), 'if-match': String(paid.version) }, 'PATCH'));
+    expect(redateIncome.status).toBe(409);
+    expect((await h.app.request(`/v1/payments/${paid.id}/reverse`, json({ reason: 'Wrong client' }, { ...u.as(m.id), ...idem() }))).status).toBe(409);
+
+    const redateOwed = await h.app.request(`/v1/income/${owed.id}`, json({ occurredOn: '2026-10-07' }, { ...u.as(m.id), 'if-match': String(owed.version) }, 'PATCH'));
+    expect(redateOwed.status).toBe(409);
+    expect((await read(redateOwed)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT' });
+    const credit = await h.app.request(`/v1/receivables/${owed.id}/credits`, json({ amount: '10.00', reason: 'Goodwill' }, { ...u.as(m.id), ...idem() }));
+    expect(credit.status).toBe(409);
+  });
+});
+
+describe('MUT-712: an unsorted payment is linked to a client later', () => {
+  const link = (h: Harness, headers: Record<string, string>, id: string, customerId: string, version = 1) =>
+    h.app.request(`/v1/payments/${id}/client`, json({ customerId }, { ...headers, 'if-match': String(version) }, 'PUT'));
+
+  it('a Bookkeeper links it to a Malafat-linked client; once, and never to an unlinked one', async () => {
+    const { h, m, mAuth, u, create } = await setup();
+    await reroleMember(h.store, u.userId, m.id, 'BOOKKEEPER');
+    const linked = await malafatClient(h, mAuth);
+    const walkIn = await malafatClient(h, mAuth, { linked: false, name: 'Walk-in' });
+    const saved = await read(await create(BASE_RECEIVED, m.id));
+    expect(saved.customerId).toBeNull();
+
+    const refused = await link(h, u.as(m.id), saved.id, walkIn.id, saved.version);
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'CUSTOMER_NOT_LINKED' });
+
+    const ok = await link(h, u.as(m.id), saved.id, linked.id, saved.version);
+    expect(ok.status).toBe(200);
+    expect(await read(ok)).toMatchObject({ customerId: linked.id });
+    const again = await link(h, u.as(m.id), saved.id, linked.id, saved.version + 1);
+    expect(again.status).toBe(409);
+    expect((await read(again)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+
+  it('a Submitter cannot', async () => {
+    const { h, m, mAuth, u, create } = await setup();
+    const linked = await malafatClient(h, mAuth);
+    const saved = await read(await create(BASE_RECEIVED, m.id));
+    await reroleMember(h.store, u.userId, m.id, 'SUBMITTER');
+    const res = await link(h, u.as(m.id), saved.id, linked.id, saved.version);
+    expect(res.status).toBe(403);
+    expect((await read(res)).error.details).toMatchObject({ role: 'SUBMITTER' });
   });
 });

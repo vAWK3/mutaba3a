@@ -78,10 +78,12 @@ export interface IncomeFormContext {
   /** Today in the profile's timezone (R3). */
   today: string;
   /** Whether Received may name no client. */
-  customerRule: 'optional' | 'linked-required';
+  customerRule: 'optional' | 'linked-required' | 'linked-or-none';
+  /** MUT-712: Owed must name a matter, which brings the client. */
+  owedNeedsMatter?: boolean;
 }
 
-export function incomeFormSchema({ today, customerRule }: IncomeFormContext) {
+export function incomeFormSchema({ today, customerRule, owedNeedsMatter = false }: IncomeFormContext) {
   return z
     .object({
       kind: z.enum(['received', 'owed']),
@@ -104,8 +106,12 @@ export function incomeFormSchema({ today, customerRule }: IncomeFormContext) {
       // years ahead (MUT-392), as the server allows.
       else if (values.kind === 'received' && values.occurredOn > today) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['occurredOn'], message: 'hosted.income.errors.dateFuture' });
       else if (values.kind === 'owed' && values.occurredOn > moneyDateCeiling(today)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['occurredOn'], message: 'hosted.income.errors.dateTooFar' });
-      const needsClient = values.kind === 'owed' || customerRule === 'linked-required';
-      if (needsClient && !values.customerId) {
+      if (values.kind === 'owed' && owedNeedsMatter && !values.projectId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['projectId'], message: 'hosted.income.errors.matterRequiredOwed' });
+      }
+      // A matter brings its client, so an Owed that must name a matter needs no separate client.
+      const needsClient = (values.kind === 'owed' && !(owedNeedsMatter && values.projectId)) || customerRule === 'linked-required';
+      if (needsClient && !values.customerId && !(values.kind === 'owed' && owedNeedsMatter)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['customerId'],

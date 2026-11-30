@@ -17,7 +17,7 @@ const MemberSchema = z
   .object({
     name: z.string().openapi({ description: 'The person’s display name, or a pending seat’s email' }),
     role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).nullable().openapi({ description: 'The MTB3A role; null for a seat nobody has claimed yet' }),
-    malafatRole: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).nullable(),
+    malafatRole: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).nullable(),
     pending: z.boolean().openapi({ description: 'Malafat lists them, but they have not signed in to MTB3A yet' }),
     you: z.boolean(),
   })

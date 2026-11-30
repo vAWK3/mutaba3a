@@ -5,7 +5,9 @@ import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreem
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
-import { isOwnProfile, pastMoneyDate } from '../income/compose.js';
+import { writeRefusal } from '../auth/writability.js';
+import { assertNoInvoiceDocument } from '../payments/document-guard.js';
+import { isOwnProfile, mayCorrectMoney, pastMoneyDate } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
@@ -169,8 +171,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/receivables/{receivableId}/credits',
       tags: ['Receivables'],
       summary: 'Credit a posted receivable without changing its posted figures',
-      description: 'Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back (422 DATE_INVALID).',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+      description: 'Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back (422 DATE_INVALID). MUT-712: on a Malafat firm the role decides (a Partner credits Owed, 403 READ_ONLY_PROFILE with details.role otherwise), whichever app recorded it, and an Owed an invoice stands on is 409 HAS_DOCUMENT; Malafat reaches it as the person with its delegated token.',
+      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'receivables.credit')] as const,
       request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(CreditRequestSchema) },
       responses: { 201: { description: 'Credited', content: { 'application/json': { schema: CreditResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -180,8 +182,11 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const actor = actorOf(c);
       // MUT-453 (D1, owner-only, qa-reconcile): as reverse; checked before any lookup.
       if (actor.actorType === 'USER') {
-        const { user, membershipRole } = sessionAuth(c);
-        if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
+        const { user, membershipRole, writerOfRecord } = sessionAuth(c);
+        // MUT-712: on a Malafat firm the role decides (Owed is a Partner's); elsewhere the owner rule.
+        if (writerOfRecord === 'MALAFAT') {
+          if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        } else if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
       }
       const body = c.req.valid('json');
       const now = c.get('now')();
@@ -190,6 +195,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-453 (review D5): a person credits only what a person recorded; a disconnected Malafat firm's installments and
       // retainer charges stay Malafat's (the same rule settle keeps below).
       if (!receivable || (actor.actorType === 'USER' && receivable.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
+      // MUT-712: a person's credit never touches an Owed an invoice stands on; the partner's credit note is the way.
+      if (actor.actorType === 'USER') await assertNoInvoiceDocument(store, organization.id, receivable.id);
       const currency = receivable.currency as Currency;
       const amountMinor = parseAmount(body.amount, currency);
       // MUT-453 (review fix): a person's credit is dated like any money they record (not after today, ten-year floor,
@@ -245,7 +252,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Settle a receivable directly, with one payment and one allocation',
       description:
         'For a session\'s own captures, not Malafat\'s multi-receivable allocation UI: amount defaults to the full outstanding amount; paidAt defaults to today and may not be later than today and not more than ten years before it (MUT-227), matching the rule ADR-038 ports to the server for this new surface — paidAt is never set directly, it comes from the payment this creates. Only an entry captured through POST /v1/income (origin ADJUSTMENT) can be settled here; any other receivable answers 404. An Owed an issued tax invoice owns is paid by issuing a receipt (POST /v1/receivables/{id}/settle-and-issue, MUT-661). An entry dated after today (MUT-392) may be settled: from that payment it counts in every figure (D2, counts once money moves). MUT-709: a retry with the same Idempotency-Key after a 5xx answers with the payment the earlier attempt recorded, never a second one.',
-      security: [{ session: [] }, { deviceSession: [] }],
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'receivables.settle')] as const,
       request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(SettleReceivableRequestSchema) },
       responses: { 201: { description: 'Settled (or partially)', content: { 'application/json': { schema: SettleReceivableResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },

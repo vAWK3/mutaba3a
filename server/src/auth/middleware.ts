@@ -22,7 +22,7 @@ import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -215,6 +215,8 @@ export interface AuthenticateOptions {
   accountantPlan?: AccountantPlanConfig;
   /** MUT-593 (MALAFAT_DELEGATION): the authorization server that issued delegated tokens; absent or off = refused. */
   delegation?: { service: OAuthService | null; on: boolean };
+  /** MUT-718: see AppDeps.refuseKeyMoneyWrites. */
+  refuseKeyMoneyWrites?: boolean;
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -251,6 +253,10 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
       }
       const auth = await authenticateApiKey(c, bearer, options);
       if (access && !access.principals.has('apiKey')) throw principalNotAccepted();
+      // MUT-718 (ADR-367 d5): on a firm whose members Malafat syncs, money is written as the person, not with the firm-wide key.
+      if (options.refuseKeyMoneyWrites && access?.scopes.includes('payments:write') && auth.kind === 'apiKey' && auth.organization.memberSyncAt !== null) {
+        throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'Money on this firm is written as the person: use the delegated token, not the firm-wide key', { reason: 'USE_PERSON_TOKEN' });
+      }
       c.set('auth', auth);
       c.set('storeGuard', principalStoreGuard('apiKey', null));
       return next();
@@ -285,6 +291,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   if (closure && endpoint && !CLOSING_OPEN_ENDPOINTS.has(endpoint)) throw closingRefusal(closure);
   if (identity.via && endpoint && options.organizationIndependent.has(endpoint)) assertDelegatedPersonRoute(c, identity.via, endpoint);
   let profileWriter: ProfileWriter = null;
+  let membershipRole: MembershipRole | null | undefined;
   // MUT-361 (ADR-181): the lapse gate, before any route work. An unmatched route (null endpoint) is never gated: its 404 answers.
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
@@ -295,6 +302,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
+    membershipRole = auth.membershipRole;
     firmRole = auth.firmRole ?? null;
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
     if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint));
@@ -305,7 +313,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null));
+  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
 }
 
 /**
@@ -527,7 +535,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord, firmRole),
+      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role, identity.via != null),
       writerOfRecord,
       membershipRole: membership.role,
       firmRole,
@@ -641,9 +649,13 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
     const granted = auth.kind === 'apiKey' ? auth.apiKey.scopes : auth.scopes;
     if (!hasScope(granted, scope)) {
       const domain = domainOfScope(scope);
+      // MUT-712: money on a Malafat firm is refused by role, and says which.
+      if (auth.kind === 'session' && scope.endsWith(':write') && domain && auth.writerOfRecord === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) {
+        throw writeRefusal(domain, auth.writerOfRecord, auth.membershipRole);
+      }
       // MUT-305 (R3): the profile would allow it; the member's firm role takes it away. A refusal the profile makes
       // itself falls through to READ_ONLY_PROFILE below, as before.
-      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord).includes(scope)) {
+      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, auth.via != null).includes(scope)) {
         throw roleNotPermitted(auth.firmRole, { domain });
       }
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && matrixRow(domain).writerOfRecord === 'MALAFAT') {
@@ -721,6 +733,15 @@ export interface AuditActor {
 export function actorOf(c: AuthReader): AuditActor {
   const auth = c.get('auth');
   return auth.kind === 'apiKey' ? { actorType: 'API_KEY', actorId: auth.apiKey.id } : { actorType: 'USER', actorId: auth.user.id };
+}
+
+/**
+ * MUT-718: who a write is credited to when a route takes the key or Malafat as the person: the key, or the person
+ * (USER). Unlike `postingActorOf` it is never SYSTEM, so what the write audits says who asked for it.
+ */
+export function writeActorOf(c: AuthReader): PostingActor {
+  const auth = c.get('auth');
+  return auth.kind === 'apiKey' ? { actorType: 'API_KEY', actorId: auth.apiKey.id, requestId: c.get('requestId') } : { actorType: 'USER', actorId: auth.user.id, requestId: c.get('requestId') };
 }
 
 /**

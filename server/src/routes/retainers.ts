@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
+import { actorOf, lazyPostingOf, requireScope, writeActorOf, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { generateCharges, postDueItems } from '../agreements/posting.js';
 import { addMonths, monthOf } from '../dates.js';
@@ -51,7 +51,7 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/retainers/preview',
       tags: ['Retainers'],
       summary: 'Preview a recurring retainer: monthly totals, charges that would post now, preview token',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: RetainerPreviewRequestSchema } } } },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: RetainerPreviewResponseSchema } } }, ...validationResponse, ...errorResponses },
@@ -70,13 +70,13 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Retainers'],
       summary: 'Create a recurring retainer from a preview',
       description: 'Charges for service months whose charge date has already arrived post immediately; later months post as their charge date arrives (lazily on reads, or through POST /v1/retainers/reconcile).',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'retainers.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: RetainerCreateRequestSchema } } } },
       responses: { 201: { description: 'Created', content: { 'application/json': { schema: RetainerChargesResponseSchema } } }, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
       const { previewToken: token, ...body } = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -84,7 +84,7 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (!verifyPreviewToken(token, [organization.id, 'retainer', body, preview.context.rateBasisPoints])) {
         throw new ApiError('CONFLICT', 'previewToken does not match this body and the VAT rate in force; preview again', { reason: 'PREVIEW_STALE' });
       }
-      const created = await createRetainerFromPreview(store, organization, { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') }, body, preview, today, now);
+      const created = await createRetainerFromPreview(store, organization, writeActorOf(c), body, preview, today, now);
       return c.json(await chargesView(organization, created.id, today), 201);
     },
   );
@@ -159,7 +159,7 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Retainers'],
       summary: 'Preview an effective-dated change of a retainer’s terms',
       description: 'The new terms are priced at the VAT rate in force on the first day of the effective month. Charges already generated keep their terms; the first uncharged month from the effective month picks up the new ones. The change must be after the latest version’s effective month and must change something (422 CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED).',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read')] as const,
       request: { params: AgreementIdParamSchema, body: { required: true, content: { 'application/json': { schema: RetainerChangeRequestSchema } } } },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: RetainerChangePreviewResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -178,13 +178,14 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Retainers'],
       summary: 'Apply a change of terms from its preview (idempotent)',
       description: 'Appends a new version; the agreement row and every generated charge are untouched. 409 PREVIEW_STALE when the retainer, its versions or the VAT rate changed since the preview.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'retainers.change')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: RetainerChangeApplyRequestSchema } } } },
       responses: { 201: { description: 'Changed', content: { 'application/json': { schema: RetainerChargesResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const { previewToken: token, ...body } = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -216,8 +217,8 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       );
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such agreement');
       if (result.kind === 'stale') throw new ApiError('CONFLICT', 'The retainer changed while applying; preview again', { reason: 'PREVIEW_STALE' });
-      await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'retainer.changed', entityType: 'agreement', entityId: preview.agreement.id, metadata: { version: preview.next.version, effectiveMonth: preview.next.effectiveMonth, changed: preview.changed, monthlyGross: preview.wire.next.gross, reason: body.reason }, requestId: c.get('requestId') });
-      await generateCharges(store, organization, result.record.agreement, today, now, { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') });
+      await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'retainer.changed', entityType: 'agreement', entityId: preview.agreement.id, metadata: { version: preview.next.version, effectiveMonth: preview.next.effectiveMonth, changed: preview.changed, monthlyGross: preview.wire.next.gross, reason: body.reason }, requestId: c.get('requestId') });
+      await generateCharges(store, organization, result.record.agreement, today, now, writeActorOf(c));
       return c.json(await chargesView(organization, preview.agreement.id, today), 201);
     },
   );
@@ -276,7 +277,7 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Retainers'],
       summary: 'Preview a cancellation: the final month under FULL / PRORATE / WAIVE, the credit a posted month needs, what stops',
       description: 'PRORATE charges the final month for the days up to and including the cancellation date (calendar days, half-up). When the final month is already posted, PRORATE and WAIVE create a credit on its receivable, capped at the outstanding — what was paid is not refunded (adjustment.limitedByPayments). FULL never credits.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:read')] as const,
       request: { params: AgreementIdParamSchema, body: { required: true, content: { 'application/json': { schema: RetainerCancelRequestSchema } } } },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: RetainerCancelPreviewResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -297,13 +298,14 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Retainers'],
       summary: 'Stop a retainer from an effective date (idempotent)',
       description: 'No charges after the effective month. FULL keeps the effective month’s charge; PRORATE charges or credits it down to the days used; WAIVE skips it, or credits it when already posted. A previewToken from /cancel/preview is required whenever a credit would be created (422 PREVIEW_TOKEN_REQUIRED). Already cancelled → the existing cancellation, unchanged.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'retainers.cancel')] as const,
       request: { params: AgreementIdParamSchema, headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: RetainerCancelApplyRequestSchema } } } },
       responses: { 200: { description: 'Cancelled (or already was): the retainer with its versions and charges, including the prorated or credited final month', content: { 'application/json': { schema: RetainerChargesResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const { previewToken: token, ...body } = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -319,14 +321,14 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           }
         }
         await store.agreements.cancel(organization.id, agreement.id, { cancelEffectiveMonth: preview.outcome.effectiveMonth, cancelEffectiveDate: body.effectiveDate, finalMonth: body.finalMonth }, now);
-        await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'retainer.cancelled', entityType: 'agreement', entityId: agreement.id, metadata: { effectiveMonth: preview.outcome.effectiveMonth, effectiveDate: body.effectiveDate, finalMonth: body.finalMonth, ...(preview.wire.adjustment ? { credit: preview.wire.adjustment.amount } : {}) }, requestId });
+        await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'retainer.cancelled', entityType: 'agreement', entityId: agreement.id, metadata: { effectiveMonth: preview.outcome.effectiveMonth, effectiveDate: body.effectiveDate, finalMonth: body.finalMonth, ...(preview.wire.adjustment ? { credit: preview.wire.adjustment.amount } : {}) }, requestId });
         if (preview.outcome.adjustment && preview.posted) {
           const credit = await store.receivables.credit(organization.id, preview.posted.receivable.id, { amountMinor: preview.outcome.adjustment.amountMinor, netMinor: preview.outcome.adjustment.netMinor, vatMinor: preview.outcome.adjustment.vatMinor, reason: `Retainer cancelled ${body.effectiveDate} (${body.finalMonth})`, effectiveDate: today, requestId }, now);
-          if (credit) await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'receivable.credited', entityType: 'receivable', entityId: credit.receivable.id, metadata: { creditId: credit.credit.id, amount: preview.wire.adjustment?.amount ?? null, source: 'RETAINER_CANCEL', agreementId: agreement.id, settled: credit.receivable.status === 'SETTLED' }, requestId });
+          if (credit) await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'receivable.credited', entityType: 'receivable', entityId: credit.receivable.id, metadata: { creditId: credit.credit.id, amount: preview.wire.adjustment?.amount ?? null, source: 'RETAINER_CANCEL', agreementId: agreement.id, settled: credit.receivable.status === 'SETTLED' }, requestId });
         }
         const fresh = await mustGet(store, organization.id, agreement.id);
         // A PRORATE final month that has not posted yet posts now (at the prorated amount) if its charge date has arrived.
-        await generateCharges(store, organization, fresh, today, now, { actorType: 'API_KEY', actorId: apiKey.id, requestId });
+        await generateCharges(store, organization, fresh, today, now, writeActorOf(c));
       }
       return c.json(await chargesView(organization, agreement.id, today), 200);
     },
@@ -343,9 +345,9 @@ export function retainerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'What was posted', content: { 'application/json': { schema: ReconcileResponseSchema } } }, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
       const now = c.get('now')();
-      const summary = await postDueItems(store, organization, todayFor(organization, now), now, { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') });
+      const summary = await postDueItems(store, organization, todayFor(organization, now), now, writeActorOf(c));
       return c.json(summary, 200);
     },
   );

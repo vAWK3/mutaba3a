@@ -634,3 +634,52 @@ describe('signups:review (MUT-367)', () => {
     expect(await h.store.users.getById(user.id)).toBeNull();
   });
 });
+
+describe('accountant-create (accountant channel, MUT-762)', () => {
+  const create = ['accountant-create', '--email', 'Dana@Books.ps', '--name', 'Dana Books', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem'];
+
+  it('creates the person, approves them to create customers with the default limits, and prints the one-time link', async () => {
+    const h = harness();
+    expect(await h.run(create)).toBe(0);
+    const user = (await h.store.users.findByEmail('dana@books.ps'))!;
+    expect(user.passwordHash).toBeNull();
+    expect(user.accountantAt).not.toBeNull();
+    expect(await h.store.provision.approvalOf(user.id)).toEqual({ enabled: true, createLimitPerDay: null, lookupLimitPerDay: null });
+    const text = h.out.join('\n');
+    expect(text).toContain(user.id);
+    expect(text).toContain('approved to create customers: 50 a day, 100 address checks a day');
+    expect(links(h.out)).toHaveLength(1);
+  });
+
+  it('forwards --create-limit and --lookup-limit, and audits the approval on the personal profile with no actor id', async () => {
+    const h = harness();
+    expect(await h.run([...create, '--create-limit', '20', '--lookup-limit', '300'])).toBe(0);
+    const user = (await h.store.users.findByEmail('dana@books.ps'))!;
+    expect(await h.store.provision.approvalOf(user.id)).toEqual({ enabled: true, createLimitPerDay: 20, lookupLimitPerDay: 300 });
+    expect(h.out.join('\n')).toContain('approved to create customers: 20 a day, 300 address checks a day');
+    const [membership] = await h.store.memberships.listByUser(user.id);
+    const events = (await h.store.audit.list(membership!.organizationId, { action: 'accountant.provisioning_approved' }, { limit: 10, cursor: null })).items;
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actorType: 'ADMIN', actorId: null, entityId: user.id, metadata: { createLimitPerDay: 20, lookupLimitPerDay: 300 } });
+  });
+
+  it('refuses a limit that is not a whole number from 1 to 1000 before creating anyone', async () => {
+    const h = harness();
+    for (const bad of ['0', '1001', 'many', '2.5']) {
+      expect(await h.run([...create, '--create-limit', bad])).toBe(1);
+      expect(h.err.at(-1)).toMatch(/--create-limit must be a whole number from 1 to 1000/);
+    }
+    expect(await h.run([...create, '--lookup-limit', '0'])).toBe(1);
+    expect(await h.store.users.findByEmail('dana@books.ps')).toBeNull();
+  });
+
+  it('says the account exists but is not approved when the approval fails, and still prints the link', async () => {
+    const h = harness();
+    const failing = h.store.provision.setApproval;
+    h.store.provision.setApproval = async () => null;
+    expect(await h.run(create)).toBe(1);
+    h.store.provision.setApproval = failing;
+    expect(links(h.out)).toHaveLength(1);
+    expect(h.err.join('\n')).toMatch(/account dana@books\.ps was created but not approved/);
+  });
+});

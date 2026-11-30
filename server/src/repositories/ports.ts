@@ -12,6 +12,7 @@ import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -361,7 +362,7 @@ export interface IntegrationRepository {
 // ---- MUT-594/595: Malafat seats (ADR-254 D2, D3, D4, D7) ------------------------------------------------------
 
 /** A person's role in Malafat, as its member sync and userinfo name it. */
-export type MalafatRole = 'PARTNER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
+export type MalafatRole = 'PARTNER' | 'BOOKKEEPER' | 'OFFICE_ADMIN' | 'ASSOCIATE' | 'INTERN';
 
 export interface ExternalIdentityRecord {
   id: string;
@@ -1472,7 +1473,8 @@ export interface ReceivableRepository {
    * live ADJUSTMENT row this user created, at `expectedVersion`. `not_found` covers every other row, so a stale
    * answer never reveals a row the user may not touch. MUT-392 (D3): a `dueDate`, when given, moves in the same write.
    */
-  redateAdjustment(organizationId: string, id: string, userId: string, expectedVersion: number, postingDate: IsoDate, dueDate?: IsoDate): Promise<UpdateResult<ReceivableRecord>>;
+  /** MUT-712: `anyMaker` (a Malafat firm, the role already checked) drops the maker condition: an Owed entry any app made. */
+  redateAdjustment(organizationId: string, id: string, userId: string, expectedVersion: number, postingDate: IsoDate, dueDate?: IsoDate, anyMaker?: boolean): Promise<UpdateResult<ReceivableRecord>>;
 }
 
 // ---- Milestone 4: payments, allocations, credits ----------------------------
@@ -1704,11 +1706,17 @@ export interface PaymentRepository {
    * MUT-223: moves a POSTED CAPTURE payment's `receivedOn` (allocations untouched) and bumps `version`; same
    * conditional-write and `not_found` rules as `receivables.redateAdjustment`. The number keeps its year.
    */
-  redateCapture(organizationId: string, paymentId: string, userId: string, expectedVersion: number, receivedOn: IsoDate, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /** MUT-712: `anyMaker` (a Malafat firm, the role already checked) drops the origin and maker conditions: any posted payment. */
+  redateCapture(organizationId: string, paymentId: string, userId: string, expectedVersion: number, receivedOn: IsoDate, at: Date, anyMaker?: boolean): Promise<UpdateResult<PaymentRecord>>;
   /**
    * MUT-481 (D5): sets or clears the receipt number of a POSTED payment on its version, bumping it. `stale` carries the
    * record (REVERSED, or another version) so the caller can tell the two apart; `not_found` for another organization.
    */
+  /**
+   * MUT-712: sets the client of a POSTED payment saved with none (an unsorted Received on a Malafat firm), unallocated.
+   * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
+   */
+  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
   setReceiptNumber(organizationId: string, paymentId: string, expectedVersion: number, receiptNumber: string | null, at: Date): Promise<UpdateResult<PaymentRecord>>;
 }
 
@@ -3250,6 +3258,8 @@ export interface LedgerStore {
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
   vatPeriods: VatPeriodRepository;
+  /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
+  planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -5553,6 +5563,11 @@ export interface IssuingRepository {
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */
   moneyDocumentOn(organizationId: string, paymentId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
+  /**
+   * MUT-712: the first invoice issued for this receivable (an Owed), or null; credit notes and payment requests are not invoices. What an
+   * Owed's correction by role is refused for: an invoiced record changes only through a partner's credit note.
+   */
+  invoiceDocumentOn(organizationId: string, receivableId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
@@ -5634,6 +5649,8 @@ export interface UsageStamp {
   actorUserId: string | null;
   /** MUT-733 (ADR-293): the paid caps and the over-cap gift, decided with the plan (usage/plan-of.ts). Absent = Starter only. */
   caps?: { paidHardCaps: boolean; giftMeter: 'DOCUMENTS' | 'SCANS' | null; giftAvailable: boolean };
+  /** MUT-950: the plans' limits in force when the stamp was made (billing/plan-limits.ts). Absent = the code values. */
+  limits?: LimitsTable;
 }
 
 export interface UsageEventInput extends UsageStamp {
@@ -6175,4 +6192,18 @@ export interface BankStatementReadRepository {
   listExpired(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
   /** Deletes the read; the caller removes its file. Null when there was none (or it is another profile's). */
   remove(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+}
+
+/** MUT-950: stored plan-limit changes (billing/plan-limits.ts decides what they mean). */
+export interface PlanLimitsRepository {
+  /**
+   * Every row, cancelled ones too, oldest first. A few dozen at most: changes are made by hand, a few times a year. The
+   * Prisma store serves them from a one-minute cache (billing/plan-limits-cache.ts); `fresh` reads the database.
+   */
+  rows(options?: { fresh?: boolean }): Promise<PlanLimitRow[]>;
+  /** Appends the changes and cancels the pending rows they replace, in one transaction; returns the rows it appended. */
+  apply(input: { changes: NewPlanLimitChange[]; cancel: { plan: LimitedPlan; field: LimitField }[]; createdBy: string; batchId: string; at: Date }): Promise<PlanLimitRow[]>;
+  /** The instant the person last saw plan-limit changes, or null (never). */
+  seenAtOf(userId: string): Promise<Date | null>;
+  markSeen(userId: string, at: Date): Promise<void>;
 }

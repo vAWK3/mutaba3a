@@ -288,7 +288,7 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, onVat, onSub
         header: t('hosted.clientBooks.cols.action'),
         stickyEnd: true,
         cell: (row) => {
-          const next = nextActionOf(row.state);
+          const next = nextActionOf(row);
           if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
           if (needsPlan(row.client) && row.client) {
             return (

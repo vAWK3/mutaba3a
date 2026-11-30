@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
+import { actorOf, requireScope, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, installmentDueDate, installmentView, postingDateFor, todayFor, validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
@@ -19,7 +19,7 @@ export function installmentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Installments'],
       summary: 'Post a MANUAL installment (idempotent)',
       description: 'Creates the receivable, due per the installment’s or agreement’s payment terms unless dueDate is given. A second call returns the same receivable with created=false.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('agreements:write'), idempotent(store, 'installments.trigger')] as const,
       request: { params: InstallmentIdParamSchema, headers: IdempotencyHeaderSchema, body: { required: false, content: { 'application/json': { schema: TriggerInstallmentRequestSchema } } } },
       responses: {
@@ -32,7 +32,8 @@ export function installmentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
+      const who = actorOf(c);
       const body = (c.req.valid('json') ?? {}) as { dueDate?: string | undefined };
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -57,7 +58,7 @@ export function installmentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         throw new ApiError('CONFLICT', 'The installment changed while posting; retry', { reason: 'VERSION_MISMATCH', currentVersion: latest.version });
       }
       if (result.created) {
-        await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'installment.posted', entityType: 'installment', entityId: installment.id, metadata: { agreementId: agreement.id, receivableId: result.receivable.id, trigger: 'MANUAL', dueDate }, requestId: c.get('requestId') });
+        await store.audit.append({ organizationId: organization.id, actorType: who.actorType, actorId: who.actorId, action: 'installment.posted', entityType: 'installment', entityId: installment.id, metadata: { agreementId: agreement.id, receivableId: result.receivable.id, trigger: 'MANUAL', dueDate }, requestId: c.get('requestId') });
       }
       const view = installmentView(result.installment, agreement, today, { paidMinor: result.receivable.paidMinor, creditedMinor: result.receivable.creditedMinor });
       return c.json({ installment: serializeInstallment({ installment: result.installment, currency: agreement.currency, ...view }), receivable: serializeReceivable(result.receivable, today), created: result.created }, result.created ? 201 : 200);

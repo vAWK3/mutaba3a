@@ -60,7 +60,7 @@ export interface ReconnectReminderSummary {
 
 export interface ReconnectReminderOptions {
   /** The unguarded store: a job, not a principal's request. */
-  store: Pick<LedgerStore, 'issuing' | 'organizations' | 'users' | 'email' | 'billing' | 'memberships' | 'integrations'>;
+  store: Pick<LedgerStore, 'issuing' | 'organizations' | 'users' | 'email' | 'billing' | 'memberships' | 'integrations' | 'planLimits'>;
   mailer: Mailer;
   logger: Logger;
   now: Date;

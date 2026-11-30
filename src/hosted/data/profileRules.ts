@@ -34,6 +34,20 @@ export function ownsItsRecords(profile: Pick<HostedProfile, 'owned' | 'managedIn
 }
 
 /**
+ * MUT-712 (ADR-367): a firm Malafat feeds. Its money is the person's role's to write, not ownership's: the server
+ * publishes what the role may do (`income`, `access`), and the portal reads that instead of `owned`, so a Bookkeeper
+ * (who owns nothing) and a Partner (who owns the firm but not its records) both act by role.
+ */
+export function isMalafatMoney(profile: Pick<HostedProfile, 'writerOfRecord'>): boolean {
+  return profile.writerOfRecord === 'MALAFAT';
+}
+
+/** Whether the portal may offer money writes here at all: a Malafat firm by role (the published rules decide which), anything else by ownership. */
+export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'writerOfRecord'>): boolean {
+  return isMalafatMoney(profile) || ownsItsRecords(profile);
+}
+
+/**
  * A firm whose members Malafat syncs, as one of the partners who own it: Manage profiles still opens it, read-only,
  * so its Sharing row (accountants, links) is reachable there too. Its name, type and members stay Malafat's.
  */

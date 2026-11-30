@@ -1,4 +1,4 @@
-import { ownsItsRecords } from '../data/profileRules';
+import { isMalafatMoney, ownsItsRecords } from '../data/profileRules';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { incomeAffordancesFor } from '../data/incomeAffordances';
@@ -18,6 +18,16 @@ import { LockIcon } from './Icons';
  */
 export function ReadOnlyNotice({ profile }: { profile: HostedProfile }) {
   const t = useT();
+  // MUT-712: on a Malafat firm the role decides; a role that records no income gets the one line, anything else none.
+  if (isMalafatMoney(profile)) {
+    if (incomeAffordancesFor(profile).kinds.length > 0) return null;
+    return (
+      <p className="hp-readonly" role="note">
+        <LockIcon />
+        <span>{t('hosted.readOnly.role')}</span>
+      </p>
+    );
+  }
   if (ownsItsRecords(profile)) {
     if (incomeAffordancesFor(profile).kinds.length > 0) return null;
     return (

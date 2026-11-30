@@ -6,6 +6,7 @@ import { sessionAccessFor } from '../auth/writability.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-453 (ADR-206): a person reverses a payment and credits what is owed on a profile whose payments they may write.
@@ -180,8 +181,9 @@ describe('MUT-453: a person reverses a payment on their own profile', () => {
     expect((await read(res)).error.details).toMatchObject({ reason: 'REASON_RESERVED' });
   });
 
-  it('on a Malafat-connected profile → 403 READ_ONLY_PROFILE before any lookup', async () => {
+  it('on a Malafat-connected profile, a Submitter → 403 READ_ONLY_PROFILE before any lookup (MUT-712)', async () => {
     const { h, m, u } = await setup();
+    await reroleMember(h.store, u.id, m.id, 'SUBMITTER');
     const res = await reverse(h, u.as(m.id), MISSING);
     expect(res.status).toBe(403);
     expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { domain: 'payments', writerOfRecord: 'MALAFAT' } });
@@ -243,8 +245,9 @@ describe('MUT-453: a person credits what is owed on their own profile', () => {
     expect((await credit(h, device(u.personal), receivableId, '10.00')).status).toBe(201);
   });
 
-  it('on a Malafat-connected profile → 403 READ_ONLY_PROFILE before any lookup', async () => {
+  it('on a Malafat-connected profile, a Bookkeeper credits no Owed → 403 READ_ONLY_PROFILE before any lookup (MUT-712)', async () => {
     const { h, m, u } = await setup();
+    await reroleMember(h.store, u.id, m.id, 'BOOKKEEPER');
     const res = await credit(h, u.as(m.id), MISSING, '1.00');
     expect(res.status).toBe(403);
     expect((await read(res)).error).toMatchObject({ code: 'READ_ONLY_PROFILE', details: { domain: 'payments', writerOfRecord: 'MALAFAT' } });
@@ -275,7 +278,8 @@ describe('MUT-453: /v1/me tells the truth about corrections (D1, owner-only)', (
     const firm = await settledOwed(h, u.as, gone.id);
     expect((await reverse(h, u.as(gone.id), firm.paymentId)).status).toBe(403);
     expect((await credit(h, u.as(gone.id), firm.receivableId, '1.00')).status).toBe(403);
-    expect((await reverse(h, u.as(m.id), MISSING)).status).toBe(403);
+    // MUT-712: on a Malafat firm the role decides, not ownership: a Partner reaches the lookup (404 for a payment that isn't there).
+    expect((await reverse(h, u.as(m.id), MISSING)).status).toBe(404);
   });
 });
 

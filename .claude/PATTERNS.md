@@ -2955,6 +2955,10 @@ A "to do" that follows from the ledger (a document due, an income class) is a pu
 ### Pattern: a split that must reconcile is computed per item and summed, and a property test checks the sum (MUT-660)
 `splitIncome` adds each payment's split, so All = Invoice + Not for invoice holds by construction; a seeded random test asserts it for every currency.
 
+## Pattern: a plan's limit is read from the table in force, never from `PLAN_LIMITS` (MUT-950, ADR-366)
+**Where**: `server/src/billing/plan-limits.ts` (pure), `plan-limits-store.ts` (`limitsOf`, `highWaterLimitsOf`), `store.planLimits`; the stamp carries `limits`.
+**Rule**: code that needs a number from `PLAN_LIMITS` takes a `LimitsTable` (`limitsOf(store, now)`, or `stamp.limits` on a metered action) and passes it to `capOf`, `hardCapOf`, `stockLimitOf`, `meterView` or `usageView`; the optional `table` defaults to the code values, which is only for pure unit tests. The lock against existing businesses uses `highWaterLimitsOf`, never the number in force. A new limit field is added to `PlanLimits`, `LIMIT_FIELDS` and the schema, not read ad hoc.
+
 ## Pattern: plan names, rank and limits live only in `billing/plans.ts` (MUT-702, ADR-275)
 **Where**: `server/src/billing/plans.ts`; read by `billing/entitlement.ts` (rank) and `routes/billing.ts` (`currentPlan`).
 **Rule**: any code that compares plans, picks the better one, decides when a change takes effect, or reads a plan's limits imports `RANK`, `changeTimingOf`, `nextPlanAbove`, `PLAN_LIMITS` or `currentPlanOf` from `plans.ts`. Never compare tiers by hand (`tier === 'FIRM'`) and never spell a limit elsewhere. `plans.ts` stays pure and provider-neutral: no payment provider, price or lookup key (those belong to the provider adapter, MUT-702 Part B).

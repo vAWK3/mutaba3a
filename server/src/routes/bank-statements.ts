@@ -160,7 +160,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
 
   /** One scan on the payer's monthly meter, refused at a hard cap (Starter's). Checked before the file is stored. */
   async function assertScanRoom(c: Context<AppEnv>, stamp: UsageStamp, now: Date): Promise<number | null> {
-    const cap = hardCapOf(stamp.plan, 'SCANS', stamp.caps);
+    const cap = hardCapOf(stamp.plan, 'SCANS', stamp.caps, stamp.limits);
     if (cap === null) return null;
     const used = (await store.usage.countersFor(stamp.subjectKey, [usageMonthOf(now)])).find((x) => x.meter === 'SCANS')?.count ?? 0;
     if (used >= cap) throw scanLimit(stamp, now, c.get('planCheckout') ?? false, used, cap);

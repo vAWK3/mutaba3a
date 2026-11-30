@@ -165,6 +165,9 @@ export const IntegrationStatusResponseSchema = z
     /** Scopes Malafat needs for the full Money experience, and which of them this key lacks. */
     requiredScopes: z.array(ScopeSchema),
     missingScopes: z.array(ScopeSchema),
+    /** MUT-717: scopes Malafat uses when held (expenses:read, to show a firm’s costs); never required. */
+    optionalScopes: z.array(ScopeSchema),
+    missingOptionalScopes: z.array(ScopeSchema),
     integration: IntegrationSchema.nullable(),
     server: z.object({ version: z.string(), apiVersion: z.literal('v1'), time: z.string().datetime() }),
   })
@@ -648,6 +651,23 @@ const BillingAccountantPlanSchema = z
 
 const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ description: 'Null: no limit on this plan (Malafat, no plan, legacy Freelancer, or Starter until MUT-731).' });
 
+/** MUT-950: one plan's four limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
+export const PlanLimitsSchema = z
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int() })
+  .openapi('PlanLimits');
+
+/** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
+export const PlanNoticeSchema = z
+  .object({
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth']),
+    from: z.number().int(),
+    to: z.number().int(),
+    direction: z.enum(['increase', 'decrease']),
+    effectiveFrom: z.string().datetime().openapi({ description: 'Now for an increase; the first of the next Asia/Jerusalem month for a decrease.' }),
+    announcedAt: z.string().datetime().openapi({ description: 'Send the latest one back as `through` to POST /v1/billing/plan-limits-seen.' }),
+  })
+  .openapi('PlanNotice');
+
 /** MUT-735 (ADR-281): this Asia/Jerusalem month's usage against the payer's plan. */
 export const BillingUsageSchema = z
   .object({
@@ -686,12 +706,7 @@ export const BillingPlanSchema = z
   .object({
     plan: z.enum(['solo', 'business', 'firm']),
     catalog: z.object({ ILS: CatalogPairSchema, USD: CatalogPairSchema }),
-    limits: z.object({
-      businesses: z.number().int(),
-      partners: z.number().int(),
-      documentsPerMonth: z.number().int(),
-      scansPerMonth: z.number().int(),
-    }),
+    limits: PlanLimitsSchema,
     /**
      * MUT-703: the launch offer on this plan's yearly price while its coupon runs (whether this person gets it is
      * `offer.eligible`); null otherwise. Additive since 1.210.0-mut703.
@@ -806,6 +821,8 @@ export const BillingOverviewSchema = z
     currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
+    /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
+    planNotices: z.array(PlanNoticeSchema).optional(),
     /**
      * MUT-731 (ADR-284): the free plan. `chosenAt`: when the person chose "Continue free on Starter" (null: never).
      * `canContinueFree`: they are read-only after cancelling a paid plan and may move to Starter now (POST
@@ -1312,7 +1329,9 @@ export const HostedProfileSchema = z
         received: z.boolean(),
         owed: z.boolean(),
         /** For Received: `linked-required` means a client is required and must be one Malafat has linked (customer.externalReference set). */
-        customer: z.enum(['optional', 'linked-required']),
+        customer: z.enum(['optional', 'linked-required', 'linked-or-none']),
+        /** MUT-712: Owed must name a matter (422 PROJECT_REQUIRED_FOR_OWED). `linked-or-none` (a Malafat firm): Received may name no client; a client it names must be Malafat-linked. */
+        owedNeedsMatter: z.boolean(),
       })
       .openapi('IncomeCaptureRules'),
     /** MUT-120: true on the signed-in user's own personal profile (exactly one), false everywhere else. Clients read this, not writerOfRecord. */
@@ -4083,6 +4102,9 @@ export const SetReceiptNumberRequestSchema = z
   .object({ receiptNumber: z.string().max(200).nullable().openapi({ description: 'Trimmed, 1–64 characters, no control characters (else 422 RECEIPT_NUMBER_INVALID); null clears it.' }) })
   .openapi('SetReceiptNumberRequest');
 
+/** MUT-712: link an unsorted payment (saved with no client) to a client Malafat has linked. */
+export const LinkPaymentClientRequestSchema = z.object({ customerId: z.string().uuid() }).openapi('LinkPaymentClientRequest');
+
 export const AllocatePaymentRequestSchema = z
   .object({ allocations: z.array(AllocationRequestSchema).min(1).max(200), previewToken: z.string().length(64) })
   .openapi('AllocatePaymentRequest');
@@ -5051,6 +5073,8 @@ const expenseBucket = { total: AmountSchema, count: z.number().int() };
 export const ExpenseSummaryQuerySchema = z.object({
   from: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to the first of this month in the organization timezone' }),
   to: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to the last of this month' }),
+  customerId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency' }),
+  projectId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this matter’s expenses' }),
 });
 export const ExpenseSummarySchema = z
   .object({
@@ -5665,7 +5689,7 @@ export const SyncMembersRequestSchema = z
         z.object({
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
-          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER' }),
+          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)

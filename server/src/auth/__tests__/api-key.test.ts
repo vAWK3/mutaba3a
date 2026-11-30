@@ -76,18 +76,18 @@ describe('session-only scopes (MUT-42 D4)', () => {
     'summaries:read', 'audit:read',
   ];
 
-  it('leaves the key vocabulary Malafat sees exactly as it was', () => {
-    expect([...SCOPES]).toEqual(KEY_VOCABULARY);
+  it('leaves the key vocabulary Malafat sees as it was, plus the optional expenses:read (MUT-717)', () => {
+    expect([...SCOPES]).toEqual([...KEY_VOCABULARY, 'expenses:read']);
     expect([...MALAFAT_REQUIRED_SCOPES]).toEqual(KEY_VOCABULARY);
   });
 
-  it('never issues an expense scope to a key', () => {
-    expect(parseScopes(['payments:read', 'expenses:read'])).toEqual({ ok: false, invalid: ['expenses:read'] });
+  it('issues expenses:read to a key (MUT-717) but never expenses:write', () => {
+    expect(parseScopes(['payments:read', 'expenses:read'])).toMatchObject({ ok: true });
     expect(parseScopes(['expenses:write'])).toEqual({ ok: false, invalid: ['expenses:write'] });
   });
 
   it('grants both expense scopes to a session, from the matrix', () => {
-    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:read', 'expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write']);
+    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write']);
     expect(sessionScopes()).toEqual(expect.arrayContaining(['expenses:read', 'expenses:write']));
   });
 

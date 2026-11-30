@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
-import { MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
+import { canConnectToMalafat } from '../personal-profile.js';
+import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -53,6 +54,8 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
           apiKey: serializeApiKey(apiKey),
           requiredScopes: [...MALAFAT_REQUIRED_SCOPES],
           missingScopes: missingScopes(apiKey.scopes, MALAFAT_REQUIRED_SCOPES),
+          optionalScopes: [...MALAFAT_OPTIONAL_SCOPES],
+          missingOptionalScopes: missingScopes(apiKey.scopes, MALAFAT_OPTIONAL_SCOPES),
           integration: integration ? serializeIntegration(integration) : null,
           server: { version, apiVersion: 'v1' as const, time: c.get('now')().toISOString() },
         },
@@ -68,7 +71,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       tags: ['Integration'],
       summary: 'Sync the firm’s members and roles from Malafat (MUT-594)',
       description:
-        'The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), OFFICE_ADMIN → BOOKKEEPER, ASSOCIATE and INTERN → SUBMITTER. ' +
+        'The full list, every time: the server adds, re-roles and removes. PARTNER → OWNER (owns the firm: accountants, share links), BOOKKEEPER → BOOKKEEPER (money only, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712). ' +
         'A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. ' +
         'Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A.',
       security: [{ apiKey: [] }],
@@ -135,7 +138,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         200: { description: 'Already bound to this tenant', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         201: { description: 'Bound', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         409: {
-          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE)',
+          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)',
           content: { 'application/json': { schema: ErrorEnvelopeSchema } },
         },
         422: { description: 'Validation or idempotency-key failure', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -155,6 +158,12 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
           });
         }
         return c.json({ integration: serializeIntegration(existing), created: false }, 200);
+      }
+
+      // MUT-721 (ADR-367 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
+      // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
+      if (!existing && !canConnectToMalafat(organization)) {
+        throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);

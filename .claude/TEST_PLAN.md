@@ -5221,7 +5221,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Integration | `pages/client-books/__tests__/DeskCustomers.test.tsx` | badges and actions, chips, an unapproved accountant, the empty state, Add customer (body, key, code, banners), the Customer drawer (new code, change email, claimed meanwhile), Take card (body, Stripe, marker), Activating and polling to Active |
 | Integration | `pages/client-books/__tests__/ClientBooks.test.tsx` (existing) | the plain desk still works with the new columns |
 | Parity | `i18n/__tests__/parity.test.ts` | the `hosted.desk.*` keys in both languages |
-| release-qa | `qa/features/portal/accountant-desk.yaml`, `qa/specs/portal/accountant-desk.spec.ts` | add (with Arabic at 375 px), code, take-card, claimed |
+| release-qa | `qa/features/portal/accountant-desk.yaml`, `qa/specs/portal/accountant-desk.spec.ts` | add (with Arabic at 375 px), code, take-card (with prices), add-card, claimed |
+| Unit | `data/__tests__/billingPlans.planPrices.test.ts` (2026-11-30) | `planPriceRowsOf`: both intervals in the country's currency with Israeli VAT, dollars elsewhere, both currencies before a country, none when unsold |
+
+2026-11-30 follow-up: Take card only before the claim (ADR-295 addendum). `deskRules.test.ts` covers the new next action (Take card unclaimed and unpaid, New code on a locked code, nothing once paid or claimed) and Activating before the claim; `DeskCustomers.test.tsx` covers Take card straight after Add (code kept, country preset, Back, Done), no Take card once claimed, and the prices with and without VAT.
 
 ## MUT-770 — CodeReveal, the Activating poll and motion (2026-11-27)
 
@@ -5379,6 +5382,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/__tests__/queryClient.test.ts` (role refusal re-reads `/v1/me`), `components/__tests__/expenseApiErrors.test.ts` (role refusal toast), `server/src/__tests__/routes-firm-roles.test.ts` (`income` false for a submitter, true for a bookkeeper).
 - QA `@portal.firm-roles.submitter-expenses-only`, `@portal.firm-roles.bookkeeper-keeps-everything`.
 
+## MUT-950 — plan limits as data (2026-11-29, ADR-366)
+- `server/src/billing/__tests__/plan-limits.test.ts`, `plan-limits-notices.test.ts`, `plan-limits-patch.test.ts`, `plan-limits-cache.test.ts`: AC1 code values with no rows, AC2 an increase effective now, AC3 a decrease on the first instant of next month (December rollover, summer offset), per-field split, a new change cancelling a pending one, AC5 validation on the timeline, the high-water mark, the notices cursor, the patch against the end state, the one-minute cache (AC7).
+- `server/src/billing/__tests__/business-cap.test.ts`, `usage/__tests__/pure.test.ts`: the lock and the caps follow a table (AC4).
+- `server/src/repositories/__tests__/store-contract-plan-limits.ts` (memory and Prisma): append, cancel only pending, history, the cursor moves forward only.
+- `server/src/__tests__/plan-limits-routes.test.ts`: public `GET /v1/plans` (shape, 304), `/admin/v1/plan-limits`, Starter's 409 at a raised and a lowered number (AC6), the notice shows once; `route-security` and `billing-gate-routes` classify the new routes.
+- QA: `plan-limits-increase`, `plan-limits-decrease` (`portal-selfservice.usage`).
+
 ## MUT-791 — bank statement reading (2026-11-29, ADR-362)
 - `server/src/bank-statements/__tests__/read.test.ts`: AC1 a two-page card statement (sections, page break with a repeated header, foreign purchase with its own currency, instalment, refund, continuation line, fee note skipped, section totals checked, a missing row reported); AC2 each unreadable reason; an Arabic dinar bank statement by debit/credit column; an English text-only statement signed by minus and balance; year-less dates; date order; money tokens; row keys.
 - `server/src/bank-statements/__tests__/job.test.ts`: AC3 one window per run, a retry resumes at the failed window, exhausted after 3, the sweep's 30-minute give-up and 7-day delete (file and row), the 2,000-row cap, an OCR service without page totals.
@@ -5393,3 +5403,21 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 
 ## MUT-596 + MUT-305 — second way in on Spent (2026-11-29)
 - `MalafatAccountScreens.test.tsx` › "for a firm submitter, who lands on Spent": the card shows on Spent, Not now hides it, and a person who can see Home does not get it on Spent. QA `first-sign-in` and `second-way-in` (portal-selfservice) cover it live.
+
+## Malafat firm money by role (MUT-712, 2026-11-29)
+- Server: role matrix for POST /v1/income (Partner/Bookkeeper/Submitter), /v1/me rules, corrections by role whichever app made the record, `expenses:read` key reads and refused writes, key money writes refused behind the switch, categories editable on a firm (`income-routes.test.ts`, `writability.test.ts`, `store-guard.test.ts`, `compose.test.ts`).
+- Portal: affordances by published rules (`incomeAffordances.test.ts`), the form's matter rule (`incomeForm.test.ts`); release-QA `portal.malafat-money.*` (3 flows, passed against the dev server).
+- Phone: `auth_test.dart`, `income_corrections_test.dart`.
+
+
+## MUT-718 follow-up: payments through the person token (2026-11-29)
+- `server/src/__tests__/routes-delegated-payments.test.ts`: a Partner previews, records and corrects as themself (audit USER via malafat, payment names them); a Bookkeeper allocates later; a Submitter is 403 with the role; an invoiced payment is 409 HAS_DOCUMENT; the key is unchanged.
+- `route-security.test.ts`: the five engine routes are the only delegated routes a session does not reach.
+
+## MUT-718 follow-up: agreements and retainers through the person token (2026-11-30)
+- `server/src/__tests__/routes-delegated-agreements.test.ts`: a Partner previews, creates and cancels an agreement and a retainer as themself (audit USER via malafat); a Bookkeeper previews but is refused on create; a portal session of the same Partner still can't; the key is unchanged.
+- `route-security.test.ts`: `PERSON_AGREEMENT_OPERATIONS` are the only delegated routes besides the allocation engine that no session reaches.
+
+## Accountant CLI: accountant-create (2026-11-30)
+- `server/src/scripts/__tests__/users-cli.test.ts` (`accountant-create`): creates and approves with the default limits and prints one link; forwards both limits and audits ADMIN with no actor id on the personal profile; refuses a limit outside 1 to 1000 before creating anyone; an approval that fails leaves the account, prints the link and says it is not approved.
+

@@ -6,3 +6,9 @@
 export const PERSON = [{ session: [] }, { deviceSession: [] }];
 
 export const PERSON_OR_MALAFAT = [{ session: [] }, { deviceSession: [] }, { delegated: [] }];
+
+/**
+ * MUT-717 (ADR-367): a read Malafat's key may also make, on the firm its integration is connected to (the route checks
+ * that; a key on any other profile is refused). Writes never take this.
+ */
+export const PERSON_OR_MALAFAT_KEY_READ = [...PERSON_OR_MALAFAT, { apiKey: [] }];

@@ -1,13 +1,14 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { actorOf, keyAuth, postingActorOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { actorOf, keyAuth, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { isOwnCapture, isOwnProfile, redateTo } from '../income/compose.js';
+import { writeRefusal } from '../auth/writability.js';
+import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo, resolveIncomeLinks } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { eligibleFor, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
@@ -35,6 +36,7 @@ import {
   PaymentSchema,
   ReversePaymentRequestSchema,
   SetReceiptNumberRequestSchema,
+  LinkPaymentClientRequestSchema,
   UpdatePaymentRequestSchema,
 } from '../schemas.js';
 import { outstandingMinor, receivableStatus, serializeAllocation, serializePayment, type CapturedBy } from '../serializers.js';
@@ -58,6 +60,26 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const keyActorOf = (c: Parameters<typeof keyAuth>[0]): Actor => {
     const { organization, apiKey } = keyAuth(c);
     return { organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') };
+  };
+
+  /**
+   * MUT-718: the allocation engine takes the firm-wide key or Malafat acting as the person (delegated token, on a
+   * Malafat firm); the audit says which. The role table is the scope check's (payments:write is held by a Partner or a
+   * Bookkeeper only), so nothing here compares a role.
+   */
+  const moneyActorOf = (c: Parameters<typeof keyAuth>[0]): Actor => {
+    const auth = c.get('auth');
+    return auth.kind === 'apiKey' ? keyActorOf(c) : { organizationId: auth.organization.id, actorType: 'USER', actorId: auth.user.id, requestId: c.get('requestId') };
+  };
+  /** The person a payment names as its maker; a key's payment names nobody. */
+  const createdByOf = (c: Parameters<typeof keyAuth>[0]): string | null => {
+    const auth = c.get('auth');
+    return auth.kind === 'session' ? auth.user.id : null;
+  };
+  /** Due items billed first: the key as itself, a person as SYSTEM on the unguarded store (the catch-up is not their write). */
+  const postLazily = async (c: Context<AppEnv>, organization: Organization, today: IsoDate, now: Date) => {
+    const lazy = lazyPostingOf(c, store);
+    await postDueItems(lazy.store, organization, today, now, lazy.actor);
   };
 
   /** MUT-453: reverse takes a key or a person; the audit says which. */
@@ -173,7 +195,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Preview a payment’s allocations and the balances they would leave',
       description: 'Writes nothing. Give `customerId`, `currency`, `amount` for a new payment, or `paymentId` to allocate a posted payment’s unallocated funds. Explicit `allocations` win over `strategy`; neither leaves everything unallocated. The token covers the allocation set and the version of every eligible receivable, so a payment or credit posted in between is refused with 409 PREVIEW_STALE at post time.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('payments:read')] as const,
       request: { body: jsonBody(AllocationPreviewRequestSchema) },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: AllocationPreviewResponseSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -183,7 +205,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const body = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
-      await postDueItems(store, organization, today, now, postingActorOf(c));
+      await postLazily(c, organization, today, now);
       const src = await source(organization, body);
       const explicit = parseAllocations(body.allocations, src.currency);
       const { eligible, value, balances, token } = await plan(organization, src, explicit, body.strategy, today);
@@ -218,14 +240,14 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Record a payment with its allocations, from a preview',
       description: 'One transaction: the payment, its allocations, every allocated receivable’s paid amount and status, and the payment number PAY-YYYY-NNNN. The previewToken must match the allocation set and the current receivable balances (409 PREVIEW_STALE otherwise). Unallocated funds stay on the payment. MUT-709: a retry with the same Idempotency-Key after a 5xx answers with the payment the earlier attempt recorded, never a second one.',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'payments.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreatePaymentRequestSchema) },
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
       const { organization } = c.get('auth');
-      const actor = keyActorOf(c);
+      const actor = moneyActorOf(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -250,7 +272,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // date, or move it later, even below the floor: the reversal has already committed, and refusing the second
       // step would leave the money with no payment at all (ADR-086).
       if (replacedOn === null || compareIsoDates(body.receivedOn, replacedOn) < 0) assertNotTooOld(body.receivedOn, today, 'receivedOn');
-      await postDueItems(store, organization, today, now, { actorType: 'API_KEY', actorId: actor.actorId, requestId: actor.requestId });
+      await postLazily(c, organization, today, now);
       const src = await source(organization, { customerId: body.customerId, currency: body.currency, amount: body.amount });
       const explicit = parseAllocations(body.allocations, src.currency) ?? [];
       const { value, token } = await plan(organization, src, explicit, undefined, today);
@@ -264,7 +286,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let created;
       try {
         created = await store.payments.create(
-          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: null, origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey },
+          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey },
           now,
         );
       } catch (err) {
@@ -348,18 +370,21 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Change the date of a payment you recorded (optimistic, If-Match)',
       description:
         'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year.',
-      security: [{ session: [] }, { deviceSession: [] }],
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdatePaymentRequestSchema) },
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole } = sessionAuth(c);
+      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
       const now = c.get('now')();
       const receivedOn = redateTo(c.req.valid('json').receivedOn, 'received', organization, now, 'receivedOn');
       const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
       const payment = await store.payments.getById(organization.id, c.req.valid('param').paymentId);
-      if (!payment || !isOwnProfile(organization, user.id, membershipRole) || !isOwnCapture(payment, user.id)) throw notFound();
+      // MUT-712: on a Malafat firm the role decides and any posted payment is the person's to re-date, whichever app made it.
+      const mayDate = mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received');
+      if (!payment || !mayDate || (writerOfRecord === 'MALAFAT' ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
+      await assertNoMoneyDocument(store, organization.id, payment.id);
       const updated = await redateOwnCapture(store, c, payment, receivedOn, notFound);
       return c.json(await viewOf(organization.id, updated, todayFor(organization, now)), 200);
     },
@@ -402,6 +427,43 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
+  // ---- MUT-712: link an unsorted payment to a client later ----
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/payments/{paymentId}/client',
+      tags: ['Payments'],
+      summary: 'Link a payment saved with no client to a client (optimistic, If-Match)',
+      description:
+        'For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
+      middleware: [requireScope('payments:write'), ifMatch()] as const,
+      request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(LinkPaymentClientRequestSchema) },
+      responses: { 200: { description: 'Linked', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+      const now = c.get('now')();
+      if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received')) {
+        if (writerOfRecord === 'MALAFAT') throw writeRefusal('payments', writerOfRecord, membershipRole);
+        throw notOwner();
+      }
+      const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      if (payment.status !== 'POSTED') throw alreadyReversed(payment);
+      if (payment.customerId) throw new ApiError('CONFLICT', 'This payment already has a client', { reason: 'ALREADY_LINKED' });
+      if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry', { reason: 'ALREADY_ALLOCATED' });
+      await assertNoMoneyDocument(store, organization.id, payment.id);
+      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: c.req.valid('json').customerId, projectId: null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      const expected = c.get('expectedVersion');
+      if (payment.version !== expected) throw versionMismatch(payment.version);
+      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such payment');
+      if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, version: result.record.version }, requestId: c.get('requestId') });
+      return c.json(await viewOf(organization.id, result.record, todayFor(organization, now)), 200);
+    },
+  );
+
   // ---- allocate later ----
   app.openapi(
     createRoute({
@@ -409,18 +471,18 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/payments/{paymentId}/allocations',
       tags: ['Payments'],
       summary: 'Allocate a posted payment’s unallocated funds, from a { paymentId } preview',
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'payments.allocate')] as const,
       request: { params: PaymentIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(AllocatePaymentRequestSchema) },
       responses: { 200: { description: 'Allocated', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
       const { organization } = c.get('auth');
-      const actor = keyActorOf(c);
+      const actor = moneyActorOf(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const today = todayFor(organization, now);
-      await postDueItems(store, organization, today, now, { actorType: 'API_KEY', actorId: actor.actorId, requestId: actor.requestId });
+      await postLazily(c, organization, today, now);
       const src = await source(organization, { paymentId: c.req.valid('param').paymentId });
       const explicit = parseAllocations(body.allocations, src.currency) ?? [];
       const { value } = await plan(organization, src, explicit, undefined, today);
@@ -449,8 +511,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/payments/{paymentId}/reverse',
       tags: ['Payments'],
       summary: 'Reverse a payment: every allocation undone, status REVERSED',
-      description: 'Whole and final (brief decision 4). A replay with the same Idempotency-Key returns the same result; any other request on an already reversed payment is refused with 409 ALREADY_REVERSED. A reversal that collides with another write on the same receivables is refused with 409 VERSION_MISMATCH and changes nothing; send it again with a new Idempotency-Key. Record a corrected payment with replacesPaymentId afterwards. MUT-709: a payment an issued receipt or invoice-receipt stands on is refused with 409 HAS_DOCUMENT (details documentId, docType, number); issue a credit note instead. MUT-453: a session or device session may reverse on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only a payment a person recorded (origin CAPTURE) that paid only entries a person recorded; any other is 404.',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+      description: 'Whole and final (brief decision 4). A replay with the same Idempotency-Key returns the same result; any other request on an already reversed payment is refused with 409 ALREADY_REVERSED. A reversal that collides with another write on the same receivables is refused with 409 VERSION_MISMATCH and changes nothing; send it again with a new Idempotency-Key. Record a corrected payment with replacesPaymentId afterwards. MUT-709: a payment an issued receipt or invoice-receipt stands on is refused with 409 HAS_DOCUMENT (details documentId, docType, number); issue a credit note instead. MUT-453: a session or device session may reverse on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only a payment a person recorded (origin CAPTURE) that paid only entries a person recorded; any other is 404. MUT-712: on a Malafat firm the role decides (a Partner or Bookkeeper reverses a payment any app recorded) and Malafat reaches it as the person with its delegated token.',
+      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'payments.reverse')] as const,
       request: { params: PaymentIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ReversePaymentRequestSchema) },
       responses: { 200: { description: 'Reversed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -461,8 +523,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-453 (D1, owner-only, qa-reconcile): a person corrects money only on a profile they own (its creator or a
       // co-owner), before any lookup; a firm's members, a disconnected Malafat firm's included, never.
       if (actor.actorType === 'USER') {
-        const { organization: org, user, membershipRole } = sessionAuth(c);
-        if (!isOwnProfile(org, user.id, membershipRole)) throw notOwner();
+        const { organization: org, user, membershipRole, writerOfRecord } = sessionAuth(c);
+        if (writerOfRecord === 'MALAFAT') {
+          if (!mayCorrectMoney(org, user.id, membershipRole, writerOfRecord, 'received')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        } else if (!isOwnProfile(org, user.id, membershipRole)) throw notOwner();
       }
       const now = c.get('now')();
       const today = todayFor(organization, now);
@@ -471,14 +535,16 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
       // MUT-453 (review D5): a disconnected Malafat firm reads as writer-null, so its session holds payments:write; Malafat's
       // own payments stay its to reverse. 404, not 403, as settle answers for a receivable it may not touch.
-      if (actor.actorType === 'USER' && payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
+      // MUT-712: on a Malafat firm a person reverses any payment their role covers, whichever app made it.
+      const onMalafat = actor.actorType === 'USER' && sessionAuth(c).writerOfRecord === 'MALAFAT';
+      if (actor.actorType === 'USER' && !onMalafat && payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       if (payment.status === 'REVERSED') throw alreadyReversed(payment);
       // MUT-709: never the money an issued receipt or invoice-receipt stands on.
       await assertNoMoneyDocument(store, organization.id, payment.id);
       const allocations = await store.payments.listAllocations(organization.id, payment.id);
       // MUT-453 (review fix): a person's reversal never reopens an entry Malafat posted (an installment or retainer
       // charge its key once applied this capture to); like undo's ALREADY_ALLOCATED, only what a person put on the books.
-      if (actor.actorType === 'USER' && allocations.length > 0) {
+      if (actor.actorType === 'USER' && !onMalafat && allocations.length > 0) {
         const targets = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
         if (targets.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       }
@@ -499,11 +565,11 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
   /** Both correction routes: the key's own posting, the original read and checked, the body composed. */
   async function correction(c: Context<AppEnv>, body: CorrectionBody) {
-    const { organization } = keyAuth(c);
+    const { organization } = c.get('auth');
     const now = c.get('now')();
     const today = todayFor(organization, now);
-    // R10: due items are billed first, as record does; the key's own guarded store and actor (never lazyPostingOf).
-    await postDueItems(store, organization, today, now, postingActorOf(c));
+    // R10: due items are billed first, as record does (MUT-718: a person's catch-up posts as SYSTEM, the key's as itself).
+    await postLazily(c, organization, today, now);
     const payment = await mustGetPayment(organization.id, c.req.param('paymentId')!);
     await assertCorrectable(store, organization.id, payment);
     const given = body.receiptNumber === undefined ? undefined : receiptNumberOf(body.receiptNumber);
@@ -518,7 +584,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Preview correcting a recorded payment: its reversal, the new allocations and the balances after',
       description: `Writes nothing. The allocation preview's fields, plus \`reversal\` (what the original's reversal releases) and the receiptNumber the corrected payment will carry. \`balances\` run from the ledger now to the ledger after the correction; \`eligible\` lists the receivables as they would read once the original is reversed. reasonCode and note are optional here and not part of the token. The token covers the original and its version, the body, and the version of every receivable involved, so anything that moves in between is 409 PREVIEW_STALE at correct. ${CORRECT_RULES}`,
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('payments:read')] as const,
       request: { params: PaymentIdParamSchema, body: jsonBody(CorrectPaymentPreviewRequestSchema) },
       responses: { 200: { description: 'Preview', content: { 'application/json': { schema: CorrectPaymentPreviewResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -558,13 +624,13 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Correct a recorded payment in one call: the original reversed and the corrected payment recorded, together',
       description: `One transaction: the original is REVERSED (reversalReason the note, or the code; reversalReasonCode the code) and the corrected payment is recorded with replacesPaymentId, a new number and its allocations; or nothing is written. reasonCode is required, and OTHER needs a note (422 REASON_REQUIRED). The previewToken must match (409 PREVIEW_STALE otherwise, also when the original or a receivable changed while writing). A replay with the same Idempotency-Key returns the stored answer, a refusal included, so after a 409 send a new key. Answers both payments. Audits payment.corrected on the original, payment.recorded on the new one, and receivable.settled for each receivable it settles. ${CORRECT_RULES}`,
-      security: [{ apiKey: [] }],
+      security: [{ apiKey: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'payments.correct')] as const,
       request: { params: PaymentIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(CorrectPaymentRequestSchema) },
       responses: { 200: { description: 'Corrected', content: { 'application/json': { schema: CorrectPaymentResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const actor = keyActorOf(c);
+      const actor = moneyActorOf(c);
       const body = c.req.valid('json');
       // R5: checked before composing, so a missing reason is never a generic schema failure.
       const note = body.note?.trim() || null;
@@ -584,7 +650,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             expectedVersion: payment.version,
             reason: note ?? reasonCode,
             reasonCode,
-            replacement: { organizationId: organization.id, customerId: composed.customerId, projectId: null, currency: composed.currency, amountMinor: composed.amountMinor, receivedOn: composed.receivedOn, method: body.method, reference: composed.reference, receiptNumber: composed.receipt.value, notes: composed.notes, requestId: actor.requestId, createdByUserId: null, origin: 'INTEGRATION', captureSource: null, allocations: composed.value.allocations },
+            replacement: { organizationId: organization.id, customerId: composed.customerId, projectId: null, currency: composed.currency, amountMinor: composed.amountMinor, receivedOn: composed.receivedOn, method: body.method, reference: composed.reference, receiptNumber: composed.receipt.value, notes: composed.notes, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: composed.value.allocations },
           },
           now,
         );
@@ -635,10 +701,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
  * caller's own 404, so a row undone mid-request answers in that route's words.
  */
 export async function redateOwnCapture(store: LedgerStore, c: Context<AppEnv>, payment: PaymentRecord, receivedOn: IsoDate, notFound: () => ApiError): Promise<PaymentRecord> {
-  const { organization, user } = sessionAuth(c);
+  const { organization, user, writerOfRecord } = sessionAuth(c);
   const expected = c.get('expectedVersion');
   if (payment.version !== expected) throw versionMismatch(payment.version);
-  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')());
+  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')(), writerOfRecord === 'MALAFAT');
   if (result.kind === 'not_found') throw notFound();
   if (result.kind === 'stale') throw versionMismatch(result.record.version);
   await store.audit.append({

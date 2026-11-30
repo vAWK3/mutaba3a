@@ -15,7 +15,10 @@ export type DeskCustomer = Schemas['ProvisionedCustomerRow'];
  */
 export type DeskState = 'await' | 'expired' | 'card' | 'activating' | 'active' | 'ended';
 export type DeskFilter = 'all' | 'awaiting' | 'needcard' | 'active';
-/** New code on an unclaimed account, Resend link once it expired, Take card once claimed and unpaid. */
+/**
+ * Take card on an unclaimed, unpaid account (ADR-295: the accountant's checkout works only before the claim), New code
+ * on a locked code, Resend link once it expired. Once claimed the customer pays at the end of their own setup.
+ */
 export type NextAction = 'newCode' | 'resend' | 'takeCard';
 
 export interface DeskRow {
@@ -34,7 +37,7 @@ function customerState(customer: DeskCustomer, activating: ReadonlySet<string>):
   switch (customer.state) {
     case 'awaiting_claim':
     case 'code_locked':
-      return 'await';
+      return !customer.paid && activating.has(customer.userId) ? 'activating' : 'await';
     case 'link_expired':
       return 'expired';
     case 'claimed':
@@ -60,17 +63,16 @@ export function buildDeskRows(clients: readonly AccountantClientWithStats[], cus
   return rows;
 }
 
-export function nextActionOf(state: DeskState): NextAction | null {
-  switch (state) {
-    case 'await':
-      return 'newCode';
-    case 'expired':
-      return 'resend';
-    case 'card':
-      return 'takeCard';
-    default:
-      return null;
-  }
+export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>): NextAction | null {
+  if (row.state === 'expired') return 'resend';
+  if (row.state !== 'await' || !row.customer) return null;
+  if (row.customer.state === 'code_locked') return 'newCode';
+  return row.customer.paid ? null : 'takeCard';
+}
+
+/** The Customer drawer's Take card: the server takes it only while unclaimed (ADR-295) and unpaid. */
+export function canTakeCardFor(row: Pick<DeskRow, 'state' | 'customer'>): boolean {
+  return Boolean(row.customer && row.customer.state !== 'claimed' && !row.customer.paid && row.state !== 'ended');
 }
 
 const AWAITING: ReadonlySet<DeskState> = new Set(['await', 'expired']);

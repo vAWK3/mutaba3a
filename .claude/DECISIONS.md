@@ -7467,6 +7467,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences:** Whether Stripe's Checkout page asks for and stores an email on a customer that has none must be checked in test mode before the flag goes on (TD-361).
 
+**Addendum (2026-11-30, Basel):** the desk follows d5. Take card is offered only for an unclaimed, unpaid customer: straight after Add (the code pane's Take card, the country preset from Add) and as the row's one action; a locked code's row offers New code and an expired link's Resend link. A claimed customer who has not paid shows Needs card with no action: they pay at the end of their own setup (ADR-320, DR-7). This replaces DR-3/DR-6's "Take card once claimed", which the server never accepted. The card step shows the chosen plan's monthly and yearly charge from GET /v1/billing `plans` (list prices; no offer applies, d2), in the country's currency with Israeli VAT from `vatRate`, so the accountant can say what the customer will pay.
+
 ## ADR-296: A Pilot Is an Operator Grant With a Cohort: Business, 60 Days by Default, Shown on Billing; the Welcome Flag Is the Person's (MUT-752, epic MUT-751; extends ADR-160's grants, keeps ADR-275's entitlement order)
 
 **Status:** Accepted (2026-11-27; plan `docs/designs/pilot-testers-business-plan.md`, APPROVED, eng review D1, D2, D4; build decisions P1–P6).
@@ -7826,6 +7828,20 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences**: A statement is not an invoice: no number, no tax meaning. The export sends nothing new anywhere (no telemetry event). The two CSV writers must change together until TD-381 is paid.
 
+## ADR-366: Plan Limits Are Stored Change Rows With Effective Dates; an Increase Applies at Once, a Decrease From the First of Next Month; the Lock Enforces the High-Water Count (MUT-950, epic MUT-949)
+
+**Status**: Accepted (2026-11-29; Basel approved D1 to D3). Brief `.claude/designs/mut-950-plan-limits-data.md`. API 1.226.0-mut950.
+
+**Decision**:
+1. **Rows, not a constant:** `plan_limit_changes` is append-only (plan, field, value, previous value, effective-from, created-by, batch, cancelled-at). The value in force is the live row with the latest effective-from not after now; none means the code value (`PLAN_LIMITS` stays the fallback, so with no rows every limit is today's).
+2. **Increase now, decrease next month:** per field, a value above the one in force is effective at once; below it, from the first instant of the next Asia/Jerusalem month, so a running meter never shrinks. A new change to a field cancels its pending ones (the rows stay as history). The operator names only what changes; the rest keeps the table's end state, so an unrelated edit leaves an announced decrease alone.
+3. **Validation on the timeline:** the table must hold now and at every instant an announced change lands: Starter ≤ Solo ≤ Business ≤ Firm per field, whole numbers 0–1,000,000, at least 1 business, document and scan, Starter partners 0 (D3).
+4. **The history is the audit trail (D1):** a plan change belongs to no profile and `AuditEvent` needs one, so the rows carry who and when, and each change is one log line.
+5. **A decrease never locks (D2):** new businesses and partners are refused at the number in force; the read-only lock (`applyBusinessCap`, plan change) uses the highest count ever in force. Consequence: a raise that is later lowered leaves enforcement at the raised count for good.
+6. **One cached read:** the store serves the rows from a one-minute in-process cache (last good rows on a failure, the code values when there never was one); its own writes drop it. A change shows on every instance within a minute. `GET /v1/plans` is public and cached the same way (`ETag`, 304).
+7. **Seen once:** `users.planLimitsSeenAt` is a cursor over announced changes; `GET /v1/billing.planNotices` lists the person's unseen ones for their own plan (a congratulations for an increase, a notice for a decrease); a new person starts at their creation.
+
+**Consequences**: the hard/soft/never-refused sets, the gift rule and the two switches stay in code and env. The operator console (MUT-951), portal (952), website (953) and phone (954) read `GET /v1/plans`. A limit lowered below what someone already uses refuses only the next addition.
 ## ADR-363: Account Roles Are Stored Flags, Not Derived From Grants: `business` Is the Person's Choice, `accountant` Is the Operator's (MUT-787, epic MUT-762; supersedes the accountant-plan gate on grants alone)
 
 **Status:** Accepted (2026-11-28; numbered ADR-363 on 2026-11-29, since ADR-353 went to MUT-490's QR decision on main).
@@ -7892,3 +7908,46 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 5. **The Malafat band keeps its honesty-tied body** (a linked firm account and the phone app).
 
 **Consequences**: A new landing section names its status (live, Starter-only, Soon) in its test. Adding an accountant-facing claim to a public surface needs a new decision.
+
+## ADR-367: Money Writes on a Malafat Firm Follow the Person's Role, Not a Writer of Record (MUT-712, MUT-715; overrides ADR-037 decision 7 for `payments` and `capture`)
+
+Date: 2026-11-29. Status: accepted (Basel, 2026-11-22 and 2026-11-29).
+
+**Override log.** *Why:* every money record already lives in MTB3A's ledger and Malafat stores none (ADR-150, Malafat side); locking the portal and phone out only stopped partners and bookkeepers from recording money away from the desk. *What replaces it:* for the `payments` and `capture` rows of `WRITABILITY_MATRIX`, a session on a Malafat firm is judged by the membership role synced from Malafat (Partner OWNER; Bookkeeper BOOKKEEPER; Office admin, Associate, Intern SUBMITTER): Owed by OWNER only, received payments by OWNER and BOOKKEEPER, expenses by every member. The `customers`, `projects` and `agreements` rows keep `writerOfRecord: MALAFAT` and stay read-only for sessions. *Date:* 2026-11-29.
+
+Decisions:
+1. Role table in `server/src/auth/money-roles.ts`, the one source for the store guard, the routes, `GET /v1/me` and the apps.
+2. Office admin maps to SUBMITTER; the new Malafat Bookkeeper role maps to BOOKKEEPER (MUT-713).
+3. Edits and reversals follow the record's kind, whichever app made it, and are refused once a document has been issued (credit note, MUT-709).
+4. Malafat's key reads a connected firm's expenses and receipts (`expenses:read` key scope), never writes them.
+5. Once members are synced, key-authenticated money writes are refused behind a switch; Malafat writes as the person (MUT-593 token). Reads stay on the key.
+6. Only Firm profiles bind to Malafat (MUT-721). The firm and business kinds are not merged here.
+7. Relates MUT-305 (firm roles for other domains stay out of scope).
+
+
+## ADR-368: Malafat Acting as the Person May Use the Allocation Engine (MUT-718 follow-up; extends ADR-367 d5)
+
+Date: 2026-11-29. Status: accepted (Basel, "Start the person-token follow-up for payments and allocations").
+
+1. `POST /v1/allocations/preview`, `POST /v1/payments`, `POST /v1/payments/{id}/allocations`, `POST /v1/payments/{id}/correct` and its preview accept the delegated person token as well as the key. The route-security rule "delegated only where a session already goes" has this one named exception (`PERSON_ENGINE_OPERATIONS`): the portal and phone record money through `/v1/income`, never through the engine.
+2. The role table is unchanged and not repeated: `payments:write` is held by a Partner or a Bookkeeper only, so the scope check refuses the rest with the role in the error.
+3. A person's payment is `origin INTEGRATION` (made in Malafat) with `createdByUserId` the person; the audit is `USER` via Malafat. A key's payment is unchanged.
+4. A person's catch-up posting of due items runs as SYSTEM on the unguarded store, as for a session read; the call site is listed in the unguarded-store guard test.
+5. Still key-only: `PUT /v1/payments/{id}/receipt-number` (an integration label), agreements, retainers and fee proposals (Malafat-only domains, a separate ticket). The `MALAFAT_REFUSE_KEY_MONEY_WRITES` switch therefore still catches only `payments:write`.
+
+## ADR-369: Malafat Acting as a Partner May Write Fee Agreements and Retainers; Sessions Still Never (MUT-718 follow-up; extends ADR-367 d5, ADR-368)
+
+Date: 2026-11-30. Status: accepted (Basel, 2026-11-30: "Yes, Partner only").
+
+1. Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, and their previews) accept the delegated person token as well as the key. `POST /v1/retainers/reconcile` (an integration job) stays key only; fee proposals are a separate ticket.
+2. On a Malafat firm, a session reached through the delegated token (`via`) holds `agreements:write` only for a Partner (`mayWriteAgreements`, `money-roles.ts`); a Bookkeeper previews but does not create (the Bookkeeper is money-only and sees no client files, MUT-713). A cookie or device session never holds it: agreements stay Malafat-only for the portal and phone (ADR-037 row, ADR-367).
+3. `sessionAccessFor`, `sessionScopesFor`, `mayWriteFor`, `storeRefusal` and `principalStoreGuard` take a `viaMalafat` flag; MUT-305's firm-role matrix then narrows as before.
+4. A person's write audits USER (their id) via Malafat (`writeActorOf`); the key's audits API_KEY. `PostingActor` gains USER; a person's catch-up posting stays SYSTEM.
+5. The route-security exception list grows by `PERSON_AGREEMENT_OPERATIONS` (delegated without a session route).
+
+## ADR-370: The Admin Token May Approve an Accountant, Like the Operator Console (MUT-762; extends ADR-363)
+**Date:** 2026-11-30
+1. The approval to create customers (ACCT-7) stays one stored state, set two ways: the operator console (signed-in operator, passkey step-up) and the admin token (`/admin/v1/users/{userId}/accountant-provisioning`), as the operator grant and the Malafat switch already have admin twins.
+2. The token's rows are audited `accountant.provisioning_approved` and `accountant.provisioning_withdrawn` on the person's personal profile, actorType ADMIN, actorId null; the console's rows are unchanged (USER with the operator's id).
+3. `accountant-create` is the only CLI that approves; it creates the person first and never approves an existing account.
+

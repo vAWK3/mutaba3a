@@ -2574,7 +2574,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/usage/kinds.ts` | `USAGE_KINDS`, `USAGE_METERS`, `USAGE_DOORS`, `USAGE_PLANS`, `DETAIL_VOCABULARY`, `assertDetail`, `meterOf`, `doorOf` | every usage writer |
 | `server/src/usage/month.ts` | `usageMonthOf` (Asia/Jerusalem), `resetsOn`, `lastMonths`, `monthPlus` | ledger, billing, reports, retention |
 | `server/src/usage/subject.ts` | `subjectKeyOf(org)`, `userSubjectKey`, `userIdOfSubject` | stamps, billing, reports, purge |
-| `server/src/usage/caps.ts` | `capOf(plan, meter)` (from `PLAN_LIMITS`), `levelOf` (ok/near/nudge/at_cap), `meterView`, `stockLimitOf`, `usageView` | `/v1/billing`, reports; MUT-731 passes `capOf` to the record |
+| `server/src/billing/plan-limits.ts`, `plan-limits-cache.ts`, `plan-limits-store.ts` | `limitsAt`, `highWaterOf`, `endStateAt`, `applyPatch`, `planLimitChange`, `validateTable`, `noticesOf`, `cachedRows`, `limitsOf`, `planNoticesOf` (MUT-950) | caps, billing, `/v1/plans`, the operator action |
+| `server/src/operator/actions/planLimits.ts` | `planLimitActions({ store, logger })`: `view`, `apply` (MUT-950) | `/admin/v1/plan-limits`; MUT-951's console |
+| `server/src/routes/plans.ts`, `admin-plan-limits.ts` | `plansRoutes` (`GET /v1/plans`, `POST /v1/billing/plan-limits-seen`), `adminPlanLimitsRoutes` | `app.ts` |
+| `server/src/usage/caps.ts` | `capOf(plan, meter, table?)` (MUT-950: the table in force; default `PLAN_LIMITS`), then as below: `capOf(plan, meter)` (from `PLAN_LIMITS`), `levelOf` (ok/near/nudge/at_cap), `meterView`, `stockLimitOf`, `usageView` | `/v1/billing`, reports; MUT-731 passes `capOf` to the record |
 | `server/src/usage/plan-of.ts` | `payerPlanOf`, `usageStampFor` | `usage/request.ts`, MCP receipt tools |
 | `server/src/usage/request.ts` | `requestUsage(store, c, org)` (lazy stamp; sets `meterPlan`) | issuing, receipts and expense routes |
 | `server/src/usage/{event,issue-events}.ts` | `usageEvent`, `issueUsageEvents` | both stores |

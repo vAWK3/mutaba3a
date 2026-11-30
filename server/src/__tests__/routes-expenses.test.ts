@@ -112,7 +112,9 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
       .flatMap(([path, item]) => ['get', 'post', 'patch', 'delete'].filter((m) => item[m]).map((m) => [m.toUpperCase(), path] as const));
     // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move.
     expect(ops).toHaveLength(17);
-    for (const [method, path] of ops) {
+    // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
+    const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
+    for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {
       const res = await h.app.request(path.replace(/\{[^}]+\}/g, '00000000-0000-4000-8000-0000000000aa'), { method, headers: { ...a.auth, 'content-type': 'application/json', ...idem(), 'if-match': '1' }, ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }) });
       expect(res.status, `${method} ${path}`).toBe(403);
       expect((await read(res)).error.code, `${method} ${path}`).toBe('PRINCIPAL_NOT_ACCEPTED');

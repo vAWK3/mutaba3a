@@ -1,6 +1,8 @@
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import type { MembershipRole } from '../repositories/ports.js';
 import { narrowByRole, roleCell, type FirmRole } from './firm-roles.js';
+import { mayWriteAgreements, mayWritePayments } from './money-roles.js';
 import { isScope, type Scope } from './scopes.js';
 
 /**
@@ -47,7 +49,7 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'attachments', scopes: ['attachments:read', 'attachments:write'], routes: '/v1/attachments*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses, payables)', apiKey: 'read', session: 'read', writerOfRecord: null },
   { domain: 'audit', scopes: ['audit:read'], routes: '/v1/audit', apiKey: 'read', session: 'none', writerOfRecord: null },
-  { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
+  { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses', apiKey: 'read', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-61: a person recording money they were handed, on any hosted profile — a Malafat-fed one included. Its own
   // row so it never widens `payments`: Owed, settle, credits and allocations stay the payments row's business.
   { domain: 'capture', scopes: ['capture:write'], routes: '/v1/income*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
@@ -108,23 +110,48 @@ export function mayWrite(principal: Principal, domain: Domain): boolean {
 export const PROFILE_DEPENDENT_DOMAINS: ReadonlySet<Domain> = new Set(['customers', 'projects', 'payments']);
 
 /**
- * The session column for `domain`, as a function of the profile rather than the static matrix, for the three
- * profile-dependent rows. MUT-305 (ADR-099 D1): narrowed by the member's firm role (`firmRoleOf`; null where roles
- * don't apply, which is exactly the answer before MUT-305). The route check, the store guard and GET /v1/me all ask here.
+ * MUT-712 (ADR-367): on a Malafat firm the `payments` and `capture` rows follow the person's membership role (`moneyRole`),
+ * not a writer of record. `moneyRole` undefined is the legacy question (no role known): payments stay read, capture
+ * stays open. A moneyRole of null (an accountant) or SUBMITTER holds neither. MUT-305's firm role then narrows the result.
  */
-export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null): Access {
-  const base: Access = PROFILE_DEPENDENT_DOMAINS.has(domain) ? (profileWriter === null ? 'read-write' : 'read') : matrixRow(domain).session;
+export const ROLE_GATED_DOMAINS: ReadonlySet<Domain> = new Set(['payments', 'capture']);
+
+function malafatMoneyAccess(domain: Domain, moneyRole: MembershipRole | null | undefined): Access {
+  if (moneyRole === undefined) return domain === 'capture' ? 'read-write' : 'read';
+  return mayWritePayments(moneyRole) ? 'read-write' : 'read';
+}
+
+/**
+ * The session column for `domain`, as a function of the profile rather than the static matrix, for the profile-dependent
+ * rows; on a Malafat firm, money (`payments`, `capture`) follows `moneyRole` (MUT-712). MUT-305 (ADR-099 D1): narrowed by
+ * the member's firm role (`firmRoleOf`; null where roles don't apply, which is exactly the answer before MUT-305). The
+ * route check, the store guard and GET /v1/me all ask here.
+ */
+export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): Access {
+  const base: Access =
+    profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)
+      ? malafatMoneyAccess(domain, moneyRole)
+      : profileWriter === 'MALAFAT' && viaMalafat && domain === 'agreements'
+        ? // MUT-718 (ADR-369): Malafat acting as a Partner writes agreements and retainers; a cookie or device session never does.
+          mayWriteAgreements(moneyRole ?? null)
+          ? 'read-write'
+          : 'read'
+        : PROFILE_DEPENDENT_DOMAINS.has(domain)
+        ? profileWriter === null
+          ? 'read-write'
+          : 'read'
+        : matrixRow(domain).session;
   return role ? narrowByRole(base, roleCell(domain, role)) : base;
 }
 
 /** `sessionScopes()`, but correct for a specific profile and (MUT-305) the member's firm role: the scopes a session actually holds there. */
-export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role), s))).filter(isScope);
+export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): readonly Scope[] {
+  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role, moneyRole, viaMalafat), s))).filter(isScope);
 }
 
-/** `mayWrite`, but correct for a session on a specific profile (the three profile-dependent rows); unchanged for every other case. */
-export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter): boolean {
-  if (principal === 'session' && PROFILE_DEPENDENT_DOMAINS.has(domain)) return profileWriter === null;
+/** `mayWrite`, but correct for a session on a specific profile; unchanged for every other case. */
+export function mayWriteFor(principal: Principal, domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): boolean {
+  if (principal === 'session') return sessionAccessFor(domain, profileWriter, role, moneyRole, viaMalafat) === 'read-write';
   return mayWrite(principal, domain);
 }
 
@@ -134,7 +161,11 @@ export function mayWriteFor(principal: Principal, domain: Domain, profileWriter:
  * writer of record so the UI can explain; anywhere else the principal simply
  * has no business there. Neither names another organization.
  */
-export function writeRefusal(domain: Domain, profileWriter: ProfileWriter): ApiError {
+export function writeRefusal(domain: Domain, profileWriter: ProfileWriter, role?: MembershipRole | null): ApiError {
+  // MUT-712: money on a Malafat firm is refused by role, and the refusal says so (the apps read details.role).
+  if (profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain) && role !== undefined) {
+    return new ApiError('READ_ONLY_PROFILE', `Your role can't record this on a Malafat firm`, { domain, writerOfRecord: profileWriter, role });
+  }
   if (matrixRow(domain).writerOfRecord !== 'MALAFAT') {
     return new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
   }

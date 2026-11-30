@@ -55,6 +55,7 @@
     "feature:grant": "tsx src/scripts/users.ts feature-grant",
     "feature:revoke": "tsx src/scripts/users.ts feature-revoke",
     "feature:list": "tsx src/scripts/users.ts feature-list",
+    "accountant:create": "tsx src/scripts/users.ts accountant-create",
     "billing:link": "tsx src/scripts/users.ts billing-link",
     "billing:unlinked": "tsx src/scripts/users.ts billing-unlinked",
     "billing:reconcile": "tsx src/scripts/users.ts billing-reconcile",

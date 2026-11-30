@@ -61,7 +61,7 @@ export interface ReceiptActor {
 async function assertScanRoom(deps: ReceiptDeps, actor: ReceiptActor): Promise<void> {
   if (!actor.usage) return;
   const stamp = await actor.usage();
-  const cap = hardCapOf(stamp.plan, 'SCANS', stamp.caps);
+  const cap = hardCapOf(stamp.plan, 'SCANS', stamp.caps, stamp.limits);
   if (cap === null) return;
   const month = usageMonthOf(actor.now);
   const used = (await deps.store.usage.countersFor(stamp.subjectKey, [month])).find((c) => c.meter === 'SCANS')?.count ?? 0;

@@ -80,6 +80,13 @@ export const CARD_PROFILE = '33333333-3333-4333-8333-333333333333';
 export const NEW_CODE = '135790';
 export const FIRST_CODE = '481702';
 
+/** The plans on sale (GET /v1/billing `plans`): list prices in minor units, as MUT-701 set them. */
+const PLANS = [
+  { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
+  { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
+  { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
+];
+
 export const CAFE_CUSTOMER: StubCustomer = { userId: CAFE_USER, profileId: CAFE, name: 'Café Nour', email: 'samer@cafenour.ps', displayName: 'Samer Haddad', state: 'awaiting_claim', paid: false };
 export const CARD_CUSTOMER: StubCustomer = { userId: CARD_USER, profileId: CARD_PROFILE, name: 'Dar Al-Salam', email: 'layla@daralsalam.ps', displayName: 'Layla Mansour', state: 'claimed', paid: false };
 
@@ -111,6 +118,8 @@ export interface ClientBooksOptions {
   accountExists?: boolean;
   /** MUT-768: the accountant's customers. Absent = the feature is off and every accountant route answers 404. */
   customers?: StubCustomer[];
+  /** MUT-768 follow-up: GET /v1/billing carries the plans on sale and Israel's VAT, as a configured server does. */
+  prices?: boolean;
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
   freeBooksUsed?: boolean;
   /** MUT-314: the receipts zip ticket answers too large. */
@@ -210,8 +219,9 @@ export class ClientBooksApi {
     const key = `${method} ${path}`;
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
     if (key === 'GET /v1/billing') {
-      if (!this.options.freeBooksUsed) return json({ configured: false });
-      return json({ configured: true, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
+      const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 } } : {};
+      if (!this.options.freeBooksUsed) return json(this.options.prices ? { configured: true, ...priced } : { configured: false });
+      return json({ configured: true, ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
     }
     if (key === 'POST /v1/billing/checkout-session') {
       // Stripe's side is not driven here: the spec opens the success return itself
@@ -316,6 +326,8 @@ export class ClientBooksApi {
     const customer = match ? customers.find((c) => c.userId === match[1]) : undefined;
     if (!match || !customer) return error(404, 'NOT_FOUND');
     if (match[2] === 'checkout-session') {
+      // ADR-295: the accountant's Checkout is for an unclaimed customer only (404 once claimed, as the server answers).
+      if (customer.state === 'claimed') return error(404, 'NOT_FOUND');
       customer.paidAt = Date.now() + 6_000;
       return json({ url: 'https://checkout.stripe.com/c/pay/qa-customer' });
     }

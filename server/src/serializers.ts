@@ -121,10 +121,11 @@ export function hostedProfileFor(
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
     // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, role)])),
+    // MUT-712: money on a Malafat firm follows the membership role.
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     // MUT-305: a role without capture (a firm SUBMITTER) records no income, so the app offers none.
-    income: incomeRulesFor(writerOfRecord, role),
+    income: incomeRulesFor(writerOfRecord, role, membership?.role ?? null),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.
     isPersonalDefault: organization.personalOwnerUserId === userId,
     // MUT-182: the caller's own (theirs to rename and retype), its type, and the If-Match for doing so.
@@ -1015,7 +1016,7 @@ export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurren
 }
 
 /** MUT-305: the profile's income rules (MUT-61/65), with nothing to record where the member's role has no capture. */
-function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>) {
-  const rules = incomeCaptureRulesFor(writerOfRecord);
-  return sessionAccessFor('capture', writerOfRecord, role) === 'read-write' ? rules : { ...rules, received: false, owed: false };
+function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>, moneyRole: MembershipRecord['role'] | null) {
+  const rules = incomeCaptureRulesFor(writerOfRecord, moneyRole);
+  return sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
 }

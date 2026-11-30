@@ -6,6 +6,8 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { PlanLimitRow } from '../billing/plan-limits.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import { randomUUID } from 'node:crypto';
 import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { KeyedQueue } from './keyed-queue.js';
@@ -37,6 +39,7 @@ import type {
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
+  PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
   VatSweepPerson,
@@ -1075,6 +1078,27 @@ export class MemoryLedgerStore implements LedgerStore {
     return { userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale };
   }
 
+  private readonly planLimitRows: PlanLimitRow[] = [];
+  private readonly planLimitsSeen = new Map<string, Date>();
+
+  /** MUT-950: plan-limit changes. */
+  readonly planLimits: PlanLimitsRepository = {
+    rows: async () => this.planLimitRows.map((r) => ({ ...r })),
+    apply: async ({ changes, cancel, createdBy, batchId, at }) => {
+      for (const row of this.planLimitRows) {
+        if (row.cancelledAt === null && row.effectiveFrom.getTime() > at.getTime() && cancel.some((c) => c.plan === row.plan && c.field === row.field)) row.cancelledAt = at;
+      }
+      const appended = changes.map((c): PlanLimitRow => ({ ...c, id: randomUUID(), createdAt: at, createdBy, batchId, cancelledAt: null }));
+      this.planLimitRows.push(...appended);
+      return appended.map((r) => ({ ...r }));
+    },
+    seenAtOf: async (userId) => this.planLimitsSeen.get(userId) ?? null,
+    markSeen: async (userId, at) => {
+      const seen = this.planLimitsSeen.get(userId);
+      if (!seen || seen.getTime() < at.getTime()) this.planLimitsSeen.set(userId, at);
+    },
+  };
+
   readonly vatPeriods: VatPeriodRepository = {
     settingOf: async (organizationId) => this.vatKinds.get(organizationId) ?? null,
     setKind: async ({ organizationId, kind, at, audit }) => {
@@ -1494,6 +1518,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
       return d ? { id: d.id, docType: d.docType, number: d.number } : null;
     },
+    invoiceDocumentOn: async (organizationId, receivableId) => {
+      const d = [...this.issuedDocMap.values()]
+        .filter((x) => x.organizationId === organizationId && x.receivableId === receivableId && x.docType !== 'CREDIT_NOTE' && x.docType !== 'PAYMENT_REQUEST')
+        .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime())[0];
+      return d ? { id: d.id, docType: d.docType, number: d.number } : null;
+    },
     list: async (organizationId, filter, page) => {
       const rows = [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId))
@@ -1755,7 +1785,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-731: the memory store's scan cap, checked before the flip (Postgres rolls the flip back instead). */
   private refuseAtScanCap(usage: UsageStamp, at: Date): void {
-    const cap = hardCapOf(usage.plan, 'SCANS', usage.caps);
+    const cap = hardCapOf(usage.plan, 'SCANS', usage.caps, usage.limits);
     if (cap === null) return;
     const used = this.usage.countNow(usage.subjectKey, usageMonthOf(at), 'SCANS');
     if (used >= cap) throw new UsageCapReached(used, cap);
@@ -3982,9 +4012,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!r.deletedAt && r.paidMinor === 0n && r.creditedMinor === 0n && r.origin !== 'ISSUED_DOCUMENT') r.deletedAt = at;
       return { ...r };
     },
-    redateAdjustment: async (organizationId, id, userId, expectedVersion, postingDate, dueDate) => {
+    redateAdjustment: async (organizationId, id, userId, expectedVersion, postingDate, dueDate, anyMaker = false) => {
       const r = this.recs.get(id);
-      if (!r || r.organizationId !== organizationId || r.origin !== 'ADJUSTMENT' || r.createdByUserId !== userId || r.deletedAt) return { kind: 'not_found' };
+      if (!r || r.organizationId !== organizationId || r.origin !== 'ADJUSTMENT' || (!anyMaker && r.createdByUserId !== userId) || r.deletedAt) return { kind: 'not_found' };
       if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
       Object.assign(r, { postingDate, ...(dueDate ? { dueDate } : {}), version: r.version + 1 });
       return { kind: 'updated', record: { ...r } };
@@ -4093,11 +4123,18 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: p.version + 1, updatedAt: at });
       return { result: 'reversed', payment: { ...p } };
     },
-    redateCapture: async (organizationId, paymentId, userId, expectedVersion, receivedOn, at) => {
+    redateCapture: async (organizationId, paymentId, userId, expectedVersion, receivedOn, at, anyMaker = false) => {
       const p = this.pays.get(paymentId);
-      if (!p || p.organizationId !== organizationId || p.origin !== 'CAPTURE' || p.createdByUserId !== userId || p.status !== 'POSTED') return { kind: 'not_found' };
+      if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       Object.assign(p, { receivedOn, version: p.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...p } };
+    },
+    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
+      if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      Object.assign(p, { customerId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
     setReceiptNumber: async (organizationId, paymentId, expectedVersion, receiptNumber, at) => {
@@ -4832,7 +4869,7 @@ export class MemoryLedgerStore implements LedgerStore {
         r.status = 'READY';
         r.completedAt = at;
         // MUT-735 (ADR-281): only the call that flips it counts the scan.
-        if (usage) this.usage.recordNow(usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps));
+        if (usage) this.usage.recordNow(usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps, usage.limits));
         // MUT-441 (R10 #5): with the flip, never on its own.
         if (read) Object.assign(r, { readStatus: read, ...(read === 'PENDING' ? { readRequestedAt: at } : {}) });
       }
@@ -5023,7 +5060,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.usage) this.refuseAtScanCap(params.usage, at);
       r.status = 'READY';
       r.completedAt = at;
-      if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps));
+      if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
       return { kind: 'completed', receipt: { ...r } };
     },
     editRates: async (range) =>
@@ -5036,7 +5073,7 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-270: the entries feed -------------------------------------------
 
   // ---- MUT-735 (ADR-281): usage metering ----
-  readonly usage = new MemoryUsage();
+  readonly usage = new MemoryUsage(() => limitsOf(this, new Date()));
 
   // ---- MUT-780 (ADR-351): phone push tokens, by session id; outside the snapshot like sessions ----
   private readonly pushDeviceBySession = new Map<string, PushDeviceRecord>();

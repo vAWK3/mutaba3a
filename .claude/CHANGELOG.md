@@ -5,6 +5,45 @@
 
 ---
 
+## 2026-11-30 — MUT-768 fix: the accountant takes the card before the claim, straight after Add, and sees the prices
+
+**What.** The desk offered Take card only once the customer had claimed, but the server's accountant Checkout works only before the claim (ADR-295), so the button always failed and the accountant could not finish the setup. Now: the Add customer code pane has Take card beside Done; the card step keeps the code on screen, presets the country from Add, and shows the chosen plan's monthly and yearly charge (the country's currency, Israeli VAT included; both currencies before a country). The row's one action is Take card for an unclaimed, unpaid customer, New code for a locked code, Resend link for an expired one, and nothing once paid or claimed (a claimed customer pays at the end of their own setup, DR-7). An unclaimed customer reads Activating after Stripe, then Awaiting claim.
+**Why.** Basel, 2026-11-30: the accountant does everything but the password: plan, monthly or yearly, billing address, payment, and can tell the customer what they will be charged.
+**Files.** `src/hosted/pages/client-books/{deskRules.ts,ClientBooksPage.tsx,CustomerDrawer.tsx,AddCustomerDrawer.tsx,TakeCardPane.tsx}`, `src/hosted/data/billingPlans.ts` (`planPriceRowsOf`), `src/hosted/i18n/{ar,en}.json` (`hosted.desk.takeCard.inclVat`), tests in `pages/client-books/__tests__/` and `data/__tests__/billingPlans.planPrices.test.ts`, `qa/support/clientBooksApi.ts` (prices, 404 for a claimed customer's Checkout), `qa/specs/portal/accountant-desk.spec.ts`, `qa/features/portal/accountant-desk.yaml` (take-card rewritten, add-card new).
+**Decision.** ADR-295 addendum (2026-11-30).
+
+## 2026-11-30 — Add client button on the Clients page (MUT-762)
+
+**What.** The Clients page header (and its empty state) has an "Add client" button that opens the existing add-client drawer (`?newClient=1`), shown only where the profile is writable. New key `hosted.clients.add` (en, ar).
+**Why.** The drawer opened only from Get started, so once that card was gone a person had no way to create a client from the Clients page.
+**Files.** `src/hosted/pages/views/ClientsPage.tsx`, `src/hosted/i18n/en.json`, `src/hosted/i18n/ar.json`, `src/hosted/pages/views/__tests__/AddClientDrawer.test.tsx`.
+
+## 2026-11-30 — Accountants land on the Client books desk (MUT-762)
+
+**What.** The accountant role's `/` opens `/client-books` (a mail's drawer link, e.g. billing, still opens the profile). The desk pill's "My books" now links the person's own profile directly, so it is the way back to the normal interface. The Client books corner shows for the accountant role with no client yet, as the phone's tab already did.
+**Why.** A new accountant had no client, so the corner never showed and nothing led to Add customer.
+**Files.** `src/hosted/session/AuthGate.tsx`, `src/hosted/shell/HostedShell.tsx`, `src/hosted/pages/client-books/DeskPill.tsx`, `src/hosted/pages/client-books/__tests__/ClientBooks.test.tsx`.
+
+## 2026-11-30 — Accountant CLI: `accountant-create` (MUT-762, ADR-370)
+
+**What.** `npm run accountant:create` (`users.ts accountant-create`) creates a person with a personal profile and approves them at once to create customers, with optional `--create-limit` and `--lookup-limit` (1 to 1000, default 50 and 100). It prints the one-time setup link. If the approval fails, the account stays, the link is still printed, and the error says to approve it in the operator console. New admin routes `PUT` and `DELETE /admin/v1/users/{userId}/accountant-provisioning` (admin token) are the twin of the console's approval; audited on the person's personal profile, actor ADMIN with no actor id.
+**Why.** The console's approval needs an operator session with a recent passkey; a script on the admin token had no way to approve an accountant.
+**Files.** `server/src/scripts/users.ts`, `server/src/routes/admin-users.ts`, `server/src/routes/operator-provisioning.ts` (`provisioningView` shared), `server/src/operator/actions/accounts.ts` (two audit actions), `server/package.json`, `server/openapi/openapi.yaml`, `server/src/scripts/__tests__/users-cli.test.ts`.
+
+## 2026-11-30 — MUT-718 follow-up: agreements and retainers through the person token (ADR-369, API 1.229.0-mut718)
+
+**What.** Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, previews) accept Malafat acting as the person; only a Partner may write (Bookkeeper previews); a cookie or device session never does. The audit names the person (USER via Malafat). `retainers/reconcile` stays key only.
+**Why.** So Malafat can write every firm write as the person and the key refusal can widen (MAL-1604).
+**Files.** `server/src/auth/{money-roles,writability,store-guard,middleware}.ts` (`mayWriteAgreements`, `viaMalafat`, `writeActorOf`), `server/src/routes/{agreements,retainers,installments}.ts`, `agreements/posting.ts` (`PostingActor` USER), `server/src/__tests__/routes-delegated-agreements.test.ts` (new), `route-security.test.ts`, brief `.claude/designs/mut-718-person-token-agreements.md`, ADR-369.
+**Decision.** Partner only, confirmed by Basel 2026-11-30 (ADR-369 d2); `mayWriteAgreements` is the one place to change. No screen changed, so no release-QA flow.
+
+## 2026-11-29 — MUT-718 follow-up: payments and allocations through the person token (ADR-368, API 1.228.0-mut718)
+
+**What.** The allocation engine (`POST /v1/allocations/preview`, `/v1/payments`, `/v1/payments/{id}/allocations`, `/correct`, `/correct/preview`) accepts the delegated person token as well as the key. A person's payment is `origin integration` with `createdByUserId` the person; the audit is USER via Malafat; a Submitter is refused with their role; the key is unchanged.
+**Why.** So Malafat can write money as the person and `MALAFAT_REFUSE_KEY_MONEY_WRITES` can be turned on (MAL-1604).
+**Files.** `server/src/routes/payments.ts` (`moneyActorOf`, `createdByOf`, `postLazily`), `server/src/__tests__/routes-delegated-payments.test.ts` (new), `route-security.test.ts` (`PERSON_ENGINE_OPERATIONS`), `writability-routes.test.ts` (the lazy-posting call site), `.claude/designs/mut-718-person-token-payments.md`, ADR-368, the contract notes.
+**Not done.** Receipt-number, agreements, retainers and fee proposals stay on the key. No portal or phone screen changed, so no release-QA flow (Malafat-side QA is MAL-1604).
+
 ## [Unreleased] - 2026-11-29 - Second way in reaches a submitter on Spent (MUT-596, MUT-305)
 
 ### Fixed
@@ -76,6 +115,16 @@
 
 ---
 
+## 2026-11-29 — Malafat firm money by role (MUT-712: 715, 716, 717, 718, 719, 721; phone 720 on the Flutter repo)
+
+**What.** On a Malafat firm, Owed, received payments and their corrections follow the person's role (ADR-367, overrides ADR-037 for `payments` and `capture`): Partner Owed and Received, Bookkeeper (new Malafat role) Received, Office admin, Associate and Intern expenses only. Clients, matters, agreements and fee proposals stay Malafat-only; name, type and members stay read-only. Malafat's key reads a connected firm's expenses and receipts (`expenses:read`, optional key scope), never writes them. A switch (`MALAFAT_REFUSE_KEY_MONEY_WRITES`, off) refuses firm-wide-key money writes on a synced firm. API 1.217.0-mut712.
+**Why.** Basel's 2026-11-22 and 2026-11-29 rules: MTB3A is the financial backbone; record income and expenses anywhere and see them in Malafat.
+**Files.** `server/src/auth/money-roles.ts` (new), `auth/writability.ts`, `auth/middleware.ts`, `auth/store-guard.ts`, `auth/scopes.ts`, `income/compose.ts`, `routes/{income,payments,receivables,inbox,expenses,integration,security}.ts`, `malafat-members.ts`, repositories (`anyMaker`), `src/hosted/data/{profileRules,incomeAffordances}.ts`, `IncomeCaptureDrawer`, `incomeForm`, `ReadOnlyNotice`, `qa/features/portal/malafat-money.yaml`, `qa/specs/portal/malafat-money.spec.ts`, design brief and contract notes in `.claude/designs/`.
+**Follow-up (same day).** An invoiced record is closed to every role (`assertNoInvoiceDocument`, `issuing.invoiceDocumentOn`); `PUT /v1/payments/{id}/client` links an unsorted payment later; credits, settle, reverse and re-date accept the delegated person token; `canConnectToMalafat` is the one bind-eligibility read (MUT-963 changes it alone).
+**Merge with main (MUT-305 firm roles).** `sessionAccessFor(domain, writer, firmRole, moneyRole)`: the Malafat money base follows the membership role, then MUT-305's role narrows it. ADR renumbered 353 → 367 (main's ADR-353 is MUT-490's). API 1.227.0-mut712.
+**Not done.** `/v1/payments` create, allocations, corrections, agreements, retainers and fee proposals have no person-token variant (the switch stays off until they do); the "Open in Malafat to add client" link and the origin badge wait for MAL-1605 and a `madeIn` field; Owed invoices on Malafat firms wait for MUT-713.
+
+
 ## Format
 
 ```markdown
@@ -127,6 +176,24 @@ Claude Design's handoff (`landing-refresh-2026-11`) ported to the React website.
 - QA: `web.landing.refresh-chapters` (new); `phone`, `signup-open`, `starter-free-plan`, `faq-month` and `malafat` re-specced.
 
 ---
+## 2026-11-29 · MUT-950: plan limits are data, with effective dates (server; epic MUT-949; ADR-366)
+
+### Added
+- `plan_limit_changes` (append-only: plan, field, value, previous value, effective-from, created-by, batch, cancelled-at) and `users.planLimitsSeenAt`; migration `20261129150000_mut950_plan_limits`, additive.
+- `billing/plan-limits.ts` (pure): `limitsAt`, `highWaterOf`, `scheduledAfter`, `endStateAt`, `applyPatch`, `planLimitChange` (an increase is effective now, a decrease on the first instant of the next Asia/Jerusalem month, per field), `validateTable` (order Starter ≤ Solo ≤ Business ≤ Firm, 0–1,000,000, at least 1 business/document/scan, Starter partners 0), `noticesOf`. `plan-limits-cache.ts` (one read a minute, last good rows on a failure), `plan-limits-store.ts` (`limitsOf`, `highWaterLimitsOf`, `limitsViewOf`, `planNoticesOf`).
+- `store.planLimits` (`rows`, `apply`, `seenAtOf`, `markSeen`) in memory and Prisma, with a shared store contract.
+- `GET /v1/plans` (public, `Cache-Control: public, max-age=60`, `ETag`/304): every plan's limits in force and the announced changes. `POST /v1/billing/plan-limits-seen` (the person's cursor, open in the lapse gate). `GET /v1/billing` gains `planNotices`.
+- `GET` / `PUT /admin/v1/plan-limits` (admin token) over `operator/actions/planLimits.ts` (name only what changes; 422 lists every broken rule); MUT-951's console calls the same action.
+- QA: `plan-limits-increase` and `plan-limits-decrease` in `qa/features/portal-selfservice/usage.yaml`, specs in `usage.spec.ts`.
+
+### Changed
+- Every reader of `PLAN_LIMITS` reads the limits in force: the usage stamp (`UsageStamp.limits`), `capOf`/`hardCapOf`/`meterView`/`stockLimitOf`/`usageView` (optional `table`, default the code values), the operator near-cap lists, `/v1/billing` (`usage`, `plans[].limits`, `pilot.plans`), `/v1/me`, new-business and partner refusals, the over-cap gift, plan change. API `1.226.0-mut950`.
+- The business lock (`applyBusinessCap`, plan change) enforces the high-water count, so lowering a count blocks new businesses and never makes an existing one read-only.
+
+### Technical
+- Why: a limit was a constant, so every market change needed a release (Basel, 2026-11-29). The change rows are the audit trail: a plan change belongs to no profile, so the per-profile `AuditEvent` cannot hold it.
+- Tests (written first): `billing/__tests__/plan-limits*.test.ts`, `business-cap.test.ts`, `usage/__tests__/pure.test.ts`, `repositories/__tests__/store-contract-plan-limits.ts` (memory and Prisma), `__tests__/plan-limits-routes.test.ts`; `route-security` and `billing-gate-routes` classify the two new routes.
+
 ## 2026-11-29 · MUT-787: account roles `business` and `accountant` on `/v1/me` (ADR-363, API 1.225.0-mut787)
 
 ### Added

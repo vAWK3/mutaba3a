@@ -23,14 +23,17 @@ const PLACEHOLDER = '00000000-0000-4000-8000-0000000000aa';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** MUT-42: a hosted profile's expenses — sessions only, never a key. */
+/** MUT-717: the four expense reads Malafat's key makes too, on its connected firm (the handlers check that). */
+const EXPENSE_KEY_READS = ['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
+
 const EXPENSE_OPERATIONS = [
+  'GET /v1/expenses',
+  'GET /v1/expenses/{expenseId}',
+  'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',
   'PATCH /v1/expense-categories/{categoryId}',
   'DELETE /v1/expenses/{expenseId}',
   'DELETE /v1/expenses/{expenseId}/receipts/{receiptId}',
   'GET /v1/expense-categories',
-  'GET /v1/expenses',
-  'GET /v1/expenses/{expenseId}',
-  'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',
   // MUT-339: a personal profile's logging streak.
   'GET /v1/expenses/streak',
   'GET /v1/summaries/expenses',
@@ -72,7 +75,7 @@ const EXPENSE_OPERATIONS = [
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
 // MUT-223 adds the two re-date PATCHes: a person's own entries and captured payments, never a key's.
-const INCOME_OPERATIONS = ['POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}'];
+const INCOME_OPERATIONS = ['POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}', 'PUT /v1/payments/{paymentId}/client'];
 
 /** MUT-453: Malafat's reverse and credit, also open to a person on rows a person recorded (both principals). */
 const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v1/receivables/{receivableId}/credits'];
@@ -235,6 +238,8 @@ const BILLING_OPERATIONS = [
   'POST /v1/billing/starter',
   'PUT /v1/billing/active-businesses',
   'POST /v1/billing/solo-trial/offered',
+  // MUT-950: the person's own cursor for plan-limit notices.
+  'POST /v1/billing/plan-limits-seen',
 ];
 
 /** MUT-434: the consent page and Connected apps — the portal's cookie session only (no device session, no key). */
@@ -416,7 +421,7 @@ const SESSION_OPERATIONS = [
 // MUT-434: connecting an agent is the portal's (cookie) alone; the phone has no consent page.
 const DEVICE_SESSION_OPERATIONS = [...SESSION_OPERATIONS.filter((k) => k !== 'DELETE /v1/sessions/current' && !AGENT_CONSENT_OPERATIONS.includes(k) && !OPERATOR_OPERATIONS.includes(k)), 'DELETE /v1/device-sessions/current'].sort();
 /** Sign-in (MUT-38, MUT-64), the setup-link pair (MUT-235), the public FX snapshot (MUT-287), the Stripe webhook (MUT-360, signed by Stripe) and the Resend webhook (MUT-359, signed by Svix): no session or key. */
-const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
+const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
   // MUT-115: passkey sign-in and its challenge, public like the password sign-in.
   'POST /v1/passkey-challenges', 'POST /v1/sessions/passkey', 'POST /v1/device-sessions/passkey',
   // MUT-571: the Tax Authority sends the browser back here; it trusts only its signed state.
@@ -557,13 +562,38 @@ describe('route security declarations', () => {
   });
 });
 
+/**
+ * MUT-718 (ADR-368): Malafat's allocation engine, reached as the person. No portal or phone session uses these (they
+ * record money through /v1/income and settle), so they are the one place the token goes where a session does not.
+ */
+const PERSON_ENGINE_OPERATIONS = ['POST /v1/allocations/preview', 'POST /v1/payments', 'POST /v1/payments/{paymentId}/allocations', 'POST /v1/payments/{paymentId}/correct/preview', 'POST /v1/payments/{paymentId}/correct'];
+
+/** MUT-718 (ADR-369): Malafat's fee agreements and retainers, written as a Partner. Malafat-only for any session. */
+const PERSON_AGREEMENT_OPERATIONS = [
+  'POST /v1/agreements/preview',
+  'POST /v1/agreements',
+  'POST /v1/agreements/{agreementId}/supplements',
+  'POST /v1/agreements/{agreementId}/reduce/preview',
+  'POST /v1/agreements/{agreementId}/reduce',
+  'POST /v1/agreements/{agreementId}/correct/preview',
+  'POST /v1/agreements/{agreementId}/correct',
+  'POST /v1/agreements/{agreementId}/cancel',
+  'POST /v1/installments/{installmentId}/trigger',
+  'POST /v1/retainers/preview',
+  'POST /v1/retainers',
+  'POST /v1/retainers/{agreementId}/changes/preview',
+  'POST /v1/retainers/{agreementId}/changes',
+  'POST /v1/retainers/{agreementId}/cancel/preview',
+  'POST /v1/retainers/{agreementId}/cancel',
+];
+
 describe('Malafat’s delegated token (MUT-593, ADR-254)', () => {
   const delegated = () => operations.filter((op) => (op.security ?? []).some((req) => 'delegated' in req));
 
   it('is opted into the brief’s person features, and only where a person may already go', () => {
     expect(delegated().length).toBeGreaterThan(40);
     const withoutPerson = delegated().filter((op) => !accepts(op, 'session') || !accepts(op, 'deviceSession')).map((op) => op.key);
-    expect(withoutPerson).toEqual([]);
+    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS, ...PERSON_AGREEMENT_OPERATIONS].sort());
   });
 
   it('never reaches a credential, session, account, billing, agent, operator or cross-profile route', () => {
@@ -633,7 +663,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -643,7 +673,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

@@ -47,6 +47,8 @@ export type AccountAuditAction =
   | 'user.operator_revoked'
   | 'user.agent_disconnected'
   | 'user.sessions_revoked'
+  | 'accountant.provisioning_approved'
+  | 'accountant.provisioning_withdrawn'
   | 'membership.granted'
   | 'membership.revoked';
 

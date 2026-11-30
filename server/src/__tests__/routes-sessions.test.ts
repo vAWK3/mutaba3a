@@ -246,8 +246,9 @@ describe('GET /v1/me', () => {
     const byId = Object.fromEntries(me.profiles.map((x: Loose) => [x.id, x]));
     expect(byId[a.org.id]).toMatchObject({ name: a.org.name, source: 'hosted', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', writerOfRecord: 'MALAFAT' });
     expect(byId[b.org.id]).toMatchObject({ source: 'hosted', writerOfRecord: null });
-    expect(byId[a.org.id].access).toEqual(sessionAccess());
-    expect(byId[a.org.id].access).toMatchObject({ customers: 'read', payments: 'read', expenses: 'read-write', integration: 'none' });
+    // MUT-712: payments (and capture) on a Malafat firm follow the person's role; this person is its OWNER, so they are open.
+    expect(byId[a.org.id].access).toEqual({ ...sessionAccess(), payments: 'read-write' });
+    expect(byId[a.org.id].access).toMatchObject({ customers: 'read', payments: 'read-write', expenses: 'read-write', integration: 'none' });
     // MUT-65: org b has no Malafat integration (a personal profile) — the three profile-dependent rows are read-write there, unlike org a.
     expect(byId[b.org.id].access).toMatchObject({ customers: 'read-write', projects: 'read-write', payments: 'read-write', expenses: 'read-write', integration: 'none' });
   });

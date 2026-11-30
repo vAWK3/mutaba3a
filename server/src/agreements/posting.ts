@@ -22,7 +22,8 @@ export interface PostingSummary {
 }
 
 export interface PostingActor {
-  actorType: 'API_KEY' | 'SYSTEM';
+  // MUT-718: 'USER' is a person acting through Malafat (the delegated token); they write on the guarded store.
+  actorType: 'API_KEY' | 'SYSTEM' | 'USER';
   actorId: string | null;
   requestId: string | null;
 }

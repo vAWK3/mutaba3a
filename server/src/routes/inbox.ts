@@ -7,6 +7,7 @@ import { ifMatch } from '../if-match.js';
 import { assertFilableCurrency, assertKind, inboxDate, parseInboxAmount } from '../inbox/compose.js';
 import { commitInboxExpenseFiling, prepareInboxExpenseFiling } from '../inbox/file-expense.js';
 import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
+import { writeRefusal } from '../auth/writability.js';
 import { incomeCaptureRulesFor, incomeMoneyDate, owedDueDate, owedVatFields, resolveIncomeLinks } from '../income/compose.js';
 import type { IsoDate } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
@@ -226,16 +227,18 @@ export function inboxRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 201: { description: 'Filed', content: { 'application/json': { schema: IncomeResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, writerOfRecord } = sessionAuth(c);
+      const { organization, user, writerOfRecord, membershipRole } = sessionAuth(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const entry = await mustGet(user.id, c.req.valid('param').entryId);
       assertKind(entry, 'INCOME');
+      // MUT-712: on a Malafat firm the role decides the kind (a Bookkeeper files Received, never Owed).
+      if (body.kind === 'owed' && !incomeCaptureRulesFor(writerOfRecord, membershipRole).owed) throw writeRefusal('payments', writerOfRecord, membershipRole);
       assertFilableCurrency(entry);
       incomeMoneyDate(entry.occurredOn, body.kind, todayFor(organization, now), 'occurredOn');
       // MUT-65's own validators, reused rather than reimplemented. This route stays on payments:write, so a Malafat-fed
       // profile is refused before this line and only personal-profile rules ever apply here (TD-094).
-      const links = await resolveIncomeLinks(store, organization.id, body.kind, { customerId: body.customerId ?? null, projectId: body.projectId ?? null }, entry.currency, incomeCaptureRulesFor(writerOfRecord));
+      const links = await resolveIncomeLinks(store, organization.id, body.kind, { customerId: body.customerId ?? null, projectId: body.projectId ?? null }, entry.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
 
       const filed = await store.inboxEntries.fileAsIncome(
         { userId: user.id, inboxEntryId: entry.id, kind: 'INCOME', write: incomeWrite(entry, body, links, organization.id, user.id, now, todayFor(organization, now), c.get('requestId')) },

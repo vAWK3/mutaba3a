@@ -36,8 +36,12 @@ import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChang
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
+import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
 import type {
   VatClientView,
+  PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
   VatSweepPerson,
@@ -288,14 +292,15 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {},
+    options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {},
   ) {
+    this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
   }
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     return new PrismaLedgerStore(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat }), options);
   }
@@ -911,6 +916,30 @@ export class PrismaLedgerStore implements LedgerStore {
    * profile, the provisioning stamp, the setup link with the claim code's digest, the owned BUSINESS profile and its
    * membership, the ACTIVE read grant and the audit rows. Any failure rolls everything back.
    */
+  /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
+  private readonly planLimitRows: CachedRows;
+
+  /** MUT-950: plan-limit changes. The appended rows and the cancellations go in one transaction. */
+  readonly planLimits: PlanLimitsRepository = {
+    rows: (options) => this.planLimitRows(options),
+    apply: ({ changes, cancel, createdBy, batchId, at }) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          for (const c of cancel) {
+            await tx.planLimitChange.updateMany({ where: { plan: c.plan, field: c.field, cancelledAt: null, effectiveFrom: { gt: at } }, data: { cancelledAt: at } });
+          }
+          const appended: PlanLimitRow[] = [];
+          for (const c of changes) appended.push(toPlanLimitRow(await tx.planLimitChange.create({ data: { ...c, createdAt: at, createdBy, batchId } })));
+          return appended;
+        }).finally(() => this.planLimitRows.invalidate()),
+      ),
+    seenAtOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { planLimitsSeenAt: true } }))?.planLimitsSeenAt ?? null,
+    markSeen: async (userId, at) => {
+      // Only forward: a late request never moves the cursor back.
+      await this.prisma.user.updateMany({ where: { id: userId, OR: [{ planLimitsSeenAt: null }, { planLimitsSeenAt: { lt: at } }] }, data: { planLimitsSeenAt: at } });
+    },
+  };
+
   /** MUT-782 (ADR-343): VAT periods. Transitions are guarded updates (`updateMany` on the allowed states), so a race can't skip one. */
   readonly vatPeriods: VatPeriodRepository = {
     settingOf: async (organizationId) => (await this.prisma.vatPeriodSetting.findUnique({ where: { organizationId }, select: { kind: true } }))?.kind ?? null,
@@ -1373,6 +1402,12 @@ export class PrismaLedgerStore implements LedgerStore {
     moneyDocumentOn: (organizationId, paymentId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } },
+        select: { id: true, docType: true, number: true },
+        orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
+      }),
+    invoiceDocumentOn: (organizationId, receivableId) =>
+      this.prisma.issuedDocument.findFirst({
+        where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
         select: { id: true, docType: true, number: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
@@ -3437,9 +3472,9 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     // One transaction (MUT-223 pre-landing review, write-race fix): the updated row stays locked until commit, so the re-read is exactly this
     // write — never an undo or a second re-date that landed between two separate statements (404 with no audit row).
-    redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate) =>
+    redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<ReceivableRecord>> => {
-        const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, createdByUserId: userId, deletedAt: null };
+        const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, ...(anyMaker ? {} : { createdByUserId: userId }), deletedAt: null };
         const { count } = await tx.receivable.updateMany({ where: { ...owned, version: expectedVersion }, data: { postingDate, ...(dueDate ? { dueDate } : {}), version: { increment: 1 } } });
         if (count === 1) return { kind: 'updated', record: await tx.receivable.findUniqueOrThrow({ where: { id } }) };
         const record = await tx.receivable.findFirst({ where: owned });
@@ -3579,13 +3614,20 @@ export class PrismaLedgerStore implements LedgerStore {
       return { result: payment.reversalReason === CAPTURE_UNDO_REASON ? 'already-reversed' : 'reversed-elsewhere', payment };
     },
     // Same single-transaction shape as receivables.redateAdjustment (MUT-223 pre-landing review).
-    redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at) =>
+    redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
-        const owned = { id: paymentId, organizationId, origin: 'CAPTURE' as const, createdByUserId: userId, status: 'POSTED' as const };
+        const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
         const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { receivedOn, version: { increment: 1 }, updatedAt: at } });
         if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
         const record = await tx.payment.findFirst({ where: owned });
         return record ? { kind: 'stale', record } : { kind: 'not_found' };
+      }),
+    linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
+      this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, version: { increment: 1 }, updatedAt: at } });
+        const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
+        if (!record) return { kind: 'not_found' };
+        return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
     // One transaction, so the record returned (and audited) is the one this write produced (MUT-481 review 3).
     setReceiptNumber: (organizationId, paymentId, expectedVersion, receiptNumber, at) =>
@@ -4168,7 +4210,7 @@ export class PrismaLedgerStore implements LedgerStore {
         await this.prisma.$transaction(async (tx) => {
           const { count } = await tx.expenseReceipt.updateMany(flip);
           // MUT-731 (ADR-284): Starter's 12 scans a month; at the cap UsageCapReached rolls the flip back.
-          if (count === 1) await recordUsageTx(tx, usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps));
+          if (count === 1) await recordUsageTx(tx, usageEvent(usage, { kind: 'SCAN', detail: 'LIBRARY', entityKey: id, organizationId }, at), hardCapOf(usage.plan, 'SCANS', usage.caps, usage.limits));
         });
       } else {
         await this.prisma.expenseReceipt.updateMany(flip);
@@ -4399,7 +4441,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if ((await countReadyOnExpense(tx, params.organizationId, params.expenseId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
           const receipt = await tx.expenseReceipt.update({ where: { id: params.receiptId }, data: { status: 'READY', completedAt: at } });
           // MUT-735 (ADR-281): the scan counts with the flip, under the same locks.
-          if (params.usage) await recordUsageTx(tx, usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: params.receiptId, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps));
+          if (params.usage) await recordUsageTx(tx, usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: params.receiptId, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
           return { kind: 'completed' as const, receipt: toExpenseReceipt(receipt) };
         },
         RECEIPT_TX_OPTIONS,
@@ -4421,7 +4463,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly recordsExport = prismaRecordsExport(() => this.prisma);
 
   // ---- MUT-735 (ADR-281): usage metering ----
-  readonly usage = prismaUsage(() => this.prisma);
+  readonly usage = prismaUsage(() => this.prisma, () => limitsOf(this, new Date()));
 
   // ---- MUT-780 (ADR-351): phone push tokens ----
   readonly pushDevices: PushDeviceRepository = {
@@ -5466,6 +5508,10 @@ function toShareLink(row: Prisma.ShareLinkGetPayload<object>): ShareLinkRecord {
 
 function toShareLinkViewer(row: Prisma.ShareLinkViewerGetPayload<object>): ShareLinkViewerRecord {
   return { id: row.id, shareLinkId: row.shareLinkId, tokenDigest: row.tokenDigest, accessExpiresAt: row.accessExpiresAt, lastViewedAt: row.lastViewedAt, createdAt: row.createdAt };
+}
+
+function toPlanLimitRow(row: Prisma.PlanLimitChangeGetPayload<object>): PlanLimitRow {
+  return { id: row.id, plan: row.plan as LimitedPlan, field: row.field as LimitField, value: row.value, previousValue: row.previousValue, effectiveFrom: row.effectiveFrom, createdAt: row.createdAt, createdBy: row.createdBy, batchId: row.batchId, cancelledAt: row.cancelledAt };
 }
 
 function toVatPeriodRecord(row: Prisma.VatPeriodRecordGetPayload<object>): VatPeriodRecord {

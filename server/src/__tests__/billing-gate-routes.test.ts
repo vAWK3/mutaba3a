@@ -27,6 +27,7 @@ import { BILLING_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing.js';
 import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing-plan.js';
 import { BILLING_GIFT_ROUTES } from '../routes/billing-gift.js';
 import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing-starter.js';
+import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/plans.js';
 import { CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/account-closure.js';
 import { ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountants.js';
 import { ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountant-customers.js';
@@ -352,6 +353,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
       ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES,
       ...BILLING_GIFT_ROUTES,
       ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES,
+      ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES,
       ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES,
       ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES,
       ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES,

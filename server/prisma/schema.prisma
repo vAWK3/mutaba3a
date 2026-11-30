@@ -387,6 +387,9 @@ model User {
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
+  /// MUT-950: the person has seen every announced plan-limit change up to this instant (the notice and the
+  /// congratulations show once). NULL = never; a new person starts at their creation time.
+  planLimitsSeenAt                DateTime?
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
@@ -3030,4 +3033,26 @@ model BankStatementRead {
   @@index([status, leaseUntil])
   @@index([expiresAt])
   @@map("bank_statement_reads")
+}
+
+/// MUT-950 (epic MUT-949): one change to a plan's limit, append-only. `plan` is starter|solo|business|firm and `field`
+/// businesses|partners|documentsPerMonth|scansPerMonth (checked by the application, so a new plan or field needs no
+/// migration). The value in force is the live row with the latest `effectiveFrom` not after now; none means the code
+/// value. A later change replaces a pending one by setting its `cancelledAt`. This table is the audit trail: a plan
+/// change belongs to no organization, so the per-profile AuditEvent cannot hold it.
+model PlanLimitChange {
+  id            String    @id @default(uuid()) @db.Uuid
+  plan          String    @db.VarChar(16)
+  field         String    @db.VarChar(24)
+  value         Int
+  previousValue Int
+  effectiveFrom DateTime
+  createdAt     DateTime
+  /// `operator:<user id>` or the admin token's label.
+  createdBy     String    @db.VarChar(80)
+  batchId       String    @db.Uuid
+  cancelledAt   DateTime?
+
+  @@index([plan, field, effectiveFrom])
+  @@map("plan_limit_changes")
 }

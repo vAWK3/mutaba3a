@@ -1,3 +1,4 @@
+import type { LimitsTable } from '../billing/plan-limits.js';
 import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS, type FreePlanName, type PlanName } from '../billing/plans.js';
 import type { UsageMeter, UsagePlan } from './kinds.js';
 
@@ -23,19 +24,22 @@ function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
   return Object.hasOwn(PLAN_LIMITS, plan);
 }
 
-/** The cap, or null for no cap: Malafat, no plan and legacy Freelancer (until MUT-707). */
-export function capOf(plan: UsagePlan, meter: UsageMeter): number | null {
-  return hasLimits(plan) ? PLAN_LIMITS[plan][LIMIT_FIELD[meter]] : null;
+/**
+ * The cap, or null for no cap: Malafat, no plan and legacy Freelancer (until MUT-707). MUT-950: `table` is the plans'
+ * limits in force (billing/plan-limits.ts, from the stored changes); without one, the code values.
+ */
+export function capOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = PLAN_LIMITS): number | null {
+  return hasLimits(plan) ? table[plan][LIMIT_FIELD[meter]] : null;
 }
 
 /**
  * MUT-731 (ADR-284): the cap a write passes to the counter's conditional upsert: the plan's cap where the plan refuses
  * at it (HARD_CAP_PLANS: Starter), else null (counted, never refused; MUT-733 adds the paid plans).
  */
-export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | null): number | null {
-  if (HARD_CAP_PLANS.has(plan)) return capOf(plan, meter);
+export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | null, table: LimitsTable = PLAN_LIMITS): number | null {
+  if (HARD_CAP_PLANS.has(plan)) return capOf(plan, meter, table);
   // MUT-733: Solo and Business with PAID_HARD_CAPS on, except the meter the gift lifts this month.
-  if (rule?.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) && rule.giftMeter !== meter) return capOf(plan, meter);
+  if (rule?.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) && rule.giftMeter !== meter) return capOf(plan, meter, table);
   return null;
 }
 
@@ -65,14 +69,14 @@ export interface MeterView {
   level: UsageLevel;
 }
 
-export function meterView(meter: UsageMeter, used: number, plan: UsagePlan): MeterView {
-  const limit = capOf(plan, meter);
+export function meterView(meter: UsageMeter, used: number, plan: UsagePlan, table: LimitsTable = PLAN_LIMITS): MeterView {
+  const limit = capOf(plan, meter, table);
   return { meter: meter.toLowerCase() as Lowercase<UsageMeter>, used, limit, level: levelOf(used, limit) };
 }
 
 /** A stock limit of the plan (businesses owned, partners on a business), or null where the plan has no row. */
-export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners'): number | null {
-  return hasLimits(plan) ? PLAN_LIMITS[plan][stock] : null;
+export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners', table: LimitsTable = PLAN_LIMITS): number | null {
+  return hasLimits(plan) ? table[plan][stock] : null;
 }
 
 export interface UsageView {
@@ -85,13 +89,14 @@ export interface UsageView {
 }
 
 /** GET /v1/billing's `usage`: this month's counters against the payer's limits. Pure. */
-export function usageView(input: { month: string; resetsOn: string; plan: UsagePlan; counts: Readonly<Record<UsageMeter, number>>; businessesOwned: number }): UsageView {
+export function usageView(input: { month: string; resetsOn: string; plan: UsagePlan; counts: Readonly<Record<UsageMeter, number>>; businessesOwned: number; limits?: LimitsTable }): UsageView {
+  const table = input.limits ?? PLAN_LIMITS;
   return {
     month: input.month,
     resetsOn: input.resetsOn,
     plan: input.plan,
-    meters: (['DOCUMENTS', 'SCANS'] as const).map((meter) => meterView(meter, input.counts[meter], input.plan)),
-    businesses: { used: input.businessesOwned, limit: stockLimitOf(input.plan, 'businesses') },
-    partners: { limit: stockLimitOf(input.plan, 'partners') },
+    meters: (['DOCUMENTS', 'SCANS'] as const).map((meter) => meterView(meter, input.counts[meter], input.plan, table)),
+    businesses: { used: input.businessesOwned, limit: stockLimitOf(input.plan, 'businesses', table) },
+    partners: { limit: stockLimitOf(input.plan, 'partners', table) },
   };
 }

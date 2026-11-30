@@ -12,7 +12,7 @@ import { hasSeenClaimed, markClaimedSeen } from '../../data/claimedSeen';
 import { ACCOUNTANT_CUSTOMERS_KEY, useChangeCustomerEmail, useReissueLink } from '../../data/accountantCustomersQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { DeskBadge } from './DeskBadge';
-import type { DeskRow } from './deskRules';
+import { canTakeCardFor, type DeskRow } from './deskRules';
 import { TakeCardPane } from './TakeCardPane';
 
 /**
@@ -58,7 +58,7 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
   }, [claimed, customer.userId]);
   const showSpot = claimed && !seenAtOpen;
   const unclaimed = UNCLAIMED.has(customer.state);
-  const canTakeCard = !customer.paid && row.state !== 'ended';
+  const canTakeCard = canTakeCardFor(row);
 
   const fail = (error: unknown) => {
     const mapped = mapDeskError(error);

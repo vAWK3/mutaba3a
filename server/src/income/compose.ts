@@ -1,6 +1,7 @@
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, todayFor, validationError, type DateBound } from '../agreements/compose.js';
 import type { ProfileWriter } from '../auth/writability.js';
 import { compareIsoDates, dueDateFor, type IsoDate } from '../dates.js';
+import { mayRecordMoney, moneyRulesOf } from '../auth/money-roles.js';
 import { ownsProfile } from '../personal-profile.js';
 import type { LedgerStore, MembershipRole, Organization, PaymentRecord } from '../repositories/ports.js';
 import type { VatTreatment } from '../vat.js';
@@ -19,7 +20,7 @@ export interface IncomeLinks {
 }
 
 /** Which client a capture may name: any (or none), or only one Malafat knows. */
-export type CaptureCustomerRule = 'optional' | 'linked-required';
+export type CaptureCustomerRule = 'optional' | 'linked-required' | 'linked-or-none';
 
 /** What a person may capture on a profile — published per profile by GET /v1/me, enforced by POST /v1/income. */
 export interface IncomeCaptureRules {
@@ -27,17 +28,20 @@ export interface IncomeCaptureRules {
   owed: boolean;
   /** For Received; Owed always needs a client wherever it is allowed. */
   customer: CaptureCustomerRule;
+  /** MUT-712: Owed must name a matter (a Malafat firm); the client then comes from the matter. */
+  owedNeedsMatter: boolean;
 }
 
 /**
- * MUT-61. On a Malafat-fed profile a person may record money they were handed
- * (Received) against a client Malafat knows, and Malafat allocates it; what is
- * owed comes from Malafat's fee agreements, so Owed is not theirs to write. A
- * personal profile keeps MUT-65's rules. The one source for the route and
- * /v1/me, so the app never has to hardcode either.
+ * MUT-61, MUT-712 (ADR-367). On a Malafat firm what a person may capture is their role's (`moneyRulesOf`): Received
+ * for a Partner or Bookkeeper, Owed for a Partner, and only against a matter. Received may name no client (it is
+ * saved unsorted and linked later); a client it names must be one Malafat has linked. A personal profile keeps
+ * MUT-65's rules. The one source for the route and /v1/me, so the app never has to hardcode either.
  */
-export function incomeCaptureRulesFor(writer: ProfileWriter): IncomeCaptureRules {
-  return writer === 'MALAFAT' ? { received: true, owed: false, customer: 'linked-required' } : { received: true, owed: true, customer: 'optional' };
+export function incomeCaptureRulesFor(writer: ProfileWriter, role: MembershipRole | null = null): IncomeCaptureRules {
+  if (writer !== 'MALAFAT') return { received: true, owed: true, customer: 'optional', owedNeedsMatter: false };
+  const money = moneyRulesOf(role);
+  return { received: money.received, owed: money.owed, customer: 'linked-or-none', owedNeedsMatter: true };
 }
 
 /**
@@ -51,11 +55,14 @@ export function incomeCaptureRulesFor(writer: ProfileWriter): IncomeCaptureRules
  */
 export async function resolveIncomeLinks(store: LedgerStore, organizationId: string, kind: IncomeKind, requested: IncomeLinks, currency: string, rules: IncomeCaptureRules): Promise<IncomeLinks> {
   const resolved = await resolveLinks(store, organizationId, requested);
+  if (kind === 'owed' && rules.owedNeedsMatter && !resolved.projectId) {
+    throw validationError('PROJECT_REQUIRED_FOR_OWED', 'Owed requires a matter', { field: 'projectId' });
+  }
   if (kind === 'owed' && !resolved.customerId) {
     throw validationError('CUSTOMER_REQUIRED_FOR_OWED', 'Owed requires a client', { field: 'customerId' });
   }
-  if (kind === 'received' && rules.customer === 'linked-required') {
-    if (!resolved.customerId) throw validationError('CUSTOMER_REQUIRED', 'A client is required on this profile', { field: 'customerId' });
+  if (kind === 'received' && rules.customer === 'linked-required' && !resolved.customerId) throw validationError('CUSTOMER_REQUIRED', 'A client is required on this profile', { field: 'customerId' });
+  if (((kind === 'received' && rules.customer !== 'optional') || (kind === 'owed' && rules.owedNeedsMatter)) && resolved.customerId) {
     const references = await store.externalReferences.findByEntities(organizationId, 'CUSTOMER', [resolved.customerId]);
     if (!references.some((r) => r.provider === 'MALAFAT')) throw validationError('CUSTOMER_NOT_LINKED', 'This client is not linked to Malafat', { field: 'customerId' });
     // Malafat allocates only within a payment's currency, and a matter's receivables are in its currency: a capture in
@@ -176,6 +183,16 @@ export function incomeMoneyDate(raw: string, kind: IncomeKind, today: IsoDate, f
  */
 export function isOwnProfile(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null): boolean {
   return ownsProfile(organization, userId, role);
+}
+
+/**
+ * MUT-712 (ADR-367): whether a person may correct (re-date, credit, reverse) a money record of `kind`. On a Malafat firm
+ * the role decides, whichever app made the record (Partner Owed and Received, Bookkeeper Received); anywhere else it is
+ * the owner rule of MUT-453 as before.
+ */
+export function mayCorrectMoney(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null, writer: ProfileWriter, kind: IncomeKind): boolean {
+  if (writer === 'MALAFAT') return mayRecordMoney(role, kind);
+  return isOwnProfile(organization, userId, role);
 }
 
 /** MUT-223: a payment a person may re-date — their own capture (settle's included), still POSTED. */

@@ -34,6 +34,7 @@ import { FEATURES } from '../features.js';
  *   npm run feature:grant  -- --email nour@firm.ps --feature agent_access   (MUT-433: turn a per-user flag on)
  *   npm run feature:revoke -- --email nour@firm.ps --feature agent_access
  *   npm run feature:list   -- --feature agent_access                (who holds it now)
+ *   npm run accountant:create -- --email dana@books.ps --name "Dana" --currency ILS --timezone Asia/Jerusalem [--create-limit 50 --lookup-limit 100]
  *
  * MUT-300 (ADR-099): `firm-enable` turns firm features on in place. An owned
  * Business profile stays its owner's, who becomes OWNER; an operator firm
@@ -59,7 +60,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke'] as const;
+const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -117,6 +118,8 @@ const USAGE = [
   `          features: ${FEATURES.join(', ')} (server/src/features.ts)`,
   '  operator-grant  --email <email>   (MUT-459: the portal\'s operator console; the person must be active and hold a passkey)',
   '  operator-revoke --email <email>   (refused on their very next operator request)',
+  '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>]',
+  '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');
 
@@ -166,6 +169,8 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         feature: { type: 'string' },
         cohort: { type: 'string' },
         accountant: { type: 'string' },
+        'create-limit': { type: 'string' },
+        'lookup-limit': { type: 'string' },
       },
     }).values;
   } catch (e) {
@@ -627,10 +632,52 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
   ...BILLING_HANDLERS,
   ...FEATURE_HANDLERS,
   ...OPERATOR_HANDLERS,
+  'accountant-create': accountantCreate,
   'signup-reviews': signupReviews,
   'release-pending-signups': releasePendingSignups,
 };
 
+
+/** MUT-762: a whole number from 1 to 1000 (the server's own bound), or undefined when the flag is absent. */
+function dailyLimit(optional: HandlerContext['optional'], name: string): number | undefined {
+  const raw = optional(name);
+  if (raw === undefined) return undefined;
+  const value = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!(value >= 1 && value <= 1000)) throw new CliError(`--${name} must be a whole number from 1 to 1000`);
+  return value;
+}
+
+/** MUT-762 (accountant channel): create the person, then approve them to create customers (the console's approval, by the admin token). */
+async function accountantCreate({ client, need, optional, out }: HandlerContext): Promise<void> {
+  const createLimitPerDay = dailyLimit(optional, 'create-limit');
+  const lookupLimitPerDay = dailyLimit(optional, 'lookup-limit');
+  const setupLinkValidHours = validHours(optional);
+  const locale = optional('locale');
+  const created = await client.call<{ user: UserSummary; personalProfile: { id: string; name: string }; setupLink: SetupLink }>('POST', '/admin/v1/users', {
+    email: need('email'),
+    displayName: need('name'),
+    defaultCurrency: need('currency'),
+    timezone: need('timezone'),
+    ...(locale ? { locale } : {}),
+    ...(setupLinkValidHours === undefined ? {} : { setupLinkValidHours }),
+  });
+  out(`user ${created.user.id} ${created.user.email} (${created.user.locale})`);
+  out(`personal ${created.personalProfile.id} ${created.personalProfile.name}`);
+  printSetupLink(out, created.setupLink);
+  try {
+    const approval = await client.call<{ createLimitPerDay: number | null; lookupLimitPerDay: number | null; defaults: { createLimitPerDay: number; lookupLimitPerDay: number } }>(
+      'PUT',
+      `/admin/v1/users/${created.user.id}/accountant-provisioning`,
+      { createLimitPerDay: createLimitPerDay ?? null, lookupLimitPerDay: lookupLimitPerDay ?? null },
+    );
+    const create = approval.createLimitPerDay ?? approval.defaults.createLimitPerDay;
+    const lookup = approval.lookupLimitPerDay ?? approval.defaults.lookupLimitPerDay;
+    out(`approved to create customers: ${create} a day, ${lookup} address checks a day`);
+  } catch (e) {
+    if (!(e instanceof CliError)) throw e;
+    throw new CliError(`account ${created.user.email} was created but not approved: ${e.message}. Approve it in the operator console.`);
+  }
+}
 
 async function setStatus({ client, need, out }: HandlerContext, verb: 'disable' | 'enable'): Promise<void> {
   const target = await client.userByEmail(need('email'));

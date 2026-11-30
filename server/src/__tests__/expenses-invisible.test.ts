@@ -91,7 +91,8 @@ describe('Malafat’s key reads nothing of a hosted profile’s expenses', () =>
   it('no key-reachable read returns a canary, whichever id it is handed', async () => {
     const doc = (await read(await app.request('/openapi.json'))) as { paths: Record<string, Record<string, Loose>> };
     const reads = Object.entries(doc.paths)
-      .filter(([path, item]) => path.startsWith('/v1/') && item.get && (item.get.security ?? []).some((s: Loose) => 'apiKey' in s))
+      // MUT-717: the expense reads themselves are Malafat's by design (income-routes.test.ts); every other door stays shut.
+      .filter(([path, item]) => path.startsWith('/v1/') && !path.startsWith('/v1/expenses') && path !== '/v1/summaries/expenses' && item.get && (item.get.security ?? []).some((s: Loose) => 'apiKey' in s))
       .map(([path]) => path);
     expect(reads.length).toBeGreaterThan(20);
 
