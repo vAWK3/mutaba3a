@@ -11,6 +11,7 @@ paths:
   - src/hosted/data/activating.ts
   - src/hosted/components/accountantErrors.ts
   - src/hosted/components/CodeReveal.tsx
+  - src/hosted/data/billingPlans.ts
 features:
   - id: add
     title: An approved accountant adds a customer and gets the code to say out loud
@@ -25,7 +26,7 @@ features:
       - The empty desk offers Add customer; the drawer asks the customer, business, email, language and country
       - POST /v1/accountant/customers carries an Idempotency-Key, the lowercased email, the currency and the time zone of the country
       - The second pane shows "Link sent to" the address and the six-digit code
-      - After Done the row is Awaiting claim with New code as its one action
+      - After Done the row is Awaiting claim with Take card as its one action
       - The Arabic drawer is right to left with no horizontal overflow at 375 px
   - id: code
     title: A new code and a changed email, from the Customer drawer
@@ -36,21 +37,35 @@ features:
       - Make a new code
       - Change the email and confirm
     expect:
-      - The drawer offers Resend link, New code, Change email and Take card
+      - A locked code's row offers New code; the drawer offers Resend link, New code, Change email and Take card
       - New code shows a different code and where the link went
       - Change email names what stops working first, then PUT /v1/accountant/customers/<id>/email carries the new address
   - id: take-card
-    title: Take card collects the plan and address, leaves for Stripe, and the row turns Active
+    title: Take card collects the plan and address, shows the prices, leaves for Stripe, and the row turns Active
     tier: secondary
     tickets: [MUT-768]
     steps:
-      - Open Take card from a customer who has claimed and not paid
+      - Open Take card from a customer who has not claimed yet
+      - Read the monthly and yearly price of the chosen plan
       - Fill plan, payment, customer type, country and address
       - Continue to Stripe and come back to the desk
     expect:
-      - The row says Needs card with Take card as its one action, which opens the pane in the Customer drawer
+      - A claimed, unpaid customer says Needs card with no action (they pay in their own setup, ADR-295); an unclaimed one offers Take card, which opens the pane in the Customer drawer
+      - The pane shows the chosen plan's monthly and yearly charge in the country's currency, with VAT included for Israel
       - POST /v1/accountant/customers/<id>/checkout-session carries the plan, the payment, the buyer, the country, the address and the return to the desk
-      - Back on the desk the row says Activating, and within a minute Active
+      - Back on the desk the row says Activating, the live region says Active within a minute, and the row returns to Awaiting claim
+  - id: add-card
+    title: After Add, the accountant takes the card in the same drawer
+    tier: secondary
+    tickets: [MUT-768]
+    steps:
+      - Add a customer
+      - Take card, with the code still on screen and the prices for the country given
+      - Fill the address and continue to Stripe
+    expect:
+      - The code pane offers Take card beside Done
+      - The card step keeps the code visible, presets the country from Add, and shows the monthly and yearly prices
+      - Checkout is started for the new customer with the plan, payment, country and address
   - id: claimed
     title: A customer who claims while the drawer is open loses the setup actions
     tier: secondary
@@ -61,7 +76,7 @@ features:
       - Make a new code
     expect:
       - The refusal is a banner at the top of the drawer, "Claimed"
-      - Resend link, New code and Change email are gone; Take card stays while the customer has not paid
+      - Resend link, New code, Change email and Take card are gone
   - id: a11y
     title: The desk works by keyboard and screen reader, axe-clean, with 44 px targets and no sideways scroll at 375 px (MUT-771, DR-11)
     tier: secondary

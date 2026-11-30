@@ -4259,7 +4259,8 @@
         "postalCode": "الرمز البريدي",
         "back": "رجوع",
         "stripe": "المتابعة إلى Stripe",
-        "opening": "جارٍ فتح Stripe…"
+        "opening": "جارٍ فتح Stripe…",
+        "inclVat": "شامل ضريبة القيمة المضافة {percent}%"
       },
       "errors": {
         "notApproved": "لا يمكنك إضافة عملاء بعد",

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
@@ -11,14 +11,17 @@ import { mapDeskError, type DeskBanner } from '../../components/accountantErrors
 import { ProfileBanner } from '../../components/ProfileBanner';
 import { ACCOUNTANT_CUSTOMERS_KEY, useCustomerCheckout } from '../../data/accountantCustomersQueries';
 import { markActivating } from '../../data/activating';
-import { leaveFor } from '../../data/billingQueries';
+import { planPriceRowsOf, vatRateOf, type PlanPriceRow } from '../../data/billingPlans';
+import { billingQuery, leaveFor } from '../../data/billingQueries';
+import { Amount } from '../../components/billingParts';
 import { countryOptions } from '../../data/countries';
 
 /**
  * MUT-768 (accountant channel, DR-3, B13): the Take card pane of the Customer drawer. What the activation needs and
  * the create route did not take: the plan (the ones on sale), how often it is paid, what kind of buyer, the billing
  * country and address. "Continue to Stripe" opens Checkout in this tab; Stripe sends the accountant back to the desk,
- * where the row reads Activating until the list says paid (data/activating.ts).
+ * where the row reads Activating until the list says paid (data/activating.ts). Under the plan, what the customer will
+ * pay monthly and yearly, so the accountant can say it (Basel, 2026-11-30); the prices are GET /v1/billing's list.
  */
 const FORM_ID = 'hosted-desk-take-card-form';
 const DESK_PATH = '/client-books';
@@ -34,13 +37,17 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function TakeCardPane({ userId, onBack }: { userId: string; onBack: () => void }) {
+export function TakeCardPane({ userId, onBack, defaultCountry = '' }: { userId: string; onBack: () => void; defaultCountry?: string }) {
   const { t, language } = useLanguage();
   const queryClient = useQueryClient();
   const checkout = useCustomerCheckout();
   const [banner, setBanner] = useState<DeskBanner | null>(null);
-  const form = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { plan: 'solo', interval: 'month', buyer: 'business', country: '', line1: '', city: '', postalCode: '' } });
-  const { register, handleSubmit, formState } = form;
+  const form = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { plan: 'solo', interval: 'month', buyer: 'business', country: defaultCountry, line1: '', city: '', postalCode: '' } });
+  const { register, handleSubmit, formState, control } = form;
+  const billing = useQuery(billingQuery).data;
+  const [plan, interval, country] = useWatch({ control, name: ['plan', 'interval', 'country'] });
+  const priced = billing?.plans?.find((p) => p.plan === plan);
+  const prices = priced ? planPriceRowsOf(priced, country || null, vatRateOf(billing)) : [];
 
   const onSubmit = async (values: Values) => {
     setBanner(null);
@@ -99,6 +106,7 @@ export function TakeCardPane({ userId, onBack }: { userId: string; onBack: () =>
           ))}
         </Select>
       </div>
+      {prices.length > 0 && <PlanPrices rows={prices} chosen={interval} />}
       <div className="form-group">
         <label className="form-label" htmlFor={`${FORM_ID}-interval`}>
           {t('hosted.desk.takeCard.interval')}
@@ -149,5 +157,33 @@ export function TakeCardPane({ userId, onBack }: { userId: string; onBack: () =>
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The chosen plan's monthly and yearly charge, the chosen interval as the total line; one VAT line where it applies. */
+function PlanPrices({ rows, chosen }: { rows: PlanPriceRow[]; chosen: 'month' | 'year' }) {
+  const { t, language } = useLanguage();
+  const vat = rows.find((row) => row.lines.vat)?.lines.vat ?? null;
+  return (
+    <div className="hp-price-lines" aria-live="polite" data-testid="plan-prices">
+      {(['month', 'year'] as const).map((interval) => {
+        const amounts = rows.filter((row) => row.interval === interval);
+        if (amounts.length === 0) return null;
+        return (
+          <div key={interval} className={`hp-price-line${interval === chosen ? ' hp-price-total' : ''}`}>
+            <span>{t(interval === 'month' ? 'hosted.desk.takeCard.monthly' : 'hosted.desk.takeCard.yearly')}</span>
+            <span>
+              {amounts.map((row, i) => (
+                <span key={row.currency}>
+                  {i > 0 && ' · '}
+                  <Amount minor={row.lines.total} currency={row.currency} language={language} />
+                </span>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+      {vat && <p className="hp-muted">{t('hosted.desk.takeCard.inclVat', { percent: String(vat.percent) })}</p>}
+    </div>
   );
 }

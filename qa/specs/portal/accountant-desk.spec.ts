@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
-import { CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, CARD_USER, ClientBooksApi, NEW_CODE } from '../../support/clientBooksApi';
+import { CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, NEW_CODE } from '../../support/clientBooksApi';
 
 /**
  * MUT-768 (epic MUT-762, accountant channel): the accountant's customers on the Client books desk, over an in-memory
@@ -42,7 +42,7 @@ test('An approved accountant adds a customer and gets the code to say out loud',
     await dialog.getByRole('button', { name: 'Done' }).click();
     const row = page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Café Nour' });
     await expect(row).toContainText('Awaiting claim');
-    await expect(row.getByRole('button', { name: /New code/ })).toBeVisible();
+    await expect(row.getByRole('button', { name: /Take card/ })).toBeVisible();
   });
 
   await step('Open the drawer in Arabic at 375 px', async () => {
@@ -56,7 +56,8 @@ test('An approved accountant adds a customer and gets the code to say out loud',
 });
 
 test('A new code and a changed email, from the Customer drawer', { tag: '@portal.accountant-desk.code' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ customers: [CAFE_CUSTOMER] });
+  // A locked code: the row's one action is New code (an unlocked, unpaid one offers Take card).
+  const api = new ClientBooksApi({ customers: [{ ...CAFE_CUSTOMER, state: 'code_locked' }] });
   await api.open(page, '/client-books');
 
   await step('Open an unclaimed customer from its row', async () => {
@@ -86,33 +87,44 @@ test('A new code and a changed email, from the Customer drawer', { tag: '@portal
 });
 
 test('Take card collects the plan and address, leaves for Stripe, and the row turns Active', { tag: '@portal.accountant-desk.take-card' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ customers: [CARD_CUSTOMER] });
+  const api = new ClientBooksApi({ customers: [CAFE_CUSTOMER, CARD_CUSTOMER], prices: true });
   await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Stripe Checkout (QA)</title>' }));
   await api.open(page, '/client-books');
   const deskUrl = page.url();
-  const row = () => page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Dar Al-Salam' });
+  const rowOf = (name: string) => page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: name });
+  const dialog = page.getByRole('dialog', { name: 'Customer' });
 
-  await step('Open Take card from a customer who has claimed and not paid', async () => {
-    await expect(row()).toContainText('Needs card');
-    await row().getByRole('button', { name: /Take card/ }).click();
+  await step('Open Take card from a customer who has not claimed yet', async () => {
+    await expect(rowOf('Dar Al-Salam')).toContainText('Needs card');
+    await expect(rowOf('Dar Al-Salam').getByRole('button', { name: /Take card/ })).toHaveCount(0);
+    await expect(rowOf('Café Nour')).toContainText('Awaiting claim');
+    await rowOf('Café Nour').getByRole('button', { name: /Take card/ }).click();
     await expect(page).toHaveURL(/pane=card/);
   });
 
-  await step('Fill plan, payment, customer type, country and address', async () => {
-    const dialog = page.getByRole('dialog', { name: 'Customer' });
+  await step('Read the monthly and yearly price of the chosen plan', async () => {
     await dialog.getByLabel('Plan').selectOption('business');
+    await dialog.getByLabel('Country').selectOption('IL');
+    const prices = dialog.getByTestId('plan-prices');
+    await expect(prices).toContainText(/Monthly.*105\.02/);
+    await expect(prices).toContainText(/Yearly.*1,050\.20/);
+    await expect(prices).toContainText('Includes VAT 18%');
+  });
+
+  await step('Fill plan, payment, customer type, country and address', async () => {
     await dialog.getByLabel('Payment').selectOption('year');
     await dialog.getByLabel('Customer type').selectOption('business');
     await dialog.getByLabel('Country').selectOption('PS');
+    await expect(dialog.getByTestId('plan-prices')).toContainText(/Yearly.*270\.00/);
     await dialog.getByLabel('Address').fill('12 Main St');
     await dialog.getByLabel('City').fill('Ramallah');
     await dialog.getByLabel('Postal code').fill('00970');
   });
 
   await step('Continue to Stripe and come back to the desk', async () => {
-    await page.getByRole('dialog', { name: 'Customer' }).getByRole('button', { name: 'Continue to Stripe' }).click();
+    await dialog.getByRole('button', { name: 'Continue to Stripe' }).click();
     await expect(page).toHaveURL(/checkout\.stripe\.com/);
-    expect(api.calls('POST', `/v1/accountant/customers/${CARD_USER}/checkout-session`)[0]?.body).toEqual({
+    expect(api.calls('POST', `/v1/accountant/customers/${CAFE_USER}/checkout-session`)[0]?.body).toEqual({
       plan: 'business',
       interval: 'year',
       country: 'PS',
@@ -121,8 +133,45 @@ test('Take card collects the plan and address, leaves for Stripe, and the row tu
       returnPath: '/client-books',
     });
     await page.goto(deskUrl);
-    await expect(row()).toContainText('Activating');
-    await expect(row()).toContainText('Active', { timeout: 45_000 });
+    await expect(rowOf('Café Nour')).toContainText('Activating');
+    await expect(page.locator('.hp-activating-status [role="status"]')).toContainText('Café Nour: Active', { timeout: 45_000 });
+    await expect(rowOf('Café Nour')).toContainText('Awaiting claim');
+  });
+});
+
+test('After Add, the accountant takes the card in the same drawer', { tag: '@portal.accountant-desk.add-card' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [], customers: [], prices: true });
+  await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Stripe Checkout (QA)</title>' }));
+  await api.open(page, '/client-books');
+  const dialog = page.getByRole('dialog', { name: 'Add customer' });
+
+  await step('Add a customer', async () => {
+    await page.getByRole('button', { name: 'Add customer' }).first().click();
+    await dialog.getByLabel('Customer name').fill('Samer Haddad');
+    await dialog.getByLabel('Business name').fill('Café Nour');
+    await dialog.getByLabel('Email').fill('samer@cafenour.ps');
+    await dialog.getByLabel('Country').selectOption('IL');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByTestId('claim-code')).toBeVisible();
+  });
+
+  await step('Take card, with the code still on screen and the prices for the country given', async () => {
+    await dialog.getByRole('button', { name: 'Take card' }).click();
+    await expect(dialog.getByTestId('claim-code')).toBeVisible();
+    await expect(dialog.getByLabel('Country')).toHaveValue('IL');
+    const prices = dialog.getByTestId('plan-prices');
+    await expect(prices).toContainText(/Monthly.*46\.02/);
+    await expect(prices).toContainText(/Yearly.*460\.20/);
+  });
+
+  await step('Fill the address and continue to Stripe', async () => {
+    await dialog.getByLabel('Address').fill('1 Herzl St');
+    await dialog.getByLabel('City').fill('Haifa');
+    await dialog.getByLabel('Postal code').fill('3303001');
+    await dialog.getByRole('button', { name: 'Continue to Stripe' }).click();
+    await expect(page).toHaveURL(/checkout\.stripe\.com/);
+    const userId = api.customers![0]!.userId;
+    expect(api.calls('POST', `/v1/accountant/customers/${userId}/checkout-session`)[0]?.body).toMatchObject({ plan: 'solo', interval: 'month', country: 'IL', address: { country: 'IL', line1: '1 Herzl St', city: 'Haifa', postalCode: '3303001' } });
   });
 });
 
@@ -144,7 +193,7 @@ test("A customer who claims while the drawer is open loses the setup actions", {
     await expect(dialog.getByRole('note')).toContainText('Claimed');
     await expect(dialog.getByRole('button', { name: 'New code' })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Change email' })).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Take card' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Take card' })).toHaveCount(0);
   });
 });
 
@@ -163,7 +212,7 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
   });
 
   await step('Each row’s one action is at least 44 px tall, and a state is a word, not a colour', async () => {
-    for (const name of [/New code/, /Take card/]) {
+    for (const name of [/Take card/]) {
       const box = await table.getByRole('button', { name }).first().boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
@@ -191,7 +240,7 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
   });
 
   await step('Back from Stripe, Activating and then Active are said in a polite live region', async () => {
-    const row = table.getByRole('row').filter({ hasText: 'Dar Al-Salam' });
+    const row = table.getByRole('row').filter({ hasText: 'Café Nour' });
     await row.getByRole('button', { name: /Take card/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Customer' });
     await dialog.getByLabel('Plan').selectOption('business');
@@ -203,8 +252,8 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
     await expect(page).toHaveURL(/checkout\.stripe\.com/);
     await page.goto(deskUrl);
     const live = page.locator('.hp-activating-status [role="status"][aria-live="polite"]');
-    await expect(live).toContainText('Dar Al-Salam: Activating…');
-    await expect(live).toContainText('Dar Al-Salam: Active', { timeout: 45_000 });
+    await expect(live).toContainText('Café Nour: Activating…');
+    await expect(live).toContainText('Café Nour: Active', { timeout: 45_000 });
   });
 
   await step('At 375 px the desk has no sideways scroll', async () => {

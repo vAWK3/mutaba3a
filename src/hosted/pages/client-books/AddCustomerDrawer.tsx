@@ -15,12 +15,14 @@ import { ACCOUNTANT_CUSTOMERS_KEY, useCreateCustomer, useReissueLink } from '../
 import { useAttemptKey } from '../../data/attemptKey';
 import { countryName } from '../../data/countries';
 import { DEFAULT_DESK_COUNTRY, DESK_COUNTRIES, deskCountryOf } from './deskCountries';
+import { TakeCardPane } from './TakeCardPane';
 
 /**
  * MUT-768 (accountant channel, DR-4): Add customer. Five things on the first pane: the customer, their business, the
  * email, the language of the mail and the country (which sets the account's currency and time zone). The second pane
- * is the code the accountant says out loud, and where the link went. The plan, customer type and billing address are
- * asked at Take card (B13). Refusals are banners at the top of the drawer body; an existing address is one of them.
+ * is the code the accountant says out loud, and where the link went, with Take card straight after (Basel,
+ * 2026-11-30): the accountant may finish everything but the password in one sitting, while the customer is unclaimed
+ * (ADR-295). The plan, customer type and billing address are asked there (B13), the country preset from the first pane. Refusals are banners at the top of the drawer body; an existing address is one of them.
  */
 const FORM_ID = 'hosted-desk-add-customer-form';
 
@@ -42,6 +44,8 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
   const resendAttempt = useAttemptKey();
   const [banner, setBanner] = useState<DeskBanner | null>(null);
   const [added, setAdded] = useState<Schemas['ProvisionedCustomer'] | null>(null);
+  const [addedCountry, setAddedCountry] = useState<string>(DEFAULT_DESK_COUNTRY);
+  const [takingCard, setTakingCard] = useState(false);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const codeLabelId = useId();
   // Synchronous: two quick clicks both pass validation before the mutation reports pending.
@@ -81,6 +85,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         return;
       }
       attempt.succeeded();
+      setAddedCountry(values.country);
       setAdded(answer);
     } catch (error) {
       fail(error);
@@ -119,11 +124,16 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         onClose={onClose}
         closeLabel={t('common.close')}
         footer={
-          <div className="drawer-footer-right">
-            <Button type="button" onClick={onClose}>
-              {t('hosted.desk.addDrawer.done')}
-            </Button>
-          </div>
+          takingCard ? undefined : (
+            <div className="drawer-footer-right">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                {t('hosted.desk.addDrawer.done')}
+              </Button>
+              <Button type="button" onClick={() => setTakingCard(true)}>
+                {t('hosted.desk.next.takeCard')}
+              </Button>
+            </div>
+          )
         }
       >
         {banner && <ProfileBanner banner={banner} />}
@@ -149,6 +159,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
             <CodeReveal code={added.claimCode} labelledBy={codeLabelId} />
           </>
         )}
+        {takingCard && <TakeCardPane userId={added.customer.userId} defaultCountry={addedCountry} onBack={() => setTakingCard(false)} />}
       </Drawer>
     );
   }

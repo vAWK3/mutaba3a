@@ -5221,7 +5221,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Integration | `pages/client-books/__tests__/DeskCustomers.test.tsx` | badges and actions, chips, an unapproved accountant, the empty state, Add customer (body, key, code, banners), the Customer drawer (new code, change email, claimed meanwhile), Take card (body, Stripe, marker), Activating and polling to Active |
 | Integration | `pages/client-books/__tests__/ClientBooks.test.tsx` (existing) | the plain desk still works with the new columns |
 | Parity | `i18n/__tests__/parity.test.ts` | the `hosted.desk.*` keys in both languages |
-| release-qa | `qa/features/portal/accountant-desk.yaml`, `qa/specs/portal/accountant-desk.spec.ts` | add (with Arabic at 375 px), code, take-card, claimed |
+| release-qa | `qa/features/portal/accountant-desk.yaml`, `qa/specs/portal/accountant-desk.spec.ts` | add (with Arabic at 375 px), code, take-card (with prices), add-card, claimed |
+| Unit | `data/__tests__/billingPlans.planPrices.test.ts` (2026-11-30) | `planPriceRowsOf`: both intervals in the country's currency with Israeli VAT, dollars elsewhere, both currencies before a country, none when unsold |
+
+2026-11-30 follow-up: Take card only before the claim (ADR-295 addendum). `deskRules.test.ts` covers the new next action (Take card unclaimed and unpaid, New code on a locked code, nothing once paid or claimed) and Activating before the claim; `DeskCustomers.test.tsx` covers Take card straight after Add (code kept, country preset, Back, Done), no Take card once claimed, and the prices with and without VAT.
 
 ## MUT-770 — CodeReveal, the Activating poll and motion (2026-11-27)
 

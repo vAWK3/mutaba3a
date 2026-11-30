@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-11-30 — MUT-768 fix: the accountant takes the card before the claim, straight after Add, and sees the prices
+
+**What.** The desk offered Take card only once the customer had claimed, but the server's accountant Checkout works only before the claim (ADR-295), so the button always failed and the accountant could not finish the setup. Now: the Add customer code pane has Take card beside Done; the card step keeps the code on screen, presets the country from Add, and shows the chosen plan's monthly and yearly charge (the country's currency, Israeli VAT included; both currencies before a country). The row's one action is Take card for an unclaimed, unpaid customer, New code for a locked code, Resend link for an expired one, and nothing once paid or claimed (a claimed customer pays at the end of their own setup, DR-7). An unclaimed customer reads Activating after Stripe, then Awaiting claim.
+**Why.** Basel, 2026-11-30: the accountant does everything but the password: plan, monthly or yearly, billing address, payment, and can tell the customer what they will be charged.
+**Files.** `src/hosted/pages/client-books/{deskRules.ts,ClientBooksPage.tsx,CustomerDrawer.tsx,AddCustomerDrawer.tsx,TakeCardPane.tsx}`, `src/hosted/data/billingPlans.ts` (`planPriceRowsOf`), `src/hosted/i18n/{ar,en}.json` (`hosted.desk.takeCard.inclVat`), tests in `pages/client-books/__tests__/` and `data/__tests__/billingPlans.planPrices.test.ts`, `qa/support/clientBooksApi.ts` (prices, 404 for a claimed customer's Checkout), `qa/specs/portal/accountant-desk.spec.ts`, `qa/features/portal/accountant-desk.yaml` (take-card rewritten, add-card new).
+**Decision.** ADR-295 addendum (2026-11-30).
+
 ## 2026-11-30 — MUT-718 follow-up: agreements and retainers through the person token (ADR-369, API 1.229.0-mut718)
 
 **What.** Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, previews) accept Malafat acting as the person; only a Partner may write (Bookkeeper previews); a cookie or device session never does. The audit names the person (USER via Malafat). `retainers/reconcile` stays key only.

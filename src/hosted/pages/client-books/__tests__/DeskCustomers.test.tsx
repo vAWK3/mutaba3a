@@ -41,6 +41,16 @@ function desk(path = '/client-books', routes: Record<string, Handler> = {}, cust
   return { ...renderPortal(path), api };
 }
 
+/** The row's one next action, whichever it is. */
+const NEXT = /Take card|New code|Resend link/;
+
+const PLANS = [
+  { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100 } },
+  { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
+  { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000 } },
+];
+const PRICED = { 'GET /v1/billing': () => ok({ configured: true, plans: PLANS, vatRate: { country: 'IL', percent: 18 } }) };
+
 const created = (over: Record<string, unknown> = {}) => ({
   status: 'created', customer: { userId: U_CAFE, email: 'samer@cafenour.ps', displayName: 'Samer Haddad' }, profile: { id: CAFE, name: 'Café Nour' }, claimCode: '481702', linkExpiresAt: '2026-11-15T09:00:00.000Z', mailSent: true, ...over,
 });
@@ -62,13 +72,22 @@ describe('the desk with customers', () => {
     const table = await screen.findByRole('table', { name: 'Client books' });
     const rowOf = (text: string) => within(table).getAllByRole('row').find((r) => r.textContent?.includes(text))!;
     expect(rowOf('Café Nour')).toHaveTextContent('Awaiting claim');
-    expect(within(rowOf('Café Nour')).getByRole('button', { name: /New code/ })).toBeInTheDocument();
+    // ADR-295: the card is the accountant's to take only before the claim.
+    expect(within(rowOf('Café Nour')).getByRole('button', { name: /Take card/ })).toBeInTheDocument();
     expect(rowOf('Bakery')).toHaveTextContent('Link expired');
     expect(within(rowOf('Bakery')).getByRole('button', { name: /Resend link/ })).toBeInTheDocument();
     expect(rowOf('Studio')).toHaveTextContent('Needs card');
-    expect(within(rowOf('Studio')).getByRole('button', { name: /Take card/ })).toBeInTheDocument();
+    // Claimed: the customer pays at the end of their own setup, so the accountant has nothing to press.
+    expect(within(rowOf('Studio')).queryByRole('button', { name: NEXT })).toBeNull();
     expect(rowOf('Old client')).toHaveTextContent('No longer shared');
     expect(rowOf('Old client')).toHaveClass('hp-row-ended');
+  });
+
+  it('offers New code on the row when the code is locked', async () => {
+    desk('/client-books', {}, [customer(U_CAFE, CAFE, 'Café Nour', { state: 'code_locked' })]);
+    const table = await screen.findByRole('table', { name: 'Client books' });
+    const row = within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!;
+    expect(within(row).getByRole('button', { name: /New code/ })).toBeInTheDocument();
   });
 
   it('filters by chip, with counts', async () => {
@@ -132,6 +151,40 @@ describe('Add customer', () => {
     expect(locationOf(router)).not.toContain('newCustomer');
   });
 
+  it('goes straight on to Take card, keeping the code on screen and the country it was given', async () => {
+    const assign = vi.spyOn(stripeNavigation, 'assign').mockImplementation(() => {});
+    const bodies: unknown[] = [];
+    const { user } = desk('/client-books', {
+      ...PRICED,
+      'POST /v1/accountant/customers': () => ok(created(), 201),
+      [`POST /v1/accountant/customers/${U_CAFE}/checkout-session`]: (req) => (bodies.push(req.body), ok({ url: 'https://checkout.stripe.com/c/pay/new' })),
+    });
+    const dialog = await fill(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Take card' }));
+
+    expect(within(dialog).getByTestId('claim-code')).toHaveAccessibleName('4 8 1 7 0 2');
+    expect(within(dialog).getByLabelText('Country')).toHaveValue('PS');
+    expect(await within(dialog).findByTestId('plan-prices')).toHaveTextContent(/Monthly.*12\.00/);
+    await user.type(within(dialog).getByLabelText('Address'), '12 Main St');
+    await user.type(within(dialog).getByLabelText('City'), 'Ramallah');
+    await user.type(within(dialog).getByLabelText('Postal code'), '00970');
+    await user.click(within(dialog).getByRole('button', { name: 'Continue to Stripe' }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/new'));
+    expect(bodies).toEqual([{ plan: 'solo', interval: 'month', country: 'PS', buyer: 'business', address: { country: 'PS', line1: '12 Main St', city: 'Ramallah', postalCode: '00970' }, returnPath: '/client-books' }]);
+  });
+
+  it('keeps Done for an accountant who does not take the card now, and Back returns from the card step', async () => {
+    const { user } = desk('/client-books', { 'POST /v1/accountant/customers': () => ok(created(), 201) });
+    const dialog = await fill(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Take card' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(within(dialog).queryByLabelText('Plan')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
   it('tells the accountant an existing address has an account', async () => {
     const { user } = desk('/client-books', { 'POST /v1/accountant/customers': () => ok({ status: 'exists' }) });
     const dialog = await fill(user);
@@ -171,10 +224,16 @@ describe('the Customer drawer', () => {
   it('opens from the row on ?customer, with the setup actions of an unclaimed customer', async () => {
     const { user, router } = desk();
     const table = await screen.findByRole('table', { name: 'Client books' });
-    await user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!).getByRole('button', { name: /New code/ }));
+    await user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Bakery'))!).getByRole('button', { name: /Resend link/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Customer' });
-    expect(locationOf(router)).toContain(`customer=${U_CAFE}`);
+    expect(locationOf(router)).toContain(`customer=${U_BAKERY}`);
     for (const name of ['Resend link', 'New code', 'Change email', 'Take card']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('offers no Take card once the customer has claimed', async () => {
+    desk(`/client-books?customer=${U_STUDIO}`);
+    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    expect(within(dialog).queryByRole('button', { name: 'Take card' })).toBeNull();
   });
 
   it('makes a new code, and shows it once', async () => {
@@ -218,6 +277,7 @@ describe('the Customer drawer', () => {
     expect(await within(dialog).findByText('Claimed')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'New code' })).toBeNull());
     expect(within(dialog).queryByRole('button', { name: 'Change email' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Take card' })).toBeNull();
   });
 });
 
@@ -225,7 +285,7 @@ describe('Take card', () => {
   const openCard = async (routes: Record<string, Handler> = {}) => {
     const harness = desk('/client-books', routes);
     const table = await screen.findByRole('table', { name: 'Client books' });
-    await harness.user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Studio'))!).getByRole('button', { name: /Take card/ }));
+    await harness.user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!).getByRole('button', { name: /Take card/ }));
     return { ...harness, dialog: await screen.findByRole('dialog', { name: 'Customer' }) };
   };
 
@@ -233,7 +293,7 @@ describe('Take card', () => {
     const assign = vi.spyOn(stripeNavigation, 'assign').mockImplementation(() => {});
     const bodies: unknown[] = [];
     const { user, dialog, router } = await openCard({
-      [`POST /v1/accountant/customers/${U_STUDIO}/checkout-session`]: (req) => (bodies.push(req.body), ok({ url: 'https://checkout.stripe.com/c/pay/abc' })),
+      [`POST /v1/accountant/customers/${U_CAFE}/checkout-session`]: (req) => (bodies.push(req.body), ok({ url: 'https://checkout.stripe.com/c/pay/abc' })),
     });
     expect(locationOf(router)).toContain('pane=card');
     for (const label of ['Plan', 'Payment', 'Customer type', 'Country', 'Address', 'City', 'Postal code']) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
@@ -248,11 +308,11 @@ describe('Take card', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/abc'));
     expect(bodies).toEqual([{ plan: 'business', interval: 'year', country: 'PS', buyer: 'business', address: { country: 'PS', line1: '12 Main St', city: 'Ramallah', postalCode: '00970' }, returnPath: '/client-books' }]);
     // Marked, so the desk reads Activating when the accountant comes back.
-    expect(Object.keys(JSON.parse(sessionStorage.getItem('mtb3a.desk.activating') ?? '{}'))).toEqual([U_STUDIO]);
+    expect(Object.keys(JSON.parse(sessionStorage.getItem('mtb3a.desk.activating') ?? '{}'))).toEqual([U_CAFE]);
   });
 
   it('shows the refusal in the pane when Stripe cannot use the address', async () => {
-    const { user, dialog } = await openCard({ [`POST /v1/accountant/customers/${U_STUDIO}/checkout-session`]: () => fail(422, 'VALIDATION_FAILED', { reason: 'ADDRESS_INVALID' }) });
+    const { user, dialog } = await openCard({ [`POST /v1/accountant/customers/${U_CAFE}/checkout-session`]: () => fail(422, 'VALIDATION_FAILED', { reason: 'ADDRESS_INVALID' }) });
     await user.selectOptions(within(dialog).getByLabelText('Country'), 'PS');
     await user.type(within(dialog).getByLabelText('Address'), 'x');
     await user.type(within(dialog).getByLabelText('City'), 'y');
@@ -261,16 +321,33 @@ describe('Take card', () => {
     expect(await within(dialog).findByText('Check the address')).toBeInTheDocument();
   });
 
-  it('shows Activating after Stripe and Active once the list says paid, polling meanwhile', async () => {
-    sessionStorage.setItem('mtb3a.desk.activating', JSON.stringify({ [U_STUDIO]: Date.now() }));
+  it('shows Activating after Stripe, then Awaiting claim once the list says paid, polling meanwhile', async () => {
+    sessionStorage.setItem('mtb3a.desk.activating', JSON.stringify({ [U_CAFE]: Date.now() }));
     let paid = false;
-    const { api } = desk('/client-books', { 'GET /v1/accountant/customers': () => ok({ items: [customer(U_STUDIO, STUDIO, 'Studio', { state: 'claimed', paid })], nextBefore: null }) });
+    const { api } = desk('/client-books', { 'GET /v1/accountant/customers': () => ok({ items: [customer(U_CAFE, CAFE, 'Café Nour', { paid })], nextBefore: null }) });
     const table = await screen.findByRole('table', { name: 'Client books' });
-    const row = () => within(table).getAllByRole('row').find((r) => r.textContent?.includes('Studio'))!;
+    const row = () => within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!;
     await waitFor(() => expect(row()).toHaveTextContent('Activating'));
     expect(within(row()).queryByRole('button', { name: /Take card/ })).toBeNull();
     paid = true;
-    await waitFor(() => expect(row()).toHaveTextContent('Active'), { timeout: 8000 });
+    await waitFor(() => expect(row()).toHaveTextContent('Awaiting claim'), { timeout: 8000 });
+    expect(within(row()).queryByRole('button', { name: NEXT })).toBeNull();
     expect(api.count('GET /v1/accountant/customers')).toBeGreaterThan(1);
   }, 20_000);
+
+  it('shows the monthly and yearly price of the chosen plan, with VAT for Israel', async () => {
+    const { user, dialog } = await openCard(PRICED);
+    const prices = await within(dialog).findByTestId('plan-prices');
+    expect(prices).toHaveTextContent(/Monthly.*39\.00/);
+    expect(prices).toHaveTextContent(/Yearly.*390\.00/);
+    await user.selectOptions(within(dialog).getByLabelText('Plan'), 'business');
+    await user.selectOptions(within(dialog).getByLabelText('Country'), 'IL');
+    expect(prices).toHaveTextContent(/Monthly.*105\.02/);
+    expect(prices).toHaveTextContent(/Yearly.*1,050\.20/);
+    expect(prices).toHaveTextContent('Includes VAT 18%');
+    await user.selectOptions(within(dialog).getByLabelText('Country'), 'PS');
+    expect(prices).toHaveTextContent(/Monthly.*27\.00/);
+    expect(prices).toHaveTextContent(/Yearly.*270\.00/);
+    expect(prices).not.toHaveTextContent('VAT');
+  });
 });

@@ -3992,7 +3992,8 @@
         "postalCode": "Postal code",
         "back": "Back",
         "stripe": "Continue to Stripe",
-        "opening": "Opening Stripe…"
+        "opening": "Opening Stripe…",
+        "inclVat": "Includes VAT {percent}%"
       },
       "errors": {
         "notApproved": "You can't add customers yet",

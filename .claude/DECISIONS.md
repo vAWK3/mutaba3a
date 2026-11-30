@@ -7467,6 +7467,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences:** Whether Stripe's Checkout page asks for and stores an email on a customer that has none must be checked in test mode before the flag goes on (TD-361).
 
+**Addendum (2026-11-30, Basel):** the desk follows d5. Take card is offered only for an unclaimed, unpaid customer: straight after Add (the code pane's Take card, the country preset from Add) and as the row's one action; a locked code's row offers New code and an expired link's Resend link. A claimed customer who has not paid shows Needs card with no action: they pay at the end of their own setup (ADR-320, DR-7). This replaces DR-3/DR-6's "Take card once claimed", which the server never accepted. The card step shows the chosen plan's monthly and yearly charge from GET /v1/billing `plans` (list prices; no offer applies, d2), in the country's currency with Israeli VAT from `vatRate`, so the accountant can say what the customer will pay.
+
 ## ADR-296: A Pilot Is an Operator Grant With a Cohort: Business, 60 Days by Default, Shown on Billing; the Welcome Flag Is the Person's (MUT-752, epic MUT-751; extends ADR-160's grants, keeps ADR-275's entitlement order)
 
 **Status:** Accepted (2026-11-27; plan `docs/designs/pilot-testers-business-plan.md`, APPROVED, eng review D1, D2, D4; build decisions P1–P6).

@@ -45,6 +45,12 @@ describe('desk row state', () => {
     expect(stateOf(customer({ state: 'link_expired' }))).toBe('expired');
   });
 
+  it('is Activating while Stripe confirms a card the accountant took before the claim, then Awaiting claim once paid', () => {
+    expect(stateOf(customer({ state: 'awaiting_claim', paid: false }), ['u1'])).toBe('activating');
+    expect(stateOf(customer({ state: 'awaiting_claim', paid: true }), ['u1'])).toBe('await');
+    expect(stateOf(customer({ state: 'link_expired', paid: false }), ['u1'])).toBe('expired');
+  });
+
   it('is Needs card once claimed and not paid, Activating while we wait for Stripe, Active once paid', () => {
     expect(stateOf(customer({ state: 'claimed', paid: false }))).toBe('card');
     expect(stateOf(customer({ state: 'claimed', paid: false }), ['u1'])).toBe('activating');
@@ -77,13 +83,23 @@ describe('desk rows', () => {
 });
 
 describe('the one next action', () => {
-  it('is New code, Resend link or Take card, and nothing for a row that needs none', () => {
-    expect(nextActionOf('await')).toBe('newCode');
-    expect(nextActionOf('expired')).toBe('resend');
-    expect(nextActionOf('card')).toBe('takeCard');
-    expect(nextActionOf('activating')).toBeNull();
-    expect(nextActionOf('active')).toBeNull();
-    expect(nextActionOf('ended')).toBeNull();
+  const next = (c: DeskCustomer | null, over: Partial<AccountantClientWithStats> = {}) => nextActionOf(buildDeskRows([client(over)], c ? [c] : [], new Set())[0]!);
+
+  it('is Take card for an unclaimed customer nobody has paid for yet (ADR-295: only before the claim)', () => {
+    expect(next(customer({ state: 'awaiting_claim', paid: false }))).toBe('takeCard');
+  });
+
+  it('is New code for a locked code and Resend link for an expired one', () => {
+    expect(next(customer({ state: 'code_locked' }))).toBe('newCode');
+    expect(next(customer({ state: 'link_expired' }))).toBe('resend');
+  });
+
+  it('is nothing once paid, once claimed (the customer pays at the end of their own setup), or for an ended share', () => {
+    expect(next(customer({ state: 'awaiting_claim', paid: true }))).toBeNull();
+    expect(next(customer({ state: 'claimed', paid: false }))).toBeNull();
+    expect(next(customer({ state: 'claimed', paid: true }))).toBeNull();
+    expect(next(null)).toBeNull();
+    expect(next(customer(), { status: 'ended' })).toBeNull();
   });
 });
 

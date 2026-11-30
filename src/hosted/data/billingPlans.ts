@@ -133,3 +133,28 @@ export function priceLinesOf(amount: number, country: string | null, rate: VatRa
   const vat = Math.round((amount * rate.percent) / 100);
   return { price: amount, vat: { percent: rate.percent, amount: vat }, total: amount + vat };
 }
+
+/** One line of what a plan costs: an interval, a currency, and its price, VAT and total. */
+export interface PlanPriceRow {
+  interval: 'month' | 'year';
+  currency: 'ILS' | 'USD';
+  lines: PriceLines;
+}
+
+const INTERVALS = ['month', 'year'] as const;
+const CURRENCIES = ['ILS', 'USD'] as const;
+
+/**
+ * MUT-768 follow-up (Basel, 2026-11-30): what the accountant reads out at Take card, monthly and yearly. In the
+ * billing country's currency with its VAT; before a country, each currency the plan sells in. List prices only:
+ * the accountant's Checkout takes no offer (ADR-295).
+ */
+export function planPriceRowsOf(plan: BillingPlan, country: string | null, rate: VatRate | null): PlanPriceRow[] {
+  const currencies = country ? [country === ISRAEL ? ('ILS' as const) : ('USD' as const)] : CURRENCIES;
+  return INTERVALS.flatMap((interval) =>
+    currencies.flatMap((currency) => {
+      const pair = plan.catalog[currency];
+      return pair ? [{ interval, currency, lines: priceLinesOf(pair[interval], country, rate) }] : [];
+    }),
+  );
+}
