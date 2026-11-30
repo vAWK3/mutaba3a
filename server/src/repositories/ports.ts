@@ -4381,6 +4381,8 @@ export interface ExpenseRepository {
   softDelete(organizationId: string, id: string, at: Date, receipts: 'unlink' | 'remove', own?: OwnRows): Promise<{ record: ExpenseRecord; changed: boolean; removedReceipts: ExpenseReceiptRecord[] } | null>;
   /** MUT-267: live expenses matching `filter`, summed per currency (sorted by code). One aggregate query, no rows returned. */
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
+  /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
+  countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
   /**
    * MUT-589 (ADR-255): re-home a live expense and every receipt on it to `targetOrganizationId`, in one transaction.
    * Locks the expense, then its receipts (the order a delete and a completion take). Refuses, writing nothing, when the

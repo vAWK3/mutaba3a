@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.229.0-mut718
+  version: 1.230.0-mut964
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4892,6 +4892,8 @@ components:
             - RETAINER_CHARGE
             - ADJUSTMENT
             - ISSUED_DOCUMENT
+        madeIn:
+          $ref: "#/components/schemas/MadeIn"
         originId:
           type: string
           nullable: true
@@ -4961,6 +4963,7 @@ components:
         - projectId
         - agreementId
         - origin
+        - madeIn
         - originId
         - currency
         - net
@@ -4980,6 +4983,12 @@ components:
         - capturedByUserId
         - number
         - version
+    MadeIn:
+      type: string
+      enum:
+        - MALAFAT
+        - MTB3A
+      description: "Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964."
     CorrectAgreementRequest:
       type: object
       properties:
@@ -5910,6 +5919,8 @@ components:
           nullable: true
           format: uuid
           description: Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+        madeIn:
+          $ref: "#/components/schemas/MadeIn"
         captureSource:
           allOf:
             - $ref: "#/components/schemas/StoredCaptureSource"
@@ -5959,6 +5970,7 @@ components:
         - projectId
         - notes
         - createdByUserId
+        - madeIn
         - captureSource
         - vat
         - allocationNumber
@@ -7249,6 +7261,8 @@ components:
           description: The matter picked when a person captured this payment — a hint until it is allocated; after that its allocations say where the money went. Null for payments recorded through the API key.
         origin:
           $ref: "#/components/schemas/PaymentOrigin"
+        madeIn:
+          $ref: "#/components/schemas/MadeIn"
         captureSource:
           type: string
           nullable: true
@@ -7351,6 +7365,7 @@ components:
         - customerId
         - projectId
         - origin
+        - madeIn
         - captureSource
         - capturedBy
         - currency
@@ -9946,6 +9961,9 @@ components:
           nullable: true
         archived:
           type: boolean
+        expenseCount:
+          type: integer
+          description: "MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964."
         version:
           type: integer
         createdAt:

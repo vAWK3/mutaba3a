@@ -3622,6 +3622,10 @@ export const ContingencyOutcomePreviewSchema = z
   })
   .openapi('ContingencyOutcomePreview');
 
+/** MUT-964: where a record was made. `MALAFAT` = Malafat (its key or Malafat acting as the person); `MTB3A` = a person in MTB3A. */
+export const MadeInSchema = z.enum(['MALAFAT', 'MTB3A']).openapi('MadeIn', { description: 'Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964.' });
+export type MadeIn = z.infer<typeof MadeInSchema>;
+
 export const ReceivableSchema = z
   .object({
     id: uuid,
@@ -3630,6 +3634,7 @@ export const ReceivableSchema = z
     projectId: uuid.nullable(),
     agreementId: uuid.nullable(),
     origin: z.enum(['INSTALLMENT', 'RETAINER_CHARGE', 'ADJUSTMENT', 'ISSUED_DOCUMENT']),
+    madeIn: MadeInSchema,
     originId: uuid.nullable(),
     currency: CurrencySchema,
     net: AmountSchema,
@@ -4041,6 +4046,7 @@ export const PaymentSchema = z
     projectId: uuid.nullable().openapi({ description: 'The matter picked when a person captured this payment — a hint until it is allocated; after that its allocations say where the money went. Null for payments recorded through the API key.' }),
     /** MUT-61: `capture` for money a person recorded (the phone, the portal); filter on it with `allocationState` to find what still needs allocating. */
     origin: PaymentOriginSchema,
+    madeIn: MadeInSchema,
     /** MUT-61: the capture surface, when the client sent one; always null for `integration`. */
     // Inline, not a $ref: this generator drops `nullable` beside a $ref to StoredCaptureSource (the D1 contract test).
     captureSource: z.enum(StoredCaptureSourceSchema.options).nullable().openapi({ description: "The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`." }),
@@ -4634,6 +4640,7 @@ export const ExpenseSchema = z
     projectId: uuid.nullable(),
     notes: z.string().nullable(),
     createdByUserId: uuid.nullable().openapi({ description: 'Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.' }),
+    madeIn: MadeInSchema,
     captureSource: StoredCaptureSourceSchema.nullable().openapi({
       description: "Where it was captured; 'mcp' = added by the person's own Claude (MUT-436); 'malafat' = recorded by Malafat acting as the person (MUT-596). Null when unknown. Since 1.75.0-mut436.",
     }),
@@ -5055,6 +5062,7 @@ export const ExpenseCategorySchema = z
     presetKey: z.string().nullable().openapi({ description: 'MUT-464: the preset entry this category is (`other` for the automatic Other), or null for one a person named. Worked out from the name, never stored.' }),
     color: z.string().nullable(),
     archived: z.boolean(),
+    expenseCount: z.number().int().optional().openapi({ description: 'MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),

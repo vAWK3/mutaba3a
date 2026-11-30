@@ -115,10 +115,23 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
     expect(ils).toMatchObject({ count: 1 });
   });
 
-  it('reads categories but can’t change the firm’s tagging data', async () => {
-    const { h, omar } = await setup();
+  it('adds, renames, archives and restores categories as a submitter, a bookkeeper and a partner (MUT-964)', async () => {
+    const { h, rana, lina, omar } = await setup();
     expect((await h.app.request('/v1/expense-categories', { headers: omar.on() })).status).toBe(200);
-    await expectRole(await h.app.request('/v1/expense-categories', json({ name: 'Mine' }, omar.on(idem()))), { domain: 'expenses', role: 'SUBMITTER' });
+    for (const [who, name] of [[omar, 'Mine'], [lina, 'Couriers'], [rana, 'Filing']] as const) {
+      const created = await h.app.request('/v1/expense-categories', json({ name }, who.on(idem())));
+      expect(created.status).toBe(201);
+      const category = await read(created);
+      const renamed = await h.app.request(`/v1/expense-categories/${category.id}`, json({ name: `${name} 2` }, who.on({ 'If-Match': `"${category.version}"` }), 'PATCH'));
+      expect(renamed.status).toBe(200);
+      const next = await read(renamed);
+      const archived = await h.app.request(`/v1/expense-categories/${category.id}`, json({ archived: true }, who.on({ 'If-Match': `"${next.version}"` }), 'PATCH'));
+      expect((await read(archived)).archived).toBe(true);
+      const again = await read(await h.app.request('/v1/expense-categories?includeArchived=true', { headers: who.on() }));
+      const row = again.items.find((c: { id: string }) => c.id === category.id);
+      const restored = await h.app.request(`/v1/expense-categories/${category.id}`, json({ archived: false }, who.on({ 'If-Match': `"${row.version}"` }), 'PATCH'));
+      expect((await read(restored)).archived).toBe(false);
+    }
   });
 
   it('is refused client money, summaries and conversions with ROLE_NOT_PERMITTED, naming the domain and role', async () => {
