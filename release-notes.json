@@ -1,4 +1,16 @@
 {
+  "0.7.0": {
+    "en": [
+      "Accountants: add a customer and take their card in the same step, with the monthly and yearly price shown before paying.",
+      "Accountants now open straight to Client books.",
+      "Add a client from the Clients page."
+    ],
+    "ar": [
+      "للمحاسبين: أضف عميلًا وخذ بطاقته في الخطوة نفسها، مع عرض السعر الشهري والسنوي قبل الدفع.",
+      "يفتح حساب المحاسب الآن على «دفاتر العملاء» مباشرة.",
+      "أضف عميلًا من صفحة «العملاء»."
+    ]
+  },
   "0.6.0": {
     "en": [
       "Bills: record what you owe your suppliers, pay a bill in parts, and see bills due on Home.",
