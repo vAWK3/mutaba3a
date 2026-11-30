@@ -7,6 +7,8 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { normalizeEmail } from '../auth/users.js';
+import { personalOrganizationIdOf } from '../accountants/provision.js';
+import { provisioningView } from './operator-provisioning.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
 import { featureActions, featureOf, type FeatureActionOptions } from '../operator/actions/features.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
@@ -27,6 +29,8 @@ import {
   ErrorEnvelopeSchema,
   FeatureGrantResponseSchema,
   OperatorMarkResponseSchema,
+  OperatorProvisioningApprovalSchema,
+  OperatorProvisioningRequestSchema,
   FeatureHoldersSchema,
   FeatureRevokeResponseSchema,
   GrantMembershipRequestSchema,
@@ -485,6 +489,59 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
     if (!result) throw new ApiError('NOT_FOUND', 'User not found');
     return { userId: user.id, operator: result.user.operatorAt !== null, operatorAt: result.user.operatorAt?.toISOString() ?? null, changed: result.changed };
   }
+
+  // ---- MUT-762 (accountant channel): the operator console's approval to create customers, for the CLI -----------------
+
+  const approvalResponses = {
+    200: { description: 'The approval as it now stands', content: { 'application/json': { schema: OperatorProvisioningApprovalSchema } } },
+    404: unknownUser,
+    ...adminErrors,
+  } as const;
+
+  async function setProvisioning(c: Context<AppEnv>, userId: string, next: { enabled: boolean; createLimitPerDay: number | null; lookupLimitPerDay: number | null }) {
+    await mustGetUser(userId);
+    const at = c.get('now')();
+    const action = next.enabled ? 'accountant.provisioning_approved' : 'accountant.provisioning_withdrawn';
+    const audit = auditEvents(c, [await personalOrganizationIdOf(store, userId)], userId, action, { createLimitPerDay: next.createLimitPerDay, lookupLimitPerDay: next.lookupLimitPerDay });
+    const saved = await store.provision.setApproval({ userId, ...next, at, audit });
+    if (!saved) throw new ApiError('NOT_FOUND', 'User not found');
+    return provisioningView(store, userId, saved, at);
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/admin/v1/users/{userId}/accountant-provisioning',
+      tags: ['Admin'],
+      summary: 'Approve the person to create customers, with their two daily limits (idempotent; a null or omitted limit is the default) (MUT-762)',
+      description: 'The operator console\u2019s approval (PUT /v1/operator/accounts/{userId}/accountant-provisioning), for the CLI (`accountant-create`). Also makes the person an accountant (roles.accountant). A full replace of the limits. Audited on the person\u2019s own profile with no actor id.',
+      security: [{ adminToken: [] }],
+      request: { params: UserIdParam, body: { required: true, content: { 'application/json': { schema: OperatorProvisioningRequestSchema } } } },
+      responses: approvalResponses,
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      return c.json(await setProvisioning(c, c.req.valid('param').userId, { enabled: true, createLimitPerDay: body.createLimitPerDay ?? null, lookupLimitPerDay: body.lookupLimitPerDay ?? null }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/admin/v1/users/{userId}/accountant-provisioning',
+      tags: ['Admin'],
+      summary: 'Withdraw the approval to create customers; the limits are kept for a later approval (idempotent) (MUT-762)',
+      security: [{ adminToken: [] }],
+      request: { params: UserIdParam },
+      responses: approvalResponses,
+    }),
+    async (c) => {
+      const { userId } = c.req.valid('param');
+      const current = await store.provision.approvalOf(userId);
+      if (!current) throw new ApiError('NOT_FOUND', 'User not found');
+      return c.json(await setProvisioning(c, userId, { enabled: false, createLimitPerDay: current.createLimitPerDay, lookupLimitPerDay: current.lookupLimitPerDay }), 200);
+    },
+  );
 
   // ---- MUT-433 (ADR-196): per-user feature flags --------------------------------------------------------------
 

@@ -5417,3 +5417,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-718 follow-up: agreements and retainers through the person token (2026-11-30)
 - `server/src/__tests__/routes-delegated-agreements.test.ts`: a Partner previews, creates and cancels an agreement and a retainer as themself (audit USER via malafat); a Bookkeeper previews but is refused on create; a portal session of the same Partner still can't; the key is unchanged.
 - `route-security.test.ts`: `PERSON_AGREEMENT_OPERATIONS` are the only delegated routes besides the allocation engine that no session reaches.
+
+## Accountant CLI: accountant-create (2026-11-30)
+- `server/src/scripts/__tests__/users-cli.test.ts` (`accountant-create`): creates and approves with the default limits and prints one link; forwards both limits and audits ADMIN with no actor id on the personal profile; refuses a limit outside 1 to 1000 before creating anyone; an approval that fails leaves the account, prints the link and says it is not approved.
+

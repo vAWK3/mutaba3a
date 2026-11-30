@@ -24,6 +24,12 @@
 **Why.** A new accountant had no client, so the corner never showed and nothing led to Add customer.
 **Files.** `src/hosted/session/AuthGate.tsx`, `src/hosted/shell/HostedShell.tsx`, `src/hosted/pages/client-books/DeskPill.tsx`, `src/hosted/pages/client-books/__tests__/ClientBooks.test.tsx`.
 
+## 2026-11-30 — Accountant CLI: `accountant-create` (MUT-762, ADR-370)
+
+**What.** `npm run accountant:create` (`users.ts accountant-create`) creates a person with a personal profile and approves them at once to create customers, with optional `--create-limit` and `--lookup-limit` (1 to 1000, default 50 and 100). It prints the one-time setup link. If the approval fails, the account stays, the link is still printed, and the error says to approve it in the operator console. New admin routes `PUT` and `DELETE /admin/v1/users/{userId}/accountant-provisioning` (admin token) are the twin of the console's approval; audited on the person's personal profile, actor ADMIN with no actor id.
+**Why.** The console's approval needs an operator session with a recent passkey; a script on the admin token had no way to approve an accountant.
+**Files.** `server/src/scripts/users.ts`, `server/src/routes/admin-users.ts`, `server/src/routes/operator-provisioning.ts` (`provisioningView` shared), `server/src/operator/actions/accounts.ts` (two audit actions), `server/package.json`, `server/openapi/openapi.yaml`, `server/src/scripts/__tests__/users-cli.test.ts`.
+
 ## 2026-11-30 — MUT-718 follow-up: agreements and retainers through the person token (ADR-369, API 1.229.0-mut718)
 
 **What.** Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, previews) accept Malafat acting as the person; only a Partner may write (Bookkeeper previews); a cookie or device session never does. The audit names the person (USER via Malafat). `retainers/reconcile` stays key only.

@@ -16004,6 +16004,60 @@ components:
         - operator
         - operatorAt
         - changed
+    OperatorProvisioningApproval:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+        createLimitPerDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        lookupLimitPerDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        defaults:
+          type: object
+          properties:
+            createLimitPerDay:
+              type: integer
+            lookupLimitPerDay:
+              type: integer
+          required:
+            - createLimitPerDay
+            - lookupLimitPerDay
+        createdToday:
+          type: integer
+        lookupsToday:
+          type: integer
+      required:
+        - userId
+        - enabled
+        - createLimitPerDay
+        - lookupLimitPerDay
+        - defaults
+        - createdToday
+        - lookupsToday
+    OperatorProvisioningRequest:
+      type: object
+      properties:
+        createLimitPerDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        lookupLimitPerDay:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+      additionalProperties: false
     FeatureGrantResponse:
       type: object
       properties:
@@ -16966,60 +17020,6 @@ components:
         - to
         - routes
         - stepUpUntil
-    OperatorProvisioningApproval:
-      type: object
-      properties:
-        userId:
-          type: string
-          format: uuid
-        enabled:
-          type: boolean
-        createLimitPerDay:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-        lookupLimitPerDay:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-        defaults:
-          type: object
-          properties:
-            createLimitPerDay:
-              type: integer
-            lookupLimitPerDay:
-              type: integer
-          required:
-            - createLimitPerDay
-            - lookupLimitPerDay
-        createdToday:
-          type: integer
-        lookupsToday:
-          type: integer
-      required:
-        - userId
-        - enabled
-        - createLimitPerDay
-        - lookupLimitPerDay
-        - defaults
-        - createdToday
-        - lookupsToday
-    OperatorProvisioningRequest:
-      type: object
-      properties:
-        createLimitPerDay:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-        lookupLimitPerDay:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-      additionalProperties: false
     OperatorProvisionedAccounts:
       type: object
       properties:
@@ -37635,6 +37635,78 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorMarkResponse"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/users/{userId}/accountant-provisioning:
+    put:
+      tags:
+        - Admin
+      summary: Approve the person to create customers, with their two daily limits (idempotent; a null or omitted limit is the default) (MUT-762)
+      description: The operator console’s approval (PUT /v1/operator/accounts/{userId}/accountant-provisioning), for the CLI (`accountant-create`). Also makes the person an accountant (roles.accountant). A full replace of the limits. Audited on the person’s own profile with no actor id.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorProvisioningRequest"
+      responses:
+        "200":
+          description: The approval as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorProvisioningApproval"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Admin
+      summary: Withdraw the approval to create customers; the limits are kept for a later approval (idempotent) (MUT-762)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "200":
+          description: The approval as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorProvisioningApproval"
         "401":
           description: Missing or invalid admin token
           content:

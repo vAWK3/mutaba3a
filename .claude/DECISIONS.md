@@ -7944,3 +7944,10 @@ Date: 2026-11-30. Status: accepted (Basel, 2026-11-30: "Yes, Partner only").
 3. `sessionAccessFor`, `sessionScopesFor`, `mayWriteFor`, `storeRefusal` and `principalStoreGuard` take a `viaMalafat` flag; MUT-305's firm-role matrix then narrows as before.
 4. A person's write audits USER (their id) via Malafat (`writeActorOf`); the key's audits API_KEY. `PostingActor` gains USER; a person's catch-up posting stays SYSTEM.
 5. The route-security exception list grows by `PERSON_AGREEMENT_OPERATIONS` (delegated without a session route).
+
+## ADR-370: The Admin Token May Approve an Accountant, Like the Operator Console (MUT-762; extends ADR-363)
+**Date:** 2026-11-30
+1. The approval to create customers (ACCT-7) stays one stored state, set two ways: the operator console (signed-in operator, passkey step-up) and the admin token (`/admin/v1/users/{userId}/accountant-provisioning`), as the operator grant and the Malafat switch already have admin twins.
+2. The token's rows are audited `accountant.provisioning_approved` and `accountant.provisioning_withdrawn` on the person's personal profile, actorType ADMIN, actorId null; the console's rows are unchanged (USER with the operator's id).
+3. `accountant-create` is the only CLI that approves; it creates the person first and never approves an existing account.
+

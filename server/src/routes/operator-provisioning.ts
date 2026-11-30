@@ -44,21 +44,24 @@ const operatorErrors = {
 
 const utcDayStart = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
 
+/** What the operator console and the admin API both answer about an accountant's approval: the limits, the defaults and today's counts. */
+export async function provisioningView(store: Pick<LedgerStore, 'provision'>, userId: string, approval: ProvisionApproval, now: Date) {
+  const since = utcDayStart(now);
+  return {
+    userId,
+    enabled: approval.enabled,
+    createLimitPerDay: approval.createLimitPerDay,
+    lookupLimitPerDay: approval.lookupLimitPerDay,
+    defaults: { createLimitPerDay: PROVISION_DEFAULT_CREATE_LIMIT_PER_DAY, lookupLimitPerDay: PROVISION_DEFAULT_LOOKUP_LIMIT_PER_DAY },
+    createdToday: await store.provision.countCreatedSince(userId, since),
+    lookupsToday: await store.provision.countLookupsSince(userId, since),
+  };
+}
+
 export function operatorProvisioningRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
-  async function view(userId: string, approval: ProvisionApproval, now: Date) {
-    const since = utcDayStart(now);
-    return {
-      userId,
-      enabled: approval.enabled,
-      createLimitPerDay: approval.createLimitPerDay,
-      lookupLimitPerDay: approval.lookupLimitPerDay,
-      defaults: { createLimitPerDay: PROVISION_DEFAULT_CREATE_LIMIT_PER_DAY, lookupLimitPerDay: PROVISION_DEFAULT_LOOKUP_LIMIT_PER_DAY },
-      createdToday: await store.provision.countCreatedSince(userId, since),
-      lookupsToday: await store.provision.countLookupsSince(userId, since),
-    };
-  }
+  const view = (userId: string, approval: ProvisionApproval, now: Date) => provisioningView(store, userId, approval, now);
 
   const mustApprovalOf = async (userId: string): Promise<ProvisionApproval> => {
     const approval = await store.provision.approvalOf(userId);
