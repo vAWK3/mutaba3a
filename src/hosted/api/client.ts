@@ -152,6 +152,9 @@ export type PayablesBlock = PayablesSummary['currencies'][number];
 export type Expense = Schemas['Expense'];
 export type ExpenseDetail = Schemas['ExpenseDetail'];
 export type ExpenseCategory = Schemas['ExpenseCategory'];
+export type CreateExpenseCategoryRequest = Schemas['CreateExpenseCategoryRequest'];
+export type UpdateExpenseCategoryRequest = Schemas['UpdateExpenseCategoryRequest'];
+export type MadeIn = Schemas['MadeIn'];
 export type VendorSuggestion = Schemas['VendorSuggestion'];
 export type ExpenseReceipt = Schemas['ExpenseReceipt'];
 /**
@@ -1031,6 +1034,12 @@ export const api = {
   // MUT-175: Reports names archived categories too (`includeArchived: 'true'`)
   expenseCategories: (profileId: string, query: Query<'/v1/expense-categories'> = {}) =>
     request<Get<'/v1/expense-categories'>>('GET', '/v1/expense-categories', { profileId, query }),
+
+  /** MUT-964: the category editor's writes; archive and restore are the same PATCH (`archived`). */
+  createExpenseCategory: (profileId: string, body: CreateExpenseCategoryRequest, idempotencyKey: string) =>
+    request<ExpenseCategory>('POST', '/v1/expense-categories', { profileId, body, idempotencyKey }),
+  updateExpenseCategory: (profileId: string, categoryId: string, body: UpdateExpenseCategoryRequest, version: string) =>
+    request<ExpenseCategory>('PATCH', `/v1/expense-categories/${encodeURIComponent(categoryId)}`, { profileId, body, ifMatchVersion: version }),
 
   // MUT-254: the vendor typeahead (suggestions only; saving an expense links its vendor on the server).
   vendors: (profileId: string, query: Query<'/v1/vendors'>) =>

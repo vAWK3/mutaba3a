@@ -375,7 +375,6 @@
         "title": "No clients on this profile yet"
       },
       "noMatch": "No clients match \"{query}\".",
-      "add": "Add client",
       "addFailed": "Couldn't add the client. Try again.",
       "settled": "Settled"
     },
@@ -4251,6 +4250,31 @@
         "saved": "Saved as a bill",
         "onBill": "Filed on this bill"
       }
+    },
+    "categories": {
+      "title": "Categories",
+      "new": "New category",
+      "name": "Name",
+      "edit": "Edit",
+      "done": "Done",
+      "archive": "Archive",
+      "archived": "Archived",
+      "restore": "Restore",
+      "empty": "No categories yet",
+      "archiveConfirm": "Archive “{name}”?",
+      "expenses": {
+        "one": "{count} expense",
+        "other": "{count} expenses"
+      },
+      "errors": {
+        "empty": "Enter a name",
+        "taken": "Name already used",
+        "changed": "Changed elsewhere. Close and try again.",
+        "failed": "Couldn’t save. Try again."
+      }
+    },
+    "madeIn": {
+      "malafat": "From Malafat"
     }
   }
 }

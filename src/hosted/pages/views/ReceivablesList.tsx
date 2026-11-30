@@ -1,3 +1,4 @@
+import { MadeInCaption } from '../../components/MadeInCaption';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -53,6 +54,7 @@ interface ReceivableRow {
   /** MUT-660: marked not for invoice, and the version a mark sends (If-Match). */
   notForInvoice: boolean;
   version: number;
+  madeIn: Receivable['madeIn'];
 }
 
 const takesExternal = (r: ReceivableRow) => !r.issuedHere;
@@ -81,6 +83,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     title: r.title,
     notForInvoice: r.notForInvoice,
     version: r.version,
+    madeIn: r.madeIn,
   }));
 }
 
@@ -165,7 +168,16 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const columns = useMemo<Column<ReceivableRow>[]>(
     () => [
       ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.receivables.columns.client'), cell: (r: ReceivableRow) => r.client }]),
-      { key: 'matter', header: t('hosted.receivables.columns.matter'), cell: (r) => r.matter },
+      {
+        key: 'matter',
+        header: t('hosted.receivables.columns.matter'),
+        cell: (r) => (
+          <>
+            {r.matter}
+            <MadeInCaption madeIn={r.madeIn} />
+          </>
+        ),
+      },
       { key: 'date', header: t('hosted.receivables.columns.date'), cell: (r) => r.date },
       { key: 'due', header: t('hosted.receivables.columns.due'), cell: (r) => r.due },
       { key: 'gross', header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },

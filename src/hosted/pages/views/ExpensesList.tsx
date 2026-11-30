@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { MadeInCaption } from '../../components/MadeInCaption';
+import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -47,6 +49,7 @@ interface ExpenseRow {
   allocationNumberMissing: boolean;
   /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
   postedByBill: boolean;
+  madeIn: Expense['madeIn'];
 }
 
 function shape(
@@ -65,6 +68,7 @@ function shape(
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
     postedByBill: Boolean(e.postedBy),
+    madeIn: e.madeIn,
   }));
 }
 
@@ -85,6 +89,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const me = useMe();
   const local = useIsLocalMode();
   const movedToast = useExpenseMovedToast();
+  const drawers = useProfileDrawers();
   // MUT-589: Move only for an owner of a profile Malafat doesn't feed, where there is somewhere to move to and this
   // profile may be written; never signed out (no library). Anyone else sees no Move at all.
   const canMove = writable && !local && mayMoveExpensesFrom(profile) && hasOtherProfiles(me, profile.id);
@@ -139,6 +144,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
                 </Badge>
               </>
             )}
+            <MadeInCaption madeIn={r.madeIn} />
           </>
         ),
       },
@@ -174,7 +180,14 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>{recordButton}</PageHeader>
+      <PageHeader title={t('hosted.destinations.spent')}>
+        {writable && (
+          <button type="button" className="hp-link-button" onClick={drawers.openCategories}>
+            {t('hosted.categories.title')}
+          </button>
+        )}
+        {recordButton}
+      </PageHeader>
       {/* MUT-596 + MUT-305: a person who cannot open Home (a submitter) never reaches the card there, so it sits here */}
       {!mayOpenPath(profile, `/p/${profile.id}`) && <SecondWayIn />}
       {/* MUT-268 (1A): Expenses · Groups under the one heading, Spent since MUT-424 (the tabs name the lists) */}

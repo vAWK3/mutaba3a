@@ -1,3 +1,4 @@
+import { MadeInCaption } from '../../components/MadeInCaption';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Button } from '../../../components/ui/Button';
@@ -38,6 +39,7 @@ interface PaymentRow {
   status: string;
   /** MUT-596: 'malafat' when Malafat recorded it acting for the person (and 'mcp' for their Claude). */
   captureSource: Payment['captureSource'];
+  madeIn: Payment['madeIn'];
   allocations: Allocation[];
   /** MUT-224: the user's own posted capture on a profile they own: its date can be changed. */
   redatable: boolean;
@@ -64,6 +66,7 @@ function shape(items: Payment[], customers: Map<string, Customer>, language: 'en
     unallocated: p.unallocated,
     status: p.status,
     captureSource: p.captureSource,
+    madeIn: p.madeIn,
     allocations: p.allocations,
     redatable: redatable(p),
     notForInvoice: p.notForInvoice,
@@ -136,7 +139,10 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
             >
               <span aria-hidden="true">{open.has(r.id) ? '▾' : '▸'}</span>
             </button>
-            <bdi dir="ltr">{r.number}</bdi>
+            <span>
+              <bdi dir="ltr">{r.number}</bdi>
+              <MadeInCaption madeIn={r.madeIn} />
+            </span>
           </span>
         ),
       },

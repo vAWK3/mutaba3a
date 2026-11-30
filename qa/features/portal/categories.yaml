@@ -1,0 +1,57 @@
+app: portal
+area: categories
+title: Expense categories editor and where a record was made (MUT-964)
+tier: secondary
+# MUT-964 (approved wireframes .claude/designs/mut-964-wireframes.html, Basel 2026-11-30): a text button beside the
+# Expenses title opens a 480 px drawer from ?categories=; list, New and Edit panes swap inside it; archive is confirmed
+# in the footer; archive only, never delete. A Malafat-made record shows a plain "From Malafat" caption.
+paths:
+  - src/hosted/components/CategoriesDrawer.tsx
+  - src/hosted/components/MadeInCaption.tsx
+  - src/hosted/shell/ProfileDrawers.tsx
+  - src/hosted/pages/views/ExpensesList.tsx
+  - src/hosted/pages/views/PaymentsList.tsx
+  - src/hosted/pages/views/ReceivablesList.tsx
+  - src/hosted/data/expenseQueries.ts
+features:
+  - id: editor
+    title: Add, rename, archive and restore an expense category from the drawer beside the Expenses title
+    tier: secondary
+    tickets: [MUT-964]
+    steps:
+      - Open Expenses and choose Categories
+      - Choose New category, type Courier and save
+      - Choose Edit on Courier, rename it to Couriers and save
+      - Choose Edit on Couriers and Archive, then confirm in the footer
+      - Restore it from the Archived section
+    expect:
+      - The drawer lists each category with its expense count
+      - POST /v1/expense-categories gets the name
+      - PATCH /v1/expense-categories/{id} gets the new name
+      - Archive asks "Archive “Couriers”?" in the footer and sends archived true; nothing is deleted
+      - Restore sends archived false and the category is back in the list
+  - id: name-taken
+    title: A name already in use is refused under the field
+    tier: secondary
+    tickets: [MUT-964]
+    steps:
+      - Open Categories and choose New category
+      - Type a name that already exists and save
+    expect:
+      - '"Name already used" shows under the name and the drawer stays on the pane'
+  - id: firm-roles
+    title: A Partner, a Bookkeeper and a Submitter on a Malafat firm all get the category drawer
+    tier: secondary
+    tickets: [MUT-964]
+    steps:
+      - Open Expenses on the Malafat firm as a Partner, a Bookkeeper and a Submitter
+    expect:
+      - Categories is beside the Expenses title for each role
+  - id: made-in
+    title: A Malafat-made expense shows "From Malafat" under its title; one made in MTB3A shows nothing
+    tier: secondary
+    tickets: [MUT-964]
+    steps:
+      - Open Expenses on the Malafat firm
+    expect:
+      - Only the expense with madeIn MALAFAT carries the caption

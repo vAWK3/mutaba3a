@@ -275,7 +275,7 @@ export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): 
 const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const JPEG_1PX = Buffer.from('/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A+mKKKK/Kz/QA/9k=', 'base64');
 
-export function expense(n: number, e: { amount: string; currency?: Currency; title?: string | null; vendor?: string | null; categoryId?: string | null; customerId?: string | null; projectId?: string | null; occurredOn?: string; notes?: string | null }) {
+export function expense(n: number, e: { amount: string; currency?: Currency; title?: string | null; vendor?: string | null; categoryId?: string | null; customerId?: string | null; projectId?: string | null; occurredOn?: string; notes?: string | null; madeIn?: 'MALAFAT' | 'MTB3A' }) {
   return {
     id: uid(0x9, n),
     occurredOn: e.occurredOn ?? '2026-10-03',
@@ -289,6 +289,7 @@ export function expense(n: number, e: { amount: string; currency?: Currency; tit
     projectId: e.projectId ?? null,
     notes: e.notes ?? null,
     createdByUserId: '99999999-9999-4999-8999-999999999999',
+    madeIn: e.madeIn ?? ('MTB3A' as 'MALAFAT' | 'MTB3A'),
     vat: null as StubExpenseVat | null,
     allocationNumber: null as string | null,
     allocationNumberMissing: false,
@@ -1659,7 +1660,26 @@ export class FakeApi {
     if (resource === 'expense-categories' && method === 'GET') {
       const asked = e.headers['accept-language'];
       const lang = asked === 'en' || asked === 'ar' ? asked : language;
-      return json({ items: this.categories.map(({ nameAr, ...c }: ReturnType<typeof category> & { nameAr?: string }) => (nameAr && lang === 'ar' ? { ...c, name: nameAr } : c)) });
+      const withArchived = q('includeArchived') === 'true';
+      const live = (c: ReturnType<typeof category>) => this.expenses.filter((x) => x.categoryId === c.id).length;
+      return json({ items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, ...c }: ReturnType<typeof category> & { nameAr?: string }) => ({ ...(nameAr && lang === 'ar' ? { ...c, name: nameAr } : c), expenseCount: live(c) })) });
+    }
+    // MUT-964: the category editor's writes. A name in use (any letter case) answers 409 CATEGORY_NAME_TAKEN.
+    if (resource === 'expense-categories' && method === 'POST') {
+      const b = (e.body ?? {}) as { name: string };
+      if (this.categories.some((c) => c.name.toLowerCase() === b.name.toLowerCase())) return json({ error: { code: 'CONFLICT', message: 'taken', details: { reason: 'CATEGORY_NAME_TAKEN' } } }, 409);
+      const made = category(this.serial++, b.name);
+      this.categories.push(made);
+      return json(made, 201);
+    }
+    if (resource === 'expense-categories' && method === 'PATCH' && id) {
+      const found = this.categories.find((c) => c.id === id);
+      if (!found) return notFound();
+      const b = (e.body ?? {}) as { name?: string; archived?: boolean };
+      if (b.name !== undefined) found.name = b.name;
+      if (b.archived !== undefined) found.archived = b.archived;
+      found.version += 1;
+      return json(found);
     }
     if (resource === 'expenses') return this.expenseAnswer(e, id, sub, subId, action);
     if (resource === 'vendors' && method === 'GET') return this.vendorAnswer(e);
