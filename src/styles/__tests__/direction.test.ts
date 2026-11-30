@@ -120,6 +120,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // C: amount inputs and their currency groups
   'src/components/expenses/ExpenseFormFields.tsx': { ltr: 1 },
   'src/hosted/components/IncomeCaptureDrawer.tsx': { ltr: 1 },
+  'src/hosted/components/CategoriesDrawer.tsx': { auto: 3 },
   'src/hosted/components/ConversionDrawer.tsx': { ltr: 2 },
   'src/hosted/components/RecordPaymentDrawer.tsx': { ltr: 1 },
   // MUT-453: Reduce amount owed's amount field, like Record payment's.
