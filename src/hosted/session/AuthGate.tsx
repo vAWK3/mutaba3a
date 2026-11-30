@@ -12,6 +12,7 @@ import { HostedShell } from '../shell/HostedShell';
 import { isYouPath } from '../shell/youRoutes';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
+import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { useLostAccess } from './lostAccess';
 import { useIsLocalMode, useMode } from './mode';
 import { WelcomePage } from '../pages/auth/WelcomePage';
@@ -131,6 +132,10 @@ function FirstProfileRedirect({ to }: { to: string }) {
 
 /** `/`: the first hosted profile, or S11 when the account has none. */
 export function HomeRedirect() {
+  const me = useMe();
+  const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
+  // An accountant lands on the desk; their own books sit behind the desk's "My books". A mail's drawer link keeps its profile.
+  if (isAccountantRole(me) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
   return <FirstProfileRedirect to="" />;
 }
 

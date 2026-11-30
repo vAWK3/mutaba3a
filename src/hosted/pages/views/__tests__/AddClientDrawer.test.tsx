@@ -51,4 +51,13 @@ describe('the add-client drawer (E)', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Add a client' })).toBeInTheDocument();
   });
+
+  it('E5 the Clients page has an Add client button that opens the drawer, with or without clients', async () => {
+    stubApi(routes());
+    const { user, router } = renderPortal(`/p/${ORG_A}/clients`);
+    const [button] = await screen.findAllByRole('button', { name: 'Add client' });
+    await user.click(button!);
+    expect(await screen.findByRole('heading', { name: 'Add a client' })).toBeInTheDocument();
+    expect(locationOf(router)).toContain('newClient');
+  });
 });

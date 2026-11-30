@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-11-30 — Add client button on the Clients page (MUT-762)
+
+**What.** The Clients page header (and its empty state) has an "Add client" button that opens the existing add-client drawer (`?newClient=1`), shown only where the profile is writable. New key `hosted.clients.add` (en, ar).
+**Why.** The drawer opened only from Get started, so once that card was gone a person had no way to create a client from the Clients page.
+**Files.** `src/hosted/pages/views/ClientsPage.tsx`, `src/hosted/i18n/en.json`, `src/hosted/i18n/ar.json`, `src/hosted/pages/views/__tests__/AddClientDrawer.test.tsx`.
+
+## 2026-11-30 — Accountants land on the Client books desk (MUT-762)
+
+**What.** The accountant role's `/` opens `/client-books` (a mail's drawer link, e.g. billing, still opens the profile). The desk pill's "My books" now links the person's own profile directly, so it is the way back to the normal interface. The Client books corner shows for the accountant role with no client yet, as the phone's tab already did.
+**Why.** A new accountant had no client, so the corner never showed and nothing led to Add customer.
+**Files.** `src/hosted/session/AuthGate.tsx`, `src/hosted/shell/HostedShell.tsx`, `src/hosted/pages/client-books/DeskPill.tsx`, `src/hosted/pages/client-books/__tests__/ClientBooks.test.tsx`.
+
 ## 2026-11-30 — MUT-718 follow-up: agreements and retainers through the person token (ADR-369, API 1.229.0-mut718)
 
 **What.** Agreements, installment triggers and retainers (create, supplement, reduce, correct, cancel, changes, previews) accept Malafat acting as the person; only a Partner may write (Bookkeeper previews); a cookie or device session never does. The audit names the person (USER via Malafat). `retainers/reconcile` stays key only.
