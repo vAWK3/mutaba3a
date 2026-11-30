@@ -366,6 +366,7 @@
     "clients": {
       "title": "العملاء",
       "search": "بحث في العملاء",
+      "add": "أضف عميلًا",
       "columns": {
         "name": "العميل",
         "outstanding": "المستحق",

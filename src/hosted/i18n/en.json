@@ -362,6 +362,7 @@
     "clients": {
       "title": "Clients",
       "search": "Search clients",
+      "add": "Add client",
       "columns": {
         "name": "Client",
         "outstanding": "Outstanding",

@@ -1,3 +1,4 @@
+import { Button } from '../../../components/ui/Button';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
 import { useMemo, useState, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -13,7 +14,7 @@ import { ClientBalance } from '../../components/ledger/ClientBalance';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { MalafatClientsCard } from '../../components/MalafatPortal';
-import { useProfile } from '../../session/me';
+import { useProfile, useWriteGate } from '../../session/me';
 import { DeeperLinks } from '../../components/DeeperLinks';
 import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 
@@ -56,6 +57,13 @@ function shape(customers: Map<string, Customer>, summary: OrganizationSummary, l
 export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; setFilters: (next: ClientsFilters) => void }) {
   const profile = useProfile();
   const { t } = useLanguage();
+  const { writable } = useWriteGate();
+  const openNew = () => setFilters({ ...filters, newClient: true });
+  const addButton = writable ? (
+    <Button variant="primary" size="sm" onClick={openNew}>
+      {t('hosted.clients.add')}
+    </Button>
+  ) : null;
   const directory = useCustomerDirectory(profile.id);
   const summary = useOrganizationSummary(profile.id);
   // MUT-774: the balance column; the list waits for it too, so the column never fills in after the rows.
@@ -69,12 +77,13 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
         <div className="hp-search" ref={searchBox}>
           <SearchInput value={filters.q ?? ''} onChange={(q) => setFilters({ ...filters, q: q || undefined })} placeholder={t('hosted.clients.search')} />
         </div>
+        {addButton}
       </PageHeader>
       <QueryView
         queries={[directory, summary, balances]}
         data={data}
         isEmpty={({ customers }) => customers.size === 0}
-        empty={<Empty title={t('hosted.clients.empty.title')} />}
+        empty={<Empty title={t('hosted.clients.empty.title')} action={addButton} />}
       >
         {({ customers, summary: s, balances: b }) => (
           <>
@@ -86,7 +95,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
       </QueryView>
       {/* MUT-423 D2: every document, including the ones with no client, one level in */}
       <DeeperLinks destination="clients" links={[{ key: 'documents', to: `/p/${profile.id}/documents` }]} />
-      {filters.newClient && <AddClientDrawer profileId={profile.id} onClose={() => setFilters({ ...filters, newClient: undefined })} />}
+      {filters.newClient && writable && <AddClientDrawer profileId={profile.id} onClose={() => setFilters({ ...filters, newClient: undefined })} />}
     </>
   );
 }

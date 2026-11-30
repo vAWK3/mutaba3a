@@ -93,10 +93,16 @@ describe('the Client books corner', () => {
     await waitFor(() => expect(locationOf(router)).toBe('/client-books'));
   });
 
-  it('is not there for a person with no client book', async () => {
+  it('stays for the accountant role with no client yet (Add customer is the way in)', async () => {
     portal(`/p/${ORG_A}`, {}, []);
-    await screen.findByRole('navigation', { name: 'Sections' });
-    expect(screen.queryByRole('link', { name: 'Client books' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Client books' })).toBeTruthy();
+  });
+
+  it('opens the desk when an accountant lands on /, and My books goes to their own profile', async () => {
+    const { user, router } = portal('/');
+    await waitFor(() => expect(locationOf(router)).toBe('/client-books'));
+    await user.click(await screen.findByRole('link', { name: 'My books' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
   });
 });
 
