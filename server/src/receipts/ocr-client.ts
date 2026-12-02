@@ -9,11 +9,14 @@ import type { OcrLine } from './extract/types.js';
  *     Content-Type  the receipt's MIME type
  *     X-Capture-Hint  `scanned` (the phone's Scan, already cleaned) or `photo` (everything else: full preprocessing)
  *     X-First-Page   MUT-791: the PDF page (1-based) to read from, two pages at most; absent = 1 (a receipt)
+ *     X-Ai-Image     MUT-1009: `only` = no OCR: the decoded pages as one downscaled JPEG for the AI reader (`aiImage`),
+ *                    or a text-layer PDF's text (`pdfText`, never an image); absent = the OCR read, as before
  *     Authorization  `Bearer <Google ID token, audience OCR_URL>` in production; none against a local http sidecar
  *
  *   200  { engine, lines: [{ text, conf 0..1, box [x0, y0, x1, y1], script?, page? }], pdfText?, pages, pageTotal?, qr? }
  *        pageTotal, page: MUT-791, how many pages the file has and the page each line was read on (absent from an older sidecar)
  *        qr: MUT-557, the QR payloads it decoded (at most 8, each at most 4,096 chars); absent from an older sidecar = []
+ *        aiImage: MUT-1009, with X-Ai-Image: only, { mime: 'image/jpeg', base64 } (long edge 1,400 px, at most 1.5 MB)
  *        engine pdf-text: pdfText is the text layer, and lines (MUT-590) the same layer placed on the page at conf 1;
  *        lines are [] past the run cap, on a pdfium error, or from an older sidecar (the API then reads pdfText by line)
  *   422  { error: 'unreadable' }   undecodable, or over the pixel or page caps (terminal, R3)
@@ -25,6 +28,8 @@ import type { OcrLine } from './extract/types.js';
  */
 
 export const OCR_READ_PATH = '/v1/read';
+/** MUT-1009: the AI image's bound (1.5 MB of JPEG, base64). */
+export const AI_IMAGE_MAX_BASE64 = 2_000_000;
 /** F10: under Cloud Tasks' 60 s dispatch deadline, and the 90 s lease. */
 export const OCR_TIMEOUT_MS = 35_000;
 
@@ -78,8 +83,17 @@ export const OcrResultSchema = z.object({
   pageTotal: z.number().int().min(0).max(1_000).optional().catch(undefined),
   // MUT-557 (A3): an older sidecar sends none, and a QR list this side can't take is no QR, never a failed read.
   qr: z.array(z.string().min(1).max(4_096)).max(8).default([]).catch([]),
+  // MUT-1009: only when asked for (X-Ai-Image: only). 1.5 MB of JPEG is 2,000,000 base64 characters.
+  aiImage: z
+    .object({ mime: z.literal('image/jpeg'), base64: z.string().min(4).max(AI_IMAGE_MAX_BASE64).regex(/^[A-Za-z0-9+/]+={0,2}$/) })
+    .optional(),
 });
-export type OcrResult = { engine: string; lines: OcrLine[]; pdfText?: string | undefined; pages: number; pageTotal?: number | undefined; qr?: string[] | undefined };
+/** MUT-1009: the AI reader's copy of the receipt image, from the OCR service (no image decoding in the API). */
+export interface AiImage {
+  mime: 'image/jpeg';
+  base64: string;
+}
+export type OcrResult = { engine: string; lines: OcrLine[]; pdfText?: string | undefined; pages: number; pageTotal?: number | undefined; qr?: string[] | undefined; aiImage?: AiImage | undefined };
 
 const OcrRefusalSchema = z.object({ error: z.enum(['unreadable', 'too_large', 'timeout']) });
 
@@ -89,6 +103,8 @@ export interface OcrReadInput {
   hint: CaptureHintHeader;
   /** MUT-791: read a PDF from this page (1-based); absent = from the first. */
   firstPage?: number | undefined;
+  /** MUT-1009: `only` asks for the AI reader's image (or a text PDF's text) instead of an OCR read. */
+  aiImage?: 'only' | undefined;
 }
 
 export interface OcrClient {
@@ -135,7 +151,7 @@ export class HttpOcrClient implements OcrClient {
     try {
       res = await this.fetchFn(this.url, {
         method: 'POST',
-        headers: { 'content-type': input.contentType, 'x-capture-hint': input.hint, ...(input.firstPage && input.firstPage > 1 ? { 'x-first-page': String(input.firstPage) } : {}), ...auth },
+        headers: { 'content-type': input.contentType, 'x-capture-hint': input.hint, ...(input.firstPage && input.firstPage > 1 ? { 'x-first-page': String(input.firstPage) } : {}), ...(input.aiImage ? { 'x-ai-image': input.aiImage } : {}), ...auth },
         // Node's and the DOM's BodyInit differ on Uint8Array's buffer type; tsconfig.hosted-local checks this file under the DOM lib.
         body: input.body as unknown as NonNullable<RequestInit['body']>,
         signal: AbortSignal.timeout(this.timeoutMs),

@@ -74,7 +74,7 @@ async function capRuleOf(store: PlanStore, subjectKey: string, plan: UsagePlan, 
   if (await onPilot(store, payer, now)) return null;
   const gift = (await store.billing.overCapGiftOf(payer)) ?? NO_GIFT;
   const month = usageMonthOf(now);
-  const giftMeter = gift.meter && giftCovers(gift, gift.meter, month) ? gift.meter : null;
+  const giftMeter = gift.meter && giftCovers(gift, gift.meter, month) ? gift.meter : null; // never AI_READS (MUT-1013)
   return { paidHardCaps: true, giftMeter, giftAvailable: giftAvailable(gift, plan, true) };
 }
 

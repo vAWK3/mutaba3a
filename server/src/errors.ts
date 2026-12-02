@@ -105,6 +105,8 @@ export const ERROR_CODES = {
    * Not 409 ACCOUNTANT_LIMIT-style: that reason is the owner's 5-accountants-per-profile limit.
    */
   ACCOUNTANT_PLAN_REQUIRED: 402,
+  // MUT-1013: AI receipt reading needs Solo, Business or Firm on one of the person's profiles.
+  PLAN_REQUIRED: 403,
   /** MUT-764 (accountant channel): creating a customer's account needs the operator's approval, which this person doesn't have (or was withdrawn). */
   ACCOUNTANT_NOT_APPROVED: 403,
   /** MUT-765: a provisioned account's claim code is wrong; `details.triesLeft`. The fifth wrong try locks it (CLAIM_CODE_LOCKED). */

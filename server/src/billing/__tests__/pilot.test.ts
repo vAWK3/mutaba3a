@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import pricesFile from '../pilot-prices.json' with { type: 'json' };
-import { isPilotCohort, parsePilotPrices, PILOT_DEFAULT_DAYS, PILOT_ENDED_SHOWN_DAYS, pilotEndedOf, pilotExpiryOf, pilotOf, pilotPlansOf, type PilotGrantFact } from '../pilot.js';
+import { isPilotCohort, parsePilotPrices, PILOT_DEFAULT_DAYS, PILOT_ENDED_SHOWN_DAYS, pilotEndedOf, pilotExpiryOf, pilotOf, pilotPlansOf, pilotPricesFromCatalogs, pilotPricesOf, PILOT_PRICES, type PilotGrantFact } from '../pilot.js';
+import type { Catalog, PlanCatalogs } from '../checkout.js';
 import type { EntitlementSource, SubscriptionFact } from '../entitlement.js';
 
 /** MUT-752 (ADR-296, plan eng review D1/D4): who is a pilot tester, until when, and the Expected prices. */
@@ -161,7 +162,39 @@ describe('pilot prices', () => {
 
   it('pilot.plans carries each plan’s limits beside its Expected price', () => {
     expect(pilotPlansOf([{ plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 } }])).toEqual([
-      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } },
+      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500 } },
     ]);
+  });
+
+  // MUT-761: the final prices come from the same catalog Checkout charges from.
+  const price = (unitAmount: number) => ({ id: `price_${unitAmount}`, unitAmount, productId: 'prod_x' });
+  const pair = (month: number): NonNullable<Catalog['ILS']> => ({ month: price(month), year: price(month * 10) });
+  const catalogs = (over: Partial<PlanCatalogs> = {}): PlanCatalogs => ({
+    solo: { ILS: pair(3900), USD: pair(1200) },
+    business: { ILS: pair(9900), USD: pair(2900) },
+    firm: { ILS: pair(24900), USD: pair(7500) },
+    ...over,
+  });
+
+  it('pilotPricesFromCatalogs takes each plan’s monthly list price per currency', () => {
+    expect(pilotPricesFromCatalogs(catalogs())).toEqual([
+      { plan: 'solo', expectedMonthly: { ILS: 3900, USD: 1200 } },
+      { plan: 'business', expectedMonthly: { ILS: 9900, USD: 2900 } },
+      { plan: 'firm', expectedMonthly: { ILS: 24900, USD: 7500 } },
+    ]);
+  });
+
+  it('a currency the catalog lacks is null; a plan with neither currency is left out', () => {
+    expect(pilotPricesFromCatalogs(catalogs({ solo: { ILS: pair(3900), USD: null }, firm: { ILS: null, USD: null } }))).toEqual([
+      { plan: 'solo', expectedMonthly: { ILS: 3900, USD: null } },
+      { plan: 'business', expectedMonthly: { ILS: 9900, USD: 2900 } },
+    ]);
+  });
+
+  it('pilotPricesOf: the catalog’s prices are final; no catalog, or one with no prices, falls back to the file as Expected', () => {
+    expect(pilotPricesOf(catalogs())).toEqual({ prices: pilotPricesFromCatalogs(catalogs()), expected: false });
+    const empty = { ILS: null, USD: null };
+    expect(pilotPricesOf(catalogs({ solo: empty, business: empty, firm: empty }))).toEqual({ prices: PILOT_PRICES, expected: true });
+    expect(pilotPricesOf(null)).toEqual({ prices: PILOT_PRICES, expected: true });
   });
 });

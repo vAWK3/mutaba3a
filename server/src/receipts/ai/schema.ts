@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import { currencyExponent, isSupportedCurrency } from '../../money.js';
+import type { ReceiptSuggestion, SuggestedField } from '../../repositories/ports.js';
+import { toMinor } from '../extract/amounts.js';
+import { isConfident, round2 } from '../extract/confidence.js';
+import { dateWindow } from '../extract/dates.js';
+
+/**
+ * MUT-1009: the AI's one tool, `record_receipt`, and how its answer becomes suggestion fields. The model is forced to
+ * call it, and its input is read field by field: a field that is malformed, out of range, or under the reader's
+ * confidence floor (MIN_FIELD_CONFIDENCE, as OCR's) is dropped on its own, and the rest still count. Nothing here
+ * logs or throws with a value in it.
+ */
+
+export const RECORD_RECEIPT_TOOL = 'record_receipt';
+
+const CONFIDENCE_KEYS = ['date', 'total', 'currency', 'vat', 'vatRateBasisPoints', 'vendorName', 'categoryId'] as const;
+
+/** The tool's JSON Schema, as the model sees it. Every field optional: an empty one is better than a guess. */
+export const RECORD_RECEIPT_INPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    date: { type: 'string', description: 'The purchase date printed on the receipt, YYYY-MM-DD. Omit if not printed or unclear.' },
+    total: { type: 'string', description: 'The grand total paid, VAT included, as printed: digits and a decimal point, no currency sign or thousands separators (e.g. "1234.50"). Not a subtotal, net or pre-VAT line. Omit if unclear.' },
+    currency: { type: 'string', description: 'ISO 4217 code of the total (ILS, USD, EUR, JOD, GBP…). Omit if the receipt does not show it.' },
+    vat: { type: 'string', description: 'The VAT amount included in the total, same format as total. Omit if not printed.' },
+    vatRateBasisPoints: { type: 'integer', minimum: 0, maximum: 10000, description: 'The VAT rate in basis points (18% = 1800). Omit if not printed.' },
+    vendorName: { type: 'string', description: 'The business that issued the receipt, as its name is printed (not the buyer, not an item). Omit if unclear.' },
+    categoryId: { type: 'string', description: 'The id of the best matching category from the list given, if one clearly fits. Omit otherwise.' },
+    confidence: {
+      type: 'object',
+      additionalProperties: false,
+      description: 'For each field you filled, how sure you are it is right, from 0 to 1.',
+      properties: Object.fromEntries(CONFIDENCE_KEYS.map((key) => [key, { type: 'number', minimum: 0, maximum: 1 }])),
+    },
+  },
+} as const;
+
+export interface AiRead {
+  /** Fields with source `ai`, under the model's reader version. */
+  suggestion: ReceiptSuggestion;
+  /** A category id from the profile's list (MUT-1010 decides whether to use it; never merged here). */
+  categoryId?: SuggestedField<string> | undefined;
+}
+
+export interface AiParseContext {
+  readerVersion: string;
+  /** The upload day: a date outside the receipt window (two years back, a day ahead) is a misread, as for OCR. */
+  receivedOn: string;
+  /** The stored currency, which reads an AI total that names none. */
+  fallbackCurrency: string | null;
+  /** The profile's live category ids the prompt listed. */
+  categoryIds: ReadonlySet<string>;
+}
+
+const DECIMAL = z
+  .union([z.string(), z.number()])
+  .transform((v) => (typeof v === 'number' ? (Number.isFinite(v) && v >= 0 ? String(v) : '') : v.trim().replace(/,/g, '')))
+  .pipe(z.string().regex(/^\d{1,13}(\.\d{1,3})?$/));
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d);
+const CODE = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{3}$/));
+const VENDOR = z.string().trim().min(1).max(200);
+const RATE = z.number().int().min(0).max(10_000);
+const UUID = z.string().uuid();
+const CONFIDENCE = z.number().min(0).max(1);
+
+function pick<T>(schema: z.ZodType<T>, value: unknown): T | undefined {
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The tool's input as suggestion fields. Null only when the input is not an object at all (the caller's `invalid`).
+ * Money is minor units of the currency it is in: the AI's currency, else the stored one, else two decimals (as OCR).
+ */
+export function parseRecordReceipt(raw: unknown, ctx: AiParseContext): AiRead | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const input = raw as Record<string, unknown>;
+  const confidences = (input.confidence !== null && typeof input.confidence === 'object' ? input.confidence : {}) as Record<string, unknown>;
+  const sure = <T>(key: (typeof CONFIDENCE_KEYS)[number], value: T | undefined): SuggestedField<T> | undefined => {
+    const confidence = pick(CONFIDENCE, confidences[key]);
+    if (value === undefined || confidence === undefined || !isConfident(confidence)) return undefined;
+    return { value, source: 'ai', confidence: round2(confidence) };
+  };
+
+  const fields: Record<string, unknown> = { readerVersion: ctx.readerVersion };
+  const window = dateWindow(ctx.receivedOn);
+  const date = pick(DATE, input.date);
+  fields.date = sure('date', date !== undefined && (!window || (date >= window.from && date <= window.to)) ? date : undefined);
+  fields.vendorName = sure('vendorName', pick(VENDOR, input.vendorName));
+
+  const code = pick(CODE, input.currency);
+  const supported = code !== undefined && isSupportedCurrency(code) ? code : undefined;
+  const currency = sure('currency', supported);
+  fields.currency = currency;
+  if (code !== undefined && supported === undefined) fields.unsupportedCurrency = sure('currency', code);
+  // The scale: the AI's own supported currency (when it is sure of it), else the stored one, else none (two decimals).
+  // A currency it named but isn't sure of, other than the stored one, leaves the amounts' scale unknown: no amounts.
+  const fallback = ctx.fallbackCurrency && isSupportedCurrency(ctx.fallbackCurrency) ? ctx.fallbackCurrency : null;
+  const unsureOther = code !== undefined && currency === undefined && fields.unsupportedCurrency === undefined && code !== fallback;
+  const scaleCode = currency?.value ?? (code === undefined || code === fallback ? fallback : null);
+  const exponent = scaleCode && isSupportedCurrency(scaleCode) ? currencyExponent(scaleCode) : null;
+  const minor = (value: unknown) => {
+    const decimal = unsureOther ? undefined : pick(DECIMAL, value);
+    return decimal === undefined ? undefined : (toMinor(decimal, exponent)?.toString() ?? undefined);
+  };
+  const total = sure('total', minor(input.total));
+  fields.totalMinor = total;
+  const vat = sure('vat', minor(input.vat));
+  fields.vatMinor = vat && total && BigInt(vat.value) < BigInt(total.value) ? vat : undefined;
+  fields.vatRateBasisPoints = sure('vatRateBasisPoints', pick(RATE, input.vatRateBasisPoints));
+
+  const categoryId = pick(UUID, input.categoryId);
+  const category = sure('categoryId', categoryId !== undefined && ctx.categoryIds.has(categoryId) ? categoryId : undefined);
+  const suggestion = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as unknown as ReceiptSuggestion;
+  return { suggestion, ...(category ? { categoryId: category } : {}) };
+}

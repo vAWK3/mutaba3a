@@ -4,6 +4,9 @@
                     X-Capture-Hint: scanned | photo (default photo)
         200 {engine, lines: [{text, conf, box, script?}], pdfText?, pages, qr: [string]}
                     qr (MUT-557): the pages' QR payloads, in reading order, at most 8 of at most 4,096 chars; [] for none
+                    X-Ai-Image: only (MUT-1009): no OCR; {engine: 'ai-image', lines: [], aiImage: {mime, base64}, …}, the
+                    pages as one JPEG for the API's AI reader (long edge 1,400 px, at most 1.5 MB), or a text-layer
+                    PDF's {engine: 'pdf-text', pdfText, …} (never an image). This service still calls nothing out.
         422 {error: 'unreadable'}   413 {error: 'too_large'}   504 {error: 'timeout'}
         500 {error: 'internal'}     (the API retries it)
     GET /healthz    200 once the models are loaded, 503 before
@@ -76,6 +79,8 @@ def create_app(settings: Settings | None = None, factory: str | None = None) -> 
         # MUT-791: the PDF page to start on (1-based); absent or not a number in range reads from the first, as before.
         first = request.headers.get("x-first-page", "1").strip()
         first_page = int(first) if first.isdigit() and 1 <= int(first) <= config.MAX_PDF_PAGES else 1
+        # MUT-1009: anything but `only` is an ordinary read, as before.
+        ai_image = request.headers.get("x-ai-image", "").strip().lower() == "only"
         if content_type not in config.ACCEPTED_TYPES:
             return _done(refuse("unreadable"), started, "unsupported_type")
         declared = request.headers.get("content-length")
@@ -92,7 +97,7 @@ def create_app(settings: Settings | None = None, factory: str | None = None) -> 
         except TimeoutError:
             return _done(refuse("timeout"), started, "timeout")
         try:
-            result = await asyncio.to_thread(state["worker"].run, bytes(body), content_type, hint, max(0.0, deadline - loop.time()), first_page)
+            result = await asyncio.to_thread(state["worker"].run, bytes(body), content_type, hint, max(0.0, deadline - loop.time()), first_page, ai_image)
         except Refusal as refusal:
             return _done(refuse(refusal.code), started, refusal.code)
         except WorkerError:

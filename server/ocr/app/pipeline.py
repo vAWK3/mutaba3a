@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from .ai_image import ai_image
 from .config import Settings
 from .decode import decode
 from .engines import RapidReader, Segment, TesseractReader
@@ -30,6 +31,8 @@ log = logging.getLogger("receipt_ocr.pipeline")
 
 ENGINE_OCR = "rapid-tess"
 ENGINE_PDF_TEXT = "pdf-text"
+#: MUT-1009: no OCR ran; the answer carries the AI reader's image.
+ENGINE_AI_IMAGE = "ai-image"
 #: Contract bounds (OcrResultSchema in server/src/receipts/ocr-client.ts).
 MAX_LINES = 5_000
 MAX_LINE_CHARS = 2_000
@@ -107,10 +110,13 @@ class Reader:
         gray = self._prepare(turn(page, deg), hint, flat)
         return (gray, *self._read_page(gray, timings))
 
-    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None, first_page: int = 1) -> dict[str, Any]:
+    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None, first_page: int = 1, ai_image: bool = False) -> dict[str, Any]:
         """`time_left`: seconds until the request's deadline (MUT-540, D10), so a page's orientation retry is skipped
         rather than run into it; None (tests, the benchmark's inline worker) for no bound. `first_page` (MUT-791): the
-        PDF page the read starts on; the answer's `pageTotal` says how many the PDF has."""
+        PDF page the read starts on; the answer's `pageTotal` says how many the PDF has. `ai_image` (MUT-1009): no OCR,
+        the AI reader's image instead (`read_for_ai`)."""
+        if ai_image:
+            return read_for_ai(body, content_type, first_page)
         started = time.perf_counter()
         decoded = decode(body, content_type, first_page)
         decode_ms = _ms(started)
@@ -165,6 +171,22 @@ class Reader:
             extra={"stats": {"engine": ENGINE_OCR, "pages": decoded.page_count, "lines": len(lines), "scripts": scripts, "hint": hint, **turns, **timings, **qr_stats, "totalMs": _ms(started)}},
         )
         return {"engine": ENGINE_OCR, "lines": lines, "pages": decoded.page_count, "pageTotal": decoded.page_total, "qr": qr}
+
+
+def read_for_ai(body: bytes, content_type: str, first_page: int = 1) -> dict[str, Any]:
+    """MUT-1009 (X-Ai-Image: only): the receipt for the API's AI reader, with no OCR run. A PDF with a text layer answers
+    its text (`pdfText`, never an image); anything else its decoded pages as one downscaled JPEG (`aiImage`). The same
+    decode and caps as a read, so the same refusals. Logs counts and sizes only."""
+    started = time.perf_counter()
+    decoded = decode(body, content_type, first_page)
+    base: dict[str, Any] = {"lines": [], "pages": decoded.page_count, "pageTotal": decoded.page_total, "qr": []}
+    if decoded.pdf_text is not None:
+        text = layer_fixer(decoded.pdf_text)(decoded.pdf_text)[:MAX_PDF_TEXT]
+        log.info("ai read", extra={"stats": {"engine": ENGINE_PDF_TEXT, "pages": decoded.page_count, "chars": len(text), "totalMs": _ms(started)}})
+        return {"engine": ENGINE_PDF_TEXT, **base, "pdfText": text}
+    image = ai_image(decoded.pages)
+    log.info("ai read", extra={"stats": {"engine": ENGINE_AI_IMAGE, "pages": decoded.page_count, "imageBytes": len(image["base64"]) * 3 // 4, "totalMs": _ms(started)}})
+    return {"engine": ENGINE_AI_IMAGE, **base, "aiImage": image}
 
 
 def _placed(runs: list[dict], fix) -> list[dict]:

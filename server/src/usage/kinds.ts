@@ -19,12 +19,20 @@ export const USAGE_KINDS = [
   'UNIFORM_FILE',
   'MCP_TOOL_CALL',
   'MAIL_SENT',
+  // MUT-1013 (epic MUT-1006): a receipt read by the AI fallback (capped), and a text-only category pick (metered only).
+  'AI_READ',
+  'AI_CATEGORY',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
-/** The capped monthly meters (MUT-731/733 read them). Businesses and partners are stock counts, read live (§2.5). */
-export const USAGE_METERS = ['DOCUMENTS', 'SCANS'] as const;
+/**
+ * The capped monthly meters (MUT-731/733 read them). Businesses and partners are stock counts, read live (§2.5).
+ * MUT-1013: AI_READS, always hard-capped, never lifted by the over-cap gift (caps.ts `hardCapOf`).
+ */
+export const USAGE_METERS = ['DOCUMENTS', 'SCANS', 'AI_READS'] as const;
 export type UsageMeter = (typeof USAGE_METERS)[number];
+/** MUT-1013: the meters the plan's usage lines and the over-cap gift know (AI reads are never gifted). */
+export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS'>;
 
 /** How the action reached the server. */
 export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JOB'] as const;
@@ -51,6 +59,9 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   UNIFORM_FILE: null,
   MCP_TOOL_CALL: null,
   MAIL_SENT: null,
+  // MUT-1013: FILL = an AI read for empty fields; RECHECK = one for a low-confidence total (it may fill too).
+  AI_READ: ['FILL', 'RECHECK'],
+  AI_CATEGORY: null,
 };
 
 /** Throws on a detail outside the kind's vocabulary (a programming error, never a person's input). */
@@ -67,6 +78,7 @@ export function assertDetail(kind: UsageKind, detail: string | null): void {
 export function meterOf(kind: UsageKind): UsageMeter | null {
   if (kind === 'DOCUMENT_ISSUED') return 'DOCUMENTS';
   if (kind === 'SCAN') return 'SCANS';
+  if (kind === 'AI_READ') return 'AI_READS';
   return null;
 }
 
