@@ -521,7 +521,7 @@ function StatusView({
       {onStarter && starterUsage && (
         <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={isSellable(billing)} onChangeActive={onChangeActive} />
       )}
-      {paid && <PlanMeters usage={paid} canUpgrade={isSellable(billing)} />}
+      {paid && <PlanMeters usage={paid} billing={billing} canUpgrade={isSellable(billing)} />}
       {paid && paidActive && paidActive.readOnly.length > 0 && (
         <ReadOnlyBusinesses
           names={paidActive.readOnly.map((id) => me.profiles.find((p) => p.id === id)?.name ?? '')}

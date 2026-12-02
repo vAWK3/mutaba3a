@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statement Period Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--on-primary:#FDF8F0;--lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--butter:#F6E8B3;--butter-ink:#67450A;--shadow:0 1px 2px rgba(60,40,90,.06),0 12px 40px rgba(60,40,90,.08);--page:#EFE8DC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--on-primary:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--page:#17121F}}
+:root[data-theme="dark"]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--on-primary:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--page:#17121F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;unicode-bidi:isolate}
+.muted{color:var(--ink2)}
+.wrap{max-width:1680px;margin:0 auto;padding:16px}
+.top{position:sticky;top:0;z-index:50;background:var(--page);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top h1{font-size:17px;margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:5px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.lbl{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px;font-size:14px}
+.thesis h2{grid-column:1/-1;margin:0;font-size:18px}
+.thesis b{display:block;font-size:12px;color:var(--ink2);font-weight:600}
+.rec{background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:2px 10px;font-size:12px;margin-inline-start:8px}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cap{font-size:12px;color:var(--ink2);margin:0 0 6px}
+.scroller{overflow-x:auto;max-width:100%}
+.portal{width:1060px;height:760px;border-radius:14px;overflow:hidden;background:var(--canvas);box-shadow:var(--shadow);position:relative;border:1px solid var(--line);padding:22px 28px}
+.portal h3{margin:0 0 10px;font-size:22px}
+.ghost{height:16px;border-radius:6px;background:var(--field);margin:12px 0}
+.scrim{position:absolute;inset:0;background:rgba(30,20,45,.28)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.dh{padding:16px 20px 6px;display:flex}.dh h4{margin:0;flex:1;font-size:18px}
+.db{padding:0 20px 12px;overflow:auto;flex:1}
+.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 14px;cursor:pointer;font-size:14px}
+.btn.pri{background:var(--primary);color:var(--on-primary);border-color:transparent;font-weight:600}
+.btn[disabled]{opacity:.45}
+.flabel{display:block;font-size:12.5px;color:var(--ink2);margin:12px 0 4px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px;font-size:13.5px;background:var(--field)}
+.card.on{border-color:var(--primary);background:var(--lav);color:var(--lav-ink);font-weight:600}
+.card small{display:block;font-weight:400;opacity:.8}
+.input{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 10px;width:100%}
+.input.err{border-color:var(--rose-ink)}
+.errt{color:var(--rose-ink);font-size:12.5px;margin-top:4px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.p{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:6px 12px;font-size:13.5px;cursor:pointer;min-height:36px}
+.p[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mo{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 4px;text-align:center;font-size:13px;cursor:pointer;min-height:44px}
+.mo.on{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.mo.in{background:var(--lav);color:var(--lav-ink);border-color:transparent}
+.mo.fut{opacity:.35;cursor:default}
+.yr{display:flex;align-items:center;gap:10px;margin:2px 0 6px;font-weight:600}
+.yr span{color:var(--primary);cursor:pointer}
+.result{background:var(--field);border-radius:12px;padding:10px 12px;margin-top:14px;font-size:13.5px}
+.result .fn{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink2);overflow-wrap:anywhere;text-align:left}
+.empty{background:var(--butter);color:var(--butter-ink);border-radius:10px;padding:6px 10px;margin-top:8px;font-size:13px}
+.phone{width:393px;height:852px;border-radius:46px;border:10px solid #1d1726;background:var(--canvas);overflow:hidden;position:relative;box-shadow:var(--shadow);flex:none}
+.sb{height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font-size:13px;font-weight:600}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(30,20,45,.25);display:flex;flex-direction:column}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:7px auto 2px}
+.sh{padding:4px 16px;font-weight:700;font-size:17px;display:flex}.sh span{flex:1}
+.sbody{padding:0 16px;overflow:auto;flex:1}
+.sfoot{padding:10px 16px 26px;border-top:1px solid var(--line)}
+.sfoot .btn{width:100%;min-height:50px;border-radius:14px;font-size:16px}
+.crow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);min-height:48px}
+.crow b{font-weight:500}.crow span{color:var(--primary)}
+.note{font-size:12.5px;color:var(--ink2);max-width:980px}
+</style>
+</head>
+<body>
+<div class="top" id="top"></div>
+<div class="wrap">
+ <div id="thesis"></div>
+ <div class="stage"><div class="scroller"><p class="cap" id="capP"></p><div id="portal"></div></div><div><p class="cap" id="capPh"></p><div id="phone"></div></div></div>
+ <p class="note" id="foot"></p>
+</div>
+<script>
+const TODAY='2026-12-02';
+const MAR=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const MEN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const L={ar:{title:'فترة كشف الحساب · ثلاثة بدائل',alt:'البديل',state:'الحالة',lang:'اللغة',theme:'المظهر',light:'فاتح',dark:'داكن',
+ sts:{default:'افتراضي',invalid:'فترة غير صالحة',empty:'فترة بلا حركات'},stmt:'كشف حساب',format:'الصيغة',fC:'للعميل',fA:'للمحاسب',fS:'جدول بيانات',period:'الفترة',currency:'العملة',language:'لغة الكشف',open:'فتح PDF',download:'تنزيل',cancel:'إلغاء',make:'إنشاء PDF',share:'مشاركة',
+ all:'كل الحركات',thisMonth:'هذا الشهر',lastMonth:'الشهر الماضي',q:'آخر 3 أشهر',thisYear:'هذه السنة',custom:'فترة مخصّصة',from:'من',to:'إلى',range:'من {f} إلى {t}',fromAfter:'تاريخ البداية بعد تاريخ النهاية',
+ opening:'الرصيد الافتتاحي {a}',empty:'لا حركات في هذه الفترة',rangeT:'نطاق',client:'مؤسسة الهدى للتجارة',capP:'البوابة · درج كشف الحساب',capPh:'الهاتف · ورقة إرسال الكشف (393 نقطة)',swap:'اخترت شهراً قبل البداية: يُرتَّب النطاق تلقائياً',noInvalid:'لا حالة غير صالحة في هذا البديل',
+ foot:'الصيغة الثالثة «جدول بيانات» على الهاتف هي MUT-802. الفترة في الدرج تبدأ بفترة بطاقة الحساب، وتغييرها في الدرج لا يغيّر البطاقة. «هذا الشهر» حتى اليوم. التواريخ بأشهر الشام وأرقام لاتينية.'},
+ en:{title:'Statement period · three alternatives',alt:'Alternative',state:'State',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',
+ sts:{default:'Default',invalid:'Invalid range',empty:'Period with no movements'},stmt:'Statement',format:'Format',fC:'For the client',fA:'For the accountant',fS:'Spreadsheet',period:'Period',currency:'Currency',language:'Statement language',open:'Open PDF',download:'Download',cancel:'Cancel',make:'Make PDF',share:'Share',
+ all:'All movements',thisMonth:'This month',lastMonth:'Last month',q:'Last 3 months',thisYear:'This year',custom:'Custom range',from:'From',to:'To',range:'{f} to {t}',fromAfter:'Start is after end',
+ opening:'Opening balance {a}',empty:'No movements in this period',rangeT:'Range',client:'Al-Huda Trading',capP:'Portal · Statement drawer',capPh:'Phone · send statement sheet (393 pt)',swap:'You picked a month before the start: the range orders itself',noInvalid:'No invalid state in this alternative',
+ foot:'The phone\'s third format, Spreadsheet, is MUT-802. The drawer\'s period starts on the ledger card\'s and changing it in the drawer leaves the card alone. "This month" runs to today. Arabic dates use Levantine months with Latin digits.'}};
+const ALTS={A:{ar:{n:'أ · قوالب جاهزة فقط',th:'نضيف «الشهر الماضي» إلى قائمة البوابة (الهاتف لديه)، فتصبح القائمة واحدة على السطحين: كل الحركات، هذا الشهر، الشهر الماضي، آخر 3 أشهر، هذه السنة.',best:'أصغر تغيير؛ لا حالة غير صالحة؛ يغطي «أرسل لي الشهر الماضي».',cost:'لا يصل إلى «تشرين الأول» إن طُلب في كانون الثاني، ولا إلى فترات ضريبة القيمة المضافة الثنائية.',learn:'قوائم الفترات الحالية في البوابة والهاتف (MUT-665).'},en:{n:'A · Presets only',th:'Add "Last month" to the portal list (the phone has it), so both surfaces share one list: All, This month, Last month, Last 3 months, This year.',best:'Smallest change; no invalid state; covers "send me last month".',cost:'Can\'t reach "October" when asked in January, nor two-month VAT periods.',learn:'The current portal and phone period lists (MUT-665).'}},
+ B:{ar:{n:'ب · قوالب + فترة مخصّصة',th:'القوالب نفسها وخيار «فترة مخصّصة» يفتح حقلي «من» و«إلى» (حقل التاريخ بأشهر الشام، MUT-588).',best:'أي فترة بالأيام؛ مألوف من Wave وZoho وSUMIT.',cost:'حقلا تاريخ = كتابة أكثر وحالة خطأ (البداية بعد النهاية)؛ على الهاتف منتقيان.',learn:'Wave (من/إلى)، Zoho (نطاق تاريخ)، SUMIT (טווח תאריכים).'},en:{n:'B · Presets + custom range',th:'The same presets plus "Custom range", which opens From and To fields (the Levantine DateField, MUT-588).',best:'Any period to the day; familiar from Wave, Zoho, SUMIT.',cost:'Two date fields = more typing and an error state (start after end); two pickers on the phone.',learn:'Wave (From/To), Zoho (date range), SUMIT (date range).'}},
+ C:{ar:{n:'ج · منتقي الأشهر',th:'شبكة أشهر السنة بأسمائها الشامية + «هذه السنة» و«كل الحركات»؛ نقرة على «تشرين الأول» تكفي، و«نطاق» يمدّ الاختيار إلى شهر آخر.',best:'يطابق الطلب الحقيقي «أرسل لي تشرين الأول» بنقرة؛ الفترات الثنائية والربعية بنطاق؛ لا كتابة ولا خطأ.',cost:'لا فترات بالأيام (منتصف الشهر)؛ قيمة جديدة للفترة في الرابط (month:2026-10).',learn:'Morning (תקופה מבוקשת)، أشهر بطاقة الحساب نفسها.'},en:{n:'C · Month picker',th:'A grid of the year\'s months by name + "This year" and "All"; one tap on "October" is enough, and "Range" extends to another month.',best:'Matches the real ask, "send me October", in one tap; two-month and quarter periods by range; no typing, no error.',cost:'No mid-month periods; a new period value in the URL (month:2026-10).',learn:'Morning ("requested period"), the ledger card\'s own month rows.'}}};
+const S={alt:'C',state:'default',lang:'ar',theme:'light'};
+const T=(k,v)=>{let s=L[S.lang][k];if(typeof s!=='string')return s;for(const x in v||{})s=s.split('{'+x+'}').join(v[x]);return s};
+const fd=iso=>{const[y,m,d]=iso.split('-').map(Number);return `${d} ${(S.lang==='ar'?MAR:MEN)[m-1]} ${y}`};
+const mname=m=>(S.lang==='ar'?MAR:MEN)[m-1];
+function sel(){ // the chosen period per alt and state -> {from,to,label}
+ if(S.state==='empty')return{from:'2026-06-01',to:'2026-06-30'};
+ if(S.alt==='A')return{from:'2026-11-01',to:'2026-11-30',preset:'lastMonth'};
+ if(S.alt==='B')return S.state==='invalid'?{from:'2026-11-30',to:'2026-10-01',preset:'custom',bad:true}:{from:'2026-10-01',to:'2026-10-31',preset:'custom'};
+ return S.state==='invalid'?{from:'2026-09-01',to:'2026-10-31',m:[9,10],swapped:true}:{from:'2026-10-01',to:'2026-10-31',m:[10,10]}}
+function presets(active){return `<div class="presets">${['all','thisMonth','lastMonth','q','thisYear'].concat(S.alt==='B'?['custom']:[]).map(k=>`<button class="p" aria-pressed="${active===k}">${T(k)}</button>`).join('')}</div>`}
+function control(){const s=sel();
+ if(S.alt==='A')return presets(S.state==='empty'?null:'lastMonth')+(S.state==='invalid'?`<p class="muted" style="font-size:12.5px">${T('noInvalid')}</p>`:'');
+ if(S.alt==='B'){const c=S.state==='empty'?'custom':s.preset;return presets(c)+`<div class="row2" style="margin-top:8px"><div><span class="flabel">${T('from')}</span><div class="input ${s.bad?'err':''}">${fd(s.from)}</div>${s.bad?`<div class="errt" role="alert">${T('fromAfter')}</div>`:''}</div><div><span class="flabel">${T('to')}</span><div class="input">${fd(s.to)}</div></div></div>`}
+ const[a,b]=s.m||[6,6];
+ return `<div class="presets" style="margin-bottom:8px"><button class="p">${T('all')}</button><button class="p">${T('thisYear')}</button><button class="p" aria-pressed="${S.state==='invalid'}">${T('rangeT')}</button></div><div class="yr"><span>‹</span>2026<span style="opacity:.3">›</span></div><div class="months">${Array.from({length:12},(_,i)=>i+1).map(m=>`<button class="mo ${m===a||m===b?'on':(m>a&&m<b?'in':'')} ${m>12?'fut':''}">${mname(m)}</button>`).join('')}</div>${s.swapped?`<p class="muted" style="font-size:12.5px;margin:6px 0 0">${T('swap')}</p>`:''}`}
+function result(fmt){const s=sel();const name=S.lang==='ar'?'مؤسسة-الهدى-للتجارة':'Al-Huda-Trading';
+ if(s.bad)return `<div class="result"><strong>${T('client')}</strong><div class="muted">—</div></div>`;
+ const ext=fmt==='CSV'?'csv':'pdf';
+ return `<div class="result"><strong>${T('client')}</strong> · ${T('range',{f:fd(s.from),t:fd(s.to)})}<div class="muted">${S.state==='empty'?'':T('opening',{a:'<bdi dir="ltr" class="num">₪'+(S.alt==='A'?'5,400':'0')+'</bdi>'})}</div><div class="fn" dir="ltr">statement-<bdi>${name}</bdi>-${s.from}_${s.to}.${ext}</div>${S.state==='empty'?`<div class="empty">${T('empty')}</div>`:''}</div>`}
+function portal(){const s=sel();const dis=s.bad||S.state==='empty';
+ return `<div class="portal"><h3>${T('client')}</h3>${Array.from({length:12},(_,i)=>`<div class="ghost" style="width:${55-i%4*6}%"></div>`).join('')}<div class="scrim"></div><aside class="drawer"><div class="dh"><h4>${T('stmt')}</h4><span class="muted" style="font-size:20px">×</span></div><div class="db">
+ <span class="flabel">${T('format')}</span><div class="cards"><div class="card on">${T('fC')}<small>PDF</small><span style="font-size:10px;border:1px dashed var(--primary);border-radius:6px;padding:0 4px">glyph: statement-layout-client (reuse)</span></div><div class="card">${T('fA')}<small>PDF</small></div><div class="card">${T('fS')}<small>CSV</small></div></div>
+ <span class="flabel">${T('period')}</span>${control()}${result('PDF')}
+ <span class="flabel">${T('currency')}</span><div class="input">ILS ▾</div><span class="flabel">${T('language')}</span><div class="input">${S.lang==='ar'?'العربية':'English'} ▾</div></div>
+ <div class="df"><button class="btn">${T('cancel')}</button><button class="btn pri" ${dis?'disabled':''}>${T('open')}</button></div></aside></div>`}
+function phone(){const s=sel();const dis=s.bad||S.state==='empty';
+ const base=`<div class="sheet" style="height:88%"><div class="grab"></div><div class="sh"><span>${T('stmt')}</span><span class="muted" style="flex:none">×</span></div><div class="sbody"><div class="cards" style="margin-top:6px"><div class="card on">${T('fC')}<small>PDF</small></div><div class="card">${T('fA')}<small>PDF</small></div><div class="card">${T('fS')}<small>CSV · MUT-802</small></div></div>
+ <div class="crow"><b>${T('period')}</b><span>${S.alt==='C'&&!s.bad&&S.state!=='empty'?mname(10)+(S.state==='invalid'?' – ':''):''}${S.alt==='A'?T('lastMonth'):S.alt==='B'?T('custom'):''} ›</span></div><div class="crow"><b>${T('currency')}</b><span>ILS ›</span></div><div class="crow"><b>${T('language')}</b><span>${S.lang==='ar'?'العربية':'English'} ›</span></div>${result('PDF')}</div><div class="sfoot"><button class="btn pri" ${dis?'disabled':''}>${T('make')}</button></div></div>`;
+ const picker=`<div style="position:absolute;inset:0;background:rgba(30,20,45,.28)"></div><div class="sheet" style="height:${S.alt==='C'?'64%':S.alt==='B'?'58%':'46%'}"><div class="grab"></div><div class="sh"><span>${T('period')}</span></div><div class="sbody">${control()}${result('PDF')}</div><div class="sfoot"><button class="btn pri" ${dis?'disabled':''}>${S.lang==='ar'?'تم':'Done'}</button></div></div>`;
+ return `<div class="phone"><div class="sb"><span>9:41</span><span>▮▮▮</span></div>${base}${picker}</div>`}
+function segH(n,o,k){return `<span><span class="lbl">${n}</span><span class="seg">${o.map(([v,l])=>`<button aria-pressed="${S[k]===v}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</span></span>`}
+function render(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
+ document.getElementById('top').innerHTML=`<h1>${T('title')}</h1>${segH(T('alt'),[['A','A'],['B','B'],['C','C']],'alt')}${segH(T('state'),Object.entries(T('sts')),'state')}${segH(T('lang'),[['ar','عربي'],['en','EN']],'lang')}${segH(T('theme'),[['light',T('light')],['dark',T('dark')]],'theme')}`;
+ const a=ALTS[S.alt][S.lang];const ar=S.lang==='ar';
+ document.getElementById('thesis').innerHTML=`<div class="thesis"><h2>${a.n}${S.alt==='C'?`<span class="rec">${ar?'موصى به':'Recommended'}</span>`:''}</h2><div><b>${ar?'الفكرة':'Thesis'}</b>${a.th}</div><div><b>${ar?'أفضل ما فيه':'Best at'}</b>${a.best}</div><div><b>${ar?'كلفته':'Costs'}</b>${a.cost}</div><div><b>${ar?'يتعلّم من':'Learns from'}</b>${a.learn}</div></div>`;
+ document.getElementById('capP').textContent=T('capP');document.getElementById('capPh').textContent=T('capPh');
+ document.getElementById('portal').innerHTML=portal();document.getElementById('phone').innerHTML=phone();document.getElementById('foot').textContent=T('foot')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;S[b.dataset.k]=b.dataset.v;render()});
+try{const q=new URLSearchParams(location.search);for(const k of ['alt','lang','theme','state'])if(q.get(k))S[k]=q.get(k)}catch(e){}
+render();
+</script>
+</body>
+</html>

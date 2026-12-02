@@ -18,7 +18,7 @@ export interface VisitorContext {
   /** READY receipts per expense id. */
   receiptCounts: ReadonlyMap<string, number>;
   /** The Owed a settle paid, per payment id. */
-  settledOwed: ReadonlyMap<string, string>;
+  settledOwed: ReadonlyMap<string, readonly string[]>;
 }
 
 /** A row a visitor reads: an expense or a received payment (SHARE_LINK_ENTRY_KINDS). */

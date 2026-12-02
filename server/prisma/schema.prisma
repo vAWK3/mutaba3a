@@ -1308,9 +1308,13 @@ model PaymentAllocation {
   /// MUT-444 (ADR-226): set once when a terms correction moved this row's money to the corrected charges. Rows are
   /// never edited otherwise; every reader counts live rows only (releasedAt IS NULL).
   releasedAt     DateTime?
+  /// MUT-1015 (ADR-373): the applying request's key (`applyRequestKey`) on the rows a person's apply wrote, so a retry
+  /// after a 5xx answers with them instead of applying the money twice. Null on every other row.
+  clientRequestKey String?   @db.VarChar(64)
 
   @@index([organizationId, paymentId])
   @@index([organizationId, receivableId])
+  @@index([organizationId, clientRequestKey])
   @@map("payment_allocations")
 }
 
@@ -2730,6 +2734,9 @@ model IssuedDocument {
   allocationSource        String?       @db.VarChar(8)
   receivableId            String?       @db.Uuid
   paymentId               String?       @db.Uuid
+  /// MUT-85 (ADR-372): a lump sum's per-entry document (linked to paymentId, posting nothing): the Owed whose share of
+  /// that payment it documents. Null on every other document. No FK, like creditId.
+  shareReceivableId       String?       @db.Uuid
   creditId                String?       @db.Uuid
   /// MUT-643: a credit note whose paid part went back to the client (refunds.id; no FK, like creditId).
   refundId                String?       @db.Uuid

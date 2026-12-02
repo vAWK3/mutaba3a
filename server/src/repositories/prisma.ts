@@ -260,7 +260,7 @@ import { planBillPayment } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
-import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
+import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
@@ -1432,9 +1432,9 @@ export class PrismaLedgerStore implements LedgerStore {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
     },
-    moneyDocumentOn: (organizationId, paymentId) =>
+    moneyDocumentOn: (organizationId, paymentId, shareOf) =>
       this.prisma.issuedDocument.findFirst({
-        where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } },
+        where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] }, ...(shareOf === undefined ? {} : { shareReceivableId: shareOf }) },
         select: { id: true, docType: true, number: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
@@ -1522,11 +1522,11 @@ export class PrismaLedgerStore implements LedgerStore {
                  EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL) AS "externalInvoice"
           FROM "payments" p
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."origin" <> 'ISSUED_DOCUMENT'
-            AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."id")
-            AND (p."replacesPaymentId" IS NULL OR NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."replacesPaymentId"))
+            AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."id" AND d."shareReceivableId" IS NULL)
+            AND (p."replacesPaymentId" IS NULL OR NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."replacesPaymentId" AND d."shareReceivableId" IS NULL))
           ORDER BY p."createdAt", p."id"`,
       ]);
-      const allocations = await liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id));
+      const [allocations, shares] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id))]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
         SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice",
@@ -1548,7 +1548,7 @@ export class PrismaLedgerStore implements LedgerStore {
         defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE,
         preferences,
         receivables: receivables.map((r) => ({ ...r, origin: r.origin as DueReceivableInput['origin'] })),
-        payments: payments.map((p) => ({ ...p, origin: p.origin as DuePaymentInput['origin'], status: p.status as DuePaymentInput['status'], documented: false, allocations: allocations.get(p.id) ?? [] })),
+        payments: payments.map((p) => ({ ...p, origin: p.origin as DuePaymentInput['origin'], status: p.status as DuePaymentInput['status'], documented: false, documentedShares: shares.get(p.id) ?? [], allocations: allocations.get(p.id) ?? [] })),
       };
     },
     incomeContext: async (organizationId, paymentIds) => {
@@ -1556,13 +1556,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const ids = rows.map((r) => r.id);
       const linkedTo = [...ids, ...rows.flatMap((r) => (r.replacesPaymentId ? [r.replacesPaymentId] : []))];
       const [docs, externals, allocations, issuer, preferences] = await Promise.all([
-        this.prisma.issuedDocument.findMany({ where: { organizationId, paymentId: { in: linkedTo } }, select: { paymentId: true } }),
+        this.prisma.issuedDocument.findMany({ where: { organizationId, paymentId: { in: linkedTo } }, select: { paymentId: true, shareReceivableId: true } }),
         this.prisma.externalInvoice.findMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: { in: ids }, removedAt: null }, select: { entryId: true } }),
         liveAllocationsOf(this.prisma, organizationId, ids),
         this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { defaultDocumentsPreference: true } }),
         preferencesOf(this.prisma, organizationId),
       ]);
-      const documented = new Set(docs.map((d) => d.paymentId));
+      // MUT-85 (ADR-372): a lump sum's per-entry documents are its shares', not the whole payment's.
+      const documented = new Set(docs.filter((d) => d.shareReceivableId === null).map((d) => d.paymentId));
+      const sharesOf = (id: string) => docs.flatMap((d) => (d.paymentId === id && d.shareReceivableId ? [d.shareReceivableId] : []));
       const attached = new Set(externals.map((x) => x.entryId));
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivableRows = await this.prisma.receivable.findMany({ where: { organizationId, id: { in: reached } }, select: { id: true, customerId: true, notForInvoice: true } });
@@ -1570,7 +1572,7 @@ export class PrismaLedgerStore implements LedgerStore {
         defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE,
         preferences,
         receivables: new Map(receivableRows.map((r) => [r.id, { customerId: r.customerId, notForInvoice: r.notForInvoice }])),
-        payments: new Map(rows.map((r) => [r.id, { documented: documented.has(r.id) || (!!r.replacesPaymentId && documented.has(r.replacesPaymentId)), externalInvoice: attached.has(r.id), allocations: allocations.get(r.id) ?? [] }])),
+        payments: new Map(rows.map((r) => [r.id, { documented: documented.has(r.id) || (!!r.replacesPaymentId && documented.has(r.replacesPaymentId)), externalInvoice: attached.has(r.id), allocations: allocations.get(r.id) ?? [], documentedShares: sharesOf(r.id) }])),
       };
     },
     setNotForInvoice: async (organizationId, items, value, at) =>
@@ -3482,6 +3484,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.projectId ? { projectId: filter.projectId } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
           ...(filter.status ? { status: filter.status } : {}),
+          ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
           ...cursorWhere(page),
         },
@@ -3566,7 +3569,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map(({ payment, ...allocation }) => ({ allocation, payment }));
     },
-    allocate: async (organizationId, paymentId, requested, at) => {
+    allocate: async (organizationId, paymentId, requested, at, clientRequestKey) => {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true } });
       if (!exists) return null;
       return this.prisma.$transaction(async (tx) => {
@@ -3575,7 +3578,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const total = requested.reduce((s, a) => s + a.amountMinor, 0n);
         if (total > payment.amountMinor - payment.allocatedMinor) throw new InsufficientCapacity(paymentId);
         const full = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-        const allocations = await applyAllocations(tx, full, requested, at);
+        const allocations = await applyAllocations(tx, full, requested, at, false, clientRequestKey ?? null);
         return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), allocations };
       }).catch((err: unknown) => {
         throw asLockConflict(err);
@@ -3624,6 +3627,8 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     findByClientRequestKey: (organizationId, clientRequestKey) => this.prisma.payment.findFirst({ where: { organizationId, clientRequestKey } }),
+    allocationsByRequestKey: (organizationId, clientRequestKey) =>
+      this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findReplacedBy: (organizationId, paymentId) => this.prisma.payment.findFirst({ where: { organizationId, replacesPaymentId: paymentId, status: 'POSTED' } }),
     capture: (input, at) =>
       this.paymentWrite(() =>
@@ -5424,10 +5429,12 @@ export class PrismaLedgerStore implements LedgerStore {
         // MUT-453 (review D3): a reversal keeps its allocation rows as history; a reversed payment settles nothing.
         where: { organizationId: { in: [...organizationIds] }, paymentId: { in: [...paymentIds] }, releasedAt: null, payment: { status: 'POSTED' } },
         select: { paymentId: true, receivableId: true, receivable: { select: { origin: true } } },
+        orderBy: [{ createdAt: 'asc' }, { receivableId: 'asc' }],
       });
-      const count = new Map<string, number>();
-      for (const a of allocations) count.set(a.paymentId, (count.get(a.paymentId) ?? 0) + 1);
-      return new Map(allocations.filter((a) => count.get(a.paymentId) === 1 && a.receivable.origin === 'ADJUSTMENT').map((a) => [a.paymentId, a.receivableId]));
+      const links = new Map<string, string[]>();
+      const mixed = new Set(allocations.filter((a) => a.receivable.origin !== 'ADJUSTMENT').map((a) => a.paymentId));
+      for (const a of allocations) if (!mixed.has(a.paymentId)) links.set(a.paymentId, [...(links.get(a.paymentId) ?? []), a.receivableId]);
+      return links;
     },
     // MUT-575: two queries whatever the number of clients. An expense counts only with a READY, live receipt: what the
     // accountant sees of the profile. The counts read each kind's money-date index
@@ -6298,7 +6305,7 @@ async function createAdjustmentTx(tx: Tx, input: CreateAdjustmentReceivableInput
 }
 
 /** Allocation rows + receivable sums + payment allocated total, all inside the caller's transaction; capacity checked under row locks. */
-async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: readonly AllocationInput[], at: Date, allowDocumentOwned = false): Promise<AllocationRecord[]> {
+async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: readonly AllocationInput[], at: Date, allowDocumentOwned = false, clientRequestKey: string | null = null): Promise<AllocationRecord[]> {
   const created: AllocationRecord[] = [];
   let total = 0n;
   await lockReceivablesInIdOrder(tx, requested.map((a) => a.receivableId));
@@ -6308,7 +6315,7 @@ async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: reado
     if (owned > 0) throw new ForeignKeyViolation('payment_allocations.receivableId');
   }
   for (const a of requested) {
-    created.push(await allocateRowTx(tx, { organizationId: payment.organizationId, paymentId: payment.id, ...a }, at));
+    created.push(await allocateRowTx(tx, { organizationId: payment.organizationId, paymentId: payment.id, ...a, ...(clientRequestKey ? { clientRequestKey } : {}) }, at));
     total += a.amountMinor;
   }
   if (created.length > 0) await tx.payment.update({ where: { id: payment.id }, data: { allocatedMinor: { increment: total }, version: { increment: 1 }, updatedAt: at } });
@@ -6319,7 +6326,7 @@ async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: reado
  * One allocation row and its receivable's sums (`applyAllocations` and MUT-444's placements). Already held, or locked
  * here: the re-read sees the sums an earlier row in the same write moved, and the capacity is checked against them.
  */
-async function allocateRowTx(tx: Tx, row: { organizationId: string; paymentId: string; receivableId: string; amountMinor: bigint }, at: Date): Promise<AllocationRecord> {
+async function allocateRowTx(tx: Tx, row: { organizationId: string; paymentId: string; receivableId: string; amountMinor: bigint; clientRequestKey?: string }, at: Date): Promise<AllocationRecord> {
   const r = await lockReceivable(tx, row.receivableId);
   if (r.status !== 'OPEN' || row.amountMinor <= 0n || row.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(row.receivableId);
   const created = await tx.paymentAllocation.create({ data: { ...row, createdAt: at } });
@@ -6907,14 +6914,21 @@ async function entryStateTx(tx: Tx, organizationId: string, from: NonNullable<Is
   }
   const p = await tx.payment.findFirst({ where: { id: from.id, organizationId } });
   if (!p) return null;
-  return { kind: 'payment', origin: p.origin, deleted: false, posted: p.status === 'POSTED', customerId: p.customerId, currency: p.currency, grossMinor: p.amountMinor, creditedMinor: 0n, allocatedMinor: p.allocatedMinor, documented: await linked({ paymentId: p.id }) };
+  const entry: EntryState = { kind: 'payment', origin: p.origin, deleted: false, posted: p.status === 'POSTED', customerId: p.customerId, currency: p.currency, grossMinor: p.amountMinor, creditedMinor: 0n, allocatedMinor: p.allocatedMinor, documented: await linked({ paymentId: p.id }) };
+  if (from.shareOf === undefined) return entry;
+  // MUT-85 (ADR-372): a lump sum's share, read under the same lock (the caller holds the payment's row).
+  const [allocations, docs] = await Promise.all([
+    liveAllocationsOf(tx, organizationId, [p.id]),
+    tx.issuedDocument.findMany({ where: { organizationId, paymentId: p.id, docType: { not: 'CREDIT_NOTE' } }, select: { shareReceivableId: true } }),
+  ]);
+  return shareEntryState(entry, from.shareOf, allocations.get(p.id) ?? [], docs);
 }
 
 /**
  * Locks the entry and checks it can take this document the way the unlocked read said (`expected`): a change in
  * between (another document, an allocation) refuses it rather than posting the wrong way.
  */
-async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; mode: 'take' | 'link' } | null> {
+async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; shareOf?: string; mode: 'take' | 'link' } | null> {
   const from = input.fromEntry;
   if (!from) return null;
   const table = from.kind === 'receivable' ? Prisma.sql`"receivables"` : Prisma.sql`"payments"`;
@@ -6947,6 +6961,14 @@ async function liveAllocationsOf(db: PrismaReader, organizationId: string, payme
   const rows = paymentIds.length ? await db.paymentAllocation.findMany({ where: { organizationId, paymentId: { in: [...paymentIds] }, releasedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { paymentId: true, receivableId: true, amountMinor: true } }) : [];
   const out = new Map<string, Array<{ receivableId: string; amountMinor: bigint }>>();
   for (const r of rows) out.set(r.paymentId, [...(out.get(r.paymentId) ?? []), { receivableId: r.receivableId, amountMinor: r.amountMinor }]);
+  return out;
+}
+
+/** MUT-85 (ADR-372): per payment, the Owed whose lump-sum share has its own document. */
+async function documentedSharesOf(db: Pick<PrismaClient, 'issuedDocument'>, organizationId: string, paymentIds: readonly string[]): Promise<Map<string, string[]>> {
+  const rows = paymentIds.length ? await db.issuedDocument.findMany({ where: { organizationId, paymentId: { in: [...paymentIds] }, shareReceivableId: { not: null } }, select: { paymentId: true, shareReceivableId: true } }) : [];
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.paymentId!, [...(out.get(r.paymentId!) ?? []), r.shareReceivableId!]);
   return out;
 }
 
@@ -7110,6 +7132,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   const documentId = randomUUID();
   let receivableId: string | null = null;
   let paymentId: string | null = null;
+  let shareReceivableId: string | null = null;
   let creditId: string | null = null;
   if (linked && from) {
     // MUT-660: linked only: the entry keeps its money; its version moves so a stale edit of it is caught.
@@ -7117,6 +7140,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     else await tx.payment.update({ where: { id: from.id }, data: { version: { increment: 1 }, updatedAt: at } });
     receivableId = from.kind === 'receivable' ? from.id : null;
     paymentId = from.kind === 'payment' ? from.id : null;
+    shareReceivableId = from.kind === 'payment' ? (from.shareOf ?? null) : null;
   }
   if (plan.receivable && from?.kind === 'receivable') {
     // I1-a: the recorded Owed becomes the document's: its money is now the document's VAT split, read-only from here.
@@ -7211,6 +7235,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       allocationSource,
       receivableId,
       paymentId,
+      shareReceivableId,
       creditId,
       refundId,
       coreVersion: input.coreVersion,

@@ -217,6 +217,13 @@ export function sessionClaimKey(userId: string, key: string): string {
  * of a request whose payment did commit runs the handler again; the route finds that payment by this key and answers
  * with it instead of recording a second one. Derived from the claim key, so one principal never matches another's.
  */
+/** MUT-1015 (ADR-373): what a person's apply stores on its allocation rows, as `paymentRequestKey` does on a payment. */
+export function applyRequestKey(c: Context<AppEnv>): string | null {
+  const key = c.req.header(IDEMPOTENCY_HEADER);
+  if (!key) return null;
+  return createHash('sha256').update(`${claimKeyFor(c.get('auth'), key)}\napply`).digest('hex');
+}
+
 export function paymentRequestKey(c: Context<AppEnv>): string | null {
   const key = c.req.header(IDEMPOTENCY_HEADER);
   if (!key) return null;

@@ -11,8 +11,10 @@ export interface ClassPaymentInput {
   customerId: string | null;
   origin: 'INTEGRATION' | 'CAPTURE' | 'ISSUED_DOCUMENT';
   notForInvoice: boolean;
-  /** A document is linked to the payment. */
+  /** A document for the whole payment is linked to it. */
   documented: boolean;
+  /** MUT-85 (ADR-372): the Owed whose share of this lump sum has its own document. */
+  documentedShares?: readonly string[];
   /** A live invoice issued elsewhere is attached to it (MUT-647). */
   externalInvoice: boolean;
   /** Live allocations only. */
@@ -43,12 +45,18 @@ export function splitPayment(p: ClassPaymentInput, ctx: IncomeClassContext): Pay
   let allocated = 0n;
   for (const a of p.allocations) {
     allocated += a.amountMinor;
-    const r = ctx.receivables.get(a.receivableId);
-    if (r && (r.notForInvoice || preferenceOf(ctx, r.customerId) === 'NO_DOCUMENT')) outside += a.amountMinor;
+    // MUT-85: a share with its own document is invoice income, whatever its Owed's marks say (a document wins).
+    if (p.documentedShares?.includes(a.receivableId)) continue;
+    if (outsideInvoice(ctx, ctx.receivables.get(a.receivableId))) outside += a.amountMinor;
   }
   const rest = p.amountMinor - allocated;
   if (rest > 0n && preferenceOf(ctx, p.customerId) === 'NO_DOCUMENT') outside += rest;
   return { invoiceMinor: p.amountMinor - outside, notForInvoiceMinor: outside };
+}
+
+/** An Owed marked not for invoice, or of a No document client. */
+function outsideInvoice(ctx: IncomeClassContext, r: { customerId: string; notForInvoice: boolean } | undefined): boolean {
+  return !!r && (r.notForInvoice || preferenceOf(ctx, r.customerId) === 'NO_DOCUMENT');
 }
 
 /** Per currency, sorted by code; the caller passes the payments it counts as received (POSTED). */
@@ -71,6 +79,9 @@ export type InvoiceStatus = 'due' | 'issued' | 'not_for_invoice' | 'no_document'
 /** A document on the money first; then the marks; then a No document client; else it still needs its document. */
 export function invoiceStatusOf(p: ClassPaymentInput, ctx: IncomeClassContext): InvoiceStatus {
   if (p.documented || p.externalInvoice || p.origin === 'ISSUED_DOCUMENT') return 'issued';
+  // MUT-85 (ADR-372): a lump sum whose every share has its document, or is due none.
+  const documentedShares = p.documentedShares ?? [];
+  if (documentedShares.length > 0 && p.allocations.every((a) => documentedShares.includes(a.receivableId) || outsideInvoice(ctx, ctx.receivables.get(a.receivableId)))) return 'issued';
   if (p.notForInvoice) return 'not_for_invoice';
   const shares = p.allocations.map((a) => ctx.receivables.get(a.receivableId)).filter((r): r is { customerId: string; notForInvoice: boolean } => !!r);
   if (shares.length > 0 && shares.every((r) => r.notForInvoice)) return 'not_for_invoice';
