@@ -81,6 +81,9 @@ export interface ClientBookSearch {
   kind?: KindFilter;
   receipts?: 'only';
   entry?: string;
+  /** MUT-762: the client book's Invoices part (absent: Entries) and the open invoice's id. */
+  view?: 'invoices';
+  invoice?: string;
 }
 
 const PRESETS: readonly Preset[] = ['month', 'quarter', 'year', 'custom'];
@@ -91,6 +94,7 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
   const preset = PRESETS.find((p) => p === raw.preset);
   const kind = raw.kind === 'expense' || raw.kind === 'income' ? raw.kind : undefined;
   const entry = typeof raw.entry === 'string' && ENTRY_ID.test(raw.entry) ? raw.entry : undefined;
+  const invoice = typeof raw.invoice === 'string' && ENTRY_ID.test(raw.invoice) ? raw.invoice : undefined;
   return {
     ...(preset ? { preset } : {}),
     ...(isMonth(raw.from) ? { from: raw.from } : {}),
@@ -98,6 +102,8 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(kind ? { kind } : {}),
     ...(raw.receipts === 'only' ? { receipts: 'only' as const } : {}),
     ...(entry ? { entry } : {}),
+    ...(raw.view === 'invoices' ? { view: 'invoices' as const } : {}),
+    ...(raw.view === 'invoices' && invoice ? { invoice } : {}),
   };
 }
 

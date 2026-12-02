@@ -11,7 +11,8 @@ import { PeriodDownloads } from '../../components/PeriodDownloads';
 import { EntriesTable, deskRow, type EntryRow } from '../../components/EntriesTable';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { DecimalAmount } from '../../format/DecimalAmount';
-import { isClientGone, useClientBooks, useClientCategories, useClientEntries, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
+import { isClientGone, useClientBooks, useClientCategories, useClientEntries, useClientInvoices, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
+import { ClientInvoices } from './ClientInvoices';
 import { ClientReceiptPane } from './ClientReceiptPane';
 import {
   DESK_PAGE,
@@ -105,6 +106,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const totals = useClientTotals(profileId, period);
   const categories = useClientCategories(profileId);
   const receiptsOnly = search.receipts === 'only';
+  // MUT-762 (Part B): the Invoices part exists only where the server lets this accountant read the client's invoices.
+  const invoices = useClientInvoices(profileId, period);
+  const hasInvoices = invoices.data?.available === true;
+  const showInvoices = hasInvoices && search.view === 'invoices';
 
   const goneError = [entries.error, totals.error].some(isClientGone);
   useEffect(() => {
@@ -178,7 +183,17 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         </aside>
 
         <section className="hp-client-book-main">
-          {entries.isError && !goneError ? (
+          {hasInvoices && (
+            <SegmentedControl<'entries' | 'invoices'>
+              ariaLabel={t('hosted.clientBooks.views.label')}
+              value={showInvoices ? 'invoices' : 'entries'}
+              onChange={(view) => update({ view: view === 'invoices' ? 'invoices' : undefined, entry: undefined, invoice: undefined })}
+              options={(['entries', 'invoices'] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+            />
+          )}
+          {showInvoices ? (
+            <ClientInvoices profileId={profileId} period={period} openId={search.invoice} onOpen={(invoice) => update({ invoice })} />
+          ) : entries.isError && !goneError ? (
             <Unreachable onRetry={() => void entries.refetch()} />
           ) : entries.isPending ? (
             <Skeleton rows={6} />
