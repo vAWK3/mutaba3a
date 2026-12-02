@@ -184,8 +184,9 @@ export function trackPartnerPageViewed(): void {
   void trackPortal('partner_page_viewed', {});
 }
 
-/** MUT-582: the partner took his link by `method` (anonymous, opt-in). */
-export function trackPartnerLinkCopied(method: 'copy' | 'share' | 'qr'): void {
+/** MUT-582: the partner took his link by `method` (anonymous, opt-in). MUT-583 (contract 2.19.0): `download` = Download QR. */
+export type PartnerLinkMethod = 'copy' | 'share' | 'qr' | 'download';
+export function trackPartnerLinkCopied(method: PartnerLinkMethod): void {
   void trackPortal('partner_link_copied', { method });
 }
 

@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { renderSVG } from 'uqr';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { personSession } from '../auth/middleware.js';
@@ -8,6 +9,7 @@ import type { Logger } from '../logger.js';
 import { CURRENT_PARTNER_TERMS, partnerTermsAccepted } from '../partners/terms.js';
 import { activePartner, ensureLink, joinUrl, linkForCode, type PartnerProgramConfig } from '../partners/program.js';
 import { runReferralSweep } from '../partners/sweep.js';
+import { partnerClientsOf } from '../partners/view.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { LedgerStore, ReferralCounts } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, JoinCodeCheckSchema, PartnerTermsAcceptRequestSchema, PartnerViewSchema, ReferralSweepSummarySchema } from '../schemas.js';
@@ -15,7 +17,7 @@ import { ErrorEnvelopeSchema, JoinCodeCheckSchema, PartnerTermsAcceptRequestSche
 /**
  * MUT-580 (epic MUT-579, ADR-374): the partner's side and the public code check.
  *
- *   GET  /v1/partner                    the partner's terms state, and once accepted his link and referral counts; 404 unless he is an active partner
+ *   GET  /v1/partner                    the partner's terms state, and once accepted his link, counts, named clients (MUT-583) and others; 404 unless he is an active partner
  *   POST /v1/partner/terms              accept the current partner terms (MUT-585); idempotent
  *   GET  /v1/join/{code}                public: whether a /join code opens a partner's link now ({valid} only)
  *   POST /jobs/v1/partners/referral-sweep   daily: SIGNED_UP referrals past 90 days with no payment → EXPIRED
@@ -54,8 +56,9 @@ export function partnerRoutes(options: PartnerRouteOptions): OpenAPIHono<AppEnv>
       method: 'get',
       path: '/v1/partner',
       tags: ['Partners'],
-      summary: 'Your partner link and how many people it brought, by status (MUT-580)',
-      description: 'Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. The link is made on the first read. No names and no amounts.',
+      summary: 'Your partner link, the people it brought, and the ones you may name (MUT-580, MUT-583)',
+      description:
+        'Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. Until the current partner terms are accepted only the terms state answers. Then: the link (made on the first read), the counts (signed up, in trial, paying now, ever paid, stopped; every non-VOID referral of any source), `named` (only referees who share a book with you through an active accountant grant: the shared profile’s name, never an email) and `othersCount`. No amounts.',
       security: [{ session: [] }, { deviceSession: [] }],
       responses: {
         200: { description: 'The link and the counts', content: { 'application/json': { schema: PartnerViewSchema } } },
@@ -67,14 +70,18 @@ export function partnerRoutes(options: PartnerRouteOptions): OpenAPIHono<AppEnv>
       const { user } = personSession(c);
       if (!(await activePartner(store, config, user.id))) throw new ApiError('NOT_FOUND', 'Not found');
       const now = c.get('now')();
-      const [latest, counts] = await Promise.all([store.partners.latestTerms(user.id), store.partners.countsFor(user.id)]);
+      const latest = await store.partners.latestTerms(user.id);
       const termsAccepted = partnerTermsAccepted(latest?.termsVersion ?? null);
-      const base = { termsAccepted, termsVersion: CURRENT_PARTNER_TERMS.version, counts: referralCountsView(counts) };
-      // MUT-585: the link is shown, and made, only after the current terms are accepted.
+      // MUT-583: the version he accepted last (null: never), so the card can say "Updated terms" to a returning partner.
+      const base = { termsAccepted, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: latest?.termsVersion ?? null };
+      // MUT-585 / MUT-583: the link, the counts and the names are shown (and the link made) only after the current terms are accepted.
       if (!termsAccepted) return c.json(base, 200);
-      const link = await ensureLink(store, user.id, now);
+      const [link, clients] = await Promise.all([ensureLink(store, user.id, now), partnerClientsOf(store, user.id, now)]);
       const origin = setupLinkOrigin(settings.portalOrigin, c.req.url);
-      return c.json({ ...base, link: { code: link.code, url: joinUrl(origin, link.code) } }, 200);
+      const url = joinUrl(origin, link.code);
+      // MUT-583: the QR comes from the server's renderer (the 2FA one, uqr), so the portal needs no QR library; the
+      // portal draws it on a white plate and rasterises it for Download QR.
+      return c.json({ ...base, link: { code: link.code, url, qrSvg: renderSVG(url) }, ...clients }, 200);
     },
   );
 

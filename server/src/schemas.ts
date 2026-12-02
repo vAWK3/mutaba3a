@@ -1601,6 +1601,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
+  viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -6860,6 +6861,8 @@ export const PartnerLinkSchema = z
   .object({
     code: z.string().openapi({ example: '7K3QW9XH2M' }),
     url: z.string().url().openapi({ example: 'https://app.mtb3a.com/join/7K3QW9XH2M' }),
+    /** MUT-583: the link's QR code as SVG, on GET /v1/partner only (the operator's views omit it). Since 1.239.0. */
+    qrSvg: z.string().optional(),
   })
   .openapi('PartnerLink');
 
@@ -6867,15 +6870,46 @@ export const ReferralCountsSchema = z
   .object({ signedUp: z.number().int(), paying: z.number().int(), expired: z.number().int(), void: z.number().int() })
   .openapi('ReferralCounts');
 
-/** GET /v1/partner: the partner's own link and his referrals counted by status. No names, no amounts. */
+/** MUT-583: the Partner tab's five chips, over every non-VOID referral (any source, expired included). No amounts. */
+export const PartnerCountsSchema = z
+  .object({
+    signedUp: z.number().int().nonnegative().openapi({ description: 'Every non-VOID referral: the "Signed up" chip, which acts as All' }),
+    inTrial: z.number().int().nonnegative(),
+    payingNow: z.number().int().nonnegative(),
+    everPaid: z.number().int().nonnegative(),
+    stopped: z.number().int().nonnegative().openapi({ description: 'Paid once, with no subscription active or trialing now' }),
+  })
+  .openapi('PartnerCounts');
+
+/** MUT-583: a referred client the partner may name: one who shares a book with him through an ACTIVE grant. */
+export const PartnerNamedClientSchema = z
+  .object({
+    profileId: z.string().uuid().openapi({ description: 'The shared profile: the row opens /client-books/{profileId}' }),
+    name: z.string().openapi({ description: 'The shared profile’s own name; never an email' }),
+    status: z.enum(['paying', 'inTrial', 'signedUp', 'stopped']),
+    everPaid: z.boolean().openapi({ description: 'For the "Ever paid" chip' }),
+    joinedAt: z.string().datetime().openapi({ description: 'When the referral began' }),
+  })
+  .openapi('PartnerNamedClient');
+
+/**
+ * GET /v1/partner: the partner's own terms state; once the current partner terms are accepted (MUT-585), his link, the
+ * counts, the named clients and how many others. No amounts. Since 1.239.0 (MUT-583): `counts` is PartnerCounts (was
+ * the by-status ReferralCounts), and `counts`/`named`/`othersCount` are absent before acceptance, like `link`.
+ */
 export const PartnerViewSchema = z
   .object({
-    /** MUT-585: whether the person accepted the current partner terms. Everything below the link waits for it. */
+    /** MUT-585: whether the person accepted the current partner terms. Everything below waits for it. */
     termsAccepted: z.boolean(),
     termsVersion: z.string().openapi({ example: '2026-12-02' }),
+    acceptedTermsVersion: z.string().nullable().openapi({ description: 'MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state.' }),
     /** Absent until the current partner terms are accepted (a new version hides it again). */
     link: PartnerLinkSchema.optional(),
-    counts: ReferralCountsSchema,
+    counts: PartnerCountsSchema.optional(),
+    /** Paying, In trial, Signed up, Stopped; then newest first. Only referees sharing a book with this partner (ACTIVE grant). */
+    named: z.array(PartnerNamedClientSchema).optional(),
+    /** Counted referrals not in `named`. */
+    othersCount: z.number().int().nonnegative().optional(),
   })
   .openapi('PartnerView');
 

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { AccountantClientWithStats } from '../../api/client';
+import { ViaLinkBadge } from './DeskBadge';
 import { DeskPill } from './DeskCells';
 import { useCountsLine } from './useCountsLine';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
@@ -50,6 +51,7 @@ function DeskListRow({ row, item, now, onContact }: { row: DeskRow; item: Client
         ) : (
           <bdi dir="auto">{row.name}</bdi>
         )}
+        <ViaLinkBadge show={row.client?.viaPartnerLink} />
         {counts && (
           <div className="hp-muted hp-desk-list-sub">
             {counts}

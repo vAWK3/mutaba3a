@@ -204,5 +204,44 @@ export function describeLedgerStorePartnersContract(name: string, makeStore: () 
       await store.accountPurge.purge(partner.user.id, due);
       expect(await store.partners.latestTerms(partner.user.id)).toBeNull();
     });
+
+    it('MUT-583: factsFor reads one partner’s referrals (VOID too) with payment facts; referralsOf reads many people at once', async () => {
+      const store = await makeStore();
+      const partner = await person(store);
+      const other = await person(store);
+      const paying = await person(store);
+      const voided = await person(store);
+      const theirs = await person(store);
+      const organic = await person(store);
+      await store.partners.record({ ...draftFor(partner.id), referredUserId: paying.id, at: T0 });
+      await store.partners.record({ ...draftFor(partner.id, { source: 'PROVISIONED', status: 'VOID', voidReason: 'SELF' }), referredUserId: voided.id, at: plus(1000) });
+      await store.partners.record({ ...draftFor(other.id), referredUserId: theirs.id, at: T0 });
+      await store.billingInvoices.recordPaid({
+        provider: 'stripe',
+        providerInvoiceId: `in_${unique()}`,
+        userId: paying.id,
+        subscriptionId: null,
+        amountNet: 3900,
+        tax: 702,
+        currency: 'ILS',
+        interval: 'month',
+        paidAt: plus(DAY),
+        payerCustomerId: null,
+        cardFingerprint: null,
+        providerChargeId: null,
+        providerPaymentIntentId: null,
+      });
+
+      const facts = await store.partners.factsFor(partner.id);
+      expect(facts.map((f) => f.userId).sort()).toEqual([paying.id, voided.id].sort());
+      expect(facts.find((f) => f.userId === paying.id)).toMatchObject({ source: 'PARTNER_LINK', status: 'SIGNED_UP', startedAt: T0, firstPaidAt: plus(DAY), payments: 1, activeSubscription: false, trialing: false });
+      expect(facts.find((f) => f.userId === voided.id)).toMatchObject({ source: 'PROVISIONED', status: 'VOID', payments: 0, firstPaidAt: null });
+      expect(await store.partners.factsFor(organic.id)).toEqual([]);
+
+      const rows = await store.partners.referralsOf([paying.id, theirs.id, organic.id, paying.id]);
+      expect(rows.map((r) => r.referredUserId).sort()).toEqual([paying.id, theirs.id].sort());
+      expect(rows.find((r) => r.referredUserId === theirs.id)).toMatchObject({ partnerUserId: other.id, source: 'PARTNER_LINK' });
+      expect(await store.partners.referralsOf([])).toEqual([]);
+    });
   });
 }

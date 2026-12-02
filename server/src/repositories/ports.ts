@@ -3983,6 +3983,13 @@ export interface PartnerRepository {
   override(input: { referredUserId: string; draft: ReferralDraft | null; at: Date; audit: AuditEventInput[] }): Promise<ReferralRecord | null>;
   /** The partner's referrals counted by status, one grouped read. */
   countsFor(partnerUserId: string): Promise<ReferralCounts>;
+  /**
+   * MUT-583: every referral of this partner (VOID too) with the referred person's payment facts, oldest first: what the
+   * Partner tab's counts and named list derive from (partners/view.ts). One read, like `reportFacts`, for one partner.
+   */
+  factsFor(partnerUserId: string): Promise<PartnerReferralFact[]>;
+  /** MUT-583: the referrals of these people (the desk's "Via your link" badge), one read; people with none are absent. */
+  referralsOf(referredUserIds: readonly string[]): Promise<ReferralRecord[]>;
   /** SIGNED_UP → PAYING with `paidAt`, while still inside its window. True when it moved. */
   markPaying(referredUserId: string, at: Date): Promise<boolean>;
   /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
@@ -4042,6 +4049,13 @@ export interface ReferralFact extends PaymentFacts {
   status: ReferralStatus;
   voidReason: ReferralVoidReason | null;
   flags: ReferralFlags;
+}
+
+/** MUT-583: one of a partner's referrals with the referred person's payment facts (`userId` is the referred person). */
+export interface PartnerReferralFact extends PaymentFacts {
+  referralId: string;
+  source: ReferralSource;
+  status: ReferralStatus;
 }
 
 // ---- MUT-581 (ADR-375): the paid-invoice mirror ----------------------------------

@@ -126,6 +126,23 @@ export class MemoryPartners implements PartnerRepository {
     return counts;
   };
 
+  /** MUT-583: the report's facts over all time, this partner's rows only (the memory store is small; Postgres reads one partner). */
+  factsFor: PartnerRepository['factsFor'] = async (partnerUserId) => {
+    const { referrals } = await this.#reportFacts({ from: new Date(-8.64e15), to: new Date(8.64e15) });
+    return referrals
+      .filter((r) => r.partnerUserId === partnerUserId)
+      .map(({ referralId, source, status, userId, startedAt, firstPaidAt, secondPaidAt, payments, revenue, refunded, activeSubscription, trialing, lastEndedAt }) => ({ referralId, source, status, userId, startedAt, firstPaidAt, secondPaidAt, payments, revenue, refunded, activeSubscription, trialing, lastEndedAt }));
+  };
+
+  referralsOf: PartnerRepository['referralsOf'] = async (referredUserIds) => {
+    const rows: ReferralRecord[] = [];
+    for (const id of new Set(referredUserIds)) {
+      const row = this.#referrals.get(id);
+      if (row) rows.push({ ...row });
+    }
+    return rows;
+  };
+
   markPaying: PartnerRepository['markPaying'] = async (referredUserId, at) => {
     const row = this.#referrals.get(referredUserId);
     if (!row || row.status !== 'SIGNED_UP' || row.expiresAt <= at) return false;

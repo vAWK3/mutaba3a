@@ -17,11 +17,11 @@ async function newPartner(h: Harness) {
 const accept = (h: Harness, token: string, body: unknown = { termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'ar' }) => post(h, '/v1/partner/terms', token, body);
 
 describe('MUT-585 partner terms', () => {
-  it('without acceptance: termsAccepted false, the version, counts, and no link (none is made)', async () => {
+  it('without acceptance: termsAccepted false and the version only: no link (none is made), no counts, no names (MUT-583)', async () => {
     const h = harness({ partnerProgram: ON });
     const p = await newPartner(h);
     const view = await read(await get(h, '/v1/partner', p.token));
-    expect(view).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
+    expect(view).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: null });
     expect(await h.store.partners.activeLinkOf(p.id)).toBeNull();
   });
 

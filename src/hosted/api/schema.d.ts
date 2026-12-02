@@ -2992,8 +2992,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your partner link and how many people it brought, by status (MUT-580)
-         * @description Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. The link is made on the first read. No names and no amounts.
+         * Your partner link, the people it brought, and the ones you may name (MUT-580, MUT-583)
+         * @description Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. Until the current partner terms are accepted only the terms state answers. Then: the link (made on the first read), the counts (signed up, in trial, paying now, ever paid, stopped; every non-VOID referral of any source), `named` (only referees who share a book with you through an active accountant grant: the shared profile’s name, never an email) and `othersCount`. No amounts.
          */
         get: {
             parameters: {
@@ -4060,7 +4060,7 @@ export interface paths {
         };
         /**
          * Your client books: the profiles shared with you as an accountant, with this month’s activity
-         * @description MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client.
+         * @description MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client. MUT-583: `viaPartnerLink` marks owners who signed up through your partner link (an active partner only).
          */
         get: {
             parameters: {
@@ -35251,8 +35251,12 @@ export interface components {
             termsAccepted: boolean;
             /** @example 2026-12-02 */
             termsVersion: string;
+            /** @description MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state. */
+            acceptedTermsVersion: string | null;
             link?: components["schemas"]["PartnerLink"];
-            counts: components["schemas"]["ReferralCounts"];
+            counts?: components["schemas"]["PartnerCounts"];
+            named?: components["schemas"]["PartnerNamedClient"][];
+            othersCount?: number;
         };
         PartnerLink: {
             /** @example 7K3QW9XH2M */
@@ -35262,12 +35266,34 @@ export interface components {
              * @example https://app.mtb3a.com/join/7K3QW9XH2M
              */
             url: string;
+            qrSvg?: string;
         };
-        ReferralCounts: {
+        PartnerCounts: {
+            /** @description Every non-VOID referral: the "Signed up" chip, which acts as All */
             signedUp: number;
-            paying: number;
-            expired: number;
-            void: number;
+            inTrial: number;
+            payingNow: number;
+            everPaid: number;
+            /** @description Paid once, with no subscription active or trialing now */
+            stopped: number;
+        };
+        PartnerNamedClient: {
+            /**
+             * Format: uuid
+             * @description The shared profile: the row opens /client-books/{profileId}
+             */
+            profileId: string;
+            /** @description The shared profile’s own name; never an email */
+            name: string;
+            /** @enum {string} */
+            status: "paying" | "inTrial" | "signedUp" | "stopped";
+            /** @description For the "Ever paid" chip */
+            everPaid: boolean;
+            /**
+             * Format: date-time
+             * @description When the referral began
+             */
+            joinedAt: string;
         };
         PartnerTermsAccepted: {
             termsVersion: string;
@@ -35419,6 +35445,8 @@ export interface components {
             receiptsSince: number | null;
             /** @description MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row. */
             receiptsCantClaim: number | null;
+            /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
+            viaPartnerLink: boolean;
         };
         /** @description MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row. */
         LastFiledPeriod: {
@@ -41346,6 +41374,12 @@ export interface components {
         ReferralSource: "PARTNER_LINK" | "PROVISIONED" | "PILOT" | "OPERATOR";
         /** @enum {string} */
         ReferralStatus: "SIGNED_UP" | "PAYING" | "EXPIRED" | "VOID";
+        ReferralCounts: {
+            signedUp: number;
+            paying: number;
+            expired: number;
+            void: number;
+        };
         OperatorAssignReferralRequest: {
             /** Format: uuid */
             partnerUserId: string;

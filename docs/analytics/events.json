@@ -183,7 +183,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-582: a partner took his link.",
       "properties": {
-        "method": { "type": "enum", "values": ["copy", "share", "qr"], "description": "copy = Copy link; share = the system share sheet; qr = the QR code was shown or saved." }
+        "method": { "type": "enum", "values": ["copy", "share", "qr", "download"], "description": "copy = Copy link or Copy message; share = the system share sheet; qr = the QR code was shown; download = the QR code was saved as a PNG (MUT-583)." }
       }
     },
     "billing_offer_shown": {

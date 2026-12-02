@@ -62,8 +62,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
   // MUT-686: the shared `locale` property accepts he.
   '2.18.0': '280544c5945db9f0051325f7df98f586ba95395781dc17e3b581b55d515fd2a6',
-  // MUT-582, MUT-1019: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred), partner_page_viewed, partner_link_copied (method: copy | share | qr).
-  '2.19.0': '31e763c18c2a43d2f4d9830482dd96749d365e95d3f3ed69968b4f3d2d48973b',
+  // MUT-582, MUT-1019: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred), partner_page_viewed, partner_link_copied (method: copy | share | qr | download, MUT-583).
+  '2.19.0': '021b09d95b4cb74d447d6660829ee44e01daab2dd9b03bd03a1f4e89cdaa5eba',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

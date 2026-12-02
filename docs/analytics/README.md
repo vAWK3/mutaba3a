@@ -131,7 +131,7 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 | `partner_link_opened` | portal `/join`, cookieless | none: never the code or the partner |
 | `partner_signup_attributed` | portal (cookieless, the person is signed out) and phone (usage choice on) | `referred` (boolean) |
 | `partner_page_viewed` | portal, phone | none |
-| `partner_link_copied` | portal, phone | `method`: copy, share, qr |
+| `partner_link_copied` | portal, phone | `method`: copy, share, qr, download (2.19.0, MUT-583: Download QR) |
 
 - **`referred` is an event property, not a person property.** Every client runs `person_profiles: never` and never calls `identify()`, so a person property cannot be set (deviation from the MUT-582 plan, decided here). It comes from the sign-up redeem response (`POST /v1/account-setup` answers `referred` only while `PARTNER_PROGRAM` is on); absent means nothing is sent. A VOID referral (self, colleague) reads false.
 - **Helpers (portal):** `trackPartnerLinkOpened()`, `trackPartnerSignupAttributed(referred)`, `trackPartnerPageViewed()`, `trackPartnerLinkCopied(method)` in `src/hosted/analytics/portalAnalytics.ts`. The UI tickets (MUT-1019, MUT-583, MUT-584) only call them; the phone's `guardEvent()` allowlist gains the three phone events with MUT-584.

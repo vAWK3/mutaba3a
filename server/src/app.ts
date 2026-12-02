@@ -733,6 +733,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       inviteLimiter: deps.accountantInviteLimiter ?? new SlidingWindowRateLimiter(ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000),
       maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT,
       accountantPlan,
+      partnerProgram,
       terms,
       mailer,
       logger: deps.logger,

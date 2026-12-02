@@ -49,6 +49,8 @@ import {
 } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { PERSON_OR_MALAFAT } from './security.js';
+import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
+import { partnerLinkRefereesOf } from '../partners/view.js';
 
 /**
  * MUT-559 (ADR-245): accountant access to one profile.
@@ -101,6 +103,8 @@ export interface AccountantRouteOptions {
   turnstile: TurnstileVerifier;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap at accept and on the list. Absent = off: no cap. */
   accountantPlan?: AccountantPlanConfig;
+  /** MUT-583 (PARTNER_PROGRAM): the desk rows' "Via your link" badge. Absent = off: always false. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
@@ -129,6 +133,7 @@ export function mayAcceptInvite(signedInEmail: string, inviteEmail: string): boo
 export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings, passwordHasher, ipLimiter, inviteLimiter, maxPerProfile, terms, mailer, logger, turnstile } = options;
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
+  const partnerConfig = options.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const app = new OpenAPIHono<AppEnv>();
 
   /** MUT-565: the person's Accountant plan (one billing read); never read while ACCOUNTANT_PLAN is off. */
@@ -461,7 +466,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'Your client books: the profiles shared with you as an accountant, with this month’s activity',
       description:
-        'MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client.',
+        'MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client. MUT-583: `viaPartnerLink` marks owners who signed up through your partner link (an active partner only).',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The client books', content: { 'application/json': { schema: AccountantClientListSchema } } },
@@ -472,7 +477,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const userId = c.get('identity').user.id;
       const now = c.get('now')();
       const plan = await planOf(userId, now);
-      return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now)).rows }, 200);
+      const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
+      return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink)).rows }, 200);
     },
   );
 

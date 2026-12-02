@@ -1946,14 +1946,25 @@ components:
         termsVersion:
           type: string
           example: 2026-12-02
+        acceptedTermsVersion:
+          type: string
+          nullable: true
+          description: 'MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state.'
         link:
           $ref: "#/components/schemas/PartnerLink"
         counts:
-          $ref: "#/components/schemas/ReferralCounts"
+          $ref: "#/components/schemas/PartnerCounts"
+        named:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerNamedClient"
+        othersCount:
+          type: integer
+          minimum: 0
       required:
         - termsAccepted
         - termsVersion
-        - counts
+        - acceptedTermsVersion
     PartnerLink:
       type: object
       properties:
@@ -1964,25 +1975,67 @@ components:
           type: string
           format: uri
           example: https://app.mtb3a.com/join/7K3QW9XH2M
+        qrSvg:
+          type: string
       required:
         - code
         - url
-    ReferralCounts:
+    PartnerCounts:
       type: object
       properties:
         signedUp:
           type: integer
-        paying:
+          minimum: 0
+          description: 'Every non-VOID referral: the "Signed up" chip, which acts as All'
+        inTrial:
           type: integer
-        expired:
+          minimum: 0
+        payingNow:
           type: integer
-        void:
+          minimum: 0
+        everPaid:
           type: integer
+          minimum: 0
+        stopped:
+          type: integer
+          minimum: 0
+          description: Paid once, with no subscription active or trialing now
       required:
         - signedUp
-        - paying
-        - expired
-        - void
+        - inTrial
+        - payingNow
+        - everPaid
+        - stopped
+    PartnerNamedClient:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+          description: "The shared profile: the row opens /client-books/{profileId}"
+        name:
+          type: string
+          description: The shared profile’s own name; never an email
+        status:
+          type: string
+          enum:
+            - paying
+            - inTrial
+            - signedUp
+            - stopped
+        everPaid:
+          type: boolean
+          description: For the "Ever paid" chip
+        joinedAt:
+          type: string
+          format: date-time
+          description: When the referral began
+      required:
+        - profileId
+        - name
+        - status
+        - everPaid
+        - joinedAt
     PartnerTermsAccepted:
       type: object
       properties:
@@ -2333,6 +2386,9 @@ components:
               nullable: true
               minimum: 0
               description: "MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row."
+            viaPartnerLink:
+              type: boolean
+              description: "MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0."
           required:
             - entriesThisMonth
             - lastActivityAt
@@ -2343,6 +2399,7 @@ components:
             - invoicesSince
             - receiptsSince
             - receiptsCantClaim
+            - viaPartnerLink
     LastFiledPeriod:
       type: object
       nullable: true
@@ -17939,6 +17996,22 @@ components:
         - PAYING
         - EXPIRED
         - VOID
+    ReferralCounts:
+      type: object
+      properties:
+        signedUp:
+          type: integer
+        paying:
+          type: integer
+        expired:
+          type: integer
+        void:
+          type: integer
+      required:
+        - signedUp
+        - paying
+        - expired
+        - void
     OperatorAssignReferralRequest:
       type: object
       properties:
@@ -22728,8 +22801,8 @@ paths:
     get:
       tags:
         - Partners
-      summary: Your partner link and how many people it brought, by status (MUT-580)
-      description: Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. The link is made on the first read. No names and no amounts.
+      summary: Your partner link, the people it brought, and the ones you may name (MUT-580, MUT-583)
+      description: "Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. Until the current partner terms are accepted only the terms state answers. Then: the link (made on the first read), the counts (signed up, in trial, paying now, ever paid, stopped; every non-VOID referral of any source), `named` (only referees who share a book with you through an active accountant grant: the shared profile’s name, never an email) and `othersCount`. No amounts."
       security:
         - session: []
         - deviceSession: []
@@ -23370,7 +23443,7 @@ paths:
       tags:
         - Sessions
       summary: "Your client books: the profiles shared with you as an accountant, with this month’s activity"
-      description: MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client.
+      description: "MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client. MUT-583: `viaPartnerLink` marks owners who signed up through your partner link (an active partner only)."
       security:
         - session: []
         - deviceSession: []

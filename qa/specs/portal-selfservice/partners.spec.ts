@@ -10,10 +10,18 @@ import { openYou, youRow } from '../../support/you';
 
 /**
  * MUT-580 (epic MUT-579, ADR-374): attribution on the live dev API (support/selfservice-live.mjs, PARTNER_PROGRAM on).
- * API-level: the /join page (MUT-1019), the Partner page (MUT-583) and the operator's Partners page (MUT-1020) bring
+ * The /join page (MUT-1019), the Partner tab in Client books (MUT-583) and the operator's Partners page (MUT-1020) bring
  * the screens. An operator needs a passkey (MUT-459 D7) to be made one; a GET needs no step-up.
  */
 const PASSWORD = 'the partner long passphrase';
+
+/** MUT-585: the link shows only after the partner accepts the current partner terms (what the Partner tab's card does). */
+async function acceptPartnerTerms(cookie: string): Promise<void> {
+  const { origin } = liveState();
+  const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
+  const res = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+  expect(res.status).toBe(200);
+}
 
 async function operatorSession(page: Page): Promise<void> {
   const email = address('partners-operator');
@@ -41,10 +49,11 @@ test('The operator makes an accountant a partner; a new person signs up through 
 
   await step('The accountant reads his partner link', async () => {
     const cookie = await liveSession(accountantEmail, PASSWORD);
+    await acceptPartnerTerms(cookie);
     const view = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string; url: string }; counts: Record<string, number> };
     code = view.link.code;
     expect(view.link.url).toBe(`${origin}/join/${code}`);
-    expect(view.counts).toEqual({ signedUp: 0, paying: 0, expired: 0, void: 0 });
+    expect(view.counts).toEqual({ signedUp: 0, inTrial: 0, payingNow: 0, everPaid: 0, stopped: 0 });
     expect(await (await fetch(`${origin}/v1/join/${code}`)).json()).toEqual({ valid: true });
   });
 
@@ -78,6 +87,7 @@ async function partnerWithLink(label: string): Promise<{ id: string; email: stri
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await grantFeature(id, 'partner_program');
   const cookie = await liveSession(email, PASSWORD);
+  await acceptPartnerTerms(cookie);
   const view = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string } };
   return { id, email, code: view.link.code };
 }
@@ -160,5 +170,100 @@ test('A rotated link opens the plain sign-up: no invitation, nobody attributed',
     const cookie = await liveSession(partner.email, PASSWORD);
     const view = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { counts: Record<string, number> };
     expect(view.counts.signedUp).toBe(0);
+  });
+});
+
+test('A partner opens the Partner tab, accepts the terms, copies his link; a client signs up through it and the counts show 1', { tag: '@portal-selfservice.partners.partner-area' }, async ({ page, step }) => {
+  await stubTurnstile(page, 'pass');
+  await chooseLanguage(page, 'en');
+  const email = address('partner-area', 'saleh-cpa.example');
+  const { id } = await operatorAccount(email, 'en', PASSWORD);
+  let code = '';
+
+  await step('The operator turns the partner program on for an accountant', async () => {
+    await grantFeature(id, 'partner_program');
+  });
+
+  await step('He opens Client books › Partner: the terms card, no link yet', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signInThroughForm(page, email, PASSWORD, 'en');
+    await page.goto('/client-books');
+    await page.getByRole('tab', { name: 'Partner' }).click();
+    await expect(page).toHaveURL(/\/client-books\?view=partner$/);
+    await expect(page.getByRole('heading', { name: 'Partner terms' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read the terms' })).toBeVisible();
+    await expect(page.getByTestId('partner-link')).toHaveCount(0);
+  });
+
+  await step('He accepts the terms: his link, QR code and message appear, and the empty state', async () => {
+    await page.getByRole('button', { name: 'I accept the terms' }).click();
+    const field = page.getByRole('textbox', { name: 'Your link' });
+    await expect(field).toBeVisible();
+    code = (await field.inputValue()).split('/join/')[1] ?? '';
+    expect(code).toMatch(/^[0-9A-Z]{10}$/);
+    await expect(page.getByText('No one has joined through your link yet')).toBeVisible();
+  });
+
+  await step('He copies the link: the button says Copied', async () => {
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: '✓ Copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/join/${code}`);
+  });
+
+  await step('He opens the QR code full screen and downloads it', async () => {
+    await page.getByRole('button', { name: 'QR code' }).click();
+    const dialog = page.getByRole('dialog', { name: 'QR code' });
+    await expect(dialog.locator('svg')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Download QR' }).click();
+    expect((await download).suggestedFilename()).toBe(`mtb3a-${code}.png`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  });
+
+  await step('A client signs up through the link', async () => {
+    const partnerPage = page;
+    const client = await partnerPage.context().browser()!.newContext();
+    const clientPage = await client.newPage();
+    await stubTurnstile(clientPage, 'pass');
+    await chooseLanguage(clientPage, 'en');
+    await signUpOnJoinPage(clientPage, code, true);
+    await client.close();
+  });
+
+  await step('He reloads the tab: 1 signed up, the client counted under others (no shared book), no amounts', async () => {
+    await page.reload();
+    const chips = page.getByRole('group', { name: 'Show' });
+    await expect(chips.getByRole('button', { name: /Signed up 1/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('1 other')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('₪');
+  });
+
+  await step('At 375 px: one column, no horizontal scroll, Share or Copy message, axe clean', async () => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expectNoHorizontalOverflow(page, 'Partner tab at 375 px');
+    await expect(page.getByRole('button', { name: /^(Share|Copy message)$/ })).toBeVisible();
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn');
+  });
+});
+
+test('A non-partner accountant sees no Partner tab, and the partner API answers 404', { tag: '@portal-selfservice.partners.partner-area-hidden' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  const email = address('not-partner', 'saleh-cpa.example');
+  await operatorAccount(email, 'en', PASSWORD);
+
+  await step('He opens Client books and then ?view=partner', async () => {
+    await signInThroughForm(page, email, PASSWORD, 'en');
+    await page.goto('/client-books');
+    await expect(page.getByRole('heading', { level: 1, name: 'Client books' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Partner' })).toHaveCount(0);
+    await page.goto('/client-books?view=partner');
+    await expect(page.getByRole('heading', { level: 1, name: 'Client books' })).toBeVisible();
+  });
+
+  await step('No Partner tab, the Clients view, and GET /v1/partner is 404', async () => {
+    await expect(page.getByRole('tablist')).toHaveCount(0);
+    await expect(page.getByTestId('partner-tab')).toHaveCount(0);
+    expect((await page.request.get('/v1/partner')).status()).toBe(404);
   });
 });

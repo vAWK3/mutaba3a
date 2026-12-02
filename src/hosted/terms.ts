@@ -24,6 +24,20 @@ export function termsLanguageOf(language: Language): 'ar' | 'en' {
 }
 
 /**
+ * MUT-583: the public partner terms page (MUT-585, `/partner-terms` on the landing), beside the terms: same origin as
+ * `__TERMS_URL__`, the portal's language. Empty when the build sets no terms address (links nowhere, never somewhere wrong).
+ */
+export function partnerTermsHref(language: Language): string {
+  const base = typeof __TERMS_URL__ !== 'undefined' ? __TERMS_URL__ : '';
+  if (!base) return '';
+  try {
+    return `${new URL(base).origin}/partner-terms?lang=${language}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
  * MUT-354 (MUT-348 decision 1): the release each acceptance records, so it maps to
  * the git tag holding the page code: `web-v<x>` (ADR-081) of the version this build
  * reports. Sent as `clientRelease` by the setup page and the Updated-terms step.
