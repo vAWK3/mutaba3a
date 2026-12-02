@@ -375,7 +375,6 @@
         "title": "No clients on this profile yet"
       },
       "noMatch": "No clients match \"{query}\".",
-      "add": "Add client",
       "addFailed": "Couldn't add the client. Try again.",
       "settled": "Settled"
     },
@@ -2718,7 +2717,30 @@
       "needsPlan": "Needs the Accountant plan",
       "needsPlanTitle": "{profile} needs the Accountant plan",
       "subscribeAria": "Subscribe to the Accountant plan to read {profile}",
-      "planPrompt": "Reading up to {count} client books is free. Subscribe to the Accountant plan to read more."
+      "planPrompt": "Reading up to {count} client books is free. Subscribe to the Accountant plan to read more.",
+      "views": {
+        "label": "Show",
+        "entries": "Entries",
+        "invoices": "Invoices"
+      },
+      "invoices": {
+        "label": "Invoices",
+        "document": "Document",
+        "client": "Client",
+        "date": "Date",
+        "amount": "Amount",
+        "empty": "No invoices in this period.",
+        "loading": "Loading…",
+        "failed": "Couldn't load the invoices. Try again.",
+        "pdf": "View PDF",
+        "pdfFailed": "Couldn't open the PDF. Try again.",
+        "close": "Close",
+        "paneTitle": "Invoice",
+        "subtotal": "Subtotal",
+        "vat": "VAT",
+        "gross": "Total",
+        "lines": "Items"
+      }
     },
     "shareLink": {
       "enterPin": "Enter the PIN you were given",
@@ -3936,7 +3958,13 @@
       },
       "cols": {
         "customer": "Customer",
-        "state": "State"
+        "state": "State",
+        "client": "Client",
+        "contact": "Contact",
+        "lastFiled": "Last filed",
+        "status": "Status",
+        "invoices": "Invoices",
+        "receipts": "Receipts"
       },
       "next": {
         "newCode": "New code",
@@ -4012,6 +4040,48 @@
         "addressInvalid": "Check the address",
         "stripeDown": "Stripe is unavailable",
         "failed": "Something went wrong"
+      },
+      "lastFiledNone": "None yet",
+      "cantClaim": "{count} can't claim",
+      "moreNeeded": "More needed",
+      "pill": {
+        "late": "Late {count}d",
+        "due": "Due in {count}d",
+        "waiting": "Waiting",
+        "sent": "Sent all",
+        "filed": "Filed"
+      },
+      "counts": {
+        "invoices": {
+          "one": "{count} invoice",
+          "other": "{count} invoices",
+          "zero": "{count} invoices"
+        },
+        "receipts": {
+          "one": "{count} receipt",
+          "other": "{count} receipts",
+          "zero": "{count} receipts"
+        }
+      },
+      "filing": {
+        "label": "Files",
+        "all": "All",
+        "MONTHLY": "Monthly",
+        "BIMONTHLY": "Bi-monthly",
+        "YEARLY": "Annual"
+      },
+      "noMatch": "No clients match.",
+      "contact": {
+        "title": "Contact",
+        "email": "Email",
+        "phone": "Phone",
+        "addPhone": "Add phone",
+        "ownPhone": "Their own number",
+        "note": "Your note",
+        "noteSave": "Save",
+        "noteClear": "Remove",
+        "noEmail": "No email",
+        "aria": "Contact {profile}"
       }
     },
     "accountantChannel": {
@@ -4079,13 +4149,13 @@
       "note": "Note",
       "col": "VAT",
       "unset": "VAT period",
-      "allConfirmed": "All confirmed",
+      "allConfirmed": "All filed",
       "failed": "Couldn't save. Try again.",
       "openAria": "VAT period: {profile}",
       "states": {
-        "OPEN": "Waiting for client",
-        "CLIENT_DONE": "Client sent",
-        "CONFIRMED": "Confirmed",
+        "OPEN": "Waiting for documents",
+        "CLIENT_DONE": "Client sent everything",
+        "CONFIRMED": "Filed",
         "MORE_NEEDED": "More needed"
       },
       "client": {
@@ -4094,8 +4164,11 @@
         "more": "Your accountant needs more"
       },
       "filters": {
-        "label": "VAT state",
-        "all": "All"
+        "label": "Status",
+        "all": "All",
+        "waiting": "Waiting",
+        "sent": "Sent all",
+        "filed": "Filed"
       },
       "period": {
         "label": "VAT period",
@@ -4251,6 +4324,16 @@
         "saved": "Saved as a bill",
         "onBill": "Filed on this bill"
       }
+    },
+    "phone": {
+      "title": "Phone",
+      "rowAdd": "Add",
+      "label": "Phone number",
+      "save": "Save",
+      "clear": "Remove",
+      "invalid": "Check the number",
+      "failed": "Couldn't save. Try again.",
+      "saved": "Saved"
     }
   }
 }

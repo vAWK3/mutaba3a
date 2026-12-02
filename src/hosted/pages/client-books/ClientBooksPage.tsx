@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import type { Language } from '../../../lib/i18n/types';
 import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
@@ -26,8 +27,13 @@ import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
 import { VatBadge } from './VatBadge';
-import { allVatConfirmed, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type VatFilter } from './vatPeriodRules';
-import { buildDeskRows, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, type DeskFilter, type DeskRow } from './deskRules';
+import { useMediaQuery } from '../../../lib/motion/mediaQuery';
+import { useTp } from '../../../lib/i18n/plural';
+import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
+import { buildDeskRows, dueInDays, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
+import { ClientContactDrawer } from './ClientContactDrawer';
+import { DeskList } from './DeskList';
+import { CountCell } from './DeskCells';
 import { addMonths, dayLabel, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**
@@ -44,6 +50,8 @@ import { addMonths, dayLabel, isAccountantRole, monthOfDate, periodLabel } from 
  * of {freeLimit} free client books" under the title while no plan covers, and a row past the free ones (`needsPlan`)
  * is faded with Subscribe (the Accountant plan, back to the desk).
  */
+/** The desk becomes one line per client at this width (the wireframe's phone layout). */
+const PHONE_QUERY = '(max-width: 600px)';
 /** How often the page re-checks which customers are still inside their two-minute Activating window (DR-5). */
 const ACTIVATING_TICK_MS = 5_000;
 
@@ -55,6 +63,9 @@ export function ClientBooksPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<DeskFilter>('all');
   const [vatFilter, setVatFilter] = useState<VatFilter>('all');
+  const [filing, setFiling] = useState<FilingFilter>('all');
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const [today] = useState(() => new Date());
   const me = useMe();
   const summary = clientBooksOf(me);
   const [subscribing, setSubscribing] = useState(false);
@@ -77,6 +88,8 @@ export function ClientBooksPage() {
   const vatItems = useClientVatPeriods().data?.items;
   // The chips show only while some client has a period; a filter must never outlive them (an empty table with no way back).
   const vatChips = vatItems?.some((item) => item.period) === true;
+  // How a client files (Monthly, Bi-monthly, Annual): chips only while some client has a kind, so a filter never outlives them.
+  const filingChips = vatItems?.some((item) => item.kind !== 'NONE') === true;
   const vatBy = useMemo(() => (vatItems ? new Map(vatItems.map((item) => [item.profileId, item])) : null), [vatItems]);
 
   const activatingKey = [...activating].sort().join(',');
@@ -88,6 +101,7 @@ export function ClientBooksPage() {
   const closeDrawers = () => goTo({}, true);
   const customerRow = search.customer ? rows.find((row) => row.customer?.userId === search.customer) : undefined;
   const vatRow = search.vat ? rows.find((row) => row.client?.profileId === search.vat) : undefined;
+  const contactRow = search.contact ? rows.find((row) => row.client?.profileId === search.contact && row.state !== 'ended') : undefined;
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -123,6 +137,7 @@ export function ClientBooksPage() {
         }}
       />
       {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={setFilter} />}
+      {filingChips && vatItems && <FilingChips items={vatItems} filter={filing} onFilter={setFiling} />}
       {vatChips && vatItems && <VatChips items={vatItems} filter={vatFilter} onFilter={setVatFilter} />}
       <QueryView
         queries={[books]}
@@ -151,6 +166,10 @@ export function ClientBooksPage() {
             filter={approved ? filter : 'all'}
             vatBy={vatBy}
             vatFilter={vatChips ? vatFilter : 'all'}
+            filing={filingChips ? filing : 'all'}
+            isPhone={isPhone}
+            now={today}
+            onContact={(row) => goTo({ contact: row.client!.profileId })}
             onVat={(row) => goTo({ vat: row.client!.profileId })}
             onSubscribe={() => setSubscribing(true)}
             onOpen={(row, pane) => goTo({ customer: row.customer!.userId, ...(pane ? { pane } : {}) })}
@@ -159,6 +178,7 @@ export function ClientBooksPage() {
       </QueryView>
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
+      {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
       {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => goTo({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
     </div>
   );
@@ -179,7 +199,7 @@ function DeskChips({ rows, filter, onFilter }: { rows: DeskRow[]; filter: DeskFi
   );
 }
 
-/** MUT-783: the VAT state filter, one chip per state with its count (the layout's legend row). All confirmed shows its scene. */
+/** MUT-783, desk v2: the status filter, one chip per status with its count (Waiting, Sent all, Filed). All filed shows its scene. */
 function VatChips({ items, filter, onFilter }: { items: readonly ClientVat[]; filter: VatFilter; onFilter: (filter: VatFilter) => void }) {
   const { t } = useLanguage();
   const counts = vatFilterCounts(items);
@@ -187,7 +207,7 @@ function VatChips({ items, filter, onFilter }: { items: readonly ClientVat[]; fi
     <div className="hp-desk-chips hp-vat-chips" role="group" aria-label={t('hosted.vat.filters.label')}>
       {VAT_FILTERS.map((key) => (
         <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => onFilter(key)}>
-          {key === 'all' ? t('hosted.vat.filters.all') : t(`hosted.vat.states.${key}`)} <span className="hp-chip-count">{counts[key]}</span>
+          {t(`hosted.vat.filters.${key}`)} <span className="hp-chip-count">{counts[key]}</span>
         </button>
       ))}
       {allVatConfirmed(items) && (
@@ -200,6 +220,21 @@ function VatChips({ items, filter, onFilter }: { items: readonly ClientVat[]; fi
   );
 }
 
+/** Desk v2: how a client files (All, Monthly, Bi-monthly, Annual), with counts. */
+function FilingChips({ items, filter, onFilter }: { items: readonly ClientVat[]; filter: FilingFilter; onFilter: (filter: FilingFilter) => void }) {
+  const { t } = useLanguage();
+  const counts = filingCounts(items);
+  return (
+    <div className="hp-desk-chips hp-filing-chips" role="group" aria-label={t('hosted.desk.filing.label')}>
+      {FILING_FILTERS.map((key) => (
+        <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => onFilter(key)}>
+          {t(`hosted.desk.filing.${key}`)} <span className="hp-chip-count">{counts[key]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const needsPlan = (row: AccountantClientWithStats | null) => (row as ClientRowWithPlan | null)?.needsPlan === true;
 
 interface TableProps {
@@ -208,22 +243,42 @@ interface TableProps {
   filter: DeskFilter;
   vatBy: ReadonlyMap<string, ClientVat> | null;
   vatFilter: VatFilter;
+  filing: FilingFilter;
+  isPhone: boolean;
+  now: Date;
+  onContact: (row: DeskRow) => void;
   onVat: (row: DeskRow) => void;
   onSubscribe: () => void;
   onOpen: (row: DeskRow, pane?: 'card') => void;
 }
 
-function ClientBooksTable({ items, query, filter, vatBy, vatFilter, onVat, onSubscribe, onOpen }: TableProps) {
+/** Desk v2: the status cell's second line: how late, how soon, or the filing day. */
+function dueLine(pill: Pill, due: string | null, language: Language, t: (key: string, vars?: Record<string, string | number>) => string): { text: string; late: boolean } | null {
+  if (pill.kind === 'late') return { text: t('hosted.desk.pill.late', { count: pill.days ?? 0 }), late: true };
+  if (pill.kind === 'due') return { text: t('hosted.desk.pill.due', { count: pill.days ?? 0 }), late: false };
+  const words = vatDueWords(due, language);
+  return words ? { text: words, late: false } : null;
+}
+
+function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
-  const rows = useMemo(
-    () => items.filter((row) => matchesDeskFilter(row, filter) && matchesDeskRow(row, query) && (vatFilter === 'all' || matchesVatFilter(row.client ? vatBy?.get(row.client.profileId) : undefined, vatFilter))),
-    [items, query, filter, vatBy, vatFilter],
-  );
+  const tp = useTp();
+  const rows = useMemo(() => {
+    const shown = items.filter(
+      (row) =>
+        matchesDeskFilter(row, filter) &&
+        matchesDeskRow(row, query) &&
+        (vatFilter === 'all' || matchesVatFilter(row.client ? vatBy?.get(row.client.profileId) : undefined, vatFilter)) &&
+        (filing === 'all' || matchesFiling(row.client ? vatBy?.get(row.client.profileId) : undefined, filing)),
+    );
+    return sortByUrgency(shown, vatBy, now);
+  }, [items, query, filter, vatBy, vatFilter, filing, now]);
+  const itemOf = (row: DeskRow) => (row.client ? vatBy?.get(row.client.profileId) : undefined);
   const columns = useMemo<Column<DeskRow>[]>(
     () => [
       {
         key: 'customer',
-        header: t('hosted.desk.cols.customer'),
+        header: t('hosted.desk.cols.client'),
         cell: (row) => (
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
@@ -233,30 +288,83 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, onVat, onSub
             ) : (
               <bdi dir="auto">{row.name}</bdi>
             )}
-            <div className="hp-muted">
-              <bdi dir="auto">{row.ownerName ?? '—'}</bdi>
-            </div>
+            {row.ownerName && row.ownerName !== row.name && (
+              <div className="hp-muted">
+                <bdi dir="auto">{row.ownerName}</bdi>
+              </div>
+            )}
+            {(row.customer || row.state === 'ended') && (
+              <div>
+                <DeskBadge state={row.state} />
+              </div>
+            )}
+            {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}
           </>
         ),
+      },
+      {
+        key: 'contact',
+        header: t('hosted.desk.cols.contact'),
+        cell: (row) => {
+          const client = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client : null;
+          const email = client?.ownerEmail ?? (row.state === 'ended' ? null : row.email);
+          const phone = client?.ownerPhone ?? client?.contactPhone ?? null;
+          return (
+            <>
+              {email ? <bdi dir="ltr">{email}</bdi> : <span className="hp-muted">—</span>}
+              {client &&
+                (phone ? (
+                  <div>
+                    {client.ownerPhone ? (
+                      <bdi dir="ltr" className="hp-muted">
+                        {phone}
+                      </bdi>
+                    ) : (
+                      <button type="button" className="hp-link-button press hp-muted" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+                        <bdi dir="ltr">{phone}</bdi>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <button type="button" className="hp-link-button press" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+                      {t('hosted.desk.contact.addPhone')}
+                    </button>
+                  </div>
+                ))}
+            </>
+          );
+        },
       },
       ...(vatBy
         ? [
             {
+              key: 'lastFiled',
+              header: t('hosted.desk.cols.lastFiled'),
+              cell: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? lastFiledWords(row.client.lastFiled, language, t('hosted.desk.lastFiledNone')) : '—'),
+            } satisfies Column<DeskRow>,
+            {
               key: 'vat',
-              header: t('hosted.vat.col'),
+              header: t('hosted.desk.cols.status'),
               cell: (row: DeskRow) => {
-                if (!row.client || row.state === 'ended' || needsPlan(row.client)) return '—';
-                const item = vatBy.get(row.client.profileId);
-                const period = item?.period ?? null;
+                if (!row.client || row.state === 'ended') return '—';
+                if (needsPlan(row.client)) return '—';
+                const period = itemOf(row)?.period ?? null;
+                const line = period ? dueLine(pillOf(itemOf(row), now), period.due, language, t) : null;
                 return (
                   <button type="button" className="hp-vat-cell" onClick={() => onVat(row)} aria-label={t('hosted.vat.openAria', { profile: row.name })}>
                     {period ? (
                       <>
-                        <span className="hp-vat-cell-period">
-                          {vatPeriodWords(period, language)}
-                          {vatDueWords(period.due, language) && <span className="hp-muted"> · {vatDueWords(period.due, language)}</span>}
-                        </span>
                         <VatBadge state={period.state} />
+                        <span className="hp-muted">
+                          {vatPeriodWords(period, language)}
+                          {line && (
+                            <>
+                              {' · '}
+                              <span className={line.late ? 'hp-desk-cant' : undefined}>{line.text}</span>
+                            </>
+                          )}
+                        </span>
                       </>
                     ) : (
                       <span className="hp-vat-unset-chip">{t('hosted.vat.unset')}</span>
@@ -268,20 +376,25 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, onVat, onSub
           ]
         : []),
       {
-        key: 'state',
-        header: t('hosted.desk.cols.state'),
-        cell: (row) => <DeskBadge state={row.state} />,
-      },
-      {
-        key: 'thisMonth',
-        header: t('hosted.clientBooks.cols.thisMonth'),
+        key: 'invoices',
+        header: t('hosted.desk.cols.invoices'),
         numeric: true,
-        cell: (row) => (needsPlan(row.client) ? <span className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</span> : row.client && row.state !== 'ended' ? (row.client.entriesThisMonth ?? 0) : '—'),
+        cell: (row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? <CountCell value={row.client.invoicesSince} /> : '—'),
       },
       {
-        key: 'lastActivity',
-        header: t('hosted.clientBooks.cols.lastActivity'),
-        cell: (row) => (row.client?.lastActivityAt && row.state !== 'ended' ? dayLabel(row.client.lastActivityAt, language) : t('hosted.clientBooks.noActivity')),
+        key: 'receipts',
+        header: t('hosted.desk.cols.receipts'),
+        numeric: true,
+        cell: (row) => {
+          if (!row.client || row.state === 'ended' || needsPlan(row.client)) return '—';
+          const cant = row.client.receiptsCantClaim ?? 0;
+          return (
+            <>
+              <CountCell value={row.client.receiptsSince} />
+              {cant > 0 && <div className="hp-desk-cant">{t('hosted.desk.cantClaim', { count: cant })}</div>}
+            </>
+          );
+        },
       },
       {
         key: 'action',
@@ -308,18 +421,29 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, onVat, onSub
         },
       },
     ],
-    [t, language, onSubscribe, onOpen, vatBy, onVat],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now],
   );
-  if (rows.length === 0) return <p className="hp-muted">{t('hosted.clientBooks.searchEmpty', { query: query.trim() })}</p>;
+  if (rows.length === 0) return <p className="hp-muted">{query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
+  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} />;
   return (
     <HostedTable
       columns={columns}
       rows={rows}
       rowKey={(row) => row.key}
       label={t('hosted.clientBooks.title')}
-      rowClassName={(row) => (row.state === 'ended' ? 'hp-row-ended' : needsPlan(row.client) ? 'hp-row-ended hp-row-needs-plan' : undefined)}
+      rowClassName={(row) => rowClass(row, itemOf(row), now)}
     />
   );
+}
+
+/** The row's classes: the coloured edge, a calm look once nothing is waiting, and the faded look of an ended or locked book. */
+function rowClass(row: DeskRow, item: ClientVat | undefined, now: Date): string | undefined {
+  if (row.state === 'ended') return 'hp-row-ended';
+  if (needsPlan(row.client)) return 'hp-row-ended hp-row-needs-plan';
+  const edge = edgeOf(row, item, now);
+  const calm = !edge && pillOf(item, now).kind === 'filed' && (row.client?.receiptsCantClaim ?? 0) === 0;
+  return [edge ? `hp-edge hp-edge-${edge}` : '', calm ? 'hp-row-calm' : ''].filter(Boolean).join(' ') || undefined;
 }
 
 /** AW4: Remove on an ended row, confirmed in place (DESIGN.md › Destructive confirm). */

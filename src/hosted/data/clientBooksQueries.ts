@@ -106,3 +106,12 @@ export function useForgetClient() {
     [queryClient],
   );
 }
+
+/** MUT-762: the accountant's phone note for a client; the desk re-reads so the row shows it. */
+export function useSetClientContactPhone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ profileId, contactPhone }: { profileId: string; contactPhone: string | null }) => api.setClientContactPhone(profileId, contactPhone),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: CLIENT_BOOKS_KEY }),
+  });
+}

@@ -1,5 +1,6 @@
 import type { AccountantClientWithStats, Schemas } from '../../api/client';
 import { isEnded, matchesClient } from './clientBooksRules';
+import { deskStatusOf, type ClientVat } from './vatPeriodRules';
 
 export type { AccountantClientWithStats };
 /** One account the accountant created for a customer (GET /v1/accountant/customers). */
@@ -102,4 +103,76 @@ export function matchesDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email'
   if (matchesClient({ name: row.name, ownerName: row.ownerName }, query)) return true;
   const q = query.trim().toLocaleLowerCase();
   return (row.email ?? '').toLocaleLowerCase().includes(q);
+}
+
+// ---- Desk v2 (MUT-762): urgency, edge and the one pill ----------------------------------------------------------------
+
+const DAY_MS = 86_400_000;
+/** A filing day this close is "due soon". */
+const DUE_SOON_DAYS = 7;
+
+/** Whole days from today to the filing day: negative once past, null where none is stated. */
+export function dueInDays(due: string | null, now: Date): number | null {
+  if (due === null) return null;
+  const [y, m, d] = due.split('-').map(Number);
+  return Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / DAY_MS);
+}
+
+export type PillKind = 'late' | 'due' | 'waiting' | 'sent' | 'filed' | 'none';
+export interface Pill {
+  kind: PillKind;
+  /** Days late (positive) or days left; only on `late` and `due`. */
+  days: number | null;
+}
+
+/** The single most urgent word for a client's VAT period. */
+export function pillOf(item: ClientVat | undefined, now: Date): Pill {
+  const period = item?.period;
+  if (!period) return { kind: 'none', days: null };
+  const status = deskStatusOf(period.state);
+  if (status === 'sent') return { kind: 'sent', days: null };
+  if (status === 'filed') return { kind: 'filed', days: null };
+  const left = dueInDays(period.due, now);
+  if (left !== null && left < 0 && period.state === 'OPEN') return { kind: 'late', days: -left };
+  if (left !== null && left >= 0 && left <= DUE_SOON_DAYS && period.state === 'OPEN') return { kind: 'due', days: left };
+  return { kind: 'waiting', days: null };
+}
+
+const WAITING_BASE = 50;
+const SENT_BASE = 20;
+const LATE_BASE = 100;
+const SOON_BASE = 40;
+const ENDED_SCORE = -1;
+const CUSTOMER_ONLY_SCORE = 10;
+const CANT_CLAIM_WEIGHT = 4;
+const RECEIPT_CAP = 99;
+
+/** How much the accountant is needed on this row: late VAT, due soon, waiting, sent; receipts break ties. Never shown. */
+export function urgencyOf(row: DeskRow, item: ClientVat | undefined, now: Date): number {
+  if (row.state === 'ended') return ENDED_SCORE;
+  if (!row.client) return CUSTOMER_ONLY_SCORE;
+  const pill = pillOf(item, now);
+  let score = 0;
+  if (pill.kind === 'late') score = WAITING_BASE + LATE_BASE + Math.min(pill.days ?? 0, 60);
+  else if (pill.kind === 'due') score = WAITING_BASE + SOON_BASE - (pill.days ?? 0);
+  else if (pill.kind === 'waiting') score = WAITING_BASE;
+  else if (pill.kind === 'sent') score = SENT_BASE;
+  return score + (row.client.receiptsCantClaim ?? 0) * CANT_CLAIM_WEIGHT + Math.min(row.client.receiptsSince ?? 0, RECEIPT_CAP);
+}
+
+/** Most urgent first; equals by name, so the order never jumps. */
+export function sortByUrgency(rows: readonly DeskRow[], items: ReadonlyMap<string, ClientVat> | null, now: Date): DeskRow[] {
+  const score = new Map(rows.map((row) => [row.key, urgencyOf(row, row.client ? items?.get(row.client.profileId) : undefined, now)] as const));
+  return [...rows].sort((a, b) => score.get(b.key)! - score.get(a.key)! || a.name.localeCompare(b.name));
+}
+
+export type Edge = 'danger' | 'warning' | 'accent';
+
+/** The coloured edge of the row: late is danger, due soon or receipts that can't claim is warning, sent everything is accent. */
+export function edgeOf(row: DeskRow, item: ClientVat | undefined, now: Date): Edge | null {
+  if (row.state === 'ended' || !row.client) return null;
+  const pill = pillOf(item, now);
+  if (pill.kind === 'late') return 'danger';
+  if (pill.kind === 'due' || (row.client.receiptsCantClaim ?? 0) > 0) return 'warning';
+  return pill.kind === 'sent' ? 'accent' : null;
 }
