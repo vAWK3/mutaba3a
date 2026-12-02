@@ -724,8 +724,9 @@ export const BillingPlanSchema = z
 /**
  * MUT-752 (ADR-296): the free pilot a person is on: a live operator grant with a cohort, while they don't pay. `endsAt`
  * is the grant's expiry (then the normal order: Starter with STARTER_PLAN on, else read-only). `plans`: Solo, Business
- * and Firm with the Expected monthly price (minor units, before VAT; `pricesExpected` until MUT-761 sets final ones)
- * and their limits; empty when the server's prices file is missing or malformed. Additive since 1.162.0-mut752.
+ * and Firm with the monthly price (minor units, before VAT) and their limits. MUT-761: while plans are on sale the price
+ * is the catalog's (the one `plans[]` sells) and `pricesExpected` is false; otherwise the server's prices file, marked
+ * Expected (`pricesExpected` true), and empty when that file is missing or malformed. Additive since 1.162.0-mut752.
  */
 export const BillingPilotSchema = z
   .object({

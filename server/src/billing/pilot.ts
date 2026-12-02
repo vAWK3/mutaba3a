@@ -6,6 +6,7 @@
  * the entitlement and asks `pilotOf` with the same `now`; `resolveEntitlement` is not changed.
  */
 import pricesFile from './pilot-prices.json' with { type: 'json' };
+import type { PlanCatalogs } from './checkout.js';
 import { coveringState, pausedNow, periodOver, profilePlanSubscriptions, type EntitlementSource, type GrantFact, type SubscriptionFact } from './entitlement.js';
 import type { LimitsTable } from './plan-limits.js';
 import { PLAN_LIMITS, PLAN_NAMES, type PlanLimits, type PlanName } from './plans.js';
@@ -141,8 +142,29 @@ export function pilotPlansOf(prices: readonly PilotPlanPrice[], table: LimitsTab
     .map((p) => ({ plan: p.plan, expectedMonthly: { ...p.expectedMonthly }, limits: { ...table[p.plan] } }));
 }
 
-/** Until MUT-761 puts the final prices in, they are marked "Expected" (absent or anything but false reads as expected). */
+/** The file's prices are marked "Expected" (absent or anything but false reads as expected); MUT-761 keeps it as the fallback. */
 export const PILOT_PRICES_EXPECTED: boolean = (pricesFile as { expected?: unknown }).expected !== false;
 
 /** The shipped file, read once. */
 export const PILOT_PRICES: readonly PilotPlanPrice[] = parsePilotPrices(pricesFile);
+
+/**
+ * MUT-761 (amends ADR-330): each plan's monthly list price per currency from the provider's catalog, the same prices
+ * GET /v1/billing `plans[]` sells. A currency the catalog lacks is null; a plan with neither currency is left out.
+ */
+export function pilotPricesFromCatalogs(catalogs: PlanCatalogs): PilotPlanPrice[] {
+  return PLAN_NAMES.flatMap((plan) => {
+    const ILS = catalogs[plan].ILS?.month.unitAmount ?? null;
+    const USD = catalogs[plan].USD?.month.unitAmount ?? null;
+    return ILS === null && USD === null ? [] : [{ plan, expectedMonthly: { ILS, USD } }];
+  });
+}
+
+/**
+ * MUT-761: the pilot's prices. The catalog's are final while plans are on sale and it has any; otherwise (plans not on
+ * sale, the catalog unreadable or empty) the shipped file's, marked as the file says.
+ */
+export function pilotPricesOf(catalogs: PlanCatalogs | null): { prices: readonly PilotPlanPrice[]; expected: boolean } {
+  const fromCatalog = catalogs ? pilotPricesFromCatalogs(catalogs) : [];
+  return fromCatalog.length > 0 ? { prices: fromCatalog, expected: false } : { prices: PILOT_PRICES, expected: PILOT_PRICES_EXPECTED };
+}

@@ -807,3 +807,51 @@ describe('server/.env.example: the Switch rollout target for dev (Basel, 2026-11
     });
   });
 });
+
+describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
+  const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
+  const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
+  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', VERTEX_PROJECT: 'mtb3a-prod' };
+  const deployed = { ...ai, NODE_ENV: 'production', OCR_URL: 'https://receipt-ocr.example.run.app', READ_QUEUE: queue, API_ORIGIN: 'https://api.example.test', READ_INVOKER_SA: 'reads@p.iam.gserviceaccount.com' };
+
+  it('is off by default, and only "true" turns it on', () => {
+    const config = loadConfig(base);
+    expect(config.RECEIPT_AI).toBe(false);
+    expect(config.RECEIPT_AI_FAKE).toBe(false);
+    expect(() => loadConfig({ ...base, RECEIPT_AI: 'yes' })).toThrow(/RECEIPT_AI/);
+  });
+
+  it('on, it needs SERVER_OCR and VERTEX_PROJECT', () => {
+    expect(loadConfig(ai).RECEIPT_AI).toBe(true);
+    expect(() => loadConfig({ ...ai, SERVER_OCR: 'false' })).toThrow(/SERVER_OCR/);
+    expect(() => loadConfig({ ...ai, VERTEX_PROJECT: undefined })).toThrow(/VERTEX_PROJECT/);
+  });
+
+  it('defaults the location to eu and the models to Haiku 5.5, then Sonnet 5.5', () => {
+    const config = loadConfig(ai);
+    expect(config.VERTEX_LOCATION).toBe('eu');
+    expect(config.RECEIPT_AI_MODEL).toBe('claude-haiku-5-5');
+    expect(config.RECEIPT_AI_ESCALATION_MODEL).toBe('claude-sonnet-5-5');
+    expect(loadConfig({ ...ai, RECEIPT_AI_MODEL: 'claude-haiku-5-5@20261101' }).RECEIPT_AI_MODEL).toBe('claude-haiku-5-5@20261101');
+  });
+
+  it('production and staging process in the EU only', () => {
+    expect(loadConfig(deployed).VERTEX_LOCATION).toBe('eu');
+    for (const env of ['production', 'staging']) {
+      expect(() => loadConfig({ ...deployed, NODE_ENV: env, VERTEX_LOCATION: 'us-east5' }), env).toThrow(/VERTEX_LOCATION/);
+    }
+    expect(loadConfig({ ...ai, VERTEX_LOCATION: 'us-east5' }).VERTEX_LOCATION).toBe('us-east5');
+  });
+
+  it('RECEIPT_AI_FAKE (the QA fake model): local QA only, refused in production and staging', () => {
+    expect(loadConfig({ ...base, RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI_FAKE).toBe(true);
+    expect(() => loadConfig({ ...base, RECEIPT_AI_FAKE: 'yes' })).toThrow(/RECEIPT_AI_FAKE/);
+    expect(() => loadConfig({ ...deployed, RECEIPT_AI_FAKE: 'true' })).toThrow(/RECEIPT_AI_FAKE/);
+    expect(() => loadConfig({ ...deployed, NODE_ENV: 'staging', RECEIPT_AI_FAKE: 'true' })).toThrow(/RECEIPT_AI_FAKE/);
+    expect(loadConfig({ ...deployed, RECEIPT_AI_FAKE: 'false' }).RECEIPT_AI_FAKE).toBe(false);
+  });
+
+  it('the fake model needs no VERTEX_PROJECT', () => {
+    expect(loadConfig({ ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI).toBe(true);
+  });
+});

@@ -137,6 +137,8 @@ resource "google_project_service" "apis" {
     ],
     # MUT-441: the read queue, and the sidecar's locked network (receipt_ocr.tf).
     local.ocr_enabled ? ["cloudtasks.googleapis.com", "compute.googleapis.com"] : [],
+    # MUT-1014: Claude on Vertex AI (receipt_ai.tf).
+    local.ai_enabled ? ["aiplatform.googleapis.com"] : [],
     # MUT-511: the budget (budget.tf) takes its quota from this project.
     var.billing_account_id == null ? [] : ["billingbudgets.googleapis.com"],
     # MUT-641: the issued-document signing key (signing.tf).
@@ -765,6 +767,15 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-791: bank statements (bank_statements.tf); BANK_STATEMENTS=false until bank_statements_enabled.
         dynamic "env" {
           for_each = local.statements_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
+        # MUT-1014: the receipt AI fallback (receipt_ai.tf); RECEIPT_AI=false and nothing else until receipt_ai_enabled.
+        dynamic "env" {
+          for_each = local.ai_api_env
           content {
             name  = env.key
             value = env.value

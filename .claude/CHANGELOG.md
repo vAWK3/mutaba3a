@@ -15,6 +15,33 @@ Plan `.claude/designs/mut-1006/plan.md` (MUT-1013). Server only, dark: nothing r
 - **Backfill.** The first time it is on, the person's To-review receipts of the last 30 days still missing date, total or vendor go to the reader's door (`ReceiptAiRequester`, MUT-1009 wires it), up to each payer's remaining AI reads; `users.receiptAiBackfilledAt` makes it once ever, claimed only when a reader is wired.
 **Files.** `server/prisma/schema.prisma`, the migration, `src/receipts/ai/{consent,gate,meter,view,opt-in}.ts`, `src/routes/{receipt-ai,me,billing-plan-change,admin-plan-limits}.ts`, the `buildMe` callers, `src/billing/{plans,plan-limits}.ts`, `src/usage/{kinds,caps,gift,plan-of}.ts`, `src/repositories/{ports,memory,prisma}.ts`, `src/auth/{store-guard,middleware}.ts`, `src/app{,-shell}.ts`, `src/errors.ts`, `src/schemas.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 **Tests.** `src/receipts/ai/__tests__/gate.test.ts` (gate truth table, limits, hard cap, race, view), `src/__tests__/receipt-ai-opt-in.test.ts` (routes, audit, plan, downgrade, offer, readFirst, backfill).
+## 2026-12-02 — Vertex AI access for the receipt AI fallback, dark (MUT-1014, epic MUT-1006)
+Terraform `receipt_ai.tf`: with `server_ocr_enabled` and `receipt_ai_enabled` (default false) it enables `aiplatform.googleapis.com`, grants the API's service account `roles/aiplatform.user` and nothing else, and sets `RECEIPT_AI`, `VERTEX_PROJECT`, `VERTEX_LOCATION=eu`, `RECEIPT_AI_MODEL`, `RECEIPT_AI_ESCALATION_MODEL` on the API (off: `RECEIPT_AI=false` only). `config.ts` refuses `RECEIPT_AI` without `SERVER_OCR` or `VERTEX_PROJECT`, `RECEIPT_AI_FAKE` and a non-`eu` location on production and staging. The receipt-ocr egress lock is untouched. Operator steps (privacy policy live, Model Garden terms, `terraform plan`, apply) are in `docs/operations/before-release.md`.
+- Files: `server/infrastructure/terraform/{receipt_ai.tf,main.tf,variables.tf,production.tfvars.example,tests/receipt_ai.tftest.hcl}`, `server/src/config.ts`, `server/src/__tests__/config.test.ts`, `server/.env.example`.
+
+
+
+## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
+The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
+- Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.
+- `reader-qr-privacy.test.ts`: a read with a QR logs none of the payload, seller, VAT number or amounts.
+- `bench/run.py` reports the e-invoice QR hit rate apart from "carried any QR".
+- Open: a two-decimal SAR total or VAT is still not read (the API takes no SAR since MUT-388); the real-receipt fixtures wait for samples.
+
+## 2026-12-02 — Pilot panel: final prices from the plan catalog (MUT-761, epic MUT-751, API 1.231.1-mut761)
+Plan `.claude/designs/mut-751/plan.md`; amends ADR-330. MUT-750 is done and Barmajiyat sells every subscription on Stripe (Basel, 2026-11-26), so the pilot's prices no longer need the "Expected" mark.
+- **Server.** `pilotPricesFromCatalogs` / `pilotPricesOf` (`server/src/billing/pilot.ts`): with plans on sale, `pilot.plans[].expectedMonthly` is the catalog's monthly list price per currency and `pricesExpected` is false; with plans not on sale or the catalog unreadable or empty, the file's prices, still Expected. GET /v1/billing passes the plan catalogs it already read, so there is no extra provider call. Field names unchanged for older clients; descriptions and the prices file's note updated.
+- **Portal.** `PilotBilling`'s plans: final prices drop "Expected" and read "<amount> a month + VAT where it applies" (`hosted.billing.subscribe.perMonth`). No new keys.
+**Files.** `server/src/billing/{pilot.ts,pilot-prices.json}`, `server/src/routes/billing.ts`, `server/src/schemas.ts`, `server/src/app.ts` (version), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/components/PilotBilling.tsx`; QA: `qa/features/portal/pilot.yaml`, `qa/specs/portal/pilot.spec.ts`.
+**Tests.** New: `server/src/__tests__/billing-pilot-prices.test.ts` (catalog on, plans not on sale, catalog failing, catalog empty, no extra provider call); `pilot.test.ts` (catalog mapping, missing currency and plan, fallback); `BillingDrawer.pilot.test.tsx` (final prices in en and ar). Version strings bumped in the route tests that assert it.
+
+## 2026-12-02 — One meter row on Billing, paid plans gain the businesses line (MUT-754, epic MUT-751)
+Portal only. Starter, paid plans and the Pilot panel showed this month's usage through three renderings; they are now one component in the approved paid-plan look (wireframe mut-733 "meters", variant A).
+- **`MeterRow.tsx`** (new, presentational): name, "N of cap", thin bar, grow-on-first-paint motion, aria label "<name>, N of cap". No rules inside: callers pass the tone (Starter butter from 80%, paid and Pilot from 90%), the status ("Limit reached", "No limit until …") and what sits under the row (Upgrade link, Starter's "N left"). `PlanMeters`, `StarterPlan`'s `UsageMeter` and `PilotBilling`'s `UsageLineRow` render it.
+- **Businesses line on paid plans** (`meter-businesses`, from `usageLinesOf`) and the partners fine line. Pilot never gets an Upgrade or a status.
+- **Rows read as name + "N of cap"** on Starter and Pilot (was one sentence, "1 of 3 documents"). Test ids stay (`usage-<meter>`, `usage-line-<key>`, `meter-<meter>`); the Pilot attention attribute is now `data-tone="butter"`. `hosted.billing.pilot.businesses` is removed; `hosted.billing.usage.meter.businesses` added (en, ar).
+- **CSS:** the `.hp-plan-meter` rules are gone (`.hp-progress` stays: Your data uses it).
+- Files: `src/hosted/components/{MeterRow,PlanMeters,StarterPlan,PilotBilling,BillingDrawer}.tsx`, `hosted.css`, `i18n/{en,ar}.json`, `BillingDrawer.meters.test.tsx`, the Starter and Pilot tests, `qa/specs` and `qa/features` for `starter-billing`, `pilot-panel`, `paid-billing`.
 
 ## 2026-12-02 — Accountant desk v2, portal: triage table, filters, contact, Invoices part, phone fields (MUT-762)
 Plan `.claude/designs/accountant-desk-v2.md` parts A, B and D (portal; the server slice is API 1.230.0-mut762 above). **The migration `20261130120000_mut762_desk_phones` must be applied before the API that serves these fields is released; the portal needs that API.**

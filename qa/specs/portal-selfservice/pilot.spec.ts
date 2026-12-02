@@ -56,8 +56,8 @@ test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot 
     await expect(drawer.getByText('Pilot', { exact: true }).first()).toBeVisible();
     await expect(drawer.getByRole('heading', { name: `Free until ${longDay(grant.expiresAt)}` })).toBeVisible();
     await expect(drawer.getByText('Business · 100% off')).toBeVisible();
-    await expect(drawer.getByText('0 of 250 documents')).toBeVisible();
-    await expect(drawer.getByText('0 of 500 scans')).toBeVisible();
+    await expect(drawer.getByTestId('usage-line-documents')).toContainText('0 of 250');
+    await expect(drawer.getByTestId('usage-line-scans')).toContainText('0 of 500');
     const plans = drawer.getByTestId('pilot-plans');
     await expect(plans.getByTestId('pilot-plan-solo')).toContainText('₪39');
     await expect(plans.getByTestId('pilot-plan-business')).toContainText('₪89');
