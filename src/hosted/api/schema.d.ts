@@ -30130,6 +30130,239 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The partner funnel: one row per partner, the totals and the organic baseline, for people who began in the range (MUT-581)
+         * @description Derived at read time from referrals, paid invoices and subscriptions (billing truth). Revenue is net of tax and refunds, per currency. Every referral counts once (VOID apart). Flags are counted, never acted on. Organic = accounts created in the range with no referral at all.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerReport"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partners/{partnerId}/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One partner’s referrals in the range: source, status, milestones and flags; clients by anonymous id only (MUT-581) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path: {
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The referrals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerReferralList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partners/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every referral in the range as CSV, one row each: anonymous client id, source, status, milestone dates, revenue, flags; no name or address (audited) (MUT-581) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description UTF-8 CSV with a BOM */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/usage/prune": {
         parameters: {
             query?: never;
@@ -41032,6 +41265,116 @@ export interface components {
         };
         OperatorRemoveReferralRequest: {
             reason: string;
+        };
+        PartnerReport: {
+            from: string;
+            to: string;
+            partners: components["schemas"]["PartnerFunnelRow"][];
+            totals: {
+                signedUp: number;
+                starter: number;
+                inTrial: number;
+                payingNow: number;
+                everPaid: number;
+                paidTwice: number;
+                retained30: number;
+                retained60: number;
+                retained90: number;
+                churned: number;
+                refunded: number;
+                revenue: components["schemas"]["CurrencyAmount"][];
+                conversionPct: number | null;
+                earned: number;
+                void: number;
+                expired: number;
+            };
+            organic: {
+                signedUp: number;
+                starter: number;
+                inTrial: number;
+                payingNow: number;
+                everPaid: number;
+                paidTwice: number;
+                retained30: number;
+                retained60: number;
+                retained90: number;
+                churned: number;
+                refunded: number;
+                revenue: components["schemas"]["CurrencyAmount"][];
+                conversionPct: number | null;
+                earned: number;
+            };
+        };
+        PartnerFunnelRow: {
+            /** Format: uuid */
+            partnerUserId: string | null;
+            partnerEmail: string | null;
+            signedUp: number;
+            starter: number;
+            inTrial: number;
+            payingNow: number;
+            everPaid: number;
+            paidTwice: number;
+            retained30: number;
+            retained60: number;
+            retained90: number;
+            churned: number;
+            refunded: number;
+            revenue: components["schemas"]["CurrencyAmount"][];
+            conversionPct: number | null;
+            earned: number;
+            void: number;
+            expired: number;
+            bySource: {
+                PARTNER_LINK: number;
+                PROVISIONED: number;
+                PILOT: number;
+                OPERATOR: number;
+            };
+            flags: components["schemas"]["ReferralFlagCounts"];
+        };
+        CurrencyAmount: {
+            currency: string;
+            amount: number;
+        };
+        ReferralFlagCounts: {
+            sameCard: number;
+            memberOverlap: number;
+            burst: number;
+            partnerPays: number;
+        };
+        PartnerReferralList: {
+            from: string;
+            to: string;
+            /** Format: uuid */
+            partnerUserId: string;
+            referrals: components["schemas"]["PartnerReferralRow"][];
+        };
+        PartnerReferralRow: {
+            clientId: string;
+            source: components["schemas"]["ReferralSource"];
+            status: components["schemas"]["ReferralStatus"];
+            /** @enum {string|null} */
+            voidReason: "SELF" | "COLLEAGUE" | "OPERATOR" | null;
+            /** Format: date-time */
+            signedUpAt: string;
+            /** Format: date-time */
+            firstPaidAt: string | null;
+            /** Format: date-time */
+            secondPaidAt: string | null;
+            retained30: boolean | null;
+            retained60: boolean | null;
+            retained90: boolean | null;
+            /** Format: date-time */
+            churnedAt: string | null;
+            refunded: boolean;
+            revenue: components["schemas"]["CurrencyAmount"][];
+            flags: {
+                sameCard: boolean;
+                memberOverlap: boolean;
+                burst: boolean;
+                partnerPays: boolean;
+            };
         };
         UsagePruneSummary: {
             deleted: {

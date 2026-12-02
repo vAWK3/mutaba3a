@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CURRENT_TERMS } from '../legal.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
 import { anonymousClientIdOf } from '../partners/report.js';
-import { ADMIN, get, harness, json, operator, PASSWORD, passwordSignIn, person, read, SAME_ORIGIN, type Harness } from './helpers/operator-harness.js';
+import { CURRENT_PARTNER_TERMS } from '../partners/terms.js';
+import { ADMIN, get, harness, json, operator, PASSWORD, passwordSignIn, person, post, read, SAME_ORIGIN, type Harness } from './helpers/operator-harness.js';
 import { setupTokenOf } from './helpers/provision.js';
 
 /**
@@ -17,6 +18,7 @@ async function partner(h: Harness) {
   const p = await person(h);
   await h.app.request(`/admin/v1/users/${p.id}/features/partner_program`, { method: 'PUT', headers: ADMIN });
   const token = await passwordSignIn(h, p.email, p.password);
+  expect((await post(h, '/v1/partner/terms', token, { termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'en' })).status).toBe(200);
   const { link } = await read(await get(h, '/v1/partner', token));
   return { ...p, code: link.code as string };
 }

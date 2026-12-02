@@ -336,7 +336,8 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
       assertOperatorStepUp(personSession(c).session, c.get('now')());
       const range = rangeOf(c, c.req.valid('query'));
       const now = c.get('now')();
-      const referrals = referralsOfSource((await store.partners.reportFacts(range)).referrals, c.req.valid('query').source);
+      const source = c.req.valid('query').source;
+      const referrals = referralsOfSource((await store.partners.reportFacts(range)).referrals, source);
       const operatorId = c.get('identity').user.id;
       await store.audit.append({
         organizationId: await personalOrganizationIdOf(store, operatorId),
@@ -345,7 +346,7 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
         action: 'partner_report.exported',
         entityType: 'user',
         entityId: operatorId,
-        metadata: { from: range.fromDay, to: range.toDay, ...(c.req.valid('query').source ? { source: c.req.valid('query').source } : {}), rows: referrals.length },
+        metadata: source ? { from: range.fromDay, to: range.toDay, source, rows: referrals.length } : { from: range.fromDay, to: range.toDay, rows: referrals.length },
         requestId: c.get('requestId'),
       });
       return c.body(referralsCsv(referrals, now, settings.pepper), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="partners-${range.fromDay}-${range.toDay}.csv"` });

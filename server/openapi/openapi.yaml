@@ -41490,6 +41490,11 @@ paths:
           required: false
           name: to
           in: query
+        - schema:
+            $ref: "#/components/schemas/ReferralSource"
+          required: false
+          name: source
+          in: query
       responses:
         "200":
           description: The report
@@ -41549,6 +41554,11 @@ paths:
           required: false
           name: to
           in: query
+        - schema:
+            $ref: "#/components/schemas/ReferralSource"
+          required: false
+          name: source
+          in: query
       responses:
         "200":
           description: The referrals
@@ -41601,6 +41611,11 @@ paths:
             example: 2026-12-31
           required: false
           name: to
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReferralSource"
+          required: false
+          name: source
           in: query
       responses:
         "200":
