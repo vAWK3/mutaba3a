@@ -395,3 +395,38 @@ features:
       - With the second entry unselected it reads Skipped, the line says "₪1,000.00 more than the selected entries owe" and Record is disabled
       - Select more entries moves focus to the unselected entry
       - With everything selected, 5,600 offers "Record the extra ₪600.00 as received", which opens New income as Received for the client; nothing was sent to /v1/receivables/settle
+  - id: apply-received
+    title: A client's loose ₪1,500 is applied from the ledger card to the two oldest of three open entries (MUT-412)
+    tier: secondary
+    tickets: [MUT-412, MUT-85, MUT-1015]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/components/SettleFields.tsx
+      - src/hosted/components/IncomeDrawerHost.tsx
+      - src/hosted/components/ledger/LedgerCard.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
+      - src/hosted/data/incomeQueries.ts
+      - src/hosted/data/lumpSumAllocation.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - Open a client with a loose ₪1,500 received on 28 Nov and three open entries (₪900, ₪600, ₪800)
+      - Choose Apply on the "not yet applied" pill of the ledger card
+      - Choose Apply ₪1,500.00
+    expect:
+      - The ledger card shows "₪1,500.00 not yet applied" with Apply
+      - The drawer is titled "Apply received money", shows the ₪1,500.00 and its date instead of an amount field, has no Paid on or Method, lists the entries oldest first and reads Paid in full, Paid in full, Not reached
+      - POST /v1/payments/{id}/apply gets the two oldest entries (900.00, 600.00) and an Idempotency-Key; the toast reads "Applied · ₪1,500.00 · 2 entries"
+      - The pill is gone, Record payment offers only the third entry and no source switch
+  - id: apply-received-partial
+    title: Applying only part of the money received earlier says what stays unapplied (MUT-412)
+    tier: secondary
+    tickets: [MUT-412, MUT-1015]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/data/lumpSumAllocation.ts
+    steps:
+      - Open Apply on a loose ₪1,500 for a client who owes one entry of ₪900
+      - Choose Apply ₪900.00
+    expect:
+      - The line reads "₪600.00 stays unapplied" and Save reads Apply ₪900.00
+      - The toast reads "Applied · ₪900.00 · 1 entry" and the drawer closes

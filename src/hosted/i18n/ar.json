@@ -829,7 +829,8 @@
         "over": "يزيد {excess} على القيود المحددة",
         "selectMore": "حدّد قيوداً أخرى",
         "recordExtra": "سجّل الزيادة {excess} مبلغاً مستلماً",
-        "selectOne": "حدّد قيداً واحداً على الأقل"
+        "selectOne": "حدّد قيداً واحداً على الأقل",
+        "leftLoose": "يبقى {x} غير مخصّص"
       },
       "save": "تسجيل {amount}",
       "saved": {
@@ -858,7 +859,29 @@
       "failed": "تعذّر الحفظ. حاول مرة ثانية.",
       "nothingOwed": "لا شيء مستحق على هذا العميل",
       "newTag": "جديد",
-      "capped": "نعرض أقدم 200"
+      "capped": "نعرض أقدم 200",
+      "applyTitle": "تخصيص مبلغ مستلم",
+      "applyButton": "تخصيص",
+      "apply": "تخصيص {amount}",
+      "legendApply": "القيود التي يسدّدها المبلغ",
+      "source": {
+        "label": "المصدر",
+        "new": "تحويل جديد",
+        "received": "مستلم {date}"
+      },
+      "applied": {
+        "zero": "تم التخصيص · {amount}",
+        "one": "تم التخصيص · {amount} · قيد واحد",
+        "two": "تم التخصيص · {amount} · قيدان",
+        "few": "تم التخصيص · {amount} · {count} قيود",
+        "many": "تم التخصيص · {amount} · {count} قيداً",
+        "other": "تم التخصيص · {amount} · {count} قيد"
+      },
+      "loose": {
+        "pill": "{amount} غير مخصّص",
+        "more": "{amount} غير مخصّص +{count}",
+        "action": "تخصيص"
+      }
     },
     "savedFlash": {
       "saved": "تم الحفظ",

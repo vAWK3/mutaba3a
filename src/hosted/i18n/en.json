@@ -817,7 +817,8 @@
         "over": "{excess} more than the selected entries owe",
         "selectMore": "Select more entries",
         "recordExtra": "Record the extra {excess} as received",
-        "selectOne": "Select at least one entry"
+        "selectOne": "Select at least one entry",
+        "leftLoose": "{x} stays unapplied"
       },
       "save": "Record {amount}",
       "saved": {
@@ -838,7 +839,25 @@
       "failed": "Couldn't save. Try again.",
       "nothingOwed": "Nothing owed by this client",
       "newTag": "New",
-      "capped": "Showing the oldest 200"
+      "capped": "Showing the oldest 200",
+      "applyTitle": "Apply received money",
+      "applyButton": "Apply",
+      "apply": "Apply {amount}",
+      "legendApply": "Entries this money pays",
+      "source": {
+        "label": "Source",
+        "new": "New transfer",
+        "received": "Received {date}"
+      },
+      "applied": {
+        "one": "Applied · {amount} · 1 entry",
+        "other": "Applied · {amount} · {count} entries"
+      },
+      "loose": {
+        "pill": "{amount} not yet applied",
+        "more": "{amount} not yet applied +{count}",
+        "action": "Apply"
+      }
     },
     "savedFlash": {
       "saved": "Saved",

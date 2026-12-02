@@ -5482,3 +5482,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-754 (one Billing meter row)
 - `src/hosted/components/__tests__/BillingDrawer.meters.test.tsx`: Starter (80% butter, "left" line), paid (businesses line, Upgrade under the 90% row only), Pilot (same row, no Upgrade), Arabic.
 - Updated: `StarterPlan.test.tsx`, `BillingDrawer.pilot.test.tsx` (name + "N of cap"). QA: `starter-billing`, `pilot-panel`, `paid-billing` assertions (businesses row).
+
+### MUT-412: apply money received earlier (portal)
+- `src/hosted/components/__tests__/SettleClientDrawerApply.test.tsx`: fixed amount and date, no date/method, oldest first, partial use ("stays unapplied"), Save posts to `/apply` with a key and counts entries only, nothing selected, tax Owed not offered, `issue` and the per-entry toast, 409 re-read, `HAS_DOCUMENT` drops the entry, retry keeps the key; source switch lists this currency's money oldest first, reports the pick, hides with no money, falls back when the source is gone.
+- `src/hosted/pages/__tests__/views.test.tsx`: the pill, "+n", hidden without money or with nothing owed, hidden and the deep link ignored for view-only.
+- QA (written, to record): `portal.income.apply-received`, `portal.income.apply-received-partial`, `portal.local.apply-received`.

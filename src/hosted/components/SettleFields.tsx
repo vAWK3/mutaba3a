@@ -27,33 +27,39 @@ export interface SettleFieldsProps {
   dateMessage: string | null;
   method: PaymentMethod;
   onMethodChange: (value: PaymentMethod) => void;
+  /** MUT-412: applying received money, which already has its date and method: only the document control shows. */
+  hideDateMethod?: boolean;
   /** Absent where no document is offered. */
   document?: SettleDocumentControl | null;
 }
 
-export function SettleFields({ idPrefix, today, paidAt, onPaidAtChange, dateMessage, method, onMethodChange, document }: SettleFieldsProps) {
+export function SettleFields({ idPrefix, today, paidAt, onPaidAtChange, dateMessage, method, onMethodChange, document, hideDateMethod = false }: SettleFieldsProps) {
   const { t } = useLanguage();
   return (
     <>
-      <div className="form-group">
-        <label className="form-label" htmlFor={`${idPrefix}-date`}>
-          {t('hosted.settle.paidOn')}
-        </label>
-        <input id={`${idPrefix}-date`} type="date" className="input" max={today} value={paidAt} onChange={(event) => onPaidAtChange(event.target.value)} />
-        {dateMessage && <p className="form-error">{dateMessage}</p>}
-      </div>
+      {!hideDateMethod && (
+        <>
+        <div className="form-group">
+          <label className="form-label" htmlFor={`${idPrefix}-date`}>
+            {t('hosted.settle.paidOn')}
+          </label>
+          <input id={`${idPrefix}-date`} type="date" className="input" max={today} value={paidAt} onChange={(event) => onPaidAtChange(event.target.value)} />
+          {dateMessage && <p className="form-error">{dateMessage}</p>}
+        </div>
 
-      <div className="form-group">
-        <span className="form-label" id={`${idPrefix}-method-label`}>
-          {t('hosted.settle.method')}
-        </span>
-        <SegmentedControl
-          labelledBy={`${idPrefix}-method-label`}
-          value={method}
-          onChange={onMethodChange}
-          options={PAYMENT_METHODS.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
-        />
-      </div>
+        <div className="form-group">
+          <span className="form-label" id={`${idPrefix}-method-label`}>
+            {t('hosted.settle.method')}
+          </span>
+          <SegmentedControl
+            labelledBy={`${idPrefix}-method-label`}
+            value={method}
+            onChange={onMethodChange}
+            options={PAYMENT_METHODS.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
+          />
+        </div>
+        </>
+      )}
       {document && (
         <label className="hp-settle-issue">
           <input type="checkbox" checked={document.checked} disabled={document.locked} onChange={(e) => document.onChange(e.target.checked)} data-testid="settle-issue" />

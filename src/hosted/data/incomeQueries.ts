@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
+import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
+import { isZeroDecimal } from '../format/DecimalAmount';
 import { profileKey } from '../session/me';
 
 /**
@@ -169,6 +170,40 @@ export function useSettleBatch(profileId: string) {
   return useMutation({
     mutationKey: settleMutationKey(profileId),
     mutationFn: ({ body, idempotencyKey }: { body: SettleBatchRequest; idempotencyKey: string }) => api.settleBatch(profileId, body, idempotencyKey),
+    onSuccess: () => {
+      invalidateIncome(queryClient, profileId);
+      for (const key of ['documents-due', 'issued'] as const) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
+    },
+  });
+}
+
+/**
+ * MUT-412 (MUT-1015): money a client's Received still holds, in one currency, oldest first: captured payments with
+ * nothing applied or applied in part (the server lists the two states apart). Under 'payments', so every income save
+ * refetches it and a pill or source switch shrinks after an apply.
+ */
+export function useUnappliedReceived(profileId: string, customerId: string, enabled = true) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'payments', 'unapplied', customerId),
+    enabled,
+    queryFn: async (): Promise<Payment[]> => {
+      const [none, some] = await Promise.all(
+        (['unallocated', 'partial'] as const).map((allocationState) => api.payments(profileId, { customerId, origin: 'capture', allocationState, limit: 50 })),
+      );
+      const unique = new Map([...none!.items, ...some!.items].map((p) => [p.id, p] as const));
+      return [...unique.values()]
+        .filter((p) => p.status === 'POSTED' && p.customerId === customerId && !isZeroDecimal(p.unallocated))
+        .sort((a, b) => (a.receivedOn === b.receivedOn ? (a.id < b.id ? -1 : 1) : a.receivedOn < b.receivedOn ? -1 : 1));
+    },
+  });
+}
+
+/** MUT-412 (MUT-1015): apply received money to Owed entries, each entry's document in the same step. One save at a time with the settles. */
+export function useApplyPayment(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: settleMutationKey(profileId),
+    mutationFn: ({ paymentId, body, idempotencyKey }: { paymentId: string; body: ApplyPaymentRequest; idempotencyKey: string }) => api.applyPayment(profileId, paymentId, body, idempotencyKey),
     onSuccess: () => {
       invalidateIncome(queryClient, profileId);
       for (const key of ['documents-due', 'issued'] as const) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });

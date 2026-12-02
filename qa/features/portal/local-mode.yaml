@@ -197,3 +197,20 @@ features:
       - The drawer is titled "Record payment · ₪1,500.00 left", both entries are selected and it says "Covers 2 entries"
       - The ledger card's balance is 0.00 before and after the reload, and Record payment is gone from the header
       - Nothing reached the server
+  - id: apply-received
+    title: Signed out, money received earlier is applied to a client's owed entry from the ledger card, and the rest stays (MUT-412)
+    tier: secondary
+    tickets: [MUT-412, MUT-1015]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/components/ledger/LedgerCard.tsx
+      - src/hosted/data/incomeQueries.ts
+    steps:
+      - Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery
+      - On the client's page record 500.00 received, not tied to an entry
+      - Choose Apply on the ledger card's pill and apply the 500.00
+      - Reload the client's page
+    expect:
+      - The ledger card shows "₪500.00 not yet applied"; the drawer shows 500.00 and the entry reads "₪500.00 now · ₪400.00 still owed"
+      - After the reload the pill is gone and Record payment is titled "Record payment · ₪400.00 left"
+      - Nothing reached the server

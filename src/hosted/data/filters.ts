@@ -260,12 +260,14 @@ export const INCOME_KINDS = ['received', 'owed'] as const;
  * beside (never inside) a list's filters, so it can never enter a list's query
  * key (eng review R1). Ignored where the gate offers no income writes.
  * MUT-1025: `?settleClient=<currency>` opens Record payment for several of the
- * client's entries in that currency (client detail only).
+ * client's entries in that currency (client detail only). MUT-412: `&applyPayment=<paymentId>` beside it makes that
+ * drawer apply money received earlier (the source is that payment).
  */
 export interface IncomeDrawerSearch {
   newIncome?: (typeof INCOME_KINDS)[number];
   settle?: string;
   settleClient?: (typeof CURRENCIES)[number];
+  applyPayment?: string;
   income?: string;
   payment?: string;
 }
@@ -274,6 +276,7 @@ export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
     newIncome: oneOf(raw.newIncome, INCOME_KINDS),
     settle: id(raw.settle),
     settleClient: oneOf(raw.settleClient, CURRENCIES),
+    applyPayment: id(raw.applyPayment),
     income: id(raw.income),
     payment: id(raw.payment),
   });
@@ -286,8 +289,8 @@ export const parsePaymentsPage = (raw: Raw): PaymentsPageSearch => ({ ...parsePa
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
-  const { newIncome, settle, settleClient, income, payment, ...filters } = search;
-  return { filters, drawer: compact({ newIncome, settle, settleClient, income, payment }) };
+  const { newIncome, settle, settleClient, applyPayment, income, payment, ...filters } = search;
+  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment }) };
 }
 
 export const DOCUMENT_KINDS = ['INVOICE', 'RECEIPT', 'OTHER'] as const;
