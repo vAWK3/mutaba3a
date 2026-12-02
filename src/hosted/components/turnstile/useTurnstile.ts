@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadTurnstile, type TurnstileApi } from './loadTurnstile';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * One Turnstile widget on a form (MUT-368). Rendered with the form's action and the page's language (MUT-197 D2),
@@ -21,7 +22,7 @@ function siteKey(): string {
 
 interface Options {
   action: TurnstileAction;
-  language: 'en' | 'ar';
+  language: Language;
   /** Injectable for tests; defaults to Cloudflare's script. */
   load?: () => Promise<TurnstileApi>;
   onToken?: (token: string) => void;

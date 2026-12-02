@@ -1568,6 +1568,10 @@ div.input-with-prefix {
   font-family: var(--font-ar);
 }
 
+:lang(he) .home-row-status {
+  font-family: var(--font-he);
+}
+
 .home-row-status.text-danger {
   color: var(--error);
 }
@@ -1978,6 +1982,10 @@ div.input-with-prefix {
 
 :lang(ar) .client-index-settled {
   font-family: var(--font-ar);
+}
+
+:lang(he) .client-index-settled {
+  font-family: var(--font-he);
 }
 
 /* A client's name is a text link (TD-122). Before the settled and bucket rows' colours,

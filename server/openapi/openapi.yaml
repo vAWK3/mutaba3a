@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.237.0-mut412
+  version: 1.238.0-mut684
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -426,6 +426,7 @@ components:
       enum:
         - en
         - ar
+        - he
     MalafatSuggestions:
       type: object
       properties:
@@ -1152,6 +1153,14 @@ components:
             - banner-snoozed
       required:
         - action
+      additionalProperties: false
+    UserLocaleChange:
+      type: object
+      properties:
+        locale:
+          $ref: "#/components/schemas/UserLocale"
+      required:
+        - locale
       additionalProperties: false
     TermsAcceptanceRequest:
       type: object
@@ -18550,6 +18559,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stage:
           type: string
           enum:
@@ -18683,6 +18693,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         renewsAt:
@@ -18806,6 +18817,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -18960,6 +18972,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -19103,6 +19116,7 @@ components:
           enum:
             - en
             - ar
+            - he
         profiles:
           type: integer
           description: Panels in the mail
@@ -19591,6 +19605,7 @@ components:
           enum:
             - ar
             - en
+            - he
           default: ar
           description: The uniform file report’s language
       required:
@@ -20442,6 +20457,7 @@ components:
           enum:
             - ar
             - en
+            - he
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
         asOf:
           type: string
@@ -20748,6 +20764,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrialPrompt"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/locale:
+    patch:
+      tags:
+        - Sessions
+      summary: Set the person's language (MUT-684, D18)
+      description: "The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685)."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserLocaleChange"
+      responses:
+        "200":
+          description: The language now stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserLocaleChange"
         "401":
           description: No valid session
           content:
@@ -32711,6 +32767,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             default: ar
           required: false
           name: lang
@@ -34065,6 +34122,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
           required: false
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.

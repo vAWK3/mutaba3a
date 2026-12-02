@@ -5,6 +5,7 @@ import { AlertIcon } from '../../components/Icons';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
 import { useTurnstile, type TurnstileAction } from '../../components/turnstile/useTurnstile';
 import { EMAIL_SHAPE, selfServiceFailure, waitFor, type NotAcceptedReason } from './selfService';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * The shared half of /signup and /recover (MUT-368): an email, the bot check, one button. Each answer spends the
@@ -19,7 +20,7 @@ type Phase = 'idle' | 'waiting' | 'sending';
 
 export interface EmailLinkRequest {
   email: string;
-  locale: 'en' | 'ar';
+  locale: Language;
   turnstileToken: string;
 }
 
@@ -47,7 +48,7 @@ export function EmailLinkForm({ action, title, lead, submitLabel, initialEmail, 
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
-  const locale = language === 'ar' ? 'ar' : 'en';
+  const locale = language;
   const ids = useId();
   const emailRef = useRef<HTMLInputElement>(null);
   const waiting = useRef(false);

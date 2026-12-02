@@ -3,7 +3,7 @@ import countriesFile from './billing-countries.json' with { type: 'json' };
 import { grantIsLive, periodOver, type BillingTier, type Entitlement, type GrantFact } from './entitlement.js';
 import { formatMinor } from './money.js';
 import { FREE_PLAN, listLookupKey, PLAN_NAMES, planOfLookupKey, type PlanName } from './plans.js';
-import { ARABIC_LOCALE } from '../dates.js';
+import { ARABIC_LOCALE, HEBREW_LOCALE } from '../dates.js';
 
 /**
  * MUT-362 (plan §2.3, eng review D5/D6): who may start a Stripe Checkout, and with exactly which parameters. Pure: the
@@ -450,8 +450,8 @@ export function renewsOnOf(now: Date, trialEndSeconds: number | undefined): Date
 const ISOLATE = (text: string) => `\u2068${text}\u2069`;
 
 /** A pay-page date (DD12a): a long date on the Jerusalem calendar, Levantine months and Western digits in Arabic (MUT-587). */
-export function payPageDay(at: Date, locale: 'ar' | 'en'): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : 'en-US', { dateStyle: 'long', timeZone: 'Asia/Jerusalem' }).format(at);
+export function payPageDay(at: Date, locale: 'ar' | 'en' | 'he'): string {
+  return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : locale === 'he' ? HEBREW_LOCALE : 'en-US', { dateStyle: 'long', timeZone: 'Asia/Jerusalem' }).format(at);
 }
 
 /**

@@ -916,12 +916,22 @@ describe('expense category names follow the viewer’s language (MUT-464)', () =
     expect(english.res.headers.get('vary')).toMatch(/accept-language/i);
   });
 
-  it('reads the first Arabic or English tag by quality and ignores the rest', async () => {
+  it('reads the first Arabic, English or Hebrew tag by quality and ignores the rest (MUT-684)', async () => {
     const { h, b, p } = await setup({ locale: 'ar' });
     await names(h, p.as(b.org.id));
     expect((await names(h, p.as(b.org.id, { 'accept-language': 'fr' }))).res.headers.get('content-language')).toBe('ar');
-    expect((await names(h, p.as(b.org.id, { 'accept-language': 'he-IL,he;q=0.9,en-US;q=0.8,ar;q=0.5' }))).res.headers.get('content-language')).toBe('en');
+    expect((await names(h, p.as(b.org.id, { 'accept-language': 'he-IL,he;q=0.9,en-US;q=0.8,ar;q=0.5' }))).res.headers.get('content-language')).toBe('he');
+    expect((await names(h, p.as(b.org.id, { 'accept-language': 'iw' }))).res.headers.get('content-language')).toBe('he');
+    expect((await names(h, p.as(b.org.id, { 'accept-language': 'fr,en;q=0.5,he;q=0.4' }))).res.headers.get('content-language')).toBe('en');
     expect((await names(h, p.as(b.org.id, { 'accept-language': 'en;q=0.4, ar-PS;q=0.9' }))).res.headers.get('content-language')).toBe('ar');
+  });
+
+  it('names an Arabic-seeded list in Hebrew to a Hebrew request, and Hebrew-seeded names resolve to their key (MUT-684)', async () => {
+    const { h, b, p } = await setup({ locale: 'ar' });
+    const hebrew = await names(h, p.as(b.org.id, { 'accept-language': 'he-IL' }));
+    expect(hebrew.items.map((c) => c.name)).toEqual(GENERAL_PRESET.map((c) => c.nameHe));
+    expect(hebrew.items.map((c) => c.presetKey)).toEqual(GENERAL_PRESET.map((c) => c.key));
+    expect(hebrew.res.headers.get('content-language')).toBe('he');
   });
 
   it('shows typed and renamed categories exactly as typed in both languages', async () => {

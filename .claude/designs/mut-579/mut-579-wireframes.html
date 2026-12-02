@@ -229,409 +229,356 @@ td.n, th.n { text-align: end; white-space: nowrap; } td.n { font-family: var(--m
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: var(--text-label); }
 .kv dt { color: var(--m-ink2); } .kv dd { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .drawer, .sheet, .qrfull, .toast { animation: none; } .btn:active { transform: none; } }
+
+/* ---- A refinement (apple-design pass) ---- */
+.seg button { min-height: 44px; }
+.chip, .seg button, .nav, .tb, tr.row, .plist button { transition: transform 100ms ease-out, background-color 120ms ease-out; }
+.chip:active, .seg button:active, .nav:active, .tb:active { transform: scale(.97); }
+tr.row:active { background: var(--m-lavender); }
+.btn.done { background: var(--m-mint); color: var(--m-mint-ink); }
+.chev { color: var(--m-ink2); text-align: end; width: 32px; }
+.url { cursor: copy; user-select: all; }
+.qrfull { transform-origin: var(--ox, 50%) var(--oy, 50%); animation: qrIn .34s cubic-bezier(.32,.72,0,1); }
+.qrfull.out { animation: qrOut .26s cubic-bezier(.32,.72,0,1) forwards; }
+@keyframes qrIn { from { transform: scale(.12); opacity: 0; } }
+@keyframes qrOut { to { transform: scale(.12); opacity: 0; } }
+.drawer.out { animation: slideOut .26s cubic-bezier(.32,.72,0,1) forwards; }
+@keyframes slideOut { to { transform: translateX(calc(40px * var(--dir, 1))); opacity: 0; } }
+.overlay { animation: fade .2s ease-out; }
+.morph { animation: fade .25s ease-out; }
+.changes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 8px; }
+.changes h3 { font-size: var(--text-label); color: var(--anno); margin-bottom: 4px; }
+.changes ol { margin: 0; padding-inline-start: 18px; }
+.changes li { margin-bottom: 2px; }
+.sticky1 th:first-child, .sticky1 td:first-child { position: sticky; inset-inline-start: 0; background: var(--m-surface); z-index: 1; box-shadow: inset calc(-1px * var(--sd, 1)) 0 0 var(--m-line); }
+[dir="rtl"] .sticky1 { --sd: -1; }
+.sticky1 tr.tot td:first-child { background: var(--m-field-bg); }
+th.grp-h { text-align: center; border-bottom: 1px solid var(--m-line); color: var(--anno); font-size: var(--text-micro); }
+.reason { display: flex; gap: 8px; align-items: center; }
+.reason input { flex: 1; min-height: 40px; padding: 4px 10px; border-radius: var(--m-radius-sm); border: 1px solid var(--m-line); background: var(--m-field-bg); }
+.split { display: flex; flex-wrap: wrap; gap: 6px; }
+.toast button { background: none; border: 0; color: var(--m-lavender); font-weight: 700; margin-inline-start: 10px; cursor: pointer; min-height: 32px; }
+.fg input:focus, .fg input.focus { outline: 2px solid var(--m-focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .qrfull, .qrfull.out, .drawer.out, .overlay, .morph { animation: fade .15s ease-out; } .qrfull.out, .drawer.out { animation: none; opacity: 0; } .chip:active, .seg button:active, .nav:active, .tb:active { transform: none; } }
 </style>
 </head>
 <body>
 <div class="top" role="toolbar" aria-label="Wireframe controls">
   <div class="r"><h1 id="ttl"></h1>
-    <span class="grp" id="g-alt"></span>
     <span class="grp" id="g-lang"></span>
     <span class="grp"><button class="tb" id="theme" type="button"></button></span>
   </div>
   <div class="r" id="g-surf"></div>
 </div>
 <main id="app"></main>
-<div class="sr" aria-live="polite" id="live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+<div aria-live="polite" id="live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
 <script>
 const LINK = 'mtb3a.com/join/7KQ4M2XD9P';
 const T = {
 ar: {
   wf: 'MUT-579 مخططات الشراكة', light: 'فاتح', dark: 'داكن',
   surf: { desk: 'البوابة · سطح المكتب', m375: 'البوابة · 375', join: 'صفحة ‎/join', phone: 'الهاتف · إنشاء حساب', op: 'المشغّل · تقرير الشركاء' },
-  stateL: 'الحالة:', recommended: 'موصى به',
-  thesis: 'الفكرة', best: 'الأفضل في', cost: 'الكلفة', srcL: 'من البحث',
-  // portal shell
-  nav: { home: 'الرئيسية', owed: 'المستحق', paid: 'المدفوع', spent: 'المصروف', clients: 'العملاء', books: 'دفاتر العملاء', you: 'أنت', partner: 'الشراكة' },
-  booksTitle: 'دفاتر العملاء', tabClients: 'العملاء', tabPartner: 'الشراكة', partnerTitle: 'الشراكة', youCrumb: 'أنت',
-  yourLink: 'رابطك', copy: 'نسخ الرابط', copied: 'نُسخ الرابط', qr: 'رمز QR', copyMsg: 'نسخ الرسالة', msgCopied: 'نُسخت الرسالة', share: 'مشاركة', dlQr: 'تنزيل الرمز', close: 'إغلاق', msgLang: 'لغة الرسالة',
+  stateL: 'الحالة:',
+  chosenT: 'أ · قسم «الشراكة» داخل دفاتر العملاء (اختيار باسل، 2 كانون الأول 2026)',
+  chosenB: 'الشراكة تبويب ثانٍ في مكتب المحاسب: الرابط والأعداد بجانب العملاء الذين يعمل عليهم كل يوم.',
+  chgH: 'تغييرات منذ ما رأيته', adH: 'مراجعة apple-design',
+  chg: ['«تنزيل الرمز» (من ب) داخل عرض QR بملء الشاشة، لا في شريط الرابط.', 'شارة «عبر رابطك» (من ج) على صفوف تبويب «العملاء» لمن انضم عبر الرابط فقط.', '«نُسخ» يظهر على الزر نفسه بدل الإشعار العائم.', 'رقائق الأعداد: «سجّلوا» هي «الكل» ومحددة افتراضيًا؛ اختيار واحد.', 'سهم على صفوف العملاء المسمَّين (تفتح دفاترهم).', 'حالة «شروط محدَّثة».', 'الهاتف: زر إغلاق، والحقل مركَّز ولوحة المفاتيح ظاهرة.', 'المشغّل: عمود الشريك ثابت عند التمرير، مجموعتا أعمدة، تفصيل المصادر (D-1)، «رابط جديد» مع تراجع، سبب التعديل في السطر.'],
+  ad: ['الاستجابة: كل رقاقة وتبويب وزر يستجيب عند الضغط.', 'الاتساق المكاني: QR يكبر من زره ويعود إليه؛ اللوحة الجانبية تخرج من حيث دخلت.', 'السببية: تأكيد النسخ على الزر الذي ضُغط.', 'البساطة: رقائق باختيار واحد بدل مرشحات متداخلة.', 'الإرشاد: سهم يدل أن الصف يُفتح؛ زر إغلاق على الهاتف؛ التبويب في العنوان (?view=partner).', 'التحكم: «رابط جديد» بتراجع لا بنافذة تأكيد.', 'المرونة: أهداف 44 نقطة؛ الحقل مركَّز بلوحة بريد.', 'الحِرفة: QR أبيض في الوضع الداكن؛ تقليل الحركة = تلاشٍ.'],
+  nav: { home: 'الرئيسية', owed: 'المستحق', paid: 'المدفوع', spent: 'المصروف', clients: 'العملاء', books: 'دفاتر العملاء', you: 'أنت' },
+  booksTitle: 'دفاتر العملاء', tabClients: 'العملاء', tabPartner: 'الشراكة',
+  yourLink: 'رابطك', copy: 'نسخ الرابط', copied: 'نُسخ', qr: 'رمز QR', copyMsg: 'نسخ الرسالة', share: 'مشاركة', dlQr: 'تنزيل الرمز', close: 'إغلاق',
   c: { signed: 'سجّلوا', trial: 'في التجربة', paying: 'يدفعون الآن', ever: 'سبق أن دفعوا', churned: 'توقّفوا' },
   st: { signed: 'مسجَّل', trial: 'في التجربة', paying: 'يدفع', churned: 'توقّف' },
   colClient: 'العميل', colStatus: 'الحالة', colJoined: 'انضم في', others: '{n} آخرون',
-  termsTitle: 'شروط الشراكة', termsRead: 'قراءة الشروط', termsAccept: 'أوافق على الشروط', termsVer: 'الإصدار 1 · كانون الأول 2026', termsLink: 'شروط الشراكة', termsNew: 'شروط محدَّثة',
+  termsTitle: 'شروط الشراكة', termsNew: 'شروط محدَّثة', termsRead: 'قراءة الشروط', termsAccept: 'أوافق على الشروط', termsVer: 'الإصدار 1 · كانون الأول 2026', termsVer2: 'الإصدار 2 · شباط 2027', termsLink: 'شروط الشراكة',
   emptyTitle: 'لم ينضم أحد عبر رابطك بعد',
-  msg: 'أنصحك باستخدام متابعة لتسجيل مصروفات عملك وإيراداته.\nللتسجيل: https://' + LINK,
-  msgEn: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
-  msgHe: 'אני ממליץ על MTB3A לתיעוד ההוצאות וההכנסות של העסק.\nלהרשמה: https://' + LINK,
-  addCustomer: 'إضافة عميل', modeCreate: 'أنشئ حسابه', modeLink: 'أرسل رابطك', viaLink: 'عبر رابطك', orSend: 'أو أرسل رابطك', deskEmpty: 'لا يوجد عملاء بعد',
+  viaLink: 'عبر رابطك', addCustomer: 'إضافة عميل', search: 'بحث',
   dcols: ['العميل', 'الحالة', 'آخر إقرار', 'الفواتير'], dSt: ['متأخر 3 أيام', 'بانتظار العميل', 'جاهز', 'جاهز', 'جاهز'], filed: ['تشرين الأول 2026', 'أيلول 2026', 'تشرين الأول 2026', 'لا يوجد بعد', 'تشرين الأول 2026'],
-  fName: 'اسم العميل', fBiz: 'اسم النشاط', fEmail: 'البريد الإلكتروني', cancel: 'إلغاء', add: 'إضافة',
-  // join
   invited: 'بدعوة من محاسبك', joinTitle: 'أنشئ حسابك', joinLead: 'أدخل بريدك الإلكتروني.', email: 'البريد الإلكتروني', cont: 'متابعة', readTerms: 'اقرأ الشروط', have: 'لديك حساب؟', signIn: 'تسجيل الدخول',
-  sentTitle: 'تفقّد بريدك الإلكتروني', sentBody: 'أرسلنا رابطًا إلى {e}. افتحه خلال 24 ساعة.', getApp: 'حمّل التطبيق', orWeb: 'أو على الويب', scan: 'افتحه على هاتفك',
-  homeHi: 'الرئيسية',
+  sentTitle: 'تفقّد بريدك الإلكتروني', sentBody: 'أرسلنا رابطًا إلى {e}. افتحه خلال 24 ساعة.', homeHi: 'الرئيسية',
   js: { valid: 'رابط صالح', invalid: 'رابط قديم أو خاطئ', signed: 'مسجَّل الدخول', sent: 'أُرسل البريد' },
-  // phone
-  pCreate: 'أنشئ حسابًا', pSend: 'أرسل الرمز', pHave: 'لديّ حساب', pSignIn: 'تسجيل الدخول', codeTitle: 'تفقّد بريدك الإلكتروني', codeLead: 'أرسلنا رمزًا من 6 أرقام إلى {e}.', codeLabel: 'رمز الدخول', resend: 'أعد إرسال الرمز بعد 42 ثانية',
-  pTermsT: 'الشروط', pTermsB: 'شروط الاستخدام وسياسة الخصوصية', pAgree: 'أوافق', choiceT: 'ماذا ستتابع؟', choiceB: 'لعمل تجاري', choiceP: 'لمصروفاتي الشخصية', capture: 'التسجيل', kbd: 'لوحة المفاتيح',
+  pCreate: 'أنشئ حسابًا', pSend: 'أرسل الرمز', pSignIn: 'تسجيل الدخول', codeTitle: 'تفقّد بريدك الإلكتروني', codeLead: 'أرسلنا رمزًا من 6 أرقام إلى {e}.', resend: 'أعد إرسال الرمز بعد 42 ثانية', signInBtn: 'تسجيل الدخول',
+  pTermsT: 'الشروط', pTermsB: 'شروط الاستخدام وسياسة الخصوصية', pAgree: 'أوافق', choiceT: 'ماذا ستتابع؟', choiceB: 'لعمل تجاري', choiceP: 'لمصروفاتي الشخصية', capture: 'التسجيل', kbd: 'لوحة مفاتيح البريد (‎@ .)',
   ps: { link: 'من الرابط', code: 'الرمز', terms: 'الشروط', choice: 'الاختيار', signed: 'مسجَّل الدخول' },
-  // operator
-  opTitle: 'المشغّل', opTabs: ['الحسابات', 'المكاتب', 'الاستخدام', 'الشركاء', 'إعداداتك'], partners: 'الشركاء',
+  opTitle: 'المشغّل', opTabs: ['الحسابات', 'المكاتب', 'الاستخدام', 'الشركاء', 'إعداداتك'],
   range: ['هذا الشهر', '3 أشهر', '12 شهرًا', 'مخصص'], rangeLabel: 'أيلول – تشرين الثاني 2026',
   src: ['كل المصادر', 'الرابط', 'أنشأه المحاسب', 'التجربة المبكرة', 'يدوي'], csv: 'تصدير CSV',
-  oc: ['الشريك', 'سجّلوا', 'تجربة', 'دفعوا', 'دفعة ثانية', 'بقوا 60 يومًا', 'توقّفوا', 'مسترد', 'صافي الإيراد', 'مستحق', 'نسبة الدفع', 'تنبيهات'],
-  total: 'المجموع', organic: 'بدون شريك', flagsOnly: 'مع تنبيهات',
+  gFunnel: 'المسار', gMoney: 'الإيراد',
+  oc: ['الشريك', 'سجّلوا', 'نسبة الدفع', 'تجربة', 'دفعوا', 'دفعة ثانية', 'بقوا 60 يومًا', 'توقّفوا', 'مسترد', 'صافي الإيراد', 'مستحق', 'تنبيهات'],
+  total: 'المجموع', organic: 'بدون شريك',
   flags: { card: 'البطاقة نفسها', member: 'عضو مشترك', month: 'أكثر من 10 في شهر', payer: 'الشريك هو الدافع' },
-  approved: 'معتمد منذ', linkSince: 'الرابط الحالي منذ', rotate: 'رابط جديد', termsAt: 'وافق على الشروط', referrals: 'الإحالات', override: 'تعديل', sourceL: 'المصدر', firstPay: 'أول دفعة', opEmpty: 'لا إحالات في هذه الفترة', funnelR: 'عبر شريك', funnelO: 'بدون شريك',
-  fs: ['سجّلوا', 'بدأوا الدفع', 'دفعة ثانية', 'بقوا 60 يومًا'],
-  os: { table: 'الجدول', drawer: 'تفاصيل شريك', flagged: 'مع تنبيهات', empty: 'فترة فارغة' },
-  ds: { terms: 'أول مرة: الشروط', empty: 'فارغ', clients: 'مع عملاء', moment: 'لحظة: إضافة عميل' },
+  approved: 'معتمد منذ', linkSince: 'الرابط الحالي منذ', rotate: 'رابط جديد', rotated: 'أُنشئ رابط جديد', undo: 'تراجع', termsAt: 'وافق على الشروط', referrals: 'الإحالات', override: 'تعديل', reason: 'السبب', save: 'حفظ', sourceL: 'المصدر', firstPay: 'أول دفعة', opEmpty: 'لا إحالات في هذه الفترة',
+  os: { table: 'الجدول', drawer: 'تفاصيل شريك', empty: 'فترة فارغة' },
+  ds: { terms: 'أول مرة: الشروط', updated: 'شروط محدَّثة', empty: 'فارغ', clients: 'مع عملاء', deskTab: 'تبويب العملاء' },
   months: { oct: 'تشرين الأول 2026', nov: 'تشرين الثاني 2026', sep: 'أيلول 2026', aug: 'آب 2026' },
 },
 en: {
   wf: 'MUT-579 Partner wireframes', light: 'Light', dark: 'Dark',
   surf: { desk: 'Portal desktop', m375: 'Portal 375', join: '/join web', phone: 'Phone sign-up', op: 'Operator Partners' },
-  stateL: 'State:', recommended: 'Recommended',
-  thesis: 'Thesis', best: 'Best at', cost: 'Costs', srcL: 'Research',
-  nav: { home: 'Home', owed: 'Owed', paid: 'Paid', spent: 'Spent', clients: 'Clients', books: 'Client books', you: 'You', partner: 'Partner' },
-  booksTitle: 'Client books', tabClients: 'Clients', tabPartner: 'Partner', partnerTitle: 'Partner', youCrumb: 'You',
-  yourLink: 'Your link', copy: 'Copy link', copied: 'Link copied', qr: 'QR code', copyMsg: 'Copy message', msgCopied: 'Message copied', share: 'Share', dlQr: 'Download QR', close: 'Close', msgLang: 'Message language',
+  stateL: 'State:',
+  chosenT: 'A · A Partner tab inside Client books (Basel\'s pick, 2 Dec 2026)',
+  chosenB: 'Partner is a second tab of the desk he already works in: link and counts next to the clients he serves every day.',
+  chgH: 'Changes from what you saw', adH: 'apple-design pass',
+  chg: ['"Download QR" (from B) lives in the full-screen QR view, not the link bar.', '"Via your link" badge (from C) on Clients-tab rows, link-sourced clients only.', '"Copied" shows on the button itself instead of a floating toast.', 'Count chips: "Signed up" is All and selected by default; single select.', 'A chevron on named-client rows (they open the books).', 'An "Updated terms" state.', 'Phone: a close button; the field is focused and the keyboard is up.', 'Operator: sticky partner column, two column groups, source split (D-1), "New link" with Undo, inline override reason.'],
+  ad: ['Response: every chip, tab and button reacts on press.', 'Spatial consistency: the QR grows from its button and returns to it; the drawer leaves the way it came.', 'Causality: the copy confirmation sits on the button that was pressed.', 'Simplicity: single-select chips instead of overlapping filters.', 'Wayfinding: a chevron says the row opens; a close button on the phone; the tab is in the URL (?view=partner).', 'Agency: "New link" with Undo, not a confirm dialog.', 'Flexibility: 44pt targets; the field focused with an email keyboard.', 'Craft: the QR stays white in dark mode; reduced motion = cross-fade.'],
+  nav: { home: 'Home', owed: 'Owed', paid: 'Paid', spent: 'Spent', clients: 'Clients', books: 'Client books', you: 'You' },
+  booksTitle: 'Client books', tabClients: 'Clients', tabPartner: 'Partner',
+  yourLink: 'Your link', copy: 'Copy link', copied: 'Copied', qr: 'QR code', copyMsg: 'Copy message', share: 'Share', dlQr: 'Download QR', close: 'Close',
   c: { signed: 'Signed up', trial: 'In trial', paying: 'Paying now', ever: 'Ever paid', churned: 'Stopped' },
   st: { signed: 'Signed up', trial: 'In trial', paying: 'Paying', churned: 'Stopped' },
   colClient: 'Client', colStatus: 'Status', colJoined: 'Joined', others: '{n} others',
-  termsTitle: 'Partner terms', termsRead: 'Read the terms', termsAccept: 'I accept the terms', termsVer: 'Version 1 · December 2026', termsLink: 'Partner terms', termsNew: 'Updated terms',
+  termsTitle: 'Partner terms', termsNew: 'Updated terms', termsRead: 'Read the terms', termsAccept: 'I accept the terms', termsVer: 'Version 1 · December 2026', termsVer2: 'Version 2 · February 2027', termsLink: 'Partner terms',
   emptyTitle: 'No one has joined through your link yet',
-  msg: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
-  msgEn: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
-  msgHe: 'אני ממליץ על MTB3A לתיעוד ההוצאות וההכנסות של העסק.\nלהרשמה: https://' + LINK,
-  addCustomer: 'Add customer', modeCreate: 'Create their account', modeLink: 'Send your link', viaLink: 'Via your link', orSend: 'Or send your link', deskEmpty: 'No customers yet',
+  viaLink: 'Via your link', addCustomer: 'Add customer', search: 'Search',
   dcols: ['Client', 'Status', 'Last filed', 'Invoices'], dSt: ['3 days late', 'Waiting on client', 'Ready', 'Ready', 'Ready'], filed: ['Oct 2026', 'Sep 2026', 'Oct 2026', 'None yet', 'Oct 2026'],
-  fName: 'Customer name', fBiz: 'Business name', fEmail: 'Email', cancel: 'Cancel', add: 'Add',
   invited: 'Invited by your accountant', joinTitle: 'Create your account', joinLead: 'Enter your email.', email: 'Email', cont: 'Continue', readTerms: 'Read the terms', have: 'Have an account?', signIn: 'Sign in',
-  sentTitle: 'Check your email', sentBody: 'We sent a link to {e}. Open it within 24 hours.', getApp: 'Get the app', orWeb: 'or on the web', scan: 'Open on your phone',
-  homeHi: 'Home',
+  sentTitle: 'Check your email', sentBody: 'We sent a link to {e}. Open it within 24 hours.', homeHi: 'Home',
   js: { valid: 'Valid link', invalid: 'Old or wrong link', signed: 'Signed in', sent: 'Email sent' },
-  pCreate: 'Create an account', pSend: 'Send code', pHave: 'I have an account', pSignIn: 'Sign in', codeTitle: 'Check your email', codeLead: 'We sent a 6-digit code to {e}.', codeLabel: 'Sign-in code', resend: 'Resend code in 42 s',
-  pTermsT: 'Terms', pTermsB: 'Terms of use and privacy policy', pAgree: 'I agree', choiceT: 'What will you track?', choiceB: 'For a business', choiceP: 'For my own expenses', capture: 'Capture', kbd: 'Keyboard',
+  pCreate: 'Create an account', pSend: 'Send code', pSignIn: 'Sign in', codeTitle: 'Check your email', codeLead: 'We sent a 6-digit code to {e}.', resend: 'Resend code in 42 s', signInBtn: 'Sign in',
+  pTermsT: 'Terms', pTermsB: 'Terms of use and privacy policy', pAgree: 'I agree', choiceT: 'What will you track?', choiceB: 'For a business', choiceP: 'For my own expenses', capture: 'Capture', kbd: 'Email keyboard (@ .)',
   ps: { link: 'From link', code: 'Code', terms: 'Terms', choice: 'Choice', signed: 'Signed in' },
-  opTitle: 'Operator', opTabs: ['Accounts', 'Firms', 'Usage', 'Partners', 'Your settings'], partners: 'Partners',
+  opTitle: 'Operator', opTabs: ['Accounts', 'Firms', 'Usage', 'Partners', 'Your settings'],
   range: ['This month', '3 months', '12 months', 'Custom'], rangeLabel: 'Sep – Nov 2026',
   src: ['All sources', 'Link', 'Created by accountant', 'Pilot', 'Manual'], csv: 'Export CSV',
-  oc: ['Partner', 'Signed up', 'Trial', 'Paid', '2nd payment', 'Kept 60 days', 'Stopped', 'Refunded', 'Net revenue', 'Earned', 'Paid %', 'Flags'],
-  total: 'Total', organic: 'No partner', flagsOnly: 'Flagged',
+  gFunnel: 'Funnel', gMoney: 'Revenue',
+  oc: ['Partner', 'Signed up', 'Paid %', 'Trial', 'Paid', '2nd payment', 'Kept 60 days', 'Stopped', 'Refunded', 'Net revenue', 'Earned', 'Flags'],
+  total: 'Total', organic: 'No partner',
   flags: { card: 'Same card', member: 'Shared member', month: '>10 in a month', payer: 'Partner pays' },
-  approved: 'Approved', linkSince: 'Current link since', rotate: 'New link', termsAt: 'Accepted terms', referrals: 'Referrals', override: 'Override', sourceL: 'Source', firstPay: 'First payment', opEmpty: 'No referrals in this period', funnelR: 'Via a partner', funnelO: 'No partner',
-  fs: ['Signed up', 'Started paying', '2nd payment', 'Kept 60 days'],
-  os: { table: 'Table', drawer: 'Partner detail', flagged: 'Flagged', empty: 'Empty period' },
-  ds: { terms: 'First time: terms', empty: 'Empty', clients: 'With clients', moment: 'Moment: Add customer' },
+  approved: 'Approved', linkSince: 'Current link since', rotate: 'New link', rotated: 'New link created', undo: 'Undo', termsAt: 'Accepted terms', referrals: 'Referrals', override: 'Override', reason: 'Reason', save: 'Save', sourceL: 'Source', firstPay: 'First payment', opEmpty: 'No referrals in this period',
+  os: { table: 'Table', drawer: 'Partner detail', empty: 'Empty period' },
+  ds: { terms: 'First time: terms', updated: 'Updated terms', empty: 'Empty', clients: 'With clients', deskTab: 'Clients tab' },
   months: { oct: 'Oct 2026', nov: 'Nov 2026', sep: 'Sep 2026', aug: 'Aug 2026' },
 }};
-const ALTS = {
- A: { ar: { name: 'أ · قسم «الشراكة» داخل دفاتر العملاء', thesis: 'الشراكة تبويب ثانٍ في مكتب المحاسب نفسه: الرابط والأعداد بجانب العملاء الذين يعمل عليهم كل يوم.', best: 'لا وجهة جديدة في القائمة؛ يرى الأعداد حيث يعمل؛ العملاء المسمَّون يفتحون دفاترهم مباشرة.', cost: 'يزيد ازدحام رأس المكتب (رقائق الضريبة والإقرار)؛ الرابط مخفي خلف تبويب.', src: 'iCount: تبويب CPA بجانب العملاء؛ Gusto: حالة الإحالة داخل لوحة الشريك نفسها.' },
-       en: { name: 'A · A Partner tab inside Client books', thesis: 'Partner is a second tab of the desk he already works in: link and counts next to the clients he serves every day.', best: 'No new destination; counts where he works; named clients open their books in one click.', cost: 'Adds weight to an already busy desk header (VAT and filing chips); the link sits behind a tab.', src: 'iCount: CPA tab beside the clients; Gusto: referral status inside the same partner dashboard.' } },
- B: { ar: { name: 'ب · صفحة «الشراكة» مستقلة مع بطاقة مشاركة كبيرة', thesis: 'صفحة خاصة من قائمة «أنت» تتصدرها بطاقة مشاركة كبيرة (QR، الرابط، الرسالة) للاجتماع وجهًا لوجه.', best: 'QR واضح في الاجتماع، تنزيل الرمز للمطبوعات، الرسالة الجاهزة بثلاث لغات؛ لا يمس المكتب.', cost: 'وجهة إضافية بعمق مستويين؛ ينساها بعد الأسبوع الأول؛ لا شيء يذكّره بها.', src: 'Xero/PartnerStack: صفحة «Refer a client» مستقلة؛ Morning: رابط فريد يُرسل بأي قناة.' },
-       en: { name: 'B · A dedicated Partner page with a big share card', thesis: 'Its own page under You, led by a large share card (QR, link, ready message) built for the face-to-face meeting.', best: 'Clear QR in a meeting, QR download for print, ready message in three languages; leaves the desk untouched.', cost: 'One more destination two levels deep; forgotten after week one; nothing brings him back.', src: 'Xero/PartnerStack: a separate "Refer a client" page; Morning: a unique link sent by any channel.' } },
- C: { ar: { name: 'ج · لحظة استباقية: الرابط في «إضافة عميل» وصفحة مختصرة', thesis: 'الرابط يظهر حين تنشأ الحاجة: داخل «إضافة عميل» كخيار ثانٍ، وفي المكتب الفارغ، وزر «رابطك» يفتح لوحة جانبية مختصرة.', best: 'يبدأ من حيث هو (لحظة ضم عميل)؛ لا صفحة لتذكّرها؛ شارة «عبر رابطك» على صف العميل.', cost: 'يخلط الإنشاء بالإحالة (فخ Gusto/Xero)؛ قد يبدو بيعيًا؛ أكثر نقاط تماس للبناء والاختبار.', src: 'بحث §2: التوصية تحدث في الاجتماع؛ Gusto: العميل المضاف من اللوحة يُحسب تلقائيًا.' },
-       en: { name: 'C · A proactive moment: link inside Add customer, plus a compact panel', thesis: 'The link appears where the need does: a second mode in Add customer, the empty desk, and a "Your link" button opening a compact side panel.', best: 'Starts where he is (bringing a client on); no page to remember; a "Via your link" badge on the client row.', cost: 'Blends creating an account with referring (the Gusto/Xero trap); can feel salesy; more touchpoints to build and test.', src: 'Research §2: recommendations happen in the meeting; Gusto: clients added from the dashboard count automatically.' } },
-};
 const CLIENTS = [
-  { ar: 'مخبز أبو سليم', en: 'Abu Saleem Bakery', st: 'paying', m: 'oct' },
-  { ar: 'صيدلية النور', en: 'Al-Nour Pharmacy', st: 'trial', m: 'nov' },
-  { ar: 'ورشة حداد للألمنيوم', en: 'Haddad Aluminium Works', st: 'paying', m: 'sep' },
-  { ar: 'مطعم بيت ستي', en: 'Beit Sitti Restaurant', st: 'signed', m: 'nov' },
-  { ar: 'مكتبة الرازي', en: 'Al-Razi Bookshop', st: 'churned', m: 'aug' },
+  { ar: 'مخبز أبو سليم', en: 'Abu Saleem Bakery', st: 'paying', m: 'oct', via: true },
+  { ar: 'ورشة حداد للألمنيوم', en: 'Haddad Aluminium Works', st: 'paying', m: 'sep', via: false },
+  { ar: 'صيدلية النور', en: 'Al-Nour Pharmacy', st: 'trial', m: 'nov', via: true },
+  { ar: 'مطعم بيت ستي', en: 'Beit Sitti Restaurant', st: 'signed', m: 'nov', via: true },
+  { ar: 'مكتبة الرازي', en: 'Al-Razi Bookshop', st: 'churned', m: 'aug', via: false },
+];
+const DESK = [
+  { ar: 'معرض الجليل للسيراميك', en: 'Galilee Ceramics', via: false },
+  { ar: 'صيدلية النور', en: 'Al-Nour Pharmacy', via: true },
+  { ar: 'مخبز أبو سليم', en: 'Abu Saleem Bakery', via: true },
+  { ar: 'مطعم بيت ستي', en: 'Beit Sitti Restaurant', via: true },
+  { ar: 'شركة عودة للتوريدات', en: 'Odeh Supplies', via: false },
 ];
 const COUNTS = { signed: 14, trial: 3, paying: 6, ever: 8, churned: 2 };
 const PARTNERS = [
-  { ar: 'مكتب الخطيب للمحاسبة', en: 'Al-Khatib Accounting', v: [14, 3, 8, 6, 5, 2, 0, '₪ 2,184', 5, '57%'], f: [], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
-  { ar: 'سمر عودة، محاسبة قانونية', en: 'Samar Odeh, CPA', v: [9, 2, 5, 4, 3, 1, 1, '₪ 1,327', 3, '56%'], f: ['card'], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
-  { ar: 'مكتب ناصر وشركاه', en: 'Nasser & Partners', v: [23, 4, 7, 5, 4, 2, 0, '₪ 1,904', 4, '30%'], f: ['month', 'member'], since: { ar: 'تشرين الأول 2026', en: 'Oct 2026' } },
-  { ar: 'رامي حدّاد', en: 'Rami Haddad', v: [3, 1, 0, 0, 0, 0, 0, '₪ 0', 0, '0%'], f: [], since: { ar: 'تشرين الثاني 2026', en: 'Nov 2026' } },
+  { ar: 'مكتب الخطيب للمحاسبة', en: 'Al-Khatib Accounting', v: [14, '57%', 3, 8, 6, 5, 2, 0, '₪ 2,184', 5], f: [], s: [9, 3, 2, 0], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
+  { ar: 'سمر عودة، محاسبة قانونية', en: 'Samar Odeh, CPA', v: [9, '56%', 2, 5, 4, 3, 1, 1, '₪ 1,327', 3], f: ['card'], s: [6, 3, 0, 0], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
+  { ar: 'مكتب ناصر وشركاه', en: 'Nasser & Partners', v: [23, '30%', 4, 7, 5, 4, 2, 0, '₪ 1,904', 4], f: ['month', 'member'], s: [17, 4, 1, 1], since: { ar: 'تشرين الأول 2026', en: 'Oct 2026' } },
+  { ar: 'رامي حدّاد', en: 'Rami Haddad', v: [3, '0%', 1, 0, 0, 0, 0, 0, '₪ 0', 0], f: [], s: [3, 0, 0, 0], since: { ar: 'تشرين الثاني 2026', en: 'Nov 2026' } },
 ];
-const TOTAL = [49, 10, 20, 15, 12, 5, 1, '₪ 5,415', 12, '41%'];
-const ORGANIC = [212, 31, 58, 41, 33, 14, 2, '₪ 9,870', '—', '27%'];
+const TOTAL = [49, '41%', 10, 20, 15, 12, 5, 1, '₪ 5,415', 12];
+const ORGANIC = [212, '27%', 31, 58, 41, 33, 14, 2, '₪ 9,870', '—'];
 const REFS = [
-  ['c_8f3a19', 'link', 'paying', 'oct', 'oct', ''], ['c_21bd07', 'provisioned', 'paying', 'sep', 'sep', ''], ['c_c44e90', 'link', 'trial', 'nov', '', ''],
-  ['c_5a0f62', 'pilot', 'paying', 'sep', 'oct', ''], ['c_9e7731', 'link', 'churned', 'aug', 'aug', ''], ['c_0b2c58', 'link', 'signed', 'nov', '', ''],
+  ['c_8f3a19', 1, 'paying', 'oct', 'oct'], ['c_21bd07', 2, 'paying', 'sep', 'sep'], ['c_c44e90', 1, 'trial', 'nov', ''],
+  ['c_5a0f62', 3, 'paying', 'sep', 'oct'], ['c_9e7731', 1, 'churned', 'aug', 'aug'], ['c_0b2c58', 1, 'signed', 'nov', ''],
 ];
-const SRCN = { ar: { link: 'الرابط', provisioned: 'أنشأه المحاسب', pilot: 'التجربة المبكرة' }, en: { link: 'Link', provisioned: 'Created by accountant', pilot: 'Pilot' } };
 
-const S = { alt: 'A', lang: 'ar', theme: null, surf: 'desk', ds: 'clients', js: 'valid', ps: 'link', os: 'table', qr: false, toast: '', panel: false, add: false, addMode: 'create', mlang: 'ar', filter: null, sel: 0, flagOnly: false, src: 0, range: 1 };
+const S = { lang: 'ar', theme: null, surf: 'desk', ds: 'clients', js: 'valid', ps: 'link', os: 'table', tab: 'partner', qr: null, qrOut: false, copied: '', toast: null, filter: 'signed', sel: 0, src: 0, range: 1, overrideRow: -1, drawerOut: false };
 let t = T.ar;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nm = (o) => o[S.lang];
+const chev = () => (S.lang === 'ar' ? '‹' : '›');
 
 function qrSvg(seed = 7) {
   // Placeholder pattern only: the real QR is generated client-side from the link (plan T8).
-  let x = seed, cells = '';
-  const n = 25;
+  let x = seed, cells = ''; const n = 25;
   const finder = (r, c) => { for (const [fr, fc] of [[0, 0], [0, n - 7], [n - 7, 0]]) { if (r >= fr && r < fr + 7 && c >= fc && c < fc + 7) { const rr = r - fr, cc = c - fc; return (rr === 0 || rr === 6 || cc === 0 || cc === 6 || (rr > 1 && rr < 5 && cc > 1 && cc < 5)) ? 1 : 0; } } return -1; };
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const f = finder(r, c); let on = f; if (f < 0) { x = (x * 1103515245 + 12345) & 0x7fffffff; on = (x >> 16) & 1; } if (on) cells += `<rect x="${c}" y="${r}" width="1" height="1"/>`; }
   return `<div class="qr" aria-label="QR"><svg viewBox="0 0 ${n} ${n}" fill="#1d1729" shape-rendering="crispEdges">${cells}</svg></div>`;
 }
 function ill(label, h = 140) { return `<div class="ill" style="height:${h}px">${esc(label)}</div>`; }
 function badge(st) { return `<span class="badge b-${st}">${esc(t.st[st])}</span>`; }
-function btn(label, act, cls = '') { return `<button type="button" class="btn ${cls}" data-act="${act}">${esc(label)}</button>`; }
+function btn(label, act, cls = '', extra = '') { return `<button type="button" class="btn ${cls}" data-act="${act}" ${extra}>${esc(label)}</button>`; }
+function copyBtn(key, label, cls = '') { const done = S.copied === key; return `<button type="button" class="btn ${cls} ${done ? 'done' : ''}" data-act="copy" data-key="${key}">${done ? '✓ ' + esc(t.copied) : esc(label)}</button>`; }
 
-/* ---------------- Portal (desk) ---------------- */
-function shell(active, inner, narrow) {
+/* ---------------- Portal ---------------- */
+function shell(active, inner) {
   const items = ['home', 'owed', 'paid', 'spent', 'clients', 'books'];
   const side = items.map((k) => `<button type="button" class="nav" ${k === active ? 'aria-current="page"' : ''}>${esc(t.nav[k])}</button>`).join('');
-  const youSub = S.alt === 'B' ? `<button type="button" class="nav sub" ${active === 'partner' ? 'aria-current="page"' : ''}>${esc(t.nav.partner)}</button>` : '';
-  return `<div class="shell"><nav class="side" aria-label="nav"><div class="brand">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</div>${side}<div class="island"><button type="button" class="nav" ${active === 'you' || active === 'partner' ? 'aria-current="page"' : ''}>${esc(t.nav.you)} · سامي الخطيب</button>${youSub}</div></nav>
+  return `<div class="shell"><nav class="side" aria-label="nav"><div class="brand">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</div>${side}<div class="island"><button type="button" class="nav" ${active === 'you' ? 'aria-current="page"' : ''}>${esc(t.nav.you)} · سامي الخطيب</button></div></nav>
   <div class="mtop"><span class="brand">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</span><button class="ib" type="button" aria-label="menu">☰</button></div>
   <div class="content">${inner}</div></div>`;
 }
-function termsGate(compact) {
-  return `<div class="card" style="max-width:${compact ? 'none' : '460px'};${compact ? '' : 'margin:40px auto;'}display:flex;flex-direction:column;gap:12px">
-    <h3>${esc(t.termsTitle)}</h3><div class="sub">${esc(t.termsVer)}</div>
+function termsGate(updated) {
+  return `<div class="card morph" style="max-width:460px;display:flex;flex-direction:column;gap:12px">
+    <h3>${esc(updated ? t.termsNew : t.termsTitle)}</h3><div class="sub">${esc(updated ? t.termsVer2 : t.termsVer)}</div>
     <div><button type="button" class="lb">${esc(t.termsRead)}</button></div>
     ${btn(t.termsAccept, 'accept', 'full')}</div>`;
 }
-function linkBar(withMsg) {
-  return `<div class="linkbar"><span class="url">${LINK}</span>${btn(t.copy, 'copy')}${btn(t.qr, 'qr', 'sec')}${withMsg ? btn(t.copyMsg, 'copymsg', 'sec') : ''}</div>`;
-}
 function countChips() {
-  return `<div class="chips" role="group">${Object.keys(COUNTS).map((k) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${esc(t.c[k])}<span class="n num">${COUNTS[k]}</span></button>`).join('')}</div>`;
+  return `<div class="chips" role="radiogroup">${Object.keys(COUNTS).map((k) => `<button type="button" class="chip" role="radio" data-filter="${k}" aria-checked="${S.filter === k}" aria-pressed="${S.filter === k}">${esc(t.c[k])}<span class="n num">${COUNTS[k]}</span></button>`).join('')}</div>`;
+}
+function namedRows() {
+  return CLIENTS.filter((c) => S.filter === 'signed' || c.st === S.filter || (S.filter === 'ever' && (c.st === 'paying' || c.st === 'churned')));
 }
 function namedTable(narrow) {
-  const rows = CLIENTS.filter((c) => !S.filter || S.filter === 'signed' || c.st === S.filter || (S.filter === 'ever' && (c.st === 'paying' || c.st === 'churned')));
-  if (narrow) {
-    return `<div class="tbl-wrap">${rows.map((c) => `<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line)"><div style="flex:1;min-width:0"><div class="name">${esc(nm(c))}</div><div class="sub">${esc(t.months[c.m])}</div></div>${badge(c.st)}</div>`).join('')}<div class="more">${esc(t.others.replace('{n}', COUNTS.signed - CLIENTS.length))}</div></div>`;
-  }
-  return `<div class="tbl-wrap"><table><thead><tr><th>${esc(t.colClient)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colJoined)}</th></tr></thead><tbody>
-  ${rows.map((c) => `<tr class="row"><td class="name">${esc(nm(c))}</td><td>${badge(c.st)}</td><td class="sub">${esc(t.months[c.m])}</td></tr>`).join('')}
-  </tbody></table><div class="more">${esc(t.others.replace('{n}', COUNTS.signed - CLIENTS.length))}</div></div>`;
-}
-function emptyBlock(h = 150) {
-  return `<div class="card" style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;padding:28px 16px">${ill('Claude Design brief 1 · Partner empty state', h)}<h3 style="font-size:var(--text-headline)">${esc(t.emptyTitle)}</h3></div>`;
-}
-function deskTable(narrow, viaBadges) {
-  const rows = CLIENTS.slice(0, 5);
-  if (narrow) return `<div class="tbl-wrap">${rows.map((c, i) => `<div style="display:flex;gap:10px;align-items:center;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line)"><div style="flex:1;min-width:0"><div class="name">${esc(nm(c))} ${viaBadges && i < 3 ? `<span class="badge b-via">${esc(t.viaLink)}</span>` : ''}</div><div class="sub">${esc(t.filed[i])}</div></div><span class="sub">${esc(t.dSt[i])}</span></div>`).join('')}</div>`;
-  return `<div class="tbl-wrap"><table><thead><tr>${t.dcols.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((c, i) => `<tr class="row"><td><span class="name">${esc(nm(c))}</span> ${viaBadges && i < 3 ? `<span class="badge b-via">${esc(t.viaLink)}</span>` : ''}</td><td class="sub">${esc(t.dSt[i])}</td><td class="sub">${esc(t.filed[i])}</td><td class="n">${[12, 4, 9, 0, 7][i] || '·'}</td></tr>`).join('')}</tbody></table></div>`;
+  const rows = namedRows();
+  const others = `<div class="more">${esc(t.others.replace('{n}', COUNTS.signed - CLIENTS.length))}</div>`;
+  if (narrow) return `<div class="tbl-wrap">${rows.map((c) => `<div class="row" style="display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line);cursor:pointer"><div style="flex:1;min-width:0"><div class="name">${esc(nm(c))}</div><div class="sub">${esc(t.months[c.m])}</div></div>${badge(c.st)}<span class="chev">${chev()}</span></div>`).join('')}${S.filter === 'signed' ? others : ''}</div>`;
+  return `<div class="tbl-wrap"><table><thead><tr><th>${esc(t.colClient)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colJoined)}</th><th></th></tr></thead><tbody>
+  ${rows.map((c) => `<tr class="row"><td class="name">${esc(nm(c))}</td><td>${badge(c.st)}</td><td class="sub">${esc(t.months[c.m])}</td><td class="chev">${chev()}</td></tr>`).join('')}
+  </tbody></table>${S.filter === 'signed' ? others : ''}</div>`;
 }
 function partnerBody(narrow) {
-  if (S.ds === 'terms') return termsGate(narrow);
+  if (S.ds === 'terms' || S.ds === 'updated') return termsGate(S.ds === 'updated');
+  const bar = `<div class="card ${S.justAccepted ? 'morph' : ''}" style="margin-bottom:14px;display:flex;flex-direction:column;gap:10px"><div class="sub">${esc(t.yourLink)}</div>
+    ${narrow ? `<span class="url" data-act="copy" data-key="url">${LINK}</span><div style="display:flex;gap:8px">${btn(t.share, 'share')}${btn(t.qr, 'qr', 'sec')}</div>`
+    : `<div class="linkbar"><span class="url" data-act="copy" data-key="url" title="${esc(t.copy)}">${LINK}</span>${copyBtn('link', t.copy)}${btn(t.qr, 'qr', 'sec')}${copyBtn('msg', t.copyMsg, 'sec')}</div>`}</div>`;
   const footer = `<div class="foot"><button type="button" class="lb">${esc(t.termsLink)}</button></div>`;
-  if (S.alt === 'A') {
-    const bar = `<div class="card" style="margin-bottom:14px;display:flex;flex-direction:column;gap:10px"><div class="sub">${esc(t.yourLink)}</div>${narrow ? `<span class="url">${LINK}</span><div style="display:flex;gap:8px">${btn(t.share, 'share')}${btn(t.qr, 'qr', 'sec')}</div>` : linkBar(true)}</div>`;
-    if (S.ds === 'empty') return bar + emptyBlock() + footer;
-    return bar + countChips() + namedTable(narrow) + footer;
-  }
-  if (S.alt === 'B') {
-    const shareCard = `<div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:stretch"><div class="sub">${esc(t.yourLink)}</div>
-      <div style="width:${narrow ? '60%' : '72%'};margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span>
-      ${narrow ? `<div style="display:flex;gap:8px">${btn(t.share, 'share', 'full')}</div><div style="display:flex;gap:8px;justify-content:center">${btn(t.copy, 'copy', 'sec sm')}${btn(t.qr, 'qr', 'sec sm')}</div>`
-      : `<div style="display:flex;gap:8px;flex-wrap:wrap">${btn(t.copy, 'copy')}${btn(t.qr, 'qr', 'sec')}${btn(t.dlQr, 'dl', 'sec')}</div>
-      <div class="sub">${esc(t.msgLang)}</div><div class="seg" role="group">${['ar', 'en', 'he'].map((l) => `<button type="button" data-mlang="${l}" aria-pressed="${S.mlang === l}">${{ ar: 'العربية', en: 'English', he: 'עברית' }[l]}</button>`).join('')}</div>
-      <div class="msg" dir="${S.mlang === 'en' ? 'ltr' : 'rtl'}">${esc(S.mlang === 'ar' ? T.ar.msg : S.mlang === 'en' ? T.en.msg : T.ar.msgHe)}</div>${btn(t.copyMsg, 'copymsg', 'sec')}`}</div>`;
-    const right = S.ds === 'empty' ? emptyBlock(170)
-      : `<div class="tiles" style="margin-bottom:14px">${Object.keys(COUNTS).map((k) => `<div class="tile"><div class="v num">${COUNTS[k]}</div><div class="l">${esc(t.c[k])}</div></div>`).join('')}</div>${namedTable(narrow)}`;
-    return `<div class="cols2">${shareCard}<div>${right}</div></div>${footer}`;
-  }
-  // C: compact panel content
-  const inline = `<div class="inline-counts">${Object.keys(COUNTS).map((k) => `${esc(t.c[k])} <b>${COUNTS[k]}</b>`).join(' · ')}</div>`;
-  return `<div style="width:62%;margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span><div style="display:flex;gap:8px;flex-wrap:wrap">${btn(narrow ? t.share : t.copy, narrow ? 'share' : 'copy')}${btn(t.copyMsg, 'copymsg', 'sec')}${btn(t.qr, 'qr', 'sec')}</div>
-   ${S.ds === 'empty' ? `<div style="text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">${ill('Claude Design brief 1 · Partner empty state (compact)', 110)}<h3>${esc(t.emptyTitle)}</h3></div>` : inline + namedTable(true)}
-   <div><button type="button" class="lb">${esc(t.termsLink)}</button></div>`;
+  if (S.ds === 'empty') return bar + `<div class="card" style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;padding:28px 16px">${ill('Claude Design brief 1 · Partner empty state', narrow ? 120 : 160)}<h3 style="font-size:var(--text-headline)">${esc(t.emptyTitle)}</h3></div>` + footer;
+  return bar + countChips() + namedTable(narrow) + footer;
+}
+function deskTable(narrow) {
+  const via = (d) => (d.via ? ` <span class="badge b-via">${esc(t.viaLink)}</span>` : '');
+  if (narrow) return `<div class="tbl-wrap">${DESK.map((d, i) => `<div style="display:flex;gap:10px;align-items:center;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line)"><div style="flex:1;min-width:0"><div class="name">${esc(nm(d))}${via(d)}</div><div class="sub">${esc(t.filed[i])}</div></div><span class="sub">${esc(t.dSt[i])}</span></div>`).join('')}</div>`;
+  return `<div class="tbl-wrap"><table><thead><tr>${t.dcols.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${DESK.map((d, i) => `<tr class="row"><td><span class="name">${esc(nm(d))}</span>${via(d)}</td><td class="sub">${esc(t.dSt[i])}</td><td class="sub">${esc(t.filed[i])}</td><td class="n">${[12, 4, 9, 0, 7][i] || '·'}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function deskSurface(narrow) {
-  let inner, active = 'books';
-  if (S.alt === 'A') {
-    inner = `<div class="hdr"><h2>${esc(t.booksTitle)}</h2></div>
-      <div class="seg" role="group" style="margin-bottom:16px"><button type="button" data-tab="clients" aria-pressed="false">${esc(t.tabClients)} <span class="num">12</span></button><button type="button" aria-pressed="true">${esc(t.tabPartner)}</button></div>
-      ${partnerBody(narrow)}`;
-  } else if (S.alt === 'B') {
-    active = 'partner';
-    inner = `<div class="crumb">${esc(t.youCrumb)} ›</div><div class="hdr"><h2>${esc(t.partnerTitle)}</h2></div>${partnerBody(narrow)}`;
-  } else {
-    const empty = S.ds === 'empty';
-    inner = `<div class="hdr"><h2>${esc(t.booksTitle)}</h2>${narrow ? `<button type="button" class="btn sec sm" data-act="panel">${esc(t.yourLink)}</button>` : `${btn(t.yourLink, 'panel', 'sec')}${btn(t.addCustomer, 'add')}`}</div>
-      ${empty ? `<div class="card" style="text-align:center;padding:40px 16px;display:flex;flex-direction:column;gap:12px;align-items:center"><h3>${esc(t.deskEmpty)}</h3>${btn(t.addCustomer, 'add')}<button type="button" class="lb" data-act="panel">${esc(t.orSend)}</button></div>` : deskTable(narrow, true)}
-      ${narrow ? `<div style="margin-top:14px">${btn(t.addCustomer, 'add', 'full')}</div>` : ''}`;
-    if (S.panel || S.ds === 'terms') {
-      const body = S.ds === 'terms' ? termsGate(true) : partnerBody(narrow);
-      inner += narrow ? `<div class="overlay" data-act="closeAll"></div><div class="sheet"><div class="grab"></div><div class="dh"><h3>${esc(t.yourLink)}</h3><button class="ib" type="button" data-act="closeAll" aria-label="${esc(t.close)}">✕</button></div><div class="db">${body}</div></div>`
-        : `<div class="overlay" data-act="closeAll"></div><aside class="drawer"><div class="dh"><h3>${esc(t.yourLink)}</h3><button class="ib" type="button" data-act="closeAll" aria-label="${esc(t.close)}">✕</button></div><div class="db">${body}</div></aside>`;
-    }
-    if (S.add) {
-      const modes = `<div class="seg" role="group"><button type="button" data-mode="create" aria-pressed="${S.addMode === 'create'}">${esc(t.modeCreate)}</button><button type="button" data-mode="link" aria-pressed="${S.addMode === 'link'}">${esc(t.modeLink)}</button></div>`;
-      const body = S.addMode === 'create'
-        ? `<div class="fg"><label>${esc(t.fName)}</label><input value=""></div><div class="fg"><label>${esc(t.fBiz)}</label><input></div><div class="fg"><label>${esc(t.fEmail)}</label><input dir="ltr"></div>`
-        : `<div style="width:60%;margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span><div style="display:flex;gap:8px;flex-wrap:wrap">${btn(narrow ? t.share : t.copy, narrow ? 'share' : 'copy')}${btn(t.copyMsg, 'copymsg', 'sec')}</div>`;
-      const foot = S.addMode === 'create' ? `<div class="df"><button type="button" class="btn sec" data-act="closeAll">${esc(t.cancel)}</button><button type="button" class="btn">${esc(t.add)}</button></div>` : '';
-      inner += narrow ? `<div class="overlay" data-act="closeAll"></div><div class="sheet"><div class="grab"></div><div class="dh"><h3>${esc(t.addCustomer)}</h3><button class="ib" type="button" data-act="closeAll">✕</button></div><div class="db">${modes}${body}</div>${foot}</div>`
-        : `<div class="overlay" data-act="closeAll"></div><aside class="drawer"><div class="dh"><h3>${esc(t.addCustomer)}</h3><button class="ib" type="button" data-act="closeAll">✕</button></div><div class="db">${modes}${body}</div>${foot}</aside>`;
-    }
-  }
-  return shell(active, inner, narrow) + overlays();
+  const clientsTab = S.tab === 'clients';
+  const inner = `<div class="hdr"><h2>${esc(t.booksTitle)}</h2>${clientsTab ? btn(t.addCustomer, 'none') : ''}</div>
+    <div class="seg" role="tablist" style="margin-bottom:16px"><button type="button" role="tab" data-tab="clients" aria-pressed="${clientsTab}" aria-selected="${clientsTab}">${esc(t.tabClients)} <span class="num">12</span></button><button type="button" role="tab" data-tab="partner" aria-pressed="${!clientsTab}" aria-selected="${!clientsTab}">${esc(t.tabPartner)}</button></div>
+    <div class="sub" style="font-family:var(--m-font-num);direction:ltr;text-align:start;margin:-8px 0 12px;opacity:.6">/client-books${clientsTab ? '' : '?view=partner'}</div>
+    ${clientsTab ? deskTable(narrow) : partnerBody(narrow)}`;
+  return shell('books', inner) + overlays();
 }
 function overlays() {
   let h = '';
-  if (S.qr) h += `<div class="qrfull" role="dialog" aria-label="QR">${qrSvg()}<span class="url" style="flex:none;max-width:100%">${LINK}</span>${btn(t.close, 'closeQr', 'sec')}</div>`;
-  if (S.toast) h += `<div class="toast" role="status">${esc(S.toast)}</div>`;
+  if (S.qr) h += `<div class="qrfull ${S.qrOut ? 'out' : ''}" role="dialog" aria-modal="true" aria-label="QR" style="--ox:${S.qr.x}px;--oy:${S.qr.y}px">${qrSvg()}<span class="url" style="flex:none;max-width:100%">${LINK}</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${btn(t.dlQr, 'dl', 'sec')}${btn(t.close, 'closeQr')}</div></div>`;
+  if (S.toast) h += `<div class="toast" role="status">${esc(S.toast.msg)}${S.toast.undo ? `<button type="button" data-act="undo">${esc(t.undo)}</button>` : ''}</div>`;
   return h;
 }
 
-/* ---------------- /join web ---------------- */
-function joinForm(withChip) {
-  if (S.js === 'sent') return `<h1>${esc(t.sentTitle)}</h1><p>${esc(t.sentBody.replace('{e}', ''))}<bdi dir="ltr" class="mono">samer@alnour-pharmacy.ps</bdi></p>`;
-  return `${withChip && S.js === 'valid' ? `<div><span class="chipline"><i aria-hidden="true"></i>${esc(t.invited)}</span></div>` : ''}
-    <h1>${esc(t.joinTitle)}</h1><div class="sub">${esc(t.joinLead)}</div>
-    <div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>
-    ${btn(t.cont, 'joinSend', 'full')}
-    <div><button type="button" class="lb">${esc(t.readTerms)}</button></div>
-    <div class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.signIn)}</button></div>`;
-}
+/* ---------------- /join ---------------- */
 function joinPage(narrow) {
+  if (S.js === 'signed') return shell('home', `<div class="hdr"><h2>${esc(t.homeHi)}</h2></div><div class="card" style="min-height:200px;display:grid;place-items:center;color:var(--m-ink2)">…</div>`);
   const brand = `<div class="brand" style="padding:16px 20px 0">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</div>`;
-  if (S.js === 'signed') {
-    return shell('home', `<div class="hdr"><h2>${esc(t.homeHi)}</h2></div><div class="card" style="min-height:200px;display:grid;place-items:center;color:var(--m-ink2)">…</div>`, narrow);
-  }
-  if (S.alt === 'A') return `${brand}<div class="auth">${joinForm(true)}</div>`;
-  if (S.alt === 'B') return `${brand}<div class="joinB">${ill('Claude Design brief 2 · /join hero', narrow ? 180 : 420)}<div class="auth" style="margin:0">${joinForm(true)}</div></div>`;
-  // C: app-first
-  if (S.js === 'sent') return `${brand}<div class="auth">${joinForm(true)}</div>`;
-  if (narrow) return `${brand}<div class="auth">${S.js === 'valid' ? `<div><span class="chipline"><i aria-hidden="true"></i>${esc(t.invited)}</span></div>` : ''}<h1>${esc(t.joinTitle)}</h1>
-     <div class="store"><span>App Store</span><span>Google Play</span></div><div class="divider">${esc(t.orWeb)}</div>
-     <div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>${btn(t.cont, 'joinSend', 'full')}
-     <div><button type="button" class="lb">${esc(t.readTerms)}</button></div><div class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.signIn)}</button></div></div>`;
-  return `${brand}<div class="joinB" style="grid-template-columns:1fr 280px"><div class="auth" style="margin:0">${joinForm(true)}</div><div class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px"><div class="sub">${esc(t.scan)}</div>${qrSvg(11)}<div class="store"><span>App Store</span><span>Google Play</span></div></div></div>`;
+  const body = S.js === 'sent'
+    ? `<h1>${esc(t.sentTitle)}</h1><p>${esc(t.sentBody.split('{e}')[0])}<bdi dir="ltr" class="mono">samer@alnour-pharmacy.ps</bdi>${esc(t.sentBody.split('{e}')[1])}</p>`
+    : `${S.js === 'valid' ? `<div><span class="chipline"><i aria-hidden="true"></i>${esc(t.invited)}</span></div>` : ''}
+      <h1>${esc(t.joinTitle)}</h1><div class="sub">${esc(t.joinLead)}</div>
+      <div class="fg"><label for="je${narrow ? 1 : 2}">${esc(t.email)}</label><input id="je${narrow ? 1 : 2}" class="focus" dir="ltr" type="email" autocomplete="email" inputmode="email" value="samer@alnour-pharmacy.ps"></div>
+      ${btn(t.cont, 'joinSend', 'full')}
+      <div><button type="button" class="lb">${esc(t.readTerms)}</button></div>
+      <div class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.signIn)}</button></div>`;
+  return `${brand}<div class="auth morph">${body}</div>`;
 }
 
-/* ---------------- Phone (Flutter) ---------------- */
+/* ---------------- Phone ---------------- */
 function phoneScreen() {
   const st = `<div class="status"><span>9:41</span><span>●●● ▮</span></div>`;
   const chip = `<span class="chipline" style="align-self:flex-start"><i aria-hidden="true"></i>${esc(t.invited)}</span>`;
+  const back = S.lang === 'ar' ? '→' : '←';
   let body = '', kbd = false;
-  if (S.ps === 'link') {
-    if (S.alt === 'A') body = `<div class="pbody"><div style="height:40px"></div>${chip}<div class="ph1">${esc(t.pCreate)}</div><div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>${btn(t.pSend, 'pNext', 'full')}<div style="margin-top:auto;text-align:center" class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.pSignIn)}</button></div></div>`;
-    else if (S.alt === 'B') body = `<div class="pbody">${ill('Claude Design brief 2 · /join hero (phone crop)', 300)}${chip}<div class="ph1">${esc(t.pCreate)}</div><div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">${btn(t.pCreate, 'pNext', 'full')}<button type="button" class="btn ghost full">${esc(t.pHave)}</button></div></div>`;
-    else { kbd = true; body = `<div class="pbar"><button class="ib" type="button">✕</button><h2>${esc(t.pCreate)}</h2><span style="width:44px"></span></div><div class="pbody">${chip}<div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharm|"></div>${btn(t.pSend, 'pNext', 'full')}</div>`; }
-  } else if (S.ps === 'code') {
-    kbd = true; body = `<div class="pbar"><button class="ib" type="button" data-act="pBack">${S.lang === 'ar' ? '→' : '←'}</button><h2></h2><span style="width:44px"></span></div><div class="pbody"><div class="ph1" style="font-size:1.4rem">${esc(t.codeTitle)}</div><div class="sub">${esc(t.codeLead.replace('{e}', ''))}<bdi dir="ltr">samer@alnour-pharmacy.ps</bdi></div><div class="otp"><span>4</span><span>8</span><span>1</span><span class="on"></span><span></span><span></span></div><div class="sub" style="text-align:center">${esc(t.resend)}</div>${btn(t.cont, 'pNext', 'full')}</div>`;
-  } else if (S.ps === 'terms') {
-    body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.pTermsT)}</div><button type="button" class="lb" style="align-self:flex-start">${esc(t.pTermsB)}</button><div style="margin-top:auto">${btn(t.pAgree, 'pNext', 'full')}</div></div>`;
-  } else if (S.ps === 'choice') {
-    body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.choiceT)}</div><button type="button" class="card" style="text-align:start;min-height:72px;cursor:pointer" data-act="pNext">${esc(t.choiceB)}</button><button type="button" class="card" style="text-align:start;min-height:72px">${esc(t.choiceP)}</button></div>`;
-  } else {
-    body = `<div class="pbar"><h2>${esc(t.capture)}</h2></div><div class="pbody"><div class="card" style="flex:1;display:grid;place-items:center;color:var(--m-ink2)">₪ 0</div></div>`;
-  }
+  if (S.ps === 'link') { kbd = true; body = `<div class="pbar"><button class="ib" type="button" aria-label="${esc(t.close)}">✕</button><h2></h2><button type="button" class="lb">${esc(t.pSignIn)}</button></div><div class="pbody">${chip}<div class="ph1">${esc(t.pCreate)}</div><div class="fg"><label>${esc(t.email)}</label><input class="focus" dir="ltr" value="samer@alnour-pharmacy.ps"></div>${btn(t.pSend, 'pNext', 'full')}</div>`; }
+  else if (S.ps === 'code') { kbd = true; body = `<div class="pbar"><button class="ib" type="button" data-act="pBack" aria-label="back">${back}</button><h2></h2><span style="width:44px"></span></div><div class="pbody"><div class="ph1" style="font-size:1.4rem">${esc(t.codeTitle)}</div><div class="sub">${esc(t.codeLead.split('{e}')[0])}<bdi dir="ltr">samer@alnour-pharmacy.ps</bdi>${esc(t.codeLead.split('{e}')[1])}</div><div class="otp"><span>4</span><span>8</span><span>1</span><span class="on"></span><span></span><span></span></div><div class="sub" style="text-align:center">${esc(t.resend)}</div>${btn(t.signInBtn, 'pNext', 'full')}</div>`; }
+  else if (S.ps === 'terms') body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.pTermsT)}</div><button type="button" class="lb" style="align-self:flex-start">${esc(t.pTermsB)}</button><div style="margin-top:auto">${btn(t.pAgree, 'pNext', 'full')}</div></div>`;
+  else if (S.ps === 'choice') body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.choiceT)}</div><button type="button" class="card" style="text-align:start;min-height:72px;cursor:pointer" data-act="pNext">${esc(t.choiceB)}</button><button type="button" class="card" style="text-align:start;min-height:72px">${esc(t.choiceP)}</button></div>`;
+  else body = `<div class="pbar"><h2>${esc(t.capture)}</h2></div><div class="pbody"><div class="card" style="flex:1;display:grid;place-items:center;color:var(--m-ink2)">₪ 0</div></div>`;
   return `${st}${body}${kbd ? `<div class="kbd">${esc(t.kbd)}</div>` : ''}<div class="homebar"></div>`;
 }
 
 /* ---------------- Operator ---------------- */
 function flagsCell(f) { return f.length ? f.map((k) => `<span class="badge b-flag">${esc(t.flags[k])}</span>`).join(' ') : '<span class="sub">·</span>'; }
-function opTable(rows) {
-  const head = `<tr>${t.oc.map((h, i) => `<th class="${i && i < 11 ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr>`;
+function opTable() {
+  const head = `<tr><th></th><th class="grp-h" colspan="8">${esc(t.gFunnel)}</th><th class="grp-h" colspan="2">${esc(t.gMoney)}</th><th></th></tr><tr>${t.oc.map((h, i) => `<th class="${i && i < 11 ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr>`;
   const r = (label, v, f, cls, i) => `<tr class="${cls}" ${i !== undefined ? `data-sel="${i}"` : ''}><td class="name">${esc(label)}</td>${v.map((x) => `<td class="n">${esc(x === 0 ? '·' : x)}</td>`).join('')}<td>${f ? flagsCell(f) : ''}</td></tr>`;
-  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>
-   ${S.os === 'empty' ? `<tr><td colspan="12" style="text-align:center;color:var(--m-ink2)">${esc(t.opEmpty)}</td></tr>` : rows.map((p) => r(nm(p), p.v, p.f, 'row', PARTNERS.indexOf(p))).join('') + r(t.total, TOTAL, null, 'tot') + r(t.organic, ORGANIC, null, 'org')}
-  </tbody></table></div>`;
+  const body = S.os === 'empty' ? `<tr><td colspan="12" style="text-align:center;color:var(--m-ink2)">${esc(t.opEmpty)}</td></tr>`
+    : PARTNERS.map((p, i) => r(nm(p), p.v, p.f, 'row', i)).join('') + r(t.total, TOTAL, null, 'tot') + r(t.organic, ORGANIC, null, 'org');
+  return `<div class="tbl-wrap"><table class="sticky1"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 function partnerDetail(p) {
+  const split = t.src.slice(1).map((s, i) => `<span class="badge b-signed">${esc(s)} <span class="num">${p.s[i]}</span></span>`).join('');
   return `<dl class="kv"><dt>${esc(t.approved)}</dt><dd>${esc(nm(p.since))}</dd><dt>${esc(t.termsAt)}</dt><dd>${esc(nm(p.since))}</dd><dt>${esc(t.linkSince)}</dt><dd>${esc(nm(p.since))} · <span class="mono ltr">…/join/7KQ4M2XD9P</span></dd></dl>
-   <div style="display:flex;gap:8px;flex-wrap:wrap">${btn(t.rotate, 'none', 'sec sm')}</div>
+   <div>${btn(t.rotate, 'rotate', 'sec sm')}</div>
+   <div class="split">${split}</div>
    <h4>${esc(t.referrals)}</h4>
    <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>${esc(t.sourceL)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colJoined)}</th><th>${esc(t.firstPay)}</th><th></th></tr></thead><tbody>
-   ${REFS.map((x) => `<tr><td class="mono ltr" style="font-size:var(--text-label)">${x[0]}</td><td class="sub">${esc(SRCN[S.lang][x[1]])}</td><td>${badge(x[2])}</td><td class="sub">${esc(t.months[x[3]])}</td><td class="sub">${x[4] ? esc(t.months[x[4]]) : '—'}</td><td><button type="button" class="lb">${esc(t.override)}</button></td></tr>`).join('')}
+   ${REFS.map((x, i) => `<tr><td class="mono ltr" style="font-size:var(--text-label)">${x[0]}</td><td class="sub">${esc(t.src[x[1]])}</td><td>${badge(x[2])}</td><td class="sub">${esc(t.months[x[3]])}</td><td class="sub">${x[4] ? esc(t.months[x[4]]) : '—'}</td><td><button type="button" class="lb" data-act="override" data-i="${i}">${esc(t.override)}</button></td></tr>${S.overrideRow === i ? `<tr><td colspan="6"><div class="reason"><input placeholder="${esc(t.reason)}" aria-label="${esc(t.reason)}">${btn(t.save, 'saveOverride', 'sm')}</div></td></tr>` : ''}`).join('')}
    </tbody></table></div>`;
 }
 function operatorSurface() {
-  let rows = PARTNERS.filter((p) => !(S.os === 'flagged' || S.flagOnly) || p.f.length);
   const tabs = `<div class="optabs">${t.opTabs.map((x, i) => `<span class="${i === 3 ? 'on' : ''}">${esc(x)}</span>`).join('')}</div>`;
   const bar = `<div class="opbar"><div class="seg" role="group">${t.range.map((x, i) => `<button type="button" data-range="${i}" aria-pressed="${S.range === i}">${esc(x)}</button>`).join('')}</div><span class="sub">${esc(t.rangeLabel)}</span><span style="margin-inline-start:auto"></span>${btn(t.csv, 'none', 'sec')}</div>
-    <div class="chips">${t.src.map((x, i) => `<button type="button" class="chip" data-src="${i}" aria-pressed="${S.src === i}">${esc(x)}</button>`).join('')}${S.alt === 'C' ? `<button type="button" class="chip" data-act="flagOnly" aria-pressed="${S.flagOnly || S.os === 'flagged'}">${esc(t.flagsOnly)}<span class="n">2</span></button>` : ''}</div>`;
-  let body = '';
-  if (S.alt === 'B') {
-    const pct = [[49, 212], [20, 58], [15, 41], [12, 33]];
-    body += `<div class="funnel">${t.fs.map((l, i) => `<div class="fstep"><div class="l">${esc(l)}</div><div><b class="num">${pct[i][0]}</b> <span class="sub">· ${esc(t.funnelO)} <span class="num">${pct[i][1]}</span></span></div><div class="bar"><i style="width:${Math.round(pct[i][0] / 49 * 100)}%"></i></div><div class="bar o"><i style="width:${Math.round(pct[i][1] / 212 * 100)}%"></i></div></div>`).join('')}</div>`;
-  }
-  if (S.alt === 'C') {
-    const sel = PARTNERS[S.sel] || PARTNERS[0];
-    body += `<div class="md"><div class="tbl-wrap plist">${S.os === 'empty' ? `<div class="more">${esc(t.opEmpty)}</div>` : rows.map((p) => `<button type="button" data-sel="${PARTNERS.indexOf(p)}" aria-current="${p === sel}"><span><span class="name">${esc(nm(p))}</span><br><span class="sub">${esc(t.oc[1])} <span class="num">${p.v[0]}</span> · ${esc(t.oc[3])} <span class="num">${p.v[2]}</span> · <span class="num">${p.v[7]}</span></span></span>${p.f.length ? `<span class="badge b-flag">${p.f.length}</span>` : ''}</button>`).join('') + `<div class="more">${esc(t.total)} <span class="num">49 · 20 · ₪ 5,415</span><br>${esc(t.organic)} <span class="num">212 · 58 · 27%</span></div>`}</div>
-      <div class="card" style="display:flex;flex-direction:column;gap:12px"><h3>${esc(nm(sel))}</h3>${flagsCell(sel.f)}${partnerDetail(sel)}</div></div>`;
-    return shell('you', `<div class="hdr"><h2>${esc(t.opTitle)}</h2></div>${tabs}${bar}${body}`, false);
-  }
-  body += opTable(rows);
-  let inner = `<div class="hdr"><h2>${esc(t.opTitle)}</h2></div>${tabs}${bar}${body}`;
-  if (S.os === 'drawer') { const p = PARTNERS[S.sel]; inner += `<div class="overlay" data-act="closeOp"></div><aside class="drawer" style="width:min(620px,100%)"><div class="dh"><h3>${esc(nm(p))}</h3><button class="ib" type="button" data-act="closeOp">✕</button></div><div class="db">${flagsCell(p.f)}${partnerDetail(p)}</div></aside>`; }
-  return shell('you', inner, false);
+    <div class="chips" role="radiogroup">${t.src.map((x, i) => `<button type="button" class="chip" data-src="${i}" aria-pressed="${S.src === i}">${esc(x)}</button>`).join('')}</div>`;
+  let inner = `<div class="hdr"><h2>${esc(t.opTitle)}</h2></div>${tabs}${bar}${opTable()}`;
+  if (S.os === 'drawer') { const p = PARTNERS[S.sel]; inner += `<div class="overlay" data-act="closeOp"></div><aside class="drawer ${S.drawerOut ? 'out' : ''}" style="width:min(620px,100%)"><div class="dh"><h3>${esc(nm(p))}</h3><button class="ib" type="button" data-act="closeOp" aria-label="${esc(t.close)}">✕</button></div><div class="db">${flagsCell(p.f)}${partnerDetail(p)}</div></aside>`; }
+  return shell('you', inner) + overlays();
 }
 
 /* ---------------- page ---------------- */
 const CAPS = {
-  desk: { ar: 'انقر: «أوافق» ← فارغ ← عرض «مع عملاء»؛ رقائق الأعداد تصفّي القائمة؛ «رمز QR» ملء الشاشة للاجتماع؛ «نسخ» يعرض إشعارًا هادئًا. لا مبالغ في أي مكان.', en: 'Click: Accept → empty → switch to "With clients"; count chips filter the list; "QR code" goes full screen for the meeting; Copy shows a quiet toast. No amounts anywhere.' },
-  m375: { ar: 'عرض 375 للبوابة: «مشاركة» تفتح ورقة المشاركة الأصلية للجهاز (navigator.share).', en: 'Portal at 375: Share opens the device share sheet (navigator.share).' },
-  join: { ar: 'الرابط القديم/الخاطئ يعرض تسجيلًا عاديًا دون رسالة خطأ (الرمز يُهمل). المسجَّل دخوله يُحوَّل إلى الرئيسية ولا يُنسب شيء. لا ملفات تعريف ارتباط: الرمز يُحمل في الذاكرة وجسم الطلب.', en: 'An old or wrong code shows plain sign-up, no error (the code is dropped). Signed in → redirected to Home, nothing attributed. No cookies: the code rides in memory and the request body.' },
-  phone: { ar: 'الرابط يفتح التطبيق (رابط عالمي). إن كان مسجَّل الدخول: يفتح التسجيل كالمعتاد ولا شيء آخر. حساب قائم يُدخل البريد: يسجّل الدخول ولا يُنسب. انقر الزر للتقدّم.', en: 'The universal link opens the app. Signed in: opens Capture, nothing else. An existing account entering its email just signs in, nothing attributed. Tap the button to advance.' },
-  op: { ar: 'المبالغ بالشيكل هنا فقط. «بدون شريك» خط الأساس العضوي للفترة نفسها. التنبيهات لا تغيّر الحالة. CSV بلا أسماء أو بريد (معرّف مجهول). المصادر تنتظر قرار D-1.', en: '₪ only here. "No partner" is the organic baseline for the same period. Flags never change status. CSV has no names or emails (anonymised id). Source chips wait on decision D-1.' },
+  desk: { ar: 'انقر: «أوافق» ← فارغ ← «مع عملاء». الرقائق اختيار واحد. «رمز QR» يكبر من زره (وفيه «تنزيل الرمز»). «نسخ» يتأكد على الزر. تبويب «العملاء» يُظهر شارة «عبر رابطك». لا مبالغ.', en: 'Click: Accept → empty → "With clients". Chips are single select. "QR code" grows from its button (Download QR inside). Copy confirms on the button. The Clients tab shows the "Via your link" badge. No amounts.' },
+  m375: { ar: 'عرض 375: «مشاركة» تفتح ورقة المشاركة في الجهاز (navigator.share) مع الرسالة؛ النقر على الرابط ينسخه.', en: 'At 375: Share opens the device share sheet (navigator.share) with the message; tapping the link copies it.' },
+  join: { ar: 'الرابط القديم/الخاطئ: تسجيل عادي بلا شريحة ولا خطأ. المسجَّل دخوله ← الرئيسية. لا ملفات تعريف ارتباط. الحقل مركَّز بلوحة بريد.', en: 'Old/wrong link: plain sign-up, no chip, no error. Signed in → Home. No cookies. Field focused with an email keyboard.' },
+  phone: { ar: 'الرابط العالمي يفتح «أنشئ حسابًا» والحقل مركَّز. ✕ يعود إلى تسجيل الدخول العادي (الرمز يُهمل). حساب قائم: يسجّل الدخول فقط. انقر الزر للتقدّم.', en: 'The universal link opens Create an account with the field focused. ✕ returns to plain sign-in (code dropped). Existing account: just signs in. Tap the button to advance.' },
+  op: { ar: '₪ هنا فقط. عمود الشريك ثابت عند التمرير. المصادر حسب D-1 (الرابط، أنشأه المحاسب، التجربة المبكرة، يدوي). «رابط جديد» مع تراجع. التنبيهات لا تغيّر الحالة. CSV بلا أسماء.', en: '₪ only here. Partner column sticks while scrolling. Sources per D-1 (Link, Created by accountant, Pilot, Manual). "New link" with Undo. Flags never change status. CSV has no names.' },
 };
 function render() {
   t = T[S.lang];
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
   $('#ttl').textContent = t.wf;
-  $('#g-alt').innerHTML = ['A', 'B', 'C'].map((a) => `<button type="button" class="tb ${a === 'A' ? 'rec' : ''}" data-alt="${a}" aria-pressed="${S.alt === a}">${S.lang === 'ar' ? { A: 'أ', B: 'ب', C: 'ج' }[a] : a}</button>`).join('');
   $('#g-lang').innerHTML = `<button type="button" class="tb" data-lang="ar" aria-pressed="${S.lang === 'ar'}">العربية</button><button type="button" class="tb" data-lang="en" aria-pressed="${S.lang === 'en'}">English</button>`;
   const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   $('#theme').textContent = dark ? t.light : t.dark;
   $('#g-surf').innerHTML = Object.keys(t.surf).map((k) => `<button type="button" class="tb" data-surf="${k}" aria-pressed="${S.surf === k}">${esc(t.surf[k])}</button>`).join('');
-  const a = ALTS[S.alt][S.lang];
-  let h = `<section class="alt"><h2>${esc(a.name)}${S.alt === 'A' ? `<span class="rec-b">${esc(t.recommended)}</span>` : ''}</h2><dl><dt>${esc(t.thesis)}</dt><dd>${esc(a.thesis)}</dd><dt>${esc(t.best)}</dt><dd>${esc(a.best)}</dd><dt>${esc(t.cost)}</dt><dd>${esc(a.cost)}</dd><dt>${esc(t.srcL)}</dt><dd>${esc(a.src)}</dd></dl></section>`;
+  let h = `<section class="alt"><h2>${esc(t.chosenT)}</h2><div>${esc(t.chosenB)}</div><div class="changes"><div><h3>${esc(t.chgH)}</h3><ol>${t.chg.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div><div><h3>${esc(t.adH)}</h3><ol>${t.ad.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div></div></section>`;
   const stateBtns = (key, map) => `<div class="states"><b>${esc(t.stateL)}</b>${Object.keys(map).map((k) => `<button type="button" class="tb" data-${key}="${k}" aria-pressed="${S[key] === k}">${esc(map[k])}</button>`).join('')}</div>`;
-  const dsMap = S.alt === 'C' ? t.ds : { terms: t.ds.terms, empty: t.ds.empty, clients: t.ds.clients };
-  if (S.surf === 'desk') h += stateBtns('ds', dsMap) + `<div class="frame desk">${deskSurface(false)}</div>`;
-  if (S.surf === 'm375') h += stateBtns('ds', dsMap) + `<div class="frame w375">${deskSurface(true)}</div><div class="flabel">375 × 720 · portal web</div>`;
+  const dsMap = { terms: t.ds.terms, updated: t.ds.updated, empty: t.ds.empty, clients: t.ds.clients };
+  const dsBtns = stateBtns('ds', dsMap).replace('</div>', `<button type="button" class="tb" data-tab="${S.tab === 'clients' ? 'partner' : 'clients'}" aria-pressed="${S.tab === 'clients'}">${esc(t.ds.deskTab)}</button></div>`);
+  if (S.surf === 'desk') h += dsBtns + `<div class="frame desk">${deskSurface(false)}</div>`;
+  if (S.surf === 'm375') h += dsBtns + `<div class="frame w375">${deskSurface(true)}</div><div class="flabel">375 × 720 · portal web</div>`;
   if (S.surf === 'join') h += stateBtns('js', t.js) + `<div class="wrap2"><div><div class="frame w375">${joinPage(true)}</div><div class="flabel">375 · phone browser</div></div><div style="flex:1 1 640px"><div class="frame desk">${joinPage(false)}</div><div class="flabel">desktop</div></div></div>`;
   if (S.surf === 'phone') h += stateBtns('ps', t.ps) + `<div class="frame phone">${phoneScreen()}</div><div class="flabel">iPhone 16 · Flutter · ${S.lang === 'ar' ? 'RTL' : 'LTR'}</div>`;
   if (S.surf === 'op') h += stateBtns('os', t.os) + `<div class="frame desk">${operatorSurface()}</div>`;
   h += `<p class="cap">${esc(CAPS[S.surf][S.lang])}</p>`;
   $('#app').innerHTML = h;
 }
-function toast(msg) { S.toast = msg; render(); $('#live').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 1800); }
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(msg, undo) { S.toast = { msg, undo }; $('#live').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; render(); }, undo ? 5000 : 1800); }
 const PFLOW = ['link', 'code', 'terms', 'choice', 'signed'];
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-alt],[data-lang],[data-surf],[data-ds],[data-js],[data-ps],[data-os],[data-act],[data-filter],[data-mlang],[data-mode],[data-sel],[data-src],[data-range],[data-tab],#theme');
+  const b = e.target.closest('[data-lang],[data-surf],[data-ds],[data-js],[data-ps],[data-os],[data-act],[data-filter],[data-sel],[data-src],[data-range],[data-tab],#theme');
   if (!b) return;
   const d = b.dataset;
   if (b.id === 'theme') { const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; S.theme = dark ? 'light' : 'dark'; document.documentElement.dataset.theme = S.theme; }
-  else if (d.alt) { S.alt = d.alt; S.panel = S.add = S.qr = false; if (S.ds === 'moment' && d.alt !== 'C') S.ds = 'clients'; }
-  else if (d.lang) { S.lang = d.lang; S.mlang = d.lang; }
-  else if (d.surf) { S.surf = d.surf; S.panel = S.add = S.qr = false; }
-  else if (d.ds) { S.ds = d.ds; S.add = d.ds === 'moment'; S.addMode = 'link'; S.panel = false; S.filter = null; }
+  else if (d.lang) S.lang = d.lang;
+  else if (d.surf) { S.surf = d.surf; S.qr = null; S.os = S.os === 'drawer' ? 'table' : S.os; }
+  else if (d.ds) { S.ds = d.ds; S.tab = 'partner'; S.filter = 'signed'; }
+  else if (d.tab) S.tab = d.tab;
   else if (d.js) S.js = d.js;
   else if (d.ps) S.ps = d.ps;
-  else if (d.os) { S.os = d.os; S.flagOnly = false; }
-  else if (d.filter) S.filter = S.filter === d.filter ? null : d.filter;
-  else if (d.mlang) S.mlang = d.mlang;
-  else if (d.mode) S.addMode = d.mode;
+  else if (d.os) { S.os = d.os; S.overrideRow = -1; }
+  else if (d.filter) S.filter = d.filter;
   else if (d.src) S.src = +d.src;
   else if (d.range) S.range = +d.range;
-  else if (d.sel !== undefined) { S.sel = +d.sel; if (S.alt !== 'C') S.os = 'drawer'; }
+  else if (d.sel !== undefined) { S.sel = +d.sel; S.os = 'drawer'; S.drawerOut = false; S.overrideRow = -1; }
   else if (d.act) {
     switch (d.act) {
-      case 'accept': S.ds = 'empty'; break;
-      case 'copy': return toast(t.copied);
-      case 'copymsg': return toast(t.msgCopied);
-      case 'share': return toast('navigator.share()');
-      case 'dl': return toast('QR.png');
-      case 'qr': S.qr = true; break;
-      case 'closeQr': S.qr = false; break;
-      case 'panel': S.panel = true; S.add = false; break;
-      case 'add': S.add = true; S.addMode = 'create'; S.panel = false; break;
-      case 'closeAll': S.panel = S.add = false; if (S.ds === 'terms') S.ds = 'clients'; if (S.ds === 'moment') S.ds = 'clients'; break;
+      case 'accept': S.ds = 'empty'; S.justAccepted = true; render(); S.justAccepted = false; return;
+      case 'copy': S.copied = d.key; $('#live').textContent = t.copied; clearTimeout(window.cpT); window.cpT = setTimeout(() => { S.copied = ''; render(); }, 1600); break;
+      case 'share': toast('navigator.share()'); break;
+      case 'dl': toast('mtb3a-qr.png'); break;
+      case 'qr': { const fr = b.closest('.frame').getBoundingClientRect(), r = b.getBoundingClientRect(); S.qr = { x: r.left + r.width / 2 - fr.left, y: r.top + r.height / 2 - fr.top }; S.qrOut = false; break; }
+      case 'closeQr': if (reduced()) { S.qr = null; break; } S.qrOut = true; render(); setTimeout(() => { S.qr = null; S.qrOut = false; render(); }, 240); return;
       case 'joinSend': S.js = 'sent'; break;
       case 'pNext': S.ps = PFLOW[Math.min(PFLOW.indexOf(S.ps) + 1, PFLOW.length - 1)]; break;
       case 'pBack': S.ps = 'link'; break;
-      case 'closeOp': S.os = 'table'; break;
-      case 'flagOnly': S.flagOnly = !S.flagOnly; break;
+      case 'closeOp': if (reduced()) { S.os = 'table'; break; } S.drawerOut = true; render(); setTimeout(() => { S.os = 'table'; S.drawerOut = false; render(); }, 240); return;
+      case 'rotate': toast(t.rotated, true); break;
+      case 'undo': S.toast = null; break;
+      case 'override': S.overrideRow = S.overrideRow === +d.i ? -1 : +d.i; break;
+      case 'saveOverride': S.overrideRow = -1; break;
       default: return;
     }
   } else return;
   render();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.qr || S.panel || S.add || S.os === 'drawer')) { S.qr = S.panel = S.add = false; if (S.os === 'drawer') S.os = 'table'; render(); } });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.qr) { S.qr = null; render(); } else if (S.os === 'drawer') { S.os = 'table'; render(); } });
 render();
 </script>
 </body>

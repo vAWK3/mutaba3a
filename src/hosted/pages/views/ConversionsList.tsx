@@ -16,6 +16,7 @@ import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { NoMatch, PageHeader, ShowMore, useBackTo } from './shared';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * Conversions (MUT-161), the hosted counterpart of the local app's
@@ -35,7 +36,7 @@ interface ConversionRow {
   notes: string;
 }
 
-function shape(items: Conversion[], language: 'en' | 'ar'): ConversionRow[] {
+function shape(items: Conversion[], language: Language): ConversionRow[] {
   return items.map((c) => ({
     id: c.id,
     date: formatDay(c.occurredOn, language),

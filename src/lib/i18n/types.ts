@@ -1,4 +1,4 @@
-export type Language = 'en' | 'ar';
+export type Language = 'en' | 'ar' | 'he';
 export type Direction = 'ltr' | 'rtl';
 
 export interface LanguageContextValue {

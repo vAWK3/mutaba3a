@@ -15,7 +15,8 @@ import { CLOSED_DOORS, selfServiceQuery } from '../../session/selfServiceDoors';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, ME_TIMEOUT_MS } from '../../session/me';
 import { setMode } from '../../session/mode';
-import { TERMS_CLIENT_RELEASE, termsHref } from '../../terms';
+import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
+import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AuthLayout } from './AuthLayout';
 import { CheckingSession } from './BootScreens';
 import { UnderReviewNotice } from './UnderReviewNotice';
@@ -437,7 +438,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     setSecondStepFailure(null);
     setPhase('saving');
     try {
-      const termsLocale = language === 'ar' ? 'ar' : 'en';
+      const termsLocale = termsLanguageOf(language);
       const redeemed = await api.redeemSetupLink(
         { token, password, acceptedTermsVersion: termsVersion, termsLocale, clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}) },
         requestTimeout(),
@@ -659,6 +660,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
               ) : (
                 t('hosted.setup.terms.link')
               )}
+              <TermsEnglishNote />
             </span>
           </label>
           {termsProblem && (

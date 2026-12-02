@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { POSTHOG_HOST, posthogInitOptions } from '../posthogConfig';
+import { POSTHOG_HOST, documentLocale, posthogInitOptions } from '../posthogConfig';
 import type { GuardContext } from '../guard';
 
 const ctx = (surface: GuardContext['surface']): (() => Omit<GuardContext, 'environment'>) => () => ({ surface, appVersion: '1.2.3', locale: 'ar' });
@@ -73,5 +73,18 @@ describe('posthogInitOptions', () => {
     expect(fromPage({ uuid: 'u', event: 'portal_opened', properties: {} })?.properties.environment).toBe('development');
     const production = posthogInitOptions(ctx('landing'), () => 'production').before_send as (cr: unknown) => { properties: Record<string, unknown> } | null;
     expect(production({ uuid: 'u', event: '$pageview', properties: {} })?.properties.environment).toBe('production');
+  });
+});
+
+describe('documentLocale (MUT-686)', () => {
+  it.each([
+    ['he', 'he'],
+    ['en', 'en'],
+    ['ar', 'ar'],
+    ['', 'ar'],
+    ['fr', 'ar'],
+  ])('<html lang="%s"> is sent as %s', (lang, expected) => {
+    document.documentElement.lang = lang;
+    expect(documentLocale()).toBe(expected);
   });
 });

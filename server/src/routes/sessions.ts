@@ -40,6 +40,7 @@ import {
   TermsStatusSchema,
   TrialPromptChangeSchema,
   TrialPromptSchema,
+  UserLocaleChangeSchema,
   TwoFactorFinishRequestSchema,
 } from '../schemas.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -83,6 +84,7 @@ export interface SessionRouteOptions {
 export const ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'PATCH /v1/me/malafat-suggestions',
   'PATCH /v1/me/trial-prompt',
+  'PATCH /v1/me/locale',
   'POST /v1/me/terms-acceptance',
   'DELETE /v1/sessions/current',
   'POST /v1/me/password',
@@ -322,6 +324,31 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       const { action } = c.req.valid('json');
       const user = await store.users.updateTrialPrompt(c.get('identity').user.id, action, c.get('now')());
       return c.json(resolveTrialPrompt(user?.trialPrompt ?? null), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/me/locale',
+      tags: ['Sessions'],
+      summary: "Set the person's language (MUT-684, D18)",
+      description:
+        'The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. ' +
+        'Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685).',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: UserLocaleChangeSchema } } } },
+      responses: {
+        200: { description: 'The language now stored', content: { 'application/json': { schema: UserLocaleChangeSchema } } },
+        422: errorResponse('Invalid body'),
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+      },
+    }),
+    async (c) => {
+      const { locale } = c.req.valid('json');
+      const user = await store.users.setLocale(c.get('identity').user.id, locale, c.get('now')());
+      return c.json({ locale: user?.locale ?? locale }, 200);
     },
   );
 

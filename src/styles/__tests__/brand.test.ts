@@ -68,7 +68,7 @@ describe('fonts', () => {
     expect(names.filter((name) => /thmanyah/i.test(name))).toEqual([]);
   });
 
-  it('declares Thmanyah Sans 400/500/700 and Serif Display 400/700, all swap, all from the bundled files', () => {
+  it('declares Thmanyah Sans 400/500/700, Serif Display 400/700 and the Hebrew faces, all swap, all from the bundled files', () => {
     const faces = fontFaces(FONTS_CSS).map((face) => ({
       family: face.family,
       weight: face.weight,
@@ -82,6 +82,11 @@ describe('fonts', () => {
       { family: 'Thmanyah Sans', weight: '700', style: 'normal', display: 'swap', files: ['thmanyahsans-Bold.otf'] },
       { family: 'Thmanyah Serif Display', weight: '400', style: 'normal', display: 'swap', files: ['thmanyah-serif-display-regular.otf'] },
       { family: 'Thmanyah Serif Display', weight: '700', style: 'normal', display: 'swap', files: ['thmanyah-serif-display-bold.otf'] },
+      // MUT-686: the Hebrew faces, copied from the server's PDF fonts, fetched only for Hebrew letters and ₪ (unicode-range)
+      { family: 'IBM Plex Sans Hebrew', weight: '400 500', style: 'normal', display: 'swap', files: ['IBMPlexSansHebrew-Regular.ttf'] },
+      { family: 'IBM Plex Sans Hebrew', weight: '600 700', style: 'normal', display: 'swap', files: ['IBMPlexSansHebrew-SemiBold.ttf'] },
+      { family: 'Frank Ruhl Libre', weight: '300 600', style: 'normal', display: 'swap', files: ['FrankRuhlLibre-Regular.ttf'] },
+      { family: 'Frank Ruhl Libre', weight: '700 900', style: 'normal', display: 'swap', files: ['FrankRuhlLibre-Bold.ttf'] },
     ]);
     for (const face of fontFaces(FONTS_CSS)) for (const file of face.files) expect(existsSync(file), file).toBe(true);
   });
@@ -615,6 +620,24 @@ describe('tokens', () => {
       }
     }
     expect(drifting).toEqual([]);
+  });
+
+  it('MUT-686: Hebrew letters and ₪ never reach the system font: Plex Sans Hebrew follows Thmanyah in every stack, in every language', () => {
+    const tokens = new Tokens(theme, LIGHT);
+    const families = (name: string) => tokens.resolve(name).split(',').map((f) => f.replace(/["']/g, '').trim());
+    for (const name of ['--font-en', '--font-ar', '--font-heading', '--font-heading-ar', '--font-mono']) {
+      const stack = families(name);
+      const thmanyah = Math.max(stack.indexOf('Thmanyah Sans'), stack.indexOf('Thmanyah Serif Display'));
+      expect(stack.indexOf('IBM Plex Sans Hebrew'), name).toBeGreaterThan(thmanyah);
+      expect(stack.indexOf('IBM Plex Sans Hebrew'), name).toBeLessThan(stack.length - 1);
+    }
+  });
+
+  it('MUT-686: Hebrew pages set the body in Plex Sans Hebrew and the headings in Frank Ruhl Libre', () => {
+    const tokens = new Tokens(theme, LIGHT);
+    expect(firstFamily(tokens.resolve('--font-he'))).toBe('IBM Plex Sans Hebrew');
+    expect(firstFamily(tokens.resolve('--font-heading-he'))).toBe('Frank Ruhl Libre');
+    expect(tokens.resolve('--font-heading-he')).toContain('IBM Plex Sans Hebrew');
   });
 
   it('the mono stack falls back to Thmanyah Sans, so Arabic in a figure cell keeps the brand face', () => {

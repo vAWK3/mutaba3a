@@ -20,9 +20,9 @@ export function Logotype({ className = '' }: NameProps) {
   return <span className={`logotype ${className}`.trim()} role="img" aria-label={NAME_EN} lang="en" />;
 }
 
-/** The brand name as a language writes it: the logotype in English, live متابعة in Arabic (MUT-402 D1). */
+/** The brand name as a language writes it: the logotype in English and Hebrew, live متابعة in Arabic (MUT-402 D1; Hebrew pages keep the Latin name, MUT-686). */
 export function BrandName({ language, className = '' }: NameProps & { language: Language }) {
-  if (language === 'en') return <Logotype className={className} />;
+  if (language !== 'ar') return <Logotype className={className} />;
   return (
     <span className={`brand-name-ar ${className}`.trim()} lang="ar">
       {NAME_AR}

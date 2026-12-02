@@ -9,7 +9,8 @@ import { isCustomerTemplate, LOOK } from './look.js';
  * MUT-468: the frame is what the mailer adds (the recipient, the art and website origins); without it the mail renders
  * with no pictures and no Privacy link.
  */
-export function renderMail<T extends MailTemplateId>(template: T, locale: UserLocale, vars: TemplateVars[T], frame: MailFrame = {}): RenderedMail {
+export function renderMail<T extends MailTemplateId>(template: T, userLocale: UserLocale, vars: TemplateVars[T], frame: MailFrame = {}): RenderedMail {
+  const locale = userLocale;
   const copy = COPY[template] as Record<UserLocale, (v: TemplateVars[T]) => MailBody>;
   return renderLayout(locale, copy[locale](vars), isCustomerTemplate(template) ? LOOK[template] : undefined, frame);
 }

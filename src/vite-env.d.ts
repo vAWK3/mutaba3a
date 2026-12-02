@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 
-// Vite environment variables (empty - no custom env vars needed)
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface ImportMetaEnv {}
+// Vite environment variables
+interface ImportMetaEnv {
+  /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); unset in production until MUT-1033. */
+  readonly VITE_HEBREW_UI?: string;
+}
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;

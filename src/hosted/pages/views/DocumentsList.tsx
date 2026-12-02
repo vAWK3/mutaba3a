@@ -16,6 +16,7 @@ import { formatInstant, formatSize } from '../../format/dates';
 import { useProfile } from '../../session/me';
 import { documentTabs } from './issuedTabs';
 import { NoMatch, PageHeader, ShowMore, useBackTo } from './shared';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * Documents (hosted-portal.md §7.3): invoices and receipts, download only. A
@@ -145,7 +146,7 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
   );
 }
 
-function shape(a: Attachment, customers: Map<string, Customer>, language: 'en' | 'ar', kindLabel: (kind: string) => string): DocumentRow {
+function shape(a: Attachment, customers: Map<string, Customer>, language: Language, kindLabel: (kind: string) => string): DocumentRow {
   return {
     id: a.id,
     filename: a.filename,

@@ -1,6 +1,6 @@
 import type { SessionKind } from './auth/sessions.js';
 import { ApiError } from './errors.js';
-import { TERMS_SURFACE_OF, type CurrentTerms } from './legal.js';
+import { TERMS_SURFACE_OF, termsLocaleFor, type CurrentTerms } from './legal.js';
 import { ownedOrCoOwnedProfilesOf } from './personal-profile.js';
 import type { AuditEventInput, LedgerStore, TermsAcceptanceInput, UserLocale, UserRecord } from './repositories/ports.js';
 
@@ -10,7 +10,8 @@ import type { AuditEventInput, LedgerStore, TermsAcceptanceInput, UserLocale, Us
  * client release the request named, kept as sent (null when it named none).
  */
 export function termsAcceptanceOf(terms: CurrentTerms, locale: UserLocale, kind: SessionKind, clientRelease: string | undefined): TermsAcceptanceInput {
-  return { version: terms.version, locale, textSha256: terms.sha256[locale], surface: TERMS_SURFACE_OF[kind], clientRelease: clientRelease ?? null };
+  const termsLocale = termsLocaleFor(locale);
+  return { version: terms.version, locale: termsLocale, textSha256: terms.sha256[termsLocale], surface: TERMS_SURFACE_OF[kind], clientRelease: clientRelease ?? null };
 }
 
 /** The shared refusal for a missing or outdated terms version: the setup-link redeem and POST /v1/me/terms-acceptance. */
