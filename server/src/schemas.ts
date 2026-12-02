@@ -6341,6 +6341,19 @@ export const SettleAndIssueResponseSchema = z
   })
   .openapi('SettleAndIssueResponse');
 
+/** MUT-1015 (ADR-373): apply money logged as Received to Owed entries; an allocation of that payment, never a second one. */
+export const ApplyPaymentRequestSchema = z
+  .object({
+    allocations: z
+      .array(AllocationRequestSchema)
+      .min(1)
+      .max(200)
+      .openapi({ description: 'The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.' }),
+    issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).' }),
+  })
+  .strict()
+  .openapi('ApplyPaymentRequest');
+
 /** MUT-85 (ADR-372): what happened to each entry's document. */
 export const SettleBatchIssueSchema = z
   .object({
@@ -6357,6 +6370,13 @@ export const SettleBatchResponseSchema = z
     issues: z.array(SettleBatchIssueSchema).openapi({ description: 'One per entry, in the same order. Empty when invoicing is off for the profile.' }),
   })
   .openapi('SettleBatchResponse');
+export const ApplyPaymentResponseSchema = z
+  .object({
+    payment: PaymentSchema,
+    receivables: z.array(ReceivableSchema).openapi({ description: 'The entries it was applied to, as they read after it, in the order of the request' }),
+    issues: z.array(SettleBatchIssueSchema).openapi({ description: 'One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.' }),
+  })
+  .openapi('ApplyPaymentResponse');
 
 export const NotForInvoiceRequestSchema = z.object({ items: z.array(DueEntryRefSchema).min(1).max(500), value: z.boolean() }).strict().openapi('NotForInvoiceRequest');
 export const NotForInvoiceResultSchema = z.object({ changed: z.number().int() }).openapi('NotForInvoiceResult');

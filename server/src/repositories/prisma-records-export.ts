@@ -79,7 +79,8 @@ const PAYMENT = cols<PaymentRecord>()({
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
 });
 // MUT-444 (R14, TD-287): the records file holds the live ledger; `releasedAt` is server-only and released rows stay out.
-const ALLOCATION = cols<Omit<AllocationRecord, 'releasedAt'>>()({ id: true, organizationId: true, paymentId: true, receivableId: true, amountMinor: true, createdAt: true });
+// MUT-1015: so is an apply's `clientRequestKey` (a retry marker, not a record).
+const ALLOCATION = cols<Omit<AllocationRecord, 'releasedAt' | 'clientRequestKey'>>()({ id: true, organizationId: true, paymentId: true, receivableId: true, amountMinor: true, createdAt: true });
 const CREDIT = cols<CreditRecord>()({ id: true, organizationId: true, receivableId: true, amountMinor: true, netMinor: true, vatMinor: true, effectiveDate: true, reason: true, reasonCode: true, requestId: true, createdAt: true });
 const FEE_PROPOSAL = cols<FeeProposalRecord>()({
   id: true, organizationId: true, projectId: true, customerId: true, currency: true, status: true, pricingBasis: true, proposedAmountMinor: true, agreedAmountMinor: true,

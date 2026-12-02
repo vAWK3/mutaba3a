@@ -206,6 +206,9 @@ export type SettleAndIssueRequest = Schemas['SettleAndIssueRequest'];
 /** MUT-85 (ADR-372): one payment over several Owed entries of a client, one document per entry in the same step. */
 export type SettleBatchRequest = Schemas['SettleBatchRequest'];
 export type SettleBatchResponse = Schemas['SettleBatchResponse'];
+/** MUT-1015 (ADR-373): apply money logged as Received to Owed entries (an allocation of that payment). */
+export type ApplyPaymentRequest = Schemas['ApplyPaymentRequest'];
+export type ApplyPaymentResponse = Schemas['ApplyPaymentResponse'];
 export type SettleAndIssueResponse = Schemas['SettleAndIssueResponse'];
 export type ProfileType = Schemas['ProfileType'];
 export type CreateProfileRequest = Schemas['CreateProfileRequest'];
@@ -1133,6 +1136,9 @@ export const api = {
   /** MUT-85 (ADR-372): one transfer that pays several Owed entries; each entry's document in the same step (issue, default true). */
   settleBatch: (profileId: string, body: SettleBatchRequest, idempotencyKey: string) =>
     request<SettleBatchResponse>('POST', '/v1/receivables/settle', { profileId, body, idempotencyKey }),
+  /** MUT-1015 (ADR-373): apply a Received to Owed entries; each entry's document in the same step (issue, default true). */
+  applyPayment: (profileId: string, paymentId: string, body: ApplyPaymentRequest, idempotencyKey: string) =>
+    request<ApplyPaymentResponse>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/apply`, { profileId, body, idempotencyKey }),
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),

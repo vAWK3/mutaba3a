@@ -283,6 +283,7 @@ export const STORE_ACCESS: StoreAccess = {
     correct: { write: 'payments' },
     findReplacedBy: 'read',
     findByClientRequestKey: 'read',
+    allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
     undoCapture: { write: 'capture' },

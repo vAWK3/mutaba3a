@@ -101,6 +101,24 @@ export function describeLedgerStoreCaptureContract(name: string, makeStore: () =
       expect(await store.receivables.getById(a.id, receivable.id)).toMatchObject({ paidMinor: 2000n });
     });
 
+    it('MUT-1015: allocate moves the payment’s version and keeps the apply’s request key, so a retry finds what it wrote', async () => {
+      const store = await makeStore();
+      const a = await org(store);
+      const u = await person(store, a.id);
+      const { c, receivable } = await seed(store, a.id);
+      const p = (await store.payments.capture(capture(a.id, u.id, 5000n, { customerId: c.id }), at(10))).payment;
+      const applied = await store.payments.allocate(a.id, p.id, [{ receivableId: receivable.id, amountMinor: 2000n }], at(11), 'apply-key-1');
+      expect(applied?.payment.version).toBe(p.version + 1);
+      expect((await store.payments.getById(a.id, p.id))?.version).toBe(p.version + 1);
+      const found = await store.payments.allocationsByRequestKey(a.id, 'apply-key-1');
+      expect(found.map((x) => [x.paymentId, x.receivableId, x.amountMinor])).toEqual([[p.id, receivable.id, 2000n]]);
+      expect(await store.payments.allocationsByRequestKey(a.id, 'another-key')).toEqual([]);
+      const other = await org(store);
+      expect(await store.payments.allocationsByRequestKey(other.id, 'apply-key-1')).toEqual([]);
+      // A re-date read before the apply now misses its version.
+      expect((await store.payments.redateCapture(a.id, p.id, u.id, p.version, '2026-10-01', at(12))).kind).toBe('stale');
+    });
+
     it('undoCapture is not-found for another person’s capture, a Malafat payment, another organization, or an unknown id', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');

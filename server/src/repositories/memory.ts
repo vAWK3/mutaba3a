@@ -423,6 +423,11 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly files = new Map<string, AttachmentRecord>();
   private readonly pays = new Map<string, PaymentRecord>();
   private readonly allocs = new Map<string, AllocationRecord>();
+  /**
+   * MUT-1015 (ADR-373): an apply's request key → the allocation rows it wrote. Not part of the local snapshot: a signed-out
+   * device replays within the session's idempotency window only (Postgres keeps the key on the rows).
+   */
+  private readonly allocationKeys = new Map<string, string[]>();
   private readonly credits = new Map<string, CreditRecord>();
   private readonly counters = new Map<string, number>();
   private readonly props = new Map<string, FeeProposalRecord>();
@@ -4111,7 +4116,7 @@ export class MemoryLedgerStore implements LedgerStore {
           return { allocation: { ...a }, payment: { id: p.id, number: p.number, receivedOn: p.receivedOn, createdAt: p.createdAt, allocatedMinor: p.allocatedMinor, status: p.status } };
         });
     },
-    allocate: async (organizationId, paymentId, requested: AllocationInput[], at) => {
+    allocate: async (organizationId, paymentId, requested: AllocationInput[], at, clientRequestKey) => {
       const payment = this.pays.get(paymentId);
       if (!payment || payment.organizationId !== organizationId) return null;
       if (payment.status !== 'POSTED') throw new InsufficientCapacity(paymentId);
@@ -4119,8 +4124,14 @@ export class MemoryLedgerStore implements LedgerStore {
       if (total > payment.amountMinor - payment.allocatedMinor) throw new InsufficientCapacity(paymentId);
       this.assertCapacity(organizationId, requested);
       const allocations = this.applyAllocations(payment, requested, at);
+      if (clientRequestKey) this.allocationKeys.set(`${organizationId}:${clientRequestKey}`, allocations.map((a) => a.id));
       return { payment: { ...payment }, allocations };
     },
+    allocationsByRequestKey: async (organizationId, clientRequestKey) =>
+      (this.allocationKeys.get(`${organizationId}:${clientRequestKey}`) ?? []).flatMap((id) => {
+        const a = this.allocs.get(id);
+        return a ? [{ ...a }] : [];
+      }),
     reverse: async (organizationId, paymentId, reason, at) => {
       const payment = this.pays.get(paymentId);
       if (!payment || payment.organizationId !== organizationId) return null;
