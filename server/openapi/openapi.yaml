@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.236.0-mut1010
+  version: 1.237.0-mut580
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -305,6 +305,10 @@ components:
               items:
                 type: string
             operator:
+              type: boolean
+              enum:
+                - true
+            partner:
               type: boolean
               enum:
                 - true
@@ -1860,6 +1864,9 @@ components:
         turnstileToken:
           type: string
           maxLength: 2048
+        partnerCode:
+          type: string
+          maxLength: 32
       required:
         - email
         - turnstileToken
@@ -1904,6 +1911,62 @@ components:
           $ref: "#/components/schemas/UserLocale"
       required:
         - email
+    PartnerView:
+      type: object
+      properties:
+        link:
+          $ref: "#/components/schemas/PartnerLink"
+        counts:
+          $ref: "#/components/schemas/ReferralCounts"
+      required:
+        - link
+        - counts
+    PartnerLink:
+      type: object
+      properties:
+        code:
+          type: string
+          example: 7K3QW9XH2M
+        url:
+          type: string
+          format: uri
+          example: https://app.mtb3a.com/join/7K3QW9XH2M
+      required:
+        - code
+        - url
+    ReferralCounts:
+      type: object
+      properties:
+        signedUp:
+          type: integer
+        paying:
+          type: integer
+        expired:
+          type: integer
+        void:
+          type: integer
+      required:
+        - signedUp
+        - paying
+        - expired
+        - void
+    JoinCodeCheck:
+      type: object
+      properties:
+        valid:
+          type: boolean
+      required:
+        - valid
+    ReferralSweepSummary:
+      type: object
+      properties:
+        expired:
+          type: integer
+        batches:
+          type: integer
+      required:
+        - expired
+        - batches
     MalafatOffice:
       type: object
       properties:
@@ -2001,6 +2064,9 @@ components:
         timezone:
           type: string
           maxLength: 64
+        partnerCode:
+          type: string
+          maxLength: 32
       required:
         - ticket
     AccountantGrant:
@@ -17711,6 +17777,109 @@ components:
               - flagged
       required:
         - items
+    OperatorAccountPartner:
+      type: object
+      properties:
+        referral:
+          $ref: "#/components/schemas/OperatorReferral"
+        partner:
+          type: object
+          properties:
+            active:
+              type: boolean
+            link:
+              allOf:
+                - $ref: "#/components/schemas/PartnerLink"
+                - nullable: true
+            counts:
+              $ref: "#/components/schemas/ReferralCounts"
+          required:
+            - active
+            - link
+            - counts
+      required:
+        - referral
+        - partner
+    OperatorReferral:
+      type: object
+      nullable: true
+      properties:
+        partnerUserId:
+          type: string
+          nullable: true
+          format: uuid
+        partnerEmail:
+          type: string
+          nullable: true
+        source:
+          $ref: "#/components/schemas/ReferralSource"
+        status:
+          $ref: "#/components/schemas/ReferralStatus"
+        voidReason:
+          type: string
+          nullable: true
+          enum:
+            - SELF
+            - COLLEAGUE
+            - OPERATOR
+            - null
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - partnerUserId
+        - partnerEmail
+        - source
+        - status
+        - voidReason
+        - createdAt
+        - expiresAt
+        - paidAt
+    ReferralSource:
+      type: string
+      enum:
+        - PARTNER_LINK
+        - PROVISIONED
+        - PILOT
+        - OPERATOR
+    ReferralStatus:
+      type: string
+      enum:
+        - SIGNED_UP
+        - PAYING
+        - EXPIRED
+        - VOID
+    OperatorAssignReferralRequest:
+      type: object
+      properties:
+        partnerUserId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+        - partnerUserId
+        - reason
+      additionalProperties: false
+    OperatorRemoveReferralRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+        - reason
+      additionalProperties: false
     UsagePruneSummary:
       type: object
       properties:
@@ -22087,6 +22256,95 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/partner:
+    get:
+      tags:
+        - Partners
+      summary: Your partner link and how many people it brought, by status (MUT-580)
+      description: Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. The link is made on the first read. No names and no amounts.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The link and the counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerView"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a partner, or the partner program is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/join/{code}:
+    get:
+      tags:
+        - Partners
+      summary: Whether a partner code opens a link now (public; never names the partner) (MUT-580)
+      description: "The /join page asks before it keeps the code for sign-up. `valid: false` for an unknown, rotated or malformed code, a partner who is no longer one, and while the partner program is off. Budget: the sign-in limiter per client address."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 32
+            example: 7K3QW9XH2M
+          required: true
+          name: code
+          in: path
+      responses:
+        "200":
+          description: Valid or not
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinCodeCheck"
+        "429":
+          description: "RATE_LIMITED: this client asked too often; details.retryAfterSeconds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/partners/referral-sweep:
+    post:
+      tags:
+        - Partners
+      summary: "Daily: referrals with no first payment 90 days after they began become EXPIRED (Cloud Scheduler) (MUT-580)"
+      description: Bounded batches; a second run the same day moves nothing more. 404 while PARTNER_PROGRAM is off, after the job token.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The partner program is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -40604,6 +40862,181 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed (a limit that is not a whole number from 1 to 1000)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/accounts/{userId}/partner:
+    get:
+      tags:
+        - Operator
+      summary: "The account in the partner program: who referred them (source, status), and for a partner his link and counts (MUT-580)"
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "200":
+          description: The account’s partner facts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorAccountPartner"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/accounts/{userId}/partner-link/rotate:
+    post:
+      tags:
+        - Operator
+      summary: "Give a partner a new code: the old link opens nothing from now on (audited) (MUT-580)"
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "200":
+          description: The new link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerLink"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/accounts/{userId}/referral:
+    put:
+      tags:
+        - Operator
+      summary: Assign the person to a partner, replacing any referral they have (source OPERATOR; audited with the reason) (MUT-580)
+      description: The 90-day window runs from the account’s creation; a person who already paid stays PAYING. 422 VALIDATION_FAILED (`details.reason` NOT_A_PARTNER) when the named person is not an active partner, or SELF_REFERRAL when they are the same person.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorAssignReferralRequest"
+      responses:
+        "200":
+          description: The referral now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReferral"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed; NOT_A_PARTNER or SELF_REFERRAL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/accounts/{userId}/referral/remove:
+    post:
+      tags:
+        - Operator
+      summary: Void the person’s referral (reason OPERATOR; audited with the reason). The row stays, so no later link takes them (MUT-580)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorRemoveReferralRequest"
+      responses:
+        "200":
+          description: The referral now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReferral"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
           content:
             application/json:
               schema:
