@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { PrismaLedgerStore } from '../repositories/prisma.js';
 import { accountantHarness, businessOf, idem, json, person, read, shared, receiptOnExpense, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
@@ -6,6 +7,11 @@ import { accountantHarness, businessOf, idem, json, person, read, shared, receip
  * client row's owner email and phones, the last filed VAT period, the counts since it, and the two places a phone
  * number is set (the person's own, the accountant's note for a client).
  */
+/** With MUTABA3A_TEST_DATABASE_URL the same scenarios run on Postgres (the counting SQL), else on the memory store. */
+const dbUrl = process.env.MUTABA3A_TEST_DATABASE_URL;
+const pg = dbUrl ? PrismaLedgerStore.connect(dbUrl) : null;
+afterAll(() => pg?.disconnect());
+const harness = () => accountantHarness(pg ? { store: pg as never } : {});
 const clientsList = async (h: AccountantHarness, p: Person) => (await read(await h.app.request('/v1/clients', { headers: p.auth }))).items as Loose[];
 const setOwnPhone = (h: AccountantHarness, p: Person, phone: string | null) => h.app.request('/v1/me/phone', json({ phone }, p.auth, 'PUT'));
 const setNote = (h: AccountantHarness, acc: Person, profileId: string, contactPhone: string | null) => h.app.request(`/v1/clients/${profileId}`, json({ contactPhone }, acc.auth, 'PATCH'));
@@ -48,7 +54,7 @@ const VAT = { vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1800 } };
 
 describe('the client row: owner contact, last filed period, counts since (part A)', () => {
   it('carries the owner email and phone, the accountant’s own note, and nothing filed yet', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h, { displayName: 'Basel Sader' });
     const profileId = await businessOf(h, owner);
     expect((await setOwnPhone(h, owner, '+972 50 123 4567')).status).toBe(200);
@@ -58,7 +64,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
   });
 
   it('counts receipts, invoices and the ones that cannot claim VAT since the last filed period, and a filing resets them', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await firmProfile(h, owner);
     const acc = await shared(h, owner, profileId);
@@ -85,7 +91,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
   });
 
   it('a payment that settles an owed is counted once, with the owed', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
@@ -96,7 +102,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
   });
 
   it('ended rows carry null for every desk field, and one call per store method serves every client', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const acc = await person(h);
     for (let i = 0; i < 4; i++) {
       const owner = await person(h);
@@ -113,7 +119,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
   });
 
   it('keeps /v1/me clients lean: none of the desk fields', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
@@ -124,7 +130,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
 
 describe('a person’s own phone (part D)', () => {
   it('is set, trimmed, read back on /v1/me and cleared with null', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const p = await person(h);
     expect((await me(h, p)).user.phone).toBeNull();
     const res = await setOwnPhone(h, p, '  +972 (50) 123-4567 ');
@@ -136,7 +142,7 @@ describe('a person’s own phone (part D)', () => {
   });
 
   it.each(['12345', 'call me', '+', '1'.repeat(21), '+972-abc-123456', '0501234567;'])('refuses %j with 422 VALIDATION_FAILED', async (phone) => {
-    const h = accountantHarness();
+    const h = harness();
     const p = await person(h);
     const res = await setOwnPhone(h, p, phone);
     expect(res.status).toBe(422);
@@ -145,14 +151,14 @@ describe('a person’s own phone (part D)', () => {
   });
 
   it('needs a session', async () => {
-    const h = accountantHarness();
+    const h = harness();
     expect((await h.app.request('/v1/me/phone', json({ phone: '0501234567' }, {}, 'PUT'))).status).toBe(401);
   });
 });
 
 describe('the accountant’s note for a client (part D)', () => {
   it('is set on the grant, shows on the row beside the owner’s own, and is never the owner’s to see', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
@@ -168,7 +174,7 @@ describe('the accountant’s note for a client (part D)', () => {
   });
 
   it('validates like a person’s own phone', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
@@ -176,7 +182,7 @@ describe('the accountant’s note for a client (part D)', () => {
   });
 
   it('answers 404 for a profile that is not theirs, one they left or one that ended', async () => {
-    const h = accountantHarness();
+    const h = harness();
     const owner = await person(h);
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
