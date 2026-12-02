@@ -228,6 +228,11 @@ Tests: `src/hooks/__tests__/useInView.test.ts`. For tests, use `installFakeInter
 **Purpose**: Keeps `document.title` in step with a translated string, so the tab follows the language (MUT-77: `/`, `/privacy`, `/download`). `index.html`'s `متابعة` stays as the no-JS default.
 Tests: `src/hooks/__tests__/useDocumentTitle.test.ts`.
 
+### useMetaDescription
+**Location**: `src/hooks/useMetaDescription.ts`
+**Purpose**: Keeps `<meta name="description">` in step with a translated string, so the website's description follows the language (MUT-1050: `landing.meta.description`). `index.html` carries the Arabic default for crawlers that run no script.
+Tests: `src/hooks/__tests__/useMetaDescription.test.ts`.
+
 ### useHeroCta
 **Location**: `src/pages/landing/useHeroCta.ts`
 **Purpose**: The landing page's one device-matched button (L4): `{ href, Icon, label, hint, shortLabel, alternative }`. Each `shortLabel` must be part of its `label`, because the bar's button uses the label as its accessible name (WCAG 2.5.3, tested). It is shared by `HeroSection` and `LandingHeader`, so both always go to the same place. Both read the release through `useLatestRelease`, which shares one GitHub call.

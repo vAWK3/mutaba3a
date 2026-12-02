@@ -256,7 +256,7 @@ describe('MUT-565 (test 10, review 1): an Accountant plan’s failed card', () =
     expect(reminder!.text).not.toMatch(/read-only/);
     const [first] = h.outbox.list({ to: ar.user.email });
     expect(first!.template).toBe('card-failed');
-    expect(first!.text).toContain('خطة المحاسب');
+    expect(first!.text).toContain('اشتراك المحاسب');
     expect(first!.text).toContain('دفاتر عملائك');
   });
 });

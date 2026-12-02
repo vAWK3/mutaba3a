@@ -131,12 +131,12 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
 
 /** MUT-424: [destination, its one-level-in row, the page it opens, that page's path]. */
 const ONE_LEVEL_IN = [
-  ['Owed', 'Receivables', 'Receivables', 'receivables'],
+  ['Owed', 'Owed', 'Owed', 'receivables'],
   ['Paid', 'Currency conversions', 'Conversions', 'conversions'],
   ['Clients', 'Documents', 'Documents', 'documents'],
 ] as const;
 
-test('from Owed, Paid and Clients, Receivables, Conversions and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
+test('from Owed, Paid and Clients, the Owed list, Conversions and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
   const api = seeded();
   const nav = page.getByRole('navigation', { name: 'Sections' });
   const main = page.getByRole('main');
@@ -161,7 +161,7 @@ test('from Owed, Paid and Clients, Receivables, Conversions and Documents are on
     });
   }
 
-  await step('A deep link to Receivables lights Owed, in Arabic too', async () => {
+  await step('A deep link to the Owed list lights Owed, in Arabic too', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const arNav = page.getByRole('navigation', { name: AR.sections });
@@ -666,9 +666,9 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
     expect(await page.evaluate(() => [CSS.supports('selector(:active-view-transition-type(a))'), CSS.supports('selector(:active-view-transition-type(a)')])).toEqual([true, true]);
   });
 
-  await step('Owed → Receivables slides forward, in from the inline end', async () => {
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+  await step('Owed → the Owed list slides forward, in from the inline end', async () => {
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-right'] });
   });
 

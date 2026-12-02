@@ -142,7 +142,7 @@ test('The locked screen and the read-only banner read right to left in Arabic on
   });
   await step('Switch to the read-only one', async () => {
     await page.goto(`/p/${OFFICE_B}`);
-    const banner = page.getByRole('region', { name: 'خطتك' });
+    const banner = page.getByRole('region', { name: 'برنامج اشتراكك' });
     await expect(banner.getByText('هذا الملف للقراءة فقط')).toBeVisible();
     await expect(banner.getByRole('button', { name: 'اشترك' })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
@@ -170,7 +170,7 @@ test('A cancelled subscription leaves the profile read-only for good, and says i
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'read-only', billing: billingOverview([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}/receivables`);
 
-  await step('Open Receivables after the subscription ended', async () => {
+  await step('Open the Owed list after the subscription ended', async () => {
     const banner = page.getByRole('region', { name: 'Your plan' });
     await expect(banner.getByText(/^Your subscription has ended\. Subscribe again to keep going\.$/)).toBeVisible();
     await expect(banner.getByRole('button', { name: 'Subscribe' })).toBeVisible();

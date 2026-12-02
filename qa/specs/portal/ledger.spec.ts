@@ -3,7 +3,7 @@ import { OFFICE_A, customer, malafatFirm, office, FIRM } from '../../support/por
 import { FakeApi, STORAGE, allocation, attachment, payment, project, receivable, apiError } from '../../support/portalApi';
 
 /**
- * The portal's read lists (hosted-portal.md §7.3): Receivables, Payments and
+ * The portal's read lists (hosted-portal.md §7.3): the Owed list, Payments and
  * Documents, each with its filters in the URL and the shared table. The in-memory
  * API (qa/support/portalApi.ts) filters the way the server does, and every
  * query the portal sent is asserted from its log.
@@ -27,9 +27,9 @@ test('Receivables opens on what is still open, and its filters narrow it in the 
       receivable(4, { customerId: C2, gross: '75.00', currency: 'USD', origin: 'INSTALLMENT' }),
     ],
   });
-  const table = page.getByRole('table', { name: 'Receivables' });
+  const table = page.getByRole('table', { name: 'Owed' });
 
-  await step('Open Receivables: the open ones, newest figures from the server', async () => {
+  await step('Open the Owed list: the open ones, newest figures from the server', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await expect(table.getByRole('row')).toHaveCount(4);
     await expect(table.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
@@ -166,9 +166,9 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
   const api = new FakeApi({ profiles: [malafatFirm(), office(OFFICE_A, 'Nour Studio')], clients: 1, receivables: [receivable(1, { customerId: C1, gross: '500.00' })] });
   const note = page.getByRole('note').filter({ hasText: "Your role doesn't record income here." });
 
-  await step('Open Receivables on the Malafat-fed firm', async () => {
+  await step('Open the Owed list on the Malafat-fed firm', async () => {
     await api.open(page, `/p/${FIRM}/receivables`);
-    await expect(page.getByRole('table', { name: 'Receivables' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Owed' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Record payment/ })).toHaveCount(0);

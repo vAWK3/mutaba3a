@@ -5501,3 +5501,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Store contract (memory + Postgres): `store-contract-billing-invoices.ts` (upsert rules, purge, report facts and the four flags). Migration: `migration-mut581.test.ts`.
 - QA: `portal-live.partners.paid-invoice-mirror` (Stripe sandbox).
 
+## 2026-12-02 — Vocabulary change (MUT-1046/1048/1049/1050/1051, ADR-379)
+- Updated every test asserting a changed string: `LandingPage.test.tsx`, `landingCopy.test.ts`, `landingRefresh.test.tsx`, `StarterPlan`, `ProfilesManageDrawer`, `DeskCustomers`, `OperatorAccountPage`, `views`, `destinations`, and the server's `push`, `routes-push-devices`, `routes-accountant-sweep`, `templates`, `card-failed-mail`.
+- New: `useMetaDescription.test.ts`; landing tests for the bills FAQ, the clients chapter, the meta description and the Malafat mark.
+- QA specs and yaml updated (landing, desk, operator, starter, signup, billing, plans, shell, Owed-list flows); `release-qa lint` clean; no recordings run.

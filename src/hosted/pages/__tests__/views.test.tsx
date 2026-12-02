@@ -189,7 +189,7 @@ describe('Client detail', () => {
 describe('Receivables', () => {
   it('shows pre-shaped rows with names, dates, amounts and status words', async () => {
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(RECEIVABLES)) });
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     const first = within(rowsOf(table)[0]);
     expect(first.getByText('Al-Quds Bakery')).toBeInTheDocument();
     expect(first.getByText('Lease dispute')).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe('Receivables', () => {
 
   it('explains the read-only reason and offers no edit affordance', async () => {
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(RECEIVABLES)) });
-    await screen.findByRole('table', { name: 'Receivables' });
+    await screen.findByRole('table', { name: 'Owed' });
     expect(screen.getByRole('note')).toHaveTextContent("Your role doesn't record income here.");
     // queryAll: since MUT-425 the shell's way to the You page is a link, so this page may have no button at all
     const actionable = screen.queryAllByRole('button').map((b) => b.textContent ?? '');
@@ -224,7 +224,7 @@ describe('Receivables', () => {
 
   it('keeps one filters object in the URL, replaces history, and refetches with the matching params', async () => {
     const { user, router, api } = portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(RECEIVABLES)) });
-    await screen.findByRole('table', { name: 'Receivables' });
+    await screen.findByRole('table', { name: 'Owed' });
     const before = router.history.length;
     await user.click(screen.getByRole('tab', { name: 'Settled' }));
     await user.selectOptions(screen.getByLabelText('Client'), C2);
@@ -252,9 +252,9 @@ describe('Receivables', () => {
     const { user, api } = portal(`/p/${ORG_A}/receivables`, {
       'GET /v1/receivables': ({ url }) => ok(url.searchParams.get('cursor') ? page([RECEIVABLES[1]]) : page([RECEIVABLES[0]], 'next-1')),
     });
-    await screen.findByRole('table', { name: 'Receivables' });
+    await screen.findByRole('table', { name: 'Owed' });
     await user.click(screen.getByRole('button', { name: 'Show more' }));
-    await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Receivables' }))).toHaveLength(2));
+    await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Owed' }))).toHaveLength(2));
     expect(api.calls.some((c) => c.url.searchParams.get('cursor') === 'next-1')).toBe(true);
   });
 });
@@ -327,13 +327,13 @@ describe('Profile switcher (You › Profiles)', () => {
       },
       both,
     );
-    const before = await screen.findByRole('table', { name: 'Receivables' });
+    const before = await screen.findByRole('table', { name: 'Owed' });
     expect(within(before).getByText('Lease dispute')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /^You/ }));
     await user.click(await screen.findByRole('button', { name: /Nour — personal/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
-    expect(screen.queryByRole('table', { name: 'Receivables' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Owed' })).toBeNull();
     expect(document.body.textContent).not.toContain('1,170.00');
     await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/summaries/organization' && c.headers.get('x-mutaba3a-profile') === ORG_B)).toBe(true));
   });
@@ -362,7 +362,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
   it('drops the lock notice and offers Add income plus Record payment on open Owed rows only', async () => {
     const rows = [...OPEN_OWED, receivable('b3333333-3333-4333-8333-333333333333', C1, P1, '200.00', 'DUE')];
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(rows)) }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.getByRole('button', { name: '+ Add income' })).toBeInTheDocument();
     const buttons = within(table).getAllByRole('button', { name: /Record payment/ });
@@ -375,7 +375,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
   it('treats a business profile the user created exactly like the personal one: no lock notice, Add income offered (MUT-182)', async () => {
     const business = { ...PERSONAL, isPersonalDefault: false, owned: true, type: 'BUSINESS' as const };
     portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(OPEN_OWED)) }, [business]);
-    await screen.findByRole('table', { name: 'Receivables' });
+    await screen.findByRole('table', { name: 'Owed' });
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.getByRole('button', { name: '+ Add income' })).toBeInTheDocument();
   });
@@ -385,7 +385,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
       'GET /v1/receivables': () => ok(page(OPEN_OWED)),
       [`GET /v1/receivables/${R1}`]: () => ok(OPEN_OWED[0]),
     }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     await user.click(within(table).getAllByRole('button', { name: /Record payment/ })[0]);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/receivables?settle=${R1}`));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -405,12 +405,12 @@ describe('Income writes on a personal profile (MUT-133)', () => {
         return ok({ receivable: { ...OPEN_OWED[0], status: 'PAID', outstanding: '0.00' }, payment: {} }, 201);
       },
     }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     await user.click(within(table).getAllByRole('button', { name: /Record payment/ })[0]);
     await screen.findByLabelText('Amount (ILS)');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Receivables' })).queryByText('Al-Quds Bakery')).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Owed' })).queryByText('Al-Quds Bakery')).toBeNull());
     expect(strip(politeStatus().textContent)).toBe('Payment recorded · ₪1,170.00 from Al-Quds Bakery');
     expect(document.activeElement).toHaveAccessibleName('Record payment for Nablus Trading, remaining: ₪585.00');
   });
@@ -426,14 +426,14 @@ describe('Income writes on a personal profile (MUT-133)', () => {
         return ok({ receivable: partly, payment: {} }, 201);
       },
     }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     await user.click(within(table).getAllByRole('button', { name: /Record payment/ })[0]);
     const amount = await screen.findByLabelText('Amount (ILS)');
     await user.clear(amount);
     await user.type(amount, '500');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(within(rowsOf(screen.getByRole('table', { name: 'Receivables' }))[0]).getByText('Partly paid')).toBeInTheDocument());
+    await waitFor(() => expect(within(rowsOf(screen.getByRole('table', { name: 'Owed' }))[0]).getByText('Partly paid')).toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Record payment for Al-Quds Bakery, remaining: ₪670.00'));
   });
 
@@ -447,7 +447,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
         return ok({ id: newRow.id, kind: 'owed' }, 201);
       },
     }, [PERSONAL]);
-    await screen.findByRole('table', { name: 'Receivables' });
+    await screen.findByRole('table', { name: 'Owed' });
     await user.click(screen.getByRole('button', { name: '+ Add income' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Amount'), '300');
@@ -455,7 +455,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     await user.click(await screen.findByText('Al-Quds Bakery', { selector: '[role="option"] *, [role="option"]' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Receivables' }))).toHaveLength(3));
+    await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Owed' }))).toHaveLength(3));
     expect(api.calls.find((c) => c.method === 'POST')!.body).toMatchObject({ kind: 'owed', amount: '300.00', customerId: C1 });
     expect(strip(politeStatus().textContent)).toBe('Saved · ₪300.00 owed by Al-Quds Bakery');
   });
@@ -600,7 +600,7 @@ describe('Income writes stay off everywhere else (MUT-133 regression contract)',
   ] as const) {
     it(`offers no button and no actions column on ${label}`, async () => {
       portal(`/p/${ORG_A}/receivables`, { 'GET /v1/receivables': () => ok(page(OPEN_OWED)) }, [who]);
-      const table = await screen.findByRole('table', { name: 'Receivables' });
+      const table = await screen.findByRole('table', { name: 'Owed' });
       expect(screen.queryByRole('button', { name: '+ Add income' })).toBeNull();
       expect(within(table).queryByRole('columnheader', { name: 'Actions' })).toBeNull();
       expect(within(table).queryByRole('button', { name: /Record payment/ })).toBeNull();
@@ -608,7 +608,7 @@ describe('Income writes stay off everywhere else (MUT-133 regression contract)',
 
     it(`ignores ?newIncome= and ?settle= deep links on ${label}`, async () => {
       portal(`/p/${ORG_A}/receivables?newIncome=owed&settle=${R1}`, { 'GET /v1/receivables': () => ok(page(OPEN_OWED)) }, [who]);
-      await screen.findByRole('table', { name: 'Receivables' });
+      await screen.findByRole('table', { name: 'Owed' });
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   }
@@ -638,7 +638,7 @@ describe('Changing a date (MUT-224)', () => {
       'GET /v1/receivables': () => ok(page(OPEN_OWED)),
       [`GET /v1/receivables/${R1}`]: () => ok(OPEN_OWED[0]),
     }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Receivables' });
+    const table = await screen.findByRole('table', { name: 'Owed' });
     expect(within(table).getByRole('columnheader', { name: 'Date' })).toBeInTheDocument();
     expect(rowsOf(table)[0]).toHaveTextContent('Sep 1, 2026');
 
@@ -681,7 +681,7 @@ describe('Changing a date (MUT-224)', () => {
   it('a Malafat-fed profile shows no row-link on either list and ignores ?income= and ?payment= deep links', async () => {
     const malafat = profile();
     portal(`/p/${ORG_A}/receivables?income=${R1}`, { 'GET /v1/receivables': () => ok(page(OPEN_OWED)) }, [malafat]);
-    const receivables = await screen.findByRole('table', { name: 'Receivables' });
+    const receivables = await screen.findByRole('table', { name: 'Owed' });
     expect(receivables.querySelector('button.row-link')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

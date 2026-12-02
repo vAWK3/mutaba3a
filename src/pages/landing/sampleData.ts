@@ -142,12 +142,6 @@ export const SAMPLE_INVOICE = {
   currency: 'ILS' as Currency,
 };
 
-/** The Soon strip's supplier bills: what we owe, one late, one due soon. */
-export const SAMPLE_BILLS = [
-  { id: 'bill1', nameKey: 'landing.sample.supplier1', amountMinor: 120000, currency: 'ILS' as Currency, statusKey: 'landing.mock.bills.late', status: 'overdue' as const },
-  { id: 'bill2', nameKey: 'landing.sample.supplier2', amountMinor: 86000, currency: 'USD' as Currency, statusKey: 'landing.mock.bills.dueSoon', status: 'unpaid' as const },
-];
-
 /** The Soon strip's card statement: lines read into entries. */
 export const SAMPLE_STATEMENT_PERIOD = { from: '2026-11-01', to: '2026-11-30' };
 export const SAMPLE_IMPORT_LINES = [
@@ -155,15 +149,3 @@ export const SAMPLE_IMPORT_LINES = [
   { id: 'imp2', date: '2026-11-14', nameKey: 'landing.sample.hosting', amountMinor: 2400, currency: 'USD' as Currency },
   { id: 'imp3', date: '2026-11-18', nameKey: 'landing.sample.vendor', amountMinor: 48650, currency: 'ILS' as Currency },
 ];
-
-/** The Soon strip's client statement. Each balance is the running sum, so a row never contradicts the one above. */
-const STATEMENT_MOVEMENTS = [
-  { id: 'st1', date: '2026-10-03', nameKey: 'landing.sample.work1', deltaMinor: 320000 },
-  { id: 'st2', date: '2026-10-18', nameKey: 'landing.sample.work3', deltaMinor: 160000 },
-  { id: 'st3', date: '2026-11-02', nameKey: 'landing.sample.work2', deltaMinor: -240000 },
-];
-export const SAMPLE_CLIENT_STATEMENT = STATEMENT_MOVEMENTS.map((movement, index) => ({
-  ...movement,
-  currency: 'ILS' as Currency,
-  balanceMinor: STATEMENT_MOVEMENTS.slice(0, index + 1).reduce((sum, row) => sum + row.deltaMinor, 0),
-}));

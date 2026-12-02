@@ -200,10 +200,10 @@ test('An Arabic client and matter survive in the file, with Arabic headers and c
 test('Signed out, on this device, the same download works and nothing is sent to a server', { tag: '@portal.client-statement.export-local' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
 
-  await step('Open Receivables signed out, add 900.00 owed by a new client, and record 400.00 on it', async () => {
+  await step('Open the Owed list signed out, add 900.00 owed by a new client, and record 400.00 on it', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
     await page.getByRole('button', { name: '+ Add income' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('radio', { name: 'Owed' }).click();
@@ -214,7 +214,7 @@ test('Signed out, on this device, the same download works and nothing is sent to
     await drawer.getByLabel('What was it for?').fill('Menu design');
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toBeHidden();
-    const row = page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Ramallah Bakery/ });
+    const row = page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Ramallah Bakery/ });
     await row.getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
     const pay = page.getByRole('dialog', { name: /Record payment/ });
     await pay.getByLabel('Amount (ILS)').fill('400');

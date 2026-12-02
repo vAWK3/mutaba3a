@@ -48,7 +48,7 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { documents: 1, scans: 7 } });
     await api.open(page, `/p/${OFFICE_A}`, 'ar');
     const drawer = await openBilling(page, 'ar');
-    await expect(drawer.getByText('أنت على خطة البداية المجانية')).toBeVisible();
+    await expect(drawer.getByText('أنت على برنامج البداية المجاني')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page, 'Billing on Starter in Arabic');
   });

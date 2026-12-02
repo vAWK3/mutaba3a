@@ -276,6 +276,18 @@
     ]
   },
   {
+    "term": "Matter",
+    "he": "עניין",
+    "ruledOut": [
+      "תיק"
+    ]
+  },
+  {
+    "term": "Malafat",
+    "he": "Malafat",
+    "ruledOut": []
+  },
+  {
     "term": "Account",
     "he": "חשבון",
     "ruledOut": []

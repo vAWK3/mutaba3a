@@ -414,7 +414,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
   });
 
   await step('Record a payment on Client 1’s open entry', async () => {
-    await page.getByRole('table', { name: 'Receivables' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
     await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Record payment' }).click();

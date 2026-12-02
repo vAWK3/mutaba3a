@@ -74,7 +74,7 @@ describe('POST /jobs/v1/accountants/unclaimed-sweep (MUT-767)', () => {
 
     // One digest to the accountant, counts only.
     const [digest] = mailsTo(h, accountant.email, 'accountant-unclaimed-digest');
-    expect(digest!.subject).toBe('1 customer hasn’t claimed their MTB3A account');
+    expect(digest!.subject).toBe('1 client hasn’t claimed their MTB3A account');
     expect(digest!.text).not.toContain(c.email);
 
     const res = await h.app.request('/v1/account-setup', json({ token: tokenOf(reminders[1]!.text), password: 'a-long-enough-password', acceptedTermsVersion: CURRENT_TERMS.version, claimCode: c.code }, SAME_ORIGIN));
@@ -91,7 +91,7 @@ describe('POST /jobs/v1/accountants/unclaimed-sweep (MUT-767)', () => {
     await customer(h, accountant);
     at(h, 3, t0);
     expect(await read(await sweep(h))).toMatchObject({ reminded: 2, digests: 1 });
-    expect(mailsTo(h, accountant.email, 'accountant-unclaimed-digest')[0]!.subject).toBe('2 customers haven’t claimed their MTB3A accounts');
+    expect(mailsTo(h, accountant.email, 'accountant-unclaimed-digest')[0]!.subject).toBe('2 clients haven’t claimed their MTB3A accounts');
     at(h, 5, t0);
     expect(await read(await sweep(h))).toMatchObject({ reminded: 0, digests: 0 });
   });
