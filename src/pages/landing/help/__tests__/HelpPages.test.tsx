@@ -139,8 +139,9 @@ describe('help templates (MUT-692)', () => {
   it('a page without Hebrew under /he/help offers Arabic and English, no redirect', () => {
     inShell('he', <HelpArticlePage slug="arabic-english-page" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(HELP_COPY.he.notInLanguage!);
-    expect(screen.getByRole('link', { name: 'العربية' })).toHaveAttribute('href', '/help/arabic-english-page');
-    expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/en/help/arabic-english-page');
+    // The page's own buttons and the header's language switch both name the language: every one of them agrees.
+    for (const link of screen.getAllByRole('link', { name: 'العربية' })) expect(link).toHaveAttribute('href', '/help/arabic-english-page');
+    for (const link of screen.getAllByRole('link', { name: 'English' })) expect(link).toHaveAttribute('href', '/en/help/arabic-english-page');
   });
 
   it('an unknown slug is the help 404 in the language, with one way out', () => {
