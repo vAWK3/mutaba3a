@@ -15,7 +15,6 @@ Portal only (`src/hosted`), dark with the API's `RECEIPT_AI` (the switch and the
 - **Files.** `src/hosted/components/{ReceiptAiSwitchRow,ReceiptAiOffer}.tsx`, `data/receiptAi.ts`, `lib/receiptSuggestion.ts`, `pages/views/ReceiptReview.tsx`, `components/bills/ReceiptBillForm.tsx`, `pages/you/YouApp.tsx`, `api/{client,serverErrorCodes}.ts`, `hosted.css`, `i18n/{en,ar}.json`, `qa/support/portalApi.ts` (`receiptAi` seed).
 - **Tests.** `ReceiptAiSwitchRow.test.tsx`, `receiptSuggestion.test.ts`, `Receipts.test.tsx` (AI reading). QA: `portal.receipts.ai-opt-in-fills`, `portal.receipts.ai-switch` (stubbed API).
 
-## 2026-12-02 — The AI suggests a category (MUT-1010, epic MUT-1006, API 1.234.0-mut1010)
 ## 2026-12-02 — The AI suggests a category (MUT-1010, epic MUT-1006, API 1.236.0-mut1010)
 Server only, dark behind `RECEIPT_AI`; no migration (`suggested` is JSON). Plan `.claude/designs/mut-1006/plan.md` (MUT-1010).
 - **`suggested.categoryId`** (`{value, source: 'ai', confidence}`, additive in `ReceiptSuggestion`, `READ_FIELDS` and the OpenAPI schema): the id of one of the profile's categories. Written only by the AI paths, only fill-absent, only when it is a **live, non-automatic category of the profile the receipt is on** (`keptCategory`); never invented, never created.
