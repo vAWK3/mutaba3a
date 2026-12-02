@@ -359,7 +359,31 @@ def real_report(real_dir: Path, real: list[dict], suggestions: dict[str, dict], 
 
 def qr_hits(reads: list[dict]) -> dict:
     """MUT-557: how many 200 reads carried at least one QR payload. Counts only: a payload can hold the receipt's data."""
-    return {"withQr": sum(1 for t in reads if t["payload"].get("qr")), "n": len(reads)}
+    return {"withQr": sum(1 for t in reads if t["payload"].get("qr")), "einvoice": sum(1 for t in reads if any(_is_einvoice_qr(p) for p in t["payload"].get("qr") or [])), "n": len(reads)}
+
+
+def _is_einvoice_qr(payload: str) -> bool:
+    """MUT-490: a ZATCA / JoFotara base64 TLV carrying tags 1 to 5 (the shape the API parser reads). A shape check only; nothing is kept."""
+    import base64
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (ValueError, TypeError):
+        return False
+    tags, at = set(), 0
+    while at + 2 <= len(raw):
+        tag, length = raw[at], raw[at + 1]
+        at += 2
+        if length & 0x80:
+            width = length & 0x7F
+            if width < 1 or width > 2 or at + width > len(raw):
+                return False
+            length = int.from_bytes(raw[at : at + width], "big")
+            at += width
+        if at + length > len(raw):
+            return False
+        tags.add(tag)
+        at += length
+    return {1, 2, 3, 4, 5} <= tags
 
 
 def allocation_line(rows: list[dict]) -> str | None:
@@ -558,7 +582,7 @@ def main() -> int:
         if allocation:
             md += ["", allocation]
     qr = summary["qr"]
-    md += ["", f"QR (MUT-557): {qr['synthetic']['withQr']}/{qr['synthetic']['n']} synthetic and {qr['real']['withQr']}/{qr['real']['n']} real receipts carried a QR payload."]
+    md += ["", f"QR (MUT-557): {qr['synthetic']['withQr']}/{qr['synthetic']['n']} synthetic and {qr['real']['withQr']}/{qr['real']['n']} real receipts carried a QR payload; e-invoice QR (ZATCA / JoFotara) hit rate: {qr['synthetic']['einvoice']}/{qr['synthetic']['n']} synthetic, {qr['real']['einvoice']}/{qr['real']['n']} real (MUT-490)."]
     if failures:
         md.append(f"Failed requests: {failures}")
     status = gate(md, args, rows, real_rows)

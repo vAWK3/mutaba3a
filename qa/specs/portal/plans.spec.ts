@@ -137,6 +137,10 @@ test("On Business, Billing names the plan and shows this month's documents and s
     const scans = billing.getByTestId('meter-scans');
     await expect(scans).toContainText('41 of 500');
     await expect(scans.getByRole('button', { name: /^Upgrade/ })).toHaveCount(0);
+    const businesses = billing.getByTestId('meter-businesses');
+    await expect(businesses).toContainText('Businesses');
+    await expect(businesses).toContainText(/\d of 3/);
+    await expect(businesses).not.toHaveAttribute('data-tone', 'butter');
   });
 
   await step('In Arabic, open Billing', async () => {

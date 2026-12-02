@@ -11,6 +11,7 @@ import type { ActiveBusinesses, StarterMeter, StarterUsage } from '../data/planU
 import { formatDay } from '../format/dates';
 import { ME_KEY, useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
+import { MeterRow } from './MeterRow';
 import { UpgradeToSolo } from './PlanLimitNotice';
 import { useToast } from './Toast';
 
@@ -22,22 +23,18 @@ import { useToast } from './Toast';
 
 
 
-/** One meter: "2 of 3 documents", its bar, and from 80% what is left (butter, wireframe 1). */
+/** One meter: its name and "2 of 3" as the shared row (MUT-754), butter from 80%, and what is left under it (wireframe 1). */
 export function UsageMeter({ meter }: { meter: StarterMeter }) {
   const t = useT();
-  const label = t(`hosted.billing.usage.${meter.meter}`, { used: String(meter.used), cap: String(meter.limit) });
+  const near = meter.level !== 'ok';
   return (
-    <div className="hp-plan-meter" data-level={meter.level} data-testid={`usage-${meter.meter}`}>
-      <span>{label}</span>
-      <div className="hp-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={meter.limit} aria-valuenow={meter.used}>
-        <span style={{ inlineSize: `${Math.min(100, Math.round((meter.used / meter.limit) * 100))}%` }} />
-      </div>
-      {meter.level !== 'ok' && (
+    <MeterRow testId={`usage-${meter.meter}`} name={t(`hosted.billing.usage.meter.${meter.meter}`)} used={meter.used} cap={meter.limit} tone={near ? 'butter' : 'plain'} level={meter.level}>
+      {near && (
         <p className="hp-plan-meter-left">
           <LeftLine meter={meter} />
         </p>
       )}
-    </div>
+    </MeterRow>
   );
 }
 
@@ -60,8 +57,10 @@ export function StarterBilling({ usage, activeBusinesses, canUpgrade, onChangeAc
         <h4 id="hp-starter-usage" className="hp-starter-heading">
           {t('hosted.billing.usage.title')}
         </h4>
-        <UsageMeter meter={usage.documents} />
-        <UsageMeter meter={usage.scans} />
+        <div className="hp-meter-rows">
+          <UsageMeter meter={usage.documents} />
+          <UsageMeter meter={usage.scans} />
+        </div>
         <p className="hp-starter-fine">{t('hosted.billing.usage.resets', { date: formatDay(usage.resetsOn, language) })}</p>
         {nudge && canUpgrade && (
           <div>

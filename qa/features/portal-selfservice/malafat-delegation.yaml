@@ -76,13 +76,14 @@ features:
     expect:
       - Their expense is listed on the office, and the partner's is not
   - id: ledger-read-only
-    title: The office's income is Malafat's to change; the portal says so
+    title: "The office's income follows the role: a partner may record it here (MUT-712)"
     tier: secondary
     steps:
       - As a partner, open the office's Income
+      - No role note, and income can be added
     expect:
-      - "\"Your role doesn't record income here.\""
-      - No way to record or edit income there
+      - No "Your role doesn't record income here." note
+      - Add income is offered
   - id: connected-apps
     title: You › Connected apps lists Malafat per office, and disconnecting removes it
     tier: core
