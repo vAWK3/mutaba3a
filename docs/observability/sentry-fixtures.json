@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.5.0",
   "marker": "MUT147-SENTRY-FIXTURE-DO-NOT-BUNDLE",
   "fixtures": [
     {
@@ -26,7 +26,7 @@
             "User-Agent": "Malafat/2.2.4"
           }
         },
-        "user": { "id": "usr_7f3a", "email": "owner@example.test", "ip_address": "203.0.113.9", "username": "owner" },
+        "user": { "id": "usr_7f3a", "email": "owner@example.test", "ip_address": "203.0.113.9", "username": "owner", "geo": { "city": "Haifa", "country_code": "IL", "region": "Israel", "subdivision": "Haifa District" } },
         "tags": { "surface": "api", "request_id": "req_91c2", "route": "/v1/income", "user_email": "owner@example.test" },
         "extra": { "amountMinor": 12000, "client_name": "Acme Legal", "attempt": 2 },
         "exception": {
@@ -131,7 +131,7 @@
         "platform": "javascript",
         "release": "portal@0.3.9+abc1234",
         "environment": "production",
-        "user": { "id": "usr_7f3a", "email": "owner@example.test" },
+        "user": { "id": "usr_7f3a", "email": "owner@example.test", "geo": { "city": "Haifa", "country_code": "IL", "region": "Israel", "subdivision": "Haifa District" } },
         "tags": { "surface": "portal", "locale": "ar", "route": "/clients/$clientId" },
         "contexts": {
           "browser": { "name": "Chrome", "version": "130.0" },
@@ -236,6 +236,7 @@
           "url": "https://mutaba3a.netlify.app/?utm_source=newsletter&email=visitor@example.test",
           "headers": { "User-Agent": "Mozilla/5.0" }
         },
+        "user": { "geo": { "city": "Haifa", "country_code": "IL", "region": "Israel", "subdivision": "Haifa District" } },
         "tags": { "surface": "landing", "locale": "ar" },
         "contexts": {
           "browser": { "name": "Safari", "version": "18.1" },
@@ -265,6 +266,7 @@
           "url": "https://mutaba3a.netlify.app/",
           "headers": { "User-Agent": "Mozilla/5.0" }
         },
+        "user": {},
         "tags": { "surface": "landing", "locale": "ar" },
         "contexts": {
           "browser": { "name": "Safari", "version": "18.1" },
@@ -294,7 +296,7 @@
         "platform": "other",
         "release": "capture-app@1.4.0+57",
         "environment": "production",
-        "user": { "id": "usr_42", "username": "basel" },
+        "user": { "id": "usr_42", "username": "basel", "geo": { "city": "Haifa", "country_code": "IL", "region": "Israel", "subdivision": "Haifa District" } },
         "tags": { "surface": "capture-app", "app_build": "57", "locale": "ar" },
         "contexts": {
           "device": { "name": "Basel's iPhone", "family": "iPhone", "model": "iPhone16,1" },

@@ -3,7 +3,8 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createApiShell } from '../app-shell.js';
 import { createApp } from '../app.js';
-import { ApiError, type ErrorCode } from '../errors.js';
+import { ApiError, CONFIGURATION_STATE_CODES, type ErrorCode } from '../errors.js';
+import { SENTRY_RULES } from '../observability/sentry-rules.js';
 import type { ErrorContext, ErrorReporter } from '../observability/reporter.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore, UniqueViolation } from '../repositories/memory.js';
@@ -38,7 +39,7 @@ describe('the API shell reports what it logs as an error (MUT-148, AC2)', () => 
     expect(reporter.reports).toEqual([{ error: failure, context: { requestId: 'req_91c2', route: '/v1/things/:thingId' } }]);
   });
 
-  it.each<ErrorCode>(['INTERNAL', 'RECONCILE_FAILED', 'ATTACHMENTS_NOT_CONFIGURED'])('reports an ApiError %s (status 500 or higher)', async (code) => {
+  it.each<ErrorCode>(['INTERNAL', 'RECONCILE_FAILED', 'SIGNING_UNAVAILABLE'])('reports an ApiError %s (status 500 or higher)', async (code) => {
     const { app, reporter } = shellThrowing(new ApiError(code, 'failed'));
     const res = await app.request('/v1/things/th_1');
     expect(res.status).toBeGreaterThanOrEqual(500);
@@ -54,6 +55,37 @@ describe('the API shell reports what it logs as an error (MUT-148, AC2)', () => 
     expect(reporter.reports).toEqual([]);
     },
   );
+
+  it.each<ErrorCode>([...CONFIGURATION_STATE_CODES])('answers and logs %s but never reports it (MUT-830: a deliberately-off feature)', async (code) => {
+    const lines: Array<Record<string, unknown>> = [];
+    const logger = pino({ level: 'error' }, { write: (line: string) => void lines.push(JSON.parse(line)) });
+    const reporter = recordingReporter();
+    const { app } = createApiShell({ now: () => new Date('2026-10-22T08:00:00Z'), logger, reporter });
+    app.get('/v1/things/:thingId', () => {
+      throw new ApiError(code, 'off');
+    });
+    const res = await app.request('/v1/things/th_1', { headers: { 'x-request-id': 'req_1' } });
+    expect(res.status).toBe(503);
+    expect(reporter.reports).toEqual([]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ level: 50, requestId: 'req_1', msg: 'off', err: { message: 'off' } });
+  });
+
+  it('keeps the contract list equal to the configuration-state codes in errors.ts', () => {
+    expect([...SENTRY_RULES.serverIgnoredCodes].sort()).toEqual([...CONFIGURATION_STATE_CODES].sort());
+  });
+
+  it('does not report a configuration-state code from a handled failure in a partial answer either', async () => {
+    const reporter = recordingReporter();
+    const { app } = createApiShell({ now: () => new Date(), logger: pino({ level: 'silent' }), reporter });
+    app.get('/p', (c) => {
+      c.get('reportError')(new ApiError('FX_RATES_UNAVAILABLE', 'none'));
+      c.get('reportError')(new ApiError('INTERNAL', 'boom'));
+      return c.json({});
+    });
+    await app.request('/p');
+    expect(reporter.reports.map((r) => (r.error as ApiError).code)).toEqual(['INTERNAL']);
+  });
 
   it('never reports an unparseable body (the validator throws a 400, answered as 422 VALIDATION_FAILED)', async () => {
     const { app, reporter } = shellThrowing(new HTTPException(400, { message: 'Malformed JSON in request body' }));

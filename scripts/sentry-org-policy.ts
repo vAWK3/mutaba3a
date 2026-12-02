@@ -20,9 +20,13 @@ export type OrgSettings = {
 };
 
 export type OrgSettingsArgs = { mode: 'apply' | 'check'; org: string; baseUrl: string; token: string };
-export type Drift = { field: keyof OrgSettings; expected: string; actual: string };
+export type Drift = { field: string; expected: string; actual: string };
 
 type ScrubRules = { region: string; orgSensitiveFields: string[]; orgSettings: Record<string, boolean> };
+/** MUT-935: the `projectRules` block of the contract. */
+export type ProjectRules = { projects: string[]; removeFromAll: string[]; removeFrom: Record<string, string[]> };
+/** The slice of a project (`GET /api/0/projects/{org}/{slug}/`) the check reads; `relayPiiConfig` is a JSON string. */
+type ProjectResponse = { relayPiiConfig?: string | null };
 type OrgResponse = Partial<OrgSettings> & { links?: { regionUrl?: string } };
 
 const SWITCHES = [
@@ -53,6 +57,42 @@ export function desiredOrgSettings(rules: ScrubRules): OrgSettings {
 
 export function expectedRegionUrl(rules: ScrubRules): string {
   return `https://${rules.region}`;
+}
+
+/** Each project's selectors that must carry a Remove · Anything rule: the contract's `removeFromAll` plus its own. */
+export function expectedProjectSelectors(rules: ProjectRules): Map<string, string[]> {
+  return new Map(rules.projects.map((slug) => [slug, [...rules.removeFromAll, ...(rules.removeFrom[slug] ?? [])]]));
+}
+
+type PiiConfig = { rules?: Record<string, { type?: string; redaction?: { method?: string; text?: string } }>; applications?: Record<string, string[]> };
+
+/** The selectors a project's Advanced Data Scrubbing rules remove: Sentry stores one application per rule entry, selectors joined by `||`. */
+function removedSelectors(raw: string | null | undefined): Set<string> {
+  const removed = new Set<string>();
+  if (!raw) return removed;
+  let config: PiiConfig;
+  try {
+    config = JSON.parse(raw) as PiiConfig;
+  } catch {
+    return removed;
+  }
+  const removes = (id: string) => {
+    if (id === '@anything:remove') return true;
+    const rule = config.rules?.[id];
+    // The UI's "Remove" is stored either as method remove or as a replace with empty text.
+    return rule?.type === 'anything' && (rule.redaction?.method === 'remove' || (rule.redaction?.method === 'replace' && (rule.redaction.text ?? '') === ''));
+  };
+  for (const [selector, ids] of Object.entries(config.applications ?? {})) {
+    if (!ids.some(removes)) continue;
+    for (const part of selector.split('||')) removed.add(part.trim());
+  }
+  return removed;
+}
+
+/** One drift per selector the project doesn't remove. */
+export function projectRuleDrift(slug: string, project: ProjectResponse, selectors: string[]): Drift[] {
+  const removed = removedSelectors(project.relayPiiConfig);
+  return selectors.filter((selector) => !removed.has(selector)).map((selector) => ({ field: `${slug} scrubbing rule`, expected: `Remove · Anything · from ${selector}`, actual: 'missing' }));
 }
 
 /** What the org has that differs from `desired`. Extra sensitive fields added by hand are fine; any safe field is not. */
@@ -151,6 +191,7 @@ export async function syncOrgSettings(
   desired: OrgSettings,
   regionUrl: string,
   fetchFn: typeof fetch,
+  projectSelectors?: Map<string, string[]>,
 ): Promise<Drift[]> {
   const url = `${args.baseUrl}/api/0/organizations/${encodeURIComponent(args.org)}/`;
   const before = await readOrg(fetchFn, url, args.token);
@@ -160,8 +201,17 @@ export async function syncOrgSettings(
       `Org "${args.org}" is in ${actualRegion ?? 'an unknown region'}, not ${regionUrl}. Stop: Mutaba3a's reports must stay in the EU (ADR-091).`,
     );
   }
-  await assertKnownProjectsOnly(fetchFn, url, args);
-  if (args.mode === 'check') return orgSettingsDrift(before, desired);
+  // MUT-935: the daily check reads only, and names the org itself (`make sentry-check`), so an org that now also holds
+  // other Barmajiyat products (Malafat, Kataloj, YomYom) is no reason to stop it. Every write still takes the guard.
+  if (!projectSelectors) await assertKnownProjectsOnly(fetchFn, url, args);
+  if (args.mode === 'check') {
+    const drift = orgSettingsDrift(before, desired);
+    for (const [slug, selectors] of projectSelectors ?? []) {
+      const project = (await (await call(fetchFn, 'GET', `${args.baseUrl}/api/0/projects/${encodeURIComponent(args.org)}/${encodeURIComponent(slug)}/`, args.token)).json()) as ProjectResponse;
+      drift.push(...projectRuleDrift(slug, project, selectors));
+    }
+    return drift;
+  }
   // The PUT's body is never read: the GET after it is the verification.
   await call(fetchFn, 'PUT', url, args.token, { ...desired, sensitiveFields: mergeFields(before.sensitiveFields, desired.sensitiveFields) });
   return orgSettingsDrift(await readOrg(fetchFn, url, args.token), desired);

@@ -12,7 +12,7 @@ contain. MUT-147 set it up. The surface stories wire it in:
 
 | Surface | Sentry project | Sends |
 |---|---|---|
-| Hosted API (`server/`) | `mutaba3a-api` | Unknown errors and `ApiError`s with status 500 or higher; pre-roll and post-roll crashes (MUT-148: live once `sentry_enabled`) |
+| Hosted API (`server/`) | `mutaba3a-api` | Unknown errors and `ApiError`s with status 500 or higher, except configuration-state codes (a feature deliberately off, `serverIgnoredCodes`); pre-roll and post-roll crashes (MUT-148: live once `sentry_enabled`) |
 | Hosted portal (`--mode hosted`) | `mutaba3a-web` (made by hand, imported) | Crashes, uncaught errors, unhandled rejections |
 | Landing pages (`/`, `/download`, `/privacy`, `/terms`, lazy chunks only) | `mutaba3a-landing` | Crashes, uncaught errors, unhandled rejections; no user context, at most 5 per page load. MUT-150: live once Netlify's production context has the DSN |
 | Capture app (Flutter, iOS + Android) | `mutaba3a-flutter` (made by hand, imported) | Dart, Flutter-framework and native crashes, and replies the app couldn't read (type and endpoint only). MUT-151: live in the first store release built with a DSN. The Share Extension, widgets and Siri intents report their own crashes through a Swift port of the scrubber, with no user (MUT-395, merged; their first real event is checked on the simulator and at MUT-413's release) |
@@ -221,6 +221,7 @@ than write a second one. A contract change updates `sentry-rules.ts` in the same
      (500) or higher.
    - `ignoredErrors` lists each surface's offline, cancellation and browser-noise errors. A
      pattern is matched against `<exception type>: <exception value>` of the top exception.
+   - MUT-1022: the portal and landing ignore `Script error.` (a script from another origin, no message or stack) and only report errors whose frames come from their own origin (`allowUrls`). A script served from a CDN would be filtered the same way; none is today, all assets are same-origin.
    - Chunk-load errors **are** reported: they mean a bad deploy.
 9. **Ignored-error patterns use a regex subset that JavaScript and Dart read the same way.**
    - Not allowed: inline flags (`(?i)`), lookbehind, named groups, `\p{…}`, backreferences.
