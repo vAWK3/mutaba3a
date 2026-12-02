@@ -161,7 +161,7 @@ endif
 # Printed at the end of each release: CI no longer starts on push.
 CI_REMINDER = printf '\n$(C_YEL)Reminder: CI runs only when started. Run it on what you just pushed: make ci %s$(C_OFF)\n\n'
 
-.PHONY: help release release-web release-server release-full rollback-server ci create deploy deploy-web \
+.PHONY: sentry-check help release release-web release-server release-full rollback-server ci create deploy deploy-web \
         deploy-check deploy-preview release-check \
         preflight-web preflight-server doctor \
         check-web check-server check check-e2e qa-view \
@@ -272,6 +272,17 @@ create:
 	esac; \
 	[ -n "$${GCP_PROJECT_ID}" ] || { printf 'GCP_PROJECT_ID is unknown: set it in deploy.env or on the command line\n' >&2; exit 1; }; \
 	cd server && GCP_PROJECT_ID="$${GCP_PROJECT_ID}" ./scripts/provision-account.sh '$(CREATE_ARGS)'
+
+# ---------------------------------------------------------------------------
+# Sentry privacy settings (MUT-935): the org switches and each project's scrubbing rules against
+# docs/observability/sentry-rules.json. Read-only. The token: $SENTRY_ADMIN_TOKEN, else the Keychain
+# (release-kit: barmajiyat/SENTRY_ADMIN_TOKEN, then barmajiyat/SENTRY_AUTH_TOKEN, a user token that can read).
+# The last output line says ok, drifted or cannot check (make itself exits 2 on any failure).
+# ---------------------------------------------------------------------------
+
+sentry-check:
+	@T="$${SENTRY_ADMIN_TOKEN:-$$(security find-generic-password -s release-kit -a barmajiyat/SENTRY_ADMIN_TOKEN -w 2>/dev/null || security find-generic-password -s release-kit -a barmajiyat/SENTRY_AUTH_TOKEN -w 2>/dev/null)}"; \
+	SENTRY_ORG=barmajiyat-ltd SENTRY_ADMIN_TOKEN="$$T" npx tsx scripts/sentry-org-settings.ts --check
 
 # ---------------------------------------------------------------------------
 # CI — the workflows run only when started (workflow_dispatch), on the pushed

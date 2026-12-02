@@ -1,4 +1,5 @@
 import { addBreadcrumb } from '@sentry/node-core/light';
+import { ApiError, signingFailureCause } from '../errors.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOOP_REPORTER, runScript, SHUTDOWN_FLUSH_TIMEOUT_MS, shutdownAndFlush, type ErrorReporter } from '../observability/reporter.js';
 import {
@@ -205,5 +206,25 @@ describe('runScript (MUT-148: post-roll and pre-roll report their crashes)', () 
     expect(captured).toEqual([]);
     expect(exit.code).toBeUndefined();
     expect(reporter.flush).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a signing failure (MUT-863)', () => {
+  it('groups by code, stage and cause code, and sends the cause as a chained exception without the provider text', async () => {
+    const { events, transport } = capturing();
+    const reporter = reporterWith(transport);
+    const provider = Object.assign(new Error('Cloud KMS refused: client name=Acme Ltd'), { code: 14 });
+    for (const error of [provider, new Error('The time-stamp authority answered 502')]) {
+      reporter.captureException(new ApiError('SIGNING_UNAVAILABLE', 'The document could not be signed', undefined, { cause: signingFailureCause(error) }));
+    }
+    await reporter.flush(2000);
+    expect(events.map((event) => event.fingerprint)).toEqual([
+      ['SIGNING_UNAVAILABLE', 'kms', '14'],
+      ['SIGNING_UNAVAILABLE', 'timestamp', 'Error'],
+    ]);
+    const values = events[0]!.exception.values as Array<{ type: string; value: string }>;
+    expect(values.map((value) => value.type)).toEqual(['SigningFailureCause', 'ApiError']);
+    // Source-context lines of this test file carry the string; what the provider said is in the values only.
+    expect(JSON.stringify(values.map((value) => value.value))).not.toMatch(/Acme|name=|refused/);
   });
 });

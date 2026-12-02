@@ -153,6 +153,31 @@ describe('issued-document PDFs are signed (MUT-641, ADR-265)', () => {
     expect(signedWhole(bytes).intact).toBe(true);
   });
 
+  it('a signing outage reports its stage and code, never the provider text; a signer that is off reports nothing (MUT-863)', async () => {
+    const reports: unknown[] = [];
+    const reporter = { enabled: true, captureException: (error: unknown) => void reports.push(error), captureMessage: () => undefined, flush: async () => true };
+    const kmsDown: DocumentSigner = { kind: 'kms', sign: () => Promise.reject(Object.assign(new Error('Cloud KMS unreachable for client name=Acme Ltd'), { code: 14 })) };
+    const tsaDown: DocumentSigner = { kind: 'kms', sign: () => Promise.reject(new Error('The time-stamp authority answered 502')) };
+    for (const signer of [kmsDown, tsaDown]) {
+      const failing = issuingHarness({ documentSigner: signer, reporter });
+      const w = await invoicing(failing);
+      const doc = await read(await failing.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })));
+      expect((await failing.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'EMAIL' }, { ...w.on, ...idem() }))).status).toBe(503);
+    }
+    const causes = reports.map((error) => (error as { cause: { stage: string; code: string; message: string } }).cause);
+    expect(causes.map(({ stage, code }) => ({ stage, code }))).toEqual([
+      { stage: 'kms', code: '14' },
+      { stage: 'timestamp', code: 'Error' },
+    ]);
+    expect(JSON.stringify(causes.map((cause) => cause.message))).not.toMatch(/Acme|name=|unreachable/);
+    const off = issuingHarness({ documentSigner: null, reporter });
+    const w = await invoicing(off);
+    const doc = await read(await off.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })));
+    reports.length = 0;
+    expect((await off.app.request(`/v1/issued-documents/${doc.id}/pdf`, { headers: w.on })).status).toBe(503);
+    expect(reports).toEqual([]);
+  });
+
   it('an outage doesn\'t spend the original: the next produced copy, with any key, is the signed original (review)', async () => {
     const failures: unknown[] = [];
     const logger = pino({ level: 'error' }, { write: (line: string) => void failures.push(JSON.parse(line)) });

@@ -40,6 +40,8 @@ export interface PortalSentryConfig {
   environment: string;
   /** Tests record envelopes here instead of sending them. */
   transport?: Sentry.BrowserOptions['transport'];
+  /** MUT-1022: the origins whose scripts may report; absent = this page's own origin (tests pass [''] to take every frame). */
+  allowUrls?: string[];
 }
 
 const define = (value: string | undefined, fallback: string) => (value ? value : fallback);
@@ -73,12 +75,14 @@ export function dropHandled(_event: ErrorEvent, hint: EventHint): boolean {
 const dropEvent = (event: ErrorEvent, hint: EventHint) => currentMode() !== 'remote' || dropHandled(event, hint);
 
 /** Navigation and fetch breadcrumbs only: no console (contract), no DOM clicks (their text can be a client's name). */
-const integrations = () => [
+const integrations = (allowUrls: string[]) => [
   Sentry.globalHandlersIntegration(),
   Sentry.breadcrumbsIntegration({ dom: false, sentry: false, xhr: false, fetch: true, history: true }),
   Sentry.linkedErrorsIntegration(),
   Sentry.dedupeIntegration(),
   Sentry.httpContextIntegration(),
+  // MUT-1022: only errors whose frames come from this origin; a foreign script's error has no readable message or stack.
+  Sentry.eventFiltersIntegration({ allowUrls, disableErrorDefaults: true }),
 ];
 
 export function startPortalSentry(hooks: PortalSentryHooks, config: PortalSentryConfig = BUILD_CONFIG): PortalReporter {
@@ -90,7 +94,7 @@ export function startPortalSentry(hooks: PortalSentryHooks, config: PortalSentry
       dropEvent,
       tags: () => ({ locale: document.documentElement.lang || undefined, route: hooks.currentRouteId(), app_build: APP_VERSION }),
     }),
-    integrations: integrations(),
+    integrations: integrations(config.allowUrls ?? [window.location.origin]),
     ...(config.transport ? { transport: config.transport } : {}),
   });
 
