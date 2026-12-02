@@ -10,6 +10,7 @@ import "./index.css";
 // eslint-disable-next-line no-restricted-imports
 import { LANDING_SENTRY_ENABLED, startLandingErrorReporting } from "./pages/landing/observability/landingErrorReporting";
 import { LandingShell } from "./pages/landing/LandingShell";
+import { HelpShell } from "./pages/landing/help/HelpShell";
 import { landingPage, type LandingPageAddress } from "./pages/landing/marketingPath";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { telemetryOn } from "./lib/telemetry/pageTelemetry";
@@ -20,6 +21,9 @@ import "./components/ui/ErrorBoundary.css";
 const loadLandingPage = () => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }));
 const loadPrivacyPolicyPage = () => import("./pages/landing/PrivacyPolicyPage").then((m) => ({ default: m.PrivacyPolicyPage }));
 const loadTermsPage = () => import("./pages/landing/TermsPage").then((m) => ({ default: m.TermsPage }));
+// MUT-692: the help centre's two templates, each its own chunk with the help content
+const loadHelpIndexPage = () => import("./pages/landing/help/HelpIndexPage").then((m) => ({ default: m.HelpIndexPage }));
+const loadHelpArticlePage = () => import("./pages/landing/help/HelpArticlePage").then((m) => ({ default: m.HelpArticlePage }));
 
 // The website's error reports (MUT-150, ADR-091), started before React renders
 // so a crash at start-up is kept (eng O5). Only on the production host (ADR-236): the same
@@ -33,17 +37,21 @@ interface Pages {
   LandingPage: ComponentType;
   PrivacyPolicyPage: ComponentType<{ search?: string }>;
   TermsPage: ComponentType<{ path: string; search?: string }>;
+  HelpIndexPage: ComponentType;
+  HelpArticlePage: ComponentType<{ slug: string }>;
 }
 
 const LAZY_PAGES: Pages = {
   LandingPage: lazy(loadLandingPage),
   PrivacyPolicyPage: lazy(loadPrivacyPolicyPage),
   TermsPage: lazy(loadTermsPage),
+  HelpIndexPage: lazy(loadHelpIndexPage),
+  HelpArticlePage: lazy(loadHelpArticlePage),
 };
 
 /**
  * The website is the landing page, the privacy policy and the terms, in Arabic at the root and in English
- * under /en/ (MUT-691 D2). The free web app at /app and the desktop apps are retired (MUT-445). Netlify
+ * under /en/ (MUT-691 D2), and the help centre at /help, /en/help and /he/help (MUT-692). The free web app at /app and the desktop apps are retired (MUT-445). Netlify
  * answers any other path with the 404 page (MUT-691 D3); reaching here anyway (a dev server) goes home.
  */
 function App({ address, pages }: { address: LandingPageAddress | null; pages: Pages }) {
@@ -53,7 +61,11 @@ function App({ address, pages }: { address: LandingPageAddress | null; pages: Pa
   }
   const { route, path, language } = address;
   const page = { path, language };
-  const { LandingPage, PrivacyPolicyPage, TermsPage } = pages;
+  const { LandingPage, PrivacyPolicyPage, TermsPage, HelpIndexPage, HelpArticlePage } = pages;
+
+  // MUT-692: help pages take their language from the URL alone (Hebrew included), outside the landing's providers
+  if (route === "/help") return <HelpShell language={language}><HelpIndexPage /></HelpShell>;
+  if (route === "/help/:slug") return <HelpShell language={language}><HelpArticlePage slug={path.slice("/help/".length)} /></HelpShell>;
 
   if (route === "/") return <LandingShell page={page}><LandingPage /></LandingShell>;
   if (route === "/privacy") return <LandingShell page={page}><PrivacyPolicyPage search={window.location.search} /></LandingShell>;
@@ -71,6 +83,8 @@ async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): 
   try {
     if (address.route === "/") return { ...LAZY_PAGES, LandingPage: (await loadLandingPage()).default };
     if (address.route === "/privacy") return { ...LAZY_PAGES, PrivacyPolicyPage: (await loadPrivacyPolicyPage()).default };
+    if (address.route === "/help") return { ...LAZY_PAGES, HelpIndexPage: (await loadHelpIndexPage()).default };
+    if (address.route === "/help/:slug") return { ...LAZY_PAGES, HelpArticlePage: (await loadHelpArticlePage()).default };
     return { ...LAZY_PAGES, TermsPage: (await loadTermsPage()).default };
   } catch {
     // The chunk didn't load (a deploy replaced it): the lazy path shows the splash and reloads once

@@ -39,7 +39,7 @@ const BLOCK_KEYS: Readonly<Record<HelpBlock['kind'], readonly string[]>> = {
 };
 
 /** A currency sign or name: amounts belong in a dated rule only. */
-export const MONEY = /₪|\$|€|\b(?:NIS|ILS|USD|shekels?)\b|شيكل|شواكل|ש["״׳']?ח\b|שקל|שקלים/i;
+export const MONEY = /₪|\$|€|\b(?:NIS|ILS|USD|shekels?)\b|شيكل|شواكل|ש["״׳']ח|שקל|שקלים/i;
 /** A plan, a price or a limit of ours (MUT-692 AC4). */
 export const PLAN = /\b(?:Starter|Freelancer)\b|\bfree (?:plan|trial)\b|\bper month\b|\b(?:pricing|subscription)\b|باقة|اشتراك|الأسعار|ستارتر|מנוי|מסלול|תמחור/i;
 /** Basel's rule: no "Israel" in Arabic or English copy. */

@@ -65,12 +65,14 @@ test('registry: landing and legal pages in ar and en; terms versions prerendered
   assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
 });
 
-test('templates: what main.tsx routes, and their languages (no Hebrew on landing pages)', () => {
+test('templates: what main.tsx routes, and their languages (Hebrew on help pages only, MUT-692)', () => {
   assert.equal(templateOf('/'), '/');
   assert.equal(templateOf('/terms/2026-10-26'), '/terms/:version');
   assert.equal(templateOf('/terms/a/b'), null);
   assert.equal(templateOf('/unknown'), null);
-  for (const languages of Object.values(TEMPLATE_LANGUAGES)) assert.ok(!languages.includes('he'));
+  for (const [template, languages] of Object.entries(TEMPLATE_LANGUAGES)) {
+    assert.equal(languages.includes('he'), template.startsWith('/help'), template);
+  }
 });
 
 test('hreflang: a page lists exactly its own languages plus x-default (addendum 1)', () => {
