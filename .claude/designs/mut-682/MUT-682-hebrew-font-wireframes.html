@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="he" dir="rtl" data-alt="A" data-lang="he" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hebrew Heading Font</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=Assistant:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Naskh+Arabic:wght@700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Serif:wght@700&display=swap" rel="stylesheet">
+<style>
+/* MUT-682 wireframes. Tokens: Flutter MColors / MRadius / type scale (mutaba3a_theme.dart),
+   portal src/styles/brand/mutaba3a-theme.css. Illustrations and icons: grey placeholders only. */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryText:#5E439E;--onPrimary:#FDF8F0;--lavender:#E0D7FF;--lavenderInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;
+  --ph:#D9D5DF;--phInk:#6E6680;
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;--r-hero:28px;
+  --num:"IBM Plex Mono","IBM Plex Sans Hebrew",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+    --primary:#BCA9F7;--primaryText:#C8B7FF;--onPrimary:#2B1F3F;--lavender:#453A64;--lavenderInk:#DBCEFF;
+    --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+    --ph:#4A4258;--phInk:#BAB3C8;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primaryText:#C8B7FF;--onPrimary:#2B1F3F;--lavender:#453A64;--lavenderInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --ph:#4A4258;--phInk:#BAB3C8;
+}
+/* Heading face per alternative (Hebrew). Body is IBM Plex Sans Hebrew in all three. */
+:root[data-lang="he"]{--body:"IBM Plex Sans Hebrew",system-ui,sans-serif}
+:root[data-lang="he"][data-alt="A"]{--head:"Frank Ruhl Libre","IBM Plex Sans Hebrew",serif;--headW:700;--headTrack:0}
+:root[data-lang="he"][data-alt="B"]{--head:"IBM Plex Sans Hebrew",sans-serif;--headW:600;--headTrack:0}
+:root[data-lang="he"][data-alt="C"]{--head:"Assistant","IBM Plex Sans Hebrew",sans-serif;--headW:800;--headTrack:-.005em}
+/* Arabic and English keep Thmanyah; it can't load from a CDN (licence), so stand-ins are shown. */
+:root[data-lang="ar"]{--head:"Noto Naskh Arabic",serif;--headW:700;--headTrack:0;--body:"IBM Plex Sans Arabic",system-ui,sans-serif}
+:root[data-lang="en"]{--head:"Noto Serif",serif;--headW:700;--headTrack:0;--body:"IBM Plex Sans",system-ui,sans-serif}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px 64px}
+h1,h2,h3,.head{font-family:var(--head);font-weight:var(--headW);letter-spacing:var(--headTrack)}
+.num{font-family:var(--num);font-feature-settings:"tnum"}
+bdi{unicode-bidi:isolate}
+
+/* Wireframe chrome (always LTR English: it is the review frame, not the product) */
+.chrome{direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif;text-align:left}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.top h1{font-family:"IBM Plex Sans",sans-serif;font-weight:600;font-size:20px;margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink2);font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--onPrimary)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctrls label{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;display:grid;gap:6px;margin-bottom:8px}
+.thesis b{font-weight:600}
+.thesis .row{font-size:14px;color:var(--ink2)}
+.rec{font-size:14px;background:var(--lavender);color:var(--lavenderInk);border-radius:var(--r-sm);padding:10px 14px;margin:8px 0 20px}
+.note{font-size:13px;color:var(--ink2);margin:6px 0 0}
+.sec{margin:28px 0 10px;font-family:"IBM Plex Sans",sans-serif;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.alt-only-he{display:none}
+:root:not([data-lang="he"]) .alt-only-he{display:block}
+
+/* Specimen */
+.spec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:20px;display:grid;gap:10px;overflow:hidden}
+.spec .d{font-size:40px;line-height:1.15;margin:0}
+.spec .t{font-size:32px;line-height:1.2;margin:0}
+.spec .h{font-size:20px;margin:0}
+.spec p{margin:0;font-size:16px;max-width:60ch}
+.spec .pair{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;color:var(--ink2);font-size:14px}
+
+/* Phones */
+.phones{display:flex;flex-wrap:wrap;gap:24px;justify-content:flex-start}
+.phoneCol{display:grid;gap:8px;max-width:100%}
+.cap{font-size:13px;color:var(--ink2)}
+.phone{width:390px;max-width:100%;height:844px;border-radius:48px;border:10px solid #1d1824;background:var(--canvas);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.status{height:47px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 6px;font-size:15px;font-weight:600;direction:ltr;font-family:-apple-system,"IBM Plex Sans",sans-serif}
+.ph{display:inline-grid;place-items:center;background:var(--ph);color:var(--phInk);border-radius:8px;font:500 9px/1.1 "IBM Plex Sans",sans-serif;text-align:center;flex:none;direction:ltr}
+.ph.i24{width:24px;height:24px;border-radius:7px}
+.ph.i20{width:20px;height:20px;border-radius:6px}
+.ph.i36{width:36px;height:36px;border-radius:12px}
+.scr{flex:1;padding:4px 20px 0;display:flex;flex-direction:column;min-height:0}
+.appbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
+.appbar .ttl{font-size:32px;line-height:1.15;margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);padding:6px 12px;font-size:14px;color:var(--ink)}
+/* Capture */
+.amt{margin:22px 0 4px;text-align:center}
+.amt .k{font-size:15px;color:var(--ink2);font-family:var(--head);font-weight:var(--headW)}
+.amt .v{font-size:56px;line-height:1.1;font-weight:500;margin-top:6px}
+.amt .cur{font-size:28px;color:var(--ink2);font-weight:400}
+.fields{display:grid;gap:8px;margin:18px 0 12px}
+.field{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;min-height:52px}
+.field .lbl{font-size:13px;color:var(--ink2);width:64px;flex:none}
+.field .val{font-size:16px;flex:1}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto;direction:ltr}
+.key{height:52px;border-radius:var(--r-md);background:var(--field);display:grid;place-items:center;font-size:24px}
+.save{margin:12px 0 26px;height:54px;border-radius:var(--r-lg);background:var(--primaryText);color:var(--onPrimary);display:grid;place-items:center;font-size:17px;font-weight:600}
+[data-theme="dark"] .save{background:var(--primary)}
+/* Recent */
+.grp{font-size:20px;margin:18px 0 8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:2px 14px}
+.rw{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rw:last-child{border-bottom:0}
+.rw .m{flex:1;min-width:0}
+.rw .n{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw .s{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw .a{font-size:15px;text-align:end;white-space:nowrap}
+.rw .a small{display:block;font-size:12px;color:var(--ink2)}
+.in{color:var(--mintInk)}
+.recentScroll{overflow:hidden;flex:1}
+/* Settings */
+.sh{font-size:13px;color:var(--ink2);margin:20px 4px 6px;font-weight:500}
+.li{display:flex;align-items:center;gap:14px;padding:12px 4px;min-height:56px;border-bottom:1px solid var(--line)}
+.li .m{flex:1}
+.li .t{font-size:16px}
+.li .s{font-size:13px;color:var(--ink2)}
+.scrim{position:absolute;inset:0;background:rgba(20,14,30,.42);display:grid;place-items:center;padding:24px}
+.dlg{width:100%;max-width:300px;background:var(--surface);border-radius:var(--r-hero);padding:22px 8px 12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg h3{font-size:20px;margin:0 16px 10px}
+.opt{display:flex;align-items:center;gap:10px;padding:0 16px;min-height:52px;font-size:17px;border-radius:var(--r-md)}
+.opt .lab{flex:1}
+.opt.on{background:var(--lavender);color:var(--lavenderInk)}
+.chk{width:20px;height:20px;border-radius:6px;background:var(--primary);display:inline-grid;place-items:center;color:var(--onPrimary);font:700 12px/1 "IBM Plex Sans",sans-serif;direction:ltr}
+
+/* Portal */
+.portalWrap{overflow-x:auto;border-radius:var(--r-card);border:1px solid var(--line)}
+.portal{width:1240px;min-height:720px;background:var(--canvas);display:grid;grid-template-columns:232px 1fr 360px}
+.side{background:var(--surface);border-inline-end:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.word{font-family:var(--num);font-weight:500;font-size:18px;letter-spacing:.04em;padding:4px 10px 18px;direction:ltr;text-align:start}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-md);font-size:15px;color:var(--ink2)}
+.nav.on{background:var(--lavender);color:var(--lavenderInk);font-weight:500}
+.main{padding:20px 28px}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+.lang span{padding:5px 12px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.lang span.on{background:var(--primaryText);color:var(--onPrimary)}
+[data-theme="dark"] .lang span.on{background:var(--primary)}
+.ptitle{font-size:32px;margin:0 0 14px}
+.filters{display:flex;gap:8px;margin-bottom:14px}
+.filters .chip.on{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+th{font-weight:500;font-size:13px;color:var(--ink2);text-align:start;padding:12px 14px;border-bottom:1px solid var(--line)}
+td{padding:14px;border-bottom:1px solid var(--line);font-size:15px}
+tr:last-child td{border-bottom:0}
+tr.sel td{background:var(--field)}
+td.amt2{text-align:end;font-family:var(--num)}
+.tag{display:inline-block;font-size:12px;border-radius:999px;padding:2px 9px}
+.tag.late{background:var(--rose);color:var(--roseInk)}
+.tag.today{background:var(--butter);color:var(--butterInk)}
+.panel{border-inline-start:1px solid var(--line);padding:20px;background:var(--surface);display:flex;flex-direction:column;gap:14px}
+.panel h3{font-size:20px;margin:0}
+.bal{background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-card);padding:18px}
+.bal .k{font-size:13px;color:var(--ink2)}
+.bal .v{font-size:40px;font-weight:500;line-height:1.15;margin:6px 0}
+.btn{height:46px;border-radius:var(--r-md);display:grid;place-items:center;font-size:15px;font-weight:500;border:1px solid var(--line);background:var(--surface)}
+.btn.p{background:var(--primaryText);color:var(--onPrimary);border-color:transparent}
+[data-theme="dark"] .btn.p{background:var(--primary)}
+.mini{font-size:14px}
+.mini .r{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mini .r:last-child{border-bottom:0}
+
+/* Email (light only: emails are color-scheme light only, layout.ts) */
+.mailWrap{background:#FCF6ED;border-radius:var(--r-card);padding:28px 16px;border:1px solid var(--line)}
+.mail{max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E6E2ED;border-radius:18px;padding:28px 28px 22px;color:#392F4B}
+.mail[lang="he"]{font-family:-apple-system,"Segoe UI",Arial,"Arial Hebrew","Noto Sans Hebrew",sans-serif}
+.mail[lang="ar"]{font-family:-apple-system,"Segoe UI",Tahoma,"Geeza Pro","Noto Naskh Arabic",Arial,sans-serif}
+.mail[lang="en"]{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.mail .ph{width:150px;height:72px;margin-bottom:18px}
+.mail h2{font-family:inherit;font-weight:700;font-size:22px;margin:0 0 10px}
+.mail p{margin:0 0 14px;font-size:16px;color:#392F4B}
+.code{direction:ltr;text-align:center;font-family:Menlo,Consolas,"Courier New",monospace;font-size:34px;font-weight:700;letter-spacing:8px;background:#F4F2FB;border-radius:14px;padding:20px 16px;margin:6px 0 16px}
+.mail .foot{border-top:1px solid #E6E2ED;padding-top:12px;font-size:13px;color:#564E68}
+
+@media (max-width:640px){
+  .phone{height:760px}
+  .spec .d{font-size:32px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="chrome">
+    <div class="top">
+      <h1>MUT-682 · Hebrew heading font: pick A, B or C</h1>
+      <div class="ctrls">
+        <label>Alternative</label>
+        <div class="seg" id="segAlt"><button data-v="A">A · Frank Ruhl Libre</button><button data-v="B">B · Plex Sans Hebrew</button><button data-v="C">C · Assistant</button></div>
+        <label>Language</label>
+        <div class="seg" id="segLang"><button data-v="he">עברית</button><button data-v="ar">العربية</button><button data-v="en">English</button></div>
+        <label>Theme</label>
+        <div class="seg" id="segTheme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+      </div>
+    </div>
+    <div class="thesis" id="thesis"></div>
+    <div class="rec"><b>Recommended: A, Frank Ruhl Libre.</b> Hebrew keeps the same two voices as Arabic (serif display headings over a sans body), and it is already the heading face of the Professional document PDFs.</div>
+    <p class="note alt-only-he">A, B and C change Hebrew only. Arabic and English keep Thmanyah Serif Display / Thmanyah Sans (licence forbids a CDN, so stand-ins render here: Noto Naskh Arabic and Noto Serif for headings, IBM Plex Sans Arabic and IBM Plex Sans for body).</p>
+    <div class="sec">Specimen</div>
+  </div>
+  <div class="spec" id="spec"></div>
+
+  <div class="chrome"><div class="sec">Phone · 390 pt (real size)</div></div>
+  <div class="phones" id="phones"></div>
+
+  <div class="chrome"><div class="sec">Portal · desktop 1240 px · Owed</div></div>
+  <div class="portalWrap"><div class="portal" id="portal"></div></div>
+
+  <div class="chrome"><div class="sec">Email · sign-in code</div>
+    <p class="note">Emails use the system font stack in every language (web fonts don't load in Gmail or Outlook), so A, B and C look the same here. Hebrew stack: -apple-system, Segoe UI, Arial, Arial Hebrew, Noto Sans Hebrew. Emails are light only (layout.ts: color-scheme light only).</p>
+  </div>
+  <div class="mailWrap" id="mail"></div>
+</div>
+
+<script>
+const THESES = {
+  A: {name:'A · Frank Ruhl Libre (serif display) + IBM Plex Sans Hebrew body',
+      thesis:'The same two voices as Arabic: a serif display for headings over a sans body.',
+      best:'Brand continuity with Thmanyah Serif Display; a person who switches between Arabic and Hebrew sees the same hierarchy. Matches the Professional document style (server/src/issuing/pdf/styles.ts PROFESSIONAL).',
+      cost:'A second Hebrew family in the app and portal (2 weights). Slightly bookish at the 20 pt section size.',
+      from:'Israeli editorial and print convention (Frank-Rühl is the classic Hebrew book face); our own Professional PDFs.'},
+  B: {name:'B · IBM Plex Sans Hebrew SemiBold, one family',
+      thesis:'One family; weight alone makes the hierarchy.',
+      best:'Quietest and cheapest: no extra font to ship. Matches the Hebrew statement PDF Basel approved and the Modern document style (PlexHebrew).',
+      cost:'Hebrew loses the brand’s serif display voice; Hebrew screens read more technical than the Arabic ones.',
+      from:'Single-family product UIs (banking and government apps that use one sans throughout).'},
+  C: {name:'C · Assistant ExtraBold + IBM Plex Sans Hebrew body',
+      thesis:'A warm humanist sans display, softer than Plex, over Plex body.',
+      best:'Friendly and compact at small sizes, wide weight range (200–800), draws ₪, OFL. Already in the PDF engine as the Minimal document style, so it also matches a document look.',
+      cost:'A second family with only a subtle sans-on-sans contrast; very common on Hebrew websites, so less distinctive.',
+      from:'Hebrew web convention (Assistant is a frequent Hebrew web face); our own Minimal PDFs.'}
+};
+
+const S = {
+ he:{dir:'rtl',
+  specD:'יתרה לתשלום', specT:'חשבונית מס 1046', specH:'שירותים מקצועיים · דף חשבון',
+  specP:'הופק באמצעות MTB3A · נגרות כהן ובניו · ח.פ. 514832671 · 3 בדצמ׳ 2026',
+  specAmt:'5,850.00 ₪',
+  // Capture
+  profile:'נגרות כהן ובניו', capKind:'הוצאה', amount:'184.50', cur:'₪',
+  fVendor:'ספק', vVendor:'דפוס הגליל', fCat:'קטגוריה', vCat:'ציוד משרדי', fDate:'תאריך', vDate:'היום · 2 בדצמ׳',
+  save:'שמירה',
+  // Recent
+  recent:'אחרונים',
+  groups:[
+   {g:'היום', rows:[['דפוס הגליל','ציוד משרדי · 09:41','184.50 ₪',''],['קליניקת ד״ר מנסור','התקבל · העברה בנקאית','+3,480.00 ₪','in']]},
+   {g:'אתמול', rows:[['תחנת דלק הצפון','דלק · 18:05','312.90 ₪',''],['מאפיית אלנור','כיבוד · 08:12','46.00 ₪','']]},
+   {g:'יום ב׳, 30 בנוב׳', rows:[['משרד רו״ח לוי-חדאד','שירותים מקצועיים','1,170.00 ₪',''],['שירות ענן','תוכנה · 120.00 $','≈ 438.60 ₪','fx']]}
+  ],
+  // Settings
+  settings:'הגדרות', secGeneral:'כללי', language:'שפה', langNow:'עברית', currency:'מטבע ברירת מחדל', currencyV:'שקל חדש (₪)',
+  secSec:'אבטחה', lock:'נעילת אפליקציה', pwd:'שינוי סיסמה', passkeys:'מפתחות גישה', twofa:'אימות דו-שלבי',
+  // Portal
+  nav:['בית','לגבייה','לקוחות','מסמכים','הוצאות','קבלות'], owed:'לגבייה', user:'שירין חדאד',
+  filters:['הכול','באיחור','השבוע'],
+  cols:['לקוח','מסמך','תאריך','לתשלום עד','יתרה'],
+  rows:[
+   ['נגרות כהן ובניו','דרישת תשלום 311','12 בנוב׳ 2026','26 בנוב׳ 2026','5,850.00 ₪','late','באיחור'],
+   ['קליניקת ד״ר מנסור','חשבונית מס 1046','18 בנוב׳ 2026','2 בדצמ׳ 2026','2,340.00 ₪','today','היום'],
+   ['מאפיית אלנור','חשבונית מס 1043','3 בנוב׳ 2026','17 בנוב׳ 2026','936.00 ₪','late','באיחור'],
+   ['דפוס הגליל','חשבונית מס 1047','28 בנוב׳ 2026','12 בדצמ׳ 2026','1,404.00 ₪','',''],
+   ['סטודיו נגה עיצוב','דרישת תשלום 314','1 בדצמ׳ 2026','15 בדצמ׳ 2026','3,200.00 ₪','','']
+  ],
+  panelTitle:'נגרות כהן ובניו', balK:'יתרה לתשלום', balV:'5,850.00 ₪', asOf:'מעודכן ל-2 בדצמ׳ 2026',
+  sendStmt:'שליחת דף חשבון', receipt:'הפקת קבלה',
+  mini:[['דרישת תשלום 311','5,850.00 ₪'],['חשבונית מס 1029','0.00 ₪'],['תשלום · 4 בנוב׳','−2,000.00 ₪']],
+  // Email
+  mailSubj:'קוד הכניסה ל-MTB3A', mailH:'קוד הכניסה', mailP:'הקוד תקף ל-10 דקות.', mailFoot:'MTB3A · נשלח אל shirin@cohen-wood.co.il',
+  dialogOpts:[['ar','العربية'],['he','עברית'],['en','English']], dialogOn:'he'
+ },
+ ar:{dir:'rtl',
+  specD:'الرصيد المستحق', specT:'فاتورة ضريبية 1046', specH:'خدمات مهنية · كشف حساب',
+  specP:'صادر عبر متابعة · منجرة كوهين وأبناؤه · 3 كانون الأول 2026', specAmt:'5,850.00 ₪',
+  profile:'مكتب حدّاد للمحاسبة', capKind:'مصروف', amount:'184.50', cur:'₪',
+  fVendor:'المورّد', vVendor:'مطبعة الجليل', fCat:'الفئة', vCat:'لوازم مكتبية', fDate:'التاريخ', vDate:'اليوم · 2 كانون الأول',
+  save:'حفظ', recent:'الأخيرة',
+  groups:[
+   {g:'اليوم', rows:[['مطبعة الجليل','لوازم مكتبية · 09:41','184.50 ₪',''],['عيادة د. منصور','مقبوض · تحويل بنكي','+3,480.00 ₪','in']]},
+   {g:'أمس', rows:[['محطة وقود الشمال','وقود · 18:05','312.90 ₪',''],['مخبز النور','ضيافة · 08:12','46.00 ₪','']]},
+   {g:'الاثنين، 30 تشرين الثاني', rows:[['مكتب ليفي-حدّاد للمحاسبة','خدمات مهنية','1,170.00 ₪',''],['خدمة سحابية','برمجيات · 120.00 $','≈ 438.60 ₪','fx']]}
+  ],
+  settings:'الإعدادات', secGeneral:'عام', language:'اللغة', langNow:'العربية', currency:'العملة الافتراضية', currencyV:'شيكل جديد (₪)',
+  secSec:'الأمان', lock:'قفل التطبيق', pwd:'تغيير كلمة المرور', passkeys:'مفاتيح المرور', twofa:'التحقق بخطوتين',
+  nav:['الرئيسية','المستحق','العملاء','المستندات','المصاريف','الإيصالات'], owed:'المستحق', user:'شيرين حدّاد',
+  filters:['الكل','متأخر','هذا الأسبوع'], cols:['العميل','المستند','التاريخ','الاستحقاق','الرصيد'],
+  rows:[
+   ['منجرة كوهين وأبناؤه','طلب دفع 311','12 تشرين الثاني 2026','26 تشرين الثاني 2026','5,850.00 ₪','late','متأخر'],
+   ['عيادة د. منصور','فاتورة ضريبية 1046','18 تشرين الثاني 2026','2 كانون الأول 2026','2,340.00 ₪','today','اليوم'],
+   ['مخبز النور','فاتورة ضريبية 1043','3 تشرين الثاني 2026','17 تشرين الثاني 2026','936.00 ₪','late','متأخر'],
+   ['مطبعة الجليل','فاتورة ضريبية 1047','28 تشرين الثاني 2026','12 كانون الأول 2026','1,404.00 ₪','',''],
+   ['استوديو نوغا للتصميم','طلب دفع 314','1 كانون الأول 2026','15 كانون الأول 2026','3,200.00 ₪','','']
+  ],
+  panelTitle:'منجرة كوهين وأبناؤه', balK:'الرصيد المستحق', balV:'5,850.00 ₪', asOf:'محدّث حتى 2 كانون الأول 2026',
+  sendStmt:'إرسال كشف حساب', receipt:'إصدار إيصال',
+  mini:[['طلب دفع 311','5,850.00 ₪'],['فاتورة ضريبية 1029','0.00 ₪'],['دفعة · 4 تشرين الثاني','−2,000.00 ₪']],
+  mailSubj:'رمز الدخول إلى متابعة', mailH:'رمز الدخول', mailP:'الرمز صالح لمدة 10 دقائق.', mailFoot:'متابعة · أُرسل إلى shirin@haddad-cpa.com',
+  dialogOpts:[['ar','العربية'],['he','עברית'],['en','English']], dialogOn:'ar'
+ },
+ en:{dir:'ltr',
+  specD:'Balance owed', specT:'Tax invoice 1046', specH:'Professional services · Statement',
+  specP:'Made with MTB3A · Cohen & Sons Carpentry · 3 Dec 2026', specAmt:'₪5,850.00',
+  profile:'Haddad Accounting', capKind:'Expense', amount:'184.50', cur:'₪',
+  fVendor:'Vendor', vVendor:'Galilee Print', fCat:'Category', vCat:'Office supplies', fDate:'Date', vDate:'Today · 2 Dec',
+  save:'Save', recent:'Recent',
+  groups:[
+   {g:'Today', rows:[['Galilee Print','Office supplies · 09:41','₪184.50',''],['Dr. Mansour Clinic','Received · Bank transfer','+₪3,480.00','in']]},
+   {g:'Yesterday', rows:[['North Fuel Station','Fuel · 18:05','₪312.90',''],['Al-Nour Bakery','Hospitality · 08:12','₪46.00','']]},
+   {g:'Mon, 30 Nov', rows:[['Levi-Haddad CPA','Professional services','₪1,170.00',''],['Cloud service','Software · $120.00','≈ ₪438.60','fx']]}
+  ],
+  settings:'Settings', secGeneral:'General', language:'Language', langNow:'English', currency:'Default currency', currencyV:'New shekel (₪)',
+  secSec:'Security', lock:'App lock', pwd:'Change password', passkeys:'Passkeys', twofa:'Two-step sign-in',
+  nav:['Home','Owed','Clients','Documents','Expenses','Receipts'], owed:'Owed', user:'Shirin Haddad',
+  filters:['All','Overdue','This week'], cols:['Client','Document','Date','Due','Balance'],
+  rows:[
+   ['Cohen & Sons Carpentry','Payment request 311','12 Nov 2026','26 Nov 2026','₪5,850.00','late','Overdue'],
+   ['Dr. Mansour Clinic','Tax invoice 1046','18 Nov 2026','2 Dec 2026','₪2,340.00','today','Today'],
+   ['Al-Nour Bakery','Tax invoice 1043','3 Nov 2026','17 Nov 2026','₪936.00','late','Overdue'],
+   ['Galilee Print','Tax invoice 1047','28 Nov 2026','12 Dec 2026','₪1,404.00','',''],
+   ['Noga Design Studio','Payment request 314','1 Dec 2026','15 Dec 2026','₪3,200.00','','']
+  ],
+  panelTitle:'Cohen & Sons Carpentry', balK:'Balance owed', balV:'₪5,850.00', asOf:'Up to date as of 2 Dec 2026',
+  sendStmt:'Send statement', receipt:'Issue receipt',
+  mini:[['Payment request 311','₪5,850.00'],['Tax invoice 1029','₪0.00'],['Payment · 4 Nov','−₪2,000.00']],
+  mailSubj:'Your MTB3A sign-in code', mailH:'Sign-in code', mailP:'The code works for 10 minutes.', mailFoot:'MTB3A · Sent to shirin@haddad-cpa.com',
+  dialogOpts:[['ar','العربية'],['he','עברית'],['en','English']], dialogOn:'en'
+ }
+};
+
+const root = document.documentElement;
+let state = {alt:'A', lang:'he', theme:(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'};
+try{ const saved = JSON.parse(localStorage.getItem('mut682-wf')||'null'); if(saved) state = Object.assign(state, saved); }catch(e){}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const amt = s => `<bdi class="num">${esc(s)}</bdi>`;
+const ph = (label, cls='i24') => `<span class="ph ${cls}" aria-hidden="true">${label}</span>`;
+
+function status(){return `<div class="status"><span>9:41</span><span style="display:flex;gap:6px">${ph('','i20')}${ph('','i20')}</span></div>`}
+
+function capture(t){
+  const cur = t.dir==='rtl' ? `<bdi class="num">${t.amount}</bdi> <span class="cur">${t.cur}</span>` : `<span class="cur">${t.cur}</span><bdi class="num">${t.amount}</bdi>`;
+  return `<div class="phone">${status()}<div class="scr">
+    <div class="appbar"><span class="chip">${ph('avatar','i20')} ${esc(t.profile)}</span>${ph('icon','i24')}</div>
+    <div class="amt"><div class="k">${esc(t.capKind)}</div><div class="v num">${cur}</div></div>
+    <div class="fields">
+      <div class="field"><span class="lbl">${esc(t.fVendor)}</span><span class="val">${esc(t.vVendor)}</span>${ph('icon','i20')}</div>
+      <div class="field"><span class="lbl">${esc(t.fCat)}</span><span class="val">${esc(t.vCat)}</span>${ph('icon','i20')}</div>
+      <div class="field"><span class="lbl">${esc(t.fDate)}</span><span class="val">${esc(t.vDate)}</span>${ph('icon','i20')}</div>
+    </div>
+    <div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>`<div class="key num">${k==='⌫'?ph('del','i24'):k}</div>`).join('')}</div>
+    <div class="save">${esc(t.save)}</div>
+  </div></div>`;
+}
+
+function recent(t){
+  return `<div class="phone">${status()}<div class="scr">
+    <div class="appbar"><h2 class="ttl">${esc(t.recent)}</h2><span class="chip">${ph('avatar','i20')} ${esc(t.profile)}</span></div>
+    <div class="recentScroll">${t.groups.map(g=>`<h3 class="grp">${esc(g.g)}</h3><div class="card">${g.rows.map(r=>`
+      <div class="rw">${ph('icon','i36')}<div class="m"><div class="n">${esc(r[0])}</div><div class="s">${r[1].includes('$')?esc(r[1].split(' · ')[0])+' · '+amt(r[1].split(' · ')[1]):esc(r[1])}</div></div>
+      <div class="a ${r[3]==='in'?'in':''}">${amt(r[2])}</div></div>`).join('')}</div>`).join('')}</div>
+  </div></div>`;
+}
+
+function settings(t){
+  const opts = t.dialogOpts.map(([code,label])=>`<div class="opt ${code===t.dialogOn?'on':''}" lang="${code}" dir="${code==='en'?'ltr':'rtl'}" style="font-family:${code==='he'?'\'IBM Plex Sans Hebrew\'':code==='ar'?'\'IBM Plex Sans Arabic\'':'\'IBM Plex Sans\''},sans-serif"><span class="lab">${label}</span>${code===t.dialogOn?'<span class="chk">✓</span>':''}</div>`).join('');
+  return `<div class="phone">${status()}<div class="scr">
+    <div class="appbar"><h2 class="ttl">${esc(t.settings)}</h2>${ph('close','i24')}</div>
+    <div class="sh">${esc(t.secGeneral)}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.language)}</div><div class="s">${esc(t.langNow)}</div></div>${ph('›','i20')}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.currency)}</div><div class="s">${esc(t.currencyV)}</div></div>${ph('›','i20')}</div>
+    <div class="sh">${esc(t.secSec)}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.lock)}</div></div>${ph('toggle','i36')}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.pwd)}</div></div>${ph('›','i20')}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.passkeys)}</div></div>${ph('›','i20')}</div>
+    <div class="li">${ph('icon','i24')}<div class="m"><div class="t">${esc(t.twofa)}</div></div>${ph('›','i20')}</div>
+  </div>
+  <div class="scrim"><div class="dlg" role="dialog" aria-label="${esc(t.language)}"><h3>${esc(t.language)}</h3>${opts}</div></div>
+  </div>`;
+}
+
+function portal(t, lang){
+  const langs = [['ar','عربي'],['he','עברית'],['en','EN']].map(([c,l])=>`<span lang="${c}" class="${c===lang?'on':''}">${l}</span>`).join('');
+  return `<aside class="side"><div class="word">MTB3A</div>
+      ${t.nav.map((n,i)=>`<div class="nav ${i===1?'on':''}">${ph('icon','i20')}${esc(n)}</div>`).join('')}
+    </aside>
+    <section class="main">
+      <div class="ptop"><span class="chip">${ph('avatar','i20')} ${esc(t.user)}</span><div class="lang" role="group">${langs}</div></div>
+      <h2 class="ptitle">${esc(t.owed)}</h2>
+      <div class="filters">${t.filters.map((f,i)=>`<span class="chip ${i===0?'on':''}">${esc(f)}</span>`).join('')}</div>
+      <table><thead><tr>${t.cols.map((c,i)=>`<th style="${i===4?'text-align:end':''}">${esc(c)}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${t.rows.map((r,i)=>`<tr class="${i===0?'sel':''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td class="amt2">${amt(r[4])}</td><td>${r[5]?`<span class="tag ${r[5]}">${esc(r[6])}</span>`:''}</td></tr>`).join('')}</tbody></table>
+    </section>
+    <aside class="panel">
+      <h3>${esc(t.panelTitle)}</h3>
+      <div class="bal"><div class="k">${esc(t.balK)}</div><div class="v">${amt(t.balV)}</div><div class="k">${esc(t.asOf)}</div></div>
+      <div class="btn p">${esc(t.sendStmt)}</div><div class="btn">${esc(t.receipt)}</div>
+      <div class="mini">${t.mini.map(m=>`<div class="r"><span>${esc(m[0])}</span>${amt(m[1])}</div>`).join('')}</div>
+    </aside>`;
+}
+
+function mail(t, lang){
+  return `<div class="mail" lang="${lang}" dir="${t.dir}">
+    <div style="font-size:12px;color:#564E68;margin-bottom:12px">${esc(t.mailSubj)}</div>
+    <span class="ph" aria-hidden="true">header art (existing)</span>
+    <h2>${esc(t.mailH)}</h2>
+    <div class="code">482 913</div>
+    <p>${esc(t.mailP)}</p>
+    <div class="foot">${esc(t.mailFoot)}</div></div>`;
+}
+
+function spec(t){
+  return `<p class="d head">${esc(t.specD)} ${amt(t.specAmt)}</p>
+    <p class="t head">${esc(t.specT)}</p>
+    <p class="h head">${esc(t.specH)}</p>
+    <p>${esc(t.specP)}</p>
+    <div class="pair chrome"><span>Heading: <b id="hName"></b></span><span>Body: ${t.dir==='rtl'&&state.lang==='he'?'IBM Plex Sans Hebrew':state.lang==='ar'?'IBM Plex Sans Arabic (Thmanyah Sans stand-in)':'IBM Plex Sans (Thmanyah Sans stand-in)'}</span><span>Figures: IBM Plex Mono, ₪ from IBM Plex Sans Hebrew</span></div>`;
+}
+
+const HEADNAME = {A:'Frank Ruhl Libre 700', B:'IBM Plex Sans Hebrew 600', C:'Assistant 800'};
+
+function render(){
+  const t = S[state.lang];
+  root.dataset.alt = state.alt; root.dataset.lang = state.lang; root.dataset.theme = state.theme;
+  root.lang = state.lang; root.dir = t.dir;
+  for (const [id,key] of [['segAlt','alt'],['segLang','lang'],['segTheme','theme']])
+    document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===state[key])));
+  const th = THESES[state.alt];
+  document.getElementById('thesis').innerHTML = `<b>${th.name}</b><div class="row"><b>Thesis:</b> ${th.thesis}</div><div class="row"><b>Best at:</b> ${th.best}</div><div class="row"><b>Costs:</b> ${th.cost}</div><div class="row"><b>Learns from:</b> ${th.from}</div>`;
+  document.getElementById('spec').innerHTML = spec(t);
+  document.getElementById('hName').textContent = state.lang==='he' ? HEADNAME[state.alt] : (state.lang==='ar'?'Thmanyah Serif Display (stand-in: Noto Naskh Arabic)':'Thmanyah Serif Display (stand-in: Noto Serif)');
+  document.getElementById('phones').innerHTML =
+    `<div class="phoneCol"><div class="cap chrome">Capture · keypad, ₪ amount</div>${capture(t)}</div>
+     <div class="phoneCol"><div class="cap chrome">Recent</div>${recent(t)}</div>
+     <div class="phoneCol"><div class="cap chrome">Settings · Language picker open</div>${settings(t)}</div>`;
+  const p = document.getElementById('portal'); p.dir = t.dir; p.innerHTML = portal(t, state.lang);
+  document.getElementById('mail').innerHTML = mail(t, state.lang);
+  try{ localStorage.setItem('mut682-wf', JSON.stringify(state)); }catch(e){}
+}
+for (const [id,key] of [['segAlt','alt'],['segLang','lang'],['segTheme','theme']])
+  document.getElementById(id).addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state[key]=b.dataset.v; render(); });
+render();
+</script>
+</body>
+</html>
