@@ -39,7 +39,7 @@ export async function fetchPartnerTermsStatus(portalUrl: string, version: string
 const COMPANY_ZONE = 'Asia/Jerusalem';
 
 /**
- * "2 كانون الأول 2026" / "2 December 2026": Levantine months in Arabic (getLocale). A calendar date (the version) is read in
+ * "2 كانون الأول 2026" / "December 2, 2026": Levantine months in Arabic (getLocale). A calendar date (the version) is read in
  * UTC so no zone moves it; an instant is the day in Israel.
  */
 export function partnerTermsDay(value: string, language: Language): string {

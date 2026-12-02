@@ -15,7 +15,7 @@ import { fetchPartnerTermsStatus, partnerTermsDay } from '../partnerTermsStatus'
  */
 const PORTAL = 'https://app.example.test';
 const DRAFT_AR = 'مسودة بتاريخ 2 كانون الأول 2026 للمراجعة القانونية، غير سارية';
-const DRAFT_EN = 'Draft of 2 December 2026, for legal review; not in force';
+const DRAFT_EN = 'Draft of December 2, 2026, for legal review; not in force';
 
 function renderPage(language: 'en' | 'ar', search = '') {
   localStorage.setItem('mutaba3a-language', language);
@@ -76,7 +76,7 @@ describe('PartnerTermsPage status (MUT-1065)', () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
     vi.stubGlobal('fetch', answer({ version: '2026-12-02', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' }));
     renderPage('en');
-    expect(await screen.findByText('In force from 12 January 2027')).toBeInTheDocument();
+    expect(await screen.findByText('In force from January 12, 2027')).toBeInTheDocument();
     expect(screen.queryByText(DRAFT_EN)).toBeNull();
   });
 
@@ -112,8 +112,8 @@ describe('fetchPartnerTermsStatus (MUT-1065)', () => {
 
   it('formats the version day and the instant (Levantine in Arabic)', () => {
     expect(partnerTermsDay('2026-12-02', 'ar')).toBe('2 كانون الأول 2026');
-    expect(partnerTermsDay('2026-12-02', 'en')).toBe('2 December 2026');
+    expect(partnerTermsDay('2026-12-02', 'en')).toBe('December 2, 2026');
     // 23:30 UTC on 1 Feb is already 2 Feb in Israel.
-    expect(partnerTermsDay('2027-02-01T23:30:00.000Z', 'en')).toBe('2 February 2027');
+    expect(partnerTermsDay('2027-02-01T23:30:00.000Z', 'en')).toBe('February 2, 2027');
   });
 });

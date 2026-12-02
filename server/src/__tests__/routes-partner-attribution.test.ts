@@ -74,6 +74,7 @@ describe('MUT-580 partner flag and link (AC1)', () => {
     const again = await read(await get(h, '/v1/partner', p.token));
     expect(again).toEqual({
       termsAccepted: true,
+      termsFinal: true,
       termsVersion: CURRENT_PARTNER_TERMS.version,
       acceptedTermsVersion: CURRENT_PARTNER_TERMS.version,
       link: { code: p.code, url: `http://localhost/join/${p.code}`, qrSvg: expect.stringContaining('<svg') },

@@ -100,7 +100,7 @@ describe('MUT-583 GET /v1/partner: counts, named clients, others', () => {
     const h = partnerHarness();
     const p = await partnerOf(h, false);
     await referee(h, p, { name: 'Café Yafa', share: true });
-    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: null });
+    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: null, termsFinal: true });
   });
 
   it('a new terms version: the older acceptance is named, and link, counts and names hide until he accepts again', async () => {
@@ -108,7 +108,7 @@ describe('MUT-583 GET /v1/partner: counts, named clients, others', () => {
     const p = await partnerOf(h, false);
     await h.store.partners.acceptTerms({ userId: p.userId, termsVersion: '2026-01-01', locale: 'ar', textSha256: 'a'.repeat(64), clientRelease: null, at: h.now() });
     await referee(h, p, { name: 'Café Yafa', share: true });
-    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: '2026-01-01' });
+    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: '2026-01-01', termsFinal: true });
   });
 
   it('names a referee only with an ACTIVE grant to this partner; everyone else is a count; no amounts, no emails', async () => {

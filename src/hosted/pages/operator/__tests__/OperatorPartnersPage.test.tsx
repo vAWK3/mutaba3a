@@ -242,12 +242,12 @@ describe('the partner terms’ status (MUT-1065)', () => {
   it('while a draft: "Draft, not in force"; Mark final confirms, steps up with the passkey, and shows "In force from"', async () => {
     const { user, api } = portal({ 'PUT /v1/operator/partner-terms/status': () => ok(finalTerms()) });
     const panel = await screen.findByTestId('partner-terms-status');
-    expect(panel).toHaveTextContent('Version of 2 December 2026');
+    expect(panel).toHaveTextContent('Version of December 2, 2026');
     expect(panel).toHaveTextContent('Draft, not in force');
     await user.click(within(panel).getByRole('button', { name: 'Mark the partner terms final' }));
     expect(panel).toHaveTextContent('Partners can accept this version from now.');
     await user.click(within(panel).getByRole('button', { name: 'Mark final with passkey' }));
-    await waitFor(() => expect(panel).toHaveTextContent('In force from 2 December 2026'));
+    await waitFor(() => expect(panel).toHaveTextContent('In force from December 2, 2026'));
     expect(panel).toHaveTextContent('Accepted by 0');
     expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
     expect(api.calls.find((c) => c.method === 'PUT' && c.url.pathname === '/v1/operator/partner-terms/status')?.body).toEqual({ state: 'FINAL' });
@@ -266,7 +266,7 @@ describe('the partner terms’ status (MUT-1065)', () => {
   it('once a partner accepted: no Back to draft', async () => {
     portal({ 'GET /v1/operator/partner-terms': () => ok(finalTerms(2)) });
     const panel = await screen.findByTestId('partner-terms-status');
-    expect(panel).toHaveTextContent('In force from 2 December 2026');
+    expect(panel).toHaveTextContent('In force from December 2, 2026');
     expect(panel).toHaveTextContent('Accepted by 2');
     expect(within(panel).queryByRole('button', { name: 'Back to draft' })).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Mark the partner terms final' })).toBeNull();

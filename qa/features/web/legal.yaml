@@ -146,4 +146,4 @@ features:
     expect:
       - Every section shows with «مسودة بتاريخ 2 كانون الأول 2026 للمراجعة القانونية، غير سارية» under the title
       - The draft line is gone; «سارية اعتبارًا من 3 كانون الأول 2026» shows instead, no horizontal scroll
-      - The English page says "In force from 3 December 2026"
+      - The English page says "In force from December 3, 2026"

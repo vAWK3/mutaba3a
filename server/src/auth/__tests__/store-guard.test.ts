@@ -236,6 +236,9 @@ describe('STORE_ACCESS', () => {
       'partners.referralOf',
       'partners.reportFacts',
       'partners.rotate',
+      'partners.setTermsStatus',
+      'partners.termsAcceptances',
+      'partners.termsStatusHistory',
       // MUT-115: passkey sign-in's own reads and writes run on the public routes, unguarded; no credential calls them.
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',

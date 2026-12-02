@@ -289,9 +289,9 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     await expectNoHorizontalOverflow(page);
   });
 
-  await step('Switch to English: "In force from 3 December 2026"', async () => {
+  await step('Switch to English: "In force from December 3, 2026"', async () => {
     await page.locator('.landing-lang-toggle').click();
     await expect(page.getByRole('heading', { level: 1, name: partnerText('en').title })).toBeVisible();
-    await expect(page.getByText(partnerCopy.en.inForce.replace('{date}', '3 December 2026'))).toBeVisible();
+    await expect(page.getByText(partnerCopy.en.inForce.replace('{date}', 'December 3, 2026'))).toBeVisible();
   });
 });
