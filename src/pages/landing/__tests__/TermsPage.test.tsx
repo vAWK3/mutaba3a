@@ -57,7 +57,7 @@ describe('TermsPage (MUT-324)', () => {
   it('an unknown version says so and links to the current terms', async () => {
     renderPage('en', '/terms/2001-01-01');
     expect(await screen.findByRole('heading', { level: 1, name: /doesn.t exist/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /current terms/i })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: /current terms/i })).toHaveAttribute('href', '/en/terms');
   });
 
   it('says the English text prevails and names the governing law', async () => {
@@ -114,7 +114,7 @@ describe('TermsPage (MUT-324)', () => {
 
     it('keeps the language on the link to the current terms', async () => {
       renderPage('en', '/terms/2001-01-01', '?lang=ar');
-      expect(await screen.findByRole('link', { name: /current terms/i })).toHaveAttribute('href', '/terms?lang=ar');
+      expect(await screen.findByRole('link', { name: /current terms/i })).toHaveAttribute('href', '/en/terms?lang=ar');
     });
   });
 });
