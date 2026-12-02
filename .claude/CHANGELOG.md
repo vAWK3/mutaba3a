@@ -14,7 +14,7 @@ The portal half of MUT-85: one drawer from **Record payment** in the client page
 - i18n `hosted.settleClient.*` (ar first, en). The portal has no Hebrew dictionary yet (`Language` is en | ar), so no he keys.
 **Files.** `src/hosted/{components/{SettleClientDrawer,SettleFields,RecordPaymentDrawer,IncomeDrawerHost}.tsx,components/ledger/LedgerCard.tsx,data/{lumpSumAllocation,incomeQueries,filters}.ts,pages/views/ClientDetailPage.tsx,hosted.css,i18n/{ar,en}.json}`, `src/lib/savedFlashStore.ts`, `qa/{features,specs}/portal/{income,local-mode}.*`, `qa/support/portalApi.ts`.
 **Tests.** `lumpSumAllocation.test.ts` (16), `SettleClientDrawer.test.tsx` (17), `views.test.tsx` (+4), `filters.test.ts` (+1), `RecordPaymentDrawer.test.tsx` (analytics props). QA: `portal.income.settle-client-oldest-first`, `portal.income.settle-client-blocked-excess`, `portal.local.settle-client` (written, not yet recorded).
-=======
+
 ## 2026-12-02 — Portal: AI reading switch, offer and suggested category (MUT-1011, epic MUT-1006)
 Portal only (`src/hosted`), dark with the API's `RECEIPT_AI` (the switch and the offer show only when `/v1/me` `receiptAi.available`). Plan `.claude/designs/mut-1006/plan.md` and `ux.md` (MUT-1011). Built on the MUT-1013 / 1009 / 1010 branches.
 - **You › App:** `ReceiptAiSwitchRow` ("Read receipts with AI", the consent line naming Google Cloud Vertex AI (EU), the month's "{used} of {cap}" or "Resets {date}" at the cap), under the anonymous-usage switch. `PUT /v1/me/receipt-ai`; a failed save is said in place; Starter sees nothing.
@@ -24,7 +24,6 @@ Portal only (`src/hosted`), dark with the API's `RECEIPT_AI` (the switch and the
 - Not in this ticket: Hebrew (the portal has no he.json on this branch), a privacy link in the offer.
 - **Files.** `src/hosted/components/{ReceiptAiSwitchRow,ReceiptAiOffer}.tsx`, `data/receiptAi.ts`, `lib/receiptSuggestion.ts`, `pages/views/ReceiptReview.tsx`, `components/bills/ReceiptBillForm.tsx`, `pages/you/YouApp.tsx`, `api/{client,serverErrorCodes}.ts`, `hosted.css`, `i18n/{en,ar}.json`, `qa/support/portalApi.ts` (`receiptAi` seed).
 - **Tests.** `ReceiptAiSwitchRow.test.tsx`, `receiptSuggestion.test.ts`, `Receipts.test.tsx` (AI reading). QA: `portal.receipts.ai-opt-in-fills`, `portal.receipts.ai-switch` (stubbed API).
->>>>>>> main
 
 ## 2026-12-02 — The AI suggests a category (MUT-1010, epic MUT-1006, API 1.236.0-mut1010)
 Server only, dark behind `RECEIPT_AI`; no migration (`suggested` is JSON). Plan `.claude/designs/mut-1006/plan.md` (MUT-1010).
