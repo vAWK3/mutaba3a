@@ -173,7 +173,7 @@ export async function collectRows(store: LedgerStore, organization: Organization
 
 function statusOf(p: PaymentRecord, ctx: IncomeContextRecord): InvoiceStatus {
   const links = ctx.payments.get(p.id);
-  return invoiceStatusOf({ currency: p.currency, amountMinor: p.amountMinor, customerId: p.customerId, origin: p.origin, notForInvoice: p.notForInvoice, documented: links?.documented ?? false, externalInvoice: links?.externalInvoice ?? false, allocations: links?.allocations ?? [] }, ctx);
+  return invoiceStatusOf({ currency: p.currency, amountMinor: p.amountMinor, customerId: p.customerId, origin: p.origin, notForInvoice: p.notForInvoice, documented: links?.documented ?? false, externalInvoice: links?.externalInvoice ?? false, allocations: links?.allocations ?? [], documentedShares: links?.documentedShares ?? [] }, ctx);
 }
 
 /** Receipts per expense id, oldest upload first, in batches (one query each). */

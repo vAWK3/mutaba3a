@@ -64,6 +64,7 @@ features:
     tier: secondary
     tickets: [MUT-705, MUT-754]
     paths:
+      - src/hosted/components/MeterRow.tsx
       - src/hosted/components/PlanMeters.tsx
       - src/hosted/components/PlanLimitNotice.tsx
       - src/hosted/shell/AccountDrawers.tsx
@@ -71,7 +72,7 @@ features:
       - As a Business subscriber with 230 of 250 documents this month, open Billing
       - In Arabic, open Billing
     expect:
-      - The headline reads "Business, renews …"; Documents this month reads 230 of 250 in butter with Upgrade to Firm; Scans this month has no upgrade
+      - The headline reads "Business, renews …"; Documents this month reads 230 of 250 in butter with Upgrade to Firm; Scans this month has no upgrade; Businesses shows the count against the plan's 3
       - The same in Arabic, right to left, with no horizontal scroll at 375 px
   - id: paid-read-only
     title: On Business with four businesses, Billing lists the read-only one and why; Choose which businesses stay active counts to 3 and saves

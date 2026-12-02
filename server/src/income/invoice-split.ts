@@ -27,7 +27,7 @@ export async function invoiceSplitOf(
     [
       ...counted.map((p) => {
         const links = ctx.payments.get(p.id);
-        return { currency: p.currency, amountMinor: p.amountMinor, customerId: p.customerId, origin: p.origin, notForInvoice: p.notForInvoice, documented: links?.documented ?? false, externalInvoice: links?.externalInvoice ?? false, allocations: links?.allocations ?? [] };
+        return { currency: p.currency, amountMinor: p.amountMinor, customerId: p.customerId, origin: p.origin, notForInvoice: p.notForInvoice, documented: links?.documented ?? false, externalInvoice: links?.externalInvoice ?? false, allocations: links?.allocations ?? [], documentedShares: links?.documentedShares ?? [] };
       }),
       ...refunded,
     ],

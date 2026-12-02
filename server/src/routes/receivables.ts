@@ -4,15 +4,18 @@ import { actorOf, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
-import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { applyRequestKey, idempotent, paymentRequestKey } from '../idempotency.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertNoInvoiceDocument } from '../payments/document-guard.js';
-import { isOwnProfile, mayCorrectMoney, pastMoneyDate } from '../income/compose.js';
+import { isOwnCapture, isOwnProfile, mayCorrectMoney, pastMoneyDate } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { LedgerStore, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, LedgerStore, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import { validateAllocations } from '../payments/allocate.js';
+import { splitsByEntry } from '../issuing/documents-due.js';
+import { allocationFailure } from '../payments/allocation-error.js';
 import {
   CreditRequestSchema,
   CreditResponseSchema,
@@ -60,49 +63,232 @@ export async function settleOwed(
         throw validationError('ALLOCATION_EXCEEDS_OUTSTANDING', 'The amount exceeds what is outstanding on this receivable', { outstanding: formatMoney({ minor: outstanding, currency }) });
       }
       const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
-      const requestId = c.get('requestId');
-
-      let created;
-      try {
-        created = await store.payments.create(
-          {
-            organizationId: organization.id,
-            customerId: receivable.customerId,
-            projectId: receivable.projectId,
-            currency,
-            amountMinor,
-            receivedOn: paidAt,
-            method: body.method ?? 'CASH',
-            reference: null,
-            receiptNumber: null,
-            notes: null,
-            replacesPaymentId: null,
-            requestId,
-            createdByUserId: user.id,
-            // MUT-61: a person settling their own Owed is a capture too (matches the migration's backfill rule).
-            origin: 'CAPTURE',
-            captureSource: body.captureSource ?? null,
-            allocations: [{ receivableId: receivable.id, amountMinor }],
-            clientRequestKey,
-          },
-          now,
-        );
-      } catch (err) {
-        // The FOR UPDATE re-read found the capacity gone: another settle landed between our read and this write.
-        if (err instanceof InsufficientCapacity || err instanceof LockConflict) throw new ApiError('CONFLICT', 'The receivable changed while settling; re-read and retry', { reason: 'VERSION_MISMATCH' });
-        throw err;
-      }
-      const settled = await store.receivables.getById(organization.id, receivable.id);
+      const created = await recordSettle(store, c, {
+        customerId: receivable.customerId,
+        projectId: receivable.projectId,
+        currency,
+        receivedOn: paidAt,
+        method: body.method ?? 'CASH',
+        captureSource: body.captureSource ?? null,
+        allocations: [{ receivableId: receivable.id, amountMinor }],
+        clientRequestKey,
+      }, { receivableId: receivable.id });
+      const settled = created.receivables[0];
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
-
-      const metadata = { number: created.payment.number, receivableId: receivable.id, amount: formatMoney({ minor: amountMinor, currency }), currency, ...(body.captureSource ? { captureSource: body.captureSource } : {}) };
-      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.recorded', entityType: 'payment', entityId: created.payment.id, metadata, requestId });
-      if (settled.status === 'SETTLED') {
-        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.settled', entityType: 'receivable', entityId: receivable.id, metadata: { paymentId: created.payment.id }, requestId });
-      }
-
       const allocationViews = created.allocations.map((a) => serializeAllocation(a, settled, currency, today));
       return { receivable: serializeReceivable(settled, today), payment: serializePayment(created.payment, allocationViews, null, { userId: user.id, displayName: user.displayName }), earlier: false };
+}
+
+/**
+ * MUT-65 / MUT-85 (D1): what the single settle and the lump sum share: ONE captured payment with its allocations, written
+ * in one transaction with the receivables locked (all or nothing), a race answered 409, and the person's audits
+ * (`payment.recorded`, then `receivable.settled` for each entry it settled). Returns the receivables as they read after
+ * it, in the allocations' order.
+ */
+async function recordSettle(
+  store: LedgerStore,
+  c: Context<AppEnv>,
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: 'CASH' | 'BANK'; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null },
+  auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
+): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
+  const { organization, user } = sessionAuth(c);
+  const now = c.get('now')();
+  const requestId = c.get('requestId');
+  const amountMinor = input.allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  let created;
+  try {
+    created = await store.payments.create(
+      {
+        organizationId: organization.id,
+        customerId: input.customerId,
+        projectId: input.projectId,
+        currency: input.currency,
+        amountMinor,
+        receivedOn: input.receivedOn,
+        method: input.method,
+        reference: null,
+        receiptNumber: null,
+        notes: null,
+        replacesPaymentId: null,
+        requestId,
+        createdByUserId: user.id,
+        // MUT-61: a person settling their own Owed is a capture too (matches the migration's backfill rule).
+        origin: 'CAPTURE',
+        captureSource: input.captureSource,
+        allocations: input.allocations,
+        clientRequestKey: input.clientRequestKey,
+      },
+      now,
+    );
+  } catch (err) {
+    // The FOR UPDATE re-read found the capacity gone: another settle landed between our read and this write.
+    if (err instanceof InsufficientCapacity || err instanceof LockConflict) throw new ApiError('CONFLICT', 'The receivable changed while settling; re-read and retry', { reason: 'VERSION_MISMATCH' });
+    throw err;
+  }
+  const after = await store.receivables.getByIds(organization.id, input.allocations.map((a) => a.receivableId));
+  const byId = new Map(after.map((r) => [r.id, r]));
+  const receivables = input.allocations.flatMap((a) => byId.get(a.receivableId) ?? []);
+  if (receivables.length !== input.allocations.length) throw new ApiError('INTERNAL', 'A receivable vanished mid-settle');
+
+  const metadata = { number: created.payment.number, ...auditMetadata, amount: formatMoney({ minor: amountMinor, currency: input.currency }), currency: input.currency, ...(input.captureSource ? { captureSource: input.captureSource } : {}) };
+  await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.recorded', entityType: 'payment', entityId: created.payment.id, metadata, requestId });
+  await auditSettled(store, c, created.payment.id, receivables);
+  return { ...created, receivables };
+}
+
+/** The person's `receivable.settled` for each entry a payment of theirs paid in full (settle, lump sum, apply). */
+async function auditSettled(store: LedgerStore, c: Context<AppEnv>, paymentId: string, receivables: readonly ReceivableRecord[]): Promise<void> {
+  const { organization, user } = sessionAuth(c);
+  for (const r of receivables) {
+    if (r.status === 'SETTLED') await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.settled', entityType: 'receivable', entityId: r.id, metadata: { paymentId }, requestId: c.get('requestId') });
+  }
+}
+
+/** The receivables named, in that order; 404 unless each is an Owed a person recorded (origin ADJUSTMENT) of this client. */
+async function recordedOwedOf(store: LedgerStore, organizationId: string, customerId: string, ids: readonly string[]): Promise<ReceivableRecord[]> {
+  const found = new Map((await store.receivables.getByIds(organizationId, ids)).map((r) => [r.id, r]));
+  return ids.map((id) => {
+    const r = found.get(id);
+    // A missing one, Malafat's, a tax invoice's (paid by its receipt, ADR-280.4) or another client's: 404, nothing written.
+    if (!r || r.deletedAt || r.origin !== 'ADJUSTMENT' || r.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such receivable', { receivableId: id });
+    return r;
+  });
+}
+
+/**
+ * MUT-1015 (ADR-373): a person applies money they logged as Received (their own POSTED capture, on a profile they own,
+ * not a Malafat firm's: anything else is 404) to their client's recorded Owed entries: an allocation of that same
+ * payment, never a second one, in one transaction. The sum may be less than what is unallocated; the rest stays so.
+ * No client: 422 CUSTOMER_REQUIRED. Entries as the lump sum (404, 422 reasons). Money that already has its document may
+ * be applied; only an entry with an issued payment request then refuses it (409 HAS_DOCUMENT: that request's
+ * invoice-receipt would document the same money twice). A race is 409. `earlier`: a retry with the same key after a 5xx
+ * answers with the rows the first attempt wrote (`applyRequestKey`), never applying the money twice.
+ */
+export async function applyReceived(
+  store: LedgerStore,
+  c: Context<AppEnv>,
+  paymentId: string,
+  body: { allocations: Array<{ receivableId: string; amount: string }> },
+): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; documented: boolean; inShares: boolean; earlier: boolean }> {
+  const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+  const now = c.get('now')();
+  const today = todayFor(organization, now);
+  const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
+  // Malafat keeps its own preview and allocate flow for its firms' money.
+  if (writerOfRecord === 'MALAFAT' || !isOwnProfile(organization, user.id, membershipRole)) throw notFound();
+  const payment = await store.payments.getById(organization.id, paymentId);
+  if (!payment || !isOwnCapture(payment, user.id)) throw notFound();
+  const currency = payment.currency as Currency;
+  // The payment as it reads now, and whether it is a lump sum (ADR-372: its documents are one per entry).
+  const view = async (current: PaymentRecord, receivables: readonly ReceivableRecord[]) => {
+    const byId = new Map(receivables.map((r) => [r.id, r]));
+    const live = await store.payments.listAllocations(organization.id, current.id);
+    const views = live.map((a) => serializeAllocation(a, byId.get(a.receivableId) ?? null, currency, today));
+    return { payment: serializePayment(current, views, null, { userId: user.id, displayName: user.displayName }), inShares: splitsByEntry({ origin: current.origin, amountMinor: current.amountMinor, allocations: live }) };
+  };
+
+  const clientRequestKey = applyRequestKey(c);
+  const earlier = clientRequestKey ? await store.payments.allocationsByRequestKey(organization.id, clientRequestKey) : [];
+  if (earlier.length > 0 && earlier.every((a) => a.paymentId === payment.id)) {
+    const ids = earlier.map((a) => a.receivableId);
+    const byId = new Map((await store.receivables.getByIds(organization.id, ids)).map((r) => [r.id, r]));
+    const receivables = ids.flatMap((id) => byId.get(id) ?? []);
+    // The documents are the route's to find again (it answers with those issued before, or issues what is missing).
+    return { ...(await view(payment, receivables)), receivables, documented: false, earlier: true };
+  }
+
+  if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
+  const ids = body.allocations.map((a) => a.receivableId);
+  const owed = await recordedOwedOf(store, organization.id, payment.customerId, ids);
+  const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
+  const unallocated = payment.amountMinor - payment.allocatedMinor;
+  const requested = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  if (unallocated <= 0n) throw allocationFailure({ reason: 'ALLOCATION_EXCEEDS_PAYMENT', excessMinor: requested }, currency);
+  const checked = validateAllocations({ customerId: payment.customerId, currency, amountMinor: unallocated, allocations, receivables: owed });
+  if (!checked.ok) throw allocationFailure(checked.error, currency);
+
+  // AC5: money with its own document may be applied (documents-due asks for no second one), except to an entry whose
+  // payment request would be due an invoice-receipt for the same money.
+  const document = await store.issuing.moneyDocumentOn(organization.id, payment.id);
+  if (document) {
+    const withRequest = (await store.issuing.dueInputs(organization.id)).receivables.find((r) => ids.includes(r.id) && r.paymentRequestId);
+    if (withRequest) throw new ApiError('CONFLICT', 'This money already has its document, and this entry has a payment request', { reason: 'HAS_DOCUMENT', documentId: document.id, docType: document.docType, number: document.number, receivableId: withRequest.id });
+  }
+
+  let applied;
+  try {
+    applied = await store.payments.allocate(organization.id, payment.id, checked.value.allocations, now, clientRequestKey);
+  } catch (err) {
+    // The FOR UPDATE re-read found the capacity gone: another settle, apply or undo landed between our read and this write.
+    if (err instanceof InsufficientCapacity || err instanceof LockConflict) throw new ApiError('CONFLICT', 'The payment or an entry changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
+    throw err;
+  }
+  if (!applied) throw notFound();
+  const after = await store.receivables.getByIds(organization.id, ids);
+  const byId = new Map(after.map((r) => [r.id, r]));
+  const receivables = ids.flatMap((id) => byId.get(id) ?? []);
+  const unallocatedAfter = applied.payment.amountMinor - applied.payment.allocatedMinor;
+  await store.audit.append({
+    organizationId: organization.id,
+    actorType: 'USER',
+    actorId: user.id,
+    action: 'payment.applied',
+    entityType: 'payment',
+    entityId: payment.id,
+    metadata: { allocations: checked.value.allocations.map((a) => ({ receivableId: a.receivableId, amount: formatMoney({ minor: a.amountMinor, currency }) })), unallocatedAfter: formatMoney({ minor: unallocatedAfter, currency }) },
+    requestId: c.get('requestId'),
+  });
+  await auditSettled(store, c, payment.id, receivables);
+  return { ...(await view(applied.payment, receivables)), receivables, documented: document !== null, earlier: false };
+}
+
+/**
+ * MUT-85 (ADR-372): one payment that pays several of a client's Owed entries, one allocation each, in one transaction.
+ * The request names every allocation (the client works out oldest first; the server validates, never re-allocates):
+ * each an Owed a person recorded (origin ADJUSTMENT; any other, another client's or a missing one is 404, as the single
+ * settle), in the request's currency, no more than it still owes, no entry twice (422 with the allocation reasons). The
+ * payment's amount is their sum and its matter the one they share (else none). A race with another settle is 409.
+ * `earlier` as settleOwed (MUT-709): a retry after a 5xx answers with the payment recorded before, as it reads now.
+ */
+export async function settleOwedBatch(
+  store: LedgerStore,
+  c: Context<AppEnv>,
+  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: 'CASH' | 'BANK' | undefined; captureSource?: string | undefined },
+): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; earlier: boolean }> {
+  const { organization, user } = sessionAuth(c);
+  const today = todayFor(organization, c.get('now')());
+  const { currency } = body;
+  const ids = body.allocations.map((a) => a.receivableId);
+  const view = (payment: PaymentRecord, allocations: readonly AllocationRecord[], receivables: readonly ReceivableRecord[]) => {
+    const byId = new Map(receivables.map((r) => [r.id, r]));
+    const views = allocations.map((a) => serializeAllocation(a, byId.get(a.receivableId) ?? null, currency, today));
+    return serializePayment(payment, views, null, { userId: user.id, displayName: user.displayName });
+  };
+
+  const clientRequestKey = paymentRequestKey(c);
+  const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+  if (earlier) {
+    const allocations = await store.payments.listAllocations(organization.id, earlier.id);
+    const receivables = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
+    const byId = new Map(receivables.map((r) => [r.id, r]));
+    return { payment: view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
+  }
+
+  const owed = await recordedOwedOf(store, organization.id, body.customerId, ids);
+  const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
+  const amountMinor = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  const checked = validateAllocations({ customerId: body.customerId, currency, amountMinor, allocations, receivables: owed });
+  if (!checked.ok) throw allocationFailure(checked.error, currency);
+  const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
+  const matters = new Set(owed.map((r) => r.projectId));
+  const [only] = matters;
+  const created = await recordSettle(
+    store,
+    c,
+    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method: body.method ?? 'CASH', captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey },
+    { receivableIds: ids, entries: ids.length },
+  );
+  return { payment: view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
 }
 
 /** /v1/receivables — what is owed, with statuses computed in the organization timezone (M3 brief §2.3). */
@@ -135,6 +321,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           ...(q.projectId ? { projectId: q.projectId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
           ...(q.status ? { status: q.status } : {}),
+          ...(q.origin ? { origin: q.origin } : {}),
           ...(q.dueBefore ? { dueBefore: q.dueBefore } : {}),
           ...(q.dueAfter ? { dueAfter: q.dueAfter } : {}),
         },

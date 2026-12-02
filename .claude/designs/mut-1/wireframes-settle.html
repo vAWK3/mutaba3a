@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settle Several Entries</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Brand v2 tokens (src/styles/brand/mutaba3a-theme.css = MColors in mutaba3a_theme.dart) */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--primary-h:#5E439E;--on-primary:#FDF8F0;--focus:#866EC5;--lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--peach:#FED4B9;--peach-ink:#723300;--butter:#F6E8B3;--butter-ink:#67450A;--shadow:0 1px 2px rgba(60,40,90,.06),0 12px 40px rgba(60,40,90,.08);--page:#EFE8DC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--page:#17121F}}
+:root[data-theme="dark"]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--page:#17121F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.num,bdi.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-feature-settings:"tnum";unicode-bidi:isolate}
+.muted{color:var(--ink2)}
+.wrap{max-width:1680px;margin:0 auto;padding:16px}
+/* review chrome */
+.top{position:sticky;top:0;z-index:50;background:var(--page);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top h1{font-size:17px;margin:0 8px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:5px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.lbl{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px;font-size:14px}
+.thesis h2{grid-column:1/-1;margin:0;font-size:18px}
+.thesis b{display:block;font-size:12px;color:var(--ink2);font-weight:600}
+.rec{background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:2px 10px;font-size:12px;margin-inline-start:8px;vertical-align:middle}
+.stage{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cap{font-size:12px;color:var(--ink2);margin:0 0 6px}
+.scroller{overflow-x:auto;max-width:100%}
+/* ---------- portal ---------- */
+.portal{width:1160px;height:720px;border-radius:14px;overflow:hidden;background:var(--canvas);box-shadow:var(--shadow);position:relative;display:flex;border:1px solid var(--line)}
+.side{width:210px;background:var(--surface);border-inline-end:1px solid var(--line);padding:16px 12px;font-size:14px;flex:none}
+.side .brand{font-weight:700;margin-bottom:18px}
+.side a{display:block;padding:7px 10px;border-radius:10px;color:var(--ink2);text-decoration:none}
+.side a.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.main{flex:1;padding:18px 26px;overflow:auto;position:relative}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ph h3{font-size:22px;margin:0;flex:1}
+.back{font-size:13px;color:var(--ink2)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 14px;cursor:pointer;font-size:14px;white-space:nowrap}
+.btn.pri{background:var(--primary);color:var(--on-primary);border-color:transparent;font-weight:600}
+.btn.pri:active,.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:13px}
+.link{background:none;border:0;color:var(--primary);cursor:pointer;padding:0;font-weight:600;font-size:inherit}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs span{padding:8px 14px;font-size:14px;color:var(--ink2)}
+.tabs span.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--primary)}
+.ctrls{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;background:var(--butter);color:var(--butter-ink);padding:5px 12px;font-size:13px}
+.pill .link{color:inherit;text-decoration:underline}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;background:var(--field);color:var(--ink2);white-space:nowrap}
+.tag.due{background:var(--peach);color:var(--peach-ink)}
+.tag.loose{background:var(--butter);color:var(--butter-ink)}
+.tag.ok{background:var(--mint);color:var(--mint-ink)}
+.tag.new{background:var(--lav);color:var(--lav-ink)}
+table.led{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--surface);border-radius:12px;overflow:hidden}
+table.led th,table.led td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table.led th{font-size:12px;color:var(--ink2);font-weight:600}
+table.led td.n,table.led th.n{text-align:end}
+table.led tr.month td{background:var(--field);font-weight:600;font-size:12px}
+table.led tr.dim td{opacity:.5}
+table.led tr.sel td{background:color-mix(in oklab,var(--lav) 45%,transparent)}
+table.led tr.flash td{background:color-mix(in oklab,var(--mint) 55%,transparent)}
+.split td{padding-top:2px!important;padding-bottom:4px!important;border-bottom:0!important;font-size:12.5px;color:var(--ink2)}
+.closing{font-size:14px;margin:0 0 8px}.closing strong{font-size:18px}
+/* drawer */
+.scrim{position:absolute;inset:0;background:rgba(30,20,45,.28)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;border-inline-start:1px solid var(--line)}
+.dh{padding:16px 20px 8px;display:flex;align-items:flex-start;gap:8px}
+.dh h4{margin:0;font-size:18px;flex:1}
+.dh .x{border:0;background:none;font-size:20px;cursor:pointer;color:var(--ink2)}
+.db{padding:4px 20px 12px;overflow:auto;flex:1}
+.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.field{margin:10px 0}
+.field label,.flabel{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:4px}
+.input{width:100%;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 10px}
+.input.big{font-size:24px;font-family:"IBM Plex Mono",monospace;padding:6px 12px;text-align:start}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.srcseg{display:flex;gap:6px;margin:6px 0 4px;flex-wrap:wrap}
+.srcseg button{flex:1;border:1px solid var(--line);background:var(--field);border-radius:12px;padding:8px 10px;cursor:pointer;text-align:start;font-size:13px;min-width:150px}
+.srcseg button[aria-pressed="true"]{border-color:var(--primary);background:var(--lav);color:var(--lav-ink)}
+.srcseg small{display:block;color:inherit;opacity:.85}
+.live{font-size:13.5px;margin:6px 0 2px;min-height:21px}
+.live.bad{color:var(--rose-ink)}
+.live.good{color:var(--mint-ink)}
+.banner{border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+fieldset{border:0;margin:12px 0 0;padding:0}
+legend{font-size:12.5px;color:var(--ink2);margin-bottom:4px;padding:0}
+ul.ents{list-style:none;margin:0;padding:0}
+ul.ents li{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}
+ul.ents li.nobox{grid-template-columns:28px 1fr auto}
+ul.ents input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--primary)}
+ul.ents .t{font-weight:500;overflow-wrap:anywhere}
+ul.ents .m{grid-column:2/3;font-size:12.5px;color:var(--ink2);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+ul.ents .o{grid-column:2/4;font-size:12.5px}
+ul.ents .o.full{color:var(--mint-ink);font-weight:600}
+ul.ents .o.part,ul.ents .o.none{color:var(--ink2)}
+.subh{font-size:12px;color:var(--ink2);margin:12px 0 0;font-weight:600}
+.toast{flex-direction:column;align-items:flex-start!important;gap:4px!important;white-space:normal!important;max-width:560px;position:absolute;bottom:18px;inset-inline-start:50%;transform:translateX(-50%);background:var(--ink);color:var(--canvas);border-radius:12px;padding:10px 16px;font-size:14px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);white-space:nowrap}
+[dir=rtl] .toast{transform:translateX(50%)}
+.toast .link{color:var(--lav)}
+.sk{background:linear-gradient(90deg,var(--field),var(--line),var(--field));border-radius:8px;height:14px;margin:8px 0}
+.ph-asset{border:1.5px dashed var(--primary);border-radius:10px;color:var(--primary);font-size:11px;padding:4px 8px;display:inline-flex;align-items:center;gap:6px;background:color-mix(in oklab,var(--lav) 30%,transparent)}
+.selbar{position:sticky;bottom:0;margin-top:12px;background:var(--surface);border:1px solid var(--primary);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.selbar .field{margin:0}
+.match{background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--primary);border-radius:14px;padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.match h5{margin:0 0 6px;font-size:15px}
+.match .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+/* ---------- phone ---------- */
+.phone{width:393px;height:852px;border-radius:46px;border:10px solid #1d1726;background:var(--canvas);overflow:hidden;position:relative;box-shadow:var(--shadow);flex:none;font-size:15px}
+.phone.se{width:375px;height:667px;border-radius:28px}
+.sb{height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font-size:13px;font-weight:600}
+.phone.se .sb{height:26px;padding-bottom:3px}
+.ab{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px}
+.ab b{flex:1;font-size:17px;text-align:center}
+.ab .ic{width:28px;text-align:center;color:var(--primary);font-size:20px}
+.acts3{display:flex;gap:8px;padding:6px 14px}
+.acts3 .btn{flex:1;padding:10px 4px;border-radius:12px;font-size:14px;min-height:44px}
+.ptabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 0}
+.ptabs span{flex:1;text-align:center;padding:9px 0;font-size:14px;color:var(--ink2)}
+.ptabs span.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--primary)}
+.pbody{position:absolute;left:0;right:0;bottom:0;overflow:auto;padding:10px 14px 90px}
+.prow{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;min-height:52px}
+.prow .t{font-size:14.5px;overflow-wrap:anywhere}
+.prow .s{font-size:12px;color:var(--ink2)}
+.prow .a{text-align:end;font-size:14.5px}
+.prow .a.cr{color:var(--mint-ink)}
+.prow.dim{opacity:.45}
+.prow .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;cursor:pointer;background:var(--surface)}
+.prow .ck.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(30,20,45,.25);display:flex;flex-direction:column}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:7px auto 2px}
+.sh{padding:4px 16px 4px;display:flex;align-items:center;gap:8px}
+.sh b{flex:1;font-size:17px}
+.sbody{padding:0 16px;overflow:auto;flex:1}
+.sfoot{padding:10px 16px 26px;border-top:1px solid var(--line)}
+.sfoot .btn{width:100%;min-height:50px;border-radius:14px;font-size:16px}
+.pbar{position:absolute;left:10px;right:10px;bottom:22px;background:var(--surface);border:1px solid var(--primary);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px;display:flex;align-items:center;gap:10px}
+.pbar .btn{min-height:44px}
+.snack{flex-direction:column;align-items:flex-start!important;gap:4px!important;position:absolute;left:12px;right:12px;bottom:24px;background:var(--ink);color:var(--canvas);border-radius:12px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:center}
+.snack .link{color:var(--lav);margin-inline-start:auto}
+.offline{background:var(--butter);color:var(--butter-ink);font-size:13px;padding:6px 12px;border-radius:10px;margin:6px 0}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 18px}
+.keypad span{background:var(--surface);border-radius:14px;height:52px;display:grid;place-items:center;font-size:22px;font-family:"IBM Plex Mono",monospace}
+.after{margin-top:26px}
+.after h2{font-size:18px;margin:0 0 4px}
+.note{font-size:12.5px;color:var(--ink2);max-width:900px}
+@media (max-width:700px){.top h1{width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top" id="top"></div>
+<div class="wrap">
+  <div id="thesis"></div>
+  <div class="stage">
+    <div class="scroller"><p class="cap" id="capP"></p><div id="portal"></div></div>
+    <div><p class="cap" id="capPh"></p><div id="phone"></div></div>
+  </div>
+  <section class="after">
+    <h2 id="afterH"></h2>
+    <p class="note" id="afterN"></p>
+    <div class="stage">
+      <div class="scroller"><div id="afterP"></div></div>
+      <div id="afterPh"></div>
+    </div>
+  </section>
+</div>
+<script>
+const TODAY='2026-12-02';
+const MAR=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const MEN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SYM={ILS:'₪',USD:'$'};
+const L={ar:{
+ title:'تسجيل دفعة لعدة قيود · ثلاثة بدائل',alt:'البديل',flow:'المسار',f1:'تحويل جديد يسدّد عدة قيود',f2:'تخصيص مبلغ مستلم سابقاً',state:'الحالة',client:'العميل',lang:'اللغة',theme:'المظهر',light:'فاتح',dark:'داكن',size:'الهاتف',
+ st:{default:'افتراضي',partial:'آخر قيد جزئي',excess:'مبلغ زائد',empty:'لا شيء مستحق',loading:'تحميل',offline:'دون اتصال (هاتف)',conflict:'تغيّر أثناء التسجيل 409',error:'فشل الحفظ',held:'مستند بانتظار «للإصدار»',viewonly:'للاطلاع فقط',saved:'تم الحفظ'},
+ nav:['الرئيسية','العملاء','الدخل','المستندات','التقارير'],brand:'متابعة',back:'العملاء',addIncome:'إضافة دخل',record:'تسجيل دفعة',tabs:['بطاقة الحساب','المستندات','التفاصيل'],period:'الفترة',all:'كل الحركات',statement:'كشف الحساب',
+ cols:['التاريخ','الحركة','المستند','مدين','دائن','الرصيد'],balance:'الرصيد',owed:'مستحق',payment:'دفعة',received:'مستلم',
+ titleLeft:'تسجيل دفعة · {a} متبقٍ',applyTitle:'تخصيص مبلغ مستلم',newTransfer:'تحويل جديد',receivedOn:'مستلم {d}',amount:'المبلغ المستلم',paidOn:'تاريخ الدفع',method:'طريقة الدفع',bank:'تحويل بنكي',cash:'نقداً',
+ legend:'القيود التي تغطيها الدفعة',legend2:'القيود التي يسدّدها المبلغ',due:'الاستحقاق {d}',future:'غير مستحق بعد',countsFrom:'يُحتسب من {d}',taxHead:'بفاتورة ضريبية',issueReceipt:'إصدار إيصال',
+ full:'مدفوع بالكامل',part:'{n} الآن · يبقى {l}',notReached:'لا يصله المبلغ',skipped:'غير محدد',futurePart:'{r} مستحق من اليوم',
+ covers:'يغطي {n}',over:'يزيد {x} على القيود المحددة',tickMore:'حدّد قيوداً أخرى',recordExtra:'سجّل الزيادة {x} مبلغاً مستلماً',selectOne:'حدّد قيداً واحداً على الأقل',leftLoose:'يبقى {x} غير مخصّص',
+ save:'تسجيل {a}',apply:'تخصيص {a}',cancel:'إلغاء',close:'إغلاق',loose:'{a} غير مخصّص',looseAct:'تخصيص',
+ saved:'تم تسجيل الدفعة · {a} · {n}',applied:'تم التخصيص · {a} · {n}',issueDocs:'إصدار المستندات',docTIR:'فاتورة ضريبية/إيصال',docNone:'دون مستند',docsIssued:'صدر {n}',docHeld:'بانتظارك في «للإصدار»',offline:'غير متصل',conflict:'دُفع قيد واحد من مكان آخر. راجع واحفظ مجدداً.',error:'تعذّر الحفظ. حاول مرة ثانية.',nothing:'لا شيء مستحق على هذا العميل',viewOnly:'للاطلاع فقط',newTag:'جديد',
+ select:'تحديد',selected:'{n} · {a}',cont:'متابعة',budget:'بقي {a} للتخصيص',from:'من {a} مستلم {d}',
+ matchTitle:'يسدّد {a}:',confirm:'تأكيد',change:'تعديل',later:'لاحقاً',exact:'مطابق',keep:'إبقاؤه غير مخصّص',paysN:'يسدّد {n}',save0:'حفظ',kindOwed:'مستحق',kindRec:'مستلم',clientL:'العميل',
+ ent:(n)=>n==1?'قيداً واحداً':n==2?'قيدين':n<=10?n+' قيود':n+' قيداً',entN:(n)=>n==1?'قيد واحد':n==2?'قيدان':n<=10?n+' قيود':n+' قيداً',owedN:(n)=>n==1?'مستحقاً واحداً':n==2?'مستحقين':n+' مستحقات',
+ recent:'الأخيرة',today:'اليوم',paidBy:'مدفوع · {p}',
+ capP:'البوابة · سطح المكتب (1160 بكسل)',capPh:'الهاتف · {w} نقطة',
+ afterH:'بعد الحفظ: كيف تظهر الدفعة الواحدة',afterN:'مشترك بين البدائل الثلاثة. مستند لكل قيد في الخطوة نفسها (Q3 = ج)؛ لا «تراجع» بعد الحفظ، والتصحيح بالإلغاء أو التعديل الحاليين. البوابة: سطر دائن واحد في بطاقة الحساب، يتفرّع إلى ما سدّده. الهاتف: صف واحد في «الأخيرة» مقابل كل قيد سدّده.',
+ viewSplit:'سدّد',recentRowSub:'يسدّد {n}',details:'التفاصيل'
+},en:{
+ title:'Settle several entries · three alternatives',alt:'Alternative',flow:'Flow',f1:'New transfer pays several entries',f2:'Apply money received earlier',state:'State',client:'Client',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',size:'Phone',
+ st:{default:'Default',partial:'Partial last',excess:'Excess',empty:'Nothing owed',loading:'Loading',offline:'Offline (phone)',conflict:'Changed meanwhile 409',error:'Save failed',held:'Document waits in To issue',viewonly:'View only',saved:'Saved'},
+ nav:['Home','Clients','Income','Documents','Reports'],brand:'Mutaba3a',back:'Clients',addIncome:'Add income',record:'Record payment',tabs:['Ledger card','Documents','Details'],period:'Period',all:'All movements',statement:'Statement',
+ cols:['Date','Movement','Document','Debit','Credit','Balance'],balance:'Balance',owed:'Owed',payment:'Payment',received:'Received',
+ titleLeft:'Record payment · {a} left',applyTitle:'Apply received money',newTransfer:'New transfer',receivedOn:'Received {d}',amount:'Amount received',paidOn:'Paid on',method:'Method',bank:'Bank',cash:'Cash',
+ legend:'Entries this payment covers',legend2:'Entries this money pays',due:'due {d}',future:'Not owed yet',countsFrom:'Counts from {d}',taxHead:'With a tax invoice',issueReceipt:'Issue receipt',
+ full:'Paid in full',part:'{n} now · {l} still owed',notReached:'Not reached',skipped:'Skipped',futurePart:'{r} owed from today',
+ covers:'Covers {n}',over:'{x} more than the selected entries owe',tickMore:'Select more entries',recordExtra:'Record the extra {x} as received',selectOne:'Select at least one entry',leftLoose:'{x} stays unapplied',
+ save:'Record {a}',apply:'Apply {a}',cancel:'Cancel',close:'Close',loose:'{a} not yet applied',looseAct:'Apply',
+ saved:'Payment recorded · {a} · {n}',applied:'Applied · {a} · {n}',issueDocs:'Issue documents',docTIR:'Tax invoice-receipt',docNone:'No document',docsIssued:'{n} issued',docHeld:'Waits in To issue',offline:'Offline',conflict:'1 entry was paid elsewhere. Check and save again.',error:'Couldn\'t save. Try again.',nothing:'Nothing owed by this client',viewOnly:'View only',newTag:'New',
+ select:'Select',selected:'{n} · {a}',cont:'Continue',budget:'{a} left to apply',from:'From {a} received {d}',
+ matchTitle:'This pays {a}:',confirm:'Confirm',change:'Change',later:'Later',exact:'Exact',keep:'Keep it unapplied',paysN:'Pays {n}',save0:'Save',kindOwed:'Owed',kindRec:'Received',clientL:'Client',
+ ent:(n)=>n==1?'1 entry':n+' entries',entN:(n)=>n==1?'1 entry':n+' entries',owedN:(n)=>n==1?'1 entry':n+' entries',
+ recent:'Recent',today:'Today',paidBy:'Paid · {p}',
+ capP:'Portal · desktop (1160 px)',capPh:'Phone · {w} pt',
+ afterH:'After saving: how one payment shows',afterN:'Shared by all three alternatives. One document per entry in the same step (Q3 = C); no Undo after saving, correction is the existing reverse/edit path. Portal: one credit line on the ledger card that opens into what it paid. Phone: one Recent row against every entry it paid.',
+ viewSplit:'Paid',recentRowSub:'Pays {n}',details:'Details'
+}};
+const ALTS={
+ A:{ar:{n:'أ · المبلغ أولاً، والقيود تتبعه',th:'درج «تسجيل دفعة» من رأس صفحة العميل: اكتب المبلغ كما في البنك، فيوزّعه على أقدم القيود تلقائياً، والمبلغ المستلم سابقاً مصدرٌ في الدرج نفسه.',best:'مكان واحد للمسارين على البوابة والهاتف؛ الأقرب لتصميم MUT-85 المراجَع (DR1–DR17)، فلا إعادة عمل.',cost:'قائمة داخل درج: لا يرى الشخص بطاقة الحساب أثناء التوزيع؛ المستقبلية والضريبية تحتاج عناوين فرعية.',learn:'Zoho Books (المبلغ + سداد كامل لكل فاتورة)، Wafeq/Qoyod (سند قبض بتوزيع)، Daftra (الأقدم أولاً).'},
+    en:{n:'A · Amount first, entries follow',th:'A Record payment drawer/sheet from the client header: type the amount as the bank shows it, it fills the oldest entries; money received earlier is a source in the same drawer.',best:'One place for both flows on portal and phone; closest to MUT-85\'s reviewed design (DR1–DR17), so no rework.',cost:'A list inside a drawer: the ledger card is hidden while splitting; future and tax-invoice rows need sub-headings.',learn:'Zoho Books (amount + Pay in Full per invoice), Wafeq/Qoyod (receipt voucher with allocation), Daftra (oldest first).'}},
+ B:{ar:{n:'ب · القيود أولاً، والمبلغ يتبعها',th:'وضع «تحديد» على بطاقة الحساب نفسها: تُحدَّد القيود المفتوحة في صفوفها، وشريط سفلي يجمعها ويسجّل الدفعة؛ المبلغ غير المخصّص يُطبَّق من سطره.',best:'يعمل حيث ينظر الشخص أصلاً (بطاقة الحساب)؛ رصيد «بقي للتخصيص» حيّ؛ مساحة لم يطالب بها أي تطبيق على الهاتف.',cost:'وضع جديد على جدول قراءة فقط؛ القيود المستقبلية لا تظهر في البطاقة؛ على الهاتف خطوتان (تحديد ثم متابعة).',learn:'Morning / חשבונית ירוקה (تحديد المستندات ثم الإصدار)، FreshBooks (إجراءات جماعية)، فجوة الهاتف في البحث.'},
+    en:{n:'B · Entries first, amount follows',th:'A Select mode on the ledger card itself: tick open entries in their rows, a bottom bar sums them and records the payment; unapplied money is applied from its own line.',best:'Works where the person already looks (the ledger card); live "left to apply"; unclaimed ground on the phone.',cost:'A new mode on a read-only table; future entries aren\'t on the card; two steps on the phone (select, then continue).',learn:'Morning (tick documents, then issue), FreshBooks (bulk actions), the mobile gap in research.'}},
+ C:{ar:{n:'ج · لحظة المطابقة',th:'لا شاشة جديدة: يُسجَّل المبلغ كـ«مستلم» كما اليوم، فيقترح التطبيق ما يسدّده (المطابق تماماً ثم الأقدم) بنقرة تأكيد؛ والمبلغ غير المخصّص يظهر بطاقةً هادئة باقتراحه.',best:'يبدأ من لحظة الشخص (رسالة «حوّلتلك» على الهاتف)؛ أقل قرارات حين يطابق الاقتراح.',cost:'الزيادة تبقى غير مخصّصة بدل منعها (يختلف عن MUT-85 D2)؛ الاقتراح الخاطئ يحتاج «تعديل»؛ منطق مطابقة جديد.',learn:'Xero Find & Match وAllocat (المطابق ثم الأقدم)، QBO «تطبيق الأرصدة تلقائياً».'},
+    en:{n:'C · The match moment',th:'No new screen: the money is recorded as Received as today, and the app proposes what it pays (exact match, then oldest) for one-tap Confirm; unapplied money shows as a calm card with its proposal.',best:'Starts at the person\'s moment (the "I transferred it" message on the phone); fewest decisions when the proposal is right.',cost:'An excess stays unapplied instead of blocked (differs from MUT-85 D2); a wrong proposal needs Change; new matching logic.',learn:'Xero Find & Match and Allocat (exact, then oldest), QBO "automatically apply credits".'}}
+};
+const CL={
+ huda:{name:{ar:'مؤسسة الهدى للتجارة',en:'Al-Huda Trading'},curs:['ILS'],preset:{partial:7400,excess:9000},
+  e:[{id:'o1',t:{ar:'أتعاب تشرين الأول',en:'October retainer'},post:'2026-10-01',due:'2026-10-15',orig:3000,out:3000,k:'adj',c:'ILS'},
+     {id:'o2',t:{ar:'تجهيز التقارير السنوية',en:'Annual reports prep'},post:'2026-10-05',due:'2026-10-31',orig:4000,out:2400,k:'adj',c:'ILS',nfi:true},
+     {id:'o3',t:{ar:'أتعاب تشرين الثاني',en:'November retainer'},post:'2026-11-01',due:'2026-11-15',orig:3000,out:3000,k:'adj',c:'ILS'},
+     {id:'o4',t:{ar:'استشارة ضريبية',en:'Tax consultation'},post:'2026-11-20',due:'2026-11-30',orig:1800,out:1800,k:'tax',doc:'1042',c:'ILS'},
+     {id:'o5',t:{ar:'أتعاب كانون الثاني',en:'January retainer'},post:'2027-01-01',due:'2027-01-15',orig:3000,out:3000,k:'future',c:'ILS'}],
+  paid:[{id:'o0',t:{ar:'أتعاب أيلول',en:'September retainer'},post:'2026-09-01',orig:3000,c:'ILS'}],
+  pays:[{d:'2026-09-20',n:'PAY-0031',a:3000,c:'ILS'},{d:'2026-10-30',n:'PAY-0038',a:1600,c:'ILS'}],
+  loose:[{d:'2026-11-28',a:500,c:'ILS'}]},
+ ramallah:{name:{ar:'رام الله للبرمجيات',en:'Ramallah Software'},curs:['USD','ILS'],preset:{partial:1500,excess:2500},
+  e:[{id:'w1',t:{ar:'تطوير الموقع · المرحلة الثانية',en:'Website build · phase 2'},post:'2026-10-15',due:'2026-10-30',orig:1200,out:1200,k:'adj',c:'USD'},
+     {id:'w2',t:{ar:'صيانة تشرين الثاني',en:'November maintenance'},post:'2026-11-01',due:'2026-11-30',orig:800,out:800,k:'adj',c:'USD'},
+     {id:'w3',t:{ar:'صيانة كانون الثاني',en:'January maintenance'},post:'2027-01-01',due:'2027-01-31',orig:800,out:800,k:'future',c:'USD'},
+     {id:'i1',t:{ar:'استضافة سنوية',en:'Annual hosting'},post:'2026-11-01',due:'2026-11-10',orig:900,out:900,k:'adj',c:'ILS'}],
+  paid:[],pays:[],loose:[{d:'2026-11-25',a:300,c:'USD'}]},
+ nour:{name:{ar:'مكتب النور للتصميم',en:'Al-Nour Design Studio'},curs:['ILS'],preset:{partial:0,excess:0},e:[],paid:[{id:'n0',t:{ar:'هوية بصرية',en:'Brand identity'},post:'2026-08-10',orig:2500,c:'ILS'}],pays:[{d:'2026-08-30',n:'PAY-0027',a:2500,c:'ILS'}],loose:[]}
+};
+const S={issue:true,alt:'A',flow:1,state:'default',client:'huda',lang:'ar',theme:'light',w:393,ticks:{},typed:null,cur:null,bOpen:false};
+const T=(k,v)=>{let s=L[S.lang][k];if(typeof s!=='string')return s;for(const x in v||{})s=s.split('{'+x+'}').join(v[x]);return s};
+const fd=(iso,short)=>{const[y,m,d]=iso.split('-').map(Number);if(S.lang==='ar')return `${d} ${MAR[m-1]}${short&&y===2026?'':' '+y}`;return `${d} ${MEN[m-1]}${short&&y===2026?'':' '+y}`};
+const fm=(n,c)=>`<bdi dir="ltr" class="num">${SYM[c]}${Number(n).toLocaleString('en-US')}</bdi>`;
+const tx=o=>o[S.lang];
+const C=()=>CL[S.client];
+const cur=()=>S.cur&&C().curs.includes(S.cur)?S.cur:C().curs[0];
+const ents=()=>C().e.filter(e=>e.c===cur());
+const elig=()=>{const a=ents().filter(e=>e.k==='adj').sort((x,y)=>x.due.localeCompare(y.due));const f=ents().filter(e=>e.k==='future');return a.concat(f)};
+const taxes=()=>ents().filter(e=>e.k==='tax');
+const loose=()=>C().loose.find(l=>l.c===cur());
+const conflictGone=()=>S.state==='conflict'?'o2':null;
+function defaults(){S.ticks={};S.typed=null;S.bOpen=false;
+ for(const e of elig())S.ticks[e.id]=e.k==='adj';
+ const p=C().preset;
+ if(S.state==='partial')S.typed=p.partial;
+ if(S.state==='excess')S.typed=p.excess;
+ if(S.alt==='C'&&S.flow===1&&S.state!=='excess')S.typed=p.partial||null;
+ if(S.alt==='C'){propose()}
+ if(S.alt==='B'&&['partial','excess','offline','conflict','error'].includes(S.state))S.bOpen=true;
+}
+function propose(){ // exact single, exact oldest prefix, else oldest until covered
+ const amt=amount();if(!amt)return;const list=elig().filter(e=>e.k==='adj');
+ const single=list.find(e=>e.out===amt);for(const e of elig())S.ticks[e.id]=false;
+ if(single){S.ticks[single.id]=true;return}
+ let s=0;for(const e of list){if(s>=amt)break;S.ticks[e.id]=true;s+=e.out}
+}
+function exactIds(){const amt=amount();const on=elig().filter(e=>S.ticks[e.id]);const sum=on.reduce((a,e)=>a+e.out,0);return sum===amt&&on.length?on.map(e=>e.id):[]}
+function saved(){return S.state==='saved'||S.state==='held'}
+/* Q3 = C (Basel 2026-12-02): one document per entry, in the same step. Shown where the profile issues, in shekels, client not "No document"; money that already has its document issues nothing new. */
+function issueShown(){if(cur()!=='ILS'||S.client==='nour')return false;if(S.flow===2){const l=loose();return !!l&&!l.doc}return true}
+function docFor(r){return S.issue&&issueShown()&&r.give>0&&!r.e.nfi}
+function docTag(r){if(!issueShown()||!S.issue||!(r.give>0))return '';return r.e.nfi?`<span class="tag">${T('docNone')}</span>`:`<span class="tag due">${T('docTIR')}</span>`}
+function issueCtl(){if(!issueShown())return '';return `<label class="issue" style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:12px 0 4px;font-size:14px;min-height:44px">${T('issueDocs')}<input type="checkbox" data-issue ${S.issue?'checked':''} role="switch" style="width:40px;height:22px;accent-color:var(--primary)"></label>`}
+function docLines(){const A=alloc();const rows=A.rows.filter(r=>r.give>0);let num=2051;const held=S.state==='held';
+ return rows.map((r,i)=>{let d;if(!docFor(r))d=T('docNone');else if(held&&i===rows.length-1)d=T('docHeld');else d=T('docTIR')+' '+(num++);return `<div style="font-size:12.5px;opacity:.9">${tx(r.e.t)} · ${d}</div>`}).join('')}
+function amount(){if(S.flow===2){const l=loose();return l?l.a:0}if(S.typed!=null)return S.typed;return elig().filter(e=>S.ticks[e.id]&&e.id!==conflictGone()).reduce((a,e)=>a+e.out,0)}
+function alloc(){let rem=amount();const out=[];let sumT=0;
+ for(const e of elig()){if(e.id===conflictGone())continue;const on=!!S.ticks[e.id];if(on)sumT+=e.out;
+  let give=0;if(on){give=Math.min(rem,e.out);rem-=give}
+  out.push({e,on,give,o:!on?'skip':give===0?'none':give===e.out?'full':'part'})}
+ return{rows:out,sumT,excess:Math.max(0,amount()-sumT),n:out.filter(r=>r.give>0).length,given:out.reduce((a,r)=>a+r.give,0)}}
+function leftAll(){return ents().filter(e=>e.k!=='future').reduce((a,e)=>a+e.out,0)}
+
+/* ---------- shared pieces ---------- */
+function outcome(r){if(!r)return '';const c=r.e.c;
+ if(r.o==='full')return `<div class="o full">${T('full')}</div>`;
+ if(r.o==='part'){if(r.e.k==='future')return `<div class="o part">${T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})} · ${T('futurePart',{r:fm(r.e.out-r.give,c)})}</div>`;return `<div class="o part">${T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})}</div>`}
+ if(r.o==='none')return `<div class="o none">${T('notReached')}</div>`;return `<div class="o none">${T('skipped')}</div>`}
+function entryList(A,opts={}){const rows=A.rows;const due=rows.filter(r=>r.e.k==='adj'),fut=rows.filter(r=>r.e.k==='future');const ex=opts.exact?exactIds():[];
+ const li=r=>`<li><input type="checkbox" ${r.on?'checked':''} ${opts.ro?'disabled':''} data-tick="${r.e.id}" aria-label="${tx(r.e.t)}"><div class="t">${tx(r.e.t)}</div><div class="num">${fm(r.e.out,r.e.c)}</div>
+  <div class="m">${r.e.k==='future'?`<span class="tag">${T('countsFrom',{d:fd(r.e.post,true)})}</span>`:T('due',{d:fd(r.e.due,true)})}${ex.includes(r.e.id)?` <span class="tag ok">${T('exact')}</span>`:''}${docTag(r)}${S.state==='conflict'&&r.e.id==='o3'&&false?'':''}</div>${outcome(r)}</li>`;
+ let h=`<fieldset><legend>${S.flow===2?T('legend2'):T('legend')}</legend>`;
+ if(S.state==='conflict')h+=`<div class="banner err" role="alert">${T('conflict')}</div>`;
+ h+=`<ul class="ents">${due.map(li).join('')}</ul>`;
+ if(fut.length)h+=`<p class="subh">${T('future')}</p><ul class="ents">${fut.map(li).join('')}</ul>`;
+ const tz=taxes();if(tz.length&&!opts.noTax)h+=`<p class="subh">${T('taxHead')}</p><ul class="ents">${tz.map(e=>`<li><span></span><div class="t">${tx(e.t)}</div><div class="num">${fm(e.out,e.c)}</div><div class="m"><span class="tag">${S.lang==='ar'?'فاتورة ضريبية':'Tax invoice'} ${e.doc}</span>${T('due',{d:fd(e.due,true)})}</div><div class="o"><button class="link">${T('issueReceipt')}</button></div></li>`).join('')}</ul>`;
+ return h+`</fieldset>`}
+function liveLine(A){const c=cur();
+ if(S.flow===2){const lf=amount()-A.given;if(!elig().some(e=>S.ticks[e.id]))return `<p class="live bad" role="status">${T('selectOne')}</p>`;
+  return `<p class="live good" role="status">${T('covers',{n:T('ent')(A.n)})}${lf>0?` · <span class="muted">${T('leftLoose',{x:fm(lf,c)})}</span>`:''}</p>`}
+ if(!elig().some(e=>S.ticks[e.id]))return `<p class="live bad" role="status">${T('selectOne')}</p>`;
+ if(A.excess>0){const un=elig().some(e=>!S.ticks[e.id]);return `<p class="live bad" role="status">${T('over',{x:fm(A.excess,c)})} · <button class="link">${un?T('tickMore'):T('recordExtra',{x:fm(A.excess,c)})}</button></p>`}
+ return `<p class="live good" role="status">${T('covers',{n:T('ent')(A.n)})}</p>`}
+function saveLabel(A){const c=cur();return S.flow===2?T('apply',{a:fm(A.given,c)}):T('save',{a:fm(amount(),c)})}
+function canSave(A,phone){if(S.state==='offline'&&phone)return false;if(S.state==='loading')return false;if(!elig().some(e=>S.ticks[e.id]))return false;if(S.flow===1&&A.excess>0)return false;return true}
+function sourceSeg(){const l=loose();if(!l)return '';const c=cur();
+ return `<div class="srcseg" role="radiogroup"><button aria-pressed="${S.flow===1}" data-flow="1">${T('newTransfer')}</button><button aria-pressed="${S.flow===2}" data-flow="2">${fm(l.a,c)}<small>${T('receivedOn',{d:fd(l.d,true)})}</small></button></div>`}
+function curSeg(){if(C().curs.length<2)return '';return `<div class="seg" style="margin:4px 0">${C().curs.map(c=>`<button aria-pressed="${c===cur()}" data-cur="${c}">${c}</button>`).join('')}</div>`}
+function amountField(){const c=cur();if(S.flow===2){const l=loose();return `<div class="field"><span class="flabel">${T('amount')}</span><div style="font-size:24px">${fm(l.a,c)}</div><span class="muted" style="font-size:12.5px">${T('receivedOn',{d:fd(l.d,true)})}</span></div>${issueCtl()}`}
+ return `<div class="field"><label>${T('amount')} (${c})</label><input class="input big" dir="ltr" inputmode="decimal" data-amount value="${amount()?amount().toLocaleString('en-US'):''}"></div>
+ ${''}<div class="row2"><div class="field"><label>${T('paidOn')}</label><div class="input">${fd('2026-12-01')}</div></div><div class="field"><label>${T('method')}</label><div class="input">${T('bank')} ▾</div></div></div>${issueCtl()}`}
+function skeleton(n=4){return Array.from({length:n},(_,i)=>`<div class="sk" style="width:${90-i*12}%"></div>`).join('')}
+
+/* ---------- ledger data ---------- */
+function ledgerLines(after){const c=cur();const cl=C();let L2=[];
+ for(const p of cl.paid.filter(x=>x.c===c))L2.push({d:p.post,k:'owed',t:tx(p.t),deb:p.orig});
+ for(const e of ents().filter(e=>e.k!=='future'))L2.push({d:e.post,k:'owed',t:tx(e.t),deb:e.orig,e,doc:e.doc});
+ for(const p of cl.pays.filter(x=>x.c===c))L2.push({d:p.d,k:'pay',t:p.n,cr:p.a});
+ const l=loose();if(l&&!(after&&S.flow===2))L2.push({d:l.d,k:'pay',t:'PAY-0040',cr:l.a,loose:true});
+ if(after){const A=alloc();if(S.flow===1)L2.push({d:'2026-12-01',k:'pay',t:'PAY-0042',cr:A.given,split:A.rows.filter(r=>r.give>0)});else L2.push({d:l.d,k:'pay',t:'PAY-0040',cr:l.a,split:A.rows.filter(r=>r.give>0)})}
+ L2.sort((a,b)=>a.d.localeCompare(b.d));let bal=0;for(const x of L2){bal+=(x.deb||0)-(x.cr||0);x.bal=bal}return L2.reverse()}
+function monthName(iso){const[y,m]=iso.split('-').map(Number);return (S.lang==='ar'?MAR[m-1]:MEN[m-1])+' '+y}
+function ledgerTable(opt={}){const c=cur();const lines=ledgerLines(opt.after);let h=`<table class="led"><thead><tr>${opt.sel?'<th style="width:34px"></th>':''}${T('cols').map((x,i)=>`<th class="${i>2?'n':''}">${x}</th>`).join('')}</tr></thead><tbody>`;let lastM='';const A=opt.sel?alloc():null;
+ for(const x of lines){const mm=x.d.slice(0,7);if(mm!==lastM){lastM=mm;h+=`<tr class="month">${opt.sel?'<td></td>':''}<td colspan="5">${monthName(x.d)}</td><td class="n">${fm(x.bal,c)}</td></tr>`}
+  const open=x.e&&x.e.k==='adj'&&x.e.out>0&&x.e.id!==conflictGone(),tax=x.e&&x.e.k==='tax';let cls='';
+  if(opt.sel){if(open&&S.ticks[x.e.id])cls='sel';else if(!open&&!(x.loose&&S.flow===2))cls='dim'}
+  if(opt.after&&x.split)cls='flash';
+  const mv=x.k==='owed'?`${T('owed')} · ${x.t}`:`${T('payment')} ${x.t}`;
+  let docs='';if(x.doc)docs+=`<span class="tag">${S.lang==='ar'?'فاتورة ضريبية':'Tax invoice'} ${x.doc}</span> `;if(x.loose)docs+=`<span class="tag loose">${S.lang==='ar'?'غير مخصّص':'Not applied'}</span> `;
+  if(opt.after&&x.e&&alloc().rows.find(r=>r.e.id===x.e.id&&r.give>0))docs+=`<span class="tag ok">${T('paidBy',{p:S.flow===1?'PAY-0042':'PAY-0040'})}</span>`;
+  let ck='';if(opt.sel){ck=`<td>${open?`<input type="checkbox" style="width:18px;height:18px;accent-color:var(--primary)" data-tick="${x.e.id}" ${S.ticks[x.e.id]?'checked':''} aria-label="${x.t}">`:''}</td>`}
+  let extra='';if(opt.sel&&open&&S.ticks[x.e.id]){const r=A.rows.find(r=>r.e.id===x.e.id);extra=`<div style="font-size:12px">${outcome(r)}</div>`}
+  if(opt.sel&&tax)extra=`<div style="font-size:12px"><button class="link">${T('issueReceipt')}</button></div>`;
+  if(opt.looseAct&&x.loose)extra=`<div style="font-size:12px"><button class="link" data-flow="2">${T('looseAct')}</button></div>`;
+  h+=`<tr class="${cls}">${ck}<td>${fd(x.d,true)}</td><td>${mv}${open&&!opt.sel?` <span class="muted" style="font-size:12px">· ${fm(x.e.out,c)} ${S.lang==='ar'?'متبقٍ':'left'}</span>`:''}${extra}</td><td>${docs}</td><td class="n">${x.deb?fm(x.deb,c):''}</td><td class="n">${x.cr?fm(x.cr,c):''}</td><td class="n">${fm(x.bal,c)}</td></tr>`;
+  if(x.split)for(const r of x.split)h+=`<tr class="split">${opt.sel?'<td></td>':''}<td></td><td colspan="3">↳ ${tx(r.e.t)} · ${r.o==='full'?T('full'):T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})} ${docTag(r)}</td><td class="n">${fm(r.give,c)}</td><td></td></tr>`}
+ return h+`</tbody></table>`}
+
+/* ---------- portal ---------- */
+function portalShell(inner,overlay=''){const cl=C();
+ return `<div class="portal"><aside class="side"><div class="brand">${T('brand')}</div>${T('nav').map((n,i)=>`<a class="${i===1?'on':''}">${n}</a>`).join('')}</aside><div class="main">${inner}</div>${overlay}</div>`}
+function portalHeader(btns){return `<div class="back">‹ ${T('back')}</div><div class="ph"><h3>${tx(C().name)}</h3>${btns}</div><div class="tabs">${T('tabs').map((t,i)=>`<span class="${i===0?'on':''}">${t}</span>`).join('')}</div>`}
+function ledgerCtrls(extra=''){return `<div class="ctrls">${C().curs.length>1?`<div class="seg">${C().curs.map(c=>`<button aria-pressed="${c===cur()}" data-cur="${c}">${c}</button>`).join('')}</div>`:''}<span class="muted" style="font-size:13px">${T('period')}</span><span class="input" style="width:auto">${T('all')} ▾</span>${S.state==='viewonly'?`<span class="tag">${T('viewOnly')}</span>`:''}${extra}<span style="flex:1"></span><button class="btn sm">${T('statement')}</button></div>`}
+function closing(){const c=cur();const lines=ledgerLines(saved());return `<p class="closing">${T('balance')} <strong>${fm(lines.length?lines[0].bal:0,c)}</strong></p>`}
+function emptyLedger(){return `<div style="text-align:center;padding:40px 0"><span class="ph-asset">scene: ledger-empty (reuse, MUT-774) · no new asset</span><h4>${S.lang==='ar'?'لا حركات بعد':'No movements yet'}</h4></div>`}
+function looseStrip(act=true){const l=loose();if(!l||S.state==='viewonly'||(saved()&&S.flow===2))return '';return `<span class="pill">${T('loose',{a:fm(l.a,l.c)})} · ${fd(l.d,true)}${act?` <button class="link" data-flow="2">${T('looseAct')}</button>`:''}</span>`}
+function portalA(){const vo=S.state==='viewonly';const owedAny=leftAll()>0;
+ const btns=vo?'':`<button class="btn">${T('addIncome')}</button>${owedAny?`<button class="btn pri">${T('record')}</button>`:''}`;
+ let body=portalHeader(btns)+ledgerCtrls(looseStrip())+(S.client==='nour'?closing()+ledgerTable():closing()+ledgerTable({after:saved()}));
+ if(vo||saved())return portalShell(body,saved()?toast():'');
+ const A=alloc();const c=cur();
+ let d;if(S.state==='empty'){d=`<div class="db"><p style="margin-top:20px">${T('nothing')}</p></div><div class="df"><button class="btn">${T('close')}</button></div>`;}
+ else if(S.state==='loading'){d=`<div class="db">${skeleton(2)}<br>${skeleton(4)}</div><div class="df"><button class="btn">${T('cancel')}</button><button class="btn pri" disabled>${T('record')}</button></div>`}
+ else d=`<div class="db"><div class="muted" style="font-size:13px">${tx(C().name)}</div>${curSeg()}${sourceSeg()}${S.state==='error'?`<div class="banner err" role="alert">${T('error')}</div>`:''}${amountField()}${liveLine(A)}${entryList(A)}</div>
+ <div class="df"><button class="btn">${T('cancel')}</button><button class="btn pri" ${canSave(A)?'':'disabled'}>${saveLabel(A)}</button></div>`;
+ const title=S.state==='empty'||S.state==='loading'?T('record'):S.flow===2?T('applyTitle'):T('titleLeft',{a:fm(leftAll(),c)});
+ return portalShell(body,`<div class="scrim"></div><aside class="drawer" role="dialog" aria-label="${T('record')}"><div class="dh"><h4>${title}</h4><button class="x" aria-label="${T('close')}">×</button></div>${d}</aside>`)}
+function toast(){const A=alloc();const c=cur();return `<div class="toast" role="status"><div style="font-weight:600">${S.flow===2?T('applied',{a:fm(A.given,c),n:T('entN')(A.n)}):T('saved',{a:fm(amount(),c),n:T('entN')(A.n)})}</div>${issueShown()&&S.issue?`<div>${docLines()}</div>`:''} <span class="ph-asset" style="color:var(--lav);border-color:var(--lav)">motion: save pop restrained (reuse MUT-338/351)</span></div>`}
+function portalB(){const vo=S.state==='viewonly';const A=alloc();const c=cur();
+ const btns=vo?'':`<button class="btn pri">${T('addIncome')}</button>`;
+ const sel=!vo&&S.state!=='saved'&&S.client!=='nour';
+ let body=portalHeader(btns)+ledgerCtrls(sel?`<span class="tag new">${T('select')} ✓</span>`:(vo?'':`<button class="btn sm">${T('select')}</button>`));
+ if(S.state==='loading')return portalShell(body+skeleton(6));
+ body+=closing()+ledgerTable({sel,after:saved(),looseAct:!sel&&!vo});
+ if(S.state==='empty'||S.client==='nour')return portalShell(body);
+ if(sel){const on=elig().filter(e=>S.ticks[e.id]);
+  if(S.flow===2){const l=loose();body+=`<div class="selbar">${S.state==='conflict'?`<div class="banner err" style="width:100%" role="alert">${T('conflict')}</div>`:''}<div><div class="flabel">${T('from',{a:fm(l.a,c),d:fd(l.d,true)})}</div><strong>${T('budget',{a:fm(Math.max(0,l.a-A.given),c)})}</strong></div><span style="flex:1"></span>${issueCtl()}${liveLine(A)}<button class="btn">${T('cancel')}</button><button class="btn pri" ${canSave(A)?'':'disabled'}>${saveLabel(A)}</button></div>`}
+  else body+=`<div class="selbar">${S.state==='conflict'||S.state==='error'?`<div class="banner err" style="width:100%" role="alert">${S.state==='conflict'?T('conflict'):T('error')}</div>`:''}<div><div class="flabel">${T('selected',{n:T('entN')(on.length),a:''})}</div><strong>${fm(A.sumT,c)}</strong></div><div class="field" style="width:150px"><label>${T('amount')}</label><input class="input" dir="ltr" data-amount value="${amount().toLocaleString('en-US')}"></div><div class="field"><label>${T('paidOn')}</label><div class="input">${fd('2026-12-01',true)}</div></div><div class="field"><label>${T('method')}</label><div class="input">${T('bank')} ▾</div></div><span style="flex:1"></span>${issueCtl()}<div style="max-width:260px">${liveLine(A)}</div><button class="btn">${T('cancel')}</button><button class="btn pri" ${canSave(A)?'':'disabled'}>${saveLabel(A)}</button></div>`}
+ return portalShell(body,saved()?toast():'')}
+function portalC(){const vo=S.state==='viewonly';const A=alloc();const c=cur();const l=loose();
+ const btns=vo?'':`<button class="btn pri">${T('addIncome')}</button>`;
+ let card='';
+ if(S.flow===2&&l&&!vo&&S.state!=='saved'){card=`<div class="match"><h5>${T('loose',{a:fm(l.a,c)})} · ${fd(l.d,true)}</h5>${S.state==='conflict'?`<div class="banner err" role="alert">${T('conflict')}</div>`:''}<div>${T('matchTitle',{a:fm(l.a,c)})} ${A.rows.filter(r=>r.give>0).map(r=>`<strong>${tx(r.e.t)}</strong> <span class="muted">(${r.o==='full'?T('full'):T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})})</span>`).join('، ')}</div>${issueCtl()}<div class="acts"><button class="btn pri">${T('confirm')}</button><button class="btn">${T('change')}</button><button class="btn" style="border:0">${T('later')}</button></div></div>`}
+ let body=portalHeader(btns)+ledgerCtrls(S.flow===1?looseStrip(false):'')+card;
+ if(S.state==='loading')return portalShell(body+skeleton(6));
+ body+=closing()+ledgerTable({after:saved()});
+ if(S.flow===2||vo||saved())return portalShell(body,saved()?toast():'');
+ // flow 1: Add income drawer, Received, with the proposal
+ let d;
+ if(S.state==='empty'||S.client==='nour')d=`<div class="db"><div class="seg" style="margin:6px 0"><button>${T('kindOwed')}</button><button aria-pressed="true">${T('kindRec')}</button></div><div class="field"><label>${T('clientL')}</label><div class="input">${tx(C().name)}</div></div><div class="field"><label>${T('amount')}</label><input class="input big" dir="ltr" value="1,200"></div></div><div class="df"><button class="btn">${T('cancel')}</button><button class="btn pri">${T('save0')}</button></div>`;
+ else{const lf=Math.max(0,amount()-A.sumT);
+ d=`<div class="db"><div class="seg" style="margin:6px 0"><button>${T('kindOwed')}</button><button aria-pressed="true">${T('kindRec')}</button></div><div class="field"><label>${T('clientL')}</label><div class="input">${tx(C().name)}</div></div>${curSeg()}${S.state==='error'?`<div class="banner err" role="alert">${T('error')}</div>`:''}<div class="field"><label>${T('amount')} (${c})</label><input class="input big" dir="ltr" data-amount value="${amount().toLocaleString('en-US')}"></div><div class="row2"><div class="field"><label>${T('paidOn')}</label><div class="input">${fd('2026-12-01')}</div></div><div class="field"><label>${T('method')}</label><div class="input">${T('bank')} ▾</div></div></div>
+ ${issueCtl()}<p class="live ${lf?'':'good'}" role="status">${T('paysN',{n:T('owedN')(A.n)})}${lf?` · <span class="muted">${T('leftLoose',{x:fm(lf,c)})}</span>`:''}</p>${entryList(A,{exact:true})}<label style="display:flex;gap:8px;margin-top:10px;font-size:14px"><input type="checkbox"> ${T('keep')}</label></div><div class="df"><button class="btn">${T('cancel')}</button><button class="btn pri">${T('save0')}</button></div>`}
+ return portalShell(body,`<div class="scrim"></div><aside class="drawer"><div class="dh"><h4>${T('addIncome')}</h4><button class="x">×</button></div>${d}</aside>`)}
+
+/* ---------- phone ---------- */
+function phoneShell(inner,overlay='',opt={}){const se=S.w===375;const top=se?26:50;const head=opt.head??`<div class="ab"><span class="ic">‹</span><b>${tx(C().name)}</b><span class="ic">⋯</span></div>`;
+ return `<div class="phone ${se?'se':''}"><div class="sb"><span>9:41</span><span>${S.state==='offline'?'✈︎':'▮▮▮'}</span></div>${head}<div class="pbody" style="top:${top+46+(opt.extraTop||0)}px">${inner}</div>${overlay}</div>`}
+function phoneTop(actions=true){const vo=S.state==='viewonly';return (actions&&!vo?`<div class="acts3"><button class="btn pri">${T('record')}</button><button class="btn">${S.lang==='ar'?'مستحق جديد':'New Owed'}</button><button class="btn">${S.lang==='ar'?'إصدار':'Issue'}</button></div>`:'')+`<div class="ptabs"><span class="on">${T('tabs')[0]}</span><span>${T('tabs')[2]}</span></div>`}
+function phoneLedger(opt={}){const c=cur();const lines=ledgerLines(opt.after);if(!lines.length)return emptyLedger();const A=alloc();
+ let h=`<p class="closing">${T('balance')} <strong>${fm(lines[0].bal,c)}</strong>${S.state==='viewonly'?` <span class="tag">${T('viewOnly')}</span>`:''}</p>`;
+ if(opt.loose)h+=`<div style="margin:4px 0 8px">${looseStrip(true)}</div>`;
+ for(const x of lines){const open=x.e&&x.e.k==='adj'&&x.e.out>0&&x.e.id!==conflictGone();const on=open&&S.ticks[x.e.id];let ck='<span></span>';
+  if(opt.sel)ck=open?`<span class="ck ${on?'on':''}" data-tick="${x.e.id}" role="checkbox" aria-checked="${!!on}">${on?'✓':''}</span>`:'<span style="width:26px"></span>';
+  const dim=opt.sel&&!open?'dim':'';
+  let sub=fd(x.d,true);if(x.doc)sub+=` · <span class="tag">${S.lang==='ar'?'فاتورة ضريبية':'Tax invoice'} ${x.doc}</span>`;if(x.loose)sub+=` · <span class="tag loose">${S.lang==='ar'?'غير مخصّص':'Not applied'}</span>`;
+  if(opt.sel&&on){const r=A.rows.find(r=>r.e.id===x.e.id);sub+=outcome(r)}
+  if(open&&!opt.sel)sub+=` · ${fm(x.e.out,c)} ${S.lang==='ar'?'متبقٍ':'left'}`;
+  h+=`<div class="prow ${dim}">${ck}<div><div class="t">${x.k==='owed'?x.t:T('payment')+' '+x.t}</div><div class="s">${sub}</div></div><div class="a ${x.cr?'cr':''}">${x.cr?'−':''}${fm(x.deb||x.cr,c)}</div></div>`;
+  if(x.split)for(const r of x.split)h+=`<div class="s" style="padding:2px 0 6px;color:var(--ink2);font-size:12.5px">↳ ${tx(r.e.t)} · ${fm(r.give,c)}</div>`}
+ return h}
+function snack(){const A=alloc();const c=cur();return `<div class="snack" role="status"><div style="font-weight:600">${S.flow===2?T('applied',{a:fm(A.given,c),n:T('entN')(A.n)}):T('saved',{a:fm(amount(),c),n:T('entN')(A.n)})}</div>${issueShown()&&S.issue?`<div>${docLines()}</div>`:''}</div>`}
+function phoneSheet(title,body,foot,h='86%'){return `<div class="scrim" style="border-radius:36px"></div><div class="sheet" style="height:${h}"><div class="grab"></div><div class="sh"><b>${title}</b><span class="muted" style="font-size:20px">×</span></div><div class="sbody">${body}</div><div class="sfoot">${foot}</div></div>`}
+function phoneA(){const vo=S.state==='viewonly';const c=cur();let base=phoneTop()+phoneLedger({loose:true,after:saved()});
+ if(vo)return phoneShell(base);if(saved())return phoneShell(base,snack());
+ const A=alloc();let body,foot;
+ if(S.state==='empty'||S.client==='nour')return phoneShell(phoneTop()+phoneLedger(),`<div class="snack"><span class="ph-asset" style="color:var(--lav);border-color:var(--lav)">${S.lang==='ar'?'لا مستحق: يفتح «مستلم» للعميل (كما اليوم)':'Nothing owed: opens Received for the client (as today)'}</span></div>`);
+ if(S.state==='loading'){body=skeleton(2)+skeleton(5);foot=`<button class="btn pri" disabled>${T('record')}</button>`}
+ else{body=`${curSeg()}${sourceSeg()}${S.state==='offline'?`<div class="offline" role="status">${T('offline')}</div>`:''}${S.state==='error'?`<div class="banner err" role="alert">${T('error')}</div>`:''}${amountField()}${liveLine(A)}${entryList(A)}`;
+  foot=`<button class="btn pri" ${canSave(A,true)?'':'disabled'}>${S.state==='offline'?T('offline'):saveLabel(A)}</button>`}
+ const title=S.flow===2?T('applyTitle'):T('record');
+ return phoneShell(base,phoneSheet(title,body,foot))}
+function phoneB(){const vo=S.state==='viewonly';const c=cur();const A=alloc();
+ const sel=!vo&&S.state!=='saved'&&S.client!=='nour'&&S.state!=='loading';
+ const head=`<div class="ab"><span class="ic">${sel?'×':'‹'}</span><b>${sel?(S.flow===2?T('budget',{a:fm(Math.max(0,loose().a-A.given),c)}):T('select')):tx(C().name)}</b><span class="ic" style="font-size:14px;width:auto">${sel?'':(vo?'⋯':T('select'))}</span></div>`;
+ let base=(sel?`<div class="ptabs"><span class="on">${T('tabs')[0]}</span></div>`:phoneTop())+(S.state==='loading'?skeleton(6):phoneLedger({sel,after:saved(),loose:!sel}));
+ if(!sel)return phoneShell(base,saved()?snack():'',{head});
+ const on=elig().filter(e=>S.ticks[e.id]);
+ let ov=`<div class="pbar">${S.flow===2?`<div style="flex:1;font-size:13px">${T('from',{a:fm(loose().a,c),d:fd(loose().d,true)})}</div><button class="btn pri" ${canSave(A,true)?'':'disabled'}>${S.state==='offline'?T('offline'):saveLabel(A)}</button>`:`<div style="flex:1"><div class="muted" style="font-size:12px">${T('entN')(on.length)}</div><strong>${fm(A.sumT,c)}</strong></div><button class="btn pri" data-bopen ${on.length?'':'disabled'}>${T('cont')}</button>`}</div>`;
+ if(S.flow===1&&S.bOpen){const rows=A.rows.filter(r=>r.on);ov+=phoneSheet(T('record'),`${S.state==='offline'?`<div class="offline">${T('offline')}</div>`:''}${S.state==='conflict'?`<div class="banner err" role="alert">${T('conflict')}</div>`:''}${S.state==='error'?`<div class="banner err" role="alert">${T('error')}</div>`:''}${amountField()}${liveLine(A)}<ul class="ents">${rows.map(r=>`<li class="nobox"><span></span><div class="t">${tx(r.e.t)} ${docTag(r)}</div><div>${fm(r.e.out,c)}</div>${outcome(r)}</li>`).join('')}</ul>`,`<button class="btn pri" ${canSave(A,true)?'':'disabled'}>${S.state==='offline'?T('offline'):saveLabel(A)}</button>`,'64%')}
+ return phoneShell(base,ov,{head})}
+function phoneC(){const vo=S.state==='viewonly';const c=cur();const A=alloc();const l=loose();
+ if(S.flow===2){let card='';if(l&&!vo&&S.state!=='saved'&&S.state!=='loading')card=`<div class="match"><h5>${T('loose',{a:fm(l.a,c)})}</h5>${S.state==='offline'?`<div class="offline">${T('offline')}</div>`:''}${S.state==='conflict'?`<div class="banner err" role="alert">${T('conflict')}</div>`:''}<div style="font-size:14px">${T('matchTitle',{a:fm(l.a,c)})}<br>${A.rows.filter(r=>r.give>0).map(r=>`<strong>${tx(r.e.t)}</strong> <span class="muted">· ${r.o==='full'?T('full'):T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})}</span>`).join('<br>')}</div>${issueCtl()}<div class="acts"><button class="btn pri" style="flex:1;min-height:44px" ${S.state==='offline'?'disabled':''}>${T('confirm')}</button><button class="btn" style="min-height:44px">${T('change')}</button><button class="btn" style="border:0;min-height:44px">${T('later')}</button></div></div>`;
+  return phoneShell(phoneTop()+card+(S.state==='loading'?skeleton(5):phoneLedger({after:saved()})),saved()?snack():'')}
+ // flow 1: the keypad capture of a Received for this client, then the match sheet
+ const head=`<div class="ab"><span class="ic">×</span><b>${S.lang==='ar'?'تسجيل':'Capture'}</b><span class="ic"></span></div>`;
+ const cap=`<div style="text-align:center;padding:16px 0 8px"><div class="seg"><button>${T('kindOwed')}</button><button aria-pressed="true">${T('kindRec')}</button></div><div style="font-size:44px;margin:14px 0 4px">${fm(amount()||1200,c)}</div><span class="tag new">${tx(C().name)}</span> <span class="tag">${T('bank')}</span></div><div class="keypad">${'123456789.0⌫'.split('').map(k=>`<span>${k}</span>`).join('')}</div><div style="padding:12px 18px"><button class="btn pri" style="width:100%;min-height:52px">${T('save0')}</button></div>`;
+ if(S.state==='empty'||S.client==='nour'||vo)return phoneShell(cap,'',{head});
+ if(saved())return phoneShell(phoneTop()+phoneLedger({after:true}),snack());
+ if(S.state==='loading')return phoneShell(cap,phoneSheet(T('matchTitle',{a:fm(amount(),c)}),skeleton(4),`<button class="btn pri" disabled>${T('confirm')}</button>`,'50%'),{head});
+ const lf=Math.max(0,amount()-A.sumT);const ex=exactIds();
+ const body=`${S.state==='offline'?`<div class="offline">${T('offline')}</div>`:''}${S.state==='conflict'?`<div class="banner err" role="alert">${T('conflict')}</div>`:''}${S.state==='error'?`<div class="banner err" role="alert">${T('error')}</div>`:''}<ul class="ents">${A.rows.filter(r=>r.e.k!=='future').map(r=>`<li><input type="checkbox" ${r.on?'checked':''} data-tick="${r.e.id}"><div class="t">${tx(r.e.t)} ${ex.includes(r.e.id)?`<span class="tag ok">${T('exact')}</span>`:''} ${docTag(r)}</div><div>${fm(r.e.out,c)}</div>${outcome(r)}</li>`).join('')}</ul>${issueCtl()}${lf?`<p class="live muted">${T('leftLoose',{x:fm(lf,c)})}</p>`:''}`;
+ const foot=`<button class="btn pri" ${S.state==='offline'?'disabled':''}>${S.state==='offline'?T('offline'):T('confirm')}</button><button class="btn" style="width:100%;border:0;margin-top:4px;min-height:44px">${T('later')}</button>`;
+ return phoneShell(cap,phoneSheet(T('matchTitle',{a:fm(amount(),c)}),body,foot,'66%'),{head})}
+
+/* ---------- after ---------- */
+function afterPortal(){if(S.client==='nour'||!leftAll())return '';return portalShell(`<div class="back">‹ ${T('back')}</div><div class="ph"><h3>${tx(C().name)}</h3></div><div class="tabs">${T('tabs').map((t,i)=>`<span class="${i===0?'on':''}">${t}</span>`).join('')}</div>${ledgerCtrls()}${ledgerTable({after:true})}`)}
+function afterPhone(){if(S.client==='nour'||!leftAll())return '';const A=alloc();const c=cur();const amt=S.flow===2?A.given:amount();
+ const head=`<div class="ab"><span class="ic"></span><b>${T('recent')}</b><span class="ic"></span></div>`;
+ const row=`<p class="muted" style="font-size:12px;margin:6px 0">${T('today')}</p><div class="prow"><span class="ph-asset" style="padding:2px 6px">icon: received (reuse)</span><div><div class="t">${tx(C().name)}</div><div class="s">${T('recentRowSub',{n:T('owedN')(A.n)})}</div></div><div class="a cr">${fm(amt,c)}</div></div><div class="prow"><span class="ph-asset" style="padding:2px 6px">icon: owed (reuse)</span><div><div class="t">${tx(elig()[0].t)}</div><div class="s">${T('paidBy',{p:S.flow===2?'PAY-0040':'PAY-0042'})}</div></div><div class="a">${fm(elig()[0].orig,c)}</div></div>`;
+ const det=phoneSheet(T('details'),`<div style="font-size:30px;margin:4px 0">${fm(amt,c)}</div><div class="muted">${T('received')} · ${fd(S.flow===2?loose().d:'2026-12-01')} · ${T('bank')}</div><p class="subh">${T('viewSplit')}</p><ul class="ents">${A.rows.filter(r=>r.give>0).map(r=>`<li class="nobox"><span>↳</span><div class="t">${tx(r.e.t)}</div><div>${fm(r.give,c)}</div><div class="o ${r.o==='full'?'full':'part'}">${r.o==='full'?T('full'):T('part',{n:fm(r.give,c),l:fm(r.e.out-r.give,c)})}</div></li>`).join('')}</ul>`,`<button class="btn">${S.lang==='ar'?'تعديل التاريخ':'Change date'}</button>`,'52%');
+ return phoneShell(row,det,{head})}
+
+/* ---------- chrome ---------- */
+function segH(name,opts,key){return `<span><span class="lbl">${name}</span><span class="seg">${opts.map(([v,l])=>`<button aria-pressed="${String(S[key])===String(v)}" data-set="${key}" data-v="${v}">${l}</button>`).join('')}</span></span>`}
+function render(){const ar=S.lang==='ar';document.documentElement.lang=S.lang;document.documentElement.dir=ar?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
+ document.getElementById('top').innerHTML=`<h1>${T('title')}</h1>${segH(T('alt'),[['A','A'],['B','B'],['C','C']],'alt')}${segH(T('flow'),[[1,T('f1')],[2,T('f2')]],'flow')}${segH(T('client'),[['huda',tx(CL.huda.name)+' ₪'],['ramallah',tx(CL.ramallah.name)+' $/₪'],['nour',tx(CL.nour.name)]],'client')}${segH(T('lang'),[['ar','عربي'],['en','EN']],'lang')}${segH(T('theme'),[['light',T('light')],['dark',T('dark')]],'theme')}${segH(T('size'),[[393,'iPhone 16 · 393'],[375,'SE · 375']],'w')}
+ <span style="width:100%"></span><span class="lbl">${T('state')}</span><span class="chips">${Object.entries(T('st')).map(([k,v])=>`<button class="chip" aria-pressed="${S.state===k}" data-state="${k}">${v}</button>`).join('')}</span>`;
+ const a=ALTS[S.alt][S.lang];
+ document.getElementById('thesis').innerHTML=`<div class="thesis"><h2>${a.n}${S.alt==='A'?`<span class="rec">${ar?'موصى به':'Recommended'}</span>`:''}</h2><div><b>${ar?'الفكرة':'Thesis'}</b>${a.th}</div><div><b>${ar?'أفضل ما فيه':'Best at'}</b>${a.best}</div><div><b>${ar?'كلفته':'Costs'}</b>${a.cost}</div><div><b>${ar?'يتعلّم من':'Learns from'}</b>${a.learn}</div></div>`;
+ document.getElementById('capP').textContent=T('capP');document.getElementById('capPh').textContent=T('capPh',{w:S.w});
+ document.getElementById('portal').innerHTML={A:portalA,B:portalB,C:portalC}[S.alt]();
+ document.getElementById('phone').innerHTML={A:phoneA,B:phoneB,C:phoneC}[S.alt]();
+ document.getElementById('afterH').textContent=T('afterH');document.getElementById('afterN').textContent=T('afterN');
+ document.getElementById('afterP').innerHTML=afterPortal();document.getElementById('afterPh').innerHTML=afterPhone();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-set],[data-state],[data-flow],[data-cur],[data-tick],[data-bopen]');if(!b)return;
+ if(b.dataset.set){let v=b.dataset.v;if(b.dataset.set==='flow'||b.dataset.set==='w')v=Number(v);const k=b.dataset.set;S[k]=v;if(['alt','flow','client'].includes(k)){if(k==='client')S.cur=null;if(k==='client'&&v==='nour')S.state='empty';else if(S.state==='empty')S.state='default';defaults()}}
+ else if(b.dataset.state){S.state=b.dataset.state;if(S.state==='empty'){S.client='nour';S.cur=null}else if(S.client==='nour'){S.client='huda'}if(S.flow===2&&!loose())S.flow=1;defaults()}
+ else if(b.dataset.flow){if(!loose())return;S.flow=Number(b.dataset.flow);defaults()}
+ else if(b.dataset.cur){S.cur=b.dataset.cur;if(S.flow===2&&!loose())S.flow=1;defaults()}
+ else if(b.dataset.tick&&b.tagName!=='INPUT'){S.ticks[b.dataset.tick]=!S.ticks[b.dataset.tick]}
+ else if(b.dataset.bopen!==undefined){S.bOpen=true}
+ render()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.issue!==undefined){S.issue=t.checked;render();return}if(t.dataset.tick){S.ticks[t.dataset.tick]=t.checked;render()}else if(t.dataset.amount!==undefined){const v=Number(String(t.value).replace(/[^0-9.]/g,''));S.typed=isNaN(v)?0:v;if(S.alt==='C')propose();render()}});
+try{const q=new URLSearchParams(location.search);for(const k of ['alt','lang','theme','state','client'])if(q.get(k))S[k]=q.get(k);if(q.get('flow'))S.flow=Number(q.get('flow'));if(q.get('w'))S.w=Number(q.get('w'))}catch(e){}
+defaults();render();
+</script>
+</body>
+</html>

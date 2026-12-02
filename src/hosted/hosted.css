@@ -2141,20 +2141,14 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-operator-usage-export { display: grid; justify-items: start; gap: var(--space-2); }
 .hp-operator-usage-section .hp-you-row { cursor: default; }
 
-/* MUT-731 (ADR-284): the free Starter plan. Meters reuse .hp-progress; notices reuse the .hp-banner recipe. */
+/* MUT-731 (ADR-284): the free Starter plan. Its meters are the shared .hp-meter-row (MUT-754); notices reuse the .hp-banner recipe. */
 .hp-starter-heading { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }
 .hp-starter-fine { margin: 0; font-size: var(--text-label); color: var(--muted); }
-.hp-plan-meter { display: grid; gap: var(--space-1); font-size: var(--text-label); }
-.hp-plan-meter-left { margin: 0; font-weight: var(--weight-medium); color: var(--warning); }
-.hp-plan-meter[data-level="near"] .hp-progress > span,
-.hp-plan-meter[data-level="nudge"] .hp-progress > span,
-.hp-plan-meter[data-level="at_cap"] .hp-progress > span { background: var(--warning); }
+.hp-plan-meter-left { flex-basis: 100%; margin: 0; font-weight: var(--weight-medium); color: var(--warning); }
 .hp-starter-active-name { font-weight: var(--weight-medium); }
 
-/* MUT-753: the Pilot panel. A paid line turns butter from 90% (design review 2B), the number with it; the plans are a
+/* MUT-753: the Pilot panel. Its usage lines are the shared .hp-meter-row (MUT-754); the plans are a
    plain list (Business marked with the Pilot chip); Write to us is one 44 px link, last (6A). */
-.hp-plan-meter[data-attention] > span:first-child { font-weight: var(--weight-medium); color: var(--warning); }
-.hp-plan-meter[data-attention] .hp-progress > span { background: var(--warning); }
 .hp-pilot-plans { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .hp-pilot-plan { display: grid; gap: var(--space-0-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-pilot-plan[data-current] { border-color: var(--accent); }

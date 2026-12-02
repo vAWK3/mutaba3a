@@ -780,12 +780,17 @@ export function serializeIncomeEntry(entry: { kind: 'received'; payment: Payment
 /** A new PaymentOrigin fails to compile here until the feed says what it is. */
 const FEED_PAYMENT_ORIGIN: Record<PaymentOrigin, PaymentOriginWire> = { CAPTURE: 'capture', INTEGRATION: 'integration', ISSUED_DOCUMENT: 'issued_document' };
 
+/** MUT-270: the one Owed a settle paid; null for a lump sum (MUT-85: `settlesOwedIds` lists them) or none. */
+function onlyOwed(ids: readonly string[] | undefined): string | null {
+  return ids?.length === 1 ? ids[0]! : null;
+}
+
 /** One feed item: the existing Expense / IncomeResponse / Conversion shape inside a small envelope. */
 export interface EntryContext {
   /** READY receipts per expense id. */
   receiptCounts: ReadonlyMap<string, number>;
-  /** The Owed a settle payment paid, per payment id (`entries.settledOwedIds`). */
-  settledOwed: ReadonlyMap<string, string>;
+  /** The Owed a settle or lump-sum payment paid, per payment id (`entries.settledOwedIds`). */
+  settledOwed: ReadonlyMap<string, readonly string[]>;
   /** MUT-557 (A1): each expense row's profile, for its flags; the feed mixes profiles. */
   expenseContexts: ReadonlyMap<string, ExpenseContext>;
 }
@@ -804,7 +809,8 @@ export function serializeEntry(row: EntryRow, context: EntryContext) {
         ...envelope,
         createdByUserId: row.record.createdByUserId,
         origin: FEED_PAYMENT_ORIGIN[row.record.origin],
-        settlesOwedId: context.settledOwed.get(row.record.id) ?? null,
+        settlesOwedId: onlyOwed(context.settledOwed.get(row.record.id)),
+        settlesOwedIds: [...(context.settledOwed.get(row.record.id) ?? [])],
         replacesPaymentId: row.record.replacesPaymentId,
         income: serializeIncomeEntry({ kind: 'received', payment: row.record }),
       };
@@ -918,6 +924,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     allocationSource: d.allocationSource,
     receivableId: d.receivableId,
     paymentId: d.paymentId,
+    shareReceivableId: d.shareReceivableId ?? null,
     refundId: d.refundId,
     coreVersion: d.coreVersion,
     jurisdiction: d.jurisdiction,

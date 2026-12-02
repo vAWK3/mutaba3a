@@ -5155,6 +5155,15 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Unit | `src/hosted/data/__tests__/pilot.test.ts` | `pilot` and `pilotEnded` panels (day 1–46, last 14 days, Starter on/off, subscription first, ended onto Starter or read-only, never over a new grant, older server); plans' currency; usage lines butter at 90% and not at 89%, over cap, no caps |
 | Drawer | `src/hosted/components/__tests__/BillingDrawer.pilot.test.tsx` | order (status, lines, plans, Write to us), Expected prices from `pilot.plans`, no Subscribe, butter at 90%, last 14 days, Pilot ended with its scene and Starter's lines, Arabic Levantine month |
 
+## MUT-761 — the Pilot panel's final prices (2026-12-02, amends ADR-330)
+
+| Level | File | What |
+|---|---|---|
+| Rule | `server/src/billing/__tests__/pilot.test.ts` | `pilotPricesFromCatalogs`: monthly list price per currency, a missing currency null, a plan with neither left out; `pilotPricesOf`: catalog final, no catalog or an empty one falls back to the file as Expected |
+| Route | `server/src/__tests__/billing-pilot-prices.test.ts` | catalog prices equal `plans[]` and `pricesExpected` false; plans not on sale, catalog failing and catalog empty give the file's prices as Expected; no more provider calls for a pilot than for anyone |
+| Drawer | `src/hosted/components/__tests__/BillingDrawer.pilot.test.tsx` | final prices without Expected and with "a month + VAT where it applies", in en and ar |
+| QA | `qa/specs/portal/pilot.spec.ts` (`@portal.pilot.pilot-final-prices`) | stubbed API, en and ar at 375 px; not yet run (QA session) |
+
 ## MUT-755 — the pilot Welcome (2026-11-27, ADR-331)
 
 | Level | File | What |
@@ -5455,3 +5464,15 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `lib/__tests__/receiptSuggestion.test.ts`: `fromAi`, the AI category, `aiReadGap` (missing field, OCR total under 0.85, QR/AI total not a gap).
 - `pages/__tests__/Receipts.test.tsx` "AI reading in the review": offer Read / Not now, no offer (off-flag, no gap, pending read, bill), AI hints and the category underline, a late AI total replaces an untouched OCR amount and not a touched one.
 - QA (stubbed API): `portal.receipts.ai-opt-in-fills`, `portal.receipts.ai-switch`. The live-API path stays manual (`ai-fills-missing`, `ai-suggests-category`).
+## Lump sum, server (2026-12-02, MUT-85)
+- `server/src/__tests__/receivables-settle-batch.test.ts`: one payment with three allocations (two paid, one partial), summary drop, USER audits; the matter rule; 404 for another client's or a missing entry and for a tax invoice's Owed (nothing written); 422 over outstanding (receivableId, outstanding), duplicate, currency, future date; a stale entry; 409 on a lost race (stubbed InsufficientCapacity); same-key replay; a retry after a 5xx returns the recorded payment; a future-dated Owed; the feed's `settlesOwedIds`; `origin` filter. Documents: one invoice-receipt per share (shareReceivableId), replay issues nothing new, `issue: false` then To issue lists each share and Issue all takes them one by one, a refused share waits alone, No document client, unfinished setup, one entry = the whole payment's document, the money-document guard on undo.
+- `issuing/__tests__/documents-due.test.ts`: per-share items (invoice-receipt, receipt on a tax invoice, payment request, not for invoice, Tax invoice first, a documented share), and the one-item rule kept for a partly allocated capture and for Malafat's split.
+- `store-contract-issuing.ts` (memory; Postgres in CI): a share document's amount, link, uniqueness, `moneyDocumentOn` with and without a share, `dueInputs`/`incomeContext` `documentedShares`. `store-contract-entries.ts`: `settledOwedIds` lists a lump sum's Owed.
+
+## Apply received money, server (2026-12-02, MUT-1015)
+- `server/src/__tests__/payments-apply.test.ts`: two entries PAID/PARTIALLY_PAID with the summary's unallocated and outstanding dropping by the sum and one payment only, USER audits; partial use and a second apply; 422 over unallocated and over an entry; 404 for another client's or a missing entry, a missing payment, an integration payment; 422 `CUSTOMER_REQUIRED`; same-key replay; a retry after a 5xx after the write (applied once); 409 on a lost race; an entry settled first (422, the settle won); re-date with the old version 409 and undo 409 `ALREADY_ALLOCATED` after an apply; the feed's `settlesOwedIds`; served signed out. Documents: one per entry and a retry issues none; partly applied money keeps one whole document and a later apply is `not_due` `HAS_DOCUMENT`; documented money on a payment-request entry 409 with nothing written; a refused entry waits in To issue; a tax invoice's Owed 404; `issue: false`.
+- `store-contract-capture.ts` (memory; Postgres in CI): `allocate` moves the payment's version, keeps the request key (`allocationsByRequestKey`, per organization), and a re-date with the old version is stale.
+
+## MUT-754 (one Billing meter row)
+- `src/hosted/components/__tests__/BillingDrawer.meters.test.tsx`: Starter (80% butter, "left" line), paid (businesses line, Upgrade under the 90% row only), Pilot (same row, no Upgrade), Arabic.
+- Updated: `StarterPlan.test.tsx`, `BillingDrawer.pilot.test.tsx` (name + "N of cap"). QA: `starter-billing`, `pilot-panel`, `paid-billing` assertions (businesses row).

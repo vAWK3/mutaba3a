@@ -70,6 +70,7 @@ function fixture(lang: Lang, style: string, ink: 'BLACK' | 'BLUE'): IssuedDocume
     allocationSource: 'API',
     receivableId: null,
     paymentId: null,
+    shareReceivableId: null,
     creditId: null,
     refundId: null,
     coreVersion: '1.0.0',
