@@ -13,8 +13,9 @@ export interface PartnerRange {
 }
 
 export function partnerRangeOf(key: Exclude<PartnerRangeKey, 'custom'>, today: string): PartnerRange {
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7)) - 1 - MONTHS_BACK[key];
+  const start = new Date(`${today}T00:00:00Z`);
+  const year = start.getUTCFullYear();
+  const month = start.getUTCMonth() - MONTHS_BACK[key];
   const first = new Date(Date.UTC(year, month, 1));
   return { from: first.toISOString().slice(0, 10), to: today };
 }

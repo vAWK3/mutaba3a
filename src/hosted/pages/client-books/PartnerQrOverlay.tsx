@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- shared helpers kept beside their component */
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../../../components/ui/Button';

@@ -78,7 +78,7 @@ export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizati
 
 /** What the client list needs to know about one profile: the profile, its owner's name, and whether they are closing. */
 export interface ClientProfileFacts {
-  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'firmEnabledAt'>;
+  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'firmEnabledAt' | 'ownerUserId' | 'personalOwnerUserId'>;
   ownerName: string | null;
   /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
   ownerEmail: string | null;

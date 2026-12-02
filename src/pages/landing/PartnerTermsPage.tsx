@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLanguage, useT } from '../../lib/i18n';
+import { landingLanguageOf, useLanguage, useT } from '../../lib/i18n';
 import { legalLanguageOf } from '../../content/legal/language';
 import { loadPartnerTerms } from '../../content/legal/partnerTerms';
 import type { TermsText } from '../../content/legal/terms';
@@ -15,7 +15,7 @@ export function PartnerTermsPage({ search = '' }: { search?: string }) {
   const t = useT();
   const { language } = useLanguage();
   const linked = legalLanguageOf(search);
-  const textLanguage = linked ?? language;
+  const textLanguage = linked ?? landingLanguageOf(language);
   const [shown, setShown] = useState<Shown>(null);
 
   useEffect(() => {

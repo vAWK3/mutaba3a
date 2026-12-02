@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- shared helpers kept beside their component */
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n/core';
 import { currencyExponent } from '../../../lib/utils';
@@ -7,7 +8,6 @@ import type { Currency, PartnerFunnelRow, ReferralSource } from '../../api/clien
 export const SOURCES: readonly ReferralSource[] = ['PARTNER_LINK', 'PROVISIONED', 'PILOT', 'OPERATOR'];
 export const FLAGS = ['sameCard', 'memberOverlap', 'burst', 'partnerPays'] as const;
 export type FlagName = (typeof FLAGS)[number];
-
 export function useMoney() {
   const { language } = useLanguage();
   return (amount: number, currency: string) => {
@@ -32,7 +32,6 @@ export function RevenueLines({ revenue }: { revenue: PartnerFunnelRow['revenue']
 }
 
 const STATUS_VARIANT: Record<string, BadgeVariant> = { SIGNED_UP: 'neutral', PAYING: 'success', EXPIRED: 'neutral', VOID: 'error' };
-
 export function SourceBadge({ source }: { source: ReferralSource }) {
   const t = useT();
   return (
@@ -41,7 +40,6 @@ export function SourceBadge({ source }: { source: ReferralSource }) {
     </Badge>
   );
 }
-
 export function StatusBadge({ status }: { status: string }) {
   const t = useT();
   return (
@@ -50,7 +48,6 @@ export function StatusBadge({ status }: { status: string }) {
     </Badge>
   );
 }
-
 export function FlagBadge({ flag, count }: { flag: FlagName; count?: number }) {
   const t = useT();
   return (

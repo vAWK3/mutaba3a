@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import type { Me, OperatorAccountPartner, PartnerReferralList, PartnerReport } from '../../../api/client';
-import { fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
