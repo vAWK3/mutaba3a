@@ -16,6 +16,7 @@ import { Drawer } from './Drawer';
 import { mapRedateError } from './incomeApiErrors';
 import { Empty, Unreachable } from './QueryView';
 import { useToast } from './Toast';
+import { DateInput } from '../../components/ui/DateInput';
 
 /**
  * MUT-224: change the date of an Owed entry (`?income=`, PATCH /v1/income/{id}) or of a payment the person recorded
@@ -243,9 +244,8 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           <label className="form-label" htmlFor="hosted-redate-date">
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}
           </label>
-          <input
+          <DateInput
             id="hosted-redate-date"
-            type="date"
             className="input"
             min={floor}
             max={max}

@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 — Portal dates in the person's language: date fields and the last raw dates
+**Why:** in an Arabic portal, drawer date fields showed "2026 Nov 24": a native `<input type="date">` writes its text in the browser's language, whatever the page says. A few dates were also shown as raw `YYYY-MM-DD`.
+- **`DateInput`** (`src/components/ui/DateInput.tsx/.css`): the native control stays (value, calendar, keyboard, labels, react-hook-form), its text is hidden, and a face shows `formatDay(value, language)`. Chrome lays the control out in its own direction, so its calendar icon is stretched invisibly over the field and our `CalendarIcon` sits at the inline end. `<Input type="date">` renders it.
+- **Every date field** now uses it: income (date, due), settle/receive, redate, conversion, issue document (date, due, received, refunded), bills (issue, due, pay), expense, expense groups (from, to), statement period, Uniform File export, filters, operator billing and partners. The three `dir="ltr"` date sites are gone (DIR_SITES updated).
+- **Raw dates now formatted:** the attached external invoice's date and the issued documents list and detail (`formatDay`), a cancelled payment request's day and the Tax Authority "connected until" (`formatInstant`, were `.slice(0, 10)`), the operator's routes range (`formatDay`).
+- **`formatDay`** moved to `src/lib/dates.ts` (with `isCalendarDate`) so shared UI can use it; `src/hosted/format/dates.ts` re-exports it.
+- **Lint:** `DATE_LOCALE_SYNTAX` now refuses `<input type="date">` / `datetime-local` outside DateInput.
+- **Files.** `src/components/ui/{DateInput.tsx,DateInput.css,Input.tsx}`, `src/lib/dates.ts`, `src/hosted/format/dates.ts`, `eslint.config.js`, the call sites above, `src/styles/__tests__/direction.test.ts`, `qa/features/portal/direction.yaml`, `qa/specs/portal/direction.spec.ts`.
+- **Tests.** `DateInput.test.tsx`; QA `@portal.direction.date-fields`.
+
 ## 2026-12-02 — Create an account from the phone, carrying the partner code (MUT-1044, epic MUT-579, API 1.239.0-partner, ADR-378)
 Stacked on MUT-1019/1020 (580+581+582+585), dark behind `DEVICE_SIGNUP` (refused without `SELF_SIGNUP_ENABLED` and `OPEN_SIGNUP`). **Migration `20261202160000_mut1044_device_signup`** (additive: `users.signedUpVia`). Phone side: Flutter `feature/mut-584-join-link` 20fd8c17. Written, not yet run (code-only pass).
 - **API:** `POST /v1/device-sign-in-codes` takes `partnerCode` (a create ask): 5 a day per client address, the domain screen (400 EMAIL_NOT_ACCEPTED), floor + screen budget; an unknown address gets a SIGNUP link derived from address + code (never sent) and the code by mail, under a 200/day server-wide create-mail cap. `POST /v1/device-sessions/code` takes optional `defaultCurrency`/`timezone`; a create code makes the account (ACTIVE on Starter, verified, random password, `signedUpVia` DEVICE_CODE, referral per ADR-374), 3 a day per client address, and answers `referred` (program on). No terms recorded: Me reports them due. Later codes reach the account; Me `ownSignIn` true, `ownPassword` false.

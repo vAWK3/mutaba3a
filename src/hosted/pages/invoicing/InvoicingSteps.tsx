@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { Input, Select, Textarea } from '../../../components/ui/Input';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../../lib/i18n/core';
+import { formatInstant } from '../../format/dates';
 import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings, type IssuingSetup } from '../../api/client';
 import { countryName, countryOptions } from '../../data/countries';
 import { AlertIcon } from '../../components/Icons';
@@ -448,6 +449,7 @@ export function NumberingStep({ profileId, answered, counters, onPreview, onDone
  */
 export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onDone: () => void }) {
   const t = useT();
+  const { language } = useLanguage();
   const status = useQuery({ queryKey: profileKey(profileId, 'issuing', 'tax-authority'), queryFn: ({ signal }) => api.taxAuthorityStatus(profileId, signal), retry: false });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -477,7 +479,7 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
     }
   };
   const state = status.data?.state;
-  const until = status.data?.until?.slice(0, 10) ?? '';
+  const until = formatInstant(status.data?.until, language);
   const ending = state === 'connected' && endsSoon(status.data?.until);
   const plan = status.data?.plan;
   if (plan && !plan.allowed) return <NotOnPlan state={state} nextPlan={plan.nextPlan} returned={returned} busy={busy} onDisconnect={() => void disconnect()} onDone={onDone} />;

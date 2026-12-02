@@ -1,0 +1,71 @@
+/*
+ * DateInput: the native date control with its browser-language text hidden behind a face in the person's
+ * language. Chrome lays the control out in the browser's own direction whatever the CSS says, so its
+ * calendar icon is stretched invisibly over the field (a click anywhere opens the calendar) and our icon
+ * sits at the inline end.
+ */
+
+.date-input {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+}
+
+/* The native text (segments, placeholder, caret, focused-segment highlight) is the browser's language: hide it. */
+.date-input > .date-input-native {
+  position: relative;
+  color: transparent;
+  caret-color: transparent;
+  cursor: pointer;
+}
+
+.date-input > .date-input-native::-webkit-datetime-edit {
+  opacity: 0;
+}
+
+.date-input > .date-input-native::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.date-input > .date-input-native:disabled,
+.date-input > .date-input-native:disabled::-webkit-calendar-picker-indicator {
+  cursor: not-allowed;
+}
+
+.date-input-face {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: calc(var(--space-3) + 1.5rem);
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-3);
+  overflow: hidden;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.date-input-icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-3);
+  translate: 0 -50%;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.date-input > .date-input-native:disabled ~ .date-input-face,
+.date-input > .date-input-native:disabled ~ .date-input-icon {
+  opacity: 0.5;
+}

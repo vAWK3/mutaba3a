@@ -1,10 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render as renderPlain, screen } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { I18nProvider } from '../../../lib/i18n/core';
 import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ExpenseFormFields, type ExpenseFormFieldsLabels } from '../ExpenseFormFields';
 import { expenseFormFieldsSchema, type ExpenseFormFieldsValues } from '../expenseFormSchema';
+
+/** The portal always renders these fields under its language provider (the date field reads the language). */
+function InEnglish({ children }: { children: ReactNode }) {
+  return (
+    <I18nProvider translations={{}} language="en" setLanguage={() => {}}>
+      {children}
+    </I18nProvider>
+  );
+}
+const render = (ui: ReactElement) => renderPlain(ui, { wrapper: InEnglish });
 
 const labels: ExpenseFormFieldsLabels = {
   amount: 'Amount',

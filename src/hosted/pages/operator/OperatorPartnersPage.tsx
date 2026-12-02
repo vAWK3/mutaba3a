@@ -12,6 +12,7 @@ import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStep
 import { PARTNER_RANGE_KEYS, partnerRangeOf, validRange, type PartnerRange, type PartnerRangeKey } from '../../operator/partnerRange';
 import { OperatorPartnerDrawer } from './OperatorPartnerDrawer';
 import { FLAGS, RevenueLines, SOURCES, FlagBadge } from './partnerLabels';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * MUT-1020 (epic MUT-579, wireframe A, ux.md F6): Operator › Partners. Range chips and source chips over one table: a
@@ -92,11 +93,11 @@ function CustomRange({ value, onChange }: { value: PartnerRange; onChange: (next
     <div className="hp-partners-custom">
       <label>
         {t('hosted.operator.partners.from')}
-        <input className="input hp-ltr-input" type="date" dir="ltr" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
+        <DateInput className="input" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
       </label>
       <label>
         {t('hosted.operator.partners.to')}
-        <input className="input hp-ltr-input" type="date" dir="ltr" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
+        <DateInput className="input" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
       </label>
     </div>
   );

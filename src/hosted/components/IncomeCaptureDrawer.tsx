@@ -41,6 +41,7 @@ import {
   toCreateIncomeRequest,
   type IncomeFormValues,
 } from './incomeForm';
+import { DateInput } from '../../components/ui/DateInput';
 
 /**
  * Add income on the signed-in user's personal profile (MUT-133). Create-only,
@@ -364,7 +365,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   <Controller
                     name="occurredOn"
                     control={control}
-                    render={({ field }) => <input id="hosted-income-date" type="date" className="input" max={kind === 'owed' ? moneyDateCeiling(today) : today} {...field} />}
+                    render={({ field }) => <DateInput id="hosted-income-date" className="input" max={kind === 'owed' ? moneyDateCeiling(today) : today} {...field} />}
                   />
                   {fieldError('occurredOn')}
                 </div>
@@ -380,7 +381,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   <Controller
                     name="dueDate"
                     control={control}
-                    render={({ field }) => <input id="hosted-income-due" type="date" className="input" min={occurredOn || undefined} {...field} />}
+                    render={({ field }) => <DateInput id="hosted-income-due" className="input" min={occurredOn || undefined} {...field} />}
                   />
                   <p className="form-hint">{t('hosted.income.dueDateHint')}</p>
                   {fieldError('dueDate')}
