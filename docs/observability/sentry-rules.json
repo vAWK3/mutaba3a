@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "region": "de.sentry.io",
   "surfaces": ["api", "portal", "landing", "capture-app"],
   "sdk": {
@@ -201,6 +201,13 @@
     "enhancedPrivacy": true,
     "allowSharedIssues": false,
     "require2FA": true
+  },
+  "projectRules": {
+    "projects": ["mutaba3a-api", "mutaba3a-web", "mutaba3a-landing", "mutaba3a-flutter"],
+    "removeFromAll": ["$user.geo.**"],
+    "removeFrom": {
+      "mutaba3a-flutter": ["contexts.device.name", "$user.email", "$user.username", "$user.ip_address"]
+    }
   },
   "orgSensitiveFields": [
     "iban",
