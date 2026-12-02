@@ -379,3 +379,9 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Migration** `20261202150000_mut585_partner_terms` (additive, `partner_terms_acceptances`); deploys with the API. Dark behind `PARTNER_PROGRAM`.
 - **Web first:** `/partner-terms` lives on the website, which must be live before a partner can accept (the API names the version and its text fingerprints; `scripts/__tests__/partner-terms.test.ts` keeps them in step).
 - **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The text is marked draft on the page.
+
+## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
+- **No migration.** Dark behind `PARTNER_PROGRAM`: with it off `/v1/join/{code}` answers `{valid:false}` (the page is the plain sign-up) and Operator › Partners reads a 404.
+- **Portal + API ship together:** the Partners page sends `source` on the report routes; an older API ignores it.
+- **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
+- **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
