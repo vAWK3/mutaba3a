@@ -545,6 +545,54 @@ describe('Record payment for several entries on Client detail (MUT-1025)', () =>
   });
 });
 
+describe('Apply received money on Client detail (MUT-412)', () => {
+  const MONEY = 'c9999999-9999-4999-8999-999999999999';
+  const statement = { customerId: C1, currency: 'ILS', projectId: null, from: null, to: null, asOf: '2026-10-11', openingBalance: '0.00', totals: { debit: '0.00', credit: '0.00' }, closingBalance: '0.00', lines: [], nextCursor: null };
+  const loose = (over: Partial<ReturnType<typeof payment>> = {}) => ({ ...payment(MONEY, 'PAY-9'), origin: 'capture', amount: '500.00', allocated: '0.00', unallocated: '500.00', allocationState: 'unallocated', allocations: [], ...over });
+  const routes = (outstanding: string, money: unknown[]) => ({
+    [`GET /v1/customers/${C1}`]: () => ok(CUSTOMERS[0]),
+    [`GET /v1/summaries/customers/${C1}`]: () => ok({ customerId: C1, lastPaymentOn: null, currencies: [{ currency: 'ILS', outstanding }] }),
+    [`GET /v1/customers/${C1}/statement`]: () => ok(statement),
+    'GET /v1/receivables': () => ok(page([OPEN_OWED[0]])),
+    'GET /v1/payments': () => ok(page(money)),
+  });
+
+  it('the ledger card shows the pill, and Apply opens the drawer with that money as its source', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/clients/${C1}`, routes('1170.00', [loose()]), [PERSONAL]);
+    const pill = await screen.findByTestId('ledger-loose');
+    expect(pill.textContent?.replace(/[\u2066-\u2069]/g, '')).toContain('500.00');
+    await user.click(screen.getByTestId('ledger-loose-apply'));
+    await waitFor(() => expect(locationOf(router)).toContain(`applyPayment=${MONEY}`));
+    expect(locationOf(router)).toContain('settleClient=ILS');
+    expect(await screen.findByText('Apply received money')).toBeInTheDocument();
+  });
+
+  it('several: the oldest and +n', async () => {
+    const second = { ...loose(), id: 'c8888888-8888-4888-8888-888888888888', receivedOn: '2026-10-09' };
+    portal(`/p/${ORG_A}/clients/${C1}`, routes('1170.00', [loose(), second]), [PERSONAL]);
+    expect((await screen.findByTestId('ledger-loose')).textContent).toContain('+1');
+  });
+
+  it('no pill when nothing is owed in that currency, or nothing is unapplied', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}`, routes('0.00', [loose()]), [PERSONAL]);
+    await screen.findByTestId('ledger-card');
+    expect(screen.queryByTestId('ledger-loose')).toBeNull();
+  });
+
+  it('no pill without money', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}`, routes('1170.00', []), [PERSONAL]);
+    await screen.findByTestId('ledger-card');
+    expect(screen.queryByTestId('ledger-loose')).toBeNull();
+  });
+
+  it('no pill and no drawer for someone who cannot record payments here (view only)', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}?settleClient=ILS&applyPayment=${MONEY}`, routes('1170.00', [loose()]), [profile()]);
+    await screen.findByTestId('ledger-card');
+    expect(screen.queryByTestId('ledger-loose')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('Income writes stay off everywhere else (MUT-133 regression contract)', () => {
   for (const [label, who] of [
     ['a Malafat-fed profile', profile()],

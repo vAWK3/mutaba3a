@@ -6,10 +6,10 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { isolateAmount, parseAmountInput } from '../../lib/utils';
-import { ApiError, apiErrorReason, type Currency, type HostedProfile, type PaymentMethod, type Receivable, type SettleBatchRequest, type SettleBatchResponse } from '../api/client';
+import { ApiError, apiErrorReason, type Currency, type HostedProfile, type PaymentMethod, type ApplyPaymentRequest, type ApplyPaymentResponse, type Receivable, type SettleBatchRequest, type SettleBatchResponse } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { useAttemptKey } from '../data/attemptKey';
-import { settleMutationKey, useOpenEntriesFor, useSettleBatch } from '../data/incomeQueries';
+import { settleMutationKey, useApplyPayment, useOpenEntriesFor, useSettleBatch, useUnappliedReceived } from '../data/incomeQueries';
 import { useIssueWithPayment } from '../data/issuedQueries';
 import { allocateLumpSum, orderForSettle, rowOutcome, type LumpSumAllocation, type OrderedCandidate, type SettleCandidate } from '../data/lumpSumAllocation';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
@@ -30,10 +30,15 @@ import { amountError, minorToDecimal, parseIncomeAmount } from './incomeForm';
  * is issued in the same step where the profile issues (Basel's Q3 = C), and the toast reports it per entry.
  *
  * Amount model (MUT-85 DR7): untouched, the field follows the selection total; typed, it stays and only the split moves.
- * MUT-412 adds an `apply` mode here (money received earlier as the source, `allowRemainder`); `record` is the only one now.
+ *
+ * MUT-412 (Basel's pick A, MUT-1015 = B): money received earlier is a source in this same drawer. With a source the
+ * drawer is in `apply` mode: the amount is the money's unapplied part (shown, not typed), no date or method (the money
+ * has them), `allowRemainder` so a part of it may stay unapplied, and Save is POST /v1/payments/{id}/apply. The source
+ * is `applyPayment=<paymentId>` in the URL beside `settleClient=<currency>`. A tax invoice's Owed is not offered
+ * (AC6). Whatever the server issues for partly applied money arrives in `issues[]` and is shown as given.
  */
 
-export type SettleClientMode = 'record';
+export type SettleClientMode = 'record' | 'apply';
 
 export interface SettleClientDrawerProps {
   profile: HostedProfile;
@@ -44,7 +49,11 @@ export interface SettleClientDrawerProps {
   onCurrencyChange: (currency: Currency) => void;
   onClose: () => void;
   /** After the save, before the drawer closes. */
-  onSaved: (result: SettleBatchResponse) => void;
+  onSaved: (result: SettleBatchResponse | ApplyPaymentResponse) => void;
+  /** MUT-412: the received money this drawer applies (`applyPayment` in the URL); absent = a new transfer. */
+  applyPaymentId?: string;
+  /** MUT-412: the source switch: a received payment's id, or null for a new transfer. */
+  onSourceChange?: (paymentId: string | null) => void;
   /** The excess has nowhere to go: record it as Received for this client (MUT-85 DR8). */
   onRecordExtra: () => void;
   /** A tax invoice's Owed: its own receipt, in the single Record payment drawer. */
@@ -60,6 +69,10 @@ type Notice = { kind: 'stale'; count: number } | { kind: 'changed' } | { kind: '
 
 interface PickState {
   currency: Currency;
+  /** The source this state was made for: switching it starts the selection over. */
+  sourceId: string | null;
+  /** Entries the server refused for this money (HAS_DOCUMENT): off the list. */
+  excluded: ReadonlySet<string>;
   /** null = untouched: the field shows the selection total (DR7). */
   typed: string | null;
   /** null = the default: everything that counts today. */
@@ -69,7 +82,7 @@ interface PickState {
   notice: Notice;
 }
 
-const freshPick = (currency: Currency): PickState => ({ currency, typed: null, selected: null, known: null, notice: null });
+const freshPick = (currency: Currency, sourceId: string | null = null): PickState => ({ currency, sourceId, excluded: new Set(), typed: null, selected: null, known: null, notice: null });
 
 function toMinor(value: string, currency: Currency): number {
   return parseAmountInput(value, { currency }) ?? 0;
@@ -94,7 +107,7 @@ function isRetryable(error: unknown): boolean {
   return !(error instanceof ApiError) || error.code === 'NETWORK' || error.status >= 500;
 }
 
-export function SettleClientDrawer({ profile, customerId, currency, currencies, onCurrencyChange, onClose, onSaved, onRecordExtra, onIssueReceipt }: SettleClientDrawerProps) {
+export function SettleClientDrawer({ profile, customerId, currency, currencies, onCurrencyChange, onClose, onSaved, onRecordExtra, onIssueReceipt, applyPaymentId, onSourceChange }: SettleClientDrawerProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -102,6 +115,8 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const owed = useOpenEntriesFor(profile.id, customerId, currency, 'ADJUSTMENT');
   const taxed = useOpenEntriesFor(profile.id, customerId, currency, 'ISSUED_DOCUMENT');
   const settle = useSettleBatch(profile.id);
+  const apply = useApplyPayment(profile.id);
+  const received = useUnappliedReceived(profile.id, customerId);
   const saving = useIsMutating({ mutationKey: settleMutationKey(profile.id) }) > 0;
   const withPayment = useIssueWithPayment(profile);
   const customers = useCustomerDirectory(profile.id);
@@ -109,26 +124,32 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const today = todayInZone(profile.timezone);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [pick, setPick] = useState<PickState>(() => freshPick(currency));
-  // Switching currency re-reads that currency's entries and starts the amount and selection over (AC2).
-  if (pick.currency !== currency) setPick(freshPick(currency));
+  const [pick, setPick] = useState<PickState>(() => freshPick(currency, applyPaymentId ?? null));
+  // Switching currency or source re-reads that currency's entries and starts the amount and selection over (AC2).
+  if (pick.currency !== currency || pick.sourceId !== (applyPaymentId ?? null)) setPick(freshPick(currency, applyPaymentId ?? null));
+  // MUT-412: the client's unapplied Received in this currency, oldest first; the source is the one the URL names.
+  const money = (received.data ?? []).filter((p) => p.currency === currency);
+  const source = applyPaymentId ? (money.find((p) => p.id === applyPaymentId) ?? null) : null;
+  const mode: SettleClientMode = source ? 'apply' : 'record';
+  const sourceMinor = source ? toMinor(source.unallocated, currency) : 0;
   const [paidAt, setPaidAt] = useState(today);
   const [method, setMethod] = useState<PaymentMethod>('BANK');
   const [issueChoice, setIssueChoice] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
 
-  const loaded = owed.data !== undefined && taxed.data !== undefined;
-  const ordered: OrderedCandidate<Row>[] = orderForSettle((owed.data?.items ?? []).map(toRow), today);
-  const taxRows = orderForSettle((taxed.data?.items ?? []).map(toRow), today).map((o) => o.entry);
+  const loaded = owed.data !== undefined && taxed.data !== undefined && (!applyPaymentId || received.data !== undefined);
+  const ordered: OrderedCandidate<Row>[] = orderForSettle((owed.data?.items ?? []).filter((r) => !pick.excluded.has(r.id)).map(toRow), today);
+  // A tax invoice's Owed is a record-mode list only (AC6).
+  const taxRows = mode === 'apply' ? [] : orderForSettle((taxed.data?.items ?? []).map(toRow), today).map((o) => o.entry);
   const capped = Boolean(owed.data?.capped || taxed.data?.capped);
   const selectedIds = pick.selected ?? new Set(ordered.filter((o) => !o.future).map((o) => o.entry.id));
   const selectedRows = ordered.filter((o) => selectedIds.has(o.entry.id)).map((o) => o.entry);
   const futureIds = new Set(ordered.filter((o) => o.future).map((o) => o.entry.id));
   const selectionTotal = selectedRows.reduce((sum, r) => sum + r.outstandingMinor, 0);
-  const amount = pick.typed ?? (selectionTotal > 0 ? minorToDecimal(selectionTotal, currency) : '');
+  const amount = mode === 'apply' ? minorToDecimal(sourceMinor, currency) : (pick.typed ?? (selectionTotal > 0 ? minorToDecimal(selectionTotal, currency) : ''));
   const parsed = parseIncomeAmount(amount, currency);
-  const allocation: LumpSumAllocation = allocateLumpSum(parsed.kind === 'ok' ? parsed.minor : 0, selectedRows, { futureIds });
+  const allocation: LumpSumAllocation = allocateLumpSum(parsed.kind === 'ok' ? parsed.minor : 0, selectedRows, { futureIds, allowRemainder: mode === 'apply' });
   // Everything that counts today, a tax invoice's Owed included, so the title matches the ledger card (ux §3 F1).
   const leftToday = ordered.filter((o) => !o.future).reduce((sum, o) => sum + o.entry.outstandingMinor, 0) + taxRows.reduce((sum, r) => sum + r.outstandingMinor, 0);
   const nothingOwed = loaded && ordered.length === 0 && taxRows.length === 0;
@@ -142,9 +163,9 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const invalid = amountError(parsed, currency);
   const amountMessage = submitted && invalid ? t(invalid.key, invalid.params) : null;
   const dateMessage = dateError ?? (submitted && !paidAt ? t('hosted.income.errors.dateRequired') : submitted && paidAt > today ? t('hosted.income.errors.dateFuture') : null);
-  const blocked = !loaded || selectedRows.length === 0 || allocation.excessMinor > 0;
+  const blocked = !loaded || selectedRows.length === 0 || allocation.excessMinor > 0 || (mode === 'apply' && allocation.allocations.length === 0);
 
-  const title = leftToday > 0 ? t('hosted.settle.titleLeft', { amount: text(leftToday) }) : t('hosted.settle.record');
+  const title = mode === 'apply' ? t('hosted.settleClient.applyTitle') : leftToday > 0 ? t('hosted.settle.titleLeft', { amount: text(leftToday) }) : t('hosted.settle.record');
   const rowTitle = (r: Receivable) => r.title ?? (r.projectId ? projects.data?.get(r.projectId)?.name : undefined) ?? t('hosted.settleClient.untitled', { date: formatDay(r.dueDate, language) });
 
   const toggle = (id: string, on: boolean) => {
@@ -157,7 +178,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const focusFirstUnselected = () => formRef.current?.querySelector<HTMLInputElement>(`[${ROW_ATTR}]:not(:checked)`)?.focus();
 
   /** One line per entry from the server's `issues` (AC8): its document number, No document, or waiting in To issue. */
-  const issueLines = (result: SettleBatchResponse): string[] => {
+  const issueLines = (result: SettleBatchResponse | ApplyPaymentResponse): string[] => {
     const byId = new Map(result.receivables.map((r) => [r.id, r]));
     return result.issues.map((issue) => {
       const entry = byId.get(issue.receivableId);
@@ -177,17 +198,61 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
     const before = new Set(ordered.map((o) => o.entry.id));
     attempt.succeeded();
     setPick((p) => ({ ...p, selected: new Set(selectedIds), known: before, notice: null }));
-    const [fresh] = await Promise.all([owed.refetch(), taxed.refetch()]);
+    const [fresh] = await Promise.all([owed.refetch(), taxed.refetch(), received.refetch()]);
     const still = new Set((fresh.data?.items ?? []).map((r) => r.id));
     const gone = [...before].filter((id) => !still.has(id)).length;
     setPick((p) => ({ ...p, notice: gone > 0 ? { kind: 'stale', count: gone } : { kind: 'changed' } }));
   };
 
+  /** MUT-412: apply the money to the selected entries (AC4): one key per attempt, a 409 re-reads or drops the entry the server refused. */
+  const submitApply = async (paymentId: string) => {
+    if (blocked || allocation.allocations.length === 0) return;
+    const total = allocation.allocations.reduce((sum, a) => sum + a.amountMinor, 0);
+    const body: ApplyPaymentRequest = {
+      allocations: allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, currency) })),
+      ...(offersDocument ? { issue: issueChoice } : {}),
+    };
+    try {
+      const result = await apply.mutateAsync({ paymentId, body, idempotencyKey: attempt.keyFor(body) });
+      attempt.succeeded();
+      // Opt-in usage counts (MUT-155): how many entries, never an amount or the client.
+      void trackPortal('payment_applied', { entries: result.receivables.length, surface: 'portal' });
+      const lines = issueLines(result);
+      showToast(tp('hosted.settleClient.applied', result.receivables.length, { amount: text(total) }), { tone: 'info', ...(lines.length > 0 ? { detail: lines.join('\n') } : {}) });
+      useSavedFlashStore.getState().markSaved({ kind: 'owed', ids: [result.payment.id], profileId: profile.id, clientId: customerId });
+      onSaved(result);
+    } catch (error) {
+      if (isRetryable(error)) {
+        setPick((p) => ({ ...p, notice: { kind: 'failed' } }));
+        return;
+      }
+      if (error instanceof ApiError && error.code === 'CONFLICT' && apiErrorReason(error) === 'HAS_DOCUMENT') {
+        // This money already has its document: the entry with a payment request can't take it. Off the list; the rest stays.
+        const refused = (error.details as { receivableId?: unknown } | null)?.receivableId;
+        if (typeof refused === 'string') {
+          attempt.succeeded();
+          setPick((p) => ({ ...p, excluded: new Set([...p.excluded, refused]), selected: new Set([...selectedIds].filter((id) => id !== refused)), notice: { kind: 'stale', count: 1 } }));
+          return;
+        }
+      }
+      if (isStale(error)) {
+        await reread();
+        return;
+      }
+      const mapped = mapSettleError(error);
+      showToast(t(mapped.toast ?? 'hosted.income.errors.saveFailed'));
+    }
+  };
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (settle.isPending) return;
+    if (settle.isPending || apply.isPending) return;
     setSubmitted(true);
     setDateError(null);
+    if (source) {
+      await submitApply(source.id);
+      return;
+    }
     if (parsed.kind !== 'ok' || blocked || allocation.allocations.length === 0 || !paidAt || paidAt > today) return;
     const total = allocation.allocations.reduce((sum, a) => sum + a.amountMinor, 0);
     const body: SettleBatchRequest = {
@@ -252,6 +317,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
         ),
       };
     }
+    if (mode === 'apply' && allocation.leftoverMinor > 0) return { tone: 'done', content: t('hosted.settleClient.live.leftLoose', { x: text(allocation.leftoverMinor) }) };
     if (allocation.allocations.length > 0) return { tone: 'done', content: tp('hosted.settleClient.live.covers', allocation.allocations.length) };
     return { tone: 'none', content: null };
   };
@@ -304,6 +370,14 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
     );
   };
 
+  const applyLabel =
+    mode === 'apply'
+      ? blocked
+        ? t('hosted.settleClient.applyButton')
+        : t('hosted.settleClient.apply', { amount: text(allocation.allocations.reduce((sum, a) => sum + a.amountMinor, 0)) })
+      : parsed.kind === 'ok' && !blocked
+        ? t('hosted.settleClient.save', { amount: text(parsed.minor) })
+        : t('hosted.settle.record');
   const live = liveLine();
   const due = ordered.filter((o) => !o.future).map((o) => o.entry);
   const future = ordered.filter((o) => o.future).map((o) => o.entry);
@@ -319,7 +393,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
       onCancel={onClose}
       disabled={blocked}
       saving={saving}
-      label={parsed.kind === 'ok' && !blocked ? t('hosted.settleClient.save', { amount: text(parsed.minor) }) : t('hosted.settle.record')}
+      label={applyLabel}
     />
   );
 
@@ -350,28 +424,48 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
                   : t('hosted.settleClient.failed')}
             </p>
           )}
+          {money.length > 0 && onSourceChange && (
+            <div className="form-group">
+              <SegmentedControl
+                ariaLabel={t('hosted.settleClient.source.label')}
+                value={source?.id ?? ''}
+                onChange={(next) => onSourceChange(next === '' ? null : next)}
+                options={[
+                  { value: '', label: t('hosted.settleClient.source.new') },
+                  ...money.map((p) => ({ value: p.id, label: `${text(toMinor(p.unallocated, currency))} · ${t('hosted.settleClient.source.received', { date: formatDay(p.receivedOn, language) })}` })),
+                ]}
+              />
+            </div>
+          )}
           <div className="form-group">
             <label className="form-label" htmlFor="hosted-settle-client-amount">
               {t('hosted.settleClient.amount', { currency })}
             </label>
-            <input
-              id="hosted-settle-client-amount"
-              type="text"
-              inputMode="decimal"
-              dir="ltr"
-              className="input hp-settle-amount"
-              autoComplete="off"
-              value={amount}
-              aria-invalid={Boolean(amountMessage)}
-              onChange={(event) => setPick((p) => ({ ...p, typed: event.target.value }))}
-            />
+            {mode === 'apply' && source ? (
+              <p className="hp-settle-amount-fixed" id="hosted-settle-client-amount" data-testid="settle-apply-amount">
+                {figure(sourceMinor)} · {t('hosted.settleClient.source.received', { date: formatDay(source.receivedOn, language) })}
+              </p>
+            ) : (
+              <input
+                id="hosted-settle-client-amount"
+                type="text"
+                inputMode="decimal"
+                dir="ltr"
+                className="input hp-settle-amount"
+                autoComplete="off"
+                value={amount}
+                aria-invalid={Boolean(amountMessage)}
+                onChange={(event) => setPick((p) => ({ ...p, typed: event.target.value }))}
+              />
+            )}
             <p className={`hp-settle-line hp-settle-line-${live.tone}`} role="status" data-testid="settle-client-live">
               {live.content}
             </p>
-            {amountMessage && <p className="form-error">{amountMessage}</p>}
+            {mode === 'record' && amountMessage && <p className="form-error">{amountMessage}</p>}
           </div>
 
           <SettleFields
+            hideDateMethod={mode === 'apply'}
             idPrefix="hosted-settle-client"
             today={today}
             paidAt={paidAt}
@@ -387,7 +481,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
 
           {ordered.length > 0 && (
             <fieldset className="hp-settle-rows">
-              <legend className="form-label">{t('hosted.settleClient.legend')}</legend>
+              <legend className="form-label">{t(mode === 'apply' ? 'hosted.settleClient.legendApply' : 'hosted.settleClient.legend')}</legend>
               {due.length > 0 && <ul className="hp-settle-list">{due.map((row) => entryRow(row, false))}</ul>}
               {future.length > 0 && (
                 <>

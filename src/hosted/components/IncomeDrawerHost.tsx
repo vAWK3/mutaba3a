@@ -111,6 +111,9 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         currency={currency}
         currencies={settleCurrencies.includes(currency) ? settleCurrencies : [...settleCurrencies, currency]}
         onCurrencyChange={(next) => onOpen({ settleClient: next })}
+        // MUT-412: money received earlier as the source (`applyPayment`); switching it keeps the currency.
+        applyPaymentId={drawer.applyPayment}
+        onSourceChange={(paymentId) => onOpen({ settleClient: currency, ...(paymentId ? { applyPayment: paymentId } : {}) })}
         onClose={onClose}
         onSaved={onClose}
         onRecordExtra={() => onOpen({ newIncome: 'received' })}

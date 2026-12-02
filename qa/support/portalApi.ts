@@ -1683,7 +1683,16 @@ export class FakeApi {
     }
     if (resource === 'receivables') return this.receivableAnswer(e, id, sub);
     if (resource === 'payments' && method === 'GET' && !id) {
-      return page(this.payments.filter((p) => (!q('status') || p.status === q('status')) && (!q('customerId') || p.customerId === q('customerId'))));
+      // MUT-412: `origin` and `allocationState` as the server matches them (a REVERSED payment never matches a state).
+      return page(
+        this.payments.filter(
+          (p) =>
+            (!q('status') || p.status === q('status')) &&
+            (!q('customerId') || p.customerId === q('customerId')) &&
+            (!q('origin') || p.origin === q('origin')) &&
+            (!q('allocationState') || (p.status === 'POSTED' && p.allocationState === q('allocationState'))),
+        ),
+      );
     }
     if (resource === 'payments' && id) return this.paymentAnswer(e, id, sub);
     if (resource === 'income' && method === 'POST') return this.income(e.body ?? {});
@@ -2604,6 +2613,7 @@ export class FakeApi {
     const found = this.payments.find((p) => p.id === id);
     if (!found) return notFound();
     if (e.method === 'POST' && sub === 'reverse') return this.reverse(found, (e.body as { reason: string }).reason);
+    if (e.method === 'POST' && sub === 'apply') return this.applyPayment(found, e.body as { allocations: { receivableId: string; amount: string }[]; issue?: boolean });
     if (e.method === 'GET') return json(found);
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
@@ -2612,6 +2622,34 @@ export class FakeApi {
       return json(found);
     }
     return undefined;
+  }
+
+  /**
+   * MUT-1015 as the server answers it: each allocation an Owed (ADJUSTMENT) of the payment's client in its currency,
+   * none more than it owes, together no more than the payment still holds (422, nothing written); the rest stays
+   * unallocated. The fake profile issues nothing, so `issues` is empty.
+   */
+  private applyPayment(found: StubPayment, body: { allocations: { receivableId: string; amount: string }[] }) {
+    const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
+    if (found.status !== 'POSTED' || touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== found.customerId || r.currency !== found.currency)) return notFound();
+    const total = touched.reduce((sum, { a }) => sum + toMinor(a.amount), 0);
+    const over = touched.find(({ a, r }) => toMinor(a.amount) > toMinor(r!.outstanding));
+    if (over || total > toMinor(found.unallocated)) {
+      return json({ error: { code: 'VALIDATION_FAILED', message: 'VALIDATION_FAILED', details: { reason: over ? 'ALLOCATION_EXCEEDS_OUTSTANDING' : 'ALLOCATION_EXCEEDS_UNALLOCATED' } } }, 422);
+    }
+    const made = touched.map(({ a, r }) => {
+      const entry = r!;
+      const paid = toMinor(entry.paid) + toMinor(a.amount);
+      entry.paid = toDecimal(paid);
+      entry.outstanding = toDecimal(toMinor(entry.gross) - paid - toMinor(entry.credited));
+      entry.status = entry.outstanding === '0.00' ? 'PAID' : 'PARTIALLY_PAID';
+      entry.version += 1;
+      return allocation(this.serial++, { receivableId: entry.id, projectId: entry.projectId ?? uid(0xa, 0), amount: a.amount, left: entry.outstanding });
+    });
+    found.allocations = [...found.allocations, ...made];
+    const allocated = toMinor(found.allocated) + total;
+    Object.assign(found, { allocated: toDecimal(allocated), unallocated: toDecimal(toMinor(found.amount) - allocated), allocationState: allocated < toMinor(found.amount) ? 'partial' : 'allocated', version: found.version + 1 });
+    return json({ payment: found, receivables: touched.map(({ r }) => r), issues: [] }, 201);
   }
 
   /** MUT-453: as the server: whole and final; every Owed it paid is owed again. */

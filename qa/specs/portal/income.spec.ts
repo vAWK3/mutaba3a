@@ -993,3 +993,85 @@ test('More than the selected entries owe can’t be recorded; the line offers Se
     expect(api.last('POST', /^\/v1\/receivables\/settle$/)).toBeUndefined();
   });
 });
+
+// ---------------------------------------------------------------- MUT-412: apply money received earlier
+
+test('A client’s loose ₪1,500 is applied to the two oldest of three open entries; the rest of the list and the pill follow', { tag: '@portal.income.apply-received' }, async ({ page, step }) => {
+  const MONEY = payment(81, { customerId: C1, amount: '1500.00', receivedOn: '2026-11-28', mine: true });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: [
+      receivable(73, { customerId: C1, gross: '800.00', dueDate: '2026-11-30', postingDate: '2026-11-30', title: 'November fees' }),
+      receivable(71, { customerId: C1, gross: '900.00', dueDate: '2026-09-30', postingDate: '2026-09-30', title: 'September fees' }),
+      receivable(72, { customerId: C1, gross: '600.00', dueDate: '2026-10-31', postingDate: '2026-10-31', title: 'October fees' }),
+    ],
+    payments: [MONEY],
+    customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '2300.00', overdue: '0.00', status: 'OUTSTANDING', matters: [] })],
+  });
+  const drawer = page.getByRole('dialog', { name: 'Apply received money' });
+  const pill = page.getByTestId('ledger-loose');
+
+  await step('Open the client: the ledger card says ₪1,500.00 is not yet applied', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
+    await expect(pill).toContainText(/1,500\.00.* not yet applied/);
+  });
+
+  await step('Choose Apply on the pill', async () => {
+    await pill.getByRole('button', { name: 'Apply' }).click();
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`applyPayment=${MONEY.id}`));
+    await expect(drawer.getByTestId('settle-apply-amount')).toContainText(/1,500\.00.* · Received/);
+    await expect(drawer.getByLabel('Paid on')).toHaveCount(0);
+    await expect(drawer.getByTestId('settle-client-row')).toHaveText([/September fees/, /October fees/, /November fees/]);
+    await expect(drawer.getByTestId('settle-client-outcome')).toHaveText(['Paid in full', 'Paid in full', 'Not reached']);
+  });
+
+  await step('Choose Apply ₪1,500.00', async () => {
+    await drawer.getByRole('button', { name: /^Apply .*1,500\.00/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Applied · .*1,500\.00.* · 2 entries/);
+  });
+
+  await step('One request carried the split to the payment, with an Idempotency-Key', async () => {
+    const post = api.last('POST', new RegExp(`^/v1/payments/${MONEY.id}/apply$`));
+    expect(post?.body).toEqual({
+      allocations: [
+        { receivableId: receivable(71, { customerId: C1, gross: '0' }).id, amount: '900.00' },
+        { receivableId: receivable(72, { customerId: C1, gross: '0' }).id, amount: '600.00' },
+      ],
+    });
+    expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  await step('Nothing is left unapplied: the pill is gone, and only November fees is still offered', async () => {
+    await expect(pill).toHaveCount(0);
+    await page.getByTestId('settle-client-open').click();
+    const record = page.getByRole('dialog', { name: /Record payment/ });
+    await expect(record.getByTestId('settle-client-row')).toHaveText([/November fees/]);
+    await expect(record.getByRole('radio', { name: 'New transfer' })).toHaveCount(0);
+  });
+});
+
+test('Applying part of the money leaves the rest unapplied, and the pill shrinks', { tag: '@portal.income.apply-received-partial' }, async ({ page, step }) => {
+  const MONEY = payment(91, { customerId: C1, amount: '1500.00', receivedOn: '2026-11-28', mine: true });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: [receivable(95, { customerId: C1, gross: '900.00', dueDate: '2026-09-30', postingDate: '2026-09-30', title: 'September fees' })],
+    payments: [MONEY],
+    customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '900.00', overdue: '0.00', status: 'OUTSTANDING', matters: [] })],
+  });
+  const drawer = page.getByRole('dialog', { name: 'Apply received money' });
+
+  await step('Open Apply: ₪600.00 stays unapplied', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}?settleClient=ILS&applyPayment=${MONEY.id}`);
+    await expect(drawer.getByRole('status')).toContainText(/600\.00.* stays unapplied/);
+  });
+
+  await step('Choose Apply ₪900.00', async () => {
+    await drawer.getByRole('button', { name: /^Apply .*900\.00/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Applied · .*900\.00.* · 1 entry/);
+  });
+});

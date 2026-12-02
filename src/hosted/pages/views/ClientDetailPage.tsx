@@ -12,6 +12,7 @@ import { canAddClient, incomeAffordancesFor, redateAffordancesFor } from '../../
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { ClientBusinessDetails } from '../../components/ClientBusinessDetails';
 import { IssuedDocumentsPage } from './IssuedDocuments';
+import { useUnappliedReceived } from '../../data/incomeQueries';
 import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
@@ -62,6 +63,14 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
         {t('hosted.settleClient.button')}
       </Button>
     ) : undefined;
+  // MUT-412: money received earlier and not yet applied, where something is owed in that currency (the pill's two conditions).
+  const unapplied = useUnappliedReceived(profile.id, customerId, canSettle);
+  const looseFor = (currency: Currency) => {
+    if (!owedCurrencies.includes(currency)) return null;
+    const money = (unapplied.data ?? []).filter((p) => p.currency === currency);
+    const oldest = money[0];
+    return oldest ? { amount: oldest.unallocated, more: money.length - 1, onApply: () => setSearch({ ...rest, settleClient: currency, applyPayment: oldest.id }) } : null;
+  };
   const addButton = (header: boolean) =>
     kinds.length > 0 ? (
       <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
@@ -104,6 +113,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
                   writable={writable}
                   onChange={(next) => setSearch({ ...rest, currency: next.currency, period: next.period === 'all' ? undefined : next.period })}
                   onExport={() => setSearch({ ...rest, statement: true })}
+                  loose={canSettle ? looseFor : undefined}
                   openLine={(line) => {
                     // A row opens what can be done with it here: record a payment on what is still owed, else re-date it.
                     if (line.kind === 'CHARGE' && canSettle && !isZeroDecimal(line.outstanding)) return () => setSearch({ ...rest, settle: line.receivableId });
