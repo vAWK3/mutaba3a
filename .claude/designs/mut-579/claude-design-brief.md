@@ -1,10 +1,8 @@
 # Claude Design brief: MTB3A partner program (epic MUT-579)
 
-Route: lane account (RULES §8), brief-file route. Paste everything below the line into Claude Design, in the **Mutaba3a Brand v2** project (160fbfa7; `Brand v2.dc.html` + `support.js`). Attach as references: `src/components/illustrations/generated/ClientBooksEmptyScene.tsx`, `AccountantEmptyScene.tsx`, `EmptyStateScene.tsx`, their sources in `assets/illustrations/source/`, and `mut-579-wireframes.html` (this folder).
+Route: lane account (RULES §8), brief-file route. Paste everything below the line into Claude Design, in the **Mutaba3a Brand v2** project (160fbfa7; `Brand v2.dc.html` + `support.js`). Attach as references: `src/components/illustrations/generated/ClientBooksEmptyScene.tsx`, `AccountantEmptyScene.tsx`, `EmptyStateScene.tsx`, their sources in `assets/illustrations/source/`, and `mut-579-wireframes.html` (this folder; open the Empty state).
 
-Which assets are needed depends on Basel's pick (P-1):
-- **Brief 1 (Partner empty state):** needed by A, B and C.
-- **Brief 2 (/join hero):** needed only if B is picked. Hold it otherwise.
+Basel picked alternative A (2026-12-02). One asset is needed: the Partner empty state. The /join hero was for alternative B and is dropped.
 
 ---
 
@@ -20,31 +18,16 @@ You are designing illustrations for the **partner area of MTB3A (متابعة)**
 - **No motion** in this brief. If a still suggests movement, keep it still.
 - **Groups.** Name groups with `data-part` (as in the existing sources) so the code can fade parts on reduced motion if ever needed.
 
-## Asset 1: Partner empty state (needed for every alternative)
+## The asset: Partner empty state
 
-- **Where:** the portal Partner area right after the accountant accepts the partner terms, before anyone joins through his link. Under the illustration is one line: "No one has joined through your link yet" / «لم ينضم أحد عبر رابطك بعد». The link and QR buttons sit above it on the page.
-- **Sizes:** a 160 × 160 viewBox, shown at 160 px on desktop, at 120 px on 375 px wide screens, and at 110 px in a compact side panel (alternative C). It must still read at 110 px.
-- **The idea:** a calm, waiting composition about *a path that is ready but not yet walked*. For example: a small open door or doorway (the link) with a dashed path leading toward a row of two or three abstract building or shop silhouettes (businesses), the nearest one still dashed (not yet joined). Or: the existing shelf-of-books language with a dashed book slot and a small link-chain or QR-finder motif on the shelf edge. Pick the one that sits best next to `ClientBooksEmptyScene`, since the Partner area appears beside Client books.
+- **Where:** the Partner tab of Client books on the portal, right after the accountant accepts the partner terms, before anyone joins through his link. Under the illustration is one line: "No one has joined through your link yet" / «لم ينضم أحد عبر رابطك بعد». The link and QR buttons sit above it on the page.
+- **Sizes:** a 160 × 160 viewBox, shown at 160 px on desktop and at 120 px on 375 px wide screens. It must still read at 120 px.
+- **The idea:** a calm, waiting composition about *a path that is ready but not yet walked*. For example: a small open door or doorway (the link) with a dashed path leading toward a row of two or three abstract building or shop silhouettes (businesses), the nearest one still dashed (not yet joined). Or: the existing shelf-of-books language with a dashed book slot and a small link-chain or QR-finder motif on the shelf edge. Pick the one that sits best next to `ClientBooksEmptyScene`: the Partner tab sits beside the Clients tab, and the two scenes must look like one set.
 - **Feeling:** ready, open, patient. Not empty-sad, not salesy.
 - **Direction:** a path or door has direction, so deliver `partner-empty.svg` and `partner-empty-rtl.svg` (the path flows right to left in RTL).
 - **Deliver:**
   - `assets/illustrations/source/partner-empty.svg` and `partner-empty-rtl.svg`, using the tokens above;
   - preview PNGs (light, dark) at @1x, @2x and @3x of 160 px.
-
-## Asset 2: /join hero (only if alternative B is picked)
-
-- **Where:** the public page a business owner opens from his accountant's link (`mtb3a.com/join/…`). There is a chip "Invited by your accountant" and a "Create your account" form.
-  - Desktop: the hero fills the left half, 420 px tall (the right half in RTL; deliver RTL).
-  - Phone web: a 180 px tall band above the form.
-  - Phone app (Flutter, iPhone): a 300 px tall card on the welcome screen.
-- **Sizes:** a 320 × 240 viewBox that crops well to a 16:9 band (phone web) and to the tall desktop panel. Mark the safe area that must survive the crop.
-- **The idea:** *two professionals, one table*: an abstract desk seen from above, with a ledger or book on one side (the accountant), a phone with a receipt on the other (the business owner), and a soft line connecting them. No faces needed (keep it abstract, like our scene language). No logos, no money, no handshake.
-- **Feeling:** trust, being recommended by someone you already rely on. Calm, professional, a working office in the Levant (warm canvas, not a corporate glass tower).
-- **Direction:** the connecting line has direction. Deliver `join-hero.svg` and `join-hero-rtl.svg`.
-- **Deliver:**
-  - `assets/illustrations/source/join-hero.svg` and `join-hero-rtl.svg`, using the tokens above;
-  - preview PNGs (light, dark) at @1x, @2x and @3x;
-  - for Flutter, the same SVG (rendered through `flutter_svg` with MColors mapped from the same token names), so no separate PNG set is needed.
 
 ## Not needed from you
 
