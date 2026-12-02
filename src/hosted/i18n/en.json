@@ -3823,6 +3823,15 @@
           "ACCOUNTANT": "PDF",
           "CSV": "CSV"
         },
+        "pick": {
+          "range": "Range",
+          "prevYear": "Previous year",
+          "nextYear": "Next year",
+          "months": "Months of {year}",
+          "from": "From",
+          "to": "To",
+          "reversed": "Start is after end"
+        },
         "period": "Period",
         "currency": "Currency",
         "language": "Statement language",

@@ -48,10 +48,14 @@ export function useCustomerBalances(profileId: string) {
   });
 }
 
-export function useCustomerStatement(profileId: string, customerId: string, currency: string | undefined, period: LedgerPeriod) {
-  const range = periodRange(period);
+/** MUT-803: the ledger card passes its Period; the Statement drawer passes the days it picked. */
+export type StatementRange = { from?: string; to?: string };
+
+export function useCustomerStatement(profileId: string, customerId: string, currency: string | undefined, period: LedgerPeriod | StatementRange) {
+  const range = typeof period === 'string' ? periodRange(period) : period;
+  const periodKey = typeof period === 'string' ? period : `${period.from ?? ''}_${period.to ?? ''}`;
   return useInfiniteQuery({
-    queryKey: profileKey(profileId, 'summary', 'statement', customerId, currency ?? '', period),
+    queryKey: profileKey(profileId, 'summary', 'statement', customerId, currency ?? '', periodKey),
     queryFn: ({ pageParam, signal }) =>
       api.customerStatement(profileId, customerId, { currency: currency as CustomerStatement['currency'], order: 'desc', limit: LEDGER_PAGE, ...range, ...(pageParam ? { cursor: pageParam } : {}) }, signal),
     initialPageParam: undefined as string | undefined,

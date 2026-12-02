@@ -71,6 +71,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
   'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 1, auto: 3 }, // MUT-662: + the cancel reason (D)
   'src/hosted/pages/statement-link/StatementLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-665: the live statement reads in the link's language, whatever the portal's
+  'src/hosted/components/ledger/StatementPeriod.tsx': { ltr: 1 }, // MUT-803: the From and To day inputs read left to right in any language
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating
   'src/hosted/components/CodeReveal.tsx': { ltr: 1 }, // MUT-770: the claim code, LTR in both languages (codes are LTR)

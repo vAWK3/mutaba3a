@@ -4090,6 +4090,15 @@
           "ACCOUNTANT": "PDF",
           "CSV": "CSV"
         },
+        "pick": {
+          "range": "نطاق",
+          "prevYear": "السنة السابقة",
+          "nextYear": "السنة التالية",
+          "months": "أشهر {year}",
+          "from": "من",
+          "to": "إلى",
+          "reversed": "تاريخ البداية بعد تاريخ النهاية"
+        },
         "period": "الفترة",
         "currency": "العملة",
         "language": "لغة الكشف",
