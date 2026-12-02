@@ -2407,6 +2407,8 @@
         "turnOffWithPasskey": "Turn off with passkey",
         "confirmOff": "{email} loses {feature}.",
         "pendingRefused": "This signup is waiting for review. Approve it first.",
+        "partnerTermsAccepted": "Partner terms accepted {date}",
+        "partnerTermsNone": "Partner terms not accepted",
         "tapAgain": "Tap again to confirm with your passkey.",
         "agent_access": {
           "label": "Connect Claude",

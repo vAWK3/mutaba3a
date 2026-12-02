@@ -3919,6 +3919,21 @@ export interface ReferralDraft {
 
 export type ReferralCounts = Record<ReferralStatus, number>;
 
+/** MUT-585: a partner's acceptance of one version of the partner terms. */
+export interface PartnerTermsRecord {
+  termsVersion: string;
+  acceptedAt: Date;
+}
+
+export interface PartnerTermsInput {
+  userId: string;
+  termsVersion: string;
+  locale: string;
+  textSha256: string;
+  clientRelease: string | null;
+  at: Date;
+}
+
 export interface PartnerRepository {
   /**
    * The partner's active link, made with `code` when there is none. Two racing calls make one row (the partial unique
@@ -3950,6 +3965,10 @@ export interface PartnerRepository {
   markPaying(referredUserId: string, at: Date): Promise<boolean>;
   /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
   expireDue(at: Date, limit: number): Promise<number>;
+  /** MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes nothing and says so. */
+  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean }>;
+  /** MUT-585: the person's latest accepted version (string order = release order), or null. */
+  latestTerms(userId: string): Promise<PartnerTermsRecord | null>;
 }
 
 // ---- MUT-434: OAuth 2.1 for MCP clients (ADR-197) ------------------------------

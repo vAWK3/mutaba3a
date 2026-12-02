@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AuditEventInput, PartnerLinkRecord, PartnerRepository, ReferralCounts, ReferralDraft, ReferralRecord } from './ports.js';
+import type { AuditEventInput, PartnerLinkRecord, PartnerRepository, PartnerTermsRecord, ReferralCounts, ReferralDraft, ReferralRecord } from './ports.js';
 import { REFERRAL_STATUSES } from './ports.js';
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
 
@@ -12,6 +12,7 @@ export class MemoryPartners implements PartnerRepository {
   readonly #audit: (events: AuditEventInput[], at: Date) => void;
   readonly #links = new Map<string, PartnerLinkRecord>();
   readonly #referrals = new Map<string, ReferralRecord>();
+  readonly #terms = new Map<string, PartnerTermsRecord>();
 
   constructor(personExists: (userId: string) => boolean, audit: (events: AuditEventInput[], at: Date) => void) {
     this.#personExists = personExists;
@@ -131,9 +132,24 @@ export class MemoryPartners implements PartnerRepository {
     return due.length;
   };
 
+  acceptTerms: PartnerRepository['acceptTerms'] = async ({ userId, termsVersion, at }) => {
+    if (!this.#personExists(userId)) throw new ForeignKeyViolation('partner_terms_acceptances.userId');
+    const key = `${userId}|${termsVersion}`;
+    if (this.#terms.has(key)) return { created: false };
+    this.#terms.set(key, { termsVersion, acceptedAt: at });
+    return { created: true };
+  };
+
+  latestTerms: PartnerRepository['latestTerms'] = async (userId) => {
+    const mine = [...this.#terms.entries()].filter(([key]) => key.startsWith(`${userId}|`)).map(([, row]) => row);
+    mine.sort((a, b) => (a.termsVersion < b.termsVersion ? 1 : a.termsVersion > b.termsVersion ? -1 : 0));
+    return mine[0] ? { ...mine[0] } : null;
+  };
+
   /** MUT-333 purge: the person's own referral goes; referrals they made keep their key and lose their name; their links go. */
   forgetPerson(userId: string): void {
     this.#referrals.delete(userId);
+    for (const key of [...this.#terms.keys()]) if (key.startsWith(`${userId}|`)) this.#terms.delete(key);
     for (const row of this.#referrals.values()) if (row.partnerUserId === userId) row.partnerUserId = null;
     for (const [id, link] of this.#links) {
       if (link.partnerUserId !== userId) continue;

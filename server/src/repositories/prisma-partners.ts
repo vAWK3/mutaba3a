@@ -118,6 +118,15 @@ export function prismaPartners(db: () => PrismaClient): PartnerRepository {
     },
     markPaying: async (referredUserId, at) =>
       (await db().referral.updateMany({ where: { referredUserId, status: 'SIGNED_UP', expiresAt: { gt: at } }, data: { status: 'PAYING', paidAt: at, updatedAt: at } })).count > 0,
+    acceptTerms: ({ userId, termsVersion, locale, textSha256, clientRelease, at }) =>
+      translate(async () => {
+        const rows = await db().partnerTermsAcceptance.createManyAndReturn({ data: [{ userId, termsVersion, locale, textSha256, clientRelease, acceptedAt: at }], skipDuplicates: true });
+        return { created: rows.length > 0 };
+      }),
+    latestTerms: async (userId) => {
+      const row = await db().partnerTermsAcceptance.findFirst({ where: { userId }, orderBy: { termsVersion: 'desc' } });
+      return row ? { termsVersion: row.termsVersion, acceptedAt: row.acceptedAt } : null;
+    },
     expireDue: async (at, limit) =>
       db().$executeRaw`
         UPDATE "referrals" SET "status" = 'EXPIRED', "updatedAt" = ${at}

@@ -287,6 +287,7 @@ export type OperatorUsageOverview = Schemas['OperatorUsageOverview'];
 export type OperatorUsagePeople = Schemas['OperatorUsagePeople'];
 export type OperatorUsagePerson = OperatorUsagePeople['items'][number];
 export type OperatorAccountUsage = Schemas['OperatorAccountUsage'];
+export type OperatorAccountPartner = Schemas['OperatorAccountPartner'];
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
 export type UsageMeterView = Schemas['UsageMeterView'];
 export type UsagePlan = OperatorUsagePerson['plan'];
@@ -761,6 +762,8 @@ export const api = {
   operatorUsagePeople: (page: { month: string | undefined; filter: UsagePeopleFilter | undefined; cursor: string | null }, signal?: AbortSignal) =>
     request<OperatorUsagePeople>('GET', '/v1/operator/usage/people', { query: { month: page.month, filter: page.filter, cursor: page.cursor, limit: OPERATOR_ACCOUNTS_PAGE }, signal }),
   operatorAccountUsage: (userId: string, signal?: AbortSignal) => request<OperatorAccountUsage>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/usage`, { signal }),
+  /** MUT-585: the account's partner facts (his accepted partner terms, for the features section); 404 while the program is off. */
+  operatorAccountPartner: (userId: string, signal?: AbortSignal) => request<OperatorAccountPartner>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner`, { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {

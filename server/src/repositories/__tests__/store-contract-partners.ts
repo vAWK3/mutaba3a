@@ -185,5 +185,24 @@ export function describeLedgerStorePartnersContract(name: string, makeStore: () 
       expect(await store.partners.getLink(link.id)).toBeNull();
       expect(await store.partners.referralOf(kept.id)).toMatchObject({ partnerUserId: null, partnerKey: `key-${partner.user.id}`, partnerLinkId: null, status: 'SIGNED_UP' });
     });
+
+    it('MUT-585: terms acceptance is one row per version, idempotent, the latest wins, and the purge deletes it', async () => {
+      const store = await makeStore();
+      const partner = await store.users.create(userInput());
+      const input = (termsVersion: string, at: Date) => ({ userId: partner.user.id, termsVersion, locale: 'ar', textSha256: 'a'.repeat(64), clientRelease: 'web-v0.7.0', at });
+      expect(await store.partners.latestTerms(partner.user.id)).toBeNull();
+      expect(await store.partners.acceptTerms(input('2026-12-02', T0))).toEqual({ created: true });
+      expect(await store.partners.acceptTerms(input('2026-12-02', plus(1000)))).toEqual({ created: false });
+      expect(await store.partners.latestTerms(partner.user.id)).toEqual({ termsVersion: '2026-12-02', acceptedAt: T0 });
+      await store.partners.acceptTerms(input('2027-02-01', plus(DAY)));
+      expect(await store.partners.latestTerms(partner.user.id)).toEqual({ termsVersion: '2027-02-01', acceptedAt: plus(DAY) });
+
+      const session = await store.sessions.create({ userId: partner.user.id, tokenDigest: digest(), kind: 'cookie', at: T0, idleExpiresAt: plus(DAY), absoluteExpiresAt: plus(DAY), userAgent: null });
+      await store.users.requestClosure({ userId: partner.user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = plus(GRACE_MS + 1000);
+      await store.accountPurge.claim(partner.user.id, due);
+      await store.accountPurge.purge(partner.user.id, due);
+      expect(await store.partners.latestTerms(partner.user.id)).toBeNull();
+    });
   });
 }

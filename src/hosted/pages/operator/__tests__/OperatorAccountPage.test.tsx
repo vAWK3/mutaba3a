@@ -279,6 +279,33 @@ describe('the account page (design 5A, 4A)', () => {
     expect(api.count('POST /v1/operator/step-up')).toBe(1);
   });
 
+  // MUT-585: a partner's acceptance of the partner terms, one line in the features section.
+  it('a partner’s features show the partner terms line: accepted with the date, or not accepted', async () => {
+    const partner = (terms: { version: string; acceptedAt: string; current: boolean } | null) => ({ referral: null, partner: { active: true, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 }, terms } });
+    const first = portal({
+      view: account({ features: ['partner_program'], availableFeatures: ['agent_access', 'partner_program'] }),
+      extra: { [`GET /v1/operator/accounts/${SARA}/partner`]: () => ok(partner({ version: '2026-12-02', acceptedAt: '2026-12-05T10:00:00.000Z', current: true })) },
+    });
+    expect(await screen.findByText(/Partner terms accepted/)).toBeInTheDocument();
+    expect(first.api.count(`GET /v1/operator/accounts/${SARA}/partner`)).toBe(1);
+  });
+
+  it('a partner who has not accepted reads “not accepted”; an account without the flag asks nothing', async () => {
+    const { api } = portal({
+      view: account({ features: ['partner_program'], availableFeatures: ['agent_access', 'partner_program'] }),
+      extra: { [`GET /v1/operator/accounts/${SARA}/partner`]: () => ok({ referral: null, partner: { active: true, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 }, terms: null } }) },
+    });
+    expect(await screen.findByText('Partner terms not accepted')).toBeInTheDocument();
+    expect(api.count(`GET /v1/operator/accounts/${SARA}/partner`)).toBe(1);
+  });
+
+  it('an account without the partner flag shows no partner line and asks nothing', async () => {
+    const { api } = portal({ view: account() });
+    await features();
+    expect(screen.queryByText(/Partner terms/)).toBeNull();
+    expect(api.count(`GET /v1/operator/accounts/${SARA}/partner`)).toBe(0);
+  });
+
   it('reads Arabic by default, right to left, with the address left to right', async () => {
     localStorage.clear();
     portal({ me: operator('ar') });

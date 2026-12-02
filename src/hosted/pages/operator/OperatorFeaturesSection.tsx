@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useT } from '../../../lib/i18n/core';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, ApiError, apiErrorReason, type OperatorAccount } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { patchOperatorAccount } from '../../data/operatorQueries';
+import { formatInstant } from '../../format/dates';
 import { useFeatureText } from '../../operator/featureNames';
 import { OperatorConfirm, StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
 import { isolated } from '../../operator/text';
@@ -25,7 +26,22 @@ export function OperatorFeaturesSection({ account, stepUpUntil, label }: { accou
       {account.availableFeatures.map((feature) => (
         <FeatureRow key={feature} account={account} feature={feature} stepUpUntil={stepUpUntil} />
       ))}
+      {account.features.includes('partner_program') && <PartnerTermsLine userId={account.id} />}
     </RowGroup>
+  );
+}
+
+/** MUT-585: a partner's acceptance of the partner terms, one line under the switches. Left out if it can't be read (the program is off). */
+function PartnerTermsLine({ userId }: { userId: string }) {
+  const t = useT();
+  const { language } = useLanguage();
+  const query = useQuery({ queryKey: ['operator', 'accounts', userId, 'partner'], queryFn: ({ signal }) => api.operatorAccountPartner(userId, signal) });
+  if (!query.data) return null;
+  const terms = query.data.partner.terms;
+  return (
+    <p className="hp-you-row hp-you-row--note" data-partner-terms>
+      {terms ? t('hosted.operator.features.partnerTermsAccepted', { date: formatInstant(terms.acceptedAt, language) }) : t('hosted.operator.features.partnerTermsNone')}
+    </p>
   );
 }
 

@@ -491,6 +491,7 @@ model User {
   partnerLinks           PartnerLink[]
   referral               Referral?               @relation("ReferralReferred")
   referralsMade          Referral[]              @relation("ReferralPartner")
+  partnerTerms           PartnerTermsAcceptance[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -784,6 +785,25 @@ enum TermsSurface {
 /// fingerprints the frozen text in the language read (server/src/legal.ts).
 /// Deleted with the person (D3): the schema's one cascade, chosen by the owner,
 /// so closing an account (MUT-333) also removes the record of its agreement.
+/// MUT-585 (epic MUT-579): a partner's acceptance of the partner terms, the evidence of MUT-354's terms_acceptances for
+/// the partner program. One row per (user, version): a new version is asked again. The person's purge deletes the rows.
+model PartnerTermsAcceptance {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// An ISO date; string order is release order.
+  termsVersion  String   @db.VarChar(10)
+  /// 'en' | 'ar' | 'he', the text shown.
+  locale        String   @db.VarChar(5)
+  textSha256    String   @db.Char(64)
+  /// The client release that showed the terms, as sent; null for none.
+  clientRelease String?  @db.VarChar(64)
+  acceptedAt    DateTime
+
+  @@unique([userId, termsVersion])
+  @@map("partner_terms_acceptances")
+}
+
 model TermsAcceptance {
   id            String       @id @default(uuid()) @db.Uuid
   userId        String       @db.Uuid

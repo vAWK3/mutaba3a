@@ -6837,7 +6837,26 @@ export const ReferralCountsSchema = z
   .openapi('ReferralCounts');
 
 /** GET /v1/partner: the partner's own link and his referrals counted by status. No names, no amounts. */
-export const PartnerViewSchema = z.object({ link: PartnerLinkSchema, counts: ReferralCountsSchema }).openapi('PartnerView');
+export const PartnerViewSchema = z
+  .object({
+    /** MUT-585: whether the person accepted the current partner terms. Everything below the link waits for it. */
+    termsAccepted: z.boolean(),
+    termsVersion: z.string().openapi({ example: '2026-12-02' }),
+    /** Absent until the current partner terms are accepted (a new version hides it again). */
+    link: PartnerLinkSchema.optional(),
+    counts: ReferralCountsSchema,
+  })
+  .openapi('PartnerView');
+
+/** POST /v1/partner/terms: accept the current partner terms. `termsVersion` is the version shown; a stale one is refused. */
+export const PartnerTermsAcceptRequestSchema = z
+  .object({
+    termsVersion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ example: '2026-12-02' }),
+    locale: z.enum(['ar', 'en', 'he']).default('ar'),
+    clientRelease: ClientReleaseSchema.optional(),
+  })
+  .strict()
+  .openapi('PartnerTermsAcceptRequest');
 
 /** GET /v1/join/{code}: whether the code opens a partner's link now. Never names the partner. */
 export const JoinCodeCheckSchema = z.object({ valid: z.boolean() }).openapi('JoinCodeCheck');
@@ -6859,7 +6878,13 @@ export const OperatorReferralSchema = z
 export const OperatorAccountPartnerSchema = z
   .object({
     referral: OperatorReferralSchema.nullable(),
-    partner: z.object({ active: z.boolean(), link: PartnerLinkSchema.nullable(), counts: ReferralCountsSchema }),
+    partner: z.object({
+      active: z.boolean(),
+      link: PartnerLinkSchema.nullable(),
+      counts: ReferralCountsSchema,
+      /** MUT-585: the latest partner terms the partner accepted, with the date; null when none. */
+      terms: z.object({ version: z.string(), acceptedAt: z.string().datetime(), current: z.boolean() }).nullable(),
+    }),
   })
   .openapi('OperatorAccountPartner');
 

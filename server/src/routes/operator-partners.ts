@@ -15,6 +15,7 @@ import {
   OperatorRemoveReferralRequestSchema,
   PartnerLinkSchema,
 } from '../schemas.js';
+import { partnerTermsAccepted } from '../partners/terms.js';
 import { referralCountsView } from './partner.js';
 
 /**
@@ -103,13 +104,18 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
     }),
     async (c) => {
       const user = await mustUser(c.req.valid('param').userId);
-      const [referral, active, counts] = await Promise.all([store.partners.referralOf(user.id), activePartner(store, config, user.id), store.partners.countsFor(user.id)]);
+      const [referral, active, counts, latestTerms] = await Promise.all([store.partners.referralOf(user.id), activePartner(store, config, user.id), store.partners.countsFor(user.id), store.partners.latestTerms(user.id)]);
       // Read only: the link is made by the partner's first visit or a rotation, never by the operator looking.
       const link = active ? await store.partners.activeLinkOf(user.id) : null;
       return c.json(
         {
           referral: await referralView(referral),
-          partner: { active: active !== null, link: link ? { code: link.code, url: joinUrl(origin(c), link.code) } : null, counts: referralCountsView(counts) },
+          partner: {
+            active: active !== null,
+            link: link ? { code: link.code, url: joinUrl(origin(c), link.code) } : null,
+            counts: referralCountsView(counts),
+            terms: latestTerms ? { version: latestTerms.termsVersion, acceptedAt: latestTerms.acceptedAt.toISOString(), current: partnerTermsAccepted(latestTerms.termsVersion) } : null,
+          },
         },
         200,
       );

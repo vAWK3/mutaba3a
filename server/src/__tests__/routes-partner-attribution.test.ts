@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_TERMS } from '../legal.js';
+import { CURRENT_PARTNER_TERMS } from '../partners/terms.js';
 import { PARTNER_CODE_ALPHABET } from '../partners/codes.js';
 import { draftForSignupLink, linkForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { ADMIN, get, harness, json, operator, PASSWORD, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness } from './helpers/operator-harness.js';
@@ -23,6 +24,8 @@ async function partner(h: Harness) {
   const p = await person(h);
   expect((await h.app.request(`/admin/v1/users/${p.id}/features/partner_program`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const token = await passwordSignIn(h, p.email, p.password);
+  // MUT-585: the link is shown after the partner accepts the current partner terms.
+  expect((await post(h, '/v1/partner/terms', token, { termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'ar' })).status).toBe(200);
   const view = await read(await get(h, '/v1/partner', token));
   return { ...p, token, code: view.link?.code as string };
 }
@@ -67,7 +70,7 @@ describe('MUT-580 partner flag and link (AC1)', () => {
     const p = await partner(h);
     expect(p.code).toMatch(new RegExp(`^[${PARTNER_CODE_ALPHABET}]{10}$`));
     const again = await read(await get(h, '/v1/partner', p.token));
-    expect(again).toEqual({ link: { code: p.code, url: `http://localhost/join/${p.code}` }, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
+    expect(again).toEqual({ termsAccepted: true, termsVersion: CURRENT_PARTNER_TERMS.version, link: { code: p.code, url: `http://localhost/join/${p.code}` }, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
     expect((await read(await get(h, '/v1/me', p.token))).user.partner).toBe(true);
   });
 
@@ -188,7 +191,7 @@ describe('MUT-580 the operator (AC8)', () => {
     const user = await signUpThrough(h, client(), p.code);
     const view = await read(await get(h, `/v1/operator/accounts/${user.id}/partner`, op.token));
     expect(view.referral).toMatchObject({ partnerUserId: p.id, partnerEmail: p.email, source: 'PARTNER_LINK', status: 'SIGNED_UP' });
-    expect(view.partner).toEqual({ active: false, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
+    expect(view.partner).toEqual({ active: false, link: null, terms: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
     const partnerView = await read(await get(h, `/v1/operator/accounts/${p.id}/partner`, op.token));
     expect(partnerView.partner).toMatchObject({ active: true, link: { code: p.code }, counts: { signedUp: 1 } });
     expect((await get(h, `/v1/operator/accounts/${user.id}/partner`, p.token)).status).toBe(404);

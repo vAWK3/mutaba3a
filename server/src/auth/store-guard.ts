@@ -166,6 +166,9 @@ export const STORE_ACCESS: StoreAccess = {
     override: 'operator',
     markPaying: 'operator',
     expireDue: 'operator',
+    // MUT-585: the partner accepts the terms himself; the operator's account view reads the date.
+    acceptTerms: 'sessionOnly',
+    latestTerms: 'sessionOnly',
   },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.

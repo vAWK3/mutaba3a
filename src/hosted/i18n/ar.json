@@ -2551,6 +2551,8 @@
         "turnOffWithPasskey": "إيقاف بمفتاح المرور",
         "confirmOff": "سيفقد {email} ميزة {feature}.",
         "pendingRefused": "هذا التسجيل بانتظار المراجعة. وافق عليه أولًا.",
+        "partnerTermsAccepted": "قبل شروط الشركاء بتاريخ {date}",
+        "partnerTermsNone": "لم يقبل شروط الشركاء بعد",
         "tapAgain": "اضغط مرة أخرى للتأكيد بمفتاح المرور.",
         "agent_access": {
           "label": "ربط Claude",
