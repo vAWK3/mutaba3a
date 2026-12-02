@@ -82,6 +82,13 @@ describe('scrubEvent', () => {
     expect(scrubEvent(aborted, 'api')).toBeNull();
   });
 
+  it.each(['portal', 'landing'] as const)('drops a cross-origin "Script error." on the %s (MUT-1022)', (surface) => {
+    const hidden = { exception: { values: [{ type: 'Error', value: 'Script error.', stacktrace: { frames: [{ lineno: 0 }] } }] } };
+    expect(scrubEvent(hidden, surface)).toBeNull();
+    expect(scrubEvent({ exception: { values: [{ type: 'Error', value: 'Script error. in our code' }] } }, surface)).not.toBeNull();
+    expect(scrubEvent(hidden, 'api')).not.toBeNull();
+  });
+
   it('does not ignore the same error for a surface whose list lacks it', () => {
     const socket = { exception: { values: [{ type: 'SocketException', value: 'Connection reset' }] } };
     expect(scrubEvent(socket, 'api')).not.toBeNull();
