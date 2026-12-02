@@ -26,6 +26,8 @@
     "hosted:types": "openapi-typescript server/openapi/openapi.yaml -o src/hosted/api/schema.d.ts",
     "hosted:types:check": "tsx scripts/check-hosted-types.ts",
     "i18n:check": "tsx scripts/check-i18n-keys.ts",
+    "i18n:glossary": "node scripts/i18n/glossary-lint.mjs",
+    "i18n:glossary:test": "node --test scripts/i18n/glossary-lint.test.mjs",
     "release:notes": "tsx scripts/check-release-notes.ts",
     "release:oauth-client": "tsx scripts/check-oauth-client.ts",
     "icons:generate": "tsx scripts/generate-icons.ts",
