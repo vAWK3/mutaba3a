@@ -599,6 +599,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the person's language (MUT-684, D18)
+         * @description The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserLocaleChange"];
+                };
+            };
+            responses: {
+                /** @description The language now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLocaleChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -34093,6 +34163,9 @@ export interface components {
         TrialPromptChange: {
             /** @enum {string} */
             action: "welcome-accepted" | "welcome-skipped" | "banner-snoozed";
+        };
+        UserLocaleChange: {
+            locale: components["schemas"]["UserLocale"];
         };
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
