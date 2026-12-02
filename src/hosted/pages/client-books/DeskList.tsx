@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { AccountantClientWithStats } from '../../api/client';
-import { DeskPill, useCountsLine } from './DeskCells';
+import { DeskPill } from './DeskCells';
+import { useCountsLine } from './useCountsLine';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
 

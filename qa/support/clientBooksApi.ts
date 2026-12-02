@@ -48,6 +48,19 @@ export interface StubVat {
   } | null;
 }
 
+/** MUT-762 (desk v2): an issued invoice as GET /v1/issued-documents lists it. */
+export interface StubInvoice {
+  id: string;
+  number: number;
+  customer: string;
+  documentDate: string;
+  currency: 'ILS' | 'USD' | 'EUR';
+  net: string;
+  vat: string;
+  gross: string;
+  line: string;
+}
+
 export interface StubClient {
   profileId: string;
   name: string;
@@ -55,9 +68,19 @@ export interface StubClient {
   status: 'active' | 'ended';
   entriesThisMonth: number | null;
   lastActivityAt: string | null;
+  /** MUT-762 (desk v2): contact, the last filed period and the counts since it; all absent = none / zero. */
+  ownerEmail?: string | null;
+  ownerPhone?: string | null;
+  contactPhone?: string | null;
+  lastFiled?: { periodKey: string; kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number; endDate: string } | null;
+  invoicesSince?: number;
+  receiptsSince?: number;
+  receiptsCantClaim?: number;
+  /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
+  invoices?: StubInvoice[];
 }
 
-export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0) };
+export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0), ownerEmail: 'rana@studio.example', invoicesSince: 4, receiptsSince: 23 };
 export const LINA: StubClient = { profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh', status: 'ended', entriesThisMonth: null, lastActivityAt: null };
 
 /** MUT-768 (accountant channel): an account the accountant created for a customer, as GET /v1/accountant/customers lists it. */
@@ -148,6 +171,8 @@ export class ClientBooksApi {
   private viewExpired: boolean;
   /** MUT-565: set by the Checkout stub; /v1/me reports the plan ACTIVE from the next read. */
   planActive = false;
+  /** MUT-762: the person's own phone, as PUT /v1/me/phone left it. */
+  ownPhone: string | null = null;
   /** MUT-787: /v1/me's `user.roles`; a spec changes `accountant` to play the operator clearing (or giving) the approval. */
   roles: StubRoles;
   /** MUT-314: every stream form post, as the stream received it. */
@@ -177,8 +202,10 @@ export class ClientBooksApi {
 
   private me(language: 'en' | 'ar') {
     const plan = { state: this.planActive ? 'ACTIVE' : 'NONE', source: this.planActive ? 'STRIPE' : null, until: null, cancelAtPeriodEnd: false };
+    const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
-      ...meBody(this.profiles(), language, undefined, undefined, this.roles),
+      ...base,
+      user: { ...base.user, phone: this.ownPhone },
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
@@ -186,6 +213,23 @@ export class ClientBooksApi {
 
   private ticket(type: string) {
     return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 } });
+  }
+
+  /** GET /v1/clients: the book with its activity, contact, last filed period and the counts since it. */
+  private deskRow(c: StubClient) {
+    const ended = c.status === 'ended';
+    return {
+      ...this.clientRow(c),
+      entriesThisMonth: c.entriesThisMonth,
+      lastActivityAt: c.lastActivityAt,
+      ownerEmail: ended ? null : (c.ownerEmail ?? null),
+      ownerPhone: ended ? null : (c.ownerPhone ?? null),
+      contactPhone: ended ? null : (c.contactPhone ?? null),
+      lastFiled: ended ? null : (c.lastFiled ?? null),
+      invoicesSince: ended ? null : (c.invoicesSince ?? 0),
+      receiptsSince: ended ? null : (c.receiptsSince ?? 0),
+      receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
+    };
   }
 
   private clientRow(c: StubClient) {
@@ -250,7 +294,27 @@ export class ClientBooksApi {
     // MUT-783: the desk's VAT periods
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
     // The desk
-    if (key === 'GET /v1/clients') return json({ items: this.clients.map((c) => ({ ...this.clientRow(c), entriesThisMonth: c.entriesThisMonth, lastActivityAt: c.lastActivityAt })) });
+    if (key === 'GET /v1/clients') return json({ items: this.clients.map((c) => this.deskRow(c)) });
+    if (method === 'PATCH' && path.startsWith('/v1/clients/')) {
+      const id = path.split('/').at(-1);
+      const client = this.clients.find((c) => c.profileId === id && c.status === 'active');
+      if (!client) return error(404, 'NOT_FOUND');
+      client.contactPhone = (body?.contactPhone as string | null | undefined) ?? null;
+      return json({ contactPhone: client.contactPhone });
+    }
+    if (method === 'PUT' && path === '/v1/me/phone') {
+      this.ownPhone = (body?.phone as string | null | undefined) ?? null;
+      return json({ phone: this.ownPhone });
+    }
+    // MUT-762 (Part B): a client's issued invoices, read through that client's profile; 404 where the owner has no invoicing
+    if (method === 'GET' && path.startsWith('/v1/issued-documents')) {
+      const client = this.clients.find((c) => c.profileId === headers['x-mutaba3a-profile']);
+      if (!client?.invoices) return error(404, 'NOT_FOUND');
+      const full = (i: StubInvoice) => ({ id: i.id, docType: 'TAX_INVOICE', number: i.number, displayNumber: null, documentDate: i.documentDate, currency: i.currency, net: i.net, vat: i.vat, gross: i.gross, customer: { name: i.customer }, lines: [{ index: 0, description: i.line }], settled: null });
+      if (path === '/v1/issued-documents') return json({ items: client.invoices.map(full), nextCursor: null });
+      const one = client.invoices.find((i) => i.id === path.split('/').at(-1));
+      return one ? json(full(one)) : error(404, 'NOT_FOUND');
+    }
     if (method === 'DELETE' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);
       this.clients = this.clients.filter((c) => c.profileId !== id);

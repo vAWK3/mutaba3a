@@ -19,7 +19,7 @@ features:
       - See an ended client, Remove it and confirm
       - Open it in Arabic at 375 px
     expect:
-      - Each row shows the owner, the profile, entries this month and last activity; the desk pill reads Client books | My books
+      - Each row shows the owner, the profile, the contact and the invoice and receipt counts; the desk pill reads Client books | My books
       - The ended row is faded with "No longer shared"; Remove asks in place, then DELETE /v1/clients/<id> and the row is gone
       - The Arabic desk is right to left with no horizontal overflow at 375 px
   - id: empty
@@ -84,3 +84,16 @@ features:
       - The report's ticket is posted to the stream by a form and the page stays
       - '"Too large for one download. Pick a shorter period." and Receipts (zip) off'
       - The row mints last month's report only and posts it
+  - id: invoices
+    title: A client's issued invoices are read in an Invoices part, read-only
+    tier: secondary
+    tickets: [MUT-762]
+    steps:
+      - Open a client whose owner can issue invoices
+      - Choose Invoices beside Entries
+      - Open an invoice
+      - Open a client whose owner cannot
+    expect:
+      - The list shows each document, its client, date and total; the pane shows the totals and View PDF, and no issue, cancel or edit control
+      - A client the server answers 404 for has no Invoices choice and no error
+

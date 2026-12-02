@@ -1,7 +1,5 @@
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
-import type { AccountantClientWithStats } from '../../api/client';
 import type { Pill, PillKind } from './deskRules';
 
 /**
@@ -18,13 +16,6 @@ export function DeskPill({ pill }: { pill: Pill }) {
       {t(`hosted.desk.pill.${pill.kind}`, { count: pill.days ?? 0 })}
     </Badge>
   );
-}
-
-/** "12 invoices · 9 receipts", or null where the server sent no counts (an ended or locked book). */
-export function useCountsLine(client: AccountantClientWithStats | null): string | null {
-  const tp = useTp();
-  if (!client || client.invoicesSince == null || client.receiptsSince == null) return null;
-  return `${tp('hosted.desk.counts.invoices', client.invoicesSince)} · ${tp('hosted.desk.counts.receipts', client.receiptsSince)}`;
 }
 
 /** A count in a number column: a dot for none, so only real numbers draw the eye. */

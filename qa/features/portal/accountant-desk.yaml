@@ -12,6 +12,9 @@ paths:
   - src/hosted/components/accountantErrors.ts
   - src/hosted/components/CodeReveal.tsx
   - src/hosted/data/billingPlans.ts
+  - src/hosted/data/clientBooksQueries.ts
+  - src/hosted/components/PhoneForm.tsx
+  - src/hosted/format/phone.ts
 features:
   - id: add
     title: An approved accountant adds a customer and gets the code to say out loud
@@ -102,3 +105,39 @@ features:
       - Escape closes the drawer
       - '"Activating…" and then "Active" are said in a polite live region with the customer''s name'
       - No horizontal scroll at 375 px
+  - id: triage
+    title: The desk puts the client who needs the accountant first, with the counts since the last filed period
+    tier: secondary
+    tickets: [MUT-762]
+    steps:
+      - Open the desk with a late, a due-soon, a sent-everything and a filed client
+      - Read the columns and the order
+      - Open it in Arabic at 375 px
+    expect:
+      - The rows run late VAT, due soon, waiting, sent everything, then filed; late and due-soon rows carry the danger and warning edge
+      - The columns are Client, Contact, Last filed, Status, Invoices and Receipts; receipts that cannot claim show under the count
+      - The Status cell says Waiting for documents, Client sent everything or Filed, with how late or how soon
+      - At 375 px the desk is one line per client with the counts and the one urgent pill, right to left in Arabic, no overflow
+  - id: filing-filter
+    title: Filter the desk by how a client files and by status
+    tier: secondary
+    tickets: [MUT-762]
+    steps:
+      - Pick Bi-monthly in the Files chips
+      - Add the Filed status chip
+      - Pick a filing period nobody has
+    expect:
+      - Each chip shows its count; Bi-monthly keeps only bi-monthly clients and the two chips combine
+      - A filter with no match says "No clients match."
+  - id: contact
+    title: Contact shows the email and phone, and the accountant adds a phone note for a client
+    tier: secondary
+    tickets: [MUT-762]
+    steps:
+      - Read the Contact column
+      - Press Add phone on a client with none and save a number
+      - Try a number that is not a phone
+    expect:
+      - The email shows with the client's own phone, else the accountant's note, else Add phone
+      - PATCH /v1/clients/<id> carries the number and the row shows it
+      - A bad number is refused inline and nothing is sent

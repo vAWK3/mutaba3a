@@ -24,9 +24,10 @@ const BAKERY_C = client(CARD_PROFILE, 'Bakery', 'Layla Saeed');
 const STUDIO_C = client(STUDIO, 'Studio', 'Rana Haddad');
 
 const deskVat = (): Record<string, StubVat> => ({
-  [CAFE]: { chosenKind: null, period: period('OPEN') },
-  [CARD_PROFILE]: { chosenKind: null, period: period('CLIENT_DONE') },
-  [STUDIO]: { chosenKind: null, period: period('CONFIRMED') },
+  // A far filing day, so the desk reads the day (Nov 15), not how late it is against today's clock
+  [CAFE]: { chosenKind: null, period: period('OPEN', { due: '2099-11-15' }) },
+  [CARD_PROFILE]: { chosenKind: null, period: period('CLIENT_DONE', { due: '2099-11-15' }) },
+  [STUDIO]: { chosenKind: null, period: period('CONFIRMED', { due: '2099-11-15' }) },
 });
 const rowOf = (page: import('@playwright/test').Page, name: string) => page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: name });
 
@@ -67,17 +68,17 @@ test('An accountant sees who is waiting on the desk and confirms a client\'s per
 
   await step('Open the desk with clients in each state', async () => {
     await api.open(page, '/client-books');
-    await expect(rowOf(page, 'Café Nour')).toContainText('Waiting for client');
+    await expect(rowOf(page, 'Café Nour')).toContainText('Waiting for documents');
     await expect(rowOf(page, 'Café Nour')).toContainText('Sep – Oct 2026');
     await expect(rowOf(page, 'Café Nour')).toContainText('Nov 15');
-    await expect(rowOf(page, 'Bakery')).toContainText('Client sent');
-    await expect(rowOf(page, 'Studio')).toContainText('Confirmed');
-    const chips = page.getByRole('group', { name: 'VAT state' });
-    await expect(chips.getByRole('button', { name: /Client sent/ })).toContainText('1');
+    await expect(rowOf(page, 'Bakery')).toContainText('Client sent everything');
+    await expect(rowOf(page, 'Studio')).toContainText('Filed');
+    const chips = page.getByRole('group', { name: 'Status' });
+    await expect(chips.getByRole('button', { name: /Sent all/ })).toContainText('1');
   });
 
   await step('Filter to the clients who sent', async () => {
-    await page.getByRole('group', { name: 'VAT state' }).getByRole('button', { name: /Client sent/ }).click();
+    await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /Sent all/ }).click();
     await expect(rowOf(page, 'Bakery')).toBeVisible();
     await expect(rowOf(page, 'Café Nour')).toHaveCount(0);
   });
@@ -85,9 +86,9 @@ test('An accountant sees who is waiting on the desk and confirms a client\'s per
   await step('Open the client\'s VAT drawer and confirm', async () => {
     await rowOf(page, 'Bakery').getByRole('button', { name: 'VAT period: Bakery' }).click();
     const drawer = page.getByRole('dialog', { name: 'Bakery' });
-    await expect(drawer.getByText('Client sent')).toBeVisible();
+    await expect(drawer.getByText('Client sent everything')).toBeVisible();
     await drawer.getByRole('button', { name: 'Confirm' }).click();
-    await expect(drawer.getByText('Confirmed')).toBeVisible();
+    await expect(drawer.getByText('Filed')).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
     const [post] = api.calls('POST', `/v1/clients/${CARD_PROFILE}/vat-periods/${KEY}/review`);
     expect(post?.body).toEqual({ decision: 'CONFIRMED' });
@@ -100,7 +101,7 @@ test('An accountant asks a client for more receipts with a note, and chooses how
   const drawer = page.getByRole('dialog', { name: 'Bakery' });
 
   await step('Open a client\'s VAT drawer and choose Ask for more', async () => {
-    await expect(drawer.getByText('Client sent')).toBeVisible();
+    await expect(drawer.getByText('Client sent everything')).toBeVisible();
     await drawer.getByRole('button', { name: 'Ask for more' }).click();
     const note = drawer.getByRole('textbox', { name: 'Note' });
     await expect(note).toBeVisible();

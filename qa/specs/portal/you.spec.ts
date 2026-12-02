@@ -3,6 +3,7 @@ import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/bran
 import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 import { openYou, openYouEnd, youRow } from '../../support/you';
+import { ClientBooksApi } from '../../support/clientBooksApi';
 
 /**
  * The You page (MUT-425, epic MUT-423): Profiles · Account · App, which replaced the profile switcher and the account
@@ -245,5 +246,25 @@ test('Get started is a fourth part of You only while the person has steps; witho
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await api.open(page, `/p/${OFFICE_A}/you`);
     await expect(tabs).toHaveText(['Profiles', 'Account', 'App']);
+  });
+});
+
+
+test('The person\'s own phone number is set from You › Account', { tag: '@portal.you.phone' }, async ({ page, step }) => {
+  const api = new ClientBooksApi();
+
+  await step('Open You › Account and the Phone row', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/account`);
+    await page.getByRole('button', { name: /^Phone/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Phone' })).toBeVisible();
+  });
+
+  await step('Save a number', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Phone' });
+    await drawer.getByLabel('Phone number').fill('+972 50 123 4567');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog', { name: 'Phone' })).toHaveCount(0);
+    expect(api.calls('PUT', '/v1/me/phone')[0]?.body).toEqual({ phone: '+972 50 123 4567' });
+    await expect(page.getByRole('button', { name: /^Phone/ })).toContainText('+972 50 123 4567');
   });
 });

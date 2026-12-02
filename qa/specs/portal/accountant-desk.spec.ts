@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
-import { CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, NEW_CODE } from '../../support/clientBooksApi';
+import { CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, NEW_CODE, type StubClient, type StubVat } from '../../support/clientBooksApi';
 
 /**
  * MUT-768 (epic MUT-762, accountant channel): the accountant's customers on the Client books desk, over an in-memory
@@ -259,5 +259,131 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
   await step('At 375 px the desk has no sideways scroll', async () => {
     await page.setViewportSize(PHONE);
     await expectNoHorizontalOverflow(page, 'Client books desk, 375');
+  });
+});
+
+
+// ---- MUT-762 (desk v2): the triage table, its filters and the contact column ------------------------------------------
+
+const dayFrom = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const periodOf = (state: 'OPEN' | 'CLIENT_DONE' | 'CONFIRMED', due: string | null, kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY' = 'BIMONTHLY'): StubVat => ({
+  chosenKind: null,
+  period: { periodKey: '2026-B5', kind, year: 2026, firstMonth: 9, lastMonth: 10, startDate: '2026-09-01', endDate: '2026-10-31', due, state, note: null, announcedAt: new Date().toISOString(), doneAt: null },
+});
+const stubClient = (profileId: string, name: string, over: Partial<StubClient> = {}): StubClient => ({ profileId, name, ownerName: `${name} Owner`, status: 'active', entriesThisMonth: 3, lastActivityAt: null, ...over });
+const LATE = 'a1111111-1111-4111-8111-111111111111';
+const SOON = 'a2222222-2222-4222-8222-222222222222';
+const SENT = 'a3333333-3333-4333-8333-333333333333';
+const FILED = 'a4444444-4444-4444-8444-444444444444';
+const YEAR = 'a5555555-5555-4555-8555-555555555555';
+const triageApi = () =>
+  new ClientBooksApi({
+    clients: [
+      stubClient(FILED, 'Filed Co', { invoicesSince: 2, receiptsSince: 5, lastFiled: { periodKey: '2026-B4', kind: 'BIMONTHLY', year: 2026, firstMonth: 7, lastMonth: 8, endDate: '2026-08-31' } }),
+      stubClient(SENT, 'Sent Co', { invoicesSince: 1, receiptsSince: 2, ownerEmail: 'sent@example.ps' }),
+      stubClient(SOON, 'Soon Co', { invoicesSince: 3, receiptsSince: 14, receiptsCantClaim: 2, ownerEmail: 'soon@example.ps', contactPhone: '+972 50 765 4321' }),
+      stubClient(LATE, 'Late Co', { invoicesSince: 9, receiptsSince: 23, ownerEmail: 'late@example.ps', ownerPhone: '+972 52 111 2222' }),
+      stubClient(YEAR, 'Annual Co', { invoicesSince: 0, receiptsSince: 6, ownerEmail: 'annual@example.ps' }),
+    ],
+    vat: { [FILED]: periodOf('CONFIRMED', null), [SENT]: periodOf('CLIENT_DONE', dayFrom(30)), [SOON]: periodOf('OPEN', dayFrom(3)), [LATE]: periodOf('OPEN', dayFrom(-5)), [YEAR]: periodOf('OPEN', dayFrom(60), 'YEARLY') },
+  });
+const deskRow = (page: import('@playwright/test').Page, name: string) => page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: name });
+
+test('The desk puts the client who needs the accountant first, with the counts since the last filed period', { tag: '@portal.accountant-desk.triage' }, async ({ page, step }) => {
+  const api = triageApi();
+
+  await step('Open the desk with a late, a due-soon, a sent-everything and a filed client', async () => {
+    await api.open(page, '/client-books');
+    const rows = page.getByRole('table', { name: 'Client books' }).getByRole('row');
+    await expect(rows.nth(1)).toContainText('Late Co');
+    await expect(rows.nth(2)).toContainText('Soon Co');
+    await expect(rows.nth(3)).toContainText('Annual Co');
+    await expect(rows.nth(4)).toContainText('Sent Co');
+    await expect(rows.nth(5)).toContainText('Filed Co');
+    await expect(deskRow(page, 'Late Co')).toHaveClass(/hp-edge-danger/);
+    await expect(deskRow(page, 'Soon Co')).toHaveClass(/hp-edge-warning/);
+  });
+
+  await step('Read the columns and the order', async () => {
+    const table = page.getByRole('table', { name: 'Client books' });
+    for (const name of ['Client', 'Contact', 'Last filed', 'Status', 'Invoices', 'Receipts']) await expect(table.getByRole('columnheader', { name })).toBeVisible();
+    await expect(deskRow(page, 'Late Co')).toContainText('Waiting for documents');
+    await expect(deskRow(page, 'Late Co')).toContainText('Late 5d');
+    await expect(deskRow(page, 'Soon Co')).toContainText('Due in 3d');
+    await expect(deskRow(page, 'Soon Co')).toContainText("2 can't claim");
+    await expect(deskRow(page, 'Sent Co')).toContainText('Client sent everything');
+    await expect(deskRow(page, 'Filed Co')).toContainText('Jul – Aug 2026');
+    await expect(deskRow(page, 'Filed Co')).toContainText('Filed');
+  });
+
+  await step('Open it in Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    const arabic = triageApi();
+    await arabic.open(page, '/client-books', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const list = page.getByRole('list', { name: /دفاتر العملاء/ });
+    await expect(list.getByRole('listitem').first()).toContainText('Late Co');
+    await expectNoHorizontalOverflow(page, 'Desk triage, Arabic, 375');
+  });
+});
+
+test('Filter the desk by how a client files and by status', { tag: '@portal.accountant-desk.filing-filter' }, async ({ page, step }) => {
+  const api = triageApi();
+  await api.open(page, '/client-books');
+  const files = page.getByRole('group', { name: 'Files' });
+  const status = page.getByRole('group', { name: 'Status' });
+
+  await step('Pick Bi-monthly in the Files chips', async () => {
+    await expect(files.getByRole('button', { name: /^Bi-monthly/ })).toContainText('4');
+    await expect(files.getByRole('button', { name: /^Annual/ })).toContainText('1');
+    await files.getByRole('button', { name: /^Bi-monthly/ }).click();
+    await expect(deskRow(page, 'Annual Co')).toHaveCount(0);
+    await expect(deskRow(page, 'Late Co')).toBeVisible();
+  });
+
+  await step('Add the Filed status chip', async () => {
+    await status.getByRole('button', { name: /^Filed/ }).click();
+    await expect(deskRow(page, 'Filed Co')).toBeVisible();
+    await expect(deskRow(page, 'Late Co')).toHaveCount(0);
+  });
+
+  await step('Pick a filing period nobody has', async () => {
+    await files.getByRole('button', { name: /^Monthly/ }).click();
+    await expect(page.getByText('No clients match.')).toBeVisible();
+  });
+});
+
+test('Contact shows the email and phone, and the accountant adds a phone note for a client', { tag: '@portal.accountant-desk.contact' }, async ({ page, step }) => {
+  const api = triageApi();
+  await api.open(page, '/client-books');
+
+  await step('Read the Contact column', async () => {
+    await expect(deskRow(page, 'Late Co')).toContainText('late@example.ps');
+    await expect(deskRow(page, 'Late Co')).toContainText('+972 52 111 2222');
+    await expect(deskRow(page, 'Soon Co')).toContainText('+972 50 765 4321');
+    await expect(deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' })).toHaveText('Add phone');
+  });
+
+  await step('Try a number that is not a phone', async () => {
+    await deskRow(page, 'Sent Co').getByRole('button', { name: 'Contact Sent Co' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Contact' });
+    await drawer.getByLabel('Phone number').fill('call me');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByText('Check the number')).toBeVisible();
+    expect(api.calls('PATCH', `/v1/clients/${SENT}`)).toHaveLength(0);
+  });
+
+  await step('Save a number', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Contact' });
+    await drawer.getByLabel('Phone number').fill('+972 54 000 1111');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog', { name: 'Contact' })).toHaveCount(0);
+    const [patch] = api.calls('PATCH', `/v1/clients/${SENT}`);
+    expect(patch?.body).toEqual({ contactPhone: '+972 54 000 1111' });
+    await expect(deskRow(page, 'Sent Co')).toContainText('+972 54 000 1111');
   });
 });

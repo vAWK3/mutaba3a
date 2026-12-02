@@ -30,11 +30,11 @@ import { VatBadge } from './VatBadge';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
-import { buildDeskRows, dueInDays, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
+import { buildDeskRows, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
 import { ClientContactDrawer } from './ClientContactDrawer';
 import { DeskList } from './DeskList';
 import { CountCell } from './DeskCells';
-import { addMonths, dayLabel, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
+import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**
  * `/client-books` (MUT-562, layout C1): the accountant's desk, every client book shared with them. MUT-768 (accountant

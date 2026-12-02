@@ -2683,13 +2683,19 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 | Where | Exports | Used by |
 |---|---|---|
-| `src/hosted/pages/client-books/deskRules.ts` | `buildDeskRows`, `nextActionOf`, `matchesDeskFilter`, `filterCounts`, `matchesDeskRow`, `DeskState` | `ClientBooksPage` |
+| `src/hosted/pages/client-books/deskRules.ts` | `buildDeskRows`, `nextActionOf`, `matchesDeskFilter`, `filterCounts`, `matchesDeskRow`, `DeskState`, `sortByUrgency`, `urgencyOf`, `pillOf`, `edgeOf`, `dueInDays` | `ClientBooksPage` |
 | `src/hosted/pages/client-books/DeskBadge.tsx` | `DeskBadge({ state })`: the word on a colour, never colour alone | the desk table, the Customer drawer |
 | `src/hosted/pages/client-books/AddCustomerDrawer.tsx` | `AddCustomerDrawer({ onClose })` on `?newCustomer=true` | `ClientBooksPage` |
 | `src/hosted/pages/client-books/CustomerDrawer.tsx` | `CustomerDrawer({ row, pane, onClose, onPane })` on `?customer=` | `ClientBooksPage` |
 | `src/hosted/pages/client-books/TakeCardPane.tsx` | `TakeCardPane({ userId, onBack })`: plan, payment, customer type, country, address, then Stripe | `CustomerDrawer` |
 | `src/hosted/components/accountantErrors.ts` | `mapDeskError(error)` → `{ banner, refetchDesk? }` | the three desk panes |
 | `src/hosted/data/accountantCustomersQueries.ts` | `useAccountantCustomers`, `useCreateCustomer`, `useReissueLink`, `useChangeCustomerEmail`, `useCustomerCheckout` | the desk |
+| `src/hosted/pages/client-books/DeskCells.tsx` | `DeskPill({ pill })`, `CountCell({ value })` (and `useCountsLine(client)` in `useCountsLine.ts`): the words the desk's table and phone list share | `ClientBooksPage`, `DeskList` |
+| `src/hosted/pages/client-books/DeskList.tsx` | `DeskList({ rows, vatBy, now, label, onContact })`: the desk at phone width, one line per client | `ClientBooksPage` |
+| `src/hosted/pages/client-books/ClientContactDrawer.tsx` | `ClientContactDrawer({ row, onClose })` on `?contact=`: email, the client's number or the accountant's note | `ClientBooksPage` |
+| `src/hosted/pages/client-books/ClientInvoices.tsx` | `ClientInvoices({ profileId, period, openId, onOpen })`: a client's issued invoices and a read-only pane | `ClientBookPage` |
+| `src/hosted/components/PhoneForm.tsx` | `PhoneForm({ initial, onSave })`: one phone field, saved or cleared, inline refusals | `PhoneDrawer`, `ClientContactDrawer` |
+| `src/hosted/components/PhoneDrawer.tsx` | `PhoneDrawer({ onClose })` on `?phone=true`: the person's own number | `AccountDrawers` |
 | `src/hosted/data/activating.ts` | `markActivating`, `activatingIds`, `lapsedActivationIds`, `clearActivating` (sessionStorage) | `TakeCardPane`, `ClientBooksPage` |
 | `src/hosted/pages/client-books/DeskActivating.tsx` | `DeskActivating({ rows, marks, poll, onClose })`: MUT-770's `useActivatingPoll` and `ActivatingStatus` per customer sent to Stripe | `ClientBooksPage` |
 | `src/hosted/data/claimedSeen.ts` | `hasSeenClaimed`, `markClaimedSeen` (localStorage): the `claimed-spot` Scene once per client | `CustomerDrawer` |

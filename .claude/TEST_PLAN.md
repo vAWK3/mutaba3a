@@ -5426,3 +5426,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `store-contract-vat-periods.ts` (memory; Postgres in CI): `confirmedOf`, `clientDeskCounts`, `setPhone`, `setContactPhone`.
 - Local mode: `migrations.test.ts` 26 → 27, the fingerprint and fixture know `people.phone`.
 - Part B stays covered by `accountant-route-matrix.test.ts` (issued-documents reads allowed, every write refused).
+
+## Accountant desk v2, portal (2026-12-02, MUT-762)
+- `DeskV2.test.tsx`: urgency order, the six columns, counts with "can't claim", edge classes, the Files and Status chips combine, "No clients match.", the contact cell and drawer (save a note, refuse a bad number, the client's own number read-only), the one-line phone layout.
+- `ClientInvoices.test.tsx`: the Invoices part lists, opens a read-only pane (no issue, cancel, credit or edit), hides on 404, says none in the period.
+- `YouPhone.test.tsx`: the Phone row, save, inline refusals (client and server), Remove.
+- `deskRules.test.ts`, `vatPeriodRules.test.ts`, `phone.test.ts`: pure rules.
+- QA (release-qa, `portal`): `accountant-desk` triage, filing-filter, contact; `client-books` invoices; `you` phone; `vat-period` and `client-books` updated for the new words and columns.
+
