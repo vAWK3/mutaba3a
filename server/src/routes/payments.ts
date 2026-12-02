@@ -101,6 +101,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       replacedBy?.id ?? null,
       (payment.createdByUserId && people.get(payment.createdByUserId)) || null,
       refundedMinor,
+      // MUT-412: the portal's apply drawer offers no "issue documents" for money a document already stands on.
+      (await store.issuing.moneyDocumentOn(organizationId, payment.id)) !== null,
     );
   }
 

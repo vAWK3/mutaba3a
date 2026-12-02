@@ -42,6 +42,15 @@ export interface ApiShellDependencies {
 }
 
 /**
+ * MUT-830: whether a failure is reported to Sentry. An ApiError is reported at 500 or higher unless its code is a
+ * configuration-state code (`serverIgnoredCodes` in the scrub contract); anything else is always reported.
+ */
+function isReportable(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  return err.status >= SENTRY_RULES.serverReportsStatusAtLeast && !(SENTRY_RULES.serverIgnoredCodes as readonly string[]).includes(err.code);
+}
+
+/**
  * The request-id/validation/error-handling skeleton every `OpenAPIHono<AppEnv>`
  * needs, independent of how it is transported (Node HTTP for `createApp`,
  * an in-page `fetch`-shaped call for the portal's local mode). Carries no
@@ -83,7 +92,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     // leaves a trace even where the reporter is a no-op (local mode, tests).
     c.set('reportError', (err: unknown) => {
       logger.error({ requestId, err }, 'handled failure in a partial answer');
-      reporter.captureException(err, { requestId, route: c.req.routePath });
+      if (isReportable(err)) reporter.captureException(err, { requestId, route: c.req.routePath });
     });
     await next();
   });
@@ -95,7 +104,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     if (err instanceof ApiError) {
       if (err.status >= SENTRY_RULES.serverReportsStatusAtLeast) {
         logger.error({ requestId, err }, err.message);
-        report();
+        if (isReportable(err)) report();
       }
       return c.json(err.toEnvelope(requestId), err.status);
     }

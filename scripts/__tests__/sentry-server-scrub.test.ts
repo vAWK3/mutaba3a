@@ -42,7 +42,7 @@ function leakyRequestEvent(): Record<string, unknown> {
 }
 
 /** Contract fields no surface reads at runtime: the region and surface list are checked by Terraform, the org settings by the settings script. */
-const NOT_EMBEDDED = ['region', 'surfaces', 'orgSettings', 'orgSensitiveFields'];
+const NOT_EMBEDDED = ['region', 'surfaces', 'orgSettings', 'projectRules', 'orgSensitiveFields'];
 
 describe('server Sentry rules (MUT-148, ADR-091)', () => {
   it('embeds every contract field a scrubber reads, so a new rule cannot be skipped silently', () => {
@@ -80,6 +80,13 @@ describe('scrubEvent', () => {
   it('drops an event the surface ignores (the client closed the request)', () => {
     const aborted = { exception: { values: [{ type: 'AbortError', value: 'This operation was aborted' }] } };
     expect(scrubEvent(aborted, 'api')).toBeNull();
+  });
+
+  it.each(['portal', 'landing'] as const)('drops a cross-origin "Script error." on the %s (MUT-1022)', (surface) => {
+    const hidden = { exception: { values: [{ type: 'Error', value: 'Script error.', stacktrace: { frames: [{ lineno: 0 }] } }] } };
+    expect(scrubEvent(hidden, surface)).toBeNull();
+    expect(scrubEvent({ exception: { values: [{ type: 'Error', value: 'Script error. in our code' }] } }, surface)).not.toBeNull();
+    expect(scrubEvent(hidden, 'api')).not.toBeNull();
   });
 
   it('does not ignore the same error for a surface whose list lacks it', () => {

@@ -106,7 +106,7 @@ const ConsentRequestSchema = z
     acceptedTermsVersion: z.string().max(32).optional(),
     defaultCurrency: CurrencySchema.optional(),
     timezone: z.string().max(64).refine(isValidTimezone, 'Not an IANA timezone').optional(),
-    /** MUT-580 (ADR-374): a /join code the person came through; a new account becomes the partner's referral. Ignored otherwise. Additive since 1.237.0-mut580. */
+    /** MUT-580 (ADR-374): a /join code the person came through; a new account becomes the partner's referral. Ignored otherwise. Additive since 1.238.0-mut580. */
     partnerCode: z.string().max(32).optional(),
   })
   .openapi('MalafatConsentRequest');

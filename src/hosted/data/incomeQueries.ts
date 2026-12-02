@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateIncomeRequest, type CreditRequest, type Payment, type SettleAndIssueRequest, type SettleReceivableRequest } from '../api/client';
+import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
+import { isZeroDecimal } from '../format/DecimalAmount';
 import { profileKey } from '../session/me';
 
 /**
@@ -141,5 +142,71 @@ export function useSettleReceivable(profileId: string) {
     mutationFn: ({ receivableId, body, idempotencyKey }: { receivableId: string; body: SettleReceivableRequest; idempotencyKey: string }) =>
       api.settleReceivable(profileId, receivableId, body, idempotencyKey),
     onSuccess: () => invalidateIncome(queryClient, profileId),
+  });
+}
+
+/** MUT-1025 (MUT-85 D6): how many open entries the several-entries drawer reads per currency; more says "Showing the oldest 200". */
+export const SETTLE_CLIENT_LIMIT = 200;
+
+/**
+ * MUT-1025: a client's open entries in one currency of one origin, read fresh when the drawer opens: ADJUSTMENT (the
+ * Owed a person recorded, what the lump sum pays) and ISSUED_DOCUMENT (a tax invoice's Owed, listed apart with its own
+ * receipt, ADR-280.4). Under 'receivables', so every income save refetches it.
+ */
+export function useOpenEntriesFor(profileId: string, customerId: string, currency: Currency, origin: 'ADJUSTMENT' | 'ISSUED_DOCUMENT') {
+  return useQuery({
+    queryKey: profileKey(profileId, 'receivables', 'settleClient', customerId, currency, origin),
+    queryFn: async (): Promise<{ items: Receivable[]; capped: boolean }> => {
+      const page = await api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_LIMIT });
+      return { items: page.items, capped: page.nextCursor !== null };
+    },
+    staleTime: 0,
+  });
+}
+
+/** MUT-1025 (MUT-85, ADR-372): one payment for several entries, each entry's document in the same step. One save at a time with the single settle. */
+export function useSettleBatch(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: settleMutationKey(profileId),
+    mutationFn: ({ body, idempotencyKey }: { body: SettleBatchRequest; idempotencyKey: string }) => api.settleBatch(profileId, body, idempotencyKey),
+    onSuccess: () => {
+      invalidateIncome(queryClient, profileId);
+      for (const key of ['documents-due', 'issued'] as const) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
+    },
+  });
+}
+
+/**
+ * MUT-412 (MUT-1015): money a client's Received still holds, in one currency, oldest first: captured payments with
+ * nothing applied or applied in part (the server lists the two states apart). Under 'payments', so every income save
+ * refetches it and a pill or source switch shrinks after an apply.
+ */
+export function useUnappliedReceived(profileId: string, customerId: string, enabled = true) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'payments', 'unapplied', customerId),
+    enabled,
+    queryFn: async (): Promise<Payment[]> => {
+      const [none, some] = await Promise.all(
+        (['unallocated', 'partial'] as const).map((allocationState) => api.payments(profileId, { customerId, origin: 'capture', allocationState, limit: 50 })),
+      );
+      const unique = new Map([...none!.items, ...some!.items].map((p) => [p.id, p] as const));
+      return [...unique.values()]
+        .filter((p) => p.status === 'POSTED' && p.customerId === customerId && !isZeroDecimal(p.unallocated))
+        .sort((a, b) => (a.receivedOn === b.receivedOn ? (a.id < b.id ? -1 : 1) : a.receivedOn < b.receivedOn ? -1 : 1));
+    },
+  });
+}
+
+/** MUT-412 (MUT-1015): apply received money to Owed entries, each entry's document in the same step. One save at a time with the settles. */
+export function useApplyPayment(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: settleMutationKey(profileId),
+    mutationFn: ({ paymentId, body, idempotencyKey }: { paymentId: string; body: ApplyPaymentRequest; idempotencyKey: string }) => api.applyPayment(profileId, paymentId, body, idempotencyKey),
+    onSuccess: () => {
+      invalidateIncome(queryClient, profileId);
+      for (const key of ['documents-due', 'issued'] as const) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
+    },
   });
 }
