@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
+The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
+- Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.
+- `reader-qr-privacy.test.ts`: a read with a QR logs none of the payload, seller, VAT number or amounts.
+- `bench/run.py` reports the e-invoice QR hit rate apart from "carried any QR".
+- Open: a two-decimal SAR total or VAT is still not read (the API takes no SAR since MUT-388); the real-receipt fixtures wait for samples.
+
 ## 2026-12-02 — Accountant desk v2, portal: triage table, filters, contact, Invoices part, phone fields (MUT-762)
 Plan `.claude/designs/accountant-desk-v2.md` parts A, B and D (portal; the server slice is API 1.230.0-mut762 above). **The migration `20261130120000_mut762_desk_phones` must be applied before the API that serves these fields is released; the portal needs that API.**
 - **Desk table (A).** Columns Client (owner underneath where it differs, the customer state badge), Contact (email; the client's own phone, else the accountant's note, else Add phone), Last filed, Status (the VAT badge as a button to the VAT drawer, with the period and how late or soon), Invoices, Receipts (with "N can't claim"), then the action. Rows are sorted by urgency (`deskRules.sortByUrgency`: late VAT, due within a week, waiting, sent everything, filed last; receipts that cannot claim and counts break ties) with a danger, warning or accent edge and a calm look once filed. "This month" and "Last activity" left the table.
