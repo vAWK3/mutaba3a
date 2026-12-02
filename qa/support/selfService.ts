@@ -109,6 +109,28 @@ export async function grantFeature(userId: string, feature = 'agent_access'): Pr
   expect(res.status, `grant ${feature} ${await res.clone().text()}`).toBe(200);
 }
 
+/**
+ * MUT-1065: the operator has made the current partner terms final (the admin twin of Operator › Partners' switch), so a
+ * partner can accept them. Idempotent: the same state again writes nothing. The live API is shared by the run, so a
+ * spec that needs the draft state reads /v1/partner-terms rather than assuming it.
+ */
+export async function makePartnerTermsFinal(): Promise<void> {
+  await setPartnerTermsState('FINAL');
+}
+
+/** MUT-1065: the partner terms' status through the admin token; 409 CONFLICT TERMS_ACCEPTED on DRAFT once anyone accepted. */
+export async function setPartnerTermsState(state: 'FINAL' | 'DRAFT'): Promise<void> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms/status`, { method: 'PUT', headers: admin(), body: JSON.stringify({ state }) });
+  expect(res.status, `partner terms ${state} ${await res.clone().text()}`).toBe(200);
+}
+
+/** MUT-1065: the partner terms' status as the operator sees it. */
+export async function partnerTermsAdmin(): Promise<{ version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number };
+}
+
 /** MUT-358: the operator comps a person's own profiles (a pilot grant), so their writes pass the lapse gate (ADR-181). */
 export async function grantCoverage(userId: string): Promise<void> {
   const res = await fetch(`${liveState().origin}/admin/v1/billing/grants`, {

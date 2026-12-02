@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AuditEventInput, PartnerLinkRecord, PartnerRepository, PartnerTermsRecord, ReferralCounts, ReferralDraft, ReferralRecord } from './ports.js';
+import type { AuditEventInput, PartnerLinkRecord, PartnerRepository, PartnerTermsRecord, PartnerTermsStatusRecord, ReferralCounts, ReferralDraft, ReferralRecord } from './ports.js';
 import { REFERRAL_STATUSES } from './ports.js';
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
 
@@ -14,6 +14,8 @@ export class MemoryPartners implements PartnerRepository {
   readonly #links = new Map<string, PartnerLinkRecord>();
   readonly #referrals = new Map<string, ReferralRecord>();
   readonly #terms = new Map<string, PartnerTermsRecord>();
+  /** MUT-1065: every status change, oldest first. */
+  readonly #termsStatus: PartnerTermsStatusRecord[] = [];
 
   /** `reportFacts` (MUT-581) needs the store's people, billing and memberships: the store hands it in. */
   constructor(personExists: (userId: string) => boolean, audit: (events: AuditEventInput[], at: Date) => void, reportFacts: PartnerRepository['reportFacts']) {
@@ -159,8 +161,9 @@ export class MemoryPartners implements PartnerRepository {
     return due.length;
   };
 
-  acceptTerms: PartnerRepository['acceptTerms'] = async ({ userId, termsVersion, at }) => {
+  acceptTerms: PartnerRepository['acceptTerms'] = async ({ userId, termsVersion, at, requireFinal }) => {
     if (!this.#personExists(userId)) throw new ForeignKeyViolation('partner_terms_acceptances.userId');
+    if (requireFinal && this.#statusOf(termsVersion)?.state !== 'FINAL') return { created: false, notFinal: true };
     const key = `${userId}|${termsVersion}`;
     if (this.#terms.has(key)) return { created: false };
     this.#terms.set(key, { termsVersion, acceptedAt: at });
@@ -171,6 +174,28 @@ export class MemoryPartners implements PartnerRepository {
     const mine = [...this.#terms.entries()].filter(([key]) => key.startsWith(`${userId}|`)).map(([, row]) => row);
     mine.sort((a, b) => (a.termsVersion < b.termsVersion ? 1 : a.termsVersion > b.termsVersion ? -1 : 0));
     return mine[0] ? { ...mine[0] } : null;
+  };
+
+  #statusOf(termsVersion: string): PartnerTermsStatusRecord | undefined {
+    return this.#termsStatus.filter((row) => row.termsVersion === termsVersion).at(-1);
+  }
+
+  termsStatus: PartnerRepository['termsStatus'] = async (termsVersion) => {
+    const row = this.#statusOf(termsVersion);
+    return row ? { ...row, textSha256: { ...row.textSha256 } } : null;
+  };
+
+  termsStatusHistory: PartnerRepository['termsStatusHistory'] = async (termsVersion) =>
+    this.#termsStatus.filter((row) => row.termsVersion === termsVersion).map((row) => ({ ...row, textSha256: { ...row.textSha256 } }));
+
+  termsAcceptances: PartnerRepository['termsAcceptances'] = async (termsVersion) => [...this.#terms.values()].filter((row) => row.termsVersion === termsVersion).length;
+
+  setTermsStatus: PartnerRepository['setTermsStatus'] = async ({ termsVersion, state, textSha256, createdBy, at, audit }) => {
+    if (state === 'DRAFT' && (await this.termsAcceptances(termsVersion)) > 0) return { refused: 'ACCEPTED' };
+    const row: PartnerTermsStatusRecord = { id: randomUUID(), termsVersion, state, textSha256: { ...textSha256 }, createdBy, createdAt: at };
+    this.#termsStatus.push(row);
+    this.#audit(audit, at);
+    return { status: { ...row, textSha256: { ...row.textSha256 } } };
   };
 
   /** MUT-333 purge: the person's own referral goes; referrals they made keep their key and lose their name; their links go. */

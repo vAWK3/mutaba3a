@@ -130,3 +130,20 @@ features:
       - The accountant section says the invite works for 14 days, the access is read-only and revocable, and downloaded files are the accountant's copy
       - The share-links section names the PIN of 4 to 8 digits, at most 3 devices, the lock after 5 wrong PINs and the deletion of device records 30 days after a link ends
       - The Arabic page reads right to left with the same sections, and the English page says MTB3A, never Mutaba3a
+  - id: partner-terms-status
+    title: /partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" with Levantine months in Arabic (MUT-1065)
+    tier: secondary
+    tickets: [MUT-1065, MUT-585]
+    paths:
+      - src/pages/landing/PartnerTermsPage.tsx
+      - src/pages/landing/partnerTermsStatus.ts
+      - src/content/legal/partnerTerms.ts
+      - src/content/legal/partner-terms/**
+    steps:
+      - Open /partner-terms in Arabic while the terms are a draft
+      - The operator makes the terms final; reload the page
+      - Switch to English
+    expect:
+      - Every section shows with «مسودة بتاريخ 2 كانون الأول 2026 للمراجعة القانونية، غير سارية» under the title
+      - The draft line is gone; «سارية اعتبارًا من 3 كانون الأول 2026» shows instead, no horizontal scroll
+      - The English page says "In force from 3 December 2026"

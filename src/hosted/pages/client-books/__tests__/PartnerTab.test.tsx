@@ -27,6 +27,7 @@ const accepted = (over: Partial<PartnerView> = {}): PartnerView => ({
   termsAccepted: true,
   termsVersion: VERSION,
   acceptedTermsVersion: VERSION,
+  termsFinal: true,
   link: LINK,
   counts: { signedUp: 5, inTrial: 1, payingNow: 1, everPaid: 2, stopped: 1 },
   named: [
@@ -37,7 +38,7 @@ const accepted = (over: Partial<PartnerView> = {}): PartnerView => ({
   othersCount: 2,
   ...over,
 });
-const notAccepted = (acceptedTermsVersion: string | null = null): PartnerView => ({ termsAccepted: false, termsVersion: VERSION, acceptedTermsVersion });
+const notAccepted = (acceptedTermsVersion: string | null = null, termsFinal = true): PartnerView => ({ termsAccepted: false, termsVersion: VERSION, acceptedTermsVersion, termsFinal });
 
 const book = (profileId: string, name: string, viaPartnerLink: boolean): AccountantClientWithStats =>
   ({
@@ -130,6 +131,14 @@ describe('terms (AC2)', () => {
     open('/client-books?view=partner', { 'GET /v1/partner': () => ok(notAccepted('2026-06-01')) });
     expect(await screen.findByTestId('partner-terms')).toHaveTextContent('Updated terms');
     expect(screen.queryByTestId('partner-link')).not.toBeInTheDocument();
+  });
+
+  it('MUT-1065: while the terms are a draft, the card says they are not in force and offers no Accept', async () => {
+    open('/client-books?view=partner', { 'GET /v1/partner': () => ok(notAccepted(null, false)) });
+    const card = await screen.findByTestId('partner-terms');
+    expect(card).toHaveTextContent('Not in force yet');
+    expect(within(card).queryByRole('button', { name: 'I accept the terms' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Read the terms' })).toBeInTheDocument();
   });
 
   it('a failed save brings the button back with "Not saved. Try again."', async () => {

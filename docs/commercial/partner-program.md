@@ -33,4 +33,5 @@ Barmajiyat Ltd sells subscriptions on Stripe; Narabnd owns MTB3A (MUT-700).
 ## Where the answers change the product
 
 - Question 1 may add a disclosure line to the partner terms (section 1) or to the product. Either is a new terms version, accepted again by every partner (`CURRENT_PARTNER_TERMS`, `server/src/partners/terms.ts`).
+- If the adviser approves the terms as written, the operator makes them final in Operator › Partners, with no deploy (MUT-1065): until then nobody can accept them and the page says draft. If the adviser changes the wording, that is a new version in a normal release (`docs/operations/before-release.md`, MUT-1065), then marked final the same way.
 - Questions 2 and 3 change the arrangement made with each partner, outside the product; the terms promise no amount.

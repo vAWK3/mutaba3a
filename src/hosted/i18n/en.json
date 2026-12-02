@@ -2597,6 +2597,20 @@
         "export": "Export CSV",
         "exportWithPasskey": "Export CSV with passkey",
         "empty": "No referrals in this period",
+        "terms": {
+          "title": "Partner terms",
+          "version": "Version of {date}",
+          "draft": "Draft, not in force",
+          "inForce": "In force from {date}",
+          "acceptances": "Accepted by {count}",
+          "makeFinal": "Mark the partner terms final",
+          "makeFinalWithPasskey": "Mark final with passkey",
+          "confirmFinal": "Partners can accept this version from now.",
+          "backToDraft": "Back to draft",
+          "backToDraftWithPasskey": "Back to draft with passkey",
+          "confirmDraft": "Partners can't accept a draft.",
+          "accepted": "A partner accepted this version. It stays in force."
+        },
         "detail": {
           "terms": "Accepted terms",
           "source": "Source",
@@ -4565,7 +4579,8 @@
         "updated": "Updated terms",
         "version": "Version of {month}",
         "read": "Read the terms",
-        "accept": "I accept the terms"
+        "accept": "I accept the terms",
+        "notFinal": "Not in force yet"
       },
       "error": {
         "notSaved": "Not saved. Try again.",

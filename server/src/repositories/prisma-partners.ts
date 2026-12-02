@@ -1,5 +1,5 @@
-import { Prisma, type PartnerLink, type PrismaClient, type Referral } from '@prisma/client';
-import type { CurrencyAmount, PartnerLinkRecord, PartnerReferralFact, PartnerRepository, PaymentFacts, ReferralCounts, ReferralDraft, ReferralFact, ReferralRecord, ReferralSource, ReferralStatus, ReferralVoidReason } from './ports.js';
+import { Prisma, type PartnerLink, type PartnerTermsStatusChange, type PrismaClient, type Referral } from '@prisma/client';
+import type { CurrencyAmount, PartnerLinkRecord, PartnerReferralFact, PartnerRepository, PartnerTermsState, PartnerTermsStatusRecord, PaymentFacts, ReferralCounts, ReferralDraft, ReferralFact, ReferralRecord, ReferralSource, ReferralStatus, ReferralVoidReason } from './ports.js';
 import { REFERRAL_STATUSES } from './ports.js';
 import { auditRows, translate } from './prisma.js';
 
@@ -30,6 +30,18 @@ export function toReferral(row: Referral): ReferralRecord {
     paidAt: row.paidAt,
   };
 }
+
+function toTermsStatus(row: PartnerTermsStatusChange): PartnerTermsStatusRecord {
+  return { id: row.id, termsVersion: row.termsVersion, state: row.state as PartnerTermsState, textSha256: row.textSha256 as Record<string, string>, createdBy: row.createdBy, createdAt: row.createdAt };
+}
+
+/** MUT-1065: one lock per partner terms version, taken by every accept that needs FINAL and every status change, so a Back to draft never lands beside an acceptance. */
+async function lockTermsVersion(tx: Tx, termsVersion: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`partner_terms:${termsVersion}`}))`;
+}
+
+const latestStatusOf = (client: Tx | PrismaClient, termsVersion: string) =>
+  client.partnerTermsStatusChange.findFirst({ where: { termsVersion }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
 
 function referralData(draft: ReferralDraft, at: Date) {
   return {
@@ -241,11 +253,33 @@ export function prismaPartners(db: () => PrismaClient): PartnerRepository {
     },
     markPaying: async (referredUserId, at) =>
       (await db().referral.updateMany({ where: { referredUserId, status: 'SIGNED_UP', expiresAt: { gt: at } }, data: { status: 'PAYING', paidAt: at, updatedAt: at } })).count > 0,
-    acceptTerms: ({ userId, termsVersion, locale, textSha256, clientRelease, at }) =>
+    acceptTerms: ({ userId, termsVersion, locale, textSha256, clientRelease, at, requireFinal }) =>
       translate(async () => {
-        const rows = await db().partnerTermsAcceptance.createManyAndReturn({ data: [{ userId, termsVersion, locale, textSha256, clientRelease, acceptedAt: at }], skipDuplicates: true });
-        return { created: rows.length > 0 };
+        const data = [{ userId, termsVersion, locale, textSha256, clientRelease, acceptedAt: at }];
+        if (!requireFinal) return { created: (await db().partnerTermsAcceptance.createManyAndReturn({ data, skipDuplicates: true })).length > 0 };
+        return db().$transaction(async (tx): Promise<{ created: boolean; notFinal?: true }> => {
+          await lockTermsVersion(tx, termsVersion);
+          if ((await latestStatusOf(tx, termsVersion))?.state !== 'FINAL') return { created: false, notFinal: true };
+          return { created: (await tx.partnerTermsAcceptance.createManyAndReturn({ data, skipDuplicates: true })).length > 0 };
+        });
       }),
+    termsStatus: async (termsVersion) => {
+      const row = await latestStatusOf(db(), termsVersion);
+      return row ? toTermsStatus(row) : null;
+    },
+    termsStatusHistory: async (termsVersion) =>
+      (await db().partnerTermsStatusChange.findMany({ where: { termsVersion }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toTermsStatus),
+    termsAcceptances: (termsVersion) => db().partnerTermsAcceptance.count({ where: { termsVersion } }),
+    setTermsStatus: ({ termsVersion, state, textSha256, createdBy, at, audit }) =>
+      translate(() =>
+        db().$transaction(async (tx) => {
+          await lockTermsVersion(tx, termsVersion);
+          if (state === 'DRAFT' && (await tx.partnerTermsAcceptance.count({ where: { termsVersion } })) > 0) return { refused: 'ACCEPTED' as const };
+          const row = await tx.partnerTermsStatusChange.create({ data: { termsVersion, state, textSha256, createdBy, createdAt: at } });
+          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return { status: toTermsStatus(row) };
+        }),
+      ),
     latestTerms: async (userId) => {
       const row = await db().partnerTermsAcceptance.findFirst({ where: { userId }, orderBy: { termsVersion: 'desc' } });
       return row ? { termsVersion: row.termsVersion, acceptedAt: row.acceptedAt } : null;

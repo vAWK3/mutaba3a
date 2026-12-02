@@ -52,7 +52,7 @@ function PartnerBody({ view }: { view: PartnerView }) {
   const [wasAccepted] = useState(view.termsAccepted);
   if (!view.termsAccepted) {
     const updated = view.acceptedTermsVersion !== null && view.acceptedTermsVersion !== view.termsVersion;
-    return <PartnerTermsCard termsVersion={view.termsVersion} updated={updated} />;
+    return <PartnerTermsCard termsVersion={view.termsVersion} updated={updated} final={view.termsFinal} />;
   }
   const href = partnerTermsHref(language);
   return (

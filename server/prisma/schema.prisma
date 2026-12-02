@@ -810,6 +810,27 @@ model PartnerTermsAcceptance {
   @@map("partner_terms_acceptances")
 }
 
+/// MUT-1065 (epic MUT-579): whether a partner terms version is in force, append-only. The latest row per version wins;
+/// none means DRAFT, and a partner cannot accept a DRAFT version. The operator makes the current version FINAL (or,
+/// before anyone accepted it, back to DRAFT) with no deploy. `textSha256` holds the per-locale fingerprints he made final,
+/// so a text that changed under the same version reads as DRAFT again. This table is the audit trail of the change (who,
+/// when, version, fingerprints); a portal operator's change also writes an AuditEvent on his own profile.
+model PartnerTermsStatusChange {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// An ISO date, the version in server/src/partners/terms.ts.
+  termsVersion String   @db.VarChar(10)
+  /// 'DRAFT' | 'FINAL' (checked by the application).
+  state        String   @db.VarChar(8)
+  /// { ar, en, he } → sha256 of each text file.
+  textSha256   Json
+  /// `operator:<user id>` or the admin token's label.
+  createdBy    String   @db.VarChar(80)
+  createdAt    DateTime
+
+  @@index([termsVersion, createdAt])
+  @@map("partner_terms_status_changes")
+}
+
 model TermsAcceptance {
   id            String       @id @default(uuid()) @db.Uuid
   userId        String       @db.Uuid
