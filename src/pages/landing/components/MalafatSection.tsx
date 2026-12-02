@@ -1,5 +1,5 @@
 import { useLanguage, useT } from '../../../lib/i18n';
-import { malafatUrl } from '../../../content/malafatLinks';
+import { malafatLocaleOf, malafatUrl } from '../../../content/malafatLinks';
 
 /**
  * Mutaba3a connects to Malafat (MUT-174): a band in the privacy band's look
@@ -12,7 +12,7 @@ import { malafatUrl } from '../../../content/malafatLinks';
 export function MalafatSection() {
   const t = useT();
   const { language } = useLanguage();
-  const href = malafatUrl({ locale: language, medium: 'landing', content: 'landing-section' });
+  const href = malafatUrl({ locale: malafatLocaleOf(language), medium: 'landing', content: 'landing-section' });
 
   return (
     <section data-part="malafat" aria-labelledby="malafat-title" className="landing-section landing-privacy-band landing-malafat">

@@ -8,6 +8,7 @@ import {
   type ShareLinkList,
 } from '../api/client';
 import { ME_KEY, profileKey } from '../session/me';
+import type { Language } from '../../lib/i18n/types';
 
 /**
  * MUT-561: the Sharing page's server state, under the profile's keys (`['p', id, …]`) so a profile switch or sign-out
@@ -39,7 +40,7 @@ export function withGrant(list: AccountantGrantList | undefined, grant: Accounta
 export function useInviteAccountant(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; locale: 'en' | 'ar' }) => api.inviteAccountant(profileId, body),
+    mutationFn: (body: { email: string; locale: Language }) => api.inviteAccountant(profileId, body),
     onSuccess: (grant) => {
       queryClient.setQueryData<AccountantGrantList>(accountantsKey(profileId), (current) => withGrant(current, grant));
       void queryClient.invalidateQueries({ queryKey: accountantsKey(profileId) });

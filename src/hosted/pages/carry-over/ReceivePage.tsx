@@ -65,7 +65,7 @@ export function ReceivePage() {
 
   const options = (): CarryOverPrepareOptions => ({
     labels: { noClient: t('hosted.carryOver.noClient'), defaultBusiness: t('hosted.carryOver.defaultBusiness') },
-    locale: language === 'en' ? 'en' : 'ar',
+    locale: language,
     onProgress: (done, total) => setPhase({ kind: 'checking', done, total }),
   });
 

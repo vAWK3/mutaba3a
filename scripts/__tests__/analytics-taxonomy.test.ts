@@ -60,6 +60,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
   // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
+  // MUT-686: the shared `locale` property accepts he.
+  '2.18.0': '280544c5945db9f0051325f7df98f586ba95395781dc17e3b581b55d515fd2a6',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

@@ -5,6 +5,9 @@
  * the forms its language needs: en one + other, ar all six CLDR forms.
  */
 
+/** Keys whose value is empty on purpose (MUT-686 D16): shown only in Hebrew, so en and ar carry them empty. */
+const EMPTY_BY_DESIGN = ['.hosted.terms.englishOnly'];
+
 type Node = string | { [key: string]: Node };
 const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 
@@ -42,7 +45,7 @@ function compare(a: Node, b: Node, path: string, problems: string[]) {
     if (vars(a).join() !== arVars.join() && !isArabicSingular(path, a, arVars)) {
       problems.push(`${path}: vars ${vars(a)} vs ${arVars}`);
     }
-    if (!(b as string).trim()) problems.push(`${path}: empty in ar`);
+    if (!(b as string).trim() && !EMPTY_BY_DESIGN.includes(path)) problems.push(`${path}: empty in ar`);
     return;
   }
   const bObj = b as Record<string, Node>;

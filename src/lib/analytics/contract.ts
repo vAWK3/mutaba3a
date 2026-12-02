@@ -33,7 +33,7 @@ export interface AnalyticsContract {
 export const ANALYTICS_CONTRACT = contractJson as AnalyticsContract;
 
 /** The interface languages the contract's `locale` accepts. */
-export type AnalyticsLocale = 'ar' | 'en';
+export type AnalyticsLocale = 'ar' | 'en' | 'he';
 
 /** The spec of `event` if `surface` may send it, otherwise null. */
 export function eventSpecFor(event: string, surface: AnalyticsSurface): EventSpec | null {

@@ -20,6 +20,7 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { DeeperLinks } from '../../components/DeeperLinks';
 import { NoMatch, PageHeader, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * Payments (hosted-portal.md §7.3): what was received, read-only; a row opens
@@ -54,7 +55,7 @@ interface PaymentRow {
 const takesExternal = (r: PaymentRow) => r.status === 'POSTED';
 const amountOf = (r: PaymentRow) => r.amount;
 
-function shape(items: Payment[], customers: Map<string, Customer>, language: 'en' | 'ar', methodLabel: (method: string) => string, redatable: (p: Payment) => boolean): PaymentRow[] {
+function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean): PaymentRow[] {
   return items.map((p) => ({
     id: p.id,
     number: p.number,

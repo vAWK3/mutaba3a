@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLanguage, useT } from '../../lib/i18n/core';
-import type { Language } from '../../lib/i18n/types';
+import { LANGUAGE_SHORT_NAMES, portalLanguages } from '../../lib/i18n/languages';
 import { Wordmark as BrandWordmark } from '../../components/brand/Wordmark';
 import { BrandName } from '../../components/brand/Logotype';
 
@@ -36,26 +36,21 @@ export function PortalTitle() {
   return null;
 }
 
-const LANGUAGES: { value: Language; label: string }[] = [
-  { value: 'en', label: 'EN' },
-  { value: 'ar', label: 'عربي' },
-];
-
-/** EN | عربي. An explicit choice, so it persists in this browser (auth-states E4). */
+/** عربي | עברית | EN, each in its own script (MUT-686 D4/D16); עברית only while VITE_HEBREW_UI is on. An explicit choice, so it persists in this browser (auth-states E4). */
 export function LanguageSwitch() {
   const { language, setLanguage, t } = useLanguage();
   return (
     <div className="hp-lang" role="group" aria-label={t('hosted.shell.language')}>
-      {LANGUAGES.map((option) => (
+      {portalLanguages().map((value) => (
         <button
-          key={option.value}
+          key={value}
           type="button"
-          lang={option.value}
-          aria-pressed={language === option.value}
-          className={language === option.value ? 'press hp-lang-on' : 'press'}
-          onClick={() => setLanguage(option.value)}
+          lang={value}
+          aria-pressed={language === value}
+          className={language === value ? 'press hp-lang-on' : 'press'}
+          onClick={() => setLanguage(value)}
         >
-          {option.label}
+          {LANGUAGE_SHORT_NAMES[value]}
         </button>
       ))}
     </div>

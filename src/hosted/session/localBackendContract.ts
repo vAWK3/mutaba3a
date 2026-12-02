@@ -50,7 +50,8 @@ export interface CarryOverSummary {
 export interface CarryOverPrepareOptions {
   /** The names the carry-over has to make up, in the person's language. */
   labels: { noClient: string; defaultBusiness: string };
-  locale: 'ar' | 'en';
+  /** The portal's language: en, ar or he (kept inline: this file is also type-checked by the local backend's own program). */
+  locale: 'en' | 'ar' | 'he';
   /** Ops done of total, while the old records go through the rules (R5). */
   onProgress?: (done: number, total: number) => void;
 }

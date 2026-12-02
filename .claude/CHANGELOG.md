@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-02 — Portal Hebrew plumbing behind VITE_HEBREW_UI (MUT-686, epic MUT-682) — untested
+Portal and shared i18n only; `VITE_HEBREW_UI` (default off; the QA portal build sets it) hides Hebrew until MUT-1033 lands `he.json`.
+- **Type and flag:** `Language = 'en' | 'ar' | 'he'`; `src/lib/i18n/languages.ts` holds `PORTAL_LANGUAGES` (ar, he, en with the flag, ar, en without), `LANDING_LANGUAGES = ['ar','en']` (the website shows no Hebrew), `LANGUAGE_NAMES` / `LANGUAGE_SHORT_NAMES`, `browserPrefersHebrew`, `resolvePortalLanguage`, `isRtlLanguage`. The website's provider and `linkedLanguageOf` default narrow to ar/en.
+- **Rule:** link, then this browser's choice, then the account's locale / last account's hint, then a browser whose first language is he/iw, then Arabic. With the flag off a Hebrew link, choice, account or browser counts as absent. A signed-in pick calls `PATCH /v1/me/locale` (MUT-684, D18); `AuthGate` tells the provider whether an account is signed in.
+- **Format and direction:** `intlLocaleFor` (alias `getLocale`): ar `ar-PS-u-nu-latn`, he `he-IL`, en `en-US`; rtl for ar and he; weeks start Sunday in he; `he` in the analytics contract (2.18.0, the phone's fixture copy must follow). The switch reads عربي · עברית · EN.
+- **Fonts:** IBM Plex Sans Hebrew (400/500 = Regular, 600/700 = SemiBold) and Frank Ruhl Libre (headings, Basel's pick) are the server's PDF TTFs copied to `src/assets/fonts/he/` (no download, no `@fontsource` install), loaded by `unicode-range` for Hebrew and ₪, and follow Thmanyah in every stack, so ₪ no longer falls back to the system font in ar and en.
+- **Terms:** a Hebrew reader opens the English terms (`termsLanguageOf`), the acceptance records `en` (D14), and `TermsEnglishNote` shows the one Hebrew line (`hosted.terms.englishOnly`, empty in ar and en, excluded from parity by name).
+- **he.json** is MUT-1033's: the provider imports it with `import.meta.glob` and reads en until it exists.
+
 ## 2026-12-02 — Apply money received earlier, portal (MUT-412, epic MUT-1, design A, MUT-1015 = B)
 Portal only (`src/hosted`), stacked on MUT-1025's branch (main merged in for MUT-1015's route). Money logged as Received and not tied to an entry is a **source in the Record payment drawer**, not a second drawer.
 - **`SettleClientDrawer`** mode `apply` (the source is `applyPayment=<paymentId>` beside `settleClient=<currency>`): title "Apply received money"; the payment's unapplied amount and date shown, not typed; no Paid on or Method (`SettleFields hideDateMethod`); `allocateLumpSum(..., { allowRemainder: true })`, live line "{x} stays unapplied"; a tax invoice's Owed is not listed; Save is `POST /v1/payments/{id}/apply` with the attempt's Idempotency-Key and `issue` when the profile issues (the toast lists `issues[]` as the server answers; whatever MUT-1015's one-per-entry rule issues for partly applied money, the drawer renders it as given). 409 `HAS_DOCUMENT` drops that entry from the list with the stale banner; any other 409 re-reads (also the payment, which leaves the switch once nothing is left on it). A source that is no longer open falls back to a new transfer.

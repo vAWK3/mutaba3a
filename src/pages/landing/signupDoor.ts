@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { hostedPortalUrl } from '../../lib/goHosted';
+import { landingLanguageOf } from '../../lib/i18n/languages';
+import type { Language } from '../../lib/i18n/types';
 
 /**
  * MUT-369 (D1–D3, D17): whether the landing shows "Create an account" (and, MUT-731, describes the free Starter
@@ -60,15 +62,16 @@ export function resetSignupDoorForTests() {
 }
 
 /** The portal's signup page in the page's language (MUT-369 AC1; the portal reads `?lang`, D5). */
-export function signupHref(portalUrl: string, language: 'en' | 'ar'): string {
-  return `${portalUrl}/signup?lang=${language}`;
+export function signupHref(portalUrl: string, language: Language): string {
+  // The website carries Arabic and English only (MUT-686, MUT-689): a Hebrew value reads as English here
+  return `${portalUrl}/signup?lang=${landingLanguageOf(language)}`;
 }
 
 /**
  * The signup link while signup is open, else null (today's page); and whether the page describes the free Starter
  * plan, which it does only while someone could sign up for it.
  */
-export function useLandingDoors(language: 'en' | 'ar'): { signupUrl: string | null; starter: boolean } {
+export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean } {
   const portalUrl = hostedPortalUrl();
   const [doors, setDoors] = useState<LandingDoors>(CLOSED);
 

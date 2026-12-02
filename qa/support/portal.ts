@@ -140,7 +140,7 @@ export const QA_CLIENT_RELEASE = /^web-v\d+\.\d+\.\d+$/;
 
 export function meBody(
   profiles: StubProfile[],
-  language: 'en' | 'ar' = 'en',
+  language: 'en' | 'ar' | 'he' = 'en',
   suggestions = { off: false, dismissed: [] as string[] },
   terms: { version: string; accepted: boolean } | null = { version: QA_TERMS_VERSION, accepted: true },
   /** MUT-787: a plain business owner by default; the accountant surfaces need `accountant: true` (the operator's flag). */
@@ -187,7 +187,7 @@ export async function openSignedInPortal(
   }: {
     profiles: StubProfile[];
     clients?: number;
-    language?: 'en' | 'ar';
+    language?: 'en' | 'ar' | 'he';
     path: string;
     handle?: PortalHandler;
     /** false: store no language choice, so the portal's own default and the account's locale apply (MUT-209, MUT-236). */
@@ -275,7 +275,7 @@ export interface SignedOutServer {
  * since MUT-425). MUT-513: a 401 alone no longer chooses this device (the welcome asks), so this browser has already
  * chosen it (`mode: 'local'`) unless a spec passes `null` to open the first visit itself.
  */
-export async function signedOutServer(page: Page, language: 'en' | 'ar' | null = 'en', mode: 'local' | null = 'local'): Promise<SignedOutServer> {
+export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' | null = 'en', mode: 'local' | null = 'local'): Promise<SignedOutServer> {
   const server: SignedOutServer = { requests: [] };
   await page.context().route('**/v1/**', async (route) => {
     const request = route.request();

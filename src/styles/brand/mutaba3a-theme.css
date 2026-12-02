@@ -42,9 +42,9 @@
   --m-ring5: oklch(0.542 0.107 86.7); /* #8A6A0E */
   --m-ring6: oklch(0.551 0.143 260.6); /* #3E6FC4 */
 
-  --m-font-display: "Thmanyah Serif Display", serif;
-  --m-font-body: "Thmanyah Sans", system-ui, sans-serif;
-  --m-font-num: "IBM Plex Mono", "Thmanyah Sans", ui-monospace, monospace; /* Thmanyah before the system mono: Arabic inside a figure cell keeps the brand face */
+  --m-font-display: "Thmanyah Serif Display", "IBM Plex Sans Hebrew", serif; /* MUT-686: Hebrew and ₪ after Thmanyah, which draws neither */
+  --m-font-body: "Thmanyah Sans", "IBM Plex Sans Hebrew", system-ui, sans-serif;
+  --m-font-num: "IBM Plex Mono", "Thmanyah Sans", "IBM Plex Sans Hebrew", ui-monospace, monospace; /* Thmanyah before the system mono: Arabic inside a figure cell keeps the brand face */
 
   --m-radius-xs: 4px; /* MUT-103: bars, swatches and chips below the 12px card scale */
   --m-radius-sm: 12px; --m-radius-md: 14px; --m-radius-lg: 18px;
