@@ -109,7 +109,6 @@ h1{font-size:22px;margin:0 0 16px}
 <body>
 <div class="bar">
   <strong id="ttl">MUT-1006</strong>
-  <span class="seg" id="alt"><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button></span>
   <span class="seg" id="lang"><button data-v="ar">عربي</button><button data-v="en">English</button></span>
   <span class="seg" id="theme"><button data-v="light">☀︎</button><button data-v="dark">☾</button></span>
 </div>
@@ -121,7 +120,7 @@ h1{font-size:22px;margin:0 0 16px}
 </div>
 <p class="note" id="foot"></p>
 <script>
-const S={alt:'B',lang:'ar',theme:'light',step:'off',ai:false,offerAnswered:false};
+const S={lang:'ar',theme:'light',step:'off',ai:false,offerAnswered:false};
 const T={
 ar:{steps:{off:'1 · مطفأ',entry:'2 · التشغيل',reading:'3 · القراءة',filled:'4 · امتلأت الحقول',approved:'5 · أُدرج',replaced:'6 · مجموع مُستبدل',cap:'7 · الحدّ الشهري',failed:'8 · فشل',starter:'9 · خطة البداية',turnedOff:'10 · أُطفئ'},
 nav:['الرئيسية','المستحق','العملاء','المصاريف','الإيصالات','أنت'],you:'أنت',prefs:'التفضيلات',lang:'اللغة',langV:'العربية',usage:'مشاركة الاستخدام المجهول',
@@ -134,7 +133,7 @@ cFilled:n=>n==2?'ملأ الذكاء الاصطناعي حقلين — تحقّ�
 pickCat:'اختر فئة',settings:'الإعدادات',privacyS:'الخصوصية',ils:'₪ شيكل',eur:'€ يورو',d1:'14 كانون الأول 2026',d2:'9 كانون الأول 2026',
 c1:'ضيافة',c2:'ضيافة',tabs:['الرئيسية','الإيصالات','إضافة','المستحق','الحساب'],
 capP:'البوابة · سطح المكتب (درج المراجعة بجانب الصورة)',capF:'الهاتف · 390×844 نقطة (iPad: نفس الورقة، أوسع)',
-foot:'الأرقام 37/100 مكان حدود الخطة (MUT-949). لا رسوم أو أيقونات جديدة: الخط البرتقالي هو حركة الملء التلقائي الحالية (MUT-775).'},
+foot:'الأرقام 37/100 مكان حدود خطة مؤسسة الدفاتر (MUT-949)، الحدّ لكل شهر ميلادي. لا رسوم أو أيقونات جديدة: الخط البرتقالي هو حركة الملء التلقائي الحالية (MUT-775).'},
 en:{steps:{off:'1 · Off',entry:'2 · Turn on',reading:'3 · Reading',filled:'4 · Fields filled',approved:'5 · Filed',replaced:'6 · Total replaced',cap:'7 · Monthly cap',failed:'8 · Failed',starter:'9 · Starter plan',turnedOff:'10 · Turned off'},
 nav:['Home','Owed','Clients','Expenses','Receipts','You'],you:'You',prefs:'Preferences',lang:'Language',langV:'English',usage:'Share anonymous usage',
 aiT:'Read receipts with AI',consent:'Receipts with missing fields go to Google Cloud Vertex AI (EU).',privacy:'Privacy',
@@ -146,18 +145,12 @@ cFilled:n=>n==2?'AI filled 2 fields — check them':'AI filled 1 field — check
 pickCat:'Pick a category',settings:'Settings',privacyS:'Privacy',ils:'₪ Shekel',eur:'€ Euro',d1:'14 December 2026',d2:'9 December 2026',
 c1:'Hospitality',c2:'Hospitality',tabs:['Home','Receipts','Add','Owed','Account'],
 capP:'Portal · desktop (review drawer beside the image)',capF:'Phone · 390×844 pt (iPad: same sheet, wider)',
-foot:'37/100 stands in for the plan limits (MUT-949). No new art or icons: the peach underline is the existing autofill motion (MUT-775).'}};
-const THESIS={
-A:{ar:'<b>A · مفتاح هادئ في «أنت» فقط.</b> لا شيء يُعرض في المراجعة؛ من يريده يجده في التفضيلات. حقول الذكاء تبدو كحقول الإيصال («تحقّق منه»). الحدّ: سطر في «أنت» فقط. أقلّ ضجيج، لكن قلّة سيجدونه. (Expensify: الإعداد في مكان واحد)',
-   en:'<b>A · A quiet switch under You only.</b> Nothing in the review; whoever wants it finds it in Preferences. AI fields look like receipt fields ("check it"). Cap: a line under You only. Calmest, but few will find it. (Expensify: one settings place)'},
-B:{ar:'<b>B · عرض في اللحظة (موصى به).</b> حين تترك القراءة حقولًا فارغة، سطر واحد في المراجعة: «اقرأ الناقص» + سطر الموافقة. ضغطة تشغّله وتقرأ هذا الإيصال. «ليس الآن» يخفيه نهائيًا؛ المفتاح في «أنت» للإطفاء. كل حقل يقول مصدره. الحدّ: سطر في المراجعة بتاريخ التجدّد. (Expensify: البديل عند الفشل؛ Dext: المراجعة أولًا)',
-   en:'<b>B · Offered in the moment (recommended).</b> When reading leaves fields empty, one line in the review: "Fill the gaps" + the consent line. One tap turns it on and reads this receipt. "Not now" hides it for good; the switch under You turns it off. Each field names its source. Cap: one line in the review with the reset date. (Expensify: fallback at the failure moment; Dext: review first)'},
-C:{ar:'<b>C · سؤال مرة واحدة.</b> أول إيصال بعد الترقية لخطة مدفوعة يفتح بطاقة: شغّل / ليس الآن. بعدها المفتاح في «أنت». سطر على مستوى الإيصال: «ملأ الذكاء الاصطناعي حقلين». الحدّ: سطر في قائمة الإيصالات. (Zoho: حالة على مستوى الإيصال)',
-   en:'<b>C · Asked once.</b> The first receipt after upgrading to a paid plan opens a card: Turn on / Not now. Then the switch under You. A receipt-level line: "AI filled 2 fields". Cap: a line on the receipts list. (Zoho: a receipt-level state)'}};
-function isYou(st){return['off','starter','turnedOff'].includes(st)||(S.alt==='A'&&(st==='entry'||st==='cap'));}
+foot:'37/100 stands in for the books owner’s plan limit (MUT-949), per calendar month. No new art or icons: the peach underline is the existing autofill motion (MUT-775).'}};
+const THESIS={ar:'<b>المختار: مفتاح تحت «أنت» + عرض بسطر واحد.</b> المفتاح في «أنت › التطبيق › التفضيلات» (البوابة) و«الإعدادات › الخصوصية» (الهاتف). حين تترك القراءة التاريخ أو المبلغ أو المورّد فارغًا والمفتاح مطفأ، سطر واحد في المراجعة: اقرأ / ليس الآن + سطر الموافقة. حقول الذكاء الاصطناعي تبدو كحقول الإيصال. الحدّ الشهري: سطر تحت «أنت» فقط. خطة البداية: لا شيء.',
+en:'<b>Chosen: a switch under You + a one-line offer.</b> The switch is under You › App › Preferences (portal) and Settings › Privacy (phone). When reading leaves date, total or vendor empty and the switch is off, one line in the review: Read / Not now + the consent line. AI-filled fields look like receipt fields. Monthly cap: a line under You only. Starter: nothing.'};
+function isYou(st){return['off','starter','turnedOff','cap'].includes(st);}
 const ORDER=['off','entry','reading','filled','approved','replaced','cap','failed','starter','turnedOff'];
 const t=()=>T[S.lang];
-function aiOnFor(step){return !['off','starter','turnedOff','failed0'].includes(step) && !(step==='entry'&&S.alt!=='A'&&!S.ai);}
 /* Receipt models: value, source (read|unsure|ai|vendor|aisugg|empty) */
 function receipt(step){
   const L=t();
@@ -172,31 +165,27 @@ function receipt(step){
 }
 function hintFor(src){const L=t();
   if(src==='read')return[L.fromReceipt,''];if(src==='unsure')return[L.unsure,'check'];
-  if(src==='ai')return S.alt==='B'?[L.ai,'check']:S.alt==='A'?[L.unsure,'check']:['', ''];
-  if(src==='aisugg')return S.alt==='C'?['','']:[L.sugg,''];
+  if(src==='ai')return[L.unsure,'check'];
+  if(src==='aisugg')return[L.fromReceipt,''];
   if(src==='vendor')return[L.fromVendor,''];if(src==='')return[L.need,'need'];return['',''];}
 function phoneMark(src){const L=t();
   if(src==='read')return'<span class="mark read">✓</span>';
   if(src==='unsure')return`<span class="mark check">${S.lang==='ar'?'تحقّق':'Check'}</span>`;
-  if(src==='ai')return S.alt==='B'?`<span class="mark check">${S.lang==='ar'?'ذكاء اصطناعي · تحقّق':'AI · Check'}</span>`:`<span class="mark check">${S.lang==='ar'?'تحقّق':'Check'}</span>`;
-  if(src==='aisugg')return S.alt==='B'?`<span class="mark vendor">${L.sugg}</span>`:'<span class="mark read">✓</span>';
+  if(src==='ai')return`<span class="mark check">${S.lang==='ar'?'تحقّق':'Check'}</span>`;
+  if(src==='aisugg')return'<span class="mark read">✓</span>';
   if(src==='vendor')return`<span class="mark vendor">${S.lang==='ar'?'المورّد':'Vendor'}</span>`;
   if(src==='')return`<span class="mark need">${L.need}</span>`;return'';}
 const FIELDS=['vendor','date','total','cur','cat'];
-function offerVisible(step){return S.alt==='B'&&!S.ai&&!S.offerAnswered&&(step==='entry');}
-function capLineVisible(step){return step==='cap'&&S.alt==='B';}
-function cLine(r){if(S.alt!=='C')return'';const n=Object.values(r.f).filter(v=>v[1]==='ai').length;return n?`<p class="line1">${t().cFilled(n)}</p>`:'';}
+function offerVisible(step){return !S.ai&&!S.offerAnswered&&(step==='entry');}
 function offerHTML(){const L=t();return`<div class="offer"><div class="t"><span>${L.offer}</span><span><button class="btn ghost sm" data-act="notnow">${L.notNow}</button> <button class="btn sm" data-act="read">${L.read}</button></span></div><div class="sub">${L.consent} <a href="#">${L.privacy}</a></div></div>`}
 function reviewPortal(step){const L=t();const r=receipt(step);
   if(step==='approved')return`<div class="drawer"><div class="dh"><h2>${L.review}</h2><span>✕</span></div><div class="done"><span class="pill">${L.filed}</span><div>שופרסל · ₪184.90 · ${L.d1}</div><button class="btn" data-act="go" data-to="replaced">${L.next}</button></div></div>`;
   let form='';
   if(step==='reading')form+=`<p class="status">${L.reading}</p>`;
   if(offerVisible(step))form+=offerHTML();
-  if(capLineVisible(step))form+=`<p class="line1">${L.capLine}</p>`;
-  form+=cLine(r);
   for(const k of FIELDS){const [v,src]=r.f[k];const [h,cls]=src==='shim'?['','']:hintFor(src);
     const ph=k==='cat'?L.pickCat:'';const empty=!v&&src!=='shim';
-    const under=(src==='ai'||src==='aisugg'||src==='vendor')&&S.alt!=='A'?' read':'';
+    const under=(src==='aisugg'||src==='vendor')?' read':'';
     form+=`<div class="f"><label>${L[k]}</label><div class="in${empty?' empty':''}${src==='shim'?' shim':''}${under}" data-ph="${ph}"><span dir="auto">${v}</span><span>${k==='cat'||k==='cur'?'▾':''}</span></div>${h?`<div class="hint ${cls}">${h}</div>`:''}</div>`;}
   return`<div class="drawer"><div class="dh"><h2>${L.review}</h2><span>✕</span></div><div class="db"><div class="img">${r.img}<div class="ph">[receipt photo · seeded content, no asset]</div></div><div class="form">${form}</div></div><div class="df"><button class="btn" data-act="approve" ${step==='reading'?'disabled style="opacity:.5"':''}>${L.approve}</button></div></div>`;}
 function youPortal(step){const L=t();const starter=step==='starter';const on=S.ai;
@@ -204,22 +193,20 @@ function youPortal(step){const L=t();const starter=step==='starter';const on=S.a
   if(on)sub+=`<br>${step==='cap'?L.capLine:L.used}`;
   const aiRow=starter?'':`<div class="row"><div><div>${L.aiT}</div><div class="sub">${sub}</div></div><button class="sw" role="switch" aria-checked="${on}" data-act="toggle"></button></div>`;
   return`<h1>${L.you}</h1><div class="group-l">${L.prefs}</div><div class="rows"><div class="row"><span>${L.lang}</span><span>${L.langV} ▾</span></div><div class="row"><span>${L.usage}</span><button class="sw" role="switch" aria-checked="false"></button></div>${aiRow}</div>`;}
-function listPortal(step){const L=t();const capC=step==='cap'&&S.alt==='C'?`<p class="line1">${L.capLine}</p>`:'';
-  return`<h1>${L.receipts}</h1>${capC}<div class="list"><div class="li"><span dir="auto">${step==='approved'?'Le Petit Zinc':'שופרסל'}</span><span>${t().toFill(2)}</span></div><div class="li"><span>Le Petit Zinc</span><span>${L.d2}</span></div><div class="li"><span dir="auto">סונול</span><span>${L.c1==='ضيافة'?'مواصلات':'Transport'}</span></div></div>`;}
+function listPortal(step){const L=t();
+  return`<h1>${L.receipts}</h1><div class="list"><div class="li"><span dir="auto">${step==='approved'?'Le Petit Zinc':'שופרסל'}</span><span>${t().toFill(2)}</span></div><div class="li"><span>Le Petit Zinc</span><span>${L.d2}</span></div><div class="li"><span dir="auto">סונול</span><span>${L.c1==='ضيافة'?'مواصلات':'Transport'}</span></div></div>`;}
 function portalView(){const L=t();const st=S.step;
   const youSteps=isYou(st);
   const navCur=youSteps?5:4;
   let main=youSteps?youPortal(st):listPortal(st);
   let over='';
   if(!youSteps)over=reviewPortal(st);
-  if(st==='entry'&&S.alt==='C'&&!S.ai&&!S.offerAnswered)over=`<div class="modal"><div class="card"><h3>${L.aiT}</h3><div class="sub">${L.consent} <a href="#" style="color:var(--primary)">${L.privacy}</a></div><div class="acts"><button class="btn ghost" data-act="notnow">${L.notNow}</button><button class="btn" data-act="read">${L.turnOn}</button></div></div></div>`;
   return`<nav class="side"><div class="wm">MTB3A</div>${L.nav.map((n,i)=>`<a class="${i===navCur?'cur':''}">${n}</a>`).join('')}</nav><div class="main">${main}${over}</div>`;}
 function phoneView(){const L=t();const st=S.step;
   const youSteps=isYou(st);
   if(youSteps){const starter=st==='starter';
     return`<div class="ps"><div class="pt"><h2>${L.settings}</h2></div><div class="pb"><div class="group-l">${L.privacyS}</div><div class="rows"><div class="row"><span>${L.usage}</span><button class="sw" role="switch" aria-checked="false"></button></div>${starter?'':`<div class="row"><div><div>${L.aiT}</div><div class="sub">${L.consent} <a href="#">${L.privacy}</a>${S.ai?'<br>'+(st==='cap'?L.capLine:L.used):''}</div></div><button class="sw" role="switch" aria-checked="${S.ai}" data-act="toggle"></button></div>`}</div></div><div class="tabs">${L.tabs.map((x,i)=>`<span class="${i===4?'cur':''}">${x}</span>`).join('')}</div></div>`;}
-  const list=`<div class="ps"><div class="pt"><h2>${L.receipts}</h2></div><div class="pb">${st==='cap'&&S.alt==='C'?`<p class="line1">${L.capLine}</p>`:''}<div class="li"><span dir="auto">שופרסל</span><span>${L.toFill(2)}</span></div><div class="li"><span>Le Petit Zinc</span><span>${L.d2}</span></div></div><div class="tabs">${L.tabs.map((x,i)=>`<span class="${i===1?'cur':''}">${x}</span>`).join('')}</div></div>`;
-  if(st==='entry'&&S.alt==='C'&&!S.ai&&!S.offerAnswered)return list+`<div class="sheet" style="top:auto;padding-bottom:30px"><div class="grab"></div><div style="padding:8px 20px"><h3 style="margin:0 0 8px">${L.aiT}</h3><div class="sub" style="font-size:13px;color:var(--ink2)">${L.consent} <a href="#" style="color:var(--primary)">${L.privacy}</a></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:16px"><button class="btn" data-act="read">${L.turnOn}</button><button class="btn ghost" data-act="notnow">${L.notNow}</button></div></div></div>`;
+  const list=`<div class="ps"><div class="pt"><h2>${L.receipts}</h2></div><div class="pb"><div class="li"><span dir="auto">שופרסל</span><span>${L.toFill(2)}</span></div><div class="li"><span>Le Petit Zinc</span><span>${L.d2}</span></div></div><div class="tabs">${L.tabs.map((x,i)=>`<span class="${i===1?'cur':''}">${x}</span>`).join('')}</div></div>`;
   if(st==='approved')return list+`<div class="sheet"><div class="grab"></div><div class="done"><span class="pill">${L.filed}</span><div dir="auto">שופרסל · ₪184.90</div><button class="btn" data-act="go" data-to="replaced">${L.next}</button></div></div>`;
   const r=receipt(st);const toFill=Object.values(r.f).filter(v=>v[1]==='').length;
   let head=st==='reading'?L.reading:toFill?L.toFill(toFill):'';
@@ -227,8 +214,6 @@ function phoneView(){const L=t();const st=S.step;
     rows+=`<div class="pr"><div><div class="k">${L[k]}</div><div class="v${!v?' empty':''}" dir="auto">${src==='shim'?'<span class="in shim" style="display:inline-block;width:120px;min-height:18px;padding:0"></span>':(v||'—')}</div></div>${src==='shim'?'':phoneMark(src)}</div>`;}
   let extra='';
   if(offerVisible(st))extra=offerHTML();
-  if(capLineVisible(st))extra=`<p class="line1">${L.capLine}</p>`;
-  extra+=cLine(r);
   return list+`<div class="sheet"><div class="grab"></div><div class="pt" style="padding-top:0"><h2 style="font-size:18px">${L.review}</h2><span>✕</span></div><div class="pb"><div class="thumb">${r.img.replace(/<br>/g,' · ')}</div>${head?`<p class="status">${head}</p>`:''}${extra}${rows}</div><div class="pfoot"><button class="btn" data-act="approve" ${st==='reading'?'disabled style="opacity:.5"':''}>${L.approve}</button></div></div>`;}
 function setStep(s){S.step=s;
   if(['reading','filled','approved','replaced','cap'].includes(s))S.ai=true;
@@ -239,16 +224,16 @@ function setStep(s){S.step=s;
   render();}
 function render(){const L=t();
   document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
-  for(const id of['alt','lang','theme'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
+  for(const id of['lang','theme'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
   document.getElementById('steps').innerHTML=ORDER.map(s=>`<button data-step="${s}" aria-pressed="${s===S.step}">${L.steps[s]}</button>`).join('');
-  document.getElementById('thesis').innerHTML=THESIS[S.alt][S.lang];
+  document.getElementById('thesis').innerHTML=THESIS[S.lang];
   document.getElementById('capP').textContent=L.capP;document.getElementById('capF').textContent=L.capF;document.getElementById('foot').textContent=L.foot;
   document.getElementById('portal').innerHTML=portalView();
   document.getElementById('phone').innerHTML=phoneView();
 }
-/* failed / cap share the OCR-only receipt: receipt() returns the blank Shufersal model for any step it doesn't fill */
+/* failed shares the OCR-only receipt: receipt() returns the blank Shufersal model for any step it doesn't fill */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  const p=b.parentElement.id;if(['alt','lang','theme'].includes(p)){S[p]=b.dataset.v;if(p==='alt')setStep('entry');else render();return;}
+  const p=b.parentElement.id;if(['lang','theme'].includes(p)){S[p]=b.dataset.v;render();return;}
   if(b.dataset.step){setStep(b.dataset.step);return;}
   const a=b.dataset.act;
   if(a==='read'){S.ai=true;S.offerAnswered=true;S.step='reading';render();setTimeout(()=>{if(S.step==='reading'){S.step='filled';render();}},1600);}
