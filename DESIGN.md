@@ -34,6 +34,7 @@ Pick by role, never by hex. Components read `theme.css` tokens. `hosted.css` rea
 | On a filled status ink | `--on-status` | `canvas` | text on a danger button or a completed step: white fails once the inks turn light in dark mode |
 | Focus | `--focus-ring`; `--focus-ring-on-fill` | `focus` | the inset ring on unfilled controls; filled buttons get the outer ring |
 | Profile rings | `--profile-ring-1…6` | `ring1…6` | the You island avatar only, picked by a hash of the profile id (`ringColorOf`) |
+| Logo plate | `--hp-logo-plate`, `--hp-logo-plate-edge` | `paperWhite`, `fieldBg`; dark: `ink`, `lavenderInk` | the circle under a profile's issuer logo (`ProfileLogo`): print logos are often PNGs with a clear ground, so they sit on paper in both themes, a softer cream in dark. The phone's `MLogoPlate` has the same values |
 | Mark | `--mark-*` | `markDot`, `markLavender`, `markRose`, `markPeach` | the bloom loader only |
 
 One colour, one meaning:

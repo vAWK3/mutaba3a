@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-02 — Profile logos sit on a paper plate in light and dark
+A profile's issuer logo (MUT-646) is made for print and is often a PNG with a clear ground, so dark ink vanished on the dark theme. `.hp-profile-logo` is now a 28px circle on `--hp-logo-plate` (white to a faint lavender in light; a softer cream in dark, so it doesn't glare), inset 4px so a square logo keeps its corners, with a hairline edge in light only. Same plate on the phone (`MLogoPlate`, Flutter `fix/profile-logo-backdrop`).
+- **Files.** `src/hosted/hosted.css`, `DESIGN.md`.
+- **Tests.** `src/hosted/components/__tests__/ProfileLogoPlate.test.ts` (circle, plate, inset; the plate is set for light, OS dark and forced dark).
+
 ## 2026-12-02 — Create an account from the phone, carrying the partner code (MUT-1044, epic MUT-579, API 1.239.0-partner, ADR-378)
 Stacked on MUT-1019/1020 (580+581+582+585), dark behind `DEVICE_SIGNUP` (refused without `SELF_SIGNUP_ENABLED` and `OPEN_SIGNUP`). **Migration `20261202160000_mut1044_device_signup`** (additive: `users.signedUpVia`). Phone side: Flutter `feature/mut-584-join-link` 20fd8c17. Written, not yet run (code-only pass).
 - **API:** `POST /v1/device-sign-in-codes` takes `partnerCode` (a create ask): 5 a day per client address, the domain screen (400 EMAIL_NOT_ACCEPTED), floor + screen budget; an unknown address gets a SIGNUP link derived from address + code (never sent) and the code by mail, under a 200/day server-wide create-mail cap. `POST /v1/device-sessions/code` takes optional `defaultCurrency`/`timezone`; a create code makes the account (ACTIVE on Starter, verified, random password, `signedUpVia` DEVICE_CODE, referral per ADR-374), 3 a day per client address, and answers `referred` (program on). No terms recorded: Me reports them due. Later codes reach the account; Me `ownSignIn` true, `ownPassword` false.
