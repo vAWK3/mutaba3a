@@ -4745,7 +4745,8 @@ export const ReceiptFilingStatusSchema = z
   .enum(['TO_REVIEW', 'FILED'])
   .openapi('ReceiptFilingStatus', { description: 'MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.' });
 
-const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor']);
+/** MUT-1009: `ai`, a field the AI fallback read (additive since 1.233.0-mut1009). */
+const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai']);
 const suggestedField = <T extends z.ZodTypeAny>(value: T) => z.object({ value, source: suggestionSource, confidence: z.number().min(0).max(1) });
 const minorUnits = z.string().regex(/^(0|[1-9]\d{0,17})$/, 'minor units, digits only, no leading zeros');
 
@@ -4804,7 +4805,7 @@ export const ExpenseReceiptSchema = z
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
     reading: ReceiptReadingSchema.nullable().openapi({
-      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441.",
+      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
   })
   .openapi('ExpenseReceipt');
@@ -5121,6 +5122,7 @@ export const MoveExpenseResponseSchema = z
   .openapi('MoveExpenseResponse', { description: 'The expense on its new profile (same id) with its receipts, the profile it left, and what changed' });
 
 const fieldEditRate = z.object({ suggested: z.number().int(), edited: z.number().int() });
+const fieldEditRates = z.object({ date: fieldEditRate, amount: fieldEditRate, currency: fieldEditRate, vendor: fieldEditRate });
 
 export const ReceiptEditRatesQuerySchema = z.object({
   from: IsoDateSchema.openapi({ description: 'Inclusive, UTC day of approval' }),
@@ -5132,8 +5134,17 @@ export const ReceiptEditRatesSchema = z
     from: IsoDateSchema,
     to: IsoDateSchema,
     approved: z.number().int(),
-    fields: z.object({ date: fieldEditRate, amount: fieldEditRate, currency: fieldEditRate, vendor: fieldEditRate }),
+    fields: fieldEditRates,
     amountAndDate: z.object({ suggested: z.number().int(), unedited: z.number().int() }),
+    bySource: z
+      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates })
+      .openapi({ description: 'MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009).' }),
+    recheck: z
+      .object({ replaced: fieldEditRate, agreed: fieldEditRate, aiEmpty: z.number().int() })
+      .openapi({
+        description:
+          'MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR\'s; agreed: OCR\'s kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009).',
+      }),
   })
   .openapi('ReceiptEditRates', { description: 'MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile.' });
 

@@ -1,10 +1,15 @@
 import { CloudTasksClient } from '@google-cloud/tasks';
-import type { ReadDispatcher } from './dispatcher.js';
+import { readTaskName, type ReadDispatcher, type ReadPhase } from './dispatcher.js';
 
 /** MUT-441: the read job's path; the task, the sweep and the route all name it from here. */
 export const RECEIPT_READ_JOB_PATH = '/jobs/v1/receipts/read';
 /** F10: Cloud Tasks waits this long for the job route; the OCR call inside it gives up at 35 s. */
 export const READ_DISPATCH_DEADLINE_SECONDS = 60;
+/**
+ * MUT-1009: the AI read waits longer: the OCR service's image (35 s at most), then Haiku and, for a field it left empty,
+ * Sonnet (20 s each, one retry each). Under the AI read's 200 s lease, so a read still running is never claimed twice.
+ */
+export const AI_READ_DISPATCH_DEADLINE_SECONDS = 180;
 /** gRPC ALREADY_EXISTS: a task by that name exists or ran recently, so this attempt is already queued. */
 const ALREADY_EXISTS = 6;
 
@@ -49,18 +54,20 @@ export class CloudTasksDispatcher implements ReadDispatcher {
     this.url = `${options.apiOrigin.replace(/\/+$/, '')}${options.jobPath ?? RECEIPT_READ_JOB_PATH}`;
   }
 
-  async enqueue(receiptId: string, attempt: number): Promise<void> {
+  async enqueue(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): Promise<void> {
+    const idField = this.options.idField ?? 'receiptId';
+    const body = phase === 'ai' ? { [idField]: receiptId, phase } : { [idField]: receiptId };
     try {
       await this.client.createTask({
         parent: this.options.queue,
         task: {
-          name: `${this.options.queue}/tasks/${receiptId}-${attempt}`,
-          dispatchDeadline: { seconds: READ_DISPATCH_DEADLINE_SECONDS },
+          name: `${this.options.queue}/tasks/${readTaskName(receiptId, attempt, phase)}`,
+          dispatchDeadline: { seconds: phase === 'ai' ? AI_READ_DISPATCH_DEADLINE_SECONDS : READ_DISPATCH_DEADLINE_SECONDS },
           httpRequest: {
             httpMethod: 'POST',
             url: this.url,
             headers: { 'Content-Type': 'application/json' },
-            body: Buffer.from(JSON.stringify({ [this.options.idField ?? 'receiptId']: receiptId })).toString('base64'),
+            body: Buffer.from(JSON.stringify(body)).toString('base64'),
             oidcToken: { serviceAccountEmail: this.options.invokerServiceAccount, audience: this.options.audience },
           },
         },

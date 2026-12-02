@@ -197,3 +197,21 @@ features:
       - The amount's note reads "The receipt says GBP 0.18. Pick its currency."
       - Approve is refused with "Pick the currency of this receipt"; nothing is sent
       - After the pick, POST /v1/receipts/{id}/approve carries the chosen currency
+  - id: ai-fills-missing
+    title: For a person who turned AI reading on, a receipt OCR left without a vendor and a date comes back with both filled from the receipt, marked to check (MUT-1009)
+    tier: secondary
+    tickets: [MUT-1009]
+    # The portal's review treatment and the toggle are MUT-1011's, which writes the spec; manual until then.
+    manual: true
+    paths:
+      - server/src/receipts/ai/**
+      - server/src/receipts/reading/**
+      - server/ocr/app/ai_image.py
+    steps:
+      - On the local QA API with RECEIPT_AI=true and RECEIPT_AI_FAKE=true, sign in as a person on Solo with AI reading turned on under You
+      - Upload a receipt the OCR reads without a vendor and a date
+      - Wait while it reads, then open it in the review
+    expect:
+      - The receipt shows Reading… until the AI read ends (GET /v1/receipts/{id} answers reading "pending", then "done")
+      - Vendor reads "AI Test Vendor" and the date is the upload day, each with the "From the receipt — check it" hint
+      - Under You, the AI reads used this month went up by one

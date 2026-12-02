@@ -4991,6 +4991,48 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, { suggested, version: r.version + 1, readStatus: 'PENDING', readRequestedAt: now, readAttempts: 0, readFirstClaimedAt: null, readLeaseUntil: null, readFailReason: null });
       return true;
     },
+    markAiPending: async (id, now) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.status !== 'READY' || r.deletedAt || r.filingStatus !== 'TO_REVIEW' || r.approved !== null || r.readStatus === 'PENDING' || (r.aiReadStatus ?? 'NONE') !== 'NONE') return null;
+      Object.assign(r, { aiReadStatus: 'PENDING', aiReadRequestedAt: now, aiReadLeaseUntil: null });
+      return { ...r };
+    },
+    claimAiRead: async (id, now, leaseMs) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.aiReadStatus !== 'PENDING') return { kind: 'none' };
+      if (r.aiReadLeaseUntil && r.aiReadLeaseUntil >= now) return { kind: 'busy' };
+      r.aiReadLeaseUntil = new Date(now.getTime() + leaseMs);
+      r.aiReadAttempts = (r.aiReadAttempts ?? 0) + 1;
+      return { kind: 'claimed', record: { ...r } };
+    },
+    releaseAiRead: async (id) => {
+      const r = this.expReceipts.get(id);
+      if (r && r.aiReadStatus === 'PENDING') r.aiReadLeaseUntil = null;
+    },
+    finishAiRead: async (id, expectedVersion, outcome) => {
+      const r = this.expReceipts.get(id);
+      if (!r) return { kind: 'not_found' };
+      if (r.aiReadStatus !== 'PENDING') return { kind: 'not_pending' };
+      const end = (status: ReceiptReadStatus, failReason: string | null) => Object.assign(r, { aiReadStatus: status, aiReadLeaseUntil: null, aiReadFailReason: failReason });
+      if (r.deletedAt || r.filingStatus === 'FILED' || r.approved !== null) {
+        end('SKIPPED', null);
+        return { kind: 'skipped', reason: r.deletedAt ? 'deleted' : r.filingStatus === 'FILED' ? 'filed' : 'approved' };
+      }
+      if (outcome.status === 'DONE' && outcome.suggested) {
+        if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+        r.suggested = outcome.suggested;
+        r.version += 1;
+      }
+      if (outcome.status === 'DONE' && outcome.recheck) r.aiRecheck = outcome.recheck;
+      end(outcome.status, outcome.status === 'DONE' ? null : (outcome.failReason ?? null));
+      return { kind: 'saved', record: { ...r } };
+    },
+    listAiPendingForSweep: async (now, limit) =>
+      [...this.expReceipts.values()]
+        .filter((r) => r.aiReadStatus === 'PENDING' && (!r.aiReadLeaseUntil || r.aiReadLeaseUntil < now))
+        .sort((a, b) => (a.aiReadRequestedAt?.getTime() ?? 0) - (b.aiReadRequestedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
     getUploadedBy: async (userId, id) => {
       const r = this.expReceipts.get(id);
       return r && !r.deletedAt && r.uploadedByUserId === userId ? { ...r } : null;
@@ -5135,7 +5177,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     editRates: async (range) =>
       editRatesOf(
-        [...this.expReceipts.values()].flatMap((r) => (r.approved && r.approvedAt && r.approvedAt >= range.from && r.approvedAt < range.to ? [{ suggested: r.suggested, approved: r.approved }] : [])),
+        [...this.expReceipts.values()].flatMap((r) => (r.approved && r.approvedAt && r.approvedAt >= range.from && r.approvedAt < range.to ? [{ suggested: r.suggested, approved: r.approved, aiRecheck: r.aiRecheck ?? null }] : [])),
       ),
   };
 

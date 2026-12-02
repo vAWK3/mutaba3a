@@ -5,6 +5,7 @@ import { learnedBuyerIds } from '../extract/buyer.js';
 import { readReceipt } from '../extract/extract.js';
 import { fillAbsent, isCompleteSuggestion } from '../extract/merge.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../ocr-client.js';
+import type { ReceiptAiReader } from '../ai/ai-reader.js';
 import type { ReadDispatcher } from './dispatcher.js';
 
 /** R10 #10: longer than Cloud Tasks' 60 s dispatch deadline, so a read still running is never claimed twice. */
@@ -35,6 +36,8 @@ export type ReadSkipCode = ReadSkipReason | 'complete' | 'uploader_gone';
 interface Finished {
   status: ReadJobStatus;
   code?: ReadSkipCode;
+  /** The receipt as the read left it (saved), for the AI phase's hand-over. */
+  record?: ExpenseReceiptRecord;
 }
 
 export interface SweepSummary {
@@ -51,6 +54,8 @@ export interface ReceiptReadTrigger {
 
 export interface ReceiptReader extends ReceiptReadTrigger {
   readOne(receiptId: string): Promise<ReadJobStatus>;
+  /** MUT-1009: the job's `phase: 'ai'`; `none` where the AI fallback is off. */
+  readAi(receiptId: string): Promise<ReadJobStatus>;
   sweep(): Promise<SweepSummary>;
   backlog(userId?: string): Promise<number>;
 }
@@ -63,6 +68,8 @@ export interface ReceiptReaderOptions {
   dispatcher: ReadDispatcher;
   logger: Logger;
   now: () => Date;
+  /** MUT-1009: the AI fallback's phase (RECEIPT_AI). Absent or null: no AI read. */
+  ai?: ReceiptAiReader | null;
 }
 
 /**
@@ -101,6 +108,7 @@ export function serverReaderGeneration(readerVersion: string): number | null {
  */
 export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReader {
   const { store, storage, ocr, dispatcher, logger, now } = options;
+  const ai = options.ai ?? null;
   const receipts = store.expenseReceipts;
 
   /** F5: a receipt whose uploader is gone never reads. MUT-659: every other uploader's does (no per-person grant). */
@@ -121,6 +129,12 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   }
 
   async function requested(receipt: ExpenseReceiptRecord, at: Date): Promise<void> {
+    // MUT-1009: nothing left for OCR to read (the phone's suggestion was complete) may still be the AI's: a phone OCR
+    // total under the re-check threshold. The AI phase asks only for an opted-in uploader.
+    if (receipt.readStatus === 'SKIPPED' && ai) {
+      await ai.afterOcr(receipt);
+      return;
+    }
     if (receipt.readStatus !== 'PENDING' || (receipt.readLeaseUntil && receipt.readLeaseUntil >= at)) return;
     await enqueue(receipt.id, receipt.readAttempts ?? 0);
   }
@@ -147,7 +161,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   /** `code` is the skip reason the caller already knows (complete, uploader_gone); the store's own wins (deleted, filed). */
   async function finish(receiptId: string, version: number, outcome: FinishReadOutcome, code?: ReadSkipCode): Promise<Finished> {
     const result = await finishRead(receiptId, version, outcome);
-    if (result.kind === 'saved') return outcome.status === 'DONE' ? { status: 'done' } : outcome.status === 'FAILED' ? { status: 'failed' } : { status: 'skipped', ...(code ? { code } : {}) };
+    if (result.kind === 'saved') {
+      const record = result.record;
+      return outcome.status === 'DONE' ? { status: 'done', record } : outcome.status === 'FAILED' ? { status: 'failed', record } : { status: 'skipped', ...(code ? { code } : {}), record };
+    }
     if (result.kind === 'skipped') return { status: 'skipped', code: result.reason };
     return { status: 'none' };
   }
@@ -168,7 +185,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
         current = result.record;
         continue;
       }
-      if (result.kind === 'saved') return outcome.status === 'DONE' ? { status: 'done', added: added.length } : { status: 'skipped', code: 'complete', added: 0 };
+      if (result.kind === 'saved') return outcome.status === 'DONE' ? { status: 'done', added: added.length, record: result.record } : { status: 'skipped', code: 'complete', added: 0, record: result.record };
       return result.kind === 'skipped' ? { status: 'skipped', code: result.reason, added: 0 } : { status: 'none', added: 0 };
     }
     await scrubbed('store_failed', () => receipts.releaseRead(claimed.id));
@@ -203,6 +220,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   }
 
   /**
+   * MUT-1009: a read that ended with the receipt saved (read, or nothing left to read) hands over to the AI phase, which
+   * asks for its own read only for an opted-in uploader and a receipt still missing a field or with an unsure total.
+   */
+  async function handOver<T extends Finished>(finished: T): Promise<T & { ai?: boolean }> {
+    if (!ai || !finished.record || (finished.status !== 'done' && !(finished.status === 'skipped' && finished.code === 'complete'))) return finished;
+    return (await ai.afterOcr(finished.record)) ? { ...finished, ai: true } : finished;
+  }
+
+  /**
    * Part B of R10 #3: whatever escapes a read (the claim, a terminal write, the release) leaves as
    * `OcrReadError('store_failed')`, so the route's error handler logs and reports a fixed message with no `cause`.
    */
@@ -220,8 +246,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     }
     const receipt = claim.record;
     const attempts = receipt.readAttempts ?? 1;
-    type Extra = { code?: OcrReadErrorCode | ReadSkipCode | 'exhausted' | 'moved'; added?: number } & Partial<FileStats>;
-    const done = ({ status, ...extra }: { status: ReadJobStatus } & Extra) => {
+    type Extra = { code?: OcrReadErrorCode | ReadSkipCode | 'exhausted' | 'moved'; added?: number; record?: ExpenseReceiptRecord; ai?: boolean } & Partial<FileStats>;
+    const done = ({ status, record: _record, ...extra }: { status: ReadJobStatus } & Extra) => {
+      // The record holds the suggestion (receipt text): never on a log line.
+      void _record;
       logger.info({ receiptId, status, attempts, durationMs: Date.now() - started, ...extra }, 'receipt read');
       return status;
     };
@@ -230,10 +258,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     if (exhausted(receipt, at, attempts - 1)) return done({ ...(await finish(receiptId, receipt.version, { status: 'FAILED', failReason: 'exhausted' })), code: 'exhausted' });
     // The uploader left since the receipt was queued (F5). MUT-659: there is no grant to lose.
     if (receipt.uploadedByUserId === null) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'uploader_gone'));
-    if (isCompleteSuggestion(receipt.suggested)) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete'));
+    if (isCompleteSuggestion(receipt.suggested)) return done(await handOver(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete')));
     try {
       const { read, identifiers, stats } = await readFile(receipt);
-      const saved = await save(receipt, read, identifiers);
+      const saved = await handOver(await save(receipt, read, identifiers));
       return done({ ...saved, ...stats });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');
@@ -261,7 +289,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       else summary.enqueueErrors += 1;
     }
     logger.info({ ...summary }, 'receipt read sweep');
-    return summary;
+    if (!ai) return summary;
+    // MUT-1009: the AI phase's waiting reads, in the same sweep.
+    const aiSummary = await ai.sweep();
+    return { enqueued: summary.enqueued + aiSummary.enqueued, failed: summary.failed + aiSummary.failed, enqueueErrors: summary.enqueueErrors + aiSummary.enqueueErrors };
+  }
+
+  /** MUT-1009: the AI phase; a leftover AI task where the fallback is off finds nothing to do. */
+  async function readAi(receiptId: string): Promise<ReadJobStatus> {
+    return ai ? ai.readAi(receiptId) : 'none';
   }
 
   /** R5, MUT-659: To-review receipts that were never read (one person's, or everyone's) are asked for once. Idempotent. */
@@ -272,5 +308,5 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     return ids.length;
   }
 
-  return { decide, requested, readOne, sweep, backlog };
+  return { decide, requested, readOne, readAi, sweep, backlog };
 }

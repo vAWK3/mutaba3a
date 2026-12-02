@@ -11,6 +11,7 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
  * MUT-441 (R-D2, R8): the one read job.
  *
  *   POST /jobs/v1/receipts/read  {receiptId}   Cloud Tasks: read that receipt now
+ *   POST /jobs/v1/receipts/read  {receiptId, phase: 'ai'}   MUT-1009: the AI fallback's read of it (its own task)
  *   POST /jobs/v1/receipts/read  (no body)     Cloud Scheduler, every 5 min: ask again for PENDING receipts whose
  *                                              lease is free, and give up (FAILED `exhausted`) on the ones past
  *                                              3 attempts or 30 minutes. It never reads itself (R10 #7).
@@ -26,7 +27,12 @@ export interface ReceiptReadRouteOptions {
   verifier: ReadJobVerifier | null;
 }
 
-const ReadJobRequestSchema = z.object({ receiptId: z.string().uuid() }).openapi('ReceiptReadJobRequest');
+const ReadJobRequestSchema = z
+  .object({
+    receiptId: z.string().uuid(),
+    phase: z.enum(['ocr', 'ai']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read." }),
+  })
+  .openapi('ReceiptReadJobRequest');
 const ReadJobResultSchema = z
   .object({
     status: z.enum(['done', 'skipped', 'failed', 'busy', 'none', 'retry', 'off', 'swept']).openapi({
@@ -40,6 +46,8 @@ const ReadJobResultSchema = z
     enqueueErrors: z.number().int().optional(),
   })
   .openapi('ReceiptReadJobResult');
+
+const BODY_RULE = 'The body must be {"receiptId": "<uuid>", "phase"?: "ocr" | "ai"} or empty';
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -63,7 +71,8 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
       summary: 'Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)',
       description:
         'With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion\'s empty fields. ' +
-        'With no body: ask again for every waiting receipt whose claim lapsed, and give up on those past 3 tries or 30 minutes. ' +
+        'With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback\'s read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. ' +
+        'With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. ' +
         'Google OIDC only (the queue\'s and the Scheduler\'s service accounts); the X-Job-Token does not open it.',
       security: [{ googleOidc: [] }],
       request: { body: { required: false, content: { 'application/json': { schema: ReadJobRequestSchema } } } },
@@ -82,11 +91,11 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
       try {
         parsed = JSON.parse(raw);
       } catch {
-        throw new ApiError('VALIDATION_FAILED', 'The body must be {"receiptId": "<uuid>"} or empty');
+        throw new ApiError('VALIDATION_FAILED', BODY_RULE);
       }
       const body = ReadJobRequestSchema.safeParse(parsed);
-      if (!body.success) throw new ApiError('VALIDATION_FAILED', 'The body must be {"receiptId": "<uuid>"} or empty');
-      const status = await options.reader.readOne(body.data.receiptId);
+      if (!body.success) throw new ApiError('VALIDATION_FAILED', BODY_RULE);
+      const status = body.data.phase === 'ai' ? await options.reader.readAi(body.data.receiptId) : await options.reader.readOne(body.data.receiptId);
       return status === 'retry' ? c.json({ status }, 503) : c.json({ status }, 200);
     },
   );

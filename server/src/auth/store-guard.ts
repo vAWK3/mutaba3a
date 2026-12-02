@@ -382,6 +382,12 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1013: the AI opt-in reads the person's receipts across their profiles on the unguarded store.
     getUploadedBy: 'operator',
     listAiBackfillCandidates: 'operator',
+    // MUT-1009: the AI read's phase of the read job, its sweep and the opt-in's requester, on the unguarded store.
+    markAiPending: 'operator',
+    claimAiRead: 'operator',
+    releaseAiRead: 'operator',
+    finishAiRead: 'operator',
+    listAiPendingForSweep: 'operator',
     // MUT-514: the operator's re-read command (`receipts:reread`), across every profile.
     listServerReadToReview: 'operator',
     resetForReread: 'operator',

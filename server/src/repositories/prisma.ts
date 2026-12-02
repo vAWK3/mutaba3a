@@ -216,6 +216,7 @@ import type {
   ExpenseGroupOverrideMode,
   ExpenseGroupOverrideRecord,
   ExpenseGroupRepository,
+  AiRecheck,
   ApprovedReceiptFields,
   ExpenseReceiptRecord,
   ExpenseReceiptRepository,
@@ -4334,6 +4335,58 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return count === 1;
     },
+    markAiPending: async (id, now) => {
+      // One guarded UPDATE: a receipt filed, approved or already asked for in between is left alone.
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, status: 'READY', deletedAt: null, filingStatus: 'TO_REVIEW', approved: { equals: Prisma.DbNull }, readStatus: { not: 'PENDING' }, aiReadStatus: 'NONE' },
+        data: { aiReadStatus: 'PENDING', aiReadRequestedAt: now, aiReadLeaseUntil: null },
+      });
+      return count === 1 ? toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })) : null;
+    },
+    claimAiRead: async (id, now, leaseMs) => {
+      // As claimRead: one conditional UPDATE, so two claimers can't both win.
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, aiReadStatus: 'PENDING', OR: [{ aiReadLeaseUntil: null }, { aiReadLeaseUntil: { lt: now } }] },
+        data: { aiReadLeaseUntil: new Date(now.getTime() + leaseMs), aiReadAttempts: { increment: 1 } },
+      });
+      const row = await this.prisma.expenseReceipt.findUnique({ where: { id } });
+      if (count === 1 && row) return { kind: 'claimed', record: toExpenseReceipt(row) };
+      return row?.aiReadStatus === 'PENDING' ? { kind: 'busy' } : { kind: 'none' };
+    },
+    releaseAiRead: async (id) => {
+      await this.prisma.expenseReceipt.updateMany({ where: { id, aiReadStatus: 'PENDING' }, data: { aiReadLeaseUntil: null } });
+    },
+    finishAiRead: async (id, expectedVersion, outcome) => {
+      const end = (status: 'DONE' | 'FAILED' | 'SKIPPED', failReason: string | null) => ({ aiReadStatus: status, aiReadLeaseUntil: null, aiReadFailReason: failReason });
+      // Nothing is written after filing or approval, or onto a deleted receipt (the same rule as the OCR read's F8).
+      const live = { id, aiReadStatus: 'PENDING' as const, deletedAt: null, filingStatus: 'TO_REVIEW' as const, approved: { equals: Prisma.DbNull } };
+      const failReason = outcome.status === 'DONE' ? null : (outcome.failReason ?? null);
+      const recheck = outcome.status === 'DONE' && outcome.recheck ? { aiRecheck: outcome.recheck as unknown as Prisma.InputJsonValue } : {};
+      const { count } =
+        outcome.status === 'DONE' && outcome.suggested
+          ? await this.prisma.expenseReceipt.updateMany({
+              where: { ...live, version: expectedVersion },
+              data: { ...end('DONE', null), ...recheck, suggested: outcome.suggested as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+            })
+          : await this.prisma.expenseReceipt.updateMany({ where: live, data: { ...end(outcome.status, failReason), ...recheck } });
+      const row = await this.prisma.expenseReceipt.findUnique({ where: { id } });
+      if (!row) return { kind: 'not_found' };
+      if (count === 1) return { kind: 'saved', record: toExpenseReceipt(row) };
+      if (row.aiReadStatus !== 'PENDING') return { kind: 'not_pending' };
+      if (row.deletedAt || row.filingStatus === 'FILED' || row.approved !== null) {
+        const skipped = await this.prisma.expenseReceipt.updateMany({ where: { id, aiReadStatus: 'PENDING' }, data: end('SKIPPED', null) });
+        return skipped.count === 1 ? { kind: 'skipped', reason: row.deletedAt ? 'deleted' : row.filingStatus === 'FILED' ? 'filed' : 'approved' } : { kind: 'not_pending' };
+      }
+      return { kind: 'stale', record: toExpenseReceipt(row) };
+    },
+    listAiPendingForSweep: async (now, limit) =>
+      (
+        await this.prisma.expenseReceipt.findMany({
+          where: { aiReadStatus: 'PENDING', OR: [{ aiReadLeaseUntil: null }, { aiReadLeaseUntil: { lt: now } }] },
+          orderBy: [{ aiReadRequestedAt: 'asc' }, { id: 'asc' }],
+          take: limit,
+        })
+      ).map(toExpenseReceipt),
     getUploadedBy: async (userId, id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findFirst({ where: { id, uploadedByUserId: userId, deletedAt: null } })),
     listAiBackfillCandidates: async (userId, since) =>
       (
@@ -4499,9 +4552,9 @@ export class PrismaLedgerStore implements LedgerStore {
       // memory and Prisma stores share one definition (`editRatesOf`).
       const rows = await this.prisma.expenseReceipt.findMany({
         where: { approvedAt: { gte: range.from, lt: range.to }, approved: { not: Prisma.DbNull } },
-        select: { suggested: true, approved: true },
+        select: { suggested: true, approved: true, aiRecheck: true },
       });
-      return editRatesOf(rows.map((r) => ({ suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields })));
+      return editRatesOf(rows.map((r) => ({ suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields, aiRecheck: r.aiRecheck as unknown as AiRecheck | null })));
     },
   };
 
@@ -5828,6 +5881,7 @@ function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): Expense
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,
+    aiRecheck: row.aiRecheck as unknown as AiRecheck | null,
   };
 }
 

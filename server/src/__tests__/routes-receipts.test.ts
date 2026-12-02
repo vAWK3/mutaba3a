@@ -242,6 +242,15 @@ describe('POST /v1/receipts/{id}/approve (AC2, AC3)', () => {
       approved: 1,
       fields: { date: { suggested: 1, edited: 0 }, amount: { suggested: 1, edited: 1 }, currency: { suggested: 1, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
       amountAndDate: { suggested: 1, unedited: 0 },
+      // MUT-1009: the same rates by the source of each field, and no AI re-check here.
+      bySource: {
+        qr: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 1, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+        'pdf-text': { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+        ocr: { date: { suggested: 1, edited: 0 }, amount: { suggested: 1, edited: 1 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+        vendor: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+        ai: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+      },
+      recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
     });
     expect((await h.app.request('/admin/v1/receipts/edit-rates?from=2026-10-22&to=2026-10-22', { headers: as() })).status).toBe(401);
     expect((await h.app.request('/admin/v1/receipts/edit-rates?from=2026-13-01&to=2026-13-02', { headers: admin })).status).toBe(422);
