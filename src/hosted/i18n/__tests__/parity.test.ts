@@ -10,6 +10,14 @@ describe('hosted i18n', () => {
     expect(parityProblems(en, ar)).toEqual([]);
   });
 
+  // TODO(MUT-1033): he.json is still English (or absent), so a he parity case can't pass yet. MUT-1033 unskips it: every
+  // key present, the same {var} names, no empty string except hosted.terms.englishOnly, and no value equal to en's
+  // except the allow-list (brand names, units, currency codes).
+  it.skip('has he/en parity across the whole portal dictionary (TODO MUT-1033)', async () => {
+    const he = (await import('../he.json')).default;
+    expect(parityProblems(en, he)).toEqual([]);
+  });
+
   it('has only `common` and `hosted` at the top level', () => {
     expect(Object.keys(en).sort()).toEqual(['common', 'hosted']);
   });
