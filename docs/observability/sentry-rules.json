@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "region": "de.sentry.io",
   "surfaces": ["api", "portal", "landing", "capture-app"],
   "sdk": {
@@ -15,6 +15,15 @@
     "includeLocalVariables": false
   },
   "serverReportsStatusAtLeast": 500,
+  "serverIgnoredCodes": [
+    "ATTACHMENTS_NOT_CONFIGURED",
+    "BILLING_NOT_CONFIGURED",
+    "MAILER_NOT_CONFIGURED",
+    "JOBS_NOT_CONFIGURED",
+    "OAUTH_NOT_CONFIGURED",
+    "SIGNING_NOT_CONFIGURED",
+    "FX_RATES_UNAVAILABLE"
+  ],
   "serverPrismaErrorFormat": "minimal",
   "denyHeaders": [
     "authorization",
