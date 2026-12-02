@@ -428,3 +428,26 @@ features:
       - The passkey sheet answers, then a usage-overview-YYYY-MM.csv downloads
       - The file is UTF-8 with a byte-order mark and the overview's header
       - Its Solo row has the same payers, near, at-cap and document counts as the page
+  - id: partners-report
+    title: Operator › Partners shows each partner's funnel next to the organic baseline, opens his referrals and exports the CSV
+    tickets: [MUT-1020]
+    paths:
+      - src/hosted/pages/operator/OperatorPartnersPage.tsx
+      - src/hosted/pages/operator/OperatorPartnerDrawer.tsx
+      - src/hosted/pages/operator/partnerLabels.tsx
+      - src/hosted/operator/partnerRange.ts
+      - src/hosted/data/operatorPartnerQueries.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/partners/report.ts
+    steps:
+      - A partner has three referrals (one paying, one Starter, one void) and someone signs up on their own
+      - Open Operator › Partners
+      - Choose the source Pilot, then Link
+      - Open the partner
+      - Press Export CSV with passkey
+    expect:
+      - His row shows 2 signed up, 1 paid, 50% and ₪39 on one currency line; Total and No partner rows follow
+      - Pilot lists no partner; Link brings him back
+      - The drawer lists three referrals by anonymous id with source and status, no address
+      - The passkey sheet answers, then partners-YYYY-MM-DD-YYYY-MM-DD.csv downloads
+

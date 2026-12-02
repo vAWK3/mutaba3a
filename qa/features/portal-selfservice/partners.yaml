@@ -3,9 +3,12 @@ area: partners
 title: The accountant partner program on the live API (links, attribution, the operator's view)
 tier: secondary
 # MUT-580 (epic MUT-579, ADR-374, plan .claude/designs/mut-579/plan.md): a partner's /join link and the referral every
-# new account made through it gets. API-level until the /join page (MUT-1019), the Partner page (MUT-583) and the
-# operator's Partners page (MUT-1020) ship; their flows join this file then.
+# new account made through it gets. API-level until the Partner page (MUT-583) ships; the /join page (MUT-1019) is below,
+# the operator's Partners page (MUT-1020) is in operator.yaml.
 paths:
+  - src/hosted/pages/join/**
+  - src/hosted/pages/auth/SignupPage.tsx
+  - src/hosted/pages/auth/EmailLinkForm.tsx
   - server/src/partners/attribution.ts
   - server/src/partners/codes.ts
   - server/src/partners/program.ts
@@ -35,3 +38,34 @@ features:
       - The accountant's link is /join/<code>, the code opens ({valid:true}), his counts are all 0
       - The person's account is created as usual
       - Referral source PARTNER_LINK, status SIGNED_UP, the accountant named; the accountant's counts show 1 signed up
+  - id: join-link
+    title: A client opens a partner's /join link, signs up, and the operator sees the referral
+    tier: secondary
+    tickets: [MUT-1019]
+    paths:
+      - src/hosted/pages/join/JoinPage.tsx
+      - src/hosted/pages/auth/SignupPage.tsx
+      - src/hosted/pages/auth/EmailLinkForm.tsx
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/session/SessionBridge.tsx
+    steps:
+      - Open /join/<code> signed out on a 375 px phone
+      - Complete the sign-up
+      - The operator opens the new account's partner facts
+    expect:
+      - Create your account with "Invited by your accountant" above the title, the email focused, the store links below the form, no cookie or storage written, no horizontal scroll
+      - The account is created as usual
+      - Referral source PARTNER_LINK, status SIGNED_UP, the partner named
+  - id: join-link-rotated
+    title: A rotated link opens the plain sign-up, nobody attributed
+    tier: secondary
+    tickets: [MUT-1019, MUT-1020]
+    paths:
+      - src/hosted/pages/join/JoinPage.tsx
+      - src/hosted/pages/operator/OperatorPartnerDrawer.tsx
+    steps:
+      - The operator presses New link in the partner's drawer and waits out the Undo
+      - Open the old /join link signed out and sign up
+    expect:
+      - The rotation is sent after the Undo window and answers 200
+      - The page shows Create your account with no invitation and no error; the partner's counts stay at 0
