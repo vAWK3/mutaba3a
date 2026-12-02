@@ -21,6 +21,13 @@ paths:
   - src/hosted/components/ProfileEditForm.tsx
   - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/Drawer.tsx
+  - src/hosted/components/Brand.tsx
+  - src/hosted/components/TermsEnglishNote.tsx
+  - src/hosted/i18n/HostedLanguageProvider.tsx
+  - src/lib/i18n/languages.ts
+  - src/lib/i18n/core.tsx
+  - src/styles/brand/fonts.css
+  - src/styles/brand/mutaba3a-theme.css
 features:
   - id: signin
     title: In Arabic, sign-in's email and password are typed left to right, on the right as before
@@ -65,6 +72,44 @@ features:
     expect:
       - The drawer fills the screen edge to edge, its title and buttons whole
       - The page does not scroll sideways
+  - id: drawer-phone-he
+    title: In Hebrew on a phone, a drawer sits wholly on screen, with no sideways scroll
+    tier: secondary
+    tickets: [MUT-686]
+    steps:
+      - Open Change password in Hebrew on a 375px-wide phone
+    expect:
+      - The drawer fills the screen edge to edge, its title and buttons whole
+      - The page does not scroll sideways
+  - id: hebrew-signin
+    title: In Hebrew, sign-in is right to left, the switch offers three languages, and Hebrew draws in IBM Plex Sans Hebrew
+    tier: secondary
+    tickets: [MUT-686]
+    steps:
+      - Open sign-in in Hebrew, signed out, and type an email
+    expect:
+      - The page is right to left with lang he, and the switch reads عربي, עברית, EN with עברית pressed
+      - The email and password fields compute left to right and keep their text on the right
+      - The body is IBM Plex Sans Hebrew, headings are Frank Ruhl Libre, and Hebrew letters and the shekel sign load from them
+  - id: hebrew-ledger
+    title: In Hebrew, payment and invoice numbers read left to right, and amounts use Western digits
+    tier: secondary
+    tickets: [MUT-686]
+    steps:
+      - Open Payments in Hebrew
+    expect:
+      - PAY-2026-0001 computes left to right and reads in order
+      - The amount reads 1,500.00 with the shekel sign and no Arabic-Indic digits
+  - id: hebrew-default
+    title: A browser whose first language is Hebrew opens the portal in Hebrew; any other opens in Arabic
+    tier: secondary
+    tickets: [MUT-686]
+    steps:
+      - Open sign-in in a browser whose languages are Hebrew then English, with nothing stored
+      - Open it again with Arabic then Hebrew, and with English only
+    expect:
+      - The first opens in Hebrew, right to left, and stores nothing
+      - Hebrew second still opens in Arabic, and English alone opens in Arabic
   - id: receipts-review-ar
     title: In Arabic, the receipt review page mirrors (the receipt on the right, the form on the left) and stacks on a phone (MUT-260 AC5)
     tier: secondary
