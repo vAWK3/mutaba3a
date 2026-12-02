@@ -415,7 +415,7 @@ features:
     expect:
       - The ledger card shows "₪1,500.00 not yet applied" with Apply
       - The drawer is titled "Apply received money", shows the ₪1,500.00 and its date instead of an amount field, has no Paid on or Method, lists the entries oldest first and reads Paid in full, Paid in full, Not reached
-      - POST /v1/payments/{id}/apply gets the two oldest entries (900.00, 600.00) and an Idempotency-Key; "Applied · ₪1,500.00 · 2 entries" is announced
+      - POST /v1/payments/{id}/apply gets the two oldest entries (900.00, 600.00) and an Idempotency-Key; the toast reads "Applied · ₪1,500.00 · 2 entries"
       - The pill is gone, Record payment offers only the third entry and no source switch
   - id: apply-received-partial
     title: Applying only part of the money received earlier says what stays unapplied (MUT-412)
@@ -429,4 +429,4 @@ features:
       - Choose Apply ₪900.00
     expect:
       - The line reads "₪600.00 stays unapplied" and Save reads Apply ₪900.00
-      - "Applied · ₪900.00 · 1 entry" is announced and the drawer closes
+      - The toast reads "Applied · ₪900.00 · 1 entry" and the drawer closes
