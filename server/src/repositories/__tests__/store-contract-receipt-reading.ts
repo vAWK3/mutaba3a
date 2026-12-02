@@ -272,9 +272,11 @@ export function describeLedgerStoreReceiptReadingContract(name: string, makeStor
       expect(await store.expenseReceipts.claimAiRead(r.id, at(20), AI_LEASE)).toEqual({ kind: 'busy' });
       // The OCR read's own state is untouched.
       expect((await store.expenseReceipts.claimRead(r.id, at(20), LEASE)).kind).toBe('none');
-      expect(await store.expenseReceipts.listAiPendingForSweep(at(20), 10)).toEqual([]);
+      // The sweep is global and a Prisma store is one database shared by every test: look at this receipt only.
+      const swept = async () => (await store.expenseReceipts.listAiPendingForSweep(at(20), 1000)).map((x) => x.id).filter((id) => id === r.id);
+      expect(await swept()).toEqual([]);
       await store.expenseReceipts.releaseAiRead(r.id);
-      expect((await store.expenseReceipts.listAiPendingForSweep(at(20), 10)).map((x) => x.id)).toEqual([r.id]);
+      expect(await swept()).toEqual([r.id]);
       const claimed = await store.expenseReceipts.claimAiRead(r.id, at(30), AI_LEASE);
       const version = claimed.kind === 'claimed' ? claimed.record.version : -1;
       const merged: ReceiptSuggestion = { ...read, vendorName: { value: 'Cafe', source: 'ai', confidence: 0.9 } };
