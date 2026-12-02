@@ -46,7 +46,9 @@ if (!url) {
     // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).
     'billing_plan_changes',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
-    'share_link_viewers']);
+    'share_link_viewers',
+    // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.
+    'plan_limit_changes']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
