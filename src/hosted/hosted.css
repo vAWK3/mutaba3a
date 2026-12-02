@@ -712,6 +712,24 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-settle-issue { display: flex; align-items: flex-start; gap: var(--space-2); margin-block-start: var(--space-4); }
 .hp-settle-issue input { margin-block-start: var(--space-1); }
 .hp-settle-note { color: var(--muted); font-size: var(--text-label); margin: var(--space-4) 0 0; }
+/* MUT-1025: Record payment for several entries. Plain list rows with hairlines (MUT-85 DR12), logical properties. */
+.hp-page-header-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); margin-inline-start: auto; }
+.hp-settle-amount { font-family: var(--font-mono); }
+.hp-settle-amount-fixed { font-family: var(--font-mono); margin: 0; }
+.hp-ledger-loose { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-settle-banner { color: var(--error); font-size: var(--text-label); margin: 0 0 var(--space-3); }
+.hp-settle-rows { border: 0; padding: 0; margin: var(--space-4) 0 0; min-inline-size: 0; }
+.hp-settle-subhead { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: var(--space-4) 0 var(--space-1); }
+.hp-settle-list { list-style: none; margin: 0; padding: 0; }
+.hp-settle-row { padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.hp-settle-row-main { display: flex; align-items: flex-start; gap: var(--space-2); }
+.hp-settle-row-main input { margin-block-start: var(--space-1); flex: none; }
+.hp-settle-row-title { flex: 1; overflow-wrap: anywhere; }
+.hp-settle-row-amount { font-family: var(--font-mono); white-space: nowrap; }
+.hp-settle-row-meta, .hp-settle-row-outcome { margin: var(--space-1) 0 0; padding-inline-start: var(--space-6); font-size: var(--text-label); color: var(--ink2, var(--muted)); }
+.hp-settle-row-meta .hp-chip { margin-inline-start: var(--space-2); }
+.hp-settle-row-outcome-full { color: var(--success); }
+@media (pointer: coarse) { .hp-settle-row-main input { min-inline-size: 44px; min-block-size: 44px; margin-block-start: 0; } }
 
 /* Design 8A: the row action column stays pinned at the inline end (left in RTL) while the table scrolls. */
 .hp-table-wrapper .hp-sticky-end { position: sticky; inset-inline-end: 0; background: var(--surface); border-inline-start: 1px solid var(--border); }
@@ -2111,6 +2129,11 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-ledger-tags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 .hp-chip-due { background: var(--warning-subtle); color: var(--warning); } /* the butter chip pair (.hp-billing-chip-butter): --on-warning-subtle does not exist */
 .hp-ledger-credit { color: var(--success-text, var(--accent-text)); }
+/* MUT-1025: the line of a payment just recorded for several entries; the shared row tint (index.css) for this table. */
+.hp-ledger-table tr.row-flash > td { animation: saved-flash-fade 1.5s ease-out forwards; }
+.hp-ledger-table tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+[dir="rtl"] .hp-ledger-table tr.row-flash > td:first-child { box-shadow: inset -3px 0 0 var(--accent); }
+@media (prefers-reduced-motion: reduce) { .hp-ledger-table tr.row-flash > td { animation: none; background-color: var(--accent-subtle); } }
 @media (max-width: 720px) { .hp-ledger-table { display: block; overflow-x: auto; } }
 
 /* MUT-710: You › Account › Two-step sign-in (TwoFactorDrawer) */
@@ -2129,7 +2152,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 
 /* MUT-722: a save toast's second, quieter line (what its action is for: "Finish setting up invoicing…"). */
 .hp-toast-text { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-.hp-toast-detail { color: var(--muted); font-size: var(--text-label); }
+.hp-toast-detail { color: var(--muted); font-size: var(--text-label); white-space: pre-line; }
 
 /* MUT-735 (ADR-281): Operator › Usage. House recipes only: list rows, the month Select, meters as text with a badge. */
 .hp-operator-usage { display: grid; gap: var(--space-4); }

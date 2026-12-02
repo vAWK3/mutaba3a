@@ -1,11 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useOfferIssue } from './IssueOffer';
 import { useNavigate } from '@tanstack/react-router';
-import type { HostedProfile, SettleReceivableResponse } from '../api/client';
+import type { Currency, HostedProfile, SettleReceivableResponse } from '../api/client';
 import { incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
 import type { IncomeDrawerSearch } from '../data/filters';
 import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
 import { RecordPaymentDrawer } from './RecordPaymentDrawer';
+import { SettleClientDrawer } from './SettleClientDrawer';
 import { useMe, useWritableFor } from '../session/me';
 import { RedateDrawer } from './RedateDrawer';
 
@@ -65,13 +66,15 @@ export interface IncomeDrawerHostProps {
   onOpen: (next: IncomeDrawerSearch) => void;
   /** MUT-224: where "See this client's payments" goes; default: the client's Payments tab. */
   onSeePayments?: (customerId: string) => void;
+  /** MUT-1025: the currencies the client owes in, for Record payment for several entries (client detail only). */
+  settleCurrencies?: readonly Currency[];
 }
 
 /**
  * One drawer at a time, first match wins when a link carries several: settle, then Add income, then the re-date
  * drawers (eng review: precedence). A drawer the gate doesn't offer here renders nothing.
  */
-export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments }: IncomeDrawerHostProps) {
+export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [] }: IncomeDrawerHostProps) {
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
   const writable = useWritableFor(profile);
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -95,6 +98,26 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
           focusAfterSettle(receivableId, result);
           onClose();
         }}
+      />
+    );
+  }
+  // MUT-1025: one payment for several of this client's entries; closes back to the header's Record payment.
+  if (drawer.settleClient && canSettle && defaultCustomerId) {
+    const currency = drawer.settleClient;
+    return (
+      <SettleClientDrawer
+        profile={profile}
+        customerId={defaultCustomerId}
+        currency={currency}
+        currencies={settleCurrencies.includes(currency) ? settleCurrencies : [...settleCurrencies, currency]}
+        onCurrencyChange={(next) => onOpen({ settleClient: next })}
+        // MUT-412: money received earlier as the source (`applyPayment`); switching it keeps the currency.
+        applyPaymentId={drawer.applyPayment}
+        onSourceChange={(paymentId) => onOpen({ settleClient: currency, ...(paymentId ? { applyPayment: paymentId } : {}) })}
+        onClose={onClose}
+        onSaved={onClose}
+        onRecordExtra={() => onOpen({ newIncome: 'received' })}
+        onIssueReceipt={(receivableId) => onOpen({ settle: receivableId })}
       />
     );
   }

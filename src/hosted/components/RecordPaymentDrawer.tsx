@@ -1,7 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
-import { Button } from '../../components/ui/Button';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
 import type { HostedProfile, PaymentMethod, Receivable, SettleAndIssueResponse, SettleReceivableResponse } from '../api/client';
@@ -17,7 +15,8 @@ import { Empty, QueryView, Skeleton } from './QueryView';
 import { useToast } from './Toast';
 import { mapSettleError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
-import { PAYMENT_METHODS, amountError, parseIncomeAmount, settleLine } from './incomeForm';
+import { amountError, parseIncomeAmount, settleLine } from './incomeForm';
+import { SettleFields, SettleFooter } from './SettleFields';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -66,14 +65,13 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled 
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        <div className="drawer-footer-right">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form={FORM_ID} disabled={!receivable || !isSettleable(receivable) || blocked} aria-disabled={saving || undefined}>
-            {saving ? t('common.saving') : t('hosted.settle.record')}
-          </Button>
-        </div>
+        <SettleFooter
+          formId={FORM_ID}
+          onCancel={onClose}
+          disabled={!receivable || !isSettleable(receivable) || blocked}
+          saving={saving}
+          label={t('hosted.settle.record')}
+        />
       }
     >
       <QueryView
@@ -171,7 +169,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
       const result = await (offersDocument ? settleAndIssue : settleOnly).mutateAsync({ receivableId: receivable.id, body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the currency only, never the amount or client
-      void trackPortal('payment_recorded', { currency });
+      void trackPortal('payment_recorded', { currency, entries: 1, surface: 'portal' });
       const shown = money(parsed.canonical);
       const saved = client ? t('hosted.settle.saved', { amount: shown, client: isolate(client) }) : t('hosted.settle.savedNoClient', { amount: shown });
       showToast(issueNote(result, saved), { tone: 'info' });
@@ -217,33 +215,16 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
           {amountMessage && <p className="form-error">{amountMessage}</p>}
         </div>
 
-        <div className="form-group">
-          <label className="form-label" htmlFor="hosted-settle-date">
-            {t('hosted.settle.paidOn')}
-          </label>
-          <input id="hosted-settle-date" type="date" className="input" max={today} value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />
-          {dateMessage && <p className="form-error">{dateMessage}</p>}
-        </div>
-
-        <div className="form-group">
-          <span className="form-label" id="hosted-settle-method-label">
-            {t('hosted.settle.method')}
-          </span>
-          <SegmentedControl
-            labelledBy="hosted-settle-method-label"
-            value={method}
-            onChange={setMethod}
-            options={PAYMENT_METHODS.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
-          />
-        </div>
-        {offersDocument && (
-          <label className="hp-settle-issue">
-            <input type="checkbox" checked={issueNow} disabled={documentRequired} onChange={(e) => setIssueChoice(e.target.checked)} data-testid="settle-issue" />
-            <span>
-              {documentLabel}
-            </span>
-          </label>
-        )}
+      <SettleFields
+        idPrefix="hosted-settle"
+        today={today}
+        paidAt={paidAt}
+        onPaidAtChange={setPaidAt}
+        dateMessage={dateMessage}
+        method={method}
+        onMethodChange={setMethod}
+        document={offersDocument ? { label: documentLabel, checked: issueNow, locked: documentRequired, onChange: setIssueChoice } : null}
+      />
     </form>
   );
 }

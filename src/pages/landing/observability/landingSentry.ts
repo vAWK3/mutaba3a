@@ -35,6 +35,8 @@ export interface LandingSentryConfig {
   environment: string;
   /** Tests record envelopes here instead of sending them. */
   transport?: Sentry.BrowserOptions['transport'];
+  /** MUT-1022: the origins whose scripts may report; absent = this page's own origin (tests pass [''] to take every frame). */
+  allowUrls?: string[];
 }
 
 const define = (value: string | undefined, fallback: string) => (value ? value : fallback);
@@ -50,12 +52,14 @@ const BUILD_CONFIG: LandingSentryConfig = {
 const currentRoute = () => landingRoute(window.location.pathname);
 
 /** Navigation and fetch breadcrumbs only: no console (contract), no DOM clicks (their text can be what a visitor typed). */
-const integrations = () => [
+const integrations = (allowUrls: string[]) => [
   Sentry.globalHandlersIntegration(),
   Sentry.breadcrumbsIntegration({ dom: false, sentry: false, xhr: false, fetch: true, history: true }),
   Sentry.linkedErrorsIntegration(),
   Sentry.dedupeIntegration(),
   Sentry.httpContextIntegration(),
+  // MUT-1022: only errors whose frames come from this origin; a foreign script's error has no readable message or stack.
+  Sentry.eventFiltersIntegration({ allowUrls, disableErrorDefaults: true }),
 ];
 
 /** The shared options, with the per-page cap counting only events that actually leave (eng R2). */
@@ -83,7 +87,7 @@ function landingOptions(config: LandingSentryConfig): Sentry.BrowserOptions {
 export function startLandingSentry(config: LandingSentryConfig = BUILD_CONFIG): LandingReporter {
   Sentry.init({
     ...landingOptions(config),
-    integrations: integrations(),
+    integrations: integrations(config.allowUrls ?? [window.location.origin]),
     ...(config.transport ? { transport: config.transport } : {}),
   });
   return {

@@ -128,6 +128,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/CategoriesDrawer.tsx': { auto: 3 },
   'src/hosted/components/ConversionDrawer.tsx': { ltr: 2 },
   'src/hosted/components/RecordPaymentDrawer.tsx': { ltr: 1 },
+  // MUT-1025: the lump sum's amount field, and each row's amount (<bdi dir="ltr">).
+  'src/hosted/components/SettleClientDrawer.tsx': { ltr: 2 },
   // MUT-453: Reduce amount owed's amount field, like Record payment's.
   'src/hosted/components/CorrectionPane.tsx': { ltr: 1 },
   'src/hosted/components/expenseForm/ExpenseAllocationNumberRow.tsx': { ltr: 1 }, // MUT-557: the allocation number, a code
