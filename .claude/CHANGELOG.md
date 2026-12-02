@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-02 — Vertex AI access for the receipt AI fallback, dark (MUT-1014, epic MUT-1006)
+Terraform `receipt_ai.tf`: with `server_ocr_enabled` and `receipt_ai_enabled` (default false) it enables `aiplatform.googleapis.com`, grants the API's service account `roles/aiplatform.user` and nothing else, and sets `RECEIPT_AI`, `VERTEX_PROJECT`, `VERTEX_LOCATION=eu`, `RECEIPT_AI_MODEL`, `RECEIPT_AI_ESCALATION_MODEL` on the API (off: `RECEIPT_AI=false` only). `config.ts` refuses `RECEIPT_AI` without `SERVER_OCR` or `VERTEX_PROJECT`, `RECEIPT_AI_FAKE` and a non-`eu` location on production and staging. The receipt-ocr egress lock is untouched. Operator steps (privacy policy live, Model Garden terms, `terraform plan`, apply) are in `docs/operations/before-release.md`.
+- Files: `server/infrastructure/terraform/{receipt_ai.tf,main.tf,variables.tf,production.tfvars.example,tests/receipt_ai.tftest.hcl}`, `server/src/config.ts`, `server/src/__tests__/config.test.ts`, `server/.env.example`.
+
+
+
 ## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
 The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
 - Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.

@@ -277,6 +277,22 @@ const envSchema = z.object({
    * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
+   * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
+   * VERTEX_PROJECT to call Vertex (the QA fake model needs neither). Ships dark: only "true" turns it on. Whose receipts
+   * may go is the API's own gate (opt-in, plan, cap; MUT-1013), never this switch alone.
+   */
+  RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1014: the GCP project Vertex AI calls bill to and run in (Terraform: project_id). */
+  VERTEX_PROJECT: z.string().min(1).optional(),
+  /** MUT-1014: the Vertex location. `eu` is the multi-region endpoint, so processing stays in the EU; production and staging refuse anything else. */
+  VERTEX_LOCATION: z.string().min(1).default('eu'),
+  /** MUT-1014: model ids as Vertex's Model Garden names them. The first read, then the one for fields it left empty. */
+  RECEIPT_AI_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  RECEIPT_AI_ESCALATION_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
+  /** MUT-1014: QA's fake model in place of Vertex (no network). Refused on production and staging. Only "true" turns it on. */
+  RECEIPT_AI_FAKE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-441: the receipt-ocr service (https on Cloud Run, called with an ID token; or a local sidecar on http://localhost). */
   OCR_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https, or http on localhost').optional(),
   /** MUT-441 (F3): the Cloud Tasks queue for reads, projects/<p>/locations/<l>/queues/<q>. Unset = reads run in this process (dev, QA). */
@@ -631,6 +647,12 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   };
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
+  // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
+  const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
+  if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
+  if (config.RECEIPT_AI && !config.RECEIPT_AI_FAKE && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
+  if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  if (deployedEnv && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);
   }
