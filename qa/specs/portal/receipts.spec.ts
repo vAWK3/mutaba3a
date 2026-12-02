@@ -1,5 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
+import { openYou } from '../../support/you';
 import { FakeApi, STORAGE, category, expense, libraryReceipt } from '../../support/portalApi';
 
 /**
@@ -533,5 +534,88 @@ test('A receipt in a currency MTB3A doesn\'t take says so, and Approve is refuse
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}/receipts$`));
     expect(api.last('POST', approve)?.body).toMatchObject({ amount: '0.18', currency: 'EUR' });
+  });
+});
+
+/** MUT-1011 (epic MUT-1006): a paid person whose receipt the OCR left half empty is offered the AI read, once. */
+const aiRead = {
+  vendorName: { value: 'Cafe Yafa', source: 'ai', confidence: 0.9 },
+  totalMinor: { value: '4200', source: 'ai', confidence: 0.9 },
+  currency: { value: 'ILS', source: 'ai', confidence: 0.9 },
+  categoryId: { value: groceries.id, source: 'ai', confidence: 0.8 },
+};
+
+function aiWorld(receiptAi: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
+  const personal = { ...office('99999999-9999-4999-8999-99999999999a', 'Personal'), isPersonalDefault: true };
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio'), personal],
+    categories: [groceries, travel],
+    paid: { plan: 'solo' },
+    receiptAi: { ...receiptAi, aiRead },
+    receipts: [libraryReceipt(1, { filename: 'cafe.jpg', suggested: { readerVersion: 'ocr-1', date: { value: '2026-10-24', source: 'ocr', confidence: 0.9 } } })],
+  });
+}
+
+test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, with a category, and Approve files them', { tag: '@portal.receipts.ai-opt-in-fills' }, async ({ page, step }) => {
+  const api = aiWorld();
+  const first = libraryReceipt(1).id;
+  const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
+
+  await step('Open a receipt the OCR read only a date from', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
+    await expect(page.getByLabel('Date')).toHaveValue('2026-10-24');
+    await expect(page.getByLabel('Vendor')).toHaveValue('');
+  });
+
+  await step('The review offers "Fill the gaps with AI" and names where the receipt goes', async () => {
+    await expect(offer).toBeVisible();
+    await expect(offer).toContainText('Google Cloud Vertex AI (EU)');
+  });
+
+  await step('Press Read', async () => {
+    await offer.getByRole('button', { name: 'Read' }).click();
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true, readFirst: first });
+  });
+
+  await step('The vendor, amount and currency fill, each marked to check, and the category is picked', async () => {
+    await expect(page.getByLabel('Vendor')).toHaveValue('Cafe Yafa');
+    await expect(page.getByLabel('Amount')).toHaveValue('42.00');
+    await expect(page.getByLabel(/^Currency/)).toHaveValue('ILS');
+    await expect(page.getByLabel('Category')).toHaveValue(groceries.id);
+    for (const field of ['vendor', 'amount']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
+    await expect(offer).toBeHidden();
+  });
+
+  await step('Approve and file sends what the person saw, category included', async () => {
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
+    expect(api.last('POST', new RegExp(`^/v1/receipts/${first}/approve$`))?.body).toMatchObject({ vendor: 'Cafe Yafa', amount: '42.00', categoryId: groceries.id });
+  });
+});
+
+test('AI reading: Not now hides the offer, and You › App has the switch with the month\'s count', { tag: '@portal.receipts.ai-switch' }, async ({ page, step }) => {
+  const api = aiWorld({ cap: { used: 3, limit: 100 } });
+  const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
+
+  await step('Open the half-empty receipt and press Not now', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
+    await offer.getByRole('button', { name: 'Not now' }).click();
+    await expect(offer).toBeHidden();
+    expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(1);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+  });
+
+  await step('Under You › App, "Read receipts with AI" is off', async () => {
+    await openYou(page, 'app');
+    await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  await step('Turn it on: it saves, and the row says how many reads were used', async () => {
+    await page.getByRole('switch', { name: /Read receipts with AI/ }).click();
+    await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true');
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
+    await expect(page.getByText('3 of 100 this month')).toBeVisible();
   });
 });

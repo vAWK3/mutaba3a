@@ -589,6 +589,10 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-radio { flex: none; width: 20px; height: 20px; border-radius: var(--radius-pill); border: 2px solid var(--border-strong); }
 .hp-profile-row-on .hp-radio { border: 6px solid var(--accent-solid); }
 .hp-receipt-reading { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-receipt-ai-offer { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-receipt-ai-offer-line { margin: 0; font-weight: var(--weight-medium); }
+.hp-receipt-ai-offer-consent { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-receipt-ai-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .hp-receipt-back { display: inline-flex; align-items: center; gap: var(--space-1); margin-block-end: var(--space-2); font-size: var(--text-label); }
 [dir="rtl"] .hp-receipt-back-arrow, [dir="rtl"] .hp-receipt-next-arrow { display: inline-block; transform: scaleX(-1); }

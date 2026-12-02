@@ -3,13 +3,15 @@ import type { HostedProfile } from '../../api/client';
 import { AppDownloadRows } from '../../components/AppDownloadRows';
 import { LanguageSwitch, Wordmark } from '../../components/Brand';
 import { MalafatRows } from '../../components/MalafatPortal';
+import { ReceiptAiSwitchRow } from '../../components/ReceiptAiSwitchRow';
 import { UsageSwitchRow } from '../../components/UsageSwitchRow';
 import { RowGroup, RowLink } from '../../components/YouRows';
 import { useIsLocalMode } from '../../session/mode';
 import { termsHref } from '../../terms';
 
 /**
- * You › App (MUT-425; was the account menu's lower half): Language and the anonymous-usage switch (MUT-155), then
+ * You › App (MUT-425; was the account menu's lower half): Language, the anonymous-usage switch (MUT-155) and, on a paid
+ * plan, the AI receipt-reading switch (MUT-1011), then
  * Malafat on an eligible profile (MUT-191), the terms (MUT-324) and the phone apps (MUT-261), which stay last.
  * Signed out: Language and the terms only. No telemetry signed out (brief §10), and no store links: the phone app
  * can't see this device's records (MUT-285 brief §11, MUT-186 9A). The product's wordmark heads the part: the floating
@@ -33,6 +35,7 @@ export function YouApp({ profile }: { profile: HostedProfile | null }) {
           <LanguageSwitch />
         </div>
         {!local && <UsageSwitchRow />}
+        {!local && <ReceiptAiSwitchRow />}
       </RowGroup>
       {/* Signed out with no terms configured there is nothing more to show, so no empty box */}
       {(!local || termsLink) && (
