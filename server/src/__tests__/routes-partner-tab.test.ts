@@ -4,6 +4,7 @@ import { CURRENT_PARTNER_TERMS } from '../partners/terms.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import type { ReferralDraft, ReferralSource } from '../repositories/ports.js';
 import { accountantHarness, businessOf, json, person, read, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { makePartnerTermsFinal } from './helpers/partner-terms.js';
 
 /**
  * MUT-583 (epic MUT-579): the Partner tab's API. GET /v1/partner gains the five counts (no amounts), the named clients
@@ -27,6 +28,7 @@ const partnerView = async (h: AccountantHarness, p: Person) => {
 async function partnerOf(h: AccountantHarness, accept = true): Promise<Person> {
   const p = await person(h, { displayName: 'Hadi Accountant' });
   await h.store.features.grant({ userId: p.userId, feature: 'partner_program', grantedBy: 'test', at: h.now(), audit: [] });
+  await makePartnerTermsFinal(h.store);
   if (accept) expect((await h.app.request('/v1/partner/terms', json({ termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'ar' }, p.auth))).status).toBe(200);
   return p;
 }
@@ -98,7 +100,7 @@ describe('MUT-583 GET /v1/partner: counts, named clients, others', () => {
     const h = partnerHarness();
     const p = await partnerOf(h, false);
     await referee(h, p, { name: 'Café Yafa', share: true });
-    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: null });
+    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: null, termsFinal: true });
   });
 
   it('a new terms version: the older acceptance is named, and link, counts and names hide until he accepts again', async () => {
@@ -106,7 +108,7 @@ describe('MUT-583 GET /v1/partner: counts, named clients, others', () => {
     const p = await partnerOf(h, false);
     await h.store.partners.acceptTerms({ userId: p.userId, termsVersion: '2026-01-01', locale: 'ar', textSha256: 'a'.repeat(64), clientRelease: null, at: h.now() });
     await referee(h, p, { name: 'Café Yafa', share: true });
-    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: '2026-01-01' });
+    expect(await partnerView(h, p)).toEqual({ termsAccepted: false, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: '2026-01-01', termsFinal: true });
   });
 
   it('names a referee only with an ACTIVE grant to this partner; everyone else is a count; no amounts, no emails', async () => {

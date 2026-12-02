@@ -6,19 +6,20 @@ import { personSession } from '../auth/middleware.js';
 import { requestClientIp } from '../auth/sessions.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
-import { CURRENT_PARTNER_TERMS, partnerTermsAccepted } from '../partners/terms.js';
+import { CURRENT_PARTNER_TERMS, partnerTermsAccepted, partnerTermsStatusOf } from '../partners/terms.js';
 import { activePartner, ensureLink, joinUrl, linkForCode, type PartnerProgramConfig } from '../partners/program.js';
 import { runReferralSweep } from '../partners/sweep.js';
 import { partnerClientsOf } from '../partners/view.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { LedgerStore, ReferralCounts } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, JoinCodeCheckSchema, PartnerTermsAcceptRequestSchema, PartnerViewSchema, ReferralSweepSummarySchema } from '../schemas.js';
+import { ErrorEnvelopeSchema, JoinCodeCheckSchema, PartnerTermsAcceptRequestSchema, PartnerTermsStatusSchema, PartnerViewSchema, ReferralSweepSummarySchema } from '../schemas.js';
 
 /**
  * MUT-580 (epic MUT-579, ADR-374): the partner's side and the public code check.
  *
  *   GET  /v1/partner                    the partner's terms state, and once accepted his link, counts, named clients (MUT-583) and others; 404 unless he is an active partner
- *   POST /v1/partner/terms              accept the current partner terms (MUT-585); idempotent
+ *   POST /v1/partner/terms              accept the current partner terms (MUT-585); idempotent; 409 TERMS_NOT_FINAL while a draft (MUT-1065)
+ *   GET  /v1/partner-terms              public: the current partner terms' version and status, DRAFT or FINAL (MUT-1065)
  *   GET  /v1/join/{code}                public: whether a /join code opens a partner's link now ({valid} only)
  *   POST /jobs/v1/partners/referral-sweep   daily: SIGNED_UP referrals past 90 days with no payment → EXPIRED
  *
@@ -72,8 +73,10 @@ export function partnerRoutes(options: PartnerRouteOptions): OpenAPIHono<AppEnv>
       const now = c.get('now')();
       const latest = await store.partners.latestTerms(user.id);
       const termsAccepted = partnerTermsAccepted(latest?.termsVersion ?? null);
+      // MUT-1065: whether the version is in force; while a draft the card shows no Accept.
+      const termsFinal = partnerTermsStatusOf(await store.partners.termsStatus(CURRENT_PARTNER_TERMS.version)).state === 'FINAL';
       // MUT-583: the version he accepted last (null: never), so the card can say "Updated terms" to a returning partner.
-      const base = { termsAccepted, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: latest?.termsVersion ?? null };
+      const base = { termsAccepted, termsVersion: CURRENT_PARTNER_TERMS.version, acceptedTermsVersion: latest?.termsVersion ?? null, termsFinal };
       // MUT-585 / MUT-583: the link, the counts and the names are shown (and the link made) only after the current terms are accepted.
       if (!termsAccepted) return c.json(base, 200);
       const [link, clients] = await Promise.all([ensureLink(store, user.id, now), partnerClientsOf(store, user.id, now)]);
@@ -91,14 +94,15 @@ export function partnerRoutes(options: PartnerRouteOptions): OpenAPIHono<AppEnv>
       path: '/v1/partner/terms',
       tags: ['Partners'],
       summary: 'Accept the current partner terms (MUT-585)',
-      description: 'Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. 404 unless he is an active partner.',
+      description:
+        'Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. While the operator has not made the version final, 409 TERMS_NOT_FINAL and nothing is written (MUT-1065). 404 unless he is an active partner.',
       security: [{ session: [] }, { deviceSession: [] }],
       request: { body: { content: { 'application/json': { schema: PartnerTermsAcceptRequestSchema } }, required: true } },
       responses: {
         200: { description: 'Accepted', content: { 'application/json': { schema: z.object({ termsVersion: z.string() }).openapi('PartnerTermsAccepted') } } },
         401: errorResponse('Not signed in'),
         404: errorResponse('Not a partner, or the partner program is off'),
-        409: errorResponse('TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it'),
+        409: errorResponse('TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it. TERMS_NOT_FINAL: the terms are still a draft'),
       },
     }),
     async (c) => {
@@ -106,8 +110,33 @@ export function partnerRoutes(options: PartnerRouteOptions): OpenAPIHono<AppEnv>
       if (!(await activePartner(store, config, user.id))) throw new ApiError('NOT_FOUND', 'Not found');
       const body = c.req.valid('json');
       if (body.termsVersion !== CURRENT_PARTNER_TERMS.version) throw new ApiError('TERMS_VERSION_STALE', 'The partner terms changed; read the current version and accept it', { current: CURRENT_PARTNER_TERMS.version });
-      await store.partners.acceptTerms({ userId: user.id, termsVersion: CURRENT_PARTNER_TERMS.version, locale: body.locale, textSha256: CURRENT_PARTNER_TERMS.sha256[body.locale], clientRelease: body.clientRelease ?? null, at: c.get('now')() });
+      // MUT-1065: nobody accepts a text that says "not in force". The store checks again under the version's lock.
+      const notFinal = () => new ApiError('TERMS_NOT_FINAL', 'The partner terms are not in force yet', { version: CURRENT_PARTNER_TERMS.version });
+      if (partnerTermsStatusOf(await store.partners.termsStatus(CURRENT_PARTNER_TERMS.version)).state !== 'FINAL') throw notFinal();
+      const saved = await store.partners.acceptTerms({ userId: user.id, termsVersion: CURRENT_PARTNER_TERMS.version, locale: body.locale, textSha256: CURRENT_PARTNER_TERMS.sha256[body.locale], clientRelease: body.clientRelease ?? null, at: c.get('now')(), requireFinal: true });
+      if (saved.notFinal) throw notFinal();
       return c.json({ termsVersion: CURRENT_PARTNER_TERMS.version }, 200);
+    },
+  );
+
+  // MUT-1065: the website's /partner-terms (another origin) shows the draft line or "In force from" from this answer, so
+  // making the terms final needs no deploy. Public and readable from any site, like GET /v1/self-service: it names no
+  // account, no credentials are allowed, and the request stays CORS-simple. Answers with the program off too (a DRAFT).
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/partner-terms',
+      tags: ['Partners'],
+      summary: 'Whether the current partner terms are in force (public) (MUT-1065)',
+      description: 'DRAFT until the operator makes the version final in the console; then FINAL with `finalAt`. The text itself is the website’s file for `version`, pinned by sha256.',
+      security: [],
+      responses: { 200: { description: 'The status', content: { 'application/json': { schema: PartnerTermsStatusSchema } } } },
+    }),
+    async (c) => {
+      const status = partnerTermsStatusOf(await baseStore.partners.termsStatus(CURRENT_PARTNER_TERMS.version));
+      c.header('Access-Control-Allow-Origin', '*');
+      c.header('Cache-Control', 'no-store');
+      return c.json({ version: status.version, state: status.state, finalAt: status.finalAt?.toISOString() ?? null }, 200);
     },
   );
 

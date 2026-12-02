@@ -11,6 +11,7 @@ import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/prog
 import { SlidingWindowRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { makePartnerTermsFinal } from './helpers/partner-terms.js';
 
 /**
  * MUT-1044 (ADR-378, epic MUT-579): the phone's Create an account. A create ask (POST /v1/device-sign-in-codes with a
@@ -109,6 +110,7 @@ async function partner(h: Harness) {
   const signIn = await h.app.request('/v1/device-sessions', json({ email, password: created.password }));
   const token = (await read(signIn)).token as string;
   const auth = { authorization: `Bearer ${token}` };
+  await makePartnerTermsFinal(h.store);
   expect((await h.app.request('/v1/partner/terms', json({ termsVersion: CURRENT_PARTNER_TERMS.version }, auth))).status).toBe(200);
   const view = await read(await h.app.request('/v1/partner', { headers: auth }));
   return { id: created.user.id as string, email, code: view.link.code as string };

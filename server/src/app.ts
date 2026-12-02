@@ -7,6 +7,7 @@ import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
 import { OPERATOR_USAGE_ROUTES, operatorUsageRoutes } from './routes/operator-usage.js';
 import { OPERATOR_PROVISIONING_ROUTES, operatorProvisioningRoutes } from './routes/operator-provisioning.js';
 import { OPERATOR_PARTNER_ROUTES, operatorPartnerRoutes } from './routes/operator-partners.js';
+import { adminPartnerTermsRoutes, PARTNER_TERMS_ADMIN_ENDPOINTS } from './routes/admin-partner-terms.js';
 import { PARTNER_ENDPOINTS, PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, partnerRoutes } from './routes/partner.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from './partners/program.js';
 import { routeKeyOf } from './usage/route-key.js';
@@ -610,7 +611,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-595: Sign in with Malafat.
     { endpoints: MALAFAT_SIGN_IN_ENDPOINTS, on: Boolean(deps.malafatSignIn), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
-    { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -927,7 +928,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
   app.route('/', operatorProvisioningRoutes(deps.store));
-  app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram }));
+  app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram, logger: deps.logger }));
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger }));
   // MUT-767 (ADR-300): the daily sweep of unclaimed provisioned accounts, on the unguarded store.
@@ -937,6 +938,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
+  // MUT-1065: the partner terms' status through the admin token (the operator console calls the same action).
+  app.route('/', adminPartnerTermsRoutes(deps.store, { logger: deps.logger }));
   app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper } }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
   // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).

@@ -9,6 +9,7 @@ import { maxEndOn } from '../../data/expenseGroups';
 import { groupsKey, useCreateGroup, useDeleteGroup, useUpdateGroup } from '../../data/expenseGroupQueries';
 import { formatDay } from '../../format/dates';
 import { Drawer } from '../Drawer';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * New group / Edit group (MUT-268 9A, 10A, 14A): name, From (today by default),
@@ -190,9 +191,8 @@ export function GroupDrawer({ profileId, today, group, onClose, onCreated, onSav
             <label className="form-label" htmlFor={`${ids}-from`}>
               {t('hosted.groups.drawer.from')}
             </label>
-            <input
+            <DateInput
               id={`${ids}-from`}
-              type="date"
               className="input"
               value={values.startOn}
               aria-invalid={Boolean(errors.startOn)}
@@ -205,9 +205,8 @@ export function GroupDrawer({ profileId, today, group, onClose, onCreated, onSav
             <label className="form-label" htmlFor={`${ids}-to`}>
               {t('hosted.groups.drawer.to')}
             </label>
-            <input
+            <DateInput
               id={`${ids}-to`}
-              type="date"
               className="input"
               value={values.stillGoing ? '' : values.endOn}
               min={values.startOn}

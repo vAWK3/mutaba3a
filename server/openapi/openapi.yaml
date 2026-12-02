@@ -7,7 +7,7 @@ info:
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -982,6 +982,7 @@ components:
                 - RECONCILE_RUNNING
                 - LINK_ORIGIN_LOOPBACK
                 - TERMS_VERSION_STALE
+                - TERMS_NOT_FINAL
                 - SETUP_LINK_UNUSABLE
                 - VALIDATION_FAILED
                 - IDEMPOTENCY_KEY_REUSED
@@ -1954,6 +1955,9 @@ components:
           type: string
           nullable: true
           description: 'MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state.'
+        termsFinal:
+          type: boolean
+          description: "MUT-1065: whether `termsVersion` is in force. While false the terms are a draft and POST /v1/partner/terms answers 409 TERMS_NOT_FINAL."
         link:
           $ref: "#/components/schemas/PartnerLink"
         counts:
@@ -1969,6 +1973,7 @@ components:
         - termsAccepted
         - termsVersion
         - acceptedTermsVersion
+        - termsFinal
     PartnerLink:
       type: object
       properties:
@@ -2071,6 +2076,28 @@ components:
       required:
         - termsVersion
       additionalProperties: false
+    PartnerTermsStatus:
+      type: object
+      properties:
+        version:
+          type: string
+          example: 2026-12-02
+        state:
+          $ref: "#/components/schemas/PartnerTermsState"
+        finalAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the operator made the version final; null while DRAFT.
+      required:
+        - version
+        - state
+        - finalAt
+    PartnerTermsState:
+      type: string
+      enum:
+        - DRAFT
+        - FINAL
     JoinCodeCheck:
       type: object
       properties:
@@ -18040,6 +18067,53 @@ components:
       required:
         - reason
       additionalProperties: false
+    OperatorPartnerTerms:
+      allOf:
+        - $ref: "#/components/schemas/PartnerTermsStatus"
+        - type: object
+          properties:
+            sha256:
+              type: object
+              additionalProperties:
+                type: string
+              description: The sha256 of each locale’s text (ar, en, he).
+            acceptances:
+              type: integer
+              minimum: 0
+              description: Partners who accepted this version. Above 0, it cannot go back to draft.
+            history:
+              type: array
+              items:
+                type: object
+                properties:
+                  state:
+                    $ref: "#/components/schemas/PartnerTermsState"
+                  sha256:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  createdBy:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                required:
+                  - state
+                  - sha256
+                  - createdBy
+                  - createdAt
+          required:
+            - sha256
+            - acceptances
+            - history
+    OperatorPartnerTermsStatusRequest:
+      type: object
+      properties:
+        state:
+          $ref: "#/components/schemas/PartnerTermsState"
+      required:
+        - state
+      additionalProperties: false
     PartnerReport:
       type: object
       properties:
@@ -22840,7 +22914,7 @@ paths:
       tags:
         - Partners
       summary: Accept the current partner terms (MUT-585)
-      description: "Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. 404 unless he is an active partner."
+      description: "Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. While the operator has not made the version final, 409 TERMS_NOT_FINAL and nothing is written (MUT-1065). 404 unless he is an active partner."
       security:
         - session: []
         - deviceSession: []
@@ -22870,11 +22944,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it"
+          description: "TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it. TERMS_NOT_FINAL: the terms are still a draft"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/partner-terms:
+    get:
+      tags:
+        - Partners
+      summary: Whether the current partner terms are in force (public) (MUT-1065)
+      description: DRAFT until the operator makes the version final in the console; then FINAL with `finalAt`. The text itself is the website’s file for `version`, pinned by sha256.
+      security: []
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerTermsStatus"
   /v1/join/{code}:
     get:
       tags:
@@ -41630,6 +41718,83 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/partner-terms:
+    get:
+      tags:
+        - Operator
+      summary: "The current partner terms: DRAFT or FINAL, the fingerprints, how many partners accepted, every status change (MUT-1065)"
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The terms’ status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPartnerTerms"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/partner-terms/status:
+    put:
+      tags:
+        - Operator
+      summary: Make the current partner terms final (in force), or back to draft (audited; no deploy) (MUT-1065)
+      description: FINAL records who, when, the version and its sha256 per locale; from then on partners can accept and /partner-terms shows "In force from". The same state again changes nothing. DRAFT is refused with 409 CONFLICT `details.reason` TERMS_ACCEPTED once any partner accepted the version. A changed wording is a new version in a release, never this switch.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorPartnerTermsStatusRequest"
+      responses:
+        "200":
+          description: The terms’ status now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPartnerTerms"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason TERMS_ACCEPTED: partners accepted this version, so it stays in force"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/partners:
     get:
       tags:
@@ -42018,6 +42183,66 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: The limits break the rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/partner-terms:
+    get:
+      tags:
+        - Admin
+      summary: The current partner terms’ status (MUT-1065)
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPartnerTerms"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The partner program is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/partner-terms/status:
+    put:
+      tags:
+        - Admin
+      summary: Make the current partner terms final, or back to draft (MUT-1065)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorPartnerTermsStatusRequest"
+      responses:
+        "200":
+          description: The status now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPartnerTerms"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The partner program is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason TERMS_ACCEPTED: partners accepted this version"
           content:
             application/json:
               schema:

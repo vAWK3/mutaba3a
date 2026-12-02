@@ -5514,3 +5514,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Updated every test asserting a changed string: `LandingPage.test.tsx`, `landingCopy.test.ts`, `landingRefresh.test.tsx`, `StarterPlan`, `ProfilesManageDrawer`, `DeskCustomers`, `OperatorAccountPage`, `views`, `destinations`, and the server's `push`, `routes-push-devices`, `routes-accountant-sweep`, `templates`, `card-failed-mail`.
 - New: `useMetaDescription.test.ts`; landing tests for the bills FAQ, the clients chapter, the meta description and the Malafat mark.
 - QA specs and yaml updated (landing, desk, operator, starter, signup, billing, plans, shell, Owed-list flows); `release-qa lint` clean; no recordings run.
+
+## 2026-12-02 — Date fields and dates in the person's language (portal)
+- Unit: `src/components/ui/__tests__/DateInput.test.tsx` — face via `formatDay` in ar/he/en, empty day, controlled and uncontrolled values, native `type="date"` + `YYYY-MM-DD` value kept, face `aria-hidden`, `showPicker` on click (not when disabled, survives a refusal), ref forwarding, `<Input type="date">` routes to DateInput with its error wiring.
+- Lint: `<input type="date">` outside DateInput fails (`DATE_LOCALE_SYNTAX`); `direction.test.ts` DIR_SITES drop the three date `dir="ltr"` sites.
+- QA: `@portal.direction.date-fields` (expense date in Arabic reads 24/11/2026 with the icon on the left; in English Nov 24, 2026 with the icon on the right; native text never visible).
+

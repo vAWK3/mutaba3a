@@ -100,6 +100,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
       'GET /v1/join/{code}',
+      'GET /v1/partner-terms',
       'GET /v1/plans', // MUT-950: the plans' limits, public data
       'GET /v1/public/fx-rates',
       'GET /v1/self-service',

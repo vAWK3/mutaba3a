@@ -6909,6 +6909,7 @@ export const PartnerViewSchema = z
     termsAccepted: z.boolean(),
     termsVersion: z.string().openapi({ example: '2026-12-02' }),
     acceptedTermsVersion: z.string().nullable().openapi({ description: 'MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state.' }),
+    termsFinal: z.boolean().openapi({ description: 'MUT-1065: whether `termsVersion` is in force. While false the terms are a draft and POST /v1/partner/terms answers 409 TERMS_NOT_FINAL.' }),
     /** Absent until the current partner terms are accepted (a new version hides it again). */
     link: PartnerLinkSchema.optional(),
     counts: PartnerCountsSchema.optional(),
@@ -6928,6 +6929,34 @@ export const PartnerTermsAcceptRequestSchema = z
   })
   .strict()
   .openapi('PartnerTermsAcceptRequest');
+
+/** MUT-1065: whether a partner terms version is in force. */
+export const PartnerTermsStateSchema = z.enum(['DRAFT', 'FINAL']).openapi('PartnerTermsState');
+
+/** GET /v1/partner-terms (public): the current partner terms' version and status, which /partner-terms renders. */
+export const PartnerTermsStatusSchema = z
+  .object({
+    version: z.string().openapi({ example: '2026-12-02' }),
+    state: PartnerTermsStateSchema,
+    finalAt: z.string().datetime().nullable().openapi({ description: 'When the operator made the version final; null while DRAFT.' }),
+  })
+  .openapi('PartnerTermsStatus');
+
+/** GET /v1/operator/partner-terms: the status, the fingerprints, how many accepted, and every change. */
+export const OperatorPartnerTermsSchema = PartnerTermsStatusSchema.extend({
+  sha256: z.record(z.string(), z.string()).openapi({ description: 'The sha256 of each locale’s text (ar, en, he).' }),
+  acceptances: z.number().int().nonnegative().openapi({ description: 'Partners who accepted this version. Above 0, it cannot go back to draft.' }),
+  history: z.array(
+    z.object({
+      state: PartnerTermsStateSchema,
+      sha256: z.record(z.string(), z.string()),
+      createdBy: z.string(),
+      createdAt: z.string().datetime(),
+    }),
+  ),
+}).openapi('OperatorPartnerTerms');
+
+export const OperatorPartnerTermsStatusRequestSchema = z.object({ state: PartnerTermsStateSchema }).strict().openapi('OperatorPartnerTermsStatusRequest');
 
 /** GET /v1/join/{code}: whether the code opens a partner's link now. Never names the partner. */
 export const JoinCodeCheckSchema = z.object({ valid: z.boolean() }).openapi('JoinCodeCheck');

@@ -53,6 +53,8 @@ if (!url) {
     'partner_links', 'referrals',
     // MUT-585: a partner's terms acceptances go with him (PURGE_USER_COLUMNS).
     'partner_terms_acceptances',
+    // MUT-1065: the partner terms' status changes are product-wide; they name no profile (createdBy is a label, as plan_limit_changes).
+    'partner_terms_status_changes',
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
     'billing_invoices']);
 

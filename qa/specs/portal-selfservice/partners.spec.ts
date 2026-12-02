@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../../server/src/legal';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, makePartnerTermsFinal, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { stubTurnstile } from '../../support/turnstile';
@@ -18,6 +18,8 @@ const PASSWORD = 'the partner long passphrase';
 /** MUT-585: the link shows only after the partner accepts the current partner terms (what the Partner tab's card does). */
 async function acceptPartnerTerms(cookie: string): Promise<void> {
   const { origin } = liveState();
+  // MUT-1065: a draft can't be accepted; the operator has made the terms final.
+  await makePartnerTermsFinal();
   const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
   const res = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
   expect(res.status).toBe(200);
@@ -184,6 +186,8 @@ test('A partner opens the Partner tab, accepts the terms, copies his link; a cli
 
   await step('The operator turns the partner program on for an accountant', async () => {
     await grantFeature(id, 'partner_program');
+    // MUT-1065: and has made the partner terms final, so the card offers Accept.
+    await makePartnerTermsFinal();
   });
 
   await step('He opens Client books › Partner: the terms card, no link yet', async () => {

@@ -143,3 +143,20 @@ features:
       - Close the account in Arabic and read the closing page
     expect:
       - Each page's dates name Levantine months, never يناير … ديسمبر, and every digit is Latin
+  - id: date-fields
+    title: A date field shows its day in the portal's language (24/11/2026 in Arabic, Nov 24, 2026 in English), never the browser's "2026 Nov 24"
+    tier: secondary
+    paths:
+      - src/components/ui/DateInput.tsx
+      - src/components/ui/DateInput.css
+      - src/components/ui/Input.tsx
+      - src/lib/dates.ts
+      - src/hosted/format/dates.ts
+      - src/components/expenses/ExpenseFormFields.tsx
+    steps:
+      - Open a new expense in Arabic and set its date to 24 November 2026
+      - Open a new expense in English and set the same date
+    expect:
+      - In Arabic the date field reads 24/11/2026 right to left, with the calendar icon at the field's left end
+      - In English the date field reads Nov 24, 2026, with the icon at the right end
+      - The browser's own date text is never visible; the field still holds 2026-11-24

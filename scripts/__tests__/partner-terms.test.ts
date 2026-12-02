@@ -8,8 +8,9 @@ import { LATEST_PARTNER_TERMS_VERSION } from '../../src/content/legal/partnerTer
 
 /**
  * MUT-585 (epic MUT-579): the server names the partner terms a partner accepts and the sha256 of their text; the
- * website serves that text at /partner-terms. This keeps the two in step. The text is a DRAFT for legal review: editing it
- * moves these fingerprints until the version is released, then it freezes like the terms of service.
+ * website serves that text at /partner-terms. This keeps the two in step. MUT-1065: whether the version is in force is the
+ * operator's status (no deploy), never in the text, so making it final never moves these fingerprints; a changed wording is
+ * a new version in a release.
  */
 const DIR = join(__dirname, '../../src/content/legal/partner-terms');
 const sha = (name: string) => createHash('sha256').update(readFileSync(join(DIR, name))).digest('hex');
@@ -28,9 +29,12 @@ describe('partner terms (MUT-585)', () => {
     expect(names).toEqual(PARTNER_TERMS_LOCALES.map((l) => `${CURRENT_PARTNER_TERMS.version}.${l}.json`).sort());
   });
 
-  it('each text says it is a draft not in force, and has the same sections in every language', () => {
-    const texts = PARTNER_TERMS_LOCALES.map((l) => JSON.parse(readFileSync(join(DIR, `${CURRENT_PARTNER_TERMS.version}.${l}.json`), 'utf8')) as { version: string; updated: string; sections: unknown[] });
-    for (const text of texts) expect(text.version).toBe(CURRENT_PARTNER_TERMS.version);
+  it('each text names its version, carries no status line (MUT-1065: the status is the API’s), and has the same sections in every language', () => {
+    const texts = PARTNER_TERMS_LOCALES.map((l) => JSON.parse(readFileSync(join(DIR, `${CURRENT_PARTNER_TERMS.version}.${l}.json`), 'utf8')) as { version: string; sections: unknown[] });
+    for (const text of texts) {
+      expect(text.version).toBe(CURRENT_PARTNER_TERMS.version);
+      expect(text).not.toHaveProperty('updated');
+    }
     expect(new Set(texts.map((x) => x.sections.length)).size).toBe(1);
   });
 });

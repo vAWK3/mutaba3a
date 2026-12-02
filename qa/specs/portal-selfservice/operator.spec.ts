@@ -28,6 +28,9 @@ import {
   seedReferralPayment,
   signUpReferred,
   voidReferral,
+  makePartnerTermsFinal,
+  partnerTermsAdmin,
+  setPartnerTermsState,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, youRow } from '../../support/you';
@@ -970,6 +973,7 @@ test('The operator opens Partners: the figures match the seeded partner, the dra
   const cookie = await liveSession(partnerEmail, PASSWORD);
   const origin = liveState().origin;
   const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
+  await makePartnerTermsFinal();
   const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
   expect(accepted.status).toBe(200);
   const { link } = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string } };
@@ -1021,5 +1025,54 @@ test('The operator opens Partners: the figures match the seeded partner, the dra
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export CSV with passkey' }).click();
     expect((await download).suggestedFilename()).toMatch(/^partners-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+});
+
+/**
+ * MUT-1065: after the adviser approves, the operator makes the partner terms final in the console, with no deploy. The
+ * live API is shared by the run: a draft is set back first when nobody has accepted yet; once a partner has, the draft
+ * state can't come back and the flow is recorded alone (`--only portal-selfservice.operator.partner-terms-final`).
+ */
+test('The operator marks the partner terms final; a partner accepts; Back to draft is gone', { tag: '@portal-selfservice.operator.partner-terms-final' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  const before = await partnerTermsAdmin();
+  test.skip(before.acceptances > 0, 'A partner already accepted these terms in this run; record this flow alone.');
+  if (before.state === 'FINAL') await setPartnerTermsState('DRAFT');
+  const origin = liveState().origin;
+  const panel = page.getByTestId('partner-terms-status');
+
+  await step('Open Operator › Partners while the terms are a draft: "Draft, not in force" and one action', async () => {
+    await operator(page);
+    await page.goto('/operator/partners');
+    await expect(panel).toContainText('Draft, not in force');
+    await expect(panel.getByRole('button', { name: 'Mark the partner terms final' })).toBeVisible();
+    expect(await (await fetch(`${origin}/v1/partner-terms`)).json()).toMatchObject({ state: 'DRAFT', finalAt: null });
+  });
+
+  await step('Press Mark the partner terms final, then Mark final with passkey: the passkey sheet, then "In force from" today', async () => {
+    await panel.getByRole('button', { name: 'Mark the partner terms final' }).click();
+    await expect(panel).toContainText('Partners can accept this version from now.');
+    await panel.getByRole('button', { name: 'Mark final with passkey' }).click();
+    await expect(panel).toContainText('In force from');
+    await expect(panel).toContainText('Accepted by 0');
+    await expect(panel.getByRole('button', { name: 'Back to draft' })).toBeVisible();
+    const status = (await (await fetch(`${origin}/v1/partner-terms`)).json()) as { state: string; finalAt: string };
+    expect(status.state).toBe('FINAL');
+    expect(Date.now() - Date.parse(status.finalAt)).toBeLessThan(10 * 60_000);
+  });
+
+  await step('A partner accepts the terms; reload: "Accepted by 1" and no Back to draft', async () => {
+    const partnerEmail = address('terms-partner', 'saleh-cpa.example');
+    const { id } = await operatorAccount(partnerEmail, 'en', PASSWORD);
+    await grantFeature(id, 'partner_program');
+    const cookie = await liveSession(partnerEmail, PASSWORD);
+    const { termsVersion, termsFinal } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string; termsFinal: boolean };
+    expect(termsFinal).toBe(true);
+    const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+    expect(accepted.status).toBe(200);
+    await page.reload();
+    await expect(panel).toContainText('Accepted by 1');
+    await expect(panel.getByRole('button', { name: 'Back to draft' })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, 'the partner terms panel');
   });
 });
