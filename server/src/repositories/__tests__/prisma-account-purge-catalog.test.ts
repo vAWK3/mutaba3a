@@ -50,7 +50,9 @@ if (!url) {
     // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.
     'plan_limit_changes',
     // MUT-580: a person's referral and partner links go with them; referrals they brought keep only a key (PURGE_USER_COLUMNS).
-    'partner_links', 'referrals']);
+    'partner_links', 'referrals',
+    // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
+    'billing_invoices']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {

@@ -63,7 +63,7 @@ if (!url) {
           `INSERT INTO billing_invoices (id, "providerInvoiceId", "userId", "amountNet", tax, currency, "paidAt", "refundedAmount", "updatedAt") VALUES ('${randomUUID()}', '${invoiceId}', '${userId}', ${amounts.net}, ${amounts.tax}, 'ILS', now(), ${amounts.refunded}, now())`,
         );
       await insert('in_1', { net: 3900, tax: 702, refunded: 4602 });
-      await expect(insert('in_1', { net: 1, tax: 0, refunded: 0 })).rejects.toThrow(/billing_invoices_providerInvoiceId_key/);
+      await expect(insert('in_1', { net: 1, tax: 0, refunded: 0 })).rejects.toThrow(/23505[\s\S]*providerInvoiceId/);
       await expect(insert('in_2', { net: 100, tax: 0, refunded: 101 })).rejects.toThrow(/billing_invoices_amounts_check/);
       await expect(insert('in_3', { net: -1, tax: 0, refunded: 0 })).rejects.toThrow(/billing_invoices_amounts_check/);
 
