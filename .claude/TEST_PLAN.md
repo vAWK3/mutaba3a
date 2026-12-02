@@ -5452,3 +5452,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `store-contract-expenses.ts`: `countsByCategory`.
 - `src/hosted/components/__tests__/CategoriesDrawer.test.tsx`: list, empty, create, name taken, archive in place.
 - QA: `qa/specs/portal/categories.spec.ts` (editor, name-taken, firm-roles, made-in).
+
+## MUT-754 (one Billing meter row)
+- `src/hosted/components/__tests__/BillingDrawer.meters.test.tsx`: Starter (80% butter, "left" line), paid (businesses line, Upgrade under the 90% row only), Pilot (same row, no Upgrade), Arabic.
+- Updated: `StarterPlan.test.tsx`, `BillingDrawer.pilot.test.tsx` (name + "N of cap"). QA: `starter-billing`, `pilot-panel`, `paid-billing` assertions (businesses row).

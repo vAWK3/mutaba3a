@@ -95,9 +95,9 @@ describe('Billing: the Pilot panel (MUT-753)', () => {
     expect(within(dialog).getByRole('heading', { name: /^Free until / })).toBeInTheDocument();
     expect(within(dialog).getByText('Business · 100% off')).toBeInTheDocument();
 
-    expect(within(dialog).getByText('12 of 250 documents')).toBeInTheDocument();
-    expect(within(dialog).getByText('31 of 500 scans')).toBeInTheDocument();
-    expect(within(dialog).getByText('1 of 3 businesses')).toBeInTheDocument();
+    expect(within(within(dialog).getByTestId('usage-line-documents')).getByText('12 of 250')).toBeInTheDocument();
+    expect(within(within(dialog).getByTestId('usage-line-scans')).getByText('31 of 500')).toBeInTheDocument();
+    expect(within(within(dialog).getByTestId('usage-line-businesses')).getByText('1 of 3')).toBeInTheDocument();
     expect(within(dialog).getByText('2 partners per business')).toBeInTheDocument();
 
     const plans = within(dialog).getByTestId('pilot-plans');
@@ -118,8 +118,8 @@ describe('Billing: the Pilot panel (MUT-753)', () => {
   it('a line turns butter from 90% and not at 89% (2B); nothing is refused', async () => {
     portal(overview({ pilot: pilot(), usage: businessUsage(225, 444) }), ent('ACTIVE', 'OPERATOR', iso(50)));
     const dialog = await screen.findByRole('dialog', { name: 'Billing' });
-    expect(await within(dialog).findByTestId('usage-line-documents')).toHaveAttribute('data-attention', 'true');
-    expect(within(dialog).getByTestId('usage-line-scans')).not.toHaveAttribute('data-attention');
+    expect(await within(dialog).findByTestId('usage-line-documents')).toHaveAttribute('data-tone', 'butter');
+    expect(within(dialog).getByTestId('usage-line-scans')).not.toHaveAttribute('data-tone');
   });
 
   it('the last 14 days: "N days left", "Ends <date>", then free Starter', async () => {
@@ -137,7 +137,7 @@ describe('Billing: the Pilot panel (MUT-753)', () => {
     expect(await within(dialog).findByRole('heading', { name: 'Pilot ended' })).toBeInTheDocument();
     expect(dialog.querySelector('[data-scene="pilot-ended"]')).not.toBeNull();
     expect(within(dialog).getByText('Starter', { selector: '.hp-billing-chip' })).toBeInTheDocument();
-    expect(within(dialog).getByTestId('usage-documents')).toHaveTextContent('1 of 3 documents');
+    expect(within(dialog).getByTestId('usage-documents')).toHaveTextContent('Documents this month1 of 3');
     expect(within(dialog).queryByRole('link', { name: 'Write to us' })).not.toBeInTheDocument();
   });
 

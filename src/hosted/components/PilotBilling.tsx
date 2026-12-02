@@ -9,6 +9,7 @@ import type { UsageLine, UsageLines } from '../data/usageLines';
 import { formatDay } from '../format/dates';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount } from './billingParts';
+import { MeterRow } from './MeterRow';
 import { sentence } from './billingText';
 
 /**
@@ -46,9 +47,11 @@ export function PlanUsageLines({ usage, titleId }: { usage: UsageLines; titleId:
       <h4 id={titleId} className="hp-starter-heading">
         {t('hosted.billing.usage.title')}
       </h4>
-      {usage.lines.map((line) => (
-        <UsageLineRow key={line.key} line={line} />
-      ))}
+      <div className="hp-meter-rows">
+        {usage.lines.map((line) => (
+          <UsageLineRow key={line.key} line={line} />
+        ))}
+      </div>
       {usage.partnersPerBusiness !== null && <p className="hp-starter-fine">{tp('hosted.billing.pilot.partners', usage.partnersPerBusiness)}</p>}
       <p className="hp-starter-fine">{t('hosted.billing.usage.resets', { date: formatDay(usage.resetsOn, language) })}</p>
     </section>
@@ -57,16 +60,7 @@ export function PlanUsageLines({ usage, titleId }: { usage: UsageLines; titleId:
 
 function UsageLineRow({ line }: { line: UsageLine }) {
   const t = useT();
-  const key = line.key === 'businesses' ? 'hosted.billing.pilot.businesses' : `hosted.billing.usage.${line.key}`;
-  const label = t(key, { used: String(line.used), cap: String(line.cap) });
-  return (
-    <div className="hp-plan-meter" data-attention={line.attention || undefined} data-testid={`usage-line-${line.key}`}>
-      <span>{label}</span>
-      <div className="hp-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={line.cap} aria-valuenow={Math.min(line.used, line.cap)}>
-        <span style={{ inlineSize: `${line.percent}%` }} />
-      </div>
-    </div>
-  );
+  return <MeterRow testId={`usage-line-${line.key}`} name={t(`hosted.billing.usage.meter.${line.key}`)} used={line.used} cap={line.cap} tone={line.attention ? 'butter' : 'plain'} />;
 }
 
 function PilotPlans({ billing, pilot }: { billing: BillingOverview; pilot: BillingPilot }) {

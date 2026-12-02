@@ -16,8 +16,9 @@ features:
   - id: pilot-panel
     title: A pilot tester signs in to the Welcome once, then Billing shows the Pilot panel with the end, the limits and the plans
     tier: secondary
-    tickets: [MUT-759, MUT-753, MUT-755, MUT-777]
+    tickets: [MUT-759, MUT-753, MUT-755, MUT-777, MUT-754]
     paths:
+      - src/hosted/components/MeterRow.tsx
       - src/hosted/components/PilotBilling.tsx
       - src/hosted/components/PilotWelcomeDrawer.tsx
       - src/hosted/shell/PilotWelcomeOpener.tsx
@@ -34,7 +35,7 @@ features:
       - The Welcome opens by itself with "Business, free until <date>", three steps on their scenes and the yes unticked
       - It closes; the server records the Welcome closed and the yes with its date
       - It does not open again
-      - Pilot, "Free until <date>", "Business · 100% off", 0 of 250 documents, 0 of 500 scans, Solo ₪39, Business ₪89, Firm ₪249 each marked Expected, one Write to us link, no Subscribe
+      - Pilot, "Free until <date>", "Business · 100% off", Documents this month 0 of 250, Scans this month 0 of 500, Solo ₪39, Business ₪89, Firm ₪249 each marked Expected, one Write to us link, no Subscribe
       - «مجاني حتى …», right to left, no horizontal scroll
   - id: pilot-ended
     title: When the pilot ends, Billing says Pilot ended with its scene
