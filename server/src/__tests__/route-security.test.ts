@@ -380,6 +380,7 @@ const SESSION_OPERATIONS = [
   'POST /v1/me/terms-acceptance',
   // MUT-418: the person's answers to the trial's card prompt (organization-independent, like GET /v1/me)
   'PATCH /v1/me/trial-prompt',
+  'PATCH /v1/me/locale',
   // MUT-333: a person closes their account, or keeps it (organization-independent, like GET /v1/me)
   'POST /v1/me/closure',
   'DELETE /v1/me/closure',
@@ -461,9 +462,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;

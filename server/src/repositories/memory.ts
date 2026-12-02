@@ -851,6 +851,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { offerMail: choice, updatedAt: at });
       return { ...u };
     },
+    setLocale: async (id, locale, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { locale, updatedAt: at });
+      return { ...u };
+    },
     updateTrialPrompt: async (id, action, at) => {
       const u = this.people.get(id);
       if (!u) return null;

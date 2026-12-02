@@ -1450,6 +1450,9 @@ export const TrialPromptChangeSchema = z
   .strict()
   .openapi('TrialPromptChange');
 
+/** MUT-684 (D18): the signed-in person's language pick, kept on the account so mails and pushes follow it. */
+export const UserLocaleChangeSchema = z.object({ locale: UserLocaleSchema }).strict().openapi('UserLocaleChange');
+
 /** MUT-370 (D2, D3): the "Add a passkey" suggestion, as the server decides it. */
 export const PasskeyPromptSchema = z
   .object({
@@ -4152,7 +4155,7 @@ export const PaymentSchema = z
     receiptNumber: z.string().nullable(),
     /** MUT-660: marked "not for invoice" (due no document; outside Invoice income). */
     notForInvoice: z.boolean(),
-    hasDocument: z.boolean().optional().openapi({ description: 'MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.238.0-mut684.' }),
+    hasDocument: z.boolean().optional().openapi({ description: 'MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.237.0-mut412.' }),
     notes: z.string().nullable(),
     status: PaymentStatusSchema,
     reversedAt: z.string().datetime().nullable(),

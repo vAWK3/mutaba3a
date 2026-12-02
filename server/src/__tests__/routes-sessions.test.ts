@@ -969,6 +969,51 @@ describe('Malafat suggestions on the account (MUT-191)', () => {
   });
 });
 
+describe('PATCH /v1/me/locale (MUT-684, D18)', () => {
+  const patch = (token: string, body: unknown, extra: Record<string, string> = SAME_ORIGIN) =>
+    ({ method: 'PATCH', headers: { 'content-type': 'application/json', ...withSession(token, extra) }, body: JSON.stringify(body) });
+
+  it.each(['he', 'en', 'ar'] as const)('round-trips %s onto the account and /v1/me', async (locale) => {
+    const h = harness();
+    const f = await firm(h);
+    const p = await person(h, f.org.id);
+    const { token } = await signIn(h, p.email, p.password);
+    const res = await h.app.request('/v1/me/locale', patch(token, { locale }));
+    expect(res.status).toBe(200);
+    expect(await read(res)).toEqual({ locale });
+    expect((await read(await h.app.request('/v1/me', { headers: withSession(token) }))).user.locale).toBe(locale);
+  });
+
+  it.each([[{}], [{ locale: 'xx' }], [{ locale: 'he', extra: 1 }], [{ locale: 3 }]])('refuses %j with 422', async (body) => {
+    const h = harness();
+    const f = await firm(h);
+    const p = await person(h, f.org.id);
+    const { token } = await signIn(h, p.email, p.password);
+    expect((await h.app.request('/v1/me/locale', patch(token, body))).status).toBe(422);
+  });
+
+  it('works from the phone app, only for the caller', async () => {
+    const h = harness();
+    const f = await firm(h);
+    const p = await person(h, f.org.id);
+    const q = await person(h, f.org.id);
+    const { token } = await deviceSignIn(h, p.email, p.password);
+    const res = await h.app.request('/v1/me/locale', { method: 'PATCH', headers: { 'content-type': 'application/json', ...withDevice(token) }, body: JSON.stringify({ locale: 'he' }) });
+    expect(res.status).toBe(200);
+    const other = await signIn(h, q.email, q.password);
+    expect((await read(await h.app.request('/v1/me', { headers: withSession(other.token) }))).user.locale).toBe('ar');
+  });
+
+  it('refuses a cross-site write and no session', async () => {
+    const h = harness();
+    const f = await firm(h);
+    const p = await person(h, f.org.id);
+    const { token } = await signIn(h, p.email, p.password);
+    expect((await h.app.request('/v1/me/locale', patch(token, { locale: 'he' }, {}))).status).toBe(403);
+    expect((await h.app.request('/v1/me/locale', { method: 'PATCH', headers: { 'content-type': 'application/json', ...SAME_ORIGIN }, body: JSON.stringify({ locale: 'he' }) })).status).toBe(401);
+  });
+});
+
 describe('PATCH /v1/me/trial-prompt (MUT-418)', () => {
   const EMPTY = { welcomedAt: null, welcomeAnswer: null, bannerSnoozedUntil: null };
   const patch = (token: string, body: unknown, extra: Record<string, string> = SAME_ORIGIN) =>

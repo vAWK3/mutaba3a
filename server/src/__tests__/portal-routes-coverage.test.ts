@@ -29,6 +29,7 @@ const CLIENT_CALLS: readonly ClientCall[] = [
   { method: 'POST', path: '/v1/account-setup/check', local: false }, // 5 — remote only (/setup is a public server page)
   { method: 'POST', path: '/v1/account-setup', local: false }, // 6 — remote only
   { method: 'PATCH', path: '/v1/me/malafat-suggestions', local: false }, // 7 — not served locally; Malafat surfaces are hidden on local profiles
+  { method: 'PATCH', path: '/v1/me/locale', local: false }, // MUT-684 — remote only: a signed-out device has no account language
   { method: 'PATCH', path: '/v1/me/trial-prompt', local: false }, // 7d — remote only (MUT-418): a device has no trial, so nothing asks
   { method: 'PATCH', path: '/v1/me/passkey-prompt', local: false }, // 7e — remote only (MUT-370): local mode has no passkeys, /v1/me says passkeyPrompt: null
   { method: 'POST', path: '/v1/me/terms-acceptance', local: false }, // 7a — remote only (MUT-324): signed out, /v1/me says terms: null and nothing asks
