@@ -201,6 +201,17 @@ export const ERROR_CODES = {
 
 export type ErrorCode = keyof typeof ERROR_CODES;
 
+/**
+ * MUT-830: codes that say a feature is deliberately off (or has nothing to serve) on this server. They are answered and
+ * logged but never reported to Sentry: a bot probing a disabled route must not spend the daily cap. Every
+ * `*_NOT_CONFIGURED` code is in by suffix, so a new one is covered; `FX_RATES_UNAVAILABLE` is added by name. The scrub
+ * contract's `serverIgnoredCodes` is the list the reporter reads; a test keeps the two equal.
+ */
+export const CONFIGURATION_STATE_CODES: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  ...(Object.keys(ERROR_CODES) as ErrorCode[]).filter((code) => code.endsWith('_NOT_CONFIGURED')),
+  'FX_RATES_UNAVAILABLE',
+]);
+
 export interface ErrorEnvelope {
   error: {
     code: ErrorCode;

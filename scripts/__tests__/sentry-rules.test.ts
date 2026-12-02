@@ -29,12 +29,17 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: 'b9bac2c54eb724756f3f0adbfa324a7baa2518e405b9e049ae93a30abc97da3f',
     fixtures: '14ead75e5e9fdf91d2627edbad24f4a8b42f70036b634cadc102109de9b9c9e9',
   },
+  // MUT-830: serverIgnoredCodes (configuration-state ApiErrors are logged, never reported).
+  '1.2.0': {
+    rules: 'fca25269a5b7f2c9c81c1652293cbfbf1180d536c5000e519a8ec7109ce39e11',
+    fixtures: '978903fe12c9cf2582793bdb3346e9096b178bc2e13a6cbdeeaf7b18ece3bebb',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];
 const FORBIDDEN_SURFACES = ['web', 'desktop', 'app', 'local'];
 const RULES_KEYS = [
-  'version', 'region', 'surfaces', 'sdk', 'serverReportsStatusAtLeast', 'serverPrismaErrorFormat', 'denyHeaders',
+  'version', 'region', 'surfaces', 'sdk', 'serverReportsStatusAtLeast', 'serverIgnoredCodes', 'serverPrismaErrorFormat', 'denyHeaders',
   'denyKeyTokens', 'requestDropFields', 'messageDropFields', 'urlFields', 'maxMessageLength', 'urlInTextPattern', 'labelledValuePattern', 'firstLineOnlyExceptionTypes', 'allowedTags', 'allowedUserKeys',
   'safeContextKeys', 'alwaysDropContextKeys', 'ignoredErrors', 'orgSettings', 'orgSensitiveFields',
 ];
@@ -169,6 +174,7 @@ type Rules = {
   surfaces?: unknown;
   sdk?: Record<string, unknown>;
   serverReportsStatusAtLeast?: unknown;
+  serverIgnoredCodes?: unknown;
   denyHeaders?: string[];
   denyKeyTokens?: string[];
   allowedTags?: string[];
@@ -471,6 +477,7 @@ describe('Sentry scrub contract (ADR-091)', () => {
   it('requires the SDK options that keep reports content-free, frame locals included (D10)', () => {
     expect(rules.sdk).toEqual(REQUIRED_SDK);
     expect(rules.serverReportsStatusAtLeast).toBe(500);
+    expect(rules.serverIgnoredCodes).toEqual(['ATTACHMENTS_NOT_CONFIGURED', 'BILLING_NOT_CONFIGURED', 'MAILER_NOT_CONFIGURED', 'JOBS_NOT_CONFIGURED', 'OAUTH_NOT_CONFIGURED', 'SIGNING_NOT_CONFIGURED', 'FX_RATES_UNAVAILABLE']);
     expect(rules.serverPrismaErrorFormat).toBe('minimal');
   });
 
