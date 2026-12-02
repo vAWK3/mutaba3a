@@ -5155,6 +5155,15 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Unit | `src/hosted/data/__tests__/pilot.test.ts` | `pilot` and `pilotEnded` panels (day 1–46, last 14 days, Starter on/off, subscription first, ended onto Starter or read-only, never over a new grant, older server); plans' currency; usage lines butter at 90% and not at 89%, over cap, no caps |
 | Drawer | `src/hosted/components/__tests__/BillingDrawer.pilot.test.tsx` | order (status, lines, plans, Write to us), Expected prices from `pilot.plans`, no Subscribe, butter at 90%, last 14 days, Pilot ended with its scene and Starter's lines, Arabic Levantine month |
 
+## MUT-761 — the Pilot panel's final prices (2026-12-02, amends ADR-330)
+
+| Level | File | What |
+|---|---|---|
+| Rule | `server/src/billing/__tests__/pilot.test.ts` | `pilotPricesFromCatalogs`: monthly list price per currency, a missing currency null, a plan with neither left out; `pilotPricesOf`: catalog final, no catalog or an empty one falls back to the file as Expected |
+| Route | `server/src/__tests__/billing-pilot-prices.test.ts` | catalog prices equal `plans[]` and `pricesExpected` false; plans not on sale, catalog failing and catalog empty give the file's prices as Expected; no more provider calls for a pilot than for anyone |
+| Drawer | `src/hosted/components/__tests__/BillingDrawer.pilot.test.tsx` | final prices without Expected and with "a month + VAT where it applies", in en and ar |
+| QA | `qa/specs/portal/pilot.spec.ts` (`@portal.pilot.pilot-final-prices`) | stubbed API, en and ar at 375 px; not yet run (QA session) |
+
 ## MUT-755 — the pilot Welcome (2026-11-27, ADR-331)
 
 | Level | File | What |
