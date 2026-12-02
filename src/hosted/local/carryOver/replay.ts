@@ -8,7 +8,7 @@ import { mintLocalSession } from '../mintLocalSession.js';
 import { LOCAL_FORMAT_VERSION, type StoredSnapshot } from '../migrations/index.js';
 import { bigintToDecimal } from './money';
 import { dependenciesOf, sourceKey, type CarryOp, type CarryOverPlan, type CarryOverReport, type ReportLine, type NotCarriedCode, type ChangeCode } from './mapFreeAppBackup';
-import type { Language } from '../../../lib/i18n/types';
+import type { UserLocale } from '../../../../server/src/repositories/ports.js';
 
 /**
  * Sends a carry-over plan through a throwaway local app (MUT-291 §3.1 E2):
@@ -40,7 +40,7 @@ export interface ReplayOptions {
   now: () => Date;
   /** The new profiles' timezone (the browser's). */
   timezone: string;
-  locale: Language;
+  locale: UserLocale;
   onProgress?: (done: number, total: number) => void;
   yieldToBrowser?: () => Promise<void>;
   /** Milliseconds, for the time slices (`performance.now` unless a test sets it). */

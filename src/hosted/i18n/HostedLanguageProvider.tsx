@@ -1,9 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { DEFAULT_LANGUAGE, I18nProvider, type Dictionary } from '../../lib/i18n/core';
+import { I18nProvider, type Dictionary } from '../../lib/i18n/core';
 import { api, setRequestLanguage } from '../api/client';
 import type { Language } from '../../lib/i18n/types';
-import { browserPrefersHebrew, hebrewUi, isPortalLanguage, resolvePortalLanguage } from '../../lib/i18n/languages';
+import { browserPrefersHebrew, isPortalLanguage, resolvePortalLanguage } from '../../lib/i18n/languages';
 import en from './en.json';
 import ar from './ar.json';
 
@@ -90,7 +90,7 @@ export function HostedLanguageProvider({ children, linkedLanguage = null }: { ch
         choice: storedChoice(),
         account: storedLanguage(PORTAL_ACCOUNT_LOCALE_KEY),
         browserHebrew: browserPrefersHebrew(),
-      }) ?? DEFAULT_LANGUAGE,
+      }),
     ),
   );
 
