@@ -30,6 +30,9 @@ import {
   HOSTED_RULES,
   LOCAL_RULES,
   bootSplashProblems,
+  isPrerendered,
+  prerenderedPageProblems,
+  sitemapLocs,
   extractOrigins,
   findForbidden,
   jszipInEntryGraph,
@@ -47,6 +50,7 @@ import {
   unresolvedUrls,
   type Rule,
 } from './bundle-rules';
+import { NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, outputFile } from '../src/pages/landing/seo/seoFiles';
 
 const DISTS = ['dist-web', 'dist-hosted'] as const;
 const distFlag = process.argv.indexOf('--dist');
@@ -112,8 +116,45 @@ function checkBootSplash(dir: string): string[] {
     const htmlPath = join(dir, name);
     if (!existsSync(htmlPath)) return [`${htmlPath} is missing`];
     const read = (path: string) => readFileSync(path, 'utf8');
-    return bootSplashProblems({ htmlPath, html: read(htmlPath), dist: dir, exists: existsSync, read }).map((problem) => `${htmlPath}: ${problem}`);
+    const html = read(htmlPath);
+    // A prerendered home page (MUT-691) shows its text instead of the splash; checkPrerendered checks it
+    if (dir === 'dist-web' && isPrerendered(html)) return [];
+    return bootSplashProblems({ htmlPath, html, dist: dir, exists: existsSync, read }).map((problem) => `${htmlPath}: ${problem}`);
   });
+}
+
+/**
+ * MUT-691 (step 5): once dist-web is prerendered (npm run build:web), robots.txt names the sitemap, every
+ * sitemap URL is a prerendered file with its head set, and the 404 page exists. A bare `vite build --mode web`
+ * (test:bundles) has the shell only, so the splash rule above applies instead.
+ */
+function checkPrerendered(): string[] {
+  const dir = 'dist-web';
+  if (!wanted(dir) || !existsSync(join(dir, 'index.html'))) return [];
+  if (!isPrerendered(readFileSync(join(dir, 'index.html'), 'utf8'))) return [];
+  const problems: string[] = [];
+  for (const name of [ROBOTS_FILE, SITEMAP_FILE, NOT_FOUND_FILE]) if (!existsSync(join(dir, name))) problems.push(`${dir}/${name} is missing`);
+  if (problems.length) return problems;
+  const sitemap = /^Sitemap:\s*(https:\/\/[^/\s]+)\/sitemap\.xml\s*$/m.exec(readFileSync(join(dir, ROBOTS_FILE), 'utf8'));
+  if (!sitemap) return [`${dir}/${ROBOTS_FILE} names no https sitemap`];
+  const origin = sitemap[1]!;
+  const listed = new Set<string>();
+  for (const loc of sitemapLocs(readFileSync(join(dir, SITEMAP_FILE), 'utf8'))) {
+    if (!loc.startsWith(`${origin}/`)) {
+      problems.push(`${dir}/${SITEMAP_FILE}: ${loc} is not on ${origin}`);
+      continue;
+    }
+    const file = join(dir, outputFile(new URL(loc).pathname));
+    listed.add(file);
+    if (!existsSync(file)) problems.push(`${dir}/${SITEMAP_FILE}: ${loc} has no page (${file})`);
+  }
+  for (const file of allFiles(dir).filter((path) => path.endsWith('.html'))) {
+    const html = readFileSync(file, 'utf8');
+    if (!isPrerendered(html)) continue;
+    for (const problem of prerenderedPageProblems(html, origin)) problems.push(`${file}: ${problem}`);
+  }
+  if (listed.size === 0) problems.push(`${dir}/${SITEMAP_FILE} lists no page`);
+  return problems;
 }
 
 /** ADR-090: why PostHog must stay out of each build's entry graph: the landing loads it lazily; the portal only after consent. */
@@ -211,6 +252,7 @@ const problems = [
   ...(wanted('dist-hosted') ? check('dist-hosted', HOSTED_RULES, allowlist.hosted) : []),
   ...DISTS.filter(wanted).flatMap(checkBrandFonts),
   ...DISTS.filter(wanted).flatMap(checkBootSplash),
+  ...checkPrerendered(),
   ...checkPosthog(),
   ...checkLocalBackendLazy(),
   ...checkSentry(),

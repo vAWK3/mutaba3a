@@ -1,0 +1,251 @@
+// MUT-691: the website's page registry, head tags, sitemap, robots, 404 and the prerender's pure half.
+// Dependency-free: `npm run seo:test` (node --test, Node 22.18+ strips the TypeScript of the SEO modules).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LANDING_LANGUAGES, localizedPath, splitLanguage, directionOf } from '../../../src/pages/landing/seo/languages.ts';
+import { sitePages, templateOf, TEMPLATE_LANGUAGES } from '../../../src/pages/landing/seo/pages.ts';
+import { alternatesOf, applyHead, headTags, httpsOrigin, pageHead } from '../../../src/pages/landing/seo/head.ts';
+import { notFoundHtml, robotsTxt, sitemapXml } from '../../../src/pages/landing/seo/seoFiles.ts';
+import {
+  PRERENDERED_ATTR,
+  inBatches,
+  isLocalRequest,
+  loadDictionary,
+  originFromRobots,
+  outputFile,
+  prerenderPlan,
+  prerenderedHtml,
+  renderedProblems,
+  translate,
+} from '../lib.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const ORIGIN = 'https://example.test';
+const TEXT = { title: 'T', description: 'D', imageAlt: 'A' };
+const page = (languages, path = '/x') => ({ path, languages, titleKey: 't', descriptionKey: 'd', inSitemap: true });
+const SHELL = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/assets/index-abc.css">
+    <title>متابعة</title>
+    <meta property="og:title" content="old">
+    <meta name="twitter:title" content="old">
+  </head>
+  <body>
+    <div id="root"><div class="boot-splash" aria-hidden="true"><picture><source srcset="/assets/mark-dark.svg"><img src="/assets/mark.svg" alt=""></picture></div></div>
+    <script type="module" src="/assets/index-abc.js"></script>
+  </body>
+</html>`;
+
+test('languages: Arabic at the root, others prefixed; the prefix splits back off', () => {
+  assert.equal(localizedPath('/', 'ar'), '/');
+  assert.equal(localizedPath('/', 'en'), '/en/');
+  assert.equal(localizedPath('/privacy', 'en'), '/en/privacy');
+  assert.equal(localizedPath('/privacy', 'he'), '/he/privacy');
+  assert.deepEqual(splitLanguage('/en/privacy'), { language: 'en', path: '/privacy' });
+  assert.deepEqual(splitLanguage('/en'), { language: 'en', path: '/' });
+  assert.deepEqual(splitLanguage('/en/'), { language: 'en', path: '/' });
+  assert.deepEqual(splitLanguage('/privacy'), { language: 'ar', path: '/privacy' });
+  assert.deepEqual(splitLanguage('/ar/privacy'), { language: 'ar', path: '/ar/privacy' }, '/ar/ is not ours');
+  assert.deepEqual(splitLanguage('/english'), { language: 'ar', path: '/english' });
+  assert.equal(directionOf('en'), 'ltr');
+  assert.equal(directionOf('he'), 'rtl');
+});
+
+test('registry: landing and legal pages in ar and en; terms versions prerendered but not in the sitemap', () => {
+  const pages = sitePages({ termsVersions: ['2026-10-26', '2026-10-19'] });
+  assert.deepEqual(pages.map((p) => p.path), ['/', '/privacy', '/terms', '/terms/2026-10-26', '/terms/2026-10-19']);
+  for (const p of pages) assert.deepEqual([...p.languages], [...LANDING_LANGUAGES]);
+  assert.deepEqual(pages.filter((p) => p.inSitemap).map((p) => p.path), ['/', '/privacy', '/terms']);
+  assert.deepEqual(pages[3].vars, { version: '2026-10-26' });
+  assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
+});
+
+test('templates: what main.tsx routes, and their languages (no Hebrew on landing pages)', () => {
+  assert.equal(templateOf('/'), '/');
+  assert.equal(templateOf('/terms/2026-10-26'), '/terms/:version');
+  assert.equal(templateOf('/terms/a/b'), null);
+  assert.equal(templateOf('/unknown'), null);
+  for (const languages of Object.values(TEMPLATE_LANGUAGES)) assert.ok(!languages.includes('he'));
+});
+
+test('hreflang: a page lists exactly its own languages plus x-default (addendum 1)', () => {
+  const two = alternatesOf(page(['ar', 'en']), ORIGIN);
+  assert.deepEqual(two.map((a) => a.hreflang), ['ar', 'en', 'x-default']);
+  assert.deepEqual(two.map((a) => a.href), [`${ORIGIN}/x`, `${ORIGIN}/en/x`, `${ORIGIN}/x`]);
+  const three = alternatesOf(page(['ar', 'en', 'he']), ORIGIN);
+  assert.deepEqual(three.map((a) => a.hreflang), ['ar', 'en', 'he', 'x-default']);
+  assert.equal(three[2].href, `${ORIGIN}/he/x`);
+});
+
+test('hreflang is reciprocal: every language version lists the same set', () => {
+  const p = page(['ar', 'en']);
+  const sets = p.languages.map((l) => JSON.stringify(pageHead(p, l, ORIGIN, TEXT).alternates));
+  assert.equal(new Set(sets).size, 1);
+});
+
+test('head: canonical, lang, dir, og:locale per language; throws on a missing language, text or bad origin', () => {
+  const p = page(['ar', 'en'], '/privacy');
+  const en = pageHead(p, 'en', ORIGIN, TEXT);
+  assert.equal(en.canonical, `${ORIGIN}/en/privacy`);
+  assert.equal(en.dir, 'ltr');
+  assert.deepEqual(en.og.find(([k]) => k === 'og:locale'), ['og:locale', 'en_US']);
+  assert.deepEqual(en.og.filter(([k]) => k === 'og:locale:alternate'), [['og:locale:alternate', 'ar_AR']]);
+  assert.deepEqual(en.og.find(([k]) => k === 'og:site_name'), ['og:site_name', 'MTB3A']);
+  assert.deepEqual(en.jsonLd, []);
+  const ar = pageHead(p, 'ar', ORIGIN, TEXT);
+  assert.equal(ar.canonical, `${ORIGIN}/privacy`);
+  assert.equal(ar.dir, 'rtl');
+  assert.throws(() => pageHead(p, 'he', ORIGIN, TEXT), /no he version/);
+  assert.throws(() => pageHead(p, 'en', ORIGIN, { ...TEXT, description: ' ' }), /title and a description/);
+  assert.throws(() => httpsOrigin('http://example.test'), /https origin/);
+  assert.throws(() => httpsOrigin('https://example.test/path'), /https origin/);
+  assert.equal(httpsOrigin('https://example.test/'), ORIGIN);
+});
+
+test('applyHead: sets lang/dir and title, replaces old card tags, escapes text', () => {
+  const head = pageHead(page(['ar', 'en'], '/'), 'en', ORIGIN, { title: 'A "$&" <b>', description: 'd & e', imageAlt: 'x' });
+  const html = applyHead(SHELL, head);
+  assert.match(html, /<html lang="en" dir="ltr">/);
+  assert.match(html, /<title>A &quot;\$&amp;&quot; &lt;b&gt;<\/title>/);
+  assert.equal((html.match(/property="og:title"/g) ?? []).length, 1);
+  assert.equal((html.match(/name="twitter:title"/g) ?? []).length, 1);
+  assert.ok(!html.includes('content="old"'));
+  assert.match(html, /<meta name="description" content="d &amp; e">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/example.test\/en\/">/);
+  assert.equal(headTags(head).filter((t) => t.includes('hreflang')).length, 3);
+  // Applying twice gives the same page: nothing piles up
+  assert.equal(applyHead(html, head), html);
+});
+
+test('sitemap: in-sitemap pages once per language, each with its alternates, XML-escaped', () => {
+  const pages = [page(['ar', 'en'], '/'), { ...page(['ar', 'en'], '/a&b') }, { ...page(['ar', 'en'], '/hidden'), inSitemap: false }];
+  const xml = sitemapXml(pages, ORIGIN);
+  assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
+  assert.match(xml, /xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml"/);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(locs, [`${ORIGIN}/`, `${ORIGIN}/en/`, `${ORIGIN}/a&amp;b`, `${ORIGIN}/en/a&amp;b`]);
+  assert.equal((xml.match(/hreflang="x-default"/g) ?? []).length, 4);
+  assert.ok(!xml.includes('hidden'));
+});
+
+test('robots: allows crawling and names the sitemap; the prerender reads the origin back from it', () => {
+  const robots = robotsTxt(ORIGIN);
+  assert.match(robots, /^User-agent: \*\nAllow: \/\n/);
+  assert.match(robots, /^Sitemap: https:\/\/example.test\/sitemap.xml$/m);
+  assert.equal(originFromRobots(robots), ORIGIN);
+  assert.throws(() => originFromRobots('User-agent: *'), /no https sitemap/);
+});
+
+test('404 page: a link home per language, Arabic first, no script, noindex', () => {
+  const html = notFoundHtml(
+    [
+      { language: 'ar', dir: 'rtl', title: 'غير موجودة', home: 'الرئيسية' },
+      { language: 'en', dir: 'ltr', title: 'Not found', home: 'Home' },
+    ],
+    'متابعة',
+  );
+  assert.match(html, /<html lang="ar" dir="rtl">/);
+  assert.match(html, /<a href="\/">الرئيسية<\/a>/);
+  assert.match(html, /<a href="\/en\/">Home<\/a>/);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.ok(!/<script/i.test(html));
+  assert.ok(html.indexOf('lang="ar"') < html.indexOf('lang="en"'));
+});
+
+test('dictionaries: every landing page has a title and description in each of its languages', () => {
+  const dir = join(ROOT, 'src/lib/i18n/translations');
+  const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
+  const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries });
+  assert.equal(plan.length, 8);
+  const files = plan.map((p) => p.file);
+  assert.deepEqual(files, [
+    'index.html', 'en/index.html', 'privacy.html', 'en/privacy.html', 'terms.html', 'en/terms.html', 'terms/2026-10-26.html', 'en/terms/2026-10-26.html',
+  ]);
+  const version = plan.find((p) => p.urlPath === '/en/terms/2026-10-26');
+  assert.match(version.head.title, /2026-10-26/);
+  for (const { head } of plan) {
+    assert.ok(head.title && head.description, head.canonical);
+    // Basel's rules for ar/en copy: no country name, no prices
+    assert.ok(!/israel|إسرائيل|₪|\$\d/i.test(`${head.title} ${head.description}`), head.canonical);
+  }
+  assert.throws(() => prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries: { ar: dictionaries.ar } }), /no dictionary/);
+});
+
+test('translate: fills placeholders; a missing key throws', () => {
+  const dictionary = { a: { b: 'v {version}' } };
+  assert.equal(translate(dictionary, 'a.b', { version: '1' }), 'v 1');
+  assert.throws(() => translate(dictionary, 'a.c', {}, 'en'), /en: no text for "a.c"/);
+});
+
+test('outputFile: pages as <path>.html, homes as index.html, no escaping the dist', () => {
+  assert.equal(outputFile('/'), 'index.html');
+  assert.equal(outputFile('/en/'), 'en/index.html');
+  assert.equal(outputFile('/privacy'), 'privacy.html');
+  assert.equal(outputFile('/en/terms/2026-10-26'), 'en/terms/2026-10-26.html');
+  assert.throws(() => outputFile('/../x'), /bad page path/);
+  assert.throws(() => outputFile('x'), /bad page path/);
+});
+
+test('isLocalRequest: only the snapshot origin, data: and blob:', () => {
+  const local = 'http://127.0.0.1:4100';
+  assert.ok(isLocalRequest(`${local}/assets/a.js`, local));
+  assert.ok(isLocalRequest('data:image/png;base64,AA', local));
+  assert.ok(!isLocalRequest('https://eu.i.posthog.com/e', local));
+  assert.ok(!isLocalRequest('https://challenges.cloudflare.com/x', local));
+  assert.ok(!isLocalRequest('http://127.0.0.1:9999/', local));
+  assert.ok(!isLocalRequest('not a url', local));
+});
+
+test('prerenderedHtml: the rendered root replaces the splash, head applied, chunk stylesheets linked once, scripts kept', () => {
+  const head = pageHead(page(['ar', 'en'], '/'), 'ar', ORIGIN, TEXT);
+  const html = prerenderedHtml(SHELL, {
+    rootHtml: '<main><h1>سجّلها قبل أن تنساها</h1><p>text</p></main>',
+    stylesheets: ['/assets/index-abc.css', '/assets/LandingPage-x.css', 'https://cdn.example/x.css'],
+    head,
+  });
+  assert.match(html, new RegExp(`<div id="root" ${PRERENDERED_ATTR}=""><main><h1>`));
+  assert.ok(!html.includes('boot-splash'));
+  assert.equal((html.match(/index-abc\.css/g) ?? []).length, 1);
+  assert.match(html, /<link rel="stylesheet" href="\/assets\/LandingPage-x.css">/);
+  assert.ok(!html.includes('cdn.example'));
+  assert.match(html, /<script type="module" src="\/assets\/index-abc.js"><\/script>/);
+  assert.match(html, /<html lang="ar" dir="rtl">/);
+  assert.throws(() => prerenderedHtml('<html><head><title></title></head><body></body></html>', { rootHtml: 'x', head }), /boot splash/);
+  assert.throws(() => prerenderedHtml(SHELL, { rootHtml: '  ', head }), /rendered nothing/);
+});
+
+test('renderedProblems: exactly one h1 and real text', () => {
+  assert.deepEqual(renderedProblems(`<h1>Title</h1><p>${'word '.repeat(20)}</p>`), []);
+  assert.deepEqual(renderedProblems('<p>no heading at all, but quite a lot of words here to read</p>'), ['has 0 <h1>, expected 1']);
+  assert.deepEqual(renderedProblems('<h1>a</h1><h1>b</h1>'), ['has 2 <h1>, expected 1', 'has almost no text']);
+});
+
+test('inBatches: runs every item, never more than the limit at once, results in order', async () => {
+  let running = 0;
+  let peak = 0;
+  const results = await inBatches([1, 2, 3, 4, 5], 2, async (n) => {
+    running++;
+    peak = Math.max(peak, running);
+    await new Promise((r) => setTimeout(r, 5));
+    running--;
+    return n * 2;
+  });
+  assert.deepEqual(results, [2, 4, 6, 8, 10]);
+  assert.equal(peak, 2);
+});
+
+test('netlify.toml: no SPA fallback, so unknown paths get the 404 page (D3)', () => {
+  const toml = readFileSync(join(ROOT, 'netlify.toml'), 'utf8');
+  assert.ok(!/from\s*=\s*"\/\*"/.test(toml), 'a /* rule would answer every path');
+  assert.ok(!/to\s*=\s*"\/index\.html"/.test(toml));
+});
+
+test('package.json: build:web prerenders after the Vite build', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  assert.match(pkg.scripts['build:web'], /vite build --mode web && tsx scripts\/prerender-web\.mjs$/);
+});

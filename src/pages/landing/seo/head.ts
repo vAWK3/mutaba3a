@@ -16,6 +16,11 @@ export const SOCIAL_CARD = { path: '/og-card-ar-1200x630.png', width: 1200, heig
 /** The site name on link previews, per language (ADR-173: English is always "MTB3A"). */
 export const SITE_NAME: Readonly<Record<SiteLanguage, string>> = { ar: 'متابعة', en: 'MTB3A', he: 'MTB3A' };
 
+/** The card's alt text on every page and language: the card shows the Arabic home headline. */
+export function cardImageAlt(arabicHomeHeadline: string): string {
+  return `${SITE_NAME.ar}: ${arabicHomeHeadline}`;
+}
+
 export interface Alternate {
   hreflang: SiteLanguage | 'x-default';
   href: string;

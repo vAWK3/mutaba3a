@@ -1,6 +1,6 @@
 [build]
   publish = "dist-web"
-  # MUT-150 (TD-084): the bundle guard runs on every Netlify build
+  # MUT-150 (TD-084): the bundle guard runs on every Netlify build; build:web prerenders the pages (MUT-691)
   command = "npm run build:web && npx tsx scripts/check-bundles.ts --dist dist-web"
 
 # MUT-382: MTB3A runs on iOS, Android and the web portal only; the free desktop apps' download page and
@@ -34,11 +34,8 @@
   to = "/"
   status = 301
 
-# SPA fallback - serve index.html for all routes
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# MUT-691 (D3): no SPA fallback. Every website page is a prerendered file (scripts/prerender-web.mjs), and
+# Netlify answers any other path with 404.html and status 404, so search engines see a real 404.
 
 # Web release standard (MUT-551) WX-4: the basic security headers on every page of the website. No CSP yet (the
 # landing loads PostHog, Sentry and Turnstile; a report-only CSP first is its own ticket), and never

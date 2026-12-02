@@ -14,6 +14,17 @@ export const SITEMAP_FILE = 'sitemap.xml';
 export const ROBOTS_FILE = 'robots.txt';
 export const NOT_FOUND_FILE = '404.html';
 
+/**
+ * The dist file a page URL is written to. Pages are `<path>.html` (Netlify serves `/privacy` from
+ * `privacy.html` with no trailing-slash redirect, so the canonical URL is the one served); a home is
+ * `index.html` in its folder (`/en/`).
+ */
+export function outputFile(urlPath: string): string {
+  if (!urlPath.startsWith('/') || urlPath.includes('..')) throw new Error(`bad page path: ${urlPath}`);
+  if (urlPath.endsWith('/')) return `${urlPath.slice(1)}index.html`;
+  return `${urlPath.slice(1)}.html`;
+}
+
 const xml = (value: string) => escapeHtml(value).replace(/'/g, '&apos;');
 
 /** Every in-sitemap page, once per language it has, each with all its alternates (x-default included). */

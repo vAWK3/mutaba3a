@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useDirection, useLanguage } from '../../../lib/i18n';
 import { LandingProviders, LANDING_DEFAULT_LANGUAGE } from '../LandingProviders';
 import { chooseLanguage } from '../../../test/language';
@@ -54,5 +54,53 @@ describe('LandingProviders language', () => {
     );
     expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl');
     expect(localStorage.getItem('mutaba3a-language')).toBe('en');
+  });
+});
+
+/** MUT-691 D2: the URL names the language; it wins over a stored choice, is never stored, and follows a switch. */
+describe('LandingProviders path language', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  function Switch({ to }: { to: 'ar' | 'en' }) {
+    const { setLanguage } = useLanguage();
+    return <button onClick={() => setLanguage(to)}>switch</button>;
+  }
+
+  it('opens /en/privacy in English without storing it', () => {
+    window.history.replaceState(null, '', '/en/privacy');
+    render(
+      <LandingProviders page={{ path: '/privacy', language: 'en' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('en ltr');
+    expect(localStorage.getItem('mutaba3a-language')).toBeNull();
+    expect(window.location.pathname).toBe('/en/privacy');
+  });
+
+  it('the root stays Arabic for a visitor who chose English', () => {
+    chooseLanguage('en');
+    render(
+      <LandingProviders page={{ path: '/', language: 'ar' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl');
+  });
+
+  it('a switch moves the address to that language\'s page, keeping the query', async () => {
+    window.history.replaceState(null, '', '/en/terms?lang=en');
+    render(
+      <LandingProviders page={{ path: '/terms', language: 'en' }}>
+        <Probe />
+        <Switch to="ar" />
+      </LandingProviders>,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl'));
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/terms?lang=en');
   });
 });
