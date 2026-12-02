@@ -359,3 +359,39 @@ features:
       - Open the firm's Receivables at ?income=<id>
     expect:
       - No row opens a drawer and no Reverse, Reduce or Cancel is offered
+  - id: settle-client-oldest-first
+    title: Record payment on a client's page pays three open entries oldest first, ₪7,400 pays two and part of the third, as one payment (MUT-1025)
+    tier: secondary
+    tickets: [MUT-1025, MUT-85]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/components/SettleFields.tsx
+      - src/hosted/data/lumpSumAllocation.ts
+      - src/hosted/components/ledger/LedgerCard.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
+      - src/lib/savedFlashStore.ts
+    steps:
+      - Open a client with three open entries (₪3,000, ₪2,000, ₪3,000) and choose Record payment in the header
+      - Type 7,400
+      - Choose Record ₪7,400.00
+    expect:
+      - The drawer is titled "Record payment · ₪8,000.00 left", lists the entries oldest first, all selected, with 8000.00 filled in and "Covers 3 entries"; Paid on is today and Method is Bank transfer
+      - After typing 7,400 the rows read Paid in full, Paid in full, "₪2,400.00 now · ₪600.00 still owed"
+      - POST /v1/receivables/settle gets {customerId, ILS, today, BANK, allocations 3000.00 / 2000.00 / 2400.00} with an Idempotency-Key
+      - The drawer closes, "Payment recorded · ₪7,400.00 · 3 entries" is announced, the ledger card shows the ₪7,400.00 payment line and its closing balance drops to ₪600.00
+  - id: settle-client-blocked-excess
+    title: More than the selected entries owe can't be recorded; the line offers Select more entries, or recording the extra as received (MUT-1025)
+    tier: secondary
+    tickets: [MUT-1025, MUT-85]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/data/lumpSumAllocation.ts
+    steps:
+      - Open a client with two open entries (₪3,000, ₪2,000) and choose Record payment
+      - Unselect the second entry and type 4,000
+      - Choose Select more entries and select it again, then type 5,600
+      - Choose Record the extra ₪600.00 as received
+    expect:
+      - With the second entry unselected it reads Skipped, the line says "₪1,000.00 more than the selected entries owe" and Record is disabled
+      - Select more entries moves focus to the unselected entry
+      - With everything selected, 5,600 offers "Record the extra ₪600.00 as received", which opens New income as Received for the client; nothing was sent to /v1/receivables/settle

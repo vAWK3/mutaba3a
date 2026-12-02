@@ -92,6 +92,9 @@ export function project(n: number, customerId: string, name: string, currency: C
   };
 }
 
+/** MUT-85: POST /v1/receivables/settle's body. */
+type SettleBatchBody = { customerId: string; currency: string; allocations: { receivableId: string; amount: string }[]; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean };
+
 export function receivable(
   n: number,
   r: { customerId: string; projectId?: string | null; gross: string; paid?: string; currency?: Currency; status?: string; origin?: string; dueDate?: string; postingDate?: string; title?: string | null; capturedBy?: string },
@@ -2476,10 +2479,13 @@ export class FakeApi {
             (!status || (status === 'OPEN' ? !closed(r) : closed(r))) &&
             (!q('customerId') || r.customerId === q('customerId')) &&
             (!q('projectId') || r.projectId === q('projectId')) &&
-            (!q('currency') || r.currency === q('currency')),
+            (!q('currency') || r.currency === q('currency')) &&
+            (!q('origin') || r.origin === q('origin')),
         ),
       );
     }
+    // MUT-85 / MUT-1025: one payment for several Owed entries of one client.
+    if (e.method === 'POST' && id === 'settle' && !sub) return this.settleBatch(e.body as SettleBatchBody);
     const found = this.receivables.find((r) => r.id === id);
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json(found);
@@ -2510,6 +2516,38 @@ export class FakeApi {
       return json({ receivable: found, payment: made }, 201);
     }
     return undefined;
+  }
+
+  /**
+   * MUT-85 (ADR-372) as the server answers it: every allocation an Owed (ADJUSTMENT) of that client in that currency,
+   * none more than it owes (422, nothing written), then ONE payment with one allocation each. The fake profile issues
+   * nothing, so `issues` is empty (invoicing off), as the server says for such a profile.
+   */
+  private settleBatch(body: SettleBatchBody) {
+    const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
+    if (touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== body.customerId || r.currency !== body.currency)) return notFound();
+    const over = touched.find(({ a, r }) => toMinor(a.amount) > toMinor(r!.outstanding));
+    if (over) return json({ error: { code: 'VALIDATION_FAILED', message: 'VALIDATION_FAILED', details: { reason: 'ALLOCATION_EXCEEDS_OUTSTANDING', receivableId: over.r!.id, outstanding: over.r!.outstanding } } }, 422);
+    const allocations = touched.map(({ a, r }) => {
+      const found = r!;
+      const paid = toMinor(found.paid) + toMinor(a.amount);
+      found.paid = toDecimal(paid);
+      found.outstanding = toDecimal(toMinor(found.gross) - paid - toMinor(found.credited));
+      found.status = found.outstanding === '0.00' ? 'PAID' : 'PARTIALLY_PAID';
+      found.version += 1;
+      return allocation(this.serial++, { receivableId: found.id, projectId: found.projectId ?? uid(0xa, 0), amount: a.amount, left: found.outstanding });
+    });
+    const made = payment(this.serial++, {
+      customerId: body.customerId,
+      amount: toDecimal(body.allocations.reduce((sum, a) => sum + toMinor(a.amount), 0)),
+      currency: body.currency as Currency,
+      receivedOn: body.paidAt,
+      method: body.method,
+      allocations,
+      mine: true,
+    });
+    this.payments.unshift(made);
+    return json({ payment: made, receivables: touched.map(({ r }) => r), issues: [] }, 201);
   }
 
   private income(body: Json) {

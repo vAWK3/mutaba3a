@@ -547,3 +547,55 @@ test('Restore an older backup without receipt files: the confirm says which rece
   });
 });
 
+
+test('Signed out, one payment on a client’s page pays two money-owed entries, and it is still there after a reload', { tag: '@portal.local.settle-client' }, async ({ page, step }) => {
+  const server = await signedOutServer(page);
+  const drawer = page.getByRole('dialog', { name: /Record payment · .*1,500\.00.* left/ });
+
+  async function addOwed(amount: string, title: string, newClient: boolean) {
+    await page.getByRole('button', { name: '+ Add income' }).first().click();
+    const income = page.getByRole('dialog', { name: 'New income' });
+    await income.getByRole('radio', { name: 'Owed' }).click();
+    await income.getByLabel('Amount').fill(amount);
+    const client = income.getByLabel('Client');
+    await client.fill('Ramallah Bakery');
+    await income.getByRole('option', { name: newClient ? /Add client.*Ramallah Bakery/ : 'Ramallah Bakery' }).first().click();
+    await expect(client).toHaveValue('Ramallah Bakery');
+    await income.getByLabel('What was it for?').fill(title);
+    await income.getByRole('button', { name: 'Save income' }).click();
+    await expect(income).toBeHidden();
+  }
+
+  await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await addOwed('900', 'Menu design', true);
+    await addOwed('600', 'Shop sign', false);
+  });
+
+  await step('Open the client and choose Record payment, and record the 1,500.00 it offers', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Ramallah Bakery' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Ramallah Bakery' })).toBeVisible();
+    await page.getByTestId('settle-client-open').click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId('settle-client-row')).toHaveCount(2);
+    await expect(drawer.getByRole('status')).toHaveText('Covers 2 entries');
+    await drawer.getByRole('button', { name: /^Record .*1,500\.00/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('ledger-closing')).toHaveText(/(^|[^\d,])0\.00/);
+  });
+
+  await step('Reload the client’s page: the payment is still there and nothing is owed', async () => {
+    await page.reload();
+    await expect(page.getByTestId('ledger-card').getByTestId('ledger-line').filter({ hasText: /1,500\.00/ })).not.toHaveCount(0);
+    await expect(page.getByTestId('ledger-closing')).toHaveText(/(^|[^\d,])0\.00/);
+    await expect(page.getByTestId('settle-client-open')).toHaveCount(0);
+  });
+
+  await step('Nothing reached the server', async () => {
+    expect(server.requests).toEqual([]);
+  });
+});
