@@ -86,6 +86,8 @@ try {
       await context.route('**/*', (route) => {
         const url = route.request().url();
         if (isLocalRequest(url, localOrigin)) return route.continue();
+        // The signup door check (MUT-369) asks the portal which doors are open; blocked, it reads closed, which is the prerendered page.
+        if (new URL(url).pathname === '/v1/self-service') return route.abort('blockedbyclient');
         offOrigin.add(`${urlPath} → ${url}`);
         return route.abort('blockedbyclient');
       });
