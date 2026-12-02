@@ -20,6 +20,7 @@ import {
   prerenderPlan,
   prerenderedHtml,
   readHelpSeoPages,
+  checkHelpReview,
   renderedProblems,
 } from './prerender/lib.mjs';
 import { TYPES } from './prerender/serve-dist.mjs';
@@ -49,6 +50,10 @@ const dictionaries = Object.fromEntries(
 );
 // MUT-692: the help centre's published pages (drafts too in the QA build, VITE_HELP_DRAFTS=1)
 const help = readHelpSeoPages(join(ROOT, 'src/content/help'));
+// MUT-698: a published page that cites a rule needs a review in the last 6 months + 30 days (override: HELP_REVIEW_OVERRIDE=MUT-123)
+const review = checkHelpReview(join(ROOT, 'src/content/help'));
+if (review.overrideUsed) console.warn(`help-review: OVERRIDE ${review.override} used for this build; overdue tax pages ship unreviewed`);
+if (!review.ok) fail(`help-review:\n  - ${review.failures.join('\n  - ')}\n(record the review in src/content/help/reviews.json, or set HELP_REVIEW_OVERRIDE=<ticket> for one urgent release)`);
 const plan = prerenderPlan({ termsVersions, origin, dictionaries, help });
 
 /** The dist as Netlify would serve it, except that a path with no file gets the shell (the snapshot needs the app). */

@@ -6,13 +6,16 @@ import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadCitingPages, pageStatus, parseDate } from './lib.mjs';
+import { readHelpCatalog } from '../prerender/lib.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const today = parseDate(arg('today', new Date().toISOString().slice(0, 10)));
 const reviewsFile = arg('reviews', `${root}src/content/help/reviews.json`);
 const reviews = existsSync(reviewsFile) ? JSON.parse(readFileSync(reviewsFile, 'utf8')) : [];
-const pages = loadCitingPages(arg('pages', `${root}src/content/help/pages`));
+const pages = process.argv.includes('--pages')
+  ? loadCitingPages(arg('pages', ''))
+  : readHelpCatalog(`${root}src/content/help`, {}).pages.filter((p) => p.status === 'published' && p.citesRule);
 const need = pages.map((p) => pageStatus(p, reviews, today)).filter((s) => s.status !== 'ok');
 if (!need.length) { console.log('help-review reminder: nothing due'); process.exit(0); }
 

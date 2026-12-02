@@ -87,3 +87,45 @@ test('CLI exits 1 when blocked, 0 with override, and reminder dry-run prints the
   assert.equal(out.status, 0);
   assert.match(out.stdout, /inbox add .*allocation-number/);
 });
+
+// The build step (scripts/prerender-web.mjs) calls checkHelpReview on the real catalog; the template reads the same rules.
+import { mkdirSync, cpSync } from 'node:fs';
+import { checkHelpReview } from '../../prerender/lib.mjs';
+import { lastReviewedOf } from '../../../src/content/help/catalog.ts';
+
+function contentDir(pages, reviews) {
+  const dir = mkdtempSync(join(tmpdir(), 'help-content-'));
+  mkdirSync(join(dir, 'pages'));
+  const base = JSON.parse(JSON.stringify(JSON.parse(readFileSync(join(realContent, 'pages/what-is-an-allocation-number.json'), 'utf8'))));
+  for (const [slug, patch] of Object.entries(pages)) writeFileSync(join(dir, 'pages', `${slug}.json`), JSON.stringify({ ...base, slug, ...patch }));
+  writeFileSync(join(dir, 'reviews.json'), JSON.stringify(reviews));
+  return dir;
+}
+import { readFileSync } from 'node:fs';
+const realContent = fileURLToPath(new URL('../../../src/content/help', import.meta.url));
+const today = new Date('2026-12-02T10:00:00Z');
+
+test('build check: a published page that cites a rule and was never reviewed fails; a draft or a non-citing page does not', () => {
+  const dir = contentDir({ 'rule-pub': { status: 'published', citesRule: true }, 'rule-draft': { status: 'draft', citesRule: true }, 'plain-pub': { status: 'published', citesRule: false } }, []);
+  const r = checkHelpReview(dir, { today, env: {} });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.failures, ['rule-pub: never reviewed']);
+});
+
+test('build check: reviewed passes; 30 days past due fails; the override env lets it through and is reported', () => {
+  const pg = { 'rule-pub': { status: 'published', citesRule: true } };
+  const all = ['ar', 'en', 'he'];
+  assert.equal(checkHelpReview(contentDir(pg, [rev('rule-pub', '2026-11-01', all)]), { today, env: {} }).ok, true);
+  const old = contentDir(pg, [rev('rule-pub', '2026-03-01', all)]); // due 2026-09-01, blocked after 2026-10-01
+  assert.equal(checkHelpReview(old, { today, env: {} }).ok, false);
+  const o = checkHelpReview(old, { today, env: { HELP_REVIEW_OVERRIDE: 'MUT-999' } });
+  assert.equal(o.ok, true);
+  assert.equal(o.overrideUsed, true);
+});
+
+test('one source: the template date and the check agree on the last review', () => {
+  const p = { slug: 'x', languages: ['ar', 'en'] };
+  const r = [rev('x', '2026-02-03'), rev('x', '2026-05-06', ['ar'])];
+  assert.equal(lastReviewedOf(p, r), '2026-02-03');
+  assert.equal(lastReviewed(p, r).toISOString().slice(0, 10), lastReviewedOf(p, r));
+});
