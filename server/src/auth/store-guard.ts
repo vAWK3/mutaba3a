@@ -642,6 +642,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
+  // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
+  fxDaily: { get: 'operator', put: 'operator' },
   planLimits: {
     rows: 'read',
     apply: 'operator',

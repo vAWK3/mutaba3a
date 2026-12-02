@@ -411,3 +411,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
 - **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
 - **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
+
+## MUT-1093: past ECB rates for the books check (API 1.242.0-mut1093, epic MUT-1055)
+- **Migration** `20261203100000_mut1093_fx_daily_rate` (additive: one new table `fx_daily_rates`, no profile or person columns). Deploys with the API; an old revision ignores it. Stacked on MUT-1092's branch (the API version pins): merge 1092 first.
+- **No route, no flag, no env.** `server/src/fx-history.ts` is internal to the books check (MUT-1060); it reads the same provider as `/v1/fx-rates` (`FX_RATES_URL`, its `…/latest` path becomes `…/{date}`), so the API must be able to reach it. A failed or slow provider only means no FX-based suggestions.
