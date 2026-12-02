@@ -25,8 +25,8 @@ test('On Starter, Billing is a normal state with this month’s documents and sc
     await api.open(page, `/p/${OFFICE_A}`);
     const drawer = await openBilling(page);
     await expect(drawer.getByText("You're on Starter, free")).toBeVisible();
-    await expect(drawer.getByText('1 of 3 documents')).toBeVisible();
-    await expect(drawer.getByText('7 of 12 scans')).toBeVisible();
+    await expect(drawer.getByTestId('usage-documents')).toContainText('1 of 3');
+    await expect(drawer.getByTestId('usage-scans')).toContainText('7 of 12');
     await expect(drawer.getByText(/^Resets on /)).toBeVisible();
     await expect(drawer.getByText('1 business and your personal profile')).toBeVisible();
     await expect(drawer.getByText('3 documents and 12 scans a month')).toBeVisible();

@@ -9,6 +9,8 @@ import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
+import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
+import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
@@ -230,6 +232,12 @@ const bankStatements =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).
+const receiptAiModel = !config.RECEIPT_AI
+  ? null
+  : config.RECEIPT_AI_FAKE
+    ? new FakeReceiptAiModel()
+    : new VertexClaudeModel({ projectId: config.VERTEX_PROJECT!, region: config.VERTEX_LOCATION, models: { primary: config.RECEIPT_AI_MODEL, escalation: config.RECEIPT_AI_ESCALATION_MODEL } });
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
@@ -261,6 +269,9 @@ const app = createApp({
   receiptsLibrary: config.RECEIPTS_LIBRARY,
   receiptReading,
   receiptReadVerifier,
+  // MUT-1009/1013: the receipt AI fallback, dark unless RECEIPT_AI (config refuses it without SERVER_OCR and VERTEX_PROJECT).
+  receiptAi: config.RECEIPT_AI,
+  receiptAiModel,
   bankStatements,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,

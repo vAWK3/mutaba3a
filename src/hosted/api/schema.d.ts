@@ -20286,7 +20286,7 @@ export interface paths {
         };
         /**
          * The signed-in person's subscription, trial, prices and country rules
-         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their Expected prices and limits; null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise.
+         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise.
          */
         get: {
             parameters: {
@@ -22335,7 +22335,7 @@ export interface paths {
         put?: never;
         /**
          * Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With no body: ask again for every waiting receipt whose claim lapsed, and give up on those past 3 tries or 30 minutes. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
+         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
          */
         post: {
             parameters: {
@@ -29753,7 +29753,7 @@ export interface paths {
         };
         /**
          * Change plan limits
-         * @description MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands.
+         * @description MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners or AI reads above 0), now or when an announced change lands.
          */
         put: {
             parameters: {
@@ -31566,6 +31566,151 @@ export interface paths {
                 };
                 /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/receipt-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn AI receipt reading on or off (MUT-1013)
+         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetReceiptAiRequest"];
+                };
+            };
+            responses: {
+                /** @description AI receipt reading now, as /v1/me reports it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptAi"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_REQUIRED, PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: AI reading is off here, or `readFirst` is not your To-review receipt */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/receipt-ai/offer-dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the review’s AI offer "Not now" (MUT-1013)
+         * @description Hides the offer on every device for the current consent version; a new consent version shows it again. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI receipt reading now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptAi"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: AI reading is off here */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -33518,6 +33663,7 @@ export interface components {
                 } | null;
                 soloTrialOffer: boolean;
             };
+            receiptAi?: components["schemas"]["ReceiptAi"];
         };
         /** @enum {string} */
         UserLocale: "en" | "ar";
@@ -33670,6 +33816,22 @@ export interface components {
             /** Format: date-time */
             until: string | null;
             cancelAtPeriodEnd: boolean;
+        };
+        ReceiptAi: {
+            on: boolean;
+            available: boolean;
+            offer: boolean;
+            cap: {
+                used: number;
+                limit: number;
+                /** @enum {string} */
+                level: "ok" | "near" | "nudge" | "at_cap";
+                /**
+                 * @description The 1st of the next Asia/Jerusalem month.
+                 * @example 2027-01-01
+                 */
+                resetsOn: string;
+            } | null;
         };
         ErrorEnvelope: {
             error: {
@@ -36903,67 +37065,67 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             totalMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             currency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vatMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vatRateBasisPoints?: {
                 value: number;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vendorName?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             registrationNo?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             phone?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             email?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             allocationNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
         } | null;
@@ -36978,7 +37140,7 @@ export interface components {
             categoryId: string | null;
         } | null;
         /**
-         * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441.
+         * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).
          * @enum {string|null}
          */
         ReceiptReading: "pending" | "done" | "failed" | null;
@@ -38426,7 +38588,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
             from: number;
             to: number;
             /** @enum {string} */
@@ -38466,6 +38628,8 @@ export interface components {
             partners: number;
             documentsPerMonth: number;
             scansPerMonth: number;
+            /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+            aiReadsPerMonth?: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -38526,6 +38690,8 @@ export interface components {
                     partners: number;
                     documentsPerMonth: number;
                     scansPerMonth: number;
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    aiReadsPerMonth?: number;
                 };
             }[];
         };
@@ -38685,6 +38851,7 @@ export interface components {
                 partners: number;
                 documentsPerMonth: number;
                 scansPerMonth: number;
+                aiReadsPerMonth?: number;
             };
             offerEnds?: {
                 id: string;
@@ -38702,6 +38869,7 @@ export interface components {
                 partners: number;
                 documentsPerMonth: number;
                 scansPerMonth: number;
+                aiReadsPerMonth?: number;
             };
             cap: number;
             businesses: {
@@ -38785,7 +38953,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -38816,6 +38984,11 @@ export interface components {
         ReceiptReadJobRequest: {
             /** Format: uuid */
             receiptId: string;
+            /**
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read.
+             * @enum {string}
+             */
+            phase?: "ocr" | "ai";
         };
         StatementRead: {
             /** Format: uuid */
@@ -39349,6 +39522,111 @@ export interface components {
                 suggested: number;
                 unedited: number;
             };
+            /** @description MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009). */
+            bySource: {
+                qr: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                "pdf-text": {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                ocr: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                vendor: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                ai: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+            };
+            /** @description MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR's; agreed: OCR's kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009). */
+            recheck: {
+                replaced: {
+                    suggested: number;
+                    edited: number;
+                };
+                agreed: {
+                    suggested: number;
+                    edited: number;
+                };
+                aiEmpty: number;
+            };
         };
         FirmRequestList: {
             data: components["schemas"]["FirmRequest"][];
@@ -39797,7 +40075,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans";
+            meter: "documents" | "scans" | "ai_reads";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -39912,7 +40190,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -39923,7 +40201,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -39945,7 +40223,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -39970,7 +40248,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -39981,7 +40259,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -40002,24 +40280,32 @@ export interface components {
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    aiReadsPerMonth?: number;
                 };
                 solo?: {
                     businesses?: number;
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    aiReadsPerMonth?: number;
                 };
                 business?: {
                     businesses?: number;
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    aiReadsPerMonth?: number;
                 };
                 firm?: {
                     businesses?: number;
                     partners?: number;
                     documentsPerMonth?: number;
                     scansPerMonth?: number;
+                    /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
+                    aiReadsPerMonth?: number;
                 };
             };
         };
@@ -40405,6 +40691,14 @@ export interface components {
             /** @enum {string} */
             id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
+        };
+        SetReceiptAiRequest: {
+            on: boolean;
+            /**
+             * Format: uuid
+             * @description Your own To-review receipt to read first (the review offer); 404 otherwise.
+             */
+            readFirst?: string;
         };
         TaxAuthorityReminderSummary: {
             dryRun: boolean;

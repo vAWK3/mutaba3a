@@ -449,10 +449,15 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       await approve(suggestion, w.approved({ occurredOn: '2026-10-20' }), 900);
 
       const rates = await store.expenseReceipts.editRates({ from: when(0), to: when(500) });
+      const zero = { suggested: 0, edited: 0 };
+      const none = { date: zero, amount: zero, currency: zero, vendor: zero };
       expect(rates).toEqual({
         approved: 4,
         fields: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } },
         amountAndDate: { suggested: 3, unedited: 1 },
+        // MUT-1009: every suggested field here came from OCR, and nothing was re-checked by the AI.
+        bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none },
+        recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
       });
     });
   });

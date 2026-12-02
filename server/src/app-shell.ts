@@ -35,6 +35,8 @@ export interface ApiShellDependencies {
   planCheckout?: boolean;
   /** MUT-731 (Basel Q7, SOLO_TRIAL_OFFER_SINCE): accounts created from this instant are offered the Solo trial once. Absent = off. */
   soloTrialOfferSince?: Date | null;
+  /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs on this server. Absent = off. */
+  receiptAi?: boolean;
 }
 
 /**
@@ -70,6 +72,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
     c.set('soloTrialOfferSince', deps.soloTrialOfferSince ?? null);
+    c.set('receiptAi', deps.receiptAi ?? false);
     c.set('maxOwnedProfiles', deps.maxOwnedProfiles);
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);

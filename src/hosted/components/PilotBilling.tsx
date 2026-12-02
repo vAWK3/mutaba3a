@@ -9,11 +9,12 @@ import type { UsageLine, UsageLines } from '../data/usageLines';
 import { formatDay } from '../format/dates';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount } from './billingParts';
+import { MeterRow } from './MeterRow';
 import { sentence } from './billingText';
 
 /**
  * MUT-753 (plan T2, design review 1A, 2A, 2B, 6A): the Pilot panel's body under its status: this month's limits,
- * the three plans with their Expected price and limits (from `pilot.plans`, never written here), and one "Write to
+ * the three plans with their price (Expected until MUT-761's catalog prices) and limits (from `pilot.plans`), one "Write to
  * us" link last. Minimal copy: numbers, labels, one action. Nothing here refuses or upsells (NOT in scope).
  */
 export function PilotBilling({ billing, pilot, usage }: { billing: BillingOverview; pilot: BillingPilot; usage: UsageLines | null }) {
@@ -46,9 +47,11 @@ export function PlanUsageLines({ usage, titleId }: { usage: UsageLines; titleId:
       <h4 id={titleId} className="hp-starter-heading">
         {t('hosted.billing.usage.title')}
       </h4>
-      {usage.lines.map((line) => (
-        <UsageLineRow key={line.key} line={line} />
-      ))}
+      <div className="hp-meter-rows">
+        {usage.lines.map((line) => (
+          <UsageLineRow key={line.key} line={line} />
+        ))}
+      </div>
       {usage.partnersPerBusiness !== null && <p className="hp-starter-fine">{tp('hosted.billing.pilot.partners', usage.partnersPerBusiness)}</p>}
       <p className="hp-starter-fine">{t('hosted.billing.usage.resets', { date: formatDay(usage.resetsOn, language) })}</p>
     </section>
@@ -57,16 +60,7 @@ export function PlanUsageLines({ usage, titleId }: { usage: UsageLines; titleId:
 
 function UsageLineRow({ line }: { line: UsageLine }) {
   const t = useT();
-  const key = line.key === 'businesses' ? 'hosted.billing.pilot.businesses' : `hosted.billing.usage.${line.key}`;
-  const label = t(key, { used: String(line.used), cap: String(line.cap) });
-  return (
-    <div className="hp-plan-meter" data-attention={line.attention || undefined} data-testid={`usage-line-${line.key}`}>
-      <span>{label}</span>
-      <div className="hp-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={line.cap} aria-valuenow={Math.min(line.used, line.cap)}>
-        <span style={{ inlineSize: `${line.percent}%` }} />
-      </div>
-    </div>
-  );
+  return <MeterRow testId={`usage-line-${line.key}`} name={t(`hosted.billing.usage.meter.${line.key}`)} used={line.used} cap={line.cap} tone={line.attention ? 'butter' : 'plain'} />;
 }
 
 function PilotPlans({ billing, pilot }: { billing: BillingOverview; pilot: BillingPilot }) {
@@ -91,8 +85,17 @@ function PilotPlans({ billing, pilot }: { billing: BillingOverview; pilot: Billi
               </span>
               {price !== null && (
                 <span className="hp-pilot-plan-price">
-                  {pilot.pricesExpected && <span className="hp-pilot-expected">{t('hosted.billing.pilot.expected')}</span>}{' '}
-                  {sentence(t, 'hosted.billing.plans.perMonth', { price: <Amount minor={price} currency={currency} language={language} /> })}
+                  {pilot.pricesExpected ? (
+                    <>
+                      <span className="hp-pilot-expected">{t('hosted.billing.pilot.expected')}</span>{' '}
+                      {sentence(t, 'hosted.billing.plans.perMonth', { price: <Amount minor={price} currency={currency} language={language} /> })}
+                    </>
+                  ) : (
+                    // MUT-761: the catalog's price, final, with the Subscribe step's own line.
+                    <>
+                      <Amount minor={price} currency={currency} language={language} /> {t('hosted.billing.subscribe.perMonth')}
+                    </>
+                  )}
                 </span>
               )}
               <span className="hp-starter-fine">{limits(plan.limits)}</span>

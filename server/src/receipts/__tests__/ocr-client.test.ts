@@ -46,6 +46,17 @@ describe('HttpOcrClient', () => {
     expect((await client(respond({ ...OK_BODY, qr: ['x'.repeat(5_000)] })).ocr.read(input)).qr).toEqual([]);
   });
 
+  it('MUT-1009: X-Ai-Image: only asks for the AI image, which comes back parsed; a malformed one is a malformed answer', async () => {
+    const image = { mime: 'image/jpeg', base64: 'AAAA/w==' };
+    const { ocr, seen } = client(respond({ engine: 'ai-image', lines: [], pages: 1, qr: [], aiImage: image }));
+    expect((await ocr.read({ ...input, aiImage: 'only' })).aiImage).toEqual(image);
+    expect(seen[0]!.init.headers).toMatchObject({ 'x-ai-image': 'only' });
+    const plain = client(respond(OK_BODY));
+    await plain.ocr.read(input);
+    expect(plain.seen[0]!.init.headers).not.toHaveProperty('x-ai-image');
+    expect((await failure(client(respond({ ...OK_BODY, aiImage: { mime: 'image/png', base64: 'AAAA' } })).ocr.read(input))).code).toBe('malformed');
+  });
+
   it('an unknown script is just unknown', async () => {
     const { ocr } = client(respond({ ...OK_BODY, lines: [{ ...OK_BODY.lines[0], script: 'cyrl' }] }));
     expect((await ocr.read(input)).lines[0]!.script).toBeUndefined();

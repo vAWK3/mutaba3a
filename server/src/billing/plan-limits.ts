@@ -12,7 +12,7 @@ import { PLAN_LIMITS, type FreePlanName, type PlanLimits, type PlanName } from '
 export type LimitedPlan = PlanName | FreePlanName;
 export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
-export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth'] as const satisfies readonly LimitField[];
+export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth'] as const satisfies readonly LimitField[];
 
 /** A sanity ceiling on any one limit. */
 export const LIMIT_MAX = 1_000_000;
@@ -67,7 +67,13 @@ function inForce(rows: readonly PlanLimitRow[], at: Date, plan: LimitedPlan, fie
 function build(valueOf: (plan: LimitedPlan, field: LimitField) => number): LimitsTable {
   const table = {} as Record<LimitedPlan, PlanLimits>;
   for (const plan of LIMITED_PLANS) {
-    table[plan] = { businesses: valueOf(plan, 'businesses'), partners: valueOf(plan, 'partners'), documentsPerMonth: valueOf(plan, 'documentsPerMonth'), scansPerMonth: valueOf(plan, 'scansPerMonth') };
+    table[plan] = {
+      businesses: valueOf(plan, 'businesses'),
+      partners: valueOf(plan, 'partners'),
+      documentsPerMonth: valueOf(plan, 'documentsPerMonth'),
+      scansPerMonth: valueOf(plan, 'scansPerMonth'),
+      aiReadsPerMonth: valueOf(plan, 'aiReadsPerMonth'),
+    };
   }
   return table;
 }
@@ -105,12 +111,15 @@ export function applyPatch(table: LimitsTable, patch: PlanLimitsPatch): LimitsTa
 export interface LimitProblem {
   plan: LimitedPlan;
   field: LimitField;
-  reason: 'range' | 'order' | 'starter-partners';
+  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads';
 }
 
-const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1 };
+const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0 };
 
-/** The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no partners. */
+/**
+ * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no partners
+ * and (MUT-1013, Basel 2026-12-02: paid plans only) no AI reads.
+ */
 export function validateTable(table: LimitsTable): LimitProblem[] {
   const problems: LimitProblem[] = [];
   for (const field of LIMIT_FIELDS) {
@@ -122,6 +131,7 @@ export function validateTable(table: LimitsTable): LimitProblem[] {
     });
   }
   if (table.starter.partners !== 0) problems.push({ plan: 'starter', field: 'partners', reason: 'starter-partners' });
+  if (table.starter.aiReadsPerMonth !== 0) problems.push({ plan: 'starter', field: 'aiReadsPerMonth', reason: 'starter-ai-reads' });
   return problems;
 }
 

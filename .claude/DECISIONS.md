@@ -7570,6 +7570,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Consequences:** 30 days is a guess at how long the end needs saying; after it the person is simply on their plan. The phone (MUT-756) reads the same `pilotEnded`.
 
+**Amended by MUT-761 (2026-12-02):** the plans' prices are final while Solo, Business and Firm are on sale: GET /v1/billing gives `pilot.plans` the plan catalog's monthly list prices (the ones `plans[]` sells, from the read it already makes) with `pricesExpected: false`, and the panel shows them with the Subscribe step's "a month + VAT where it applies". With plans not on sale, or the catalog unreadable or empty, `server/src/billing/pilot-prices.json` stays the fallback, marked Expected. Response shape unchanged (API 1.231.1-mut761). The phone shows no pilot price (MUT-364 D1).
+
 ## ADR-331: The Pilot Welcome on the Web Is a Drawer by URL Key, Opened Once by the Shell; Its Main Action Goes to Receipts (MUT-755, epic MUT-751; follows ADR-296's flag on the person)
 
 **Status:** Accepted (2026-11-27; plan T4, design review 3B; built without Basel on the approved plan and wireframe A).

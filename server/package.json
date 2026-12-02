@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -85,6 +85,8 @@
     "openapi:json": "tsx src/scripts/export-openapi.ts --json"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
+    "@anthropic-ai/vertex-sdk": "1.1.3",
     "@digicole/pdfmake-rtl": "2.1.2",
     "@google-cloud/storage": "8.3.0",
     "@google-cloud/tasks": "7.3.0",

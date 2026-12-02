@@ -652,15 +652,18 @@ const BillingAccountantPlanSchema = z
 
 const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ description: 'Null: no limit on this plan (Malafat, no plan, legacy Freelancer, or Starter until MUT-731).' });
 
-/** MUT-950: one plan's four limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
+/** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
+const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
+
+/** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int() })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -721,8 +724,9 @@ export const BillingPlanSchema = z
 /**
  * MUT-752 (ADR-296): the free pilot a person is on: a live operator grant with a cohort, while they don't pay. `endsAt`
  * is the grant's expiry (then the normal order: Starter with STARTER_PLAN on, else read-only). `plans`: Solo, Business
- * and Firm with the Expected monthly price (minor units, before VAT; `pricesExpected` until MUT-761 sets final ones)
- * and their limits; empty when the server's prices file is missing or malformed. Additive since 1.162.0-mut752.
+ * and Firm with the monthly price (minor units, before VAT) and their limits. MUT-761: while plans are on sale the price
+ * is the catalog's (the one `plans[]` sells) and `pricesExpected` is false; otherwise the server's prices file, marked
+ * Expected (`pricesExpected` true), and empty when that file is missing or malformed. Additive since 1.162.0-mut752.
  */
 export const BillingPilotSchema = z
   .object({
@@ -745,7 +749,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int() }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema }),
       }),
     ),
   })
@@ -1621,6 +1625,38 @@ export const AccountRolesSchema = z.object({ business: z.boolean(), accountant: 
 /** MUT-787 (ADR-363): POST /v1/me/signup-choice, since 1.225.0-mut787. "business" or "private" ("For my own expenses"). */
 export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 'private']) }).strict().openapi('SignupChoiceRequest');
 
+/**
+ * MUT-1013 (epic MUT-1006): the person's AI receipt reading. `available`: this server reads with AI and one of the
+ * person's profiles is on Solo, Business or Firm (else no switch and no offer). `on`: they agreed under the current
+ * consent version. `offer`: the review may show the one-line offer (available, off, "Not now" not answered under this
+ * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
+ * cap; null without a paid plan of their own.
+ */
+export const ReceiptAiSchema = z
+  .object({
+    on: z.boolean(),
+    available: z.boolean(),
+    offer: z.boolean(),
+    cap: z
+      .object({
+        used: z.number().int().nonnegative(),
+        limit: z.number().int().nonnegative(),
+        level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
+        resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The 1st of the next Asia/Jerusalem month.' }),
+      })
+      .nullable(),
+  })
+  .openapi('ReceiptAi');
+
+/** MUT-1013: turning AI receipt reading on or off; `readFirst` (with `on: true`) is the receipt the review's offer was on. */
+export const SetReceiptAiRequestSchema = z
+  .object({
+    on: z.boolean(),
+    readFirst: z.string().uuid().optional().openapi({ description: 'Your own To-review receipt to read first (the review offer); 404 otherwise.' }),
+  })
+  .strict()
+  .openapi('SetReceiptAiRequest');
+
 export const MeSchema = z
   .object({
     user: z.object({
@@ -1718,6 +1754,11 @@ export const MeSchema = z
         soloTrialOffer: z.boolean(),
       })
       .optional(),
+    /**
+     * MUT-1013 (epic MUT-1006): AI receipt reading. Absent where billing is off and under a delegated token. Additive
+     * since 1.232.0-mut1013.
+     */
+    receiptAi: ReceiptAiSchema.optional(),
   })
   .openapi('Me');
 
@@ -4704,7 +4745,8 @@ export const ReceiptFilingStatusSchema = z
   .enum(['TO_REVIEW', 'FILED'])
   .openapi('ReceiptFilingStatus', { description: 'MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.' });
 
-const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor']);
+/** MUT-1009: `ai`, a field the AI fallback read (additive since 1.233.0-mut1009). */
+const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai']);
 const suggestedField = <T extends z.ZodTypeAny>(value: T) => z.object({ value, source: suggestionSource, confidence: z.number().min(0).max(1) });
 const minorUnits = z.string().regex(/^(0|[1-9]\d{0,17})$/, 'minor units, digits only, no leading zeros');
 
@@ -4763,7 +4805,7 @@ export const ExpenseReceiptSchema = z
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
     reading: ReceiptReadingSchema.nullable().openapi({
-      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441.",
+      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
   })
   .openapi('ExpenseReceipt');
@@ -5080,6 +5122,7 @@ export const MoveExpenseResponseSchema = z
   .openapi('MoveExpenseResponse', { description: 'The expense on its new profile (same id) with its receipts, the profile it left, and what changed' });
 
 const fieldEditRate = z.object({ suggested: z.number().int(), edited: z.number().int() });
+const fieldEditRates = z.object({ date: fieldEditRate, amount: fieldEditRate, currency: fieldEditRate, vendor: fieldEditRate });
 
 export const ReceiptEditRatesQuerySchema = z.object({
   from: IsoDateSchema.openapi({ description: 'Inclusive, UTC day of approval' }),
@@ -5091,8 +5134,17 @@ export const ReceiptEditRatesSchema = z
     from: IsoDateSchema,
     to: IsoDateSchema,
     approved: z.number().int(),
-    fields: z.object({ date: fieldEditRate, amount: fieldEditRate, currency: fieldEditRate, vendor: fieldEditRate }),
+    fields: fieldEditRates,
     amountAndDate: z.object({ suggested: z.number().int(), unedited: z.number().int() }),
+    bySource: z
+      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates })
+      .openapi({ description: 'MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009).' }),
+    recheck: z
+      .object({ replaced: fieldEditRate, agreed: fieldEditRate, aiEmpty: z.number().int() })
+      .openapi({
+        description:
+          'MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR\'s; agreed: OCR\'s kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009).',
+      }),
   })
   .openapi('ReceiptEditRates', { description: 'MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile.' });
 
@@ -6323,7 +6375,8 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    meter: z.enum(['documents', 'scans']),
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). */
+    meter: z.enum(['documents', 'scans', 'ai_reads']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
     level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
