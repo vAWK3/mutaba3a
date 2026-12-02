@@ -182,3 +182,18 @@ features:
     expect:
       - Before Replace, the confirm says "1 receipt file isn't in this file. That receipt will be restored without its file." (review D4)
       - After Replace the expense and its receipt are back, and downloading it says it couldn't be prepared
+  - id: settle-client
+    title: Signed out, one payment on a client's page pays two money-owed entries oldest first, and it is still there after a reload (MUT-1025)
+    tier: secondary
+    tickets: [MUT-1025, MUT-85]
+    paths:
+      - src/hosted/components/SettleClientDrawer.tsx
+      - src/hosted/data/lumpSumAllocation.ts
+    steps:
+      - Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery
+      - Open the client and choose Record payment, and record the 1,500.00 it offers
+      - Reload the client's page
+    expect:
+      - The drawer is titled "Record payment · ₪1,500.00 left", both entries are selected and it says "Covers 2 entries"
+      - The ledger card's balance is 0.00 before and after the reload, and Record payment is gone from the header
+      - Nothing reached the server

@@ -42,6 +42,8 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const tab: ClientTab = search.tab ?? 'ledger';
   const summary = useCustomerSummary(profile.id, customerId);
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
+  // MUT-1025: the currencies something is owed in; Record payment (several entries) shows only when there is one.
+  const owedCurrencies = (summary.data?.currencies ?? []).filter((b) => typeof b.outstanding === 'string' && !isZeroDecimal(b.outstanding)).map((b) => b.currency as Currency);
   // MUT-133: drawer state lives beside the tab's filters, never in them (eng review R1).
   const { filters: withStatement, drawer } = splitIncomeDrawer(search);
   // MUT-9: the statement drawer's key sits beside the filters too.
@@ -52,6 +54,14 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const redate = redateAffordancesFor(profile, writable);
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
   const openAdd = () => setSearch({ ...rest, newIncome: kinds.includes('owed') ? 'owed' : kinds[0] });
+  const ledgerCurrency = search.currency as Currency | undefined;
+  const settleCurrency = ledgerCurrency && owedCurrencies.includes(ledgerCurrency) ? ledgerCurrency : owedCurrencies[0];
+  const recordPayment =
+    canSettle && settleCurrency ? (
+      <Button variant="secondary" size="sm" onClick={() => setSearch({ ...rest, settleClient: settleCurrency })} data-testid="settle-client-open">
+        {t('hosted.settleClient.button')}
+      </Button>
+    ) : undefined;
   const addButton = (header: boolean) =>
     kinds.length > 0 ? (
       <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
@@ -71,7 +81,10 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
       {(client) => (
         <>
           <PageHeader title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
-            {addButton(true)}
+            <span className="hp-page-header-actions">
+              {recordPayment}
+              {addButton(true)}
+            </span>
           </PageHeader>
           <SegmentedTabs<ClientTab>
             className="hp-tabs"
@@ -136,6 +149,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
             onOpen={(next) => setSearch({ ...rest, ...next })}
             // Already on this client: "See this client's payments" is its own Payments tab.
             onSeePayments={() => setSearch({})}
+            settleCurrencies={owedCurrencies}
           />
         </>
       )}

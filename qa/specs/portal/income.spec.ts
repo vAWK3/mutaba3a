@@ -876,3 +876,120 @@ test('A Malafat-fed profile offers no correction, even from a deep link', { tag:
     await expect(page.getByRole('button', { name: /Reduce amount owed|Cancel amount owed/ })).toHaveCount(0);
   });
 });
+
+// ---------------------------------------------------------------- MUT-1025: one payment for several entries
+
+const settleClientApi = (entries: { n: number; gross: string; dueDate: string; title: string }[]) =>
+  new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: entries.map((e) => receivable(e.n, { customerId: C1, gross: e.gross, dueDate: e.dueDate, postingDate: e.dueDate, title: e.title })),
+    customerSummaries: [
+      customerSummary(C1, {
+        currency: 'ILS',
+        outstanding: entries.reduce((sum, e) => sum + Number(e.gross), 0).toFixed(2),
+        overdue: '0.00',
+        status: 'OUTSTANDING',
+        matters: [],
+      }),
+    ],
+  });
+
+test('Record payment on a client’s page pays three open entries oldest first; ₪7,400 pays two and part of the third, as one payment', { tag: '@portal.income.settle-client-oldest-first' }, async ({ page, step }) => {
+  const api = settleClientApi([
+    { n: 51, gross: '3000.00', dueDate: '2026-11-30', title: 'November fees' },
+    { n: 52, gross: '3000.00', dueDate: '2026-09-30', title: 'September fees' },
+    { n: 53, gross: '2000.00', dueDate: '2026-10-31', title: 'Annual reports' },
+  ]);
+  const drawer = page.getByRole('dialog', { name: /Record payment · .*8,000\.00.* left/ });
+  const amount = drawer.getByLabel('Amount received (ILS)');
+  const outcomes = drawer.getByTestId('settle-client-outcome');
+
+  await step('Open the client and choose Record payment in the header', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Client 1' })).toBeVisible();
+    await page.getByTestId('settle-client-open').click();
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(/settleClient=ILS/);
+    await expect(drawer.getByTestId('settle-client-row')).toHaveText([/September fees/, /Annual reports/, /November fees/]);
+    for (const box of await drawer.getByTestId('settle-client-row').getByRole('checkbox').all()) await expect(box).toBeChecked();
+    await expect(amount).toHaveValue('8000.00');
+    await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
+    await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('radio', { name: 'Bank transfer' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Type 7,400', async () => {
+    await amount.fill('7,400');
+    await expect(outcomes).toHaveText(['Paid in full', 'Paid in full', /2,400\.00.* now · .*600\.00.* still owed/]);
+    await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
+  });
+
+  await step('Choose Record ₪7,400.00', async () => {
+    await drawer.getByRole('button', { name: /^Record .*7,400\.00/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Payment recorded · .*7,400\.00.* · 3 entries/);
+  });
+
+  await step('One request carried the split with an Idempotency-Key', async () => {
+    const post = api.last('POST', /^\/v1\/receivables\/settle$/);
+    expect(post?.body).toEqual({
+      customerId: C1,
+      currency: 'ILS',
+      paidAt: todayInJerusalem(),
+      method: 'BANK',
+      allocations: [
+        { receivableId: receivable(52, { customerId: C1, gross: '0' }).id, amount: '3000.00' },
+        { receivableId: receivable(53, { customerId: C1, gross: '0' }).id, amount: '2000.00' },
+        { receivableId: receivable(51, { customerId: C1, gross: '0' }).id, amount: '2400.00' },
+      ],
+    });
+    expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  await step('The ledger card shows the payment line and the balance drops to ₪600.00', async () => {
+    const card = page.getByTestId('ledger-card');
+    await expect(card.getByTestId('ledger-line').filter({ hasText: /7,400\.00/ })).toHaveCount(1);
+    await expect(card.getByTestId('ledger-closing')).toContainText('600.00');
+  });
+});
+
+test('More than the selected entries owe can’t be recorded; the line offers Select more entries, or recording the extra as received', { tag: '@portal.income.settle-client-blocked-excess' }, async ({ page, step }) => {
+  const api = settleClientApi([
+    { n: 61, gross: '3000.00', dueDate: '2026-09-30', title: 'September fees' },
+    { n: 62, gross: '2000.00', dueDate: '2026-10-31', title: 'Annual reports' },
+  ]);
+  const drawer = page.getByRole('dialog', { name: /Record payment/ });
+  const amount = drawer.getByLabel('Amount received (ILS)');
+  const second = drawer.getByTestId('settle-client-row').nth(1).getByRole('checkbox');
+
+  await step('Open the client and choose Record payment', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
+    await page.getByTestId('settle-client-open').click();
+    await expect(amount).toHaveValue('5000.00');
+  });
+
+  await step('Unselect the second entry and type 4,000', async () => {
+    await second.uncheck();
+    await expect(drawer.getByTestId('settle-client-outcome').nth(1)).toHaveText('Skipped');
+    await amount.fill('4,000');
+    await expect(drawer.getByRole('status')).toContainText(/1,000\.00.* more than the selected entries owe/);
+    await expect(drawer.getByRole('button', { name: 'Record payment' })).toBeDisabled();
+  });
+
+  await step('Choose Select more entries and select it again, then type 5,600', async () => {
+    await drawer.getByRole('button', { name: 'Select more entries' }).click();
+    await expect(second).toBeFocused();
+    await second.check();
+    await amount.fill('5,600');
+    await expect(drawer.getByRole('status')).toContainText(/600\.00.* more than the selected entries owe/);
+  });
+
+  await step('Choose Record the extra ₪600.00 as received', async () => {
+    await drawer.getByRole('button', { name: /Record the extra .*600\.00.* as received/ }).click();
+    const income = page.getByRole('dialog', { name: 'New income' });
+    await expect(income).toBeVisible();
+    await expect(income.getByRole('radio', { name: 'Received' })).toHaveAttribute('aria-checked', 'true');
+    expect(api.last('POST', /^\/v1\/receivables\/settle$/)).toBeUndefined();
+  });
+});

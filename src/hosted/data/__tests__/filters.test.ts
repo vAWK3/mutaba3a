@@ -15,6 +15,15 @@ describe('income drawer URL state (MUT-133)', () => {
     expect(parseIncomeDrawer({ settle: 'nope' })).toEqual({});
   });
 
+  it('accepts only a known currency for ?settleClient= and splits it out with the drawers (MUT-1025)', () => {
+    expect(parseIncomeDrawer({ settleClient: 'ILS' })).toEqual({ settleClient: 'ILS' });
+    expect(parseIncomeDrawer({ settleClient: 'XYZ' })).toEqual({});
+    expect(parseClientDetail({ currency: 'USD', settleClient: 'ILS' })).toEqual({ currency: 'USD', settleClient: 'ILS' });
+    const { filters, drawer } = splitIncomeDrawer({ currency: 'USD' as const, settleClient: 'ILS' as const });
+    expect(filters).toEqual({ currency: 'USD' });
+    expect(drawer).toEqual({ settleClient: 'ILS' });
+  });
+
   it('parses drawer state beside each page\'s filters', () => {
     expect(parseReceivablesPage({ status: 'SETTLED', settle: R })).toEqual({ status: 'SETTLED', settle: R });
     expect(parsePaymentsPage({ status: 'POSTED', newIncome: 'received' })).toEqual({ status: 'POSTED', newIncome: 'received' });
