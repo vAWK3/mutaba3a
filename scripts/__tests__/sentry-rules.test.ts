@@ -39,6 +39,11 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: 'ca92b0909ec4d1738127b418ce694cdfdeea72522085883957b8ef221efd6acc',
     fixtures: '6a5263e3c40095a704871069f9ea29512dac42b66426258b6ee4483fbfec918b',
   },
+  // MUT-1023: fixtures carry `user.geo` (Sentry derives it from the connection IP); the scrubbers keep only `id`.
+  '1.4.0': {
+    rules: 'd7f8ef90322bb9398cb95be59bcbac712ce813359d4e0e0100591a83160d1b0b',
+    fixtures: 'a78d6fac78264dc4b95bbf81f189813391076f3a314a08d4c0b422e3b09ce38c',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];
