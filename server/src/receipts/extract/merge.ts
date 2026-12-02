@@ -7,7 +7,7 @@ export const SUGGESTION_FIELDS = ['date', 'totalMinor', 'currency', 'vatMinor', 
  * Every field a `ReceiptSuggestion` can carry, besides its reader version. MUT-557 (D3): the allocation number is only
  * on Israeli tax invoices above the threshold, so it is not one every receipt must have.
  */
-export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency'] as const;
+export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId'] as const;
 export type SuggestionField = (typeof READ_FIELDS)[number];
 
 /**

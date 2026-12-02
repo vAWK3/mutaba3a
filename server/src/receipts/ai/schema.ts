@@ -37,6 +37,18 @@ export const RECORD_RECEIPT_INPUT_SCHEMA = {
   },
 } as const;
 
+export const PICK_CATEGORY_TOOL = 'pick_category';
+
+/** MUT-1010: the text-only pick's tool. */
+export const PICK_CATEGORY_INPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    categoryId: { type: 'string', description: 'The id of the one category from the list that clearly fits this receipt. Omit if none clearly fits.' },
+    confidence: { type: 'number', minimum: 0, maximum: 1, description: 'How sure you are, from 0 to 1.' },
+  },
+} as const;
+
 export interface AiRead {
   /** Fields with source `ai`, under the model's reader version. */
   suggestion: ReceiptSuggestion;
@@ -115,4 +127,14 @@ export function parseRecordReceipt(raw: unknown, ctx: AiParseContext): AiRead | 
   const category = sure('categoryId', categoryId !== undefined && ctx.categoryIds.has(categoryId) ? categoryId : undefined);
   const suggestion = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as unknown as ReceiptSuggestion;
   return { suggestion, ...(category ? { categoryId: category } : {}) };
+}
+
+/** MUT-1010: the pick as a suggestion field: an id the prompt listed, with a confidence at or over the floor; else null. */
+export function parsePickCategory(raw: unknown, categoryIds: ReadonlySet<string>): SuggestedField<string> | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const input = raw as Record<string, unknown>;
+  const id = pick(UUID, input.categoryId);
+  const confidence = pick(CONFIDENCE, input.confidence);
+  if (id === undefined || confidence === undefined || !categoryIds.has(id) || !isConfident(confidence)) return null;
+  return { value: id, source: 'ai', confidence: round2(confidence) };
 }

@@ -1,7 +1,8 @@
 import { AnthropicVertex } from '@anthropic-ai/vertex-sdk';
-import { aiErrorOf, AiReadError, aiReaderVersion, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
-import { AI_SYSTEM_PROMPT, userContent } from './prompt.js';
-import { parseRecordReceipt, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, type AiRead } from './schema.js';
+import type { SuggestedField } from '../../repositories/ports.js';
+import { aiErrorOf, AiReadError, aiReaderVersion, type AiCategoryInput, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
+import { AI_CATEGORY_SYSTEM_PROMPT, AI_SYSTEM_PROMPT, categoryUserContent, userContent } from './prompt.js';
+import { parsePickCategory, parseRecordReceipt, PICK_CATEGORY_INPUT_SCHEMA, PICK_CATEGORY_TOOL, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, type AiRead } from './schema.js';
 
 /**
  * MUT-1009 (ADR draft, epic MUT-1006): Claude on Vertex AI, in the `eu` multi-region (config refuses any other location
@@ -13,6 +14,8 @@ import { parseRecordReceipt, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, t
 
 export const AI_TIMEOUT_MS = 20_000;
 export const AI_MAX_TOKENS = 600;
+/** MUT-1010: a pick is an id and a number. */
+export const AI_CATEGORY_MAX_TOKENS = 120;
 /** One retry on 429 and 5xx (and a dropped connection), by the SDK. */
 export const AI_MAX_RETRIES = 1;
 
@@ -69,5 +72,26 @@ export class VertexClaudeModel implements ReceiptAiModel {
     });
     if (!read) throw new AiReadError('invalid');
     return read;
+  }
+
+  /** MUT-1010: the same single forced tool, on the receipt's text only; fewer tokens out. */
+  async pickCategory(input: AiCategoryInput): Promise<SuggestedField<string> | null> {
+    let response: Awaited<ReturnType<MessagesClient['messages']['create']>>;
+    try {
+      response = await this.client.messages.create({
+        model: this.describe('primary').model,
+        max_tokens: AI_CATEGORY_MAX_TOKENS,
+        thinking: { type: 'disabled' },
+        system: AI_CATEGORY_SYSTEM_PROMPT,
+        tools: [{ name: PICK_CATEGORY_TOOL, description: 'Record the category that fits the receipt.', input_schema: PICK_CATEGORY_INPUT_SCHEMA }],
+        tool_choice: { type: 'tool', name: PICK_CATEGORY_TOOL },
+        messages: [{ role: 'user', content: categoryUserContent(input.text, input.categories) }],
+      });
+    } catch (err) {
+      throw aiErrorOf(err);
+    }
+    if (response.stop_reason === 'refusal') return null;
+    const call = response.content.find((block) => block.type === 'tool_use' && block.name === PICK_CATEGORY_TOOL);
+    return call ? parsePickCategory(call.input, new Set(input.categories.map((c) => c.id))) : null;
   }
 }

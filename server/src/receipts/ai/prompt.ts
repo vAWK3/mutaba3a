@@ -1,6 +1,6 @@
 import type { AiCategory, AiContent } from './model.js';
 import { AI_MAX_CATEGORIES } from './model.js';
-import { RECORD_RECEIPT_TOOL } from './schema.js';
+import { PICK_CATEGORY_TOOL, RECORD_RECEIPT_TOOL } from './schema.js';
 
 /**
  * MUT-1009: the AI read's prompt (generation AI_PROMPT_GENERATION). The receipt goes as the image the OCR service made
@@ -41,4 +41,19 @@ export function userContent(content: AiContent, input: { receivedOn: string; cat
       ? { type: 'image' as const, source: { type: 'base64' as const, media_type: content.image.mime, data: content.image.base64 } }
       : { type: 'text' as const, text: `The receipt's text (from its PDF):\n<receipt>\n${content.text}\n</receipt>` };
   return [receipt, { type: 'text' as const, text: userText(input) }];
+}
+
+/** MUT-1010: the text-only pick's prompt. The receipt's text is OCR's, never an image. */
+export const AI_CATEGORY_SYSTEM_PROMPT = [
+  'You file one purchase receipt under one of the expense categories given, by calling the pick_category tool once.',
+  'Receipts are mostly Hebrew, Arabic, English or French; the text below is what OCR read off it and may hold mistakes.',
+  'Pick a category only if one clearly fits what was bought or who sold it. Leave categoryId out rather than guess.',
+  'Give your confidence from 0 to 1.',
+].join('\n');
+
+export function categoryUserContent(text: string, categories: readonly AiCategory[]) {
+  return [
+    { type: 'text' as const, text: `The receipt's text:\n<receipt>\n${text}\n</receipt>` },
+    { type: 'text' as const, text: `Categories (id: name):\n${categoryLines(categories)}\n\nCall ${PICK_CATEGORY_TOOL} now.` },
+  ];
 }

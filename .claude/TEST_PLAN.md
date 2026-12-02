@@ -5443,3 +5443,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `store-contract-expenses.ts`: `countsByCategory`.
 - `src/hosted/components/__tests__/CategoriesDrawer.test.tsx`: list, empty, create, name taken, archive in place.
 - QA: `qa/specs/portal/categories.spec.ts` (editor, name-taken, firm-roles, made-in).
+
+
+## MUT-1010: the AI suggests a category (2026-12-02)
+- `server/src/__tests__/routes-receipt-ai-category.test.ts`: text-only pick for a complete OCR read (no image, text in the call, counted as no AI read, never capped, nothing sent when not opted in or no categories); a saved vendor's category (by registration no.) means no call and no stored pick, a name-only match still picks; invented, archived and automatic-other ids dropped; a model failure leaves the read and no receipt word in a log; a stored category never replaced; the fill read's category merged, dropped when not live, dropped when the vendor has one; archived-since and moved-profile ids left out of `GET /v1/receipts/{id}`.
+- `receipts/ai/__tests__/schema.test.ts` (`parsePickCategory`), `vertex-claude.test.ts` (`pickCategory`: forced tool, text only, 120 tokens, error codes), `recheck.test.ts` (category fills absent, never replaces).
+- QA: `portal.receipts.ai-suggests-category` (manual until MUT-1011's prefill).

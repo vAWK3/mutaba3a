@@ -1,4 +1,4 @@
-import type { ExpenseReceiptRecord, LedgerStore, Organization, VendorRecord } from '../repositories/ports.js';
+import type { ExpenseReceiptRecord, LedgerStore, Organization, ReceiptSuggestion, VendorRecord } from '../repositories/ports.js';
 import { vendorDefaults } from '../serializers.js';
 
 /**
@@ -31,6 +31,18 @@ async function matchedVendor(store: LedgerStore, organizationId: string, receipt
   const name = receipt.suggested?.vendorName?.value;
   const byName = name ? await store.vendors.findByName(organizationId, name) : null;
   return byName ? { vendor: byName, byRegistration: false } : null;
+}
+
+/**
+ * MUT-1010: the stored suggestion as a client sees it: an AI-picked `categoryId` that is not a live category of this
+ * profile now (archived since, or the receipt moved to another profile) is left out, so a client never prefills a dead one.
+ */
+export async function withLiveSuggestedCategory(store: LedgerStore, organizationId: string, suggested: ReceiptSuggestion | null): Promise<ReceiptSuggestion | null> {
+  const picked = suggested?.categoryId;
+  if (!suggested || !picked || (await liveCategoryId(store, organizationId, picked.value))) return suggested;
+  const { categoryId: _dropped, ...rest } = suggested;
+  void _dropped;
+  return rest;
 }
 
 /** MUT-775 (D3): the category, when it is on this profile and not archived. */

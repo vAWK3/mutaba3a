@@ -4619,6 +4619,8 @@ export interface ReceiptSuggestion {
   allocationNumber?: SuggestedField<string> | undefined;
   /** MUT-633: the ISO code of a currency MTB3A doesn't take that the receipt names (GBP, SAR…), set instead of `currency`. */
   unsupportedCurrency?: SuggestedField<string> | undefined;
+  /** MUT-1010: the id of one of the profile's categories the AI picked (source `ai`); never invented, checked live when read. */
+  categoryId?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */

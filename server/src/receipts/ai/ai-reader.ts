@@ -1,14 +1,15 @@
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import type { Logger } from '../../logger.js';
-import type { AiRecheck, ExpenseReceiptRecord, FinishAiReadOutcome, LedgerStore, Organization, ReceiptSuggestion } from '../../repositories/ports.js';
+import type { AiRecheck, ExpenseReceiptRecord, FinishAiReadOutcome, LedgerStore, Organization, ReceiptSuggestion, SuggestedField } from '../../repositories/ports.js';
 import { isAutomaticOtherCategory } from '../../vendors/keys.js';
+import { receiptVendorDefaults } from '../../vendors/receipt-defaults.js';
 import { fillAbsent } from '../extract/merge.js';
 import { OcrReadError, type OcrClient } from '../ocr-client.js';
 import type { ReadDispatcher } from '../reading/dispatcher.js';
 import type { ReadJobStatus, SweepSummary } from '../reading/reader.js';
 import { loadReceiptAiGate, receiptAiGate, type ReceiptAiRefusal } from './gate.js';
-import { meterAiRead } from './meter.js';
-import { AI_MAX_CATEGORIES, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiReadErrorCode, type AiTier, type ReceiptAiModel } from './model.js';
+import { meterAiCategory, meterAiRead } from './meter.js';
+import { AI_MAX_CATEGORIES, AI_MAX_RECEIPT_TEXT, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiReadErrorCode, type AiTier, type ReceiptAiModel } from './model.js';
 import type { ReceiptAiRequester } from './opt-in.js';
 import { mergeAiRead, missesFillField, needsAi, RECEIPT_AI_RECHECK_THRESHOLD } from './recheck.js';
 import type { AiRead } from './schema.js';
@@ -36,7 +37,7 @@ export const AI_READ_LEASE_MS = 200_000;
 export const MAX_AI_READ_ATTEMPTS = 2;
 export const AI_SWEEP_BATCH = 100;
 /** A text PDF's text is cut here before it goes to the model (a receipt's text is far shorter). */
-export const AI_MAX_PDF_TEXT = 20_000;
+export const AI_MAX_PDF_TEXT = AI_MAX_RECEIPT_TEXT;
 const STALE_RETRIES = 3;
 
 export type AiSkipCode = 'deleted' | 'filed' | 'approved' | 'complete' | 'uploader_gone' | 'profile_gone' | 'flag_off' | 'no_uploader' | 'not_opted_in' | 'plan' | 'cap';
@@ -46,6 +47,12 @@ export interface ReceiptAiReader {
   afterOcr(receipt: ExpenseReceiptRecord): Promise<boolean>;
   /** The job's `phase: 'ai'`. */
   readAi(receiptId: string): Promise<ReadJobStatus>;
+  /**
+   * MUT-1010: a receipt OCR read completely (no AI read asked for) still gets a category: the pick from its OCR text,
+   * text only and no image, for an opted-in uploader on a paid plan, unless the receipt's vendor already has one.
+   * Counted (`AI_CATEGORY`), never capped. Never throws; true when a category was stored.
+   */
+  categoryFromText(receipt: ExpenseReceiptRecord, text: string): Promise<boolean>;
   /** Ask again for AI-PENDING receipts whose lease lapsed; give up on the exhausted. Never reads. */
   sweep(): Promise<SweepSummary>;
   /** MUT-1013's door: the opt-in's backfill and the review offer's `readFirst`. */
@@ -156,6 +163,19 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
       .map((c) => ({ id: c.id, name: c.name }));
   }
 
+  /** MUT-1010: whether the receipt's saved vendor already gives it a category (MUT-775: by registration no., live): memory first, so the AI's is not kept. */
+  async function vendorGivesCategory(receipt: ExpenseReceiptRecord): Promise<boolean> {
+    const organization = await store.organizations.getById(receipt.organizationId);
+    return organization ? (await receiptVendorDefaults(store, organization, receipt))?.categoryId != null : false;
+  }
+
+  /** MUT-1010: the AI's pick when it is a live, non-automatic category of the profile the receipt is on now and no vendor memory gives one; else nothing. */
+  async function keptCategory(receipt: ExpenseReceiptRecord, picked: SuggestedField<string> | undefined): Promise<SuggestedField<string> | undefined> {
+    if (!picked || (await vendorGivesCategory(receipt))) return undefined;
+    const category = await store.expenseCategories.getById(receipt.organizationId, picked.value);
+    return category && category.archivedAt === null && !isAutomaticOtherCategory(category.name) ? picked : undefined;
+  }
+
   /** Haiku, then Sonnet only for a fill field still empty after Haiku. Null when neither answered with the tool. */
   async function readModels(receipt: ExpenseReceiptRecord, content: AiContent, categories: AiCategory[]): Promise<{ read: AiRead | null; model: string }> {
     const input = { content, categories, receivedOn: receipt.receivedOn, fallbackCurrency: receipt.suggested?.currency?.value ?? null };
@@ -168,7 +188,8 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
     const used = model.describe('escalation').model;
     if (!primary) return { read: escalation, model: used };
     if (!escalation) return { read: primary, model: used };
-    return { read: { ...primary, suggestion: fillAbsent(primary.suggestion, escalation.suggestion).merged }, model: used };
+    const categoryId = primary.categoryId ?? escalation.categoryId;
+    return { read: { ...primary, suggestion: fillAbsent(primary.suggestion, escalation.suggestion).merged, ...(categoryId ? { categoryId } : {}) }, model: used };
   }
 
   function finish(receiptId: string, version: number, outcome: FinishAiReadOutcome) {
@@ -183,7 +204,9 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
   }
 
   /** The AI's read merged onto what is stored now; a person's edit in between means merging again onto theirs. */
-  async function save(claimed: ExpenseReceiptRecord, ai: ReceiptSuggestion): Promise<Ended> {
+  async function save(claimed: ExpenseReceiptRecord, read: AiRead): Promise<Ended> {
+    const category = await aiScrubbed('store_failed', () => keptCategory(claimed, read.categoryId));
+    const ai: ReceiptSuggestion = { ...read.suggestion, ...(category ? { categoryId: category } : {}) };
     let current = claimed;
     for (let i = 0; i < STALE_RETRIES; i += 1) {
       if (!reviewable(current)) return end(current.id, current.version, { status: 'SKIPPED' }, current.approved ? 'approved' : 'filed');
@@ -223,7 +246,7 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
       used = last;
       // Both models answered without the tool (a refusal): nothing to merge, and nothing a retry would change.
       if (!read) throw new AiReadError('model', { retryable: false });
-      return { ...(await save(receipt, read.suggestion)), model: used };
+      return { ...(await save(receipt, read)), model: used };
     } catch (err) {
       const failure = err instanceof AiReadError ? err : new AiReadError('store_failed');
       if (failure.retryable && attempts < MAX_AI_READ_ATTEMPTS) {
@@ -231,6 +254,48 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
         return { status: 'retry', code: failure.code, model: used };
       }
       return { ...(await end(receipt.id, receipt.version, { status: 'FAILED', failReason: failure.code }, failure.code)), model: used };
+    }
+  }
+
+  /** The category onto what is stored now, fill-absent; a person's edit in between means trying again on theirs. */
+  async function storeCategory(claimed: ExpenseReceiptRecord, picked: SuggestedField<string>, readerVersion: string): Promise<boolean> {
+    let current = claimed;
+    for (let i = 0; i < STALE_RETRIES; i += 1) {
+      if (!reviewable(current) || current.suggested?.categoryId) return false;
+      const result = await receipts.setSuggested(current.organizationId, current.id, current.version, fillAbsent(current.suggested, { readerVersion, categoryId: picked }).merged);
+      if (result.kind === 'updated') return true;
+      if (result.kind !== 'stale') return false;
+      current = result.record;
+    }
+    return false;
+  }
+
+  async function categoryFromTextUnscrubbed(receipt: ExpenseReceiptRecord, text: string): Promise<boolean> {
+    if (!flagOn || !reviewable(receipt) || receipt.suggested?.categoryId || !text.trim()) return false;
+    const at = now();
+    const gate = await gateOf(receipt, at);
+    // The text-only pick is never capped (it is metered, not counted against the AI-read cap): `cap` is no refusal here.
+    if (!gate.ok && gate.reason !== 'cap') return false;
+    const organization = gate.ok ? gate.organization : await store.organizations.getById(receipt.organizationId);
+    if (!organization || (await vendorGivesCategory(receipt))) return false;
+    const categories = await categoriesOf(receipt.organizationId);
+    if (categories.length === 0) return false;
+    // A receipt is counted once: a retried read of the same receipt picks nothing twice.
+    if ((await meterAiCategory(store, { organization, receiptId: receipt.id }, at)) !== 'counted') return false;
+    const picked = await model.pickCategory({ text: text.slice(0, AI_MAX_RECEIPT_TEXT), categories }).catch((err: unknown) => Promise.reject(aiErrorOf(err)));
+    const kept = await keptCategory(receipt, picked ?? undefined);
+    return kept ? storeCategory(receipt, kept, model.describe('primary').readerVersion) : false;
+  }
+
+  async function categoryFromText(receipt: ExpenseReceiptRecord, text: string): Promise<boolean> {
+    try {
+      const stored = await categoryFromTextUnscrubbed(receipt, text);
+      logger.info({ receiptId: receipt.id, phase: 'category', stored }, 'receipt category pick');
+      return stored;
+    } catch (err) {
+      // A code and nothing else: an error here can quote the receipt's text.
+      logger.warn({ receiptId: receipt.id, phase: 'category', code: err instanceof AiReadError ? err.code : 'store_failed' }, 'receipt category pick failed');
+      return false;
     }
   }
 
@@ -275,5 +340,5 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
     return summary;
   }
 
-  return { afterOcr, readAi, sweep, requester: { requestAiReads } };
+  return { afterOcr, categoryFromText, readAi, sweep, requester: { requestAiReads } };
 }
