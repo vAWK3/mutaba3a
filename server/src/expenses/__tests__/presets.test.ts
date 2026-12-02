@@ -97,8 +97,10 @@ describe('preset keys (MUT-464)', () => {
     expect(presetKeyForName('Coffee')).toBeNull();
   });
 
-  it('lists every stored name key of an entry, both languages', () => {
-    expect(presetNameKeys('office_rent').sort()).toEqual(['office rent', 'إيجار المكتب'].sort());
+  it('lists every stored name key of an entry, all three languages', () => {
+    expect(presetNameKeys('office_rent').sort()).toEqual(
+      ['office rent', 'إيجار المكتب', 'שכירות משרד'].sort()
+    );
     expect(presetNameKeys('nope')).toEqual([]);
   });
 
