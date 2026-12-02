@@ -24,6 +24,7 @@ async function acceptPartnerTerms(cookie: string): Promise<void> {
 }
 
 async function operatorSession(page: Page): Promise<void> {
+  await chooseLanguage(page, 'en');
   const email = address('partners-operator');
   const { id } = await operatorAccount(email, 'en', PASSWORD);
   await addVirtualAuthenticator(page);
@@ -98,8 +99,8 @@ async function signUpOnJoinPage(page: Page, code: string, chip: boolean): Promis
   const email = address('referred');
   await page.goto(`/join/${code}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Create your account' })).toBeVisible();
-  if (chip) await expect(page.getByText('Invited by your accountant')).toBeVisible();
-  else await expect(page.getByText('Invited by your accountant')).toHaveCount(0);
+  if (chip) await expect(page.getByText('Invited by your accountant', { exact: true })).toBeVisible();
+  else await expect(page.getByText('Invited by your accountant', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Email')).toBeFocused();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -124,7 +125,7 @@ test('A client opens a partner’s /join link, signs up, and the operator sees t
   await step('Open /join/<code> signed out on a phone: the sign-up with “Invited by your accountant”, the store links below, nothing stored', async () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/join/${partner.code}`);
-    await expect(page.getByText('Invited by your accountant')).toBeVisible();
+    await expect(page.getByText('Invited by your accountant', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /iPhone|Android/ }).first()).toBeVisible();
     await expectNoHorizontalOverflow(page, '/join at 375 px');
     await expectOnlyKnownAxeViolations(page, 'portalSignIn');
@@ -187,6 +188,7 @@ test('A partner opens the Partner tab, accepts the terms, copies his link; a cli
   await step('He opens Client books › Partner: the terms card, no link yet', async () => {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await signInThroughForm(page, email, PASSWORD, 'en');
+    await expect(page).not.toHaveURL(/sign-in/);
     await page.goto('/client-books');
     await page.getByRole('tab', { name: 'Partner' }).click();
     await expect(page).toHaveURL(/\/client-books\?view=partner$/);

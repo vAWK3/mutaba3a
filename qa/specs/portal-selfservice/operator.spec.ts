@@ -967,6 +967,10 @@ test('The operator opens Partners: the figures match the seeded partner, the dra
   const { id: partnerId } = await operatorAccount(partnerEmail, 'en', PASSWORD);
   await grantFeature(partnerId, 'partner_program');
   const cookie = await liveSession(partnerEmail, PASSWORD);
+  const origin = liveState().origin;
+  const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
+  const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+  expect(accepted.status).toBe(200);
   const { link } = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string } };
 
   await step('A partner with three referrals: one pays, one stays on Starter, one is void; and someone signs up on their own', async () => {
