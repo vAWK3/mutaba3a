@@ -1,0 +1,104 @@
+{
+  "slug": "scan-a-receipt",
+  "type": "explainer",
+  "cluster": "receipts",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "title": {
+    "ar": "كيف أمسح إيصالًا بالهاتف؟",
+    "en": "How do I scan a receipt with my phone?"
+  },
+  "description": {
+    "ar": "امسح الإيصال بكاميرا هاتفك في «متابعة» فيُحفظ في ملفك ويُقرأ مبلغه وتاريخه. الخطوات، وما يُفعل إن لم تعمل الكاميرا.",
+    "en": "Scan a receipt with your phone camera in MTB3A: it is saved to your profile and its amount and date are read. Steps and fixes."
+  },
+  "lead": {
+    "ar": "ميزة المسح متوفرة في تطبيق «متابعة» على الهاتف، ولا تتوفر على الويب.",
+    "en": "Scanning is a feature of the MTB3A phone app. It isn't available on the web."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "الخطوات",
+        "en": "Steps"
+      }
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        {
+          "ar": "في الشاشة الرئيسية للتطبيق اضغط «امسح إيصالًا».",
+          "en": "On the app's home screen, press Scan a receipt."
+        },
+        {
+          "ar": "صوّر الإيصال بالكاميرا. يمكنك مسح عدة إيصالات متتالية.",
+          "en": "Photograph the receipt. You can scan several in a row."
+        },
+        {
+          "ar": "تظهر عبارة «أُضيف الإيصال» مع زر «فتح» لمراجعته.",
+          "en": "\"Receipt added\" appears with an Open button to review it."
+        },
+        {
+          "ar": "يُقرأ المبلغ والتاريخ لك، فراجعهما وصحّحهما إن لزم.",
+          "en": "The amount and date are read for you; check them and correct if needed."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "يُحفظ الإيصال في الملف المعروض في الأعلى، ويدخل شهره.",
+        "en": "The receipt is saved to the profile shown at the top and joins its month."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إن لم تعمل الكاميرا",
+        "en": "If the camera won't open"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "إن ظهرت «الكاميرا مغلقة لمتابعة»، اسمح لـ«متابعة» باستخدام الكاميرا من إعدادات الهاتف.",
+          "en": "If it says \"Camera is off for MTB3A\", allow MTB3A to use the camera in your phone's settings."
+        },
+        {
+          "ar": "يمكنك اختيار صورة موجودة في هاتفك بدل التصوير.",
+          "en": "You can choose a photo you already have instead of taking one."
+        },
+        {
+          "ar": "إن كانت الصورة كبيرة جدًا، أعد المسح من مسافة أبعد قليلًا.",
+          "en": "If the image is too large, scan again from a little further away."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "نصيحة",
+        "en": "Tip"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "إن قُطعت حافة الإيصال في الصورة، يقترح التطبيق إعادة المسح. أعده ليُقرأ المبلغ صحيحًا.",
+        "en": "If an edge of the receipt is cut off, the app suggests scanning again. Do, so the amount is read correctly."
+      }
+    }
+  ],
+  "sources": [],
+  "citesRule": false,
+  "related": [
+    "keep-receipts-for-your-accountant",
+    "log-expense-from-bank-text"
+  ]
+}

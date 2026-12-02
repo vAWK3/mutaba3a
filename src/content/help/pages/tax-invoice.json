@@ -1,0 +1,109 @@
+{
+  "slug": "tax-invoice",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هي الفاتورة الضريبية؟",
+    "en": "What is a tax invoice?",
+    "he": "מהי חשבונית מס?"
+  },
+  "description": {
+    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص عن بيع أو خدمة. ما يتضمنه، ومتى يلزم رقم التخصيص، وكيف تُصحَّح.",
+    "en": "A tax invoice is a document a licensed dealer issues for a sale or service. What it contains, when it needs an allocation number, how to correct it.",
+    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא על מכירה או שירות. מה היא כוללת, מתי נדרש מספר הקצאה ואיך מתקנים אותה."
+  },
+  "lead": {
+    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص عن بيع أو خدمة، وتظهر فيه ضريبة القيمة المضافة. تثبت الفاتورة ما بِعتَه، وبها يخصم المشتري ضريبة المدخلات.",
+    "en": "A tax invoice is a document a licensed dealer issues for a sale or service, showing the VAT. It records what you sold, and the buyer uses it to deduct input VAT.",
+    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא על מכירה או שירות, ובו מופיע המע״מ. היא מתעדת את מה שנמכר, והקונה מנכה באמצעותה מס תשומות."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما يتضمنه المستند",
+        "en": "What it contains",
+        "he": "מה היא כוללת"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "بيانات البائع والعميل، وتاريخ الإصدار، ورقم المستند، والبنود، وضريبة القيمة المضافة، والمجموع.",
+        "en": "Seller and client details, the issue date, the document number, the lines, the VAT and the total.",
+        "he": "פרטי העסק והלקוח, תאריך ההוצאה, מספר המסמך, הפריטים, המע״מ והסה״כ."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "رقم التخصيص",
+        "en": "Allocation number",
+        "he": "מספר הקצאה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "قد تحتاج الفاتورة الضريبية إلى رقم تخصيص بحسب مبلغها وتاريخها. التفاصيل في «متى يلزم رقم التخصيص؟».",
+        "en": "A tax invoice may need an allocation number depending on its amount and date. See \"When is an allocation number required?\"",
+        "he": "חשבונית מס עשויה לדרוש מספר הקצאה, לפי סכומה ותאריכה. ראו «מתי נדרש מספר הקצאה?»."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "التصحيح",
+        "en": "Correcting it",
+        "he": "תיקון"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "لا يمكن تعديل الفاتورة بعد إصدارها. تُصحَّح بإشعار دائن، ولا يتجاوز مجموع إشعارات الدائن عن فاتورة قيمتَها.",
+        "en": "An issued invoice can't be edited. It is corrected with a credit note, and the credit notes on an invoice can't add up to more than the invoice.",
+        "he": "מסמך שהוצא אינו ניתן לעריכה. מתקנים אותו בחשבונית זיכוי, וסכום חשבוניות הזיכוי על חשבונית אינו יכול לחרוג מסכומה."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "الدفع",
+        "en": "Payment",
+        "he": "תשלום"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "الفاتورة الضريبية وحدها لا تثبت أنك قبضت المبلغ. عند الدفع أصدر إيصالًا، أو أصدر منذ البداية فاتورة ضريبية وإيصالًا إن قُبض المبلغ في اليوم نفسه. راجع «أي مستند أصدر؟».",
+        "en": "A tax invoice alone doesn't show you were paid. When payment arrives, issue a receipt, or issue a tax invoice-receipt from the start if you were paid the same day. See \"Which document do I issue?\"",
+        "he": "חשבונית מס לבדה אינה מעידה שהתשלום התקבל. כשהתשלום מתקבל מוציאים קבלה, או מוציאים מלכתחילה חשבונית מס קבלה אם התשלום התקבל באותו יום. ראו «איזה מסמך להוציא?»."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "allocation-number-when-required",
+    "credit-note"
+  ]
+}

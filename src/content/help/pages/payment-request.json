@@ -1,0 +1,99 @@
+{
+  "slug": "payment-request",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هو طلب الدفع، وهل هو فاتورة؟",
+    "en": "What is a payment request, and is it an invoice?",
+    "he": "מהי דרישת תשלום, והאם היא חשבונית?"
+  },
+  "description": {
+    "ar": "طلب الدفع يطلب من العميل مبلغًا مستحقًا، وليس مستندًا ضريبيًا. متى تستخدمه وما الذي تصدره بعده.",
+    "en": "A payment request asks a client for an amount owed. It is not a tax document. When to use it and what to issue after it.",
+    "he": "דרישת תשלום מבקשת מהלקוח סכום שמגיע לכם, והיא אינה מסמך מס. מתי משתמשים בה ומה מוציאים אחריה."
+  },
+  "lead": {
+    "ar": "طلب الدفع مستند تطلب به من العميل مبلغًا مستحقًا. ليس فاتورة، وليس مستندًا ضريبيًا.",
+    "en": "A payment request is a document that asks a client for an amount owed. It is not an invoice, and it is not a tax document.",
+    "he": "דרישת תשלום היא מסמך שמבקש מהלקוח סכום שמגיע לכם. היא אינה חשבונית, והיא אינה מסמך מס."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى تستخدمه",
+        "en": "When to use it",
+        "he": "מתי משתמשים בה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "حين يكون لك مبلغ مستحق على عميل وتريد أن يدفعه قبل إصدار مستند ضريبي، مثل دفعة مقدمة أو دفعة على الحساب.",
+        "en": "When a client owes you an amount and you want it paid before you issue a tax document, such as an advance or a payment on account.",
+        "he": "כשלקוח חייב לכם סכום ורוצים שישולם לפני הוצאת מסמך מס, למשל מקדמה או תשלום על חשבון."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما الذي يلي",
+        "en": "What comes next",
+        "he": "מה אחריה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "عند وصول كل دفعة، أصدر عنها فاتورة ضريبية وإيصالًا. هذا ما يقترحه «متابعة» حين يكون هناك مبلغ مستحق: طلب دفع أولًا، ثم فاتورة ضريبية وإيصال لكل دفعة.",
+        "en": "When each payment arrives, issue a tax invoice-receipt for it. This is what MTB3A suggests when an amount is owed: a payment request first, then a tax invoice-receipt for each payment.",
+        "he": "כשכל תשלום מתקבל, מוציאים עבורו חשבונית מס קבלה. זה מה ש-MTB3A מציעה כשיש סכום פתוח: קודם דרישת תשלום, ואחריה חשבונית מס קבלה לכל תשלום."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ملاحظات",
+        "en": "Notes",
+        "he": "הערות"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "لا يخصم المشتري ضريبة المدخلات بطلب دفع، فلا يغني عن الفاتورة الضريبية.",
+          "en": "A buyer can't deduct input VAT on a payment request, so it doesn't replace the tax invoice.",
+          "he": "קונה אינו מנכה מס תשומות על סמך דרישת תשלום, ולכן היא אינה מחליפה את חשבונית המס."
+        },
+        {
+          "ar": "يمكنك إلغاء طلب الدفع ما لم يكن مرتبطًا بفاتورة ضريبية وإيصال. فإن كان مرتبطًا، فأصدر إشعار دائن عن المستند الأخير أولًا.",
+          "en": "You can cancel a payment request unless a tax invoice-receipt refers to it. If one does, cancel that document with a credit note first.",
+          "he": "ביטול של דרישת תשלום אפשרי כל עוד אין חשבונית מס קבלה שמפנה אליה. אם יש, מבטלים קודם את חשבונית המס קבלה בחשבונית זיכוי."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "tax-invoice"
+  ]
+}

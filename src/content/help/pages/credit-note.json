@@ -1,0 +1,121 @@
+{
+  "slug": "credit-note",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هو إشعار الدائن ومتى أصدره؟",
+    "en": "What is a credit note and when do I issue one?",
+    "he": "מהי חשבונית זיכוי ומתי מוציאים אותה?"
+  },
+  "description": {
+    "ar": "إشعار الدائن مستند يصحّح فاتورة ضريبية صدرت أو يلغيها. متى يُصدَر، وما حدوده، وكيف يظهر في «متابعة».",
+    "en": "A credit note corrects or cancels a tax invoice you issued. When to issue one, its limits, and how it appears in MTB3A.",
+    "he": "חשבונית זיכוי מתקנת או מבטלת חשבונית מס שהוצאה. מתי מוציאים אותה, מה גבולותיה ואיך היא מופיעה ב-MTB3A."
+  },
+  "lead": {
+    "ar": "إشعار دائن، ويُعرف أيضًا بإشعار الائتمان، مستند يصحّح فاتورة ضريبية صدرت أو يلغيها.",
+    "en": "A credit note corrects or cancels a tax invoice you issued.",
+    "he": "חשבונית זיכוי מתקנת או מבטלת חשבונית מס שהוצאה."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى تصدره",
+        "en": "When to issue one",
+        "he": "מתי מוציאים אותה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "حين تحتاج فاتورة صدرت إلى تصحيح: خطأ في المبلغ أو في البنود، أو إلغاء الصفقة، أو إرجاع جزء من المبلغ. لا يمكن تعديل الفاتورة الضريبية بعد إصدارها، فالإشعار هو طريق التصحيح.",
+        "en": "When an issued invoice needs a correction: a wrong amount or lines, a cancelled deal, or part of the amount returned. A tax invoice can't be edited once issued, so the credit note is the way to correct it.",
+        "he": "כשחשבונית שהוצאה דורשת תיקון: סכום או פריטים שגויים, עסקה שבוטלה, או החזר של חלק מהסכום. חשבונית מס אינה ניתנת לעריכה אחרי ההוצאה, ולכן חשבונית זיכוי היא דרך התיקון."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "حدوده",
+        "en": "Its limits",
+        "he": "גבולותיה"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "لا يتجاوز مجموع إشعارات الدائن عن فاتورة قيمة تلك الفاتورة.",
+          "en": "The credit notes on an invoice can't add up to more than the invoice.",
+          "he": "סכום חשבוניות הזיכוי על חשבונית אינו יכול לחרוג מסכומה."
+        },
+        {
+          "ar": "لا يسبق تاريخ الإشعار تاريخ الفاتورة الأصلية.",
+          "en": "A credit note can't be dated before its tax invoice.",
+          "he": "אי אפשר לתארך חשבונית זיכוי לפני חשבונית המס שלה."
+        },
+        {
+          "ar": "لا يُرد مبلغ قبل تاريخ الإشعار الذي يخصه.",
+          "en": "A refund can't be dated before its credit note.",
+          "he": "אי אפשר לתארך החזר לפני חשבונית הזיכוי שלו."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "في «متابعة»",
+        "en": "In MTB3A",
+        "he": "ב-MTB3A"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تضغط «إصدار إشعار دائن» على الفاتورة الأصلية.",
+          "en": "Press \"Issue a credit note\" on the original invoice.",
+          "he": "לוחצים על «הפקת חשבונית זיכוי» בחשבונית המקורית."
+        },
+        {
+          "ar": "تظهر الفاتورة الملغاة بعبارة «أُلغيت بإشعار دائن».",
+          "en": "The credited invoice shows \"Cancelled by credit note\".",
+          "he": "החשבונית שזוכתה מוצגת «בוטל בחשבונית זיכוי»."
+        },
+        {
+          "ar": "إن كان عن دفعة صدر عنها إيصال، فأصدر إشعار الدائن قبل إلغاء الدفعة.",
+          "en": "If a payment already has a receipt, issue the credit note before reversing the payment.",
+          "he": "MTB3A אינה מבקשת מספר הקצאה לחשבונית זיכוי."
+        },
+        {
+          "ar": "لا يطلب «متابعة» رقم تخصيص لإشعار الدائن.",
+          "en": "MTB3A doesn't request an allocation number for a credit note.",
+          "he": "אם לתשלום כבר הוצאה קבלה, מוציאים חשבונית זיכוי לפני ביטול התשלום."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "tax-invoice",
+    "which-document-when"
+  ]
+}

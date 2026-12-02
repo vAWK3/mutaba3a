@@ -1,0 +1,111 @@
+{
+  "slug": "receipt",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "متى أصدر إيصالًا؟",
+    "en": "When do I issue a receipt?",
+    "he": "מתי מוציאים קבלה?"
+  },
+  "description": {
+    "ar": "الإيصال مستند يثبت أنك قبضت مبلغًا عن فاتورة ضريبية سبق إصدارها. متى يُصدَر ومتى لا يكفي.",
+    "en": "A receipt shows you were paid for a tax invoice already issued. When to issue one, and when it isn't enough.",
+    "he": "קבלה היא מסמך שמעיד שהתקבל תשלום עבור חשבונית מס שכבר הוצאה. מתי מוציאים אותה ומתי היא לא מספיקה."
+  },
+  "lead": {
+    "ar": "الإيصال مستند يثبت أنك قبضت مبلغًا عن فاتورة ضريبية سبق إصدارها.",
+    "en": "A receipt shows you were paid for a tax invoice you issued earlier.",
+    "he": "קבלה היא מסמך שמעיד שהתקבל תשלום עבור חשבונית מס שהוצאה קודם."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى تصدره",
+        "en": "When to issue it",
+        "he": "מתי מוציאים אותה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "حين يصلك مبلغ عن فاتورة ضريبية صدرت من قبل. يُصدَر الإيصال عن كل دفعة تصلك.",
+        "en": "When money arrives for a tax invoice issued before. Issue a receipt for each payment you receive.",
+        "he": "כשמתקבל כסף עבור חשבונית מס שהוצאה קודם. מוציאים קבלה על כל תשלום שמתקבל."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى لا يكفي",
+        "en": "When it isn't enough",
+        "he": "מתי היא לא מספיקה"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "إن لم تُصدر فاتورة ضريبية عن البيع، فالإيصال وحده لا يغني عنها. أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
+          "en": "If you never issued a tax invoice for the sale, a receipt alone doesn't replace it. Issue a tax invoice-receipt in one document.",
+          "he": "אם לא הוצאה חשבונית מס על המכירה, קבלה לבדה אינה מחליפה אותה. מוציאים חשבונית מס קבלה במסמך אחד."
+        },
+        {
+          "ar": "إن دُفع المبلغ كاملًا عند الإصدار، فالمستند الأنسب هو الفاتورة الضريبية والإيصال.",
+          "en": "If the full amount was paid at the time of issue, the better document is the tax invoice-receipt.",
+          "he": "אם כל הסכום שולם בעת ההוצאה, המסמך המתאים יותר הוא חשבונית מס קבלה."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ملاحظات",
+        "en": "Notes",
+        "he": "הערות"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "الإيصال في «متابعة» مستند مستقل، ولا يُعدَّل بعد إصداره.",
+          "en": "In MTB3A a receipt is its own document and can't be edited once issued.",
+          "he": "ב-MTB3A קבלה היא מסמך נפרד, ואינה ניתנת לעריכה אחרי ההוצאה."
+        },
+        {
+          "ar": "إن صدر إيصال عن دفعة فلا يمكن إلغاؤها قبل إصدار إشعار دائن.",
+          "en": "If a payment has a receipt, it can't be reversed before you issue a credit note.",
+          "he": "תשלום שהוצאה עבורו קבלה אינו ניתן לביטול לפני שהוצאה חשבונית זיכוי."
+        },
+        {
+          "ar": "كلمة «إيصال» تدل أيضًا على صورة الإيصال التي تحفظها مع مصروف. هذه الصفحة عن المستند الذي تصدره أنت، وللصورة راجع «كيف أحفظ الإيصالات لمحاسبي؟».",
+          "en": "\"Receipt\" also means the photo of a receipt you keep with an expense. This page is about the document you issue; for the photo, see \"How do I keep receipts for my accountant?\"",
+          "he": "«קבלה» היא גם צילום הקבלה ששומרים עם ההוצאה; הדף הזה עוסק במסמך שמוציאים."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "tax-invoice-receipt"
+  ]
+}

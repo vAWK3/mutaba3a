@@ -1,0 +1,124 @@
+{
+  "slug": "which-document-when",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "أي مستند أصدر: فاتورة ضريبية أم إيصال أم فاتورة ضريبية وإيصال؟",
+    "en": "Which document do I issue: tax invoice, receipt or invoice-receipt?",
+    "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס קבלה?"
+  },
+  "description": {
+    "ar": "الفرق بين الفاتورة الضريبية والإيصال والفاتورة الضريبية والإيصال، ومتى يناسب كلٌّ منها.",
+    "en": "The difference between a tax invoice, a receipt and a tax invoice-receipt, and when each one fits.",
+    "he": "ההבדל בין חשבונית מס, קבלה וחשבונית מס קבלה, ומתי כל אחד מהם מתאים."
+  },
+  "lead": {
+    "ar": "يتوقف المستند الصحيح على أمر واحد: هل قبضتَ المبلغ عند الإصدار؟",
+    "en": "The right document depends on one thing: have you been paid at the time you issue it?",
+    "he": "המסמך הנכון תלוי בדבר אחד: האם התשלום התקבל בעת ההוצאה?"
+  },
+  "blocks": [
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "بِعتَ أو قدّمتَ خدمة ولم يُدفع المبلغ بعد: فاتورة ضريبية",
+          "en": "You sold or did the work and haven't been paid yet: Tax invoice",
+          "he": "מכרתם או ביצעתם עבודה והתשלום טרם התקבל: חשבונית מס"
+        },
+        {
+          "ar": "قبضتَ المبلغ في اليوم نفسه: فاتورة ضريبية وإيصال",
+          "en": "You were paid the same day: Tax invoice-receipt",
+          "he": "התשלום התקבל באותו יום: חשבונית מס קבלה"
+        },
+        {
+          "ar": "قبضتَ لاحقًا مبلغ فاتورة ضريبية سبق إصدارها: إيصال",
+          "en": "You were paid later for a tax invoice already issued: Receipt",
+          "he": "התשלום התקבל מאוחר יותר עבור חשבונית מס שכבר הוצאה: קבלה"
+        },
+        {
+          "ar": "أخطأتَ في فاتورة ضريبية صدرت: إشعار دائن",
+          "en": "A tax invoice you issued has a mistake: Credit note",
+          "he": "נפלה טעות בחשבונית מס שהוצאה: חשבונית זיכוי"
+        },
+        {
+          "ar": "تريد أن تطلب دفعة من العميل: طلب دفع، وهو ليس مستندًا ضريبيًا",
+          "en": "You want to ask the client for a payment: Payment request, which is not a tax document",
+          "he": "רוצים לדרוש תשלום מהלקוח: דרישת תשלום, שאינה מסמך מס"
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "مثالان",
+        "en": "Two examples",
+        "he": "שתי דוגמאות"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "أنهيتَ عملًا وسيدفع العميل آخر الشهر: أصدر فاتورة ضريبية الآن، ثم إيصالًا عند وصول الدفعة.",
+          "en": "You finished a job and the client will pay at month end: issue a tax invoice now, then a receipt when the payment arrives.",
+          "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ובעת קבלת התשלום קבלה."
+        },
+        {
+          "ar": "دفع العميل نقدًا أو بتحويل لحظة التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
+          "en": "The client paid in cash or by transfer at handover: issue one tax invoice-receipt.",
+          "he": "הלקוח שילם במזומן או בהעברה בעת המסירה: מוציאים חשבונית מס קבלה אחת."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "في «متابعة»",
+        "en": "In MTB3A",
+        "he": "ב-MTB3A"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "يقترح «متابعة» عند وجود مبلغ مستحق طلب دفع أولًا، ثم فاتورة ضريبية وإيصالًا لكل دفعة. لا يمكن تعديل مستند صدر، وتُصحَّح الفاتورة الضريبية بإشعار دائن.",
+        "en": "When an amount is owed, MTB3A suggests a payment request first, then a tax invoice-receipt for each payment. An issued document can't be edited; a tax invoice is corrected with a credit note.",
+        "he": "כשיש סכום פתוח, MTB3A מציעה קודם דרישת תשלום, ולאחר מכן חשבונית מס קבלה לכל תשלום. מסמך שהוצא אינו ניתן לעריכה, וחשבונית מס מתקנים בחשבונית זיכוי."
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "يتحدث هذا الجدول عن المشتغل المرخّص. والمشتغل المعفى يصدر إيصالات وطلبات دفع، لا مستندات ضريبية.",
+        "en": "This table speaks of a licensed dealer. An exempt dealer issues receipts and payment requests, not tax documents.",
+        "he": "הטבלה מתייחסת לעוסק מורשה. עוסק פטור מוציא קבלות ודרישות תשלום, לא מסמכי מס."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "tax-invoice",
+    "tax-invoice-receipt",
+    "receipt",
+    "credit-note",
+    "payment-request"
+  ]
+}
