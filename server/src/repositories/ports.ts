@@ -3289,6 +3289,8 @@ export interface LedgerStore {
   features: FeaturesRepository;
   /** MUT-580 (ADR-374): partner links and referrals. The partner reads his own link and counts; the rest is the server's and the operator's. */
   partners: PartnerRepository;
+  /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
+  billingInvoices: BillingInvoiceRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -3969,6 +3971,99 @@ export interface PartnerRepository {
   acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean }>;
   /** MUT-585: the person's latest accepted version (string order = release order), or null. */
   latestTerms(userId: string): Promise<PartnerTermsRecord | null>;
+  /**
+   * MUT-581 (ADR-375): the facts the partner report aggregates, for people who began (referral `createdAt`, or account
+   * `createdAt` for organic ones) in [from, to): every referral with its payment facts and abuse flags, and every
+   * account with no referral at all (the organic baseline). One read each, no per-person queries.
+   */
+  reportFacts(range: { from: Date; to: Date }): Promise<{ referrals: ReferralFact[]; organic: PaymentFacts[] }>;
+}
+
+/** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
+export interface CurrencyAmount {
+  currency: string;
+  amount: number;
+}
+
+/** MUT-581: what billing says about one person, for the report (`partners/report.ts` reads it). */
+export interface PaymentFacts {
+  userId: string;
+  /** When they began: the referral's createdAt, or the account's for an organic person. */
+  startedAt: Date;
+  /** Paid invoices with a net amount above zero, oldest first: the first two dates and how many. */
+  firstPaidAt: Date | null;
+  secondPaidAt: Date | null;
+  payments: number;
+  revenue: CurrencyAmount[];
+  refunded: boolean;
+  /** Their own subscriptions' states now: any active, any trialing (none of them active), and when the last one ended. */
+  activeSubscription: boolean;
+  trialing: boolean;
+  lastEndedAt: Date | null;
+}
+
+/** MUT-581: the abuse signals (shown, never changing a status). */
+export interface ReferralFlags {
+  /** A card fingerprint on the referred person's invoices is on the partner's too. */
+  sameCard: boolean;
+  /** The referred person is a member or co-owner of a profile the partner owns. */
+  memberOverlap: boolean;
+  /** The partner has more than 10 referrals in this referral's calendar month (UTC). */
+  burst: boolean;
+  /** An invoice the partner paid covers a profile the referred person owns. */
+  partnerPays: boolean;
+}
+
+export interface ReferralFact extends PaymentFacts {
+  referralId: string;
+  partnerUserId: string | null;
+  partnerKey: string;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  flags: ReferralFlags;
+}
+
+// ---- MUT-581 (ADR-375): the paid-invoice mirror ----------------------------------
+
+export interface BillingInvoiceRecord {
+  id: string;
+  provider: string;
+  providerInvoiceId: string;
+  userId: string | null;
+  subscriptionId: string | null;
+  amountNet: number;
+  tax: number;
+  currency: string;
+  interval: 'month' | 'year' | null;
+  paidAt: Date;
+  refundedAmount: number;
+  disputedAt: Date | null;
+  payerCustomerId: string | null;
+  cardFingerprint: string | null;
+  providerChargeId: string | null;
+  providerPaymentIntentId: string | null;
+}
+
+export type PaidInvoiceInput = Omit<BillingInvoiceRecord, 'id' | 'refundedAmount' | 'disputedAt'> & {
+  /** What the provider says now (a refund or dispute that came first is caught here). Never lowers a stored value. */
+  refundedAmount?: number;
+  disputedAt?: Date | null;
+};
+
+export interface BillingInvoiceRepository {
+  /**
+   * Upsert by providerInvoiceId: a replay or an out-of-order event never makes a second row. On a repeat, the payment
+   * details (charge, card, payer) fill in where they were missing; refundedAmount only grows; disputedAt keeps the first.
+   */
+  recordPaid(input: PaidInvoiceInput): Promise<{ created: boolean; invoice: BillingInvoiceRecord }>;
+  /** A refund on the invoice paid by this charge or payment intent: the cumulative amount (only grows). False when none matches. */
+  attachRefund(input: { chargeId: string | null; paymentIntentId: string | null; refundedAmount: number }): Promise<boolean>;
+  /** A dispute on the invoice paid by this charge or payment intent: the first `at` is kept. False when none matches. */
+  attachDispute(input: { chargeId: string | null; paymentIntentId: string | null; at: Date }): Promise<boolean>;
+  /** The person's paid invoices, oldest first. */
+  listByUser(userId: string): Promise<BillingInvoiceRecord[]>;
+  getByProviderId(providerInvoiceId: string): Promise<BillingInvoiceRecord | null>;
 }
 
 // ---- MUT-434: OAuth 2.1 for MCP clients (ADR-197) ------------------------------

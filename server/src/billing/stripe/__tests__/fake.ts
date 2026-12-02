@@ -6,7 +6,7 @@ import type { RenewalFacts } from '../../renewal-mail.js';
 import type { CheckoutGateway, CheckoutPerson, PriceFact } from '../checkout-gateway.js';
 import type { BillingAddress, CheckoutPlanName } from '../../checkout.js';
 import type { CardRetryResult, EndPauseResult, LivePlan, PlanGateway, RetaxInput, ScheduleDowngradeInput, SwitchInput, SwitchResult } from '../plan-gateway.js';
-import { InvalidStripeSignature, StripeGatewayError, type Fetched, type StripeGateway } from '../gateway.js';
+import { InvalidStripeSignature, StripeGatewayError, type Fetched, type PaidInvoiceDetails, type StripeGateway } from '../gateway.js';
 import type { FailedPaymentFacts } from '../../card-failed-mail.js';
 
 /**
@@ -49,6 +49,20 @@ export class FakeStripeGateway implements StripeGateway {
     } catch {
       throw new InvalidStripeSignature();
     }
+  }
+
+  /** MUT-581: the payment behind each paid invoice, by invoice id (absent: no charge found). */
+  readonly invoiceDetails = new Map<string, PaidInvoiceDetails>();
+  /** MUT-581: the paid invoices the backfill lists. */
+  readonly paidInvoices: Stripe.Invoice[] = [];
+
+  async paidInvoiceDetails(invoiceId: string): Promise<PaidInvoiceDetails> {
+    this.call(`invoice:${invoiceId}`);
+    return this.invoiceDetails.get(invoiceId) ?? { chargeId: null, paymentIntentId: null, cardFingerprint: null, refundedAmount: 0, disputed: false };
+  }
+
+  async *listPaidInvoices(): AsyncIterable<Stripe.Invoice> {
+    for (const invoice of this.paidInvoices) yield invoice;
   }
 
   async subscription(id: string): Promise<Fetched<Stripe.Subscription>> {

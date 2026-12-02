@@ -10,13 +10,23 @@ import { ForeignKeyViolation, UniqueViolation } from './memory.js';
 export class MemoryPartners implements PartnerRepository {
   readonly #personExists: (userId: string) => boolean;
   readonly #audit: (events: AuditEventInput[], at: Date) => void;
+  readonly #reportFacts: PartnerRepository['reportFacts'];
   readonly #links = new Map<string, PartnerLinkRecord>();
   readonly #referrals = new Map<string, ReferralRecord>();
   readonly #terms = new Map<string, PartnerTermsRecord>();
 
-  constructor(personExists: (userId: string) => boolean, audit: (events: AuditEventInput[], at: Date) => void) {
+  /** `reportFacts` (MUT-581) needs the store's people, billing and memberships: the store hands it in. */
+  constructor(personExists: (userId: string) => boolean, audit: (events: AuditEventInput[], at: Date) => void, reportFacts: PartnerRepository['reportFacts']) {
     this.#personExists = personExists;
     this.#audit = audit;
+    this.#reportFacts = reportFacts;
+  }
+
+  reportFacts: PartnerRepository['reportFacts'] = (range) => this.#reportFacts(range);
+
+  /** Every referral (the memory report's read). */
+  allReferrals(): ReferralRecord[] {
+    return [...this.#referrals.values()].map((r) => ({ ...r }));
   }
 
   #activeOf(partnerUserId: string): PartnerLinkRecord | undefined {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.241.0-mut585
+  version: 1.242.0-mut1019
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17938,6 +17938,334 @@ components:
       required:
         - reason
       additionalProperties: false
+    PartnerReport:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        partners:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerFunnelRow"
+        totals:
+          type: object
+          properties:
+            signedUp:
+              type: integer
+            starter:
+              type: integer
+            inTrial:
+              type: integer
+            payingNow:
+              type: integer
+            everPaid:
+              type: integer
+            paidTwice:
+              type: integer
+            retained30:
+              type: integer
+            retained60:
+              type: integer
+            retained90:
+              type: integer
+            churned:
+              type: integer
+            refunded:
+              type: integer
+            revenue:
+              type: array
+              items:
+                $ref: "#/components/schemas/CurrencyAmount"
+            conversionPct:
+              type: number
+              nullable: true
+            earned:
+              type: integer
+            void:
+              type: integer
+            expired:
+              type: integer
+          required:
+            - signedUp
+            - starter
+            - inTrial
+            - payingNow
+            - everPaid
+            - paidTwice
+            - retained30
+            - retained60
+            - retained90
+            - churned
+            - refunded
+            - revenue
+            - conversionPct
+            - earned
+            - void
+            - expired
+        organic:
+          type: object
+          properties:
+            signedUp:
+              type: integer
+            starter:
+              type: integer
+            inTrial:
+              type: integer
+            payingNow:
+              type: integer
+            everPaid:
+              type: integer
+            paidTwice:
+              type: integer
+            retained30:
+              type: integer
+            retained60:
+              type: integer
+            retained90:
+              type: integer
+            churned:
+              type: integer
+            refunded:
+              type: integer
+            revenue:
+              type: array
+              items:
+                $ref: "#/components/schemas/CurrencyAmount"
+            conversionPct:
+              type: number
+              nullable: true
+            earned:
+              type: integer
+          required:
+            - signedUp
+            - starter
+            - inTrial
+            - payingNow
+            - everPaid
+            - paidTwice
+            - retained30
+            - retained60
+            - retained90
+            - churned
+            - refunded
+            - revenue
+            - conversionPct
+            - earned
+      required:
+        - from
+        - to
+        - partners
+        - totals
+        - organic
+    PartnerFunnelRow:
+      type: object
+      properties:
+        partnerUserId:
+          type: string
+          nullable: true
+          format: uuid
+        partnerEmail:
+          type: string
+          nullable: true
+        signedUp:
+          type: integer
+        starter:
+          type: integer
+        inTrial:
+          type: integer
+        payingNow:
+          type: integer
+        everPaid:
+          type: integer
+        paidTwice:
+          type: integer
+        retained30:
+          type: integer
+        retained60:
+          type: integer
+        retained90:
+          type: integer
+        churned:
+          type: integer
+        refunded:
+          type: integer
+        revenue:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurrencyAmount"
+        conversionPct:
+          type: number
+          nullable: true
+        earned:
+          type: integer
+        void:
+          type: integer
+        expired:
+          type: integer
+        bySource:
+          type: object
+          properties:
+            PARTNER_LINK:
+              type: integer
+            PROVISIONED:
+              type: integer
+            PILOT:
+              type: integer
+            OPERATOR:
+              type: integer
+          required:
+            - PARTNER_LINK
+            - PROVISIONED
+            - PILOT
+            - OPERATOR
+        flags:
+          $ref: "#/components/schemas/ReferralFlagCounts"
+      required:
+        - partnerUserId
+        - partnerEmail
+        - signedUp
+        - starter
+        - inTrial
+        - payingNow
+        - everPaid
+        - paidTwice
+        - retained30
+        - retained60
+        - retained90
+        - churned
+        - refunded
+        - revenue
+        - conversionPct
+        - earned
+        - void
+        - expired
+        - bySource
+        - flags
+    CurrencyAmount:
+      type: object
+      properties:
+        currency:
+          type: string
+        amount:
+          type: integer
+      required:
+        - currency
+        - amount
+    ReferralFlagCounts:
+      type: object
+      properties:
+        sameCard:
+          type: integer
+        memberOverlap:
+          type: integer
+        burst:
+          type: integer
+        partnerPays:
+          type: integer
+      required:
+        - sameCard
+        - memberOverlap
+        - burst
+        - partnerPays
+    PartnerReferralList:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        partnerUserId:
+          type: string
+          format: uuid
+        referrals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerReferralRow"
+      required:
+        - from
+        - to
+        - partnerUserId
+        - referrals
+    PartnerReferralRow:
+      type: object
+      properties:
+        clientId:
+          type: string
+        source:
+          $ref: "#/components/schemas/ReferralSource"
+        status:
+          $ref: "#/components/schemas/ReferralStatus"
+        voidReason:
+          type: string
+          nullable: true
+          enum:
+            - SELF
+            - COLLEAGUE
+            - OPERATOR
+            - null
+        signedUpAt:
+          type: string
+          format: date-time
+        firstPaidAt:
+          type: string
+          nullable: true
+          format: date-time
+        secondPaidAt:
+          type: string
+          nullable: true
+          format: date-time
+        retained30:
+          type: boolean
+          nullable: true
+        retained60:
+          type: boolean
+          nullable: true
+        retained90:
+          type: boolean
+          nullable: true
+        churnedAt:
+          type: string
+          nullable: true
+          format: date-time
+        refunded:
+          type: boolean
+        revenue:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurrencyAmount"
+        flags:
+          type: object
+          properties:
+            sameCard:
+              type: boolean
+            memberOverlap:
+              type: boolean
+            burst:
+              type: boolean
+            partnerPays:
+              type: boolean
+          required:
+            - sameCard
+            - memberOverlap
+            - burst
+            - partnerPays
+      required:
+        - clientId
+        - source
+        - status
+        - voidReason
+        - signedUpAt
+        - firstPaidAt
+        - secondPaidAt
+        - retained30
+        - retained60
+        - retained90
+        - churnedAt
+        - refunded
+        - revenue
+        - flags
     UsagePruneSummary:
       type: object
       properties:
@@ -41135,6 +41463,172 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/partners:
+    get:
+      tags:
+        - Operator
+      summary: "The partner funnel: one row per partner, the totals and the organic baseline, for people who began in the range (MUT-581)"
+      description: Derived at read time from referrals, paid invoices and subscriptions (billing truth). Revenue is net of tax and refunds, per currency. Every referral counts once (VOID apart). Flags are counted, never acted on. Organic = accounts created in the range with no referral at all.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-01-01
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-12-31
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerReport"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "Validation failed: a date that is not YYYY-MM-DD, or `from` after `to`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/partners/{partnerId}/referrals:
+    get:
+      tags:
+        - Operator
+      summary: "One partner’s referrals in the range: source, status, milestones and flags; clients by anonymous id only (MUT-581)"
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: partnerId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-01-01
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-12-31
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: The referrals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerReferralList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "Validation failed: a date that is not YYYY-MM-DD, or `from` after `to`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/partners/export.csv:
+    get:
+      tags:
+        - Operator
+      summary: "Every referral in the range as CSV, one row each: anonymous client id, source, status, milestone dates, revenue, flags; no name or address (audited) (MUT-581)"
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-01-01
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-12-31
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: UTF-8 CSV with a BOM
+          content:
+            text/csv:
+              schema:
+                type: string
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, the partner program is off, or no such person (or, on rotate, not a partner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "Validation failed: a date that is not YYYY-MM-DD, or `from` after `to`"
           content:
             application/json:
               schema:

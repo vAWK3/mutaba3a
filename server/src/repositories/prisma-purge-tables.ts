@@ -141,6 +141,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'partner_links.partnerUserId': 'delete',
   // MUT-585: the partner's acceptances go with him.
   'partner_terms_acceptances.userId': 'delete',
+  // MUT-581: paid invoices are payment truth: they stay, with no person (card and payer cleared in the purge).
+  'billing_invoices.userId': 'anonymize',
   // MUT-434: the person's agent grants (their codes and tokens cascade) and the consent requests they decided.
   'oauth_grants.userId': 'delete',
   'oauth_authorization_requests.userId': 'delete',

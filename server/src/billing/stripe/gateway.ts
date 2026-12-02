@@ -29,6 +29,42 @@ export interface StripeGateway {
   listSubscriptions(): AsyncIterable<Fetched<Stripe.Subscription>>;
   /** Every product by id, archived ones too (an old subscription can still point at one). */
   listProducts(): Promise<Map<string, Stripe.Product>>;
+  /**
+   * MUT-581 (ADR-375): the payment behind a paid invoice: its charge and payment intent, the card's fingerprint, and
+   * what was refunded or disputed so far. Null fields where Stripe has none (a non-card payment, a $0 invoice).
+   * Optional so a stand-in without it still syncs: the mirror then writes the row without them.
+   */
+  paidInvoiceDetails?(invoiceId: string): Promise<PaidInvoiceDetails>;
+  /** MUT-581: every paid invoice, newest first, 100 a page (the backfill). */
+  listPaidInvoices?(): AsyncIterable<Stripe.Invoice>;
+}
+
+export interface PaidInvoiceDetails {
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  cardFingerprint: string | null;
+  /** The charge's cumulative refunded amount, tax included, minor units. */
+  refundedAmount: number;
+  disputed: boolean;
+}
+
+/** The payment a paid invoice names (`payments`, expanded), whatever its shape in this API version. */
+function paymentOfInvoice(invoice: Stripe.Invoice): { paymentIntentId: string | null; chargeId: string | null } {
+  type Ref = string | { id: string } | null | undefined;
+  const id = (ref: Ref) => (ref ? (typeof ref === 'string' ? ref : ref.id) : null);
+  const payments = (invoice as unknown as { payments?: { data?: Array<{ status?: string; payment?: { payment_intent?: Ref; charge?: Ref } }> } }).payments?.data ?? [];
+  const paid = payments.find((p) => p.status === 'paid') ?? payments[0];
+  const legacy = invoice as unknown as { payment_intent?: Ref; charge?: Ref };
+  return { paymentIntentId: id(paid?.payment?.payment_intent) ?? id(legacy.payment_intent), chargeId: id(paid?.payment?.charge) ?? id(legacy.charge) };
+}
+
+/** The charge's facts the mirror keeps. */
+export function chargeFacts(charge: Stripe.Charge | null): Pick<PaidInvoiceDetails, 'cardFingerprint' | 'refundedAmount' | 'disputed'> {
+  return {
+    cardFingerprint: charge?.payment_method_details?.card?.fingerprint ?? null,
+    refundedAmount: charge?.amount_refunded ?? 0,
+    disputed: Boolean(charge?.disputed),
+  };
 }
 
 export class InvalidStripeSignature extends Error {
@@ -119,6 +155,29 @@ export function createStripeGateway(options: StripeGatewayOptions): StripeGatewa
         for await (const product of stripe.products.list({ limit: PAGE })) products.set(product.id, product);
       });
       return products;
+    },
+    // MUT-581: two reads at most: the invoice with its payments, then the payment intent's (or the charge's) charge.
+    async paidInvoiceDetails(invoiceId) {
+      const invoice = await wrapped(() => stripe.invoices.retrieve(invoiceId, { expand: ['payments'] } as Stripe.InvoiceRetrieveParams));
+      const { paymentIntentId, chargeId } = paymentOfInvoice(invoice);
+      let charge: Stripe.Charge | null = null;
+      if (paymentIntentId) {
+        const intent = await wrapped(() => stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] }));
+        charge = typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
+      } else if (chargeId) {
+        charge = await wrapped(() => stripe.charges.retrieve(chargeId));
+      }
+      return { paymentIntentId, chargeId: charge?.id ?? chargeId, ...chargeFacts(charge) };
+    },
+    async *listPaidInvoices() {
+      let startingAfter: string | undefined;
+      for (;;) {
+        const page = await wrapped(() => stripe.invoices.list({ status: 'paid', limit: PAGE, ...(startingAfter ? { starting_after: startingAfter } : {}) }));
+        for (const invoice of page.data) yield invoice;
+        const last = page.data.at(-1);
+        if (!page.has_more || !last?.id) return;
+        startingAfter = last.id;
+      }
     },
   };
 }

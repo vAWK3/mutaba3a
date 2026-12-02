@@ -2,12 +2,17 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { personalOrganizationIdOf } from '../accountants/provision.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
-import type { AppEnv, SessionSettings } from '../auth/middleware.js';
+import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
+import { assertOperatorStepUp } from '../auth/step-up.js';
 import { ApiError } from '../errors.js';
 import { activePartner, joinUrl, partnerKeyOf, rotateLink, type PartnerProgramConfig } from '../partners/program.js';
 import { PARTNER_POLICY } from '../partners/attribution.js';
 import type { AuditEventInput, JsonObject, LedgerStore, ReferralDraft, ReferralRecord } from '../repositories/ports.js';
+import { anonymousClientIdOf, milestonesOf, partnerReportOf, referralsCsv } from '../partners/report.js';
 import {
+  PartnerReferralListSchema,
+  PartnerReportQuerySchema,
+  PartnerReportSchema,
   ErrorEnvelopeSchema,
   OperatorAccountPartnerSchema,
   OperatorAssignReferralRequestSchema,
@@ -28,12 +33,21 @@ import { referralCountsView } from './partner.js';
  *   POST /v1/operator/accounts/{userId}/partner-link/rotate  a new code; the old one opens nothing (audited)
  *   PUT  /v1/operator/accounts/{userId}/referral             assign the person to a partner, with a reason (audited)
  *   POST /v1/operator/accounts/{userId}/referral/remove      void the person's referral, with a reason (audited)
+ *
+ * MUT-581 (ADR-375): the funnel report, derived from billing truth at read time (partners/report.ts).
+ *
+ *   GET  /v1/operator/partners?from&to                        per-partner rows, the totals and the organic baseline
+ *   GET  /v1/operator/partners/{partnerId}/referrals?from&to  one partner's referrals, clients by anonymous id
+ *   GET  /v1/operator/partners/export.csv?from&to             every referral, one row each, no name or address (audited)
  */
 export const OPERATOR_PARTNER_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/operator/accounts/:userId/partner',
   'POST /v1/operator/accounts/:userId/partner-link/rotate',
   'PUT /v1/operator/accounts/:userId/referral',
   'POST /v1/operator/accounts/:userId/referral/remove',
+  'GET /v1/operator/partners',
+  'GET /v1/operator/partners/:partnerId/referrals',
+  'GET /v1/operator/partners/export.csv',
 ]);
 
 const SESSION = [{ session: [] }];
@@ -202,6 +216,139 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
       const saved = await store.partners.override({ referredUserId: user.id, draft: null, at: c.get('now')(), audit: [audit] });
       if (!saved) throw new ApiError('NOT_FOUND', 'The person has no referral', { reason: 'NO_REFERRAL' });
       return c.json((await referralView(saved))!, 200);
+    },
+  );
+
+  // ---- MUT-581 (ADR-375): the funnel report ----------------------------------------------------------------------
+
+  /** [from, to + 1 day) in UTC; by default the year up to today. 422 when `from` is after `to`. */
+  function rangeOf(c: Context<AppEnv>, query: { from?: string | undefined; to?: string | undefined }) {
+    const today = c.get('now')().toISOString().slice(0, 10);
+    const toDay = query.to ?? today;
+    const fromDay = query.from ?? new Date(Date.parse(`${toDay}T00:00:00Z`) - 364 * DAY_MS).toISOString().slice(0, 10);
+    const from = new Date(`${fromDay}T00:00:00Z`);
+    const to = new Date(Date.parse(`${toDay}T00:00:00Z`) + DAY_MS);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) throw new ApiError('VALIDATION_FAILED', '`from` must be a day on or before `to`', { field: 'from' });
+    return { from, to, fromDay, toDay };
+  }
+
+  const reportErrors = { ...operatorErrors, 422: errorResponse('Validation failed: a date that is not YYYY-MM-DD, or `from` after `to`') } as const;
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/partners',
+      tags: ['Operator'],
+      summary: 'The partner funnel: one row per partner, the totals and the organic baseline, for people who began in the range (MUT-581)',
+      description:
+        'Derived at read time from referrals, paid invoices and subscriptions (billing truth). Revenue is net of tax and refunds, per currency. Every referral counts once (VOID apart). Flags are counted, never acted on. Organic = accounts created in the range with no referral at all.',
+      security: SESSION,
+      request: { query: PartnerReportQuerySchema },
+      responses: { 200: { description: 'The report', content: { 'application/json': { schema: PartnerReportSchema } } }, ...reportErrors },
+    }),
+    async (c) => {
+      const range = rangeOf(c, c.req.valid('query'));
+      const report = partnerReportOf(await store.partners.reportFacts(range), c.get('now')());
+      const emails = new Map(
+        await Promise.all(report.partners.filter((p) => p.partnerUserId).map(async (p) => [p.partnerUserId!, (await store.users.getById(p.partnerUserId!))?.email ?? null] as const)),
+      );
+      return c.json(
+        {
+          from: range.fromDay,
+          to: range.toDay,
+          partners: report.partners.map((row) => {
+            // The key is the report's own grouping; the operator sees the partner by id and address.
+            const { partnerKey, ...shown } = row;
+            void partnerKey;
+            return { ...shown, partnerEmail: shown.partnerUserId ? (emails.get(shown.partnerUserId) ?? null) : null };
+          }),
+          totals: report.totals,
+          organic: report.organic,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/partners/{partnerId}/referrals',
+      tags: ['Operator'],
+      summary: 'One partner’s referrals in the range: source, status, milestones and flags; clients by anonymous id only (MUT-581)',
+      security: SESSION,
+      request: { params: z.object({ partnerId: z.string().uuid().openapi({ param: { name: 'partnerId', in: 'path' } }) }), query: PartnerReportQuerySchema },
+      responses: { 200: { description: 'The referrals', content: { 'application/json': { schema: PartnerReferralListSchema } } }, ...reportErrors },
+    }),
+    async (c) => {
+      const { partnerId } = c.req.valid('param');
+      await mustUser(partnerId);
+      const range = rangeOf(c, c.req.valid('query'));
+      const now = c.get('now')();
+      const facts = (await store.partners.reportFacts(range)).referrals.filter((r) => r.partnerUserId === partnerId);
+      const iso = (d: Date | null) => d?.toISOString() ?? null;
+      return c.json(
+        {
+          from: range.fromDay,
+          to: range.toDay,
+          partnerUserId: partnerId,
+          referrals: facts.map((r) => {
+            const m = milestonesOf(r, now);
+            return {
+              clientId: anonymousClientIdOf(settings.pepper, r.userId),
+              source: r.source,
+              status: r.status,
+              voidReason: r.voidReason,
+              signedUpAt: r.startedAt.toISOString(),
+              firstPaidAt: iso(m.firstPaidAt),
+              secondPaidAt: iso(m.secondPaidAt),
+              retained30: m.retained[30],
+              retained60: m.retained[60],
+              retained90: m.retained[90],
+              churnedAt: iso(m.churnedAt),
+              refunded: m.refunded,
+              revenue: r.revenue,
+              flags: r.flags,
+            };
+          }),
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/partners/export.csv',
+      tags: ['Operator'],
+      summary: 'Every referral in the range as CSV, one row each: anonymous client id, source, status, milestone dates, revenue, flags; no name or address (audited) (MUT-581)',
+      security: SESSION,
+      request: { query: PartnerReportQuerySchema },
+      responses: {
+        200: { description: 'UTF-8 CSV with a BOM', content: { 'text/csv': { schema: z.string() } } },
+        ...reportErrors,
+        403: errorResponse('CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'),
+      },
+    }),
+    async (c) => {
+      // The data leaves the system: the same fresh step-up as a write (MUT-735's usage export rule).
+      assertOperatorStepUp(personSession(c).session, c.get('now')());
+      const range = rangeOf(c, c.req.valid('query'));
+      const now = c.get('now')();
+      const { referrals } = await store.partners.reportFacts(range);
+      const operatorId = c.get('identity').user.id;
+      await store.audit.append({
+        organizationId: await personalOrganizationIdOf(store, operatorId),
+        actorType: 'USER',
+        actorId: operatorId,
+        action: 'partner_report.exported',
+        entityType: 'user',
+        entityId: operatorId,
+        metadata: { from: range.fromDay, to: range.toDay, rows: referrals.length },
+        requestId: c.get('requestId'),
+      });
+      return c.body(referralsCsv(referrals, now, settings.pepper), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="partners-${range.fromDay}-${range.toDay}.csv"` });
     },
   );
 
