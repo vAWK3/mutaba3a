@@ -114,6 +114,33 @@ test('a link from the phone or the portal opens the privacy policy in its langua
   });
 });
 
+test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "What you enter" and "Who else handles your data" describe AI reading', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const entered = section(privacy.en.whatYouEnter.title);
+    await expect(entered).toContainText('By default the reading is done by software we run ourselves, and no other company sees your receipts');
+    await expect(entered).toContainText('an AI model run by Google Cloud (Vertex AI) in the EU');
+    await expect(entered).not.toContainText('no AI language model reads them');
+    const others = section(privacy.en.sharing.title);
+    await expect(others).toContainText("Only if you turn on AI reading in the app's privacy settings does a receipt with missing fields also go to Google Cloud's Vertex AI service in the EU");
+    await expect(others).toContainText('Claude, by Anthropic');
+    await expect(others).toContainText('does not use this data to train models');
+    await expect(others).toContainText('We keep only the suggested fields. Turn it off at any time and nothing more is sent');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.whatYouEnter.title)).toContainText('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
+    await expect(section(privacy.ar.sharing.title)).toContainText('Claude من Anthropic');
+    await expect(section(privacy.ar.sharing.title)).toContainText('ولا نحتفظ إلا بالحقول المقترحة');
+  });
+});
+
 test('the privacy policy says the website, our servers, the portal and the phone apps send error reports, and what they never hold', { tag: '@web.legal.privacy-error-reports' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
