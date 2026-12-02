@@ -58,6 +58,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
       expect(await store.usage.countersFor(payer, [month])).toEqual([
         { subjectKey: payer, month, meter: 'DOCUMENTS', count: 0, plan: 'none' },
         { subjectKey: payer, month, meter: 'SCANS', count: 0, plan: 'none' },
+        { subjectKey: payer, month, meter: 'AI_READS', count: 0, plan: 'none' },
       ]);
     });
 
@@ -106,8 +107,10 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
       expect(counters.map((c) => [c.month, c.meter, c.count, c.plan])).toEqual([
         [a, 'DOCUMENTS', 2, 'business'],
         [a, 'SCANS', 0, 'none'],
+        [a, 'AI_READS', 0, 'none'],
         [b, 'DOCUMENTS', 0, 'none'],
         [b, 'SCANS', 0, 'none'],
+        [b, 'AI_READS', 0, 'none'],
       ]);
     });
 
