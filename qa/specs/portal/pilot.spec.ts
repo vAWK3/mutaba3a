@@ -10,7 +10,7 @@ import { FakeApi } from '../../support/portalApi';
  * Expected file doesn't have), so the panel can only show what the server sent.
  */
 
-const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1 });
+const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, billing: pilotBilling() });
 
 function pilotBilling() {
   const plan = (name: string, ils: number, usd: number, limits: [number, number, number, number]) => ({
@@ -56,7 +56,6 @@ function pilotBilling() {
 }
 
 async function openBilling(page: Page, language: 'en' | 'ar') {
-  await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling()) }));
   await seed().open(page, `/p/${OFFICE_A}/payments?billing=true`, language);
   const dialog = page.getByRole('dialog', { name: language === 'ar' ? 'الاشتراك' : 'Billing' });
   const plans = dialog.getByTestId('pilot-plans');
