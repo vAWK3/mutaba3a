@@ -2232,6 +2232,11 @@ export const SetupLinkRedeemResponseSchema = z
      * Additive since 1.57.0-mut367.
      */
     status: z.enum(['ACTIVE', 'PENDING_REVIEW']),
+    /**
+     * MUT-582 (epic MUT-579): on a sign-up redeem while the partner program is on, whether the new account is a partner's
+     * referral (a VOID self or colleague referral is not). Absent otherwise; never the partner or the code. Additive since 1.238.0-mut582.
+     */
+    referred: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemResponse');
 
