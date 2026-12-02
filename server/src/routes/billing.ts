@@ -32,7 +32,7 @@ import {
 } from '../billing/checkout.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
-import { PILOT_PRICES, PILOT_PRICES_EXPECTED, pilotEndedOf, pilotOf, pilotPlansOf } from '../billing/pilot.js';
+import { pilotEndedOf, pilotOf, pilotPlansOf, pilotPricesOf } from '../billing/pilot.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
 import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, type Offer, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
@@ -152,7 +152,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         '`currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, ' +
         'a subscription, or the running trial, which is business); null when nothing covers them. ' +
         '`pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, ' +
-        'and the plans with their Expected prices and limits; null otherwise. ' +
+        'and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), ' +
+        'else the expected prices (`pricesExpected` true); null otherwise. ' +
         '`pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person ' +
         'and they don’t pay; null otherwise.',
       security: SESSION_ONLY,
@@ -205,7 +206,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           // MUT-750 (ADR-290): the rate the portal shows as the VAT line for an Israeli address.
           vatRate: vatRateView(options.countries),
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
-          pilot: await pilotView(store, user.id, owned, now),
+          pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
           pilotEnded: pilotEndedView(user.id, owned, now),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
@@ -568,7 +569,7 @@ async function ownedWithEntitlements(store: LedgerStore, userId: string, now: Da
  * MUT-752 (ADR-296, eng review D1): GET /v1/billing's `pilot`: the person's live pilot grant, while an operator grant
  * covers their profiles and they don't pay. The Welcome flag is read only for a pilot (one primary-key read).
  */
-async function pilotView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+async function pilotView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date, planCatalogs: OfferCatalogs['plans']) {
   const pilot = pilotOf(pilotFactsOf(userId, owned), now);
   if (!pilot) return null;
   // MUT-758 (ADR-298): the start and the first scan and invoice, so web and phone send "first" events once, with timing.
@@ -578,6 +579,7 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN', 'DOCUMENT_ISSUED']),
   ]);
   const firstOf = (kind: 'SCAN' | 'DOCUMENT_ISSUED') => firsts.find((f) => f.kind === kind)?.firstAt.toISOString() ?? null;
+  const prices = pilotPricesOf(planCatalogs);
   return {
     cohort: pilot.cohort,
     startedAt: pilot.startedAt.toISOString(),
@@ -587,8 +589,9 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     firstInvoiceAt: firstOf('DOCUMENT_ISSUED'),
     // MUT-777 (ADR-333): the tester's yes to watched sessions.
     watchConsentAt: watchConsentAt?.toISOString() ?? null,
-    pricesExpected: PILOT_PRICES_EXPECTED,
-    plans: pilotPlansOf(PILOT_PRICES, await limitsOf(store, now)),
+    // MUT-761 (amends ADR-330): the catalog GET already read (no second provider call), else the file as Expected.
+    pricesExpected: prices.expected,
+    plans: pilotPlansOf(prices.prices, await limitsOf(store, now)),
   };
 }
 

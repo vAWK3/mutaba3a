@@ -70,8 +70,8 @@ describe('Billing on Starter (wireframe 1)', () => {
     portal(`/p/${ORG_B}?billing=true`, { billing: overview([1, 'near'], [7, 'ok']) });
     const drawer = await screen.findByRole('dialog', { name: 'Billing' });
     expect(await within(drawer).findByText("You're on Starter, free")).toBeInTheDocument();
-    expect(within(drawer).getByText('1 of 3 documents')).toBeInTheDocument();
-    expect(within(drawer).getByText('7 of 12 scans')).toBeInTheDocument();
+    expect(within(within(drawer).getByTestId('usage-documents')).getByText('1 of 3')).toBeInTheDocument();
+    expect(within(within(drawer).getByTestId('usage-scans')).getByText('7 of 12')).toBeInTheDocument();
     expect(within(drawer).getByText('2 documents left this month')).toBeInTheDocument();
     expect(within(drawer).getByText(/^Resets on /)).toBeInTheDocument();
     expect(within(drawer).getByText('3 documents and 12 scans a month')).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('Billing on Starter (wireframe 1)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_B}?billing=true`, { locale: 'ar', billing: overview([1, 'near'], [7, 'ok']) });
     expect(await screen.findByText('أنت على خطة البداية المجانية')).toBeInTheDocument();
-    expect(screen.getByText('1 من 3 مستندات')).toBeInTheDocument();
+    expect(within(screen.getByTestId('usage-documents')).getByText('1 من 3')).toBeInTheDocument();
   });
 });
 

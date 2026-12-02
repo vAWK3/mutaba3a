@@ -1539,7 +1539,8 @@
         "hide": "Hide",
         "meter": {
           "documents": "Documents this month",
-          "scans": "Scans this month"
+          "scans": "Scans this month",
+          "businesses": "Businesses"
         },
         "ofCap": "{used} of {cap}",
         "limitReached": "Limit reached",
@@ -1605,7 +1606,6 @@
         "ended": "Pilot ended",
         "plansTitle": "Plans",
         "expected": "Expected",
-        "businesses": "{used} of {cap} businesses",
         "partners": {
           "one": "{count} partner per business",
           "other": "{count} partners per business"
