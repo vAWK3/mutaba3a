@@ -54,7 +54,7 @@ function portal(billing: BillingOverview, entitlement: BillingEntitlement, local
 const starterBilling = (documents: [number, Level], scans: [number, Level]) =>
   overview({ currentPlan: 'starter', usage: usage('starter', [documents[0], 3, documents[1]], [scans[0], 12, scans[1]], { used: 1, limit: 1 }, 0) });
 const paidBilling = (documents: number, level: Level) =>
-  overview({ currentPlan: 'business', usage: usage('business', [documents, 250, level], [41, 500, 'ok'], { used: 2, limit: 3 }, 2) });
+  overview({ currentPlan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: null }, usage: usage('business', [documents, 250, level], [41, 500, 'ok'], { used: 2, limit: 3 }, 2) });
 const PILOT_PLANS = [{ plan: 'business' as const, expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500 } }];
 const pilotBilling = (documents: number) =>
   overview({
