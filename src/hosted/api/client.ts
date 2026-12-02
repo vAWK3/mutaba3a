@@ -838,6 +838,10 @@ export const api = {
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
+  /** MUT-1013: AI receipt reading on or off; `readFirst` (the review offer) names the To-review receipt to read first. */
+  setReceiptAi: (body: { on: boolean; readFirst?: string }) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
+  /** MUT-1013: "Not now" on the review's offer, answered once for every device. */
+  dismissReceiptAiOffer: () => request<Schemas['ReceiptAi']>('POST', '/v1/me/receipt-ai/offer-dismissed', {}),
   setMonthlySummaryMail: (on: boolean) => request<Schemas['MonthlySummaryMail']>('PATCH', '/v1/me/monthly-summary-mail', { body: { on } }),
   /** MUT-787 (ADR-363): You › Account's business switch; only `business` (the accountant role is the operator's). */
   /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */

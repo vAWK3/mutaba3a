@@ -585,6 +585,11 @@ export interface FakeApiSeed {
    * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
    * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
    */
+  /**
+   * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
+   * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
+   */
+  receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1008,6 +1013,7 @@ export class FakeApi {
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
@@ -1088,6 +1094,9 @@ export class FakeApi {
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.receiptAi = seed.receiptAi
+      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
+      : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
@@ -1225,6 +1234,7 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       billingStanding: this.billingStanding,
+      ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
@@ -1236,6 +1246,29 @@ export class FakeApi {
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
+  }
+
+  /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
+  private receiptAiState() {
+    const a = this.receiptAi!;
+    return { on: a.on, available: true, offer: a.offer && !a.on, cap: a.cap };
+  }
+
+  /** MUT-1011: PUT /v1/me/receipt-ai (and the first read the person asked for), POST …/offer-dismissed. */
+  private receiptAiAnswer(method: string, sub: string | undefined, body: unknown) {
+    const a = this.receiptAi;
+    if (!a) return notFound();
+    if (method === 'PUT' && !sub) {
+      const b = body as { on: boolean; readFirst?: string };
+      a.on = b.on;
+      const target = b.on && b.readFirst ? (this.libraryReceipts ?? []).find((r) => r.id === b.readFirst) : undefined;
+      if (target) {
+        target.suggested = { ...((target.suggested as Record<string, unknown> | null) ?? { readerVersion: 'ocr-1' }), ...a.aiRead };
+        if (a.cap) a.cap.used += 1;
+      }
+    } else if (method === 'POST' && sub === 'offer-dismissed') a.offer = false;
+    else return notFound();
+    return json(this.receiptAiState());
   }
 
   /** MUT-731: /v1/me `plan`. */
@@ -1543,6 +1576,7 @@ export class FakeApi {
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {

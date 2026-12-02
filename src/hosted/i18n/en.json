@@ -915,6 +915,16 @@
       "decline": "Not now",
       "toggle": "Share anonymous usage"
     },
+    "receiptAi": {
+      "toggle": "Read receipts with AI",
+      "consent": "Receipts with missing fields go to Google Cloud Vertex AI (EU).",
+      "used": "{used} of {cap} this month",
+      "atCap": "This month's AI reads are used · Resets {date}",
+      "offer": "Fill the gaps with AI",
+      "offerRead": "Read",
+      "offerNotNow": "Not now",
+      "saveFailed": "Couldn't save. Try again."
+    },
     "malafat": {
       "label": "A suggestion for law firms and accounting offices",
       "businessCreated": "Is this business a law firm or an accounting office? Malafat manages its clients, documents and fee agreements, and connects to your MTB3A account.",

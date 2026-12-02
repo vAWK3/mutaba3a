@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
-import { isoExponent, minorDigitsToDecimal, suggestionToFormValues, type ReceiptSuggestion } from '../receiptSuggestion';
+import { aiReadGap, isoExponent, minorDigitsToDecimal, suggestionToFormValues, type ReceiptSuggestion } from '../receiptSuggestion';
 
 const field = <T,>(value: T, confidence = 0.9) => ({ value, source: 'qr' as const, confidence });
 const read = (extra: Partial<ReceiptSuggestion>): ReceiptSuggestion => ({ readerVersion: 'phone-1', ...extra });
@@ -39,8 +39,8 @@ describe('suggestionToFormValues (MUT-260 D7)', () => {
 
   it('a date only, and nothing at all', () => {
     expect(prefill(read({ date: field('2026-10-01') })).values).toEqual({ occurredAt: '2026-10-01' });
-    expect(prefill(null)).toEqual({ values: {}, prefilled: {}, unsupported: null, vatRead: null });
-    expect(prefill(read({}))).toEqual({ values: {}, prefilled: {}, unsupported: null, vatRead: null });
+    expect(prefill(null)).toEqual({ values: {}, prefilled: {}, fromAi: {}, unsupported: null, vatRead: null });
+    expect(prefill(read({}))).toEqual({ values: {}, prefilled: {}, fromAi: {}, unsupported: null, vatRead: null });
   });
 
   it('ignores VAT on a non-firm profile (OV1), registration number, phone and email, and a zero total', () => {
@@ -102,3 +102,45 @@ describe('MUT-557: the allocation number', () => {
     expect(prefill(read({ allocationNumber: field('304512876') })).values).not.toHaveProperty('allocationNumber');
   });
 });
+
+describe('AI-read fields (MUT-1011)', () => {
+  const ai = <T,>(value: T, confidence = 0.9) => ({ value, source: 'ai' as const, confidence });
+  const CATEGORY = '5b3f6c1e-2a4d-4e8f-9a1b-0c2d3e4f5a6b';
+
+  it('a field the AI read fills like any other and is listed as `fromAi`, so its hint says to check it', () => {
+    const out = prefill(read({ date: field('2026-10-24'), vendorName: ai('Cafe Yafa'), totalMinor: ai('4200'), currency: ai('ILS') }));
+    expect(out.values).toEqual({ occurredAt: '2026-10-24', vendor: 'Cafe Yafa', amount: '42.00', currency: 'ILS' });
+    expect(Object.keys(out.fromAi).sort()).toEqual(['amount', 'currency', 'vendor']);
+  });
+
+  it('an AI-suggested category fills the category with its confidence and is listed as `fromAi`', () => {
+    const out = prefill(read({ categoryId: ai(CATEGORY, 0.8) }));
+    expect(out.values).toEqual({ categoryId: CATEGORY });
+    expect(out.prefilled).toEqual({ category: 0.8 });
+    expect(out.fromAi).toEqual({ category: true });
+  });
+
+  it('a read with no AI field lists none', () => {
+    expect(prefill(read({ date: field('2026-10-24') })).fromAi).toEqual({});
+  });
+});
+
+describe('aiReadGap (MUT-1011: when the review offers the AI read)', () => {
+  const f = (value: string, confidence = 0.95, source: 'ocr' | 'ai' | 'qr' = 'ocr') => ({ value, source, confidence });
+  const full = read({ date: f('2026-10-24'), vendorName: f('Cafe'), totalMinor: f('4200'), currency: f('ILS') });
+
+  it('a missing date, total or vendor is a gap; a confident full read is not', () => {
+    expect(aiReadGap(full)).toBe(false);
+    expect(aiReadGap(read({ ...full, date: undefined }))).toBe(true);
+    expect(aiReadGap(read({ ...full, totalMinor: undefined }))).toBe(true);
+    expect(aiReadGap(read({ ...full, vendorName: undefined }))).toBe(true);
+    expect(aiReadGap(null)).toBe(true);
+  });
+
+  it('an OCR total under 0.85 is a gap too; a QR or AI total is not', () => {
+    expect(aiReadGap(read({ ...full, totalMinor: f('4200', 0.7) }))).toBe(true);
+    expect(aiReadGap(read({ ...full, totalMinor: f('4200', 0.7, 'qr') }))).toBe(false);
+    expect(aiReadGap(read({ ...full, totalMinor: f('4200', 0.7, 'ai') }))).toBe(false);
+  });
+});
+

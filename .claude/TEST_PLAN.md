@@ -5449,3 +5449,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/__tests__/routes-receipt-ai-category.test.ts`: text-only pick for a complete OCR read (no image, text in the call, counted as no AI read, never capped, nothing sent when not opted in or no categories); a saved vendor's category (by registration no.) means no call and no stored pick, a name-only match still picks; invented, archived and automatic-other ids dropped; a model failure leaves the read and no receipt word in a log; a stored category never replaced; the fill read's category merged, dropped when not live, dropped when the vendor has one; archived-since and moved-profile ids left out of `GET /v1/receipts/{id}`.
 - `receipts/ai/__tests__/schema.test.ts` (`parsePickCategory`), `vertex-claude.test.ts` (`pickCategory`: forced tool, text only, 120 tokens, error codes), `recheck.test.ts` (category fills absent, never replaces).
 - QA: `portal.receipts.ai-suggests-category` (manual until MUT-1011's prefill).
+
+## MUT-1011: portal AI reading (2026-12-02)
+- `components/__tests__/ReceiptAiSwitchRow.test.tsx`: hidden unless available; on/off saves; the count and at-cap lines; a failed save says so and keeps the state.
+- `lib/__tests__/receiptSuggestion.test.ts`: `fromAi`, the AI category, `aiReadGap` (missing field, OCR total under 0.85, QR/AI total not a gap).
+- `pages/__tests__/Receipts.test.tsx` "AI reading in the review": offer Read / Not now, no offer (off-flag, no gap, pending read, bill), AI hints and the category underline, a late AI total replaces an untouched OCR amount and not a touched one.
+- QA (stubbed API): `portal.receipts.ai-opt-in-fills`, `portal.receipts.ai-switch`. The live-API path stays manual (`ai-fills-missing`, `ai-suggests-category`).
