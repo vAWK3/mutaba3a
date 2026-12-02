@@ -16,6 +16,8 @@
     "preview:web": "vite preview --mode web --outDir dist-web",
     "preview:hosted": "vite preview --mode hosted --outDir dist-hosted",
     "test": "vitest",
+    "help-review": "node scripts/help-review/check-help-review.mjs",
+    "help-review:test": "node --test scripts/help-review/__tests__/help-review.test.mjs",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:tz": "TZ=America/New_York vitest run",
