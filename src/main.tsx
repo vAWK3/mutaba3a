@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { StrictMode, lazy } from "react";
+import { StrictMode, lazy, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 
 // Theme tokens and the Brand v2 fonts (theme.css imports brand/fonts.css; MUT-102)
@@ -10,15 +10,16 @@ import "./index.css";
 // eslint-disable-next-line no-restricted-imports
 import { LANDING_SENTRY_ENABLED, startLandingErrorReporting } from "./pages/landing/observability/landingErrorReporting";
 import { LandingShell } from "./pages/landing/LandingShell";
-import { landingRoute, marketingPath } from "./pages/landing/marketingPath";
+import { landingPage, type LandingPageAddress } from "./pages/landing/marketingPath";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { telemetryOn } from "./lib/telemetry/pageTelemetry";
 import { installStaleChunkReload } from "./pages/landing/staleChunkReload";
 import "./components/ui/ErrorBoundary.css";
 
-const LandingPage = lazy(() => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage })));
-const PrivacyPolicyPage = lazy(() => import("./pages/landing/PrivacyPolicyPage").then((m) => ({ default: m.PrivacyPolicyPage })));
-const TermsPage = lazy(() => import("./pages/landing/TermsPage").then((m) => ({ default: m.TermsPage })));
+// Each page's chunk, loaded on demand; a prerendered page loads its chunk before React mounts (below)
+const loadLandingPage = () => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }));
+const loadPrivacyPolicyPage = () => import("./pages/landing/PrivacyPolicyPage").then((m) => ({ default: m.PrivacyPolicyPage }));
+const loadTermsPage = () => import("./pages/landing/TermsPage").then((m) => ({ default: m.TermsPage }));
 
 // The website's error reports (MUT-150, ADR-091), started before React renders
 // so a crash at start-up is kept (eng O5). Only on the production host (ADR-236): the same
@@ -28,32 +29,65 @@ startLandingErrorReporting({ enabled: LANDING_SENTRY_ENABLED && telemetryOn("sen
 // MUTABA3A-LANDING-3: a page or section file that won't load (a deploy replaced it) reloads the website once
 installStaleChunkReload();
 
-/**
- * The website is the landing page, the privacy policy and the terms. The free
- * web app at /app and the desktop apps are retired (MUT-445): any other path,
- * /app included, goes to the home page (Netlify redirects it first in production).
- */
-function App() {
-  const path = marketingPath(window.location.pathname);
-  // The one list of website pages (MUT-150 eng D7): error reports start and send only on these
-  const route = landingRoute(window.location.pathname);
-
-  if (route === "/") return <LandingShell><LandingPage /></LandingShell>;
-  if (route === "/privacy") return <LandingShell><PrivacyPolicyPage search={window.location.search} /></LandingShell>;
-  // MUT-324: /terms is the latest terms, /terms/<version> each released version, frozen;
-  // ?lang is the language the portal records for the reader
-  if (route === "/terms" || route === "/terms/:version") {
-    return <LandingShell><TermsPage path={path} search={window.location.search} /></LandingShell>;
-  }
-
-  window.location.replace("/");
-  return null;
+interface Pages {
+  LandingPage: ComponentType;
+  PrivacyPolicyPage: ComponentType<{ search?: string }>;
+  TermsPage: ComponentType<{ path: string; search?: string }>;
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
+const LAZY_PAGES: Pages = {
+  LandingPage: lazy(loadLandingPage),
+  PrivacyPolicyPage: lazy(loadPrivacyPolicyPage),
+  TermsPage: lazy(loadTermsPage),
+};
+
+/**
+ * The website is the landing page, the privacy policy and the terms, in Arabic at the root and in English
+ * under /en/ (MUT-691 D2). The free web app at /app and the desktop apps are retired (MUT-445). Netlify
+ * answers any other path with the 404 page (MUT-691 D3); reaching here anyway (a dev server) goes home.
+ */
+function App({ address, pages }: { address: LandingPageAddress | null; pages: Pages }) {
+  if (!address) {
+    window.location.replace("/");
+    return null;
+  }
+  const { route, path, language } = address;
+  const page = { path, language };
+  const { LandingPage, PrivacyPolicyPage, TermsPage } = pages;
+
+  if (route === "/") return <LandingShell page={page}><LandingPage /></LandingShell>;
+  if (route === "/privacy") return <LandingShell page={page}><PrivacyPolicyPage search={window.location.search} /></LandingShell>;
+  // MUT-324: /terms is the latest terms, /terms/<version> each released version, frozen;
+  // ?lang is the language the portal records for the reader
+  return <LandingShell page={page}><TermsPage path={path} search={window.location.search} /></LandingShell>;
+}
+
+/**
+ * A prerendered page (MUT-691) already shows its text. Rendering it through the lazy chunk would swap that
+ * text for the splash until the chunk loads, so its chunk loads first and React mounts it directly.
+ */
+async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): Promise<Pages> {
+  if (!address || !root.hasAttribute("data-prerendered")) return LAZY_PAGES;
+  try {
+    if (address.route === "/") return { ...LAZY_PAGES, LandingPage: (await loadLandingPage()).default };
+    if (address.route === "/privacy") return { ...LAZY_PAGES, PrivacyPolicyPage: (await loadPrivacyPolicyPage()).default };
+    return { ...LAZY_PAGES, TermsPage: (await loadTermsPage()).default };
+  } catch {
+    // The chunk didn't load (a deploy replaced it): the lazy path shows the splash and reloads once
+    return LAZY_PAGES;
+  }
+}
+
+const root = document.getElementById("root")!;
+// The one list of website pages (MUT-150 eng D7, the MUT-691 registry): error reports start and send only on these
+const address = landingPage(window.location.pathname);
+
+void pagesFor(address, root).then((pages) =>
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App address={address} pages={pages} />
+      </ErrorBoundary>
+    </StrictMode>,
+  ),
 );

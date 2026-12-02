@@ -3,6 +3,7 @@ import { useLanguage, useT } from '../../lib/i18n';
 import { LATEST_TERMS_VERSION, TERMS_VERSIONS, loadTerms, termsVersionOf, type TermsText } from '../../content/legal/terms';
 import { legalLanguageOf } from '../../content/legal/language';
 import { LegalPage } from './LegalPage';
+import { useSitePath } from './useSitePath';
 
 type Shown = { status: 'loading' } | { status: 'found'; text: TermsText } | { status: 'missing' };
 
@@ -18,7 +19,8 @@ export function TermsPage({ path, search = '' }: { path: string; search?: string
   const { language } = useLanguage();
   const linked = legalLanguageOf(search);
   const textLanguage = linked ?? language;
-  const withLang = (href: string) => (linked ? `${href}?lang=${linked}` : href);
+  const sitePath = useSitePath();
+  const withLang = (href: string) => (linked ? `${sitePath(href)}?lang=${linked}` : sitePath(href));
   const version = termsVersionOf(path);
   const [shown, setShown] = useState<{ key: string; value: Shown }>({ key: '', value: { status: 'loading' } });
   const key = `${version}:${textLanguage}`;
