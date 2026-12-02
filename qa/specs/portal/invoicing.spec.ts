@@ -894,7 +894,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
 });
 
 /** MUT-722: a save on a profile where invoicing is available but the setup can't issue yet (details in, numbering not). */
-test('saving a shekel income while the setup is incomplete says Finish setting up invoicing, once a day; Receivables says Finish setup to issue', { tag: '@portal.invoicing.setup-hint' }, async ({ page, step }) => {
+test('saving a shekel income while the setup is incomplete says Finish setting up invoicing, once a day; the Owed list says Finish setup to issue', { tag: '@portal.invoicing.setup-hint' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'details' });
   const income = page.getByRole('dialog', { name: 'New income' });
   const toast = page.getByTestId('toast-live');
@@ -925,7 +925,7 @@ test('saving a shekel income while the setup is incomplete says Finish setting u
     await expect(toast.getByRole('button', { name: /^Issue/ })).toHaveCount(0);
   });
 
-  await step('AC3 Receivables shows Finish setup to issue where Issue would be', async () => {
+  await step('AC3 The Owed list shows Finish setup to issue where Issue would be', async () => {
     await expect(page.locator('[data-testid^="finish-setup-"]').first()).toHaveText('Finish setup to issue');
     await expect(page.locator('[data-testid^="issue-from-"]')).toHaveCount(0);
   });

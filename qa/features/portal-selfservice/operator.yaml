@@ -274,13 +274,13 @@ features:
       - The CLI's holders of agent_access include the person
       - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
   - id: accountant-approval
-    title: Approve a person to create customer accounts, set a daily limit, then withdraw
+    title: Approve a person to create client accounts, set a daily limit, then withdraw
     tickets: [MUT-764]
     paths:
       - src/hosted/pages/operator/OperatorProvisioningSection.tsx
       - server/src/routes/operator-provisioning.ts
     steps:
-      - On a 375 px phone, open their account; the Accountant customers group shows Create customer accounts, off
+      - On a 375 px phone, open their account; the Accountant clients group shows Create client accounts, off
       - Turn it on (confirming with the passkey)
       - Set Created per day to 25, then reload the page
       - Turn it off and confirm
@@ -298,7 +298,7 @@ features:
       - server/src/repositories/prisma.ts
     steps:
       - Read the person's own /v1/me: no accountant role
-      - Open their account and turn Create customer accounts on with the passkey
+      - Open their account and turn Create client accounts on with the passkey
       - Read /v1/me again
       - Turn it off and confirm the withdrawal, then read /v1/me again
     expect:

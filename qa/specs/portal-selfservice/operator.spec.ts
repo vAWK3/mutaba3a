@@ -512,14 +512,14 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
   });
 });
 
-test('Approve a person to create customer accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
+test('Approve a person to create client accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('approval');
-  const group = () => page.getByRole('region', { name: 'Accountant customers' });
-  const flag = () => group().getByRole('switch', { name: /Create customer accounts/ });
-  await step('Open their account: Accountant customers shows Create customer accounts, off', async () => {
+  const group = () => page.getByRole('region', { name: 'Accountant clients' });
+  const flag = () => group().getByRole('switch', { name: /Create client accounts/ });
+  await step('Open their account: Accountant clients shows Create client accounts, off', async () => {
     await openAccount(page, person.email);
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
@@ -542,7 +542,7 @@ test('Approve a person to create customer accounts, set a daily limit, then with
   });
   await step('Turn it off: it asks first; confirm, and it reads off, also after a reload', async () => {
     await flag().click();
-    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating customer accounts?`);
+    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating client accounts?`);
     await expectNoHorizontalOverflow(page, 'the withdraw confirm at 375 px');
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
@@ -555,8 +555,8 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('role');
-  const group = () => page.getByRole('region', { name: 'Accountant customers' });
-  const flag = () => group().getByRole('switch', { name: /Create customer accounts/ });
+  const group = () => page.getByRole('region', { name: 'Accountant clients' });
+  const flag = () => group().getByRole('switch', { name: /Create client accounts/ });
   /** The person's own /v1/me, from a session of theirs (MUT-787: `user.roles`). */
   const rolesOf = async () => {
     const { origin } = liveState();
@@ -570,7 +570,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     expect(roles.accountant).toBe(false);
     business = roles.business;
   });
-  await step('Open their account and turn Create customer accounts on with the passkey', async () => {
+  await step('Open their account and turn Create client accounts on with the passkey', async () => {
     await openAccount(page, person.email);
     await flag().click();
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
@@ -580,7 +580,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
   });
   await step('Turn it off and confirm the withdrawal', async () => {
     await flag().click();
-    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating customer accounts?`);
+    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating client accounts?`);
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });

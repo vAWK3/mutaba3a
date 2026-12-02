@@ -657,18 +657,18 @@ function approvalRoutes(start: Record<string, unknown>, userId = SARA) {
   } satisfies Record<string, Handler>;
 }
 
-const customers = async () => within(await screen.findByRole('region', { name: 'Accountant customers' }));
+const customers = async () => within(await screen.findByRole('region', { name: 'Accountant clients' }));
 const PROVISIONING = `/v1/operator/accounts/${SARA}/accountant-provisioning`;
 
 describe('accountant customers: the approval (design operator-accountant-approval)', () => {
   it('a person who is not approved shows the switch off, and turning it on approves them at once', async () => {
     const { user, api } = portal({ extra: approvalRoutes({}) });
     const group = await customers();
-    const flag = await group.findByRole('switch', { name: /Create customer accounts/ });
+    const flag = await group.findByRole('switch', { name: /Create client accounts/ });
     expect(flag).toHaveAttribute('aria-checked', 'false');
     expect(flag).toHaveTextContent('Not approved');
     await user.click(flag);
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'true'));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('switch', { name: /Create client accounts/ })).toHaveAttribute('aria-checked', 'true'));
     const put = api.calls.find((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING)!;
     expect(put.body).toEqual({ createLimitPerDay: null, lookupLimitPerDay: null });
   });
@@ -676,27 +676,27 @@ describe('accountant customers: the approval (design operator-accountant-approva
   it('an approved person shows today’s counts and both limits, the default until one is set', async () => {
     portal({ extra: approvalRoutes({ enabled: true, createdToday: 3, lookupsToday: 12 }) });
     const group = await customers();
-    expect(await group.findByRole('switch', { name: /Create customer accounts/ })).toHaveTextContent('Today · 3 of 50 created · 12 of 100 looked up');
+    expect(await group.findByRole('switch', { name: /Create client accounts/ })).toHaveTextContent('Today · 3 of 50 created · 12 of 100 looked up');
     expect(group.getByRole('button', { name: /Created per day/ })).toHaveTextContent('50 (default)');
     expect(group.getByRole('button', { name: /Lookups per day/ })).toHaveTextContent('100 (default)');
   });
 
   it('withdrawing confirms in the row first, then removes the approval and keeps the limits', async () => {
     const { user, api } = portal({ extra: approvalRoutes({ enabled: true, createLimitPerDay: 25 }) });
-    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
-    expect(screen.getByText(sentence('Stop sara@studio.example creating customer accounts?'))).toBeInTheDocument();
+    await user.click(await (await customers()).findByRole('switch', { name: /Create client accounts/ }));
+    expect(screen.getByText(sentence('Stop sara@studio.example creating client accounts?'))).toBeInTheDocument();
     expect(api.count(`DELETE ${PROVISIONING}`)).toBe(0);
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     await waitFor(() => expect(api.count(`DELETE ${PROVISIONING}`)).toBe(1));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'false'));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('switch', { name: /Create client accounts/ })).toHaveAttribute('aria-checked', 'false'));
   });
 
   it('Cancel on the withdraw confirm leaves them approved', async () => {
     const { user, api } = portal({ extra: approvalRoutes({ enabled: true }) });
-    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    await user.click(await (await customers()).findByRole('switch', { name: /Create client accounts/ }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(api.count(`DELETE ${PROVISIONING}`)).toBe(0);
-    expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('switch', { name: /Create client accounts/ })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('setting a limit saves it with the other limit kept; a blank limit goes back to the default', async () => {
@@ -707,13 +707,13 @@ describe('accountant customers: the approval (design operator-accountant-approva
     await user.clear(input);
     await user.type(input, '25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Created per day/ })).toHaveTextContent('25'));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('button', { name: /Created per day/ })).toHaveTextContent('25'));
     expect(api.calls.filter((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING).at(-1)!.body).toEqual({ createLimitPerDay: 25, lookupLimitPerDay: 40 });
 
-    await user.click(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Lookups per day/ }));
+    await user.click(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('button', { name: /Lookups per day/ }));
     await user.clear(screen.getByRole('spinbutton', { name: 'Lookups per day' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('button', { name: /Lookups per day/ })).toHaveTextContent('100 (default)'));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('button', { name: /Lookups per day/ })).toHaveTextContent('100 (default)'));
     expect(api.calls.filter((c) => c.method === 'PUT' && c.url.pathname === PROVISIONING).at(-1)!.body).toEqual({ createLimitPerDay: 25, lookupLimitPerDay: null });
   });
 
@@ -744,7 +744,7 @@ describe('accountant customers: the approval (design operator-accountant-approva
   it('a lapsed step-up opens the passkey sheet, then approves', async () => {
     browser.startAuthentication.mockResolvedValue(ASSERTION);
     const { user, api } = portal({ stepUpUntil: STALE, extra: approvalRoutes({}) });
-    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    await user.click(await (await customers()).findByRole('switch', { name: /Create client accounts/ }));
     await waitFor(() => expect(api.count(`PUT ${PROVISIONING}`)).toBe(1));
     expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
   });
@@ -752,15 +752,15 @@ describe('accountant customers: the approval (design operator-accountant-approva
   it('a failed save shows the failure in the group and the switch stays off', async () => {
     const routes = approvalRoutes({});
     const { user } = portal({ extra: { ...routes, [`PUT ${PROVISIONING}`]: () => fail(500, 'INTERNAL') } });
-    await user.click(await (await customers()).findByRole('switch', { name: /Create customer accounts/ }));
+    await user.click(await (await customers()).findByRole('switch', { name: /Create client accounts/ }));
     expect(await screen.findByText("That didn't go through. Try again.")).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Accountant customers' })).getByRole('switch', { name: /Create customer accounts/ })).toHaveAttribute('aria-checked', 'false');
+    expect(within(screen.getByRole('region', { name: 'Accountant clients' })).getByRole('switch', { name: /Create client accounts/ })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('the operator’s own account shows the switch but cannot be toggled', async () => {
     const own = account({ id: OPERATOR_ID, operator: true });
     const { user, api } = portal({ view: own, path: `/operator/accounts/${OPERATOR_ID}`, extra: approvalRoutes({ userId: OPERATOR_ID }, OPERATOR_ID) });
-    const flag = await (await customers()).findByRole('switch', { name: /Create customer accounts/ });
+    const flag = await (await customers()).findByRole('switch', { name: /Create client accounts/ });
     expect(flag).toHaveAttribute('aria-disabled', 'true');
     await user.click(flag);
     expect(api.count(`PUT /v1/operator/accounts/${OPERATOR_ID}/accountant-provisioning`)).toBe(0);

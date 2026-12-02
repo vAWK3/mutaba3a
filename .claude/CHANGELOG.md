@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 — The 2026-12-02 vocabulary: plan word, Malafat, Owed, client, Hebrew matter (MUT-1046, MUT-1048, MUT-1049, MUT-1050, MUT-1051; ADR-377) — tests green, QA not re-recorded
+Copy only (landing, portal, emails, push, period pack, Hebrew glossary); no behaviour change except the landing's Soon strip and the Malafat mark.
+- **Plan word (ar):** «برنامج الاشتراك» in headings, labels and sentences; «برنامج» in chips, badges and tight rows; «خطة» and «باقة» gone from the portal, the landing and the emails (`copy.ts`). Plan names unchanged. English "Plan", Hebrew «מסלול» unchanged.
+- **Malafat:** the portal's Arabic and the period pack's `INTEGRATION.ar` write "Malafat" in Latin instead of «ملفات»; the landing's Malafat band shows the vendored mark (`public/brand/malafat-mark.svg` / `-on-dark.svg`, swapped by `prefers-color-scheme`, inverse of the portal's `MalafatMark` because the band is the page's inverse). «ملف / الملفات» mean profiles only.
+- **Owed / client:** nav and page title «المستحقات» / "Receivables" are «المستحق» / "Owed" (`deeper.receivables.label`, `receivables.title`); English says "client" on the desk, the operator console, the digest email and the push (`arClients` in `push/messages.ts`); Arabic «عميل / عملاء» in the digest and push.
+- **Landing:** Soon holds bank and card statements only (supplier bills and client statements removed with their mocks, sample data and CSS; a new FAQ entry `bills`, and the clients chapter says "a statement to send"); the Starter note line is gone (`getIt.noteStarter`); the receipts FAQ does not name AI; `landing.meta.description` via the new `useMetaDescription` hook, Arabic default in `index.html`.
+- **Hebrew glossary:** Matter «עניין» and Malafat rows in `docs/i18n/he-glossary.{md,json}`; Plan row records the Arabic word.
+- **Tests and QA:** the landing, desk, operator, starter, signup, billing, plans, shell, income, ledger, local-mode, session, malafat-money, profiles, invoicing and client-statement specs and their yaml quote the new strings; `release-qa lint` is the check, no recordings were run.
+- **Left as is:** the shipped terms 2026-10-26, `OUTSTANDING` «عليه مستحقات», the «برنامج إدارة القضايا» expense preset (software), API developer messages saying "customer", the Hebrew promo sender line ("Israel").
+
 ## 2026-12-02 — Portal Hebrew plumbing behind VITE_HEBREW_UI (MUT-686, epic MUT-682) — untested
 Portal and shared i18n only; `VITE_HEBREW_UI` (default off; the QA portal build sets it) hides Hebrew until MUT-1033 lands `he.json`.
 - **Type and flag:** `Language = 'en' | 'ar' | 'he'`; `src/lib/i18n/languages.ts` holds `PORTAL_LANGUAGES` (ar, he, en with the flag, ar, en without), `LANDING_LANGUAGES = ['ar','en']` (the website shows no Hebrew), `LANGUAGE_NAMES` / `LANGUAGE_SHORT_NAMES`, `browserPrefersHebrew`, `resolvePortalLanguage`, `isRtlLanguage`. The website's provider and `linkedLanguageOf` default narrow to ar/en.

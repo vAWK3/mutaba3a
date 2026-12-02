@@ -1,9 +1,9 @@
 app: portal
 area: accountant-desk
-title: The accountant's customers on the Client books desk (عملاء المحاسب)
+title: The accountant's clients on the Client books desk (عملاء المحاسب)
 tier: secondary
-# MUT-768 (epic MUT-762, accountant channel): an operator-approved accountant adds a customer, says the code out loud,
-# sets the customer up again from a drawer, takes the card in the room and watches the row turn Active. The server's
+# MUT-768 (epic MUT-762, accountant channel): an operator-approved accountant adds a client, says the code out loud,
+# sets the client up again from a drawer, takes the card in the room and watches the row turn Active. The server's
 # routes (MUT-764 to MUT-767) in an in-memory API (qa/support/clientBooksApi.ts); Stripe is a stub page.
 paths:
   - src/hosted/pages/client-books/**
@@ -17,26 +17,26 @@ paths:
   - src/hosted/format/phone.ts
 features:
   - id: add
-    title: An approved accountant adds a customer and gets the code to say out loud
+    title: An approved accountant adds a client and gets the code to say out loud
     tier: secondary
     tickets: [MUT-768]
     steps:
       - Open the desk with no clients
-      - Add a customer with the five fields
+      - Add a client with the five fields
       - Read the code and where the link went, then Done
       - Open the drawer in Arabic at 375 px
     expect:
-      - The empty desk offers Add customer; the drawer asks the customer, business, email, language and country
+      - The empty desk offers Add client; the drawer asks the client, business, email, language and country
       - POST /v1/accountant/customers carries an Idempotency-Key, the lowercased email, the currency and the time zone of the country
       - The second pane shows "Link sent to" the address and the six-digit code
       - After Done the row is Awaiting claim with Take card as its one action
       - The Arabic drawer is right to left with no horizontal overflow at 375 px
   - id: code
-    title: A new code and a changed email, from the Customer drawer
+    title: A new code and a changed email, from the Client drawer
     tier: secondary
     tickets: [MUT-768]
     steps:
-      - Open an unclaimed customer from its row
+      - Open an unclaimed client from its row
       - Make a new code
       - Change the email and confirm
     expect:
@@ -48,12 +48,12 @@ features:
     tier: secondary
     tickets: [MUT-768]
     steps:
-      - Open Take card from a customer who has not claimed yet
+      - Open Take card from a client who has not claimed yet
       - Read the monthly and yearly price of the chosen plan
-      - Fill plan, payment, customer type, country and address
+      - Fill plan, payment, client type, country and address
       - Continue to Stripe and come back to the desk
     expect:
-      - A claimed, unpaid customer says Needs card with no action (they pay in their own setup, ADR-295); an unclaimed one offers Take card, which opens the pane in the Customer drawer
+      - A claimed, unpaid client says Needs card with no action (they pay in their own setup, ADR-295); an unclaimed one offers Take card, which opens the pane in the Client drawer
       - The pane shows the chosen plan's monthly and yearly charge in the country's currency, with VAT included for Israel
       - POST /v1/accountant/customers/<id>/checkout-session carries the plan, the payment, the buyer, the country, the address and the return to the desk
       - Back on the desk the row says Activating, the live region says Active within a minute, and the row returns to Awaiting claim
@@ -62,20 +62,20 @@ features:
     tier: secondary
     tickets: [MUT-768]
     steps:
-      - Add a customer
+      - Add a client
       - Take card, with the code still on screen and the prices for the country given
       - Fill the address and continue to Stripe
     expect:
       - The code pane offers Take card beside Done
       - The card step keeps the code visible, presets the country from Add, and shows the monthly and yearly prices
-      - Checkout is started for the new customer with the plan, payment, country and address
+      - Checkout is started for the new client with the plan, payment, country and address
   - id: claimed
-    title: A customer who claims while the drawer is open loses the setup actions
+    title: A client who claims while the drawer is open loses the setup actions
     tier: secondary
     tickets: [MUT-768]
     steps:
-      - Open an unclaimed customer's drawer
-      - The customer claims the account
+      - Open an unclaimed client's drawer
+      - The client claims the account
       - Make a new code
     expect:
       - The refusal is a banner at the top of the drawer, "Claimed"
@@ -92,9 +92,9 @@ features:
       - src/hosted/data/activatingPoll.ts
       - src/hosted/data/claimedSeen.ts
     steps:
-      - Open the desk with an unclaimed customer and one who needs a card
+      - Open the desk with an unclaimed client and one who needs a card
       - Check each row's one action
-      - Add a customer
+      - Add a client
       - Press Escape
       - Take the card, continue to Stripe and come back
       - Narrow the window to 375 px
@@ -103,7 +103,7 @@ features:
       - Each row's action is at least 44 px tall and every state is a word
       - The code pane's heading takes focus; the code is one image named by its six digits apart, left to right
       - Escape closes the drawer
-      - '"Activating…" and then "Active" are said in a polite live region with the customer''s name'
+      - '"Activating…" and then "Active" are said in a polite live region with the client''s name'
       - No horizontal scroll at 375 px
   - id: triage
     title: The desk puts the client who needs the accountant first, with the counts since the last filed period

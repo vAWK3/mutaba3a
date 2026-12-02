@@ -8036,3 +8036,25 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 **Consequences:** the privacy policy lists Google Cloud (Vertex AI), EU, as an optional processor used only for people who turn AI reading on (ar, en now; he with the website's Hebrew). Cost about $0.54 per 1,000 Haiku reads and about $10.78 per 1,000 Sonnet escalations before the 10% multi-region premium. The edit rate is reported per source. The new-consent-version rule means a wording change to the policy about AI reading bumps the version.
 
 **Alternatives considered:** Gemini Flash on Vertex (7-15x the Haiku cost after 2026-12-31); Anthropic API direct (no EU residency guarantee, a new vendor contract); reading every receipt with the AI (cost, and sends receipts that OCR already read fully); no AI, tune OCR only (MUT-541 continues regardless, but does not reach the bar on thermal photos).
+
+
+## ADR-377: The MTB3A Vocabulary of 2026-12-02: «برنامج الاشتراك» for Plan, Malafat Never Typed «ملفات», Owed and Client Everywhere (MUT-1046, MUT-1048, MUT-1049, MUT-1050, MUT-1051; amends ADR-365 d3)
+
+**Date:** 2026-12-02
+**Status:** Accepted (Basel, after the glossary-vs-strings audit of 2026-12-02; Confluence glossary 33849346).
+
+**Override log:**
+- **What changes:** (a) the Arabic word for a subscription plan was «خطة» in the portal, the phone, the emails and the landing, and «باقة» in the glossary and three operator strings; (b) Malafat was typed «ملفات» in the portal's Arabic and in the period pack, which is also the plural of «ملف» (profile); (c) the Owed area was titled «المستحقات» / "Receivables" in the nav and on its page; (d) the English accountant desk, the English emails and the push said "customer"; (e) ADR-365 d3 listed supplier bills and client statements as "Soon".
+- **Why:** one word meant three things («ملفات»), two Arabic plan words contradicted each other, the same area had two names, and the Soon strip claimed two features that went live in web 0.6.0.
+- **What replaces it:** the decisions below.
+- **Date / who:** 2026-12-02, Basel.
+
+**Decisions:**
+1. **Plan word, Arabic only.** «برنامج الاشتراك» where there is room (headings, standalone labels, sentences where «برنامج» alone could read as the app) and «برنامج» in compact UI (chips, badges, tight rows). «خطة» and «باقة» go. The plan names stay «البداية، مستقل، تجاري، مؤسسة» («برنامج البداية», «برنامج مستقل»). The partner programme stays «برنامج الشركاء». English stays "Plan"; Hebrew stays «מסלול», with the plan names Latin inside Hebrew text.
+2. **Malafat.** Arabic copy never types «ملفات» for the product. Where a surface renders images (the landing's Malafat band, the portal's existing slots in `MalafatMark`) it shows Malafat's own mark (`public/brand/malafat-mark*.svg`, vendored, never hotlinked); in plain text (an i18n string inside a sentence, a list caption, an operator label, an Excel cell) it writes "Malafat" in Latin. «ملف» / «الملفات» then mean profiles only, and the matter label stays «الملف».
+3. **Owed and client.** The nav item and page title «المستحقات» / "Receivables" become «المستحق» / "Owed" (the route stays `/receivables` for the list, `/owed` for the overview). English says "client" everywhere, including the accountant desk, the emails, the push and the operator console. Arabic client word stays «عميل»; «زبون / زبائن» go.
+4. **Hebrew.** The matter label is «עניין» (as the phone ships; `docs/i18n/he-glossary.md` and `.json` gain Matter and Malafat rows). The Hebrew promotional sender line keeps "Israel" (legal sender identity).
+5. **Landing.** "Soon" holds bank and card statements only; supplier bills and client statements are said where they live (the clients chapter, a new FAQ entry). No "no card" or other negative framing; the receipts FAQ does not name AI (the privacy page and the Settings consent still do); a `<meta name="description">` says who owes, who paid and the documents. The legal text already shipped (terms 2026-10-26) is not rewritten.
+6. **Copy rules** for every surface: positive sentences, no "X, not Y", no technical words in marketing, Levantine month names, Modern Standard Arabic, no em dashes in new copy.
+
+**Consequences:** the glossary is the Hebrew one in this repo plus Confluence; a new Arabic string uses the plan word and the Malafat rule above. The phone repo and the store listings follow in their own tickets (MUT-1047 and the Flutter session). QA: the landing, desk and operator specs quote the new words; flows that only share a string are not re-recorded.

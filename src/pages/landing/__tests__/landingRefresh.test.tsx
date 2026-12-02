@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { LanguageProvider } from '../../../lib/i18n';
 import { LandingScene } from '../components/LandingScene';
 import { PhoneCapture } from '../components/PhoneCapture';
-import { SAMPLE_CLIENT_STATEMENT, SAMPLE_INVOICE } from '../sampleData';
+import { SAMPLE_INVOICE } from '../sampleData';
 
 const registry = vi.hoisted(() => ({ captures: {} as Record<string, unknown> }));
 
@@ -70,14 +70,6 @@ describe('LandingScene', () => {
 });
 
 describe('landing sample data', () => {
-  it("keeps the client statement's balance a running sum, so a row never contradicts the one above", () => {
-    let running = 0;
-    for (const row of SAMPLE_CLIENT_STATEMENT) {
-      running += row.deltaMinor;
-      expect(row.balanceMinor).toBe(running);
-    }
-  });
-
   it('adds up the invoice: net plus VAT is the total', () => {
     expect(SAMPLE_INVOICE.netMinor + SAMPLE_INVOICE.vatMinor).toBe(SAMPLE_INVOICE.totalMinor);
     expect(Number.isInteger(SAMPLE_INVOICE.vatMinor)).toBe(true);

@@ -13,7 +13,7 @@ features:
     title: A Partner adds Owed on a Malafat firm; it must name a matter (MUT-712)
     tier: secondary
     steps:
-      - Open Receivables on the Malafat firm as a Partner and choose Add income
+      - Open the Owed list on the Malafat firm as a Partner and choose Add income
       - Choose Owed and save without a matter
       - Pick a matter and save
     expect:
@@ -34,6 +34,6 @@ features:
     title: A Submitter sees no income writes and the role note (MUT-712)
     tier: secondary
     steps:
-      - Open Receivables on the Malafat firm as a Submitter
+      - Open the Owed list on the Malafat firm as a Submitter
     expect:
       - The note "Your role doesn't record income here." shows with no Add income or Record payment

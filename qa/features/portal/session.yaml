@@ -45,7 +45,7 @@ features:
       - src/hosted/session/channel.ts
       - src/hosted/session/SessionBridge.tsx
     steps:
-      - Open Payments in one tab and Receivables in another
+      - Open Payments in one tab and the Owed list in another
       - Sign out in the second tab
     expect:
       - The first tab moves to sign-in with "You've signed out." without a request of its own, and only one DELETE was sent
@@ -56,7 +56,7 @@ features:
       - src/hosted/session/SessionBridge.tsx
       - src/hosted/api/client.ts
     steps:
-      - On Receivables, let the session expire on the server and choose Settled
+      - On the Owed list, let the session expire on the server and choose Settled
       - Sign in
     expect:
       - Sign-in reads "You've been signed out. Sign in again to continue." with reason=expired and next=the settled view

@@ -132,11 +132,27 @@ describe('LandingPage honesty', () => {
     expect(text).not.toMatch(/شراء|اشترِ|اشتر /);
   });
 
-  it('says there is no free plan, and points to requesting an account instead', () => {
+  it('puts the live statement and supplier bills where they live, not in Soon (MUT-1046)', () => {
+    renderLanding('en');
+    expect(part('chapter-clients')).toHaveTextContent('and a statement to send.');
+    fireEvent.click(screen.getByRole('button', { name: 'Can I track what I owe my suppliers?' }));
+    expect(part('faq')).toHaveTextContent('Supplier bills show what is due, and you record each payment.');
+    expect(part('soon')).not.toHaveTextContent(/Supplier bills|Client statements/);
+  });
+
+  it('says in the meta description who owes, who paid and the documents, in the page language (MUT-1046)', () => {
+    renderLanding('en');
+    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Who owes you, who has paid'));
+    cleanup();
+    renderLanding('ar');
+    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('من عليه لك'));
+  });
+
+  it('says plans are by offer, and points to requesting an account', () => {
     renderLanding('en');
     expect(part('faq')).toHaveTextContent('Is there a free plan?');
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    expect(part('faq')).toHaveTextContent("Request an account and we'll reply with an offer");
+    expect(part('faq')).toHaveTextContent("Plans are by offer: request an account and we'll reply with one");
   });
 });
 
@@ -266,10 +282,10 @@ describe('LandingPage phone and portal (MUT-173)', () => {
 });
 
 describe('LandingPage FAQ', () => {
-  it('asks eight questions before the free plan is on, each one opening its answer', () => {
+  it('asks nine questions before the free plan is on, each one opening its answer', () => {
     renderLanding('en');
     const questions = within(part('faq')).getAllByRole('button');
-    expect(questions).toHaveLength(8);
+    expect(questions).toHaveLength(9);
     expect(part('faq')).not.toHaveTextContent('Can I issue invoices');
 
     const first = questions[0];
@@ -280,11 +296,12 @@ describe('LandingPage FAQ', () => {
     expect(answer).not.toHaveAttribute('hidden');
   });
 
-  it('asks in the page order: free, receipts, accountant, businesses, currencies, sign-in, data, phone', () => {
+  it('asks in the page order: free, receipts, bills, accountant, businesses, currencies, sign-in, data, phone', () => {
     renderLanding('en');
     expect(within(part('faq')).getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Is there a free plan?',
       'Can it read my receipts?',
+      'Can I track what I owe my suppliers?',
       'Can my accountant see my books?',
       'Can I track more than one business?',
       'Which currencies does it support?',
@@ -305,7 +322,7 @@ describe('LandingPage FAQ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Can it read my receipts?' }));
     expect(part('faq')).toHaveTextContent('you check them before saving');
     fireEvent.click(screen.getByRole('button', { name: 'Can my accountant see my books?' }));
-    expect(part('faq')).toHaveTextContent('without changing anything');
+    expect(part('faq')).toHaveTextContent('Invite them by email to read a profile');
     fireEvent.click(screen.getByRole('button', { name: 'How do I protect my account?' }));
     expect(part('faq')).toHaveTextContent('two-step sign-in');
   });
@@ -396,6 +413,14 @@ describe('LandingPage Malafat (MUT-174)', () => {
     expect(link()).toHaveAttribute('href', malafatUrl({ locale: 'en', medium: 'landing', content: 'landing-section' }));
     expect(link()).toHaveAttribute('target', '_blank');
     expect(link().getAttribute('rel')).toContain('noopener');
+  });
+
+  it("carries Malafat's own mark, decorative, in the band (MUT-1050)", () => {
+    renderLanding('en');
+    const band = part('malafat');
+    expect(band.querySelector('.landing-malafat-mark-on-ink')).toHaveAttribute('src', '/brand/malafat-mark-on-dark.svg');
+    expect(band.querySelector('.landing-malafat-mark-on-paper')).toHaveAttribute('src', '/brand/malafat-mark.svg');
+    for (const mark of band.querySelectorAll('.landing-malafat-mark img')) expect(mark).toHaveAttribute('alt', '');
   });
 
   it("ties the capture claim to the firm's Malafat linked to the account, so it never implies Mutaba3a is part of Malafat", () => {
@@ -494,7 +519,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
   it('points the free-plan answer at signing up', async () => {
     await renderOpen('en');
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    expect(part('faq')).toHaveTextContent('You can create an account with your email address');
+    expect(part('faq')).toHaveTextContent('create an account with your email address');
   });
 
   it('opens signup in Arabic from the Arabic page', async () => {
@@ -556,23 +581,23 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
   }
 
-  it('says Starter is free, with no card, in the hero and Get it, and the buttons say Start free', async () => {
+  it('says Starter is free in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(part('hero')).toHaveTextContent('Starter is free. No card.');
+    expect(part('hero')).toHaveTextContent('Starter is free.');
     expect(part('hero')).toHaveTextContent('your invoices');
     expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
     expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
-    expect(part('get-it')).toHaveTextContent('No card needed.');
+    expect(part('get-it').querySelector('.landing-get-it-note')).toBeNull();
     expect(within(part('get-it')).getAllByRole('link')[0]).toHaveAccessibleName(/^Start free/);
   });
 
   it('answers yes to the free plan, and asks about invoicing', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
+    expect(within(part('faq')).getAllByRole('button')).toHaveLength(10);
     expect(within(part('faq')).getAllByRole('button')[1]).toHaveTextContent('Can I issue invoices and receipts?');
     fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
-    expect(part('faq')).toHaveTextContent('Yes, Starter, with no card');
+    expect(part('faq')).toHaveTextContent('Yes, Starter: one business');
     fireEvent.click(screen.getByRole('button', { name: 'Can I issue invoices and receipts?' }));
     expect(part('faq')).toHaveTextContent('tax invoice-receipts, credit notes and payment requests');
   });
@@ -580,7 +605,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   it('names no price, checkout or trial', async () => {
     await renderWith({ signup: true, starterPlan: true });
     for (const name of ['Is there a free plan?', 'Can I issue invoices and receipts?']) fireEvent.click(screen.getByRole('button', { name }));
-    const copy = ['.hero-cta-note', '.landing-subheadline-large', '.landing-get-it-note', '.landing-faq-answer:not([hidden])']
+    const copy = ['.hero-cta-note', '.landing-subheadline-large', '.landing-faq-answer:not([hidden])']
       .flatMap((selector) => Array.from(document.querySelectorAll(selector), (el) => el.textContent ?? ''))
       .join(' ');
     expect(copy).toContain('Starter');
@@ -589,10 +614,10 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
 
   it('reads the same in Arabic', async () => {
     await renderWith({ signup: true, starterPlan: true }, 'ar');
-    expect(part('hero')).toHaveTextContent('خطة البداية مجانية');
+    expect(part('hero')).toHaveTextContent('برنامج البداية مجاني');
     expect(within(part('hero')).getByRole('link', { name: /^ابدأ مجانًا/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'هل توجد خطة مجانية؟' }));
-    expect(part('faq')).toHaveTextContent('نعم، خطة البداية');
+    fireEvent.click(screen.getByRole('button', { name: 'هل يوجد برنامج اشتراك مجاني؟' }));
+    expect(part('faq')).toHaveTextContent('نعم، برنامج البداية');
   });
 
   it.each([
@@ -601,7 +626,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   ])('names no Starter and asks nothing about invoicing while %s', async (_case, body) => {
     await renderWith(body);
     expect(document.querySelector('main')?.textContent).not.toMatch(/Starter|invoic/i);
-    expect(within(part('faq')).getAllByRole('button')).toHaveLength(8);
+    expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
     expect(pageParts()).not.toContain('chapter-invoices');
   });
 
@@ -625,20 +650,16 @@ describe('LandingPage refresh chapters (2026-11)', () => {
   it('says what the accountant can do, in one small chapter', () => {
     renderLanding('en');
     const section = part('chapter-accountant');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Your accountant reads. Nothing changes.');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Your accountant reads along.');
     expect(section).toHaveTextContent('Invite them read-only or send a PIN link. End access any time.');
   });
 
-  it('shows the Soon strip with each item tagged Soon, and the sample document mock names no price', () => {
+  it('shows the Soon strip with each item tagged Soon: bank and card statements, now that bills and client statements are live', () => {
     renderLanding('en');
     const section = part('soon');
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Soon in MTB3A');
     const cards = within(section).getAllByRole('listitem').filter((li) => li.classList.contains('landing-soon-card'));
-    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual([
-      'Supplier bills',
-      'Bank and card statements',
-      'Client statements',
-    ]);
+    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual(['Bank and card statements']);
     for (const card of cards) expect(card).toHaveTextContent('Soon');
   });
 
@@ -647,10 +668,10 @@ describe('LandingPage refresh chapters (2026-11)', () => {
     expect(part('privacy')).toHaveTextContent('Two-step sign-in and passkeys.');
   });
 
-  it('claims nothing live for what is soon: no bill, statement or link in the live chapters', () => {
+  it('claims nothing live for what is soon: no bank or card statement in the live chapters', () => {
     renderLanding('en');
     for (const name of ['chapter-clients', 'chapter-payment', 'chapter-receipts', 'chapter-businesses', 'chapter-accountant']) {
-      expect(partCopy(name)).not.toMatch(/supplier|\bbills\b|statement|live link/i);
+      expect(partCopy(name)).not.toMatch(/bank|card statement/i);
     }
   });
 
@@ -667,12 +688,12 @@ describe('LandingPage refresh chapters (2026-11)', () => {
     renderLanding('ar');
     expect(within(part('chapter-receipts')).getByRole('heading', { level: 2 })).toHaveTextContent('صوّر الإيصال، ونحن نقرؤه.');
     expect(within(part('soon')).getByRole('heading', { level: 2 })).toHaveTextContent('قريبًا في متابعة');
-    expect(part('chapter-accountant')).toHaveTextContent('محاسبك يطّلع، ولا يغيّر شيئًا.');
+    expect(part('chapter-accountant')).toHaveTextContent('محاسبك يطّلع معك.');
   });
 
   it('keeps the mocks out of the reading order: each is one labelled image', () => {
     renderLanding('en');
     expect(within(part('chapter-receipts')).getAllByRole('img')).toHaveLength(1);
-    expect(within(part('soon')).getAllByRole('img')).toHaveLength(3);
+    expect(within(part('soon')).getAllByRole('img')).toHaveLength(1);
   });
 });

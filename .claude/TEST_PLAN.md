@@ -5487,3 +5487,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/components/__tests__/SettleClientDrawerApply.test.tsx`: fixed amount and date, no date/method, oldest first, partial use ("stays unapplied"), Save posts to `/apply` with a key and counts entries only, nothing selected, tax Owed not offered, `issue` and the per-entry toast, 409 re-read, `HAS_DOCUMENT` drops the entry, retry keeps the key; source switch lists this currency's money oldest first, reports the pick, hides with no money, falls back when the source is gone.
 - `src/hosted/pages/__tests__/views.test.tsx`: the pill, "+n", hidden without money or with nothing owed, hidden and the deep link ignored for view-only.
 - QA (written, to record): `portal.income.apply-received`, `portal.income.apply-received-partial`, `portal.local.apply-received`.
+
+## 2026-12-02 — Vocabulary change (MUT-1046/1048/1049/1050/1051, ADR-377)
+- Updated every test asserting a changed string: `LandingPage.test.tsx`, `landingCopy.test.ts`, `landingRefresh.test.tsx`, `StarterPlan`, `ProfilesManageDrawer`, `DeskCustomers`, `OperatorAccountPage`, `views`, `destinations`, and the server's `push`, `routes-push-devices`, `routes-accountant-sweep`, `templates`, `card-failed-mail`.
+- New: `useMetaDescription.test.ts`; landing tests for the bills FAQ, the clients chapter, the meta description and the Malafat mark.
+- QA specs and yaml updated (landing, desk, operator, starter, signup, billing, plans, shell, Owed-list flows); `release-qa lint` clean; no recordings run.
