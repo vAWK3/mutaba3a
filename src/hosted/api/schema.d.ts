@@ -35528,6 +35528,8 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            /** @description MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha. */
+            deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */

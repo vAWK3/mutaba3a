@@ -95,6 +95,14 @@ async function existing(h: Harness) {
   return { id: created.user.id as string, email };
 }
 
+describe('GET /v1/self-service says whether the phone shows the captcha (MUT-1045)', () => {
+  const doors = async (h: Harness) => (await read(await h.app.request('/v1/self-service'))).deviceSignupCaptcha;
+  it('true only with DEVICE_SIGNUP and DEVICE_SIGNUP_CAPTCHA both on', async () => {
+    expect(await doors(harness({ captcha: true }))).toBe(true);
+    expect(await doors(harness({ captcha: false }))).toBe(false);
+  });
+});
+
 describe('the Turnstile check on the phone create ask (MUT-1045), DEVICE_SIGNUP_CAPTCHA on', () => {
   it('a create ask without a token is refused 403 CHECK_FAILED and mails nothing', async () => {
     const h = harness();

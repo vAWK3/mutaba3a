@@ -179,7 +179,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails, malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails, malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha) }, 200);
     },
   );
 
@@ -449,7 +449,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         400: errorResponse('EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)'),
         403: errorResponse('CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)'),
         422: signInCodeResponses[422],
-        429: signInCodeResponses[429],
+        429: errorResponse('RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network\'s 5 create asks a day (MUT-1045); the wait of any other budget carries none'),
       },
     }),
     async (c) => {
@@ -466,7 +466,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       // MUT-1044 (ADR-378): a create ask. Its own client-address budget and the sign-up screen, both depending only on
       // the request, then the same branch: whether this address has an account shows neither in the answer nor in its
       // timing (the floor runs from before the screen and covers its budget, as POST /v1/signups).
-      refuseIfLimited(c, await deviceSignupAskLimiter.check(`device-signup:${ip}`, now));
+      refuseIfLimited(c, await deviceSignupAskLimiter.check(`device-signup:${ip}`, now), 'CREATE_LIMIT');
       const screenStartedMs = clock.now();
       const screened = await domainScreen().screen(email);
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent email address', { reason: screened.reason });
@@ -573,8 +573,9 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   return app;
 }
 
-function refuseIfLimited(c: Context<AppEnv>, decision: { allowed: boolean; retryAfterSeconds: number }): void {
+/** `reason` (MUT-1045): names which budget refused (`details.reason`); absent, the plain wait the other budgets answer. */
+function refuseIfLimited(c: Context<AppEnv>, decision: { allowed: boolean; retryAfterSeconds: number }, reason?: 'CREATE_LIMIT'): void {
   if (decision.allowed) return;
   c.header('Retry-After', String(decision.retryAfterSeconds));
-  throw new ApiError('RATE_LIMITED', 'Too many requests; try again later', { retryAfterSeconds: decision.retryAfterSeconds });
+  throw new ApiError('RATE_LIMITED', 'Too many requests; try again later', reason ? { retryAfterSeconds: decision.retryAfterSeconds, reason } : { retryAfterSeconds: decision.retryAfterSeconds });
 }
