@@ -141,6 +141,23 @@ describe('Billing: the Pilot panel (MUT-753)', () => {
     expect(within(dialog).queryByRole('link', { name: 'Write to us' })).not.toBeInTheDocument();
   });
 
+  it('MUT-761: final prices (pricesExpected false) drop "Expected" and read "a month + VAT where it applies"', async () => {
+    const final = PLANS.map((p) => (p.plan === 'business' ? { ...p, expectedMonthly: { ILS: 9900, USD: 2900 } } : p));
+    portal(overview({ pilot: pilot({ pricesExpected: false, plans: final }), usage: businessUsage(12, 31) }), ent('ACTIVE', 'OPERATOR', iso(50)));
+    const plans = await screen.findByTestId('pilot-plans');
+    const business = within(plans).getByTestId('pilot-plan-business');
+    expect(within(business).getByText('₪99.00')).toBeInTheDocument();
+    expect(business.querySelector('.hp-pilot-plan-price')!.textContent).toBe('₪99.00 a month + VAT where it applies');
+    expect(within(plans).queryByText('Expected')).not.toBeInTheDocument();
+  });
+
+  it('MUT-761 Arabic: final prices carry the Subscribe step’s line, no «متوقّع»', async () => {
+    portal(overview({ pilot: pilot({ pricesExpected: false }), usage: businessUsage(12, 31) }), ent('ACTIVE', 'OPERATOR', iso(50)), 'ar');
+    const plans = await screen.findByTestId('pilot-plans');
+    expect(within(plans).getByTestId('pilot-plan-business').textContent).toContain('شهريًا + الضريبة حيث تنطبق');
+    expect(within(plans).queryByText('متوقّع')).not.toBeInTheDocument();
+  });
+
   it('Arabic: the status reads right to left with Levantine months', async () => {
     portal(overview({ pilot: pilot({ endsAt: '2027-01-27T10:00:00Z' }), usage: businessUsage(12, 31) }), ent('ACTIVE', 'OPERATOR', iso(50)), 'ar');
     const dialog = await screen.findByRole('dialog');

@@ -13,7 +13,7 @@ import { sentence } from './billingText';
 
 /**
  * MUT-753 (plan T2, design review 1A, 2A, 2B, 6A): the Pilot panel's body under its status: this month's limits,
- * the three plans with their Expected price and limits (from `pilot.plans`, never written here), and one "Write to
+ * the three plans with their price (Expected until MUT-761's catalog prices) and limits (from `pilot.plans`), one "Write to
  * us" link last. Minimal copy: numbers, labels, one action. Nothing here refuses or upsells (NOT in scope).
  */
 export function PilotBilling({ billing, pilot, usage }: { billing: BillingOverview; pilot: BillingPilot; usage: UsageLines | null }) {
@@ -91,8 +91,17 @@ function PilotPlans({ billing, pilot }: { billing: BillingOverview; pilot: Billi
               </span>
               {price !== null && (
                 <span className="hp-pilot-plan-price">
-                  {pilot.pricesExpected && <span className="hp-pilot-expected">{t('hosted.billing.pilot.expected')}</span>}{' '}
-                  {sentence(t, 'hosted.billing.plans.perMonth', { price: <Amount minor={price} currency={currency} language={language} /> })}
+                  {pilot.pricesExpected ? (
+                    <>
+                      <span className="hp-pilot-expected">{t('hosted.billing.pilot.expected')}</span>{' '}
+                      {sentence(t, 'hosted.billing.plans.perMonth', { price: <Amount minor={price} currency={currency} language={language} /> })}
+                    </>
+                  ) : (
+                    // MUT-761: the catalog's price, final, with the Subscribe step's own line.
+                    <>
+                      <Amount minor={price} currency={currency} language={language} /> {t('hosted.billing.subscribe.perMonth')}
+                    </>
+                  )}
                 </span>
               )}
               <span className="hp-starter-fine">{limits(plan.limits)}</span>
