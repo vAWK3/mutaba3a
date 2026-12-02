@@ -428,3 +428,18 @@ features:
       - The passkey sheet answers, then a usage-overview-YYYY-MM.csv downloads
       - The file is UTF-8 with a byte-order mark and the overview's header
       - Its Solo row has the same payers, near, at-cap and document counts as the page
+  - id: plan-history
+    # MUT-734: was portal.change-plan.operator-plan-history (manual). The rows are written only after Stripe confirmed a
+    # change, so the person's two changes are seeded as the routes write them (support/selfService.ts seedPlanChanges);
+    # the change itself, on Stripe's sandbox, is portal-live's. This checks the operator's read: the API's view and the page.
+    title: The operator's account page lists the person's plan changes (Plan history)
+    tier: secondary
+    tickets: [MUT-734]
+    paths:
+      - src/hosted/pages/operator/OperatorPlanHistory.tsx
+      - src/hosted/pages/operator/OperatorAccountPage.tsx
+      - server/src/billing/plan-change.ts
+    steps:
+      - As an operator, open the account of someone who moved Solo → Business and scheduled Business → Solo
+    expect:
+      - Plan history lists both, newest first, with the day, the kind, Scheduled / Applied and the upgrade's charge

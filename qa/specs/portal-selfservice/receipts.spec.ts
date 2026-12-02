@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '../../support/qa';
+import type { Page } from '@playwright/test';
+import { test, expect, type Step } from '../../support/qa';
 import { person } from '../../support/agent';
-import { chooseLanguage, grantCoverage, liveState } from '../../support/selfService';
+import { chooseLanguage, grantCoverage, grantPlan, liveState } from '../../support/selfService';
+import { openYou } from '../../support/you';
 
 /**
  * MUT-441 (AC8): our own server reads an uploaded receipt, against the live dev API (support/selfservice-live.mjs) and
@@ -160,5 +163,185 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
     for (const field of ['Amount', 'Date']) await expect(page.getByLabel(field)).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByLabel('Amount')).not.toHaveValue('22.40');
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+  });
+});
+
+/**
+ * MUT-1009/1010 (epic MUT-1006): AI receipt reading on the live API, with the fake model selfservice-live.mjs turns on
+ * with the sidecar (RECEIPT_AI_FAKE: no call leaves the machine). The fake reads every receipt as uploaded that day at
+ * "AI Test Vendor" for 42.00 ILS, and picks the first category it is given (server/src/receipts/ai/fake-model.ts). The
+ * person is on Solo and turns AI reading on under You › App, as the gate requires (MUT-1013). The portal's side of the
+ * same feature, on a stubbed API, is portal.receipts.ai-opt-in-fills and ai-switch.
+ */
+const FAKE_AI_VENDOR = 'AI Test Vendor';
+/** A thermal slip faded blank: the OCR reads no vendor, no date and no total from it. */
+const FADED_SLIP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'receipts', 'syn-faded-slip.png');
+const FADED_SLIP_NAME = 'faded-slip.png';
+/** MUT-590's vendor invoice (Studio Shubak Ltd, 200.00 USD, 2026-11-09), read completely from its text layer. */
+const STUDIO_PDF_NAME = 'studio-invoice-ai.pdf';
+/** The same kind of invoice from Dar Al Kutub Ltd, with its company no. 516667276 (a valid Israeli number): 80.00 USD on 2026-11-12. */
+const KUTUB_PDF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'receipts', 'syn-vendor-invoice-reg-en.pdf');
+const KUTUB_PDF_NAME = 'dar-al-kutub-invoice.pdf';
+const KUTUB_REGISTRATION = '516667276';
+/** The OCR read and then the AI read, each after QA_READ_DELAY_MS, plus the review page's 3 s poll. */
+const AI_READ_TIMEOUT_MS = 90_000;
+const RECEIPT_PATH = /^\/v1\/receipts\/([0-9a-f-]{36})$/;
+
+interface ReceiptWire {
+  id: string;
+  receivedOn: string;
+  reading: 'pending' | 'done' | 'failed' | null;
+  suggested: Record<string, { value: string | number; source: string } | undefined> | null;
+  vendorDefaults: { categoryId: string | null } | null;
+}
+
+const sessionHeaders = (profileId: string) => ({ origin: liveState().origin, 'x-mutaba3a-profile': profileId });
+
+async function receiptOf(page: Page, profileId: string, id: string): Promise<ReceiptWire> {
+  const res = await page.request.get(`/v1/receipts/${id}`, { headers: sessionHeaders(profileId) });
+  expect(res.status(), await res.text()).toBe(200);
+  return (await res.json()) as ReceiptWire;
+}
+
+async function aiReadsUsed(page: Page): Promise<{ used: number; limit: number }> {
+  const me = (await (await page.request.get('/v1/me')).json()) as { receiptAi?: { cap: { used: number; limit: number } | null } };
+  expect(me.receiptAi?.cap, 'a Solo person has an AI-read cap on /v1/me').toBeTruthy();
+  return me.receiptAi!.cap!;
+}
+
+/** A Solo person signed in, with "Read receipts with AI" turned on under You › App (the switch's own route). */
+async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; profileId: string; limit: number }> {
+  expect(liveState().receiptAi, 'the env reads receipts with the fake AI model (the sidecar runs: brew install tesseract)').toBe(true);
+  const me = await person(page, { agentAccess: false });
+  await grantPlan(me.id, 'SOLO');
+  const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
+  let limit = 0;
+  await step('Under You › App, turn on "Read receipts with AI": none of this month\'s AI reads are used', async () => {
+    // The grant came after sign-in: a reload reads /v1/me again, with the switch available.
+    await page.reload();
+    await openYou(page, 'app');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    limit = (await aiReadsUsed(page)).limit;
+    await expect(page.getByText(`0 of ${limit} this month`)).toBeVisible();
+  });
+  return { ...me, limit };
+}
+
+/** Uploads `file` in Expenses › Receipts and opens it; returns its id, from the review's address. */
+async function uploadAndOpen(page: Page, profileId: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<string> {
+  await page.goto(`/p/${profileId}/expenses/receipts`);
+  await page.getByTestId('receipts-upload-input').setInputFiles(file);
+  const card = page.getByRole('list', { name: 'Receipts' }).getByRole('link', { name: `Open ${file.name}` });
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Review receipt' })).toBeVisible();
+  return new URL(page.url()).pathname.split('/').at(-1)!;
+}
+
+test('With AI reading on, a receipt OCR read no vendor or date from comes back with both filled from the receipt, marked to check', { tag: '@portal-selfservice.receipts.ai-fills-missing' }, async ({ page, step }) => {
+  test.setTimeout(240_000);
+  await chooseLanguage(page, 'en');
+  const me = await soloWithAiReading(page, step);
+  // Every answer the review page's poll gets for this receipt, in order.
+  const readings: Array<ReceiptWire['reading']> = [];
+  page.on('response', async (res) => {
+    const url = new URL(res.url());
+    if (res.request().method() !== 'GET' || !RECEIPT_PATH.test(url.pathname) || !res.ok()) return;
+    readings.push(((await res.json().catch(() => ({}))) as Partial<ReceiptWire>).reading ?? null);
+  });
+  let receiptId = '';
+
+  await step('Upload a faded slip in Expenses › Receipts and open it: "Reading the receipt…"', async () => {
+    receiptId = await uploadAndOpen(page, me.profileId, { name: FADED_SLIP_NAME, mimeType: 'image/png', buffer: fs.readFileSync(FADED_SLIP) });
+    await expect(page.getByRole('status').filter({ hasText: 'Reading the receipt…' })).toBeVisible();
+  });
+  await step('Wait while it reads: the vendor fills in as AI Test Vendor', async () => {
+    await expect(page.getByLabel('Vendor', { exact: true })).toHaveValue(FAKE_AI_VENDOR, { timeout: AI_READ_TIMEOUT_MS });
+    await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
+  });
+  await step('GET /v1/receipts/{id} answered reading "pending", then "done"; the vendor and date are the AI\'s', async () => {
+    expect(readings).toContain('pending');
+    await expect.poll(() => readings.at(-1)).toBe('done');
+    const receipt = await receiptOf(page, me.profileId, receiptId);
+    expect(receipt.reading).toBe('done');
+    expect(receipt.suggested?.vendorName).toMatchObject({ value: FAKE_AI_VENDOR, source: 'ai' });
+    expect(receipt.suggested?.date).toMatchObject({ value: receipt.receivedOn, source: 'ai' });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    expect(receipt.receivedOn, 'the upload day').toBe(today);
+  });
+  await step('The vendor and the date (the upload day) each say "From the receipt — check it"', async () => {
+    const receipt = await receiptOf(page, me.profileId, receiptId);
+    await expect(page.getByLabel('Date')).toHaveValue(receipt.receivedOn);
+    for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
+  });
+  await step('Under You › App, one of this month\'s AI reads is used', async () => {
+    await openYou(page, 'app');
+    await expect(page.getByText(`1 of ${me.limit} this month`)).toBeVisible();
+    expect((await aiReadsUsed(page)).used).toBe(1);
+  });
+});
+
+test('With AI reading on, a receipt read completely gets a category from my own list, unless its vendor already has one', { tag: '@portal-selfservice.receipts.ai-suggests-category' }, async ({ page, step }) => {
+  test.setTimeout(240_000);
+  await chooseLanguage(page, 'en');
+  const me = await soloWithAiReading(page, step);
+  const headers = sessionHeaders(me.profileId);
+  let live: Array<{ id: string; name: string }> = [];
+  let picked = '';
+
+  await step('The profile has at least two categories of its own', async () => {
+    const list = async () =>
+      ((await (await page.request.get('/v1/expense-categories', { headers })).json()) as { items: Array<{ id: string; name: string; presetKey: string | null; archived: boolean }> }).items.filter(
+        (c) => !c.archived && c.presetKey !== 'other',
+      );
+    live = await list();
+    for (const name of ['Books', 'Printing'].slice(0, Math.max(0, 2 - live.length))) {
+      const res = await page.request.post('/v1/expense-categories', { headers: { ...headers, 'idempotency-key': `qa-ai-category-${randomUUID()}` }, data: { name } });
+      expect(res.status(), await res.text()).toBe(201);
+    }
+    live = await list();
+    expect(live.length).toBeGreaterThanOrEqual(2);
+  });
+  await step('Upload the design studio\'s invoice PDF, open it and wait for the reading to finish', async () => {
+    const id = await uploadAndOpen(page, me.profileId, { name: STUDIO_PDF_NAME, mimeType: 'application/pdf', buffer: fs.readFileSync(VENDOR_PDF) });
+    await expect(page.getByLabel('Amount')).toHaveValue('200.00', { timeout: AI_READ_TIMEOUT_MS });
+    await expect(page.getByLabel('Vendor', { exact: true })).toHaveValue('Studio Shubak Ltd');
+    await expect
+      .poll(async () => (await receiptOf(page, me.profileId, id)).suggested?.categoryId?.source, { message: 'the AI\'s category pick', timeout: 30_000 })
+      .toBe('ai');
+    picked = String((await receiptOf(page, me.profileId, id)).suggested!.categoryId!.value);
+  });
+  await step('GET /v1/receipts/{id} carries suggested.categoryId from the AI, one of the profile\'s live categories; reloaded, the review prefills it', async () => {
+    expect(live.map((c) => c.id)).toContain(picked);
+    await page.reload();
+    await expect(page.getByLabel('Category')).toHaveValue(picked);
+  });
+  await step('This month\'s AI reads are still none: a category pick is not an AI read', async () => {
+    expect((await aiReadsUsed(page)).used).toBe(0);
+    await openYou(page, 'app');
+    await expect(page.getByText(`0 of ${me.limit} this month`)).toBeVisible();
+  });
+  const own = live.find((c) => c.id !== picked)!;
+  await step(`Save an expense at Dar Al Kutub Ltd (company no. ${KUTUB_REGISTRATION}) under another category`, async () => {
+    const res = await page.request.post('/v1/expenses', {
+      headers: { ...headers, 'idempotency-key': `qa-ai-category-${randomUUID()}` },
+      data: { occurredOn: '2026-11-01', amount: '120.00', currency: 'USD', vendor: 'Dar Al Kutub Ltd', vendorDetails: { registrationNo: KUTUB_REGISTRATION }, categoryId: own.id },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  });
+  let second: ReceiptWire | null = null;
+  await step('Upload an invoice carrying that company no., open it and wait for the reading to finish', async () => {
+    const id = await uploadAndOpen(page, me.profileId, { name: KUTUB_PDF_NAME, mimeType: 'application/pdf', buffer: fs.readFileSync(KUTUB_PDF) });
+    await expect(page.getByLabel('Amount')).toHaveValue('80.00', { timeout: AI_READ_TIMEOUT_MS });
+    await expect.poll(async () => (second = await receiptOf(page, me.profileId, id)).reading, { timeout: 30_000 }).toBe('done');
+    expect(second!.suggested?.registrationNo).toMatchObject({ value: KUTUB_REGISTRATION });
+  });
+  await step("It carries no suggested.categoryId; its vendorDefaults.categoryId is the vendor's own, which the review prefills", async () => {
+    expect(second!.suggested?.categoryId).toBeUndefined();
+    expect(second!.vendorDefaults?.categoryId).toBe(own.id);
+    await page.reload();
+    await expect(page.getByLabel('Category')).toHaveValue(own.id);
   });
 });
