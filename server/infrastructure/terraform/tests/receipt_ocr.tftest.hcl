@@ -59,12 +59,20 @@ variables {
   hosts_file = "../../../config/fixtures/hosts.no-domain.json"
 }
 
-run "off_by_default_creates_nothing" {
+run "on_by_default" {
   command = plan
 
   assert {
-    condition     = var.server_ocr_enabled == false
-    error_message = "server_ocr_enabled must default to false, so merging MUT-441 creates nothing in production."
+    condition     = var.server_ocr_enabled == true
+    error_message = "server_ocr_enabled defaults to true (Basel, 2026-12-02), so the release carries it."
+  }
+}
+
+run "off_creates_nothing" {
+  command = plan
+
+  variables {
+    server_ocr_enabled = false
   }
 
   assert {
