@@ -7805,6 +7805,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-354: The Portal Gets Hebrew Too; Arabic and English Stop Being Its Only Languages (Override of the portal's Arabic-and-English-only rule; MUT-682, epic)
 
+See also ADR-376 (the locale, the flags and the default-language rule).
+
 **Status:** Accepted (2026-11-29, Basel, in chat). Overrides the portal rule set on 2026-10-27 during MUT-458 planning ("portal shouldn't be in hebrew"), recorded in project memory and the project `CLAUDE.md` ("the portal is Arabic and English"). That rule is replaced by this ADR.
 
 **Context:** MUT-682 (epic, Backlog) makes Hebrew a third interface language across the phone app, the portal, the server and emails. Its 2026-11-22 decisions already put the portal in scope. The earlier rule and the epic contradicted each other, so the rule is replaced rather than left to conflict.
@@ -7983,6 +7985,22 @@ Date: 2026-12-02. Status: accepted (MUT-1 plan and its eng-review amendment; Bas
 3. Documents. Money that already has its own document may be applied and nothing new is issued (documents-due already asks nothing of documented money); only an entry with an issued payment request then refuses it (409 `HAS_DOCUMENT`: that request's invoice-receipt would document the same money twice). Money without one gets its documents in the same step as ADR-372: one per entry when all of it is applied to two or more entries (a lump sum), else one for the whole payment, so no money is documented twice and none is left out.
 4. Retries. An apply's allocation rows carry its request key (`payment_allocations.clientRequestKey`, Postgres; the memory store keeps it beside the rows): a retry with the same Idempotency-Key, after a 5xx too, answers with what the first attempt applied and never applies the money twice (MUT-709's rule for allocations).
 5. The income route's "allocatedMinor cannot change under us" no longer holds: every allocation moves the payment's version, a re-date is conditional on the version read, and an undo on allocatedMinor 0 in its own write, so either racing an apply answers 409.
+
+
+## ADR-376: Hebrew Is a Third Locale Behind a Per-Client Build Flag; a Hebrew Device Is the Only Device Language We Follow (MUT-682; extends ADR-354, amends ADR-077/MUT-209/MUT-211 for Hebrew only)
+
+Date: 2026-12-02. Status: accepted (epic-ops planner, from Basel's MUT-682 decisions of 2026-11-22; D18 confirmed by Basel 2026-12-02).
+
+1. `UserLocale` (server) and `Language` (portal) become `'en' | 'ar' | 'he'`; the phone's supported locales gain `he`. The server accepts `he` unconditionally (additive, no flag). `Accept-Language` `he` and `iw` read as `he`.
+2. Language resolution on both clients, in order: an explicit choice on this device, then the signed-in account's locale, then the last account's locale, then **a device or browser whose first preferred language is Hebrew (`he`/`iw`)**, then Arabic. No other device language is ever followed.
+3. Each client hides Hebrew behind a build flag until its dictionary passes its parity test and its Hebrew QA flow is recorded: `HEBREW_UI` (Flutter dart-define) and `VITE_HEBREW_UI` (portal). Off means no picker entry, no device default, and a stored or linked `he` counts as absent. QA builds set them on. The flags are removed one release after they flip on.
+4. The landing page keeps `ar`/`en` (`LANDING_LANGUAGES`) until MUT-689. Terms and privacy for a Hebrew person are the English versions with a Hebrew note (`termsLocaleFor(he) = en`, an acceptance records `en`) until a lawyer reviews a Hebrew version.
+5. A Hebrew person's default issued-document and statement language is Hebrew. Saved settings are not changed.
+6. Hebrew text uses IBM Plex Sans Hebrew (body) and the heading face Basel picks. Plex Sans Hebrew sits in every font fallback chain in every language, so Hebrew names and ₪ never use the system font. Thmanyah has neither.
+7. One glossary (`docs/i18n/he-glossary.md`) and its lint govern all Hebrew copy in both repos.
+8. D18: a signed-in language pick also sets the account's language (`PATCH /v1/me/locale {locale}`, MUT-684), so pushes and, from MUT-685, mails follow it. Until MUT-685, mail for a `he` person is English (`mailLocale`).
+
+Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on a Hebrew device signs up with locale `he`. Old clients never send `he`. A client rolled back to a build without Hebrew treats a stored `he` as absent and falls back to Arabic. `users.locale` is `VarChar(5)`, so no migration.
 
 
 ## ADR-371: An Opted-In Person's Receipts May Be Read by Claude on Vertex AI (EU) When OCR Leaves Date, Total or Vendor Empty, or Reads the Total Unsure (Amends ADR-199, ADR-220; Epic MUT-1006)

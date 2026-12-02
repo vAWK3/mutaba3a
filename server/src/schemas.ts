@@ -985,7 +985,7 @@ export const TrialMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stage: z.enum(['ending-soon', 'ended', 'locking-soon']),
     daysLeft: z.number().int().nullable().openapi({ description: 'Whole days to the deadline the mail names, rounded up; null for `ended`' }),
     action: z.enum(['send', 'skip']),
@@ -1023,7 +1023,7 @@ export const RenewalMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     renewsAt: z.string().datetime(),
     action: z.enum(['send', 'skip']),
@@ -1059,7 +1059,7 @@ export const CardFailedMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     stage: z.enum(['first', 'reminder']).nullable(),
     action: z.enum(['send', 'skip']),
@@ -1102,7 +1102,7 @@ export const ComebackMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     stage: z.enum(['day-30', 'day-90']).nullable(),
     action: z.enum(['send', 'skip']),
@@ -1141,7 +1141,7 @@ export const MonthlySummaryMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     profiles: z.number().int().openapi({ description: 'Panels in the mail' }),
     action: z.enum(['send', 'skip']),
     skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show']).nullable(),
@@ -1171,7 +1171,7 @@ export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummary
 
 // ---- Admin: operator-provisioned users (MUT-37, ADR-037) --------------------
 
-export const UserLocaleSchema = z.enum(['en', 'ar']).openapi('UserLocale');
+export const UserLocaleSchema = z.enum(['en', 'ar', 'he']).openapi('UserLocale');
 
 /** MUT-324: a terms version, named by its ISO date (server/src/legal.ts). */
 export const TermsVersionSchema = z.string().regex(TERMS_VERSION_PATTERN, 'must be a terms version (YYYY-MM-DD)').openapi('TermsVersion', { example: '2026-10-19' });
@@ -1449,6 +1449,9 @@ export const TrialPromptChangeSchema = z
   .object({ action: z.enum(['welcome-accepted', 'welcome-skipped', 'banner-snoozed']) })
   .strict()
   .openapi('TrialPromptChange');
+
+/** MUT-684 (D18): the signed-in person's language pick, kept on the account so mails and pushes follow it. */
+export const UserLocaleChangeSchema = z.object({ locale: UserLocaleSchema }).strict().openapi('UserLocaleChange');
 
 /** MUT-370 (D2, D3): the "Add a passkey" suggestion, as the server decides it. */
 export const PasskeyPromptSchema = z
@@ -2723,7 +2726,7 @@ export const IssuingRetentionSweepRunSchema = z
 export const IssuingArchiveRequestSchema = z
   .object({
     reference: z.string().trim().min(1).max(100).openapi({ description: 'The support request this answers (a ticket number, never an address); kept in the retention log', example: 'SUP-1042' }),
-    lang: z.enum(['ar', 'en']).default('ar').openapi({ description: 'The uniform file report’s language' }),
+    lang: z.enum(['ar', 'en', 'he']).default('ar').openapi({ description: 'The uniform file report’s language' }),
   })
   .strict()
   .openapi('IssuingArchiveRequest');
@@ -5881,7 +5884,7 @@ export const OAuthGrantListSchema = z
 // ---- MUT-314 (ADR-248): period downloads ------------------------------------------
 
 const downloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
-const downloadLang = z.enum(['ar', 'en']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
+const downloadLang = z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
 const downloadAsOf = z.string().datetime({ offset: true }).optional().openapi({ description: 'Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.' });
 
 export const PeriodDownloadTicketQuerySchema = z

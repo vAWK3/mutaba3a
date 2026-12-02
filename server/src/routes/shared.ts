@@ -30,7 +30,7 @@ export const IdempotencyHeaderSchema = z.object({
 });
 
 /**
- * MUT-464: the language a session request reads in — the first Arabic or English tag of `Accept-Language` by quality
+ * MUT-464: the language a session request reads in — the first Arabic, English or Hebrew tag (`iw`, the old Hebrew code, counts as `he`) of `Accept-Language` by quality
  * (the portal sends its UI language), else the account's locale. Sets `Content-Language` and `Vary` on the response.
  */
 export function requestLanguage(c: Context<AppEnv>): UserLocale {
@@ -47,11 +47,12 @@ export function preferredLanguage(header: string | undefined): UserLocale | null
     .map((part, index) => {
       const [tag = '', ...params] = part.trim().split(';');
       const q = params.map((p) => /^\s*q=([\d.]+)\s*$/.exec(p)?.[1]).find((v) => v !== undefined);
-      return { primary: tag.trim().toLowerCase().split('-')[0], q: q === undefined ? 1 : Number(q), index };
+      const primary = tag.trim().toLowerCase().split('-')[0];
+      return { primary: primary === 'iw' ? 'he' : primary, q: q === undefined ? 1 : Number(q), index };
     })
     .filter((t) => t.q > 0)
     .sort((a, b) => b.q - a.q || a.index - b.index);
-  const match = tags.find((t) => t.primary === 'ar' || t.primary === 'en');
+  const match = tags.find((t) => t.primary === 'ar' || t.primary === 'en' || t.primary === 'he');
   return match ? (match.primary as UserLocale) : null;
 }
 

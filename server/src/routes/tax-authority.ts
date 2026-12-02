@@ -233,14 +233,14 @@ function returnOriginOf(c: Context<AppEnv>, portalOrigin: string | null): string
 }
 
 const PAGE_WORDS = {
-  connected: { en: 'Connected to the Tax Authority. You can close this window and go back to MTB3A.', ar: 'تم الربط بسلطة الضرائب. يمكنك إغلاق هذه النافذة والعودة إلى متابعة.' },
-  refused: { en: 'The connection was not approved on the Tax Authority’s site. Close this window and choose Connect to the Tax Authority again when you are ready.', ar: 'لم تتم الموافقة على الربط في موقع سلطة الضرائب. أغلق هذه النافذة واختر «الربط بسلطة الضرائب» مجددًا حين تكون مستعدًا.' },
-  failed: { en: 'The connection to the Tax Authority did not complete. Close this window and try again.', ar: 'لم يكتمل الربط بسلطة الضرائب. أغلق هذه النافذة وحاول مجددًا.' },
-  plan: { en: 'Nothing was connected. Close this window and go back to MTB3A.', ar: 'لم يُربط شيء. أغلق هذه النافذة وعُد إلى متابعة.' },
+  connected: { en: 'Connected to the Tax Authority. You can close this window and go back to MTB3A.', ar: 'تم الربط بسلطة الضرائب. يمكنك إغلاق هذه النافذة والعودة إلى متابعة.', he: 'החיבור לרשות המסים הושלם. אפשר לסגור את החלון ולחזור ל-MTB3A.' },
+  refused: { en: 'The connection was not approved on the Tax Authority’s site. Close this window and choose Connect to the Tax Authority again when you are ready.', ar: 'لم تتم الموافقة على الربط في موقع سلطة الضرائب. أغلق هذه النافذة واختر «الربط بسلطة الضرائب» مجددًا حين تكون مستعدًا.', he: 'החיבור לא אושר באתר רשות המסים. אפשר לסגור את החלון ולבחור שוב בחיבור לרשות המסים.' },
+  failed: { en: 'The connection to the Tax Authority did not complete. Close this window and try again.', ar: 'لم يكتمل الربط بسلطة الضرائب. أغلق هذه النافذة وحاول مجددًا.', he: 'החיבור לרשות המסים לא הושלם. אפשר לסגור את החלון ולנסות שוב.' },
+  plan: { en: 'Nothing was connected. Close this window and go back to MTB3A.', ar: 'لم يُربط شيء. أغلق هذه النافذة وعُد إلى متابعة.', he: 'לא חובר דבר. אפשר לסגור את החלון ולחזור ל-MTB3A.' },
 } as const;
 
-/** The callback's own page, when there is no portal to return to: what happened, in Arabic first, then English. */
+/** The callback's own page, when there is no portal to return to: what happened, in Arabic first, then Hebrew, then English. */
 function callbackPage(outcome: keyof typeof PAGE_WORDS): string {
   const words = PAGE_WORDS[outcome];
-  return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MTB3A</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.6"><p>${words.ar}</p><p lang="en" dir="ltr">${words.en}</p></body></html>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MTB3A</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.6"><p>${words.ar}</p><p lang="he" dir="rtl">${words.he}</p><p lang="en" dir="ltr">${words.en}</p></body></html>`;
 }

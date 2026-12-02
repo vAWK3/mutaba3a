@@ -97,8 +97,10 @@ describe('preset keys (MUT-464)', () => {
     expect(presetKeyForName('Coffee')).toBeNull();
   });
 
-  it('lists every stored name key of an entry, both languages', () => {
-    expect(presetNameKeys('office_rent').sort()).toEqual(['office rent', 'إيجار المكتب'].sort());
+  it('lists every stored name key of an entry, all three languages', () => {
+    expect(presetNameKeys('office_rent').sort()).toEqual(
+      ['office rent', 'إيجار المكتب', 'שכירות משרד'].sort()
+    );
     expect(presetNameKeys('nope')).toEqual([]);
   });
 
@@ -139,5 +141,22 @@ describe('preset keys (MUT-464)', () => {
       ['early', 'Other', 'other'],
     ]);
     expect(displayCategoryNames(rows, 'ar').map((r) => r.name)).toEqual(['Other', 'أخرى']);
+  });
+
+  it('names every preset entry in Hebrew and matches Hebrew names to their key (MUT-684)', () => {
+    for (const t of [...GENERAL_PRESET, ...LAW_FIRM_PRESET, ...PERSONAL_PRESET, ...RETIRED_TEMPLATES]) {
+      expect(t.nameHe.trim()).not.toBe('');
+      expect(presetKeyForName(t.nameHe)).toBe(t.key);
+      expect(presetNameKeys(t.key)).toContain(categoryNameKey(t.nameHe));
+    }
+    expect(presetFor({ writerOfRecord: null, profileType: 'PERSONAL' }, 'he')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.nameHe, color: c.color })) });
+    expect(displayCategoryNames([{ id: 'a', name: 'Other', createdAt: new Date(0) }], 'he')[0]!.name).toBe('אחר');
+  });
+
+  it('keeps every Hebrew name distinct within one preset', () => {
+    for (const preset of [GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET]) {
+      const names = preset.map((t) => categoryNameKey(t.nameHe));
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 });

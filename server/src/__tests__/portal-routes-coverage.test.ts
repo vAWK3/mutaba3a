@@ -29,6 +29,7 @@ const CLIENT_CALLS: readonly ClientCall[] = [
   { method: 'POST', path: '/v1/account-setup/check', local: false }, // 5 — remote only (/setup is a public server page)
   { method: 'POST', path: '/v1/account-setup', local: false }, // 6 — remote only
   { method: 'PATCH', path: '/v1/me/malafat-suggestions', local: false }, // 7 — not served locally; Malafat surfaces are hidden on local profiles
+  { method: 'PATCH', path: '/v1/me/locale', local: false }, // MUT-684 — remote only: a signed-out device has no account language
   { method: 'PATCH', path: '/v1/me/trial-prompt', local: false }, // 7d — remote only (MUT-418): a device has no trial, so nothing asks
   { method: 'PATCH', path: '/v1/me/passkey-prompt', local: false }, // 7e — remote only (MUT-370): local mode has no passkeys, /v1/me says passkeyPrompt: null
   { method: 'POST', path: '/v1/me/terms-acceptance', local: false }, // 7a — remote only (MUT-324): signed out, /v1/me says terms: null and nothing asks
@@ -105,9 +106,9 @@ describe('PORTAL_ROUTES coverage (MUT-286)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('matches the brief §3 table plus the client and matter creates (MUT-286, MUT-318), the terms acceptance (MUT-324), the records export (MUT-325), the trial prompt (MUT-418), Reports (MUT-175) and the passkey suggestion (MUT-370): 57 calls, 11 remote-only', () => {
-    expect(CLIENT_CALLS.filter((call) => call.path !== '/v1/summaries/expenses')).toHaveLength(57);
-    expect(CLIENT_CALLS.filter((call) => !call.local)).toHaveLength(11);
+  it('matches the brief §3 table plus the client and matter creates (MUT-286, MUT-318), the terms acceptance (MUT-324), the records export (MUT-325), the trial prompt (MUT-418), Reports (MUT-175) and the passkey suggestion (MUT-370) and the account language (MUT-684): 58 calls, 12 remote-only', () => {
+    expect(CLIENT_CALLS.filter((call) => call.path !== '/v1/summaries/expenses')).toHaveLength(58);
+    expect(CLIENT_CALLS.filter((call) => !call.local)).toHaveLength(12);
   });
 
   it('never serves the signed-in records export locally (MUT-325)', () => {

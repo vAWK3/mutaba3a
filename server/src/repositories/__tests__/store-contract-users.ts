@@ -176,6 +176,15 @@ export function describeLedgerStoreUsersContract(name: string, makeStore: () => 
       expect(await store.users.updateTrialPrompt('00000000-0000-4000-8000-000000000000', 'banner-snoozed', at(3))).toBeNull();
     });
 
+    it('setLocale keeps the person’s language, he included (MUT-684)', async () => {
+      const store = await makeStore();
+      const o = await org(store);
+      const { user } = await store.users.create(input(o.id));
+      expect((await store.users.setLocale(user.id, 'he', at(1)))?.locale).toBe('he');
+      expect((await store.users.getById(user.id))?.locale).toBe('he');
+      expect(await store.users.setLocale('00000000-0000-4000-8000-000000000000', 'ar', at(2))).toBeNull();
+    });
+
     it('two devices answering the welcome at once keep exactly one answer (MUT-418)', async () => {
       const store = await makeStore();
       const o = await org(store);
