@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.js';
+import { renderMail } from '../templates/index.js';
+import { COPY, mailDay } from '../templates/copy.js';
+import { BRAND_NAME } from '../templates/layout.js';
+import { artFor, LOOK, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
+
+/**
+ * MUT-685 (MUT-682 D5, D6, D12, D15): every mail exists in Hebrew, right to left, in a font stack that can show
+ * Hebrew, with he-IL dates. A Hebrew string that is missing fails here, not in a person's inbox.
+ */
+const LINK = 'https://portal.example.test/setup#tok_ABC123def';
+const SUBSCRIBE = 'https://portal.example.test/?billing=true&step=subscribe';
+const EXPORT = 'https://portal.example.test/?yourData=true';
+const FRAME = { to: 'person@example.test', artOrigin: 'https://app.example.test', websiteOrigin: 'https://site.example.test' };
+const HEBREW = /[֐-׿]/;
+/** A person is never addressed as a pronoun in Hebrew copy (D15). */
+const PRONOUN = /(^|[\s>(])(אתה|אתם|אתן)(?![֐-׿])/u;
+
+const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
+  'finish-signup': { link: LINK, validHours: 24 },
+  'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
+  'reset-password': { link: LINK, validHours: 1 },
+  'finish-setup': { link: LINK, validHours: 72 },
+  'password-changed': { first: false, signInLink: 'https://portal.example.test/' },
+  'account-under-review': {},
+  'account-ready': { signInLink: 'https://portal.example.test/' },
+  'account-declined': { supportAddress: 'help@example.test' },
+  'review-digest': { pending: 3, command: 'npm --prefix server run signups:review', reviewLink: 'https://portal.example.test/operator/signups' },
+  'trial-ending-soon': { daysLeft: 3, subscribeLink: SUBSCRIBE },
+  'trial-ended': { subscribeLink: SUBSCRIBE, exportLink: EXPORT },
+  'trial-locking-soon': { daysLeft: 2, subscribeLink: SUBSCRIBE, exportLink: EXPORT },
+  'account-closing': { deleteOn: { year: 2026, month: 11, day: 23 }, signInLink: 'https://portal.example.test/sign-in' },
+  'passkey-added': { passkeyName: 'iCloud Keychain', signInLink: 'https://portal.example.test/' },
+  'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-failed': { updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
+  'card-failed-reminder': { daysLeft: 5, readOnlyAfter: true, starterAfter: false, updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
+  'comeback-offer': {
+    stage: 'day-30', firstMonth: 1900, listMonth: 2900, firstYear: null, listYear: null, currency: 'ILS',
+    subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t', plan: null,
+  },
+  'accountant-invite': { ownerName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 } },
+  'sign-in-code': { code: '123456', validMinutes: 10 },
+  'two-factor-code': { code: '123456', validMinutes: 10 },
+  'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
+  'monthly-summary': {
+    month: { year: 2026, month: 11 }, asOf: { year: 2026, month: 12, day: 1 }, yearly: null, offLink: 'https://portal.example.test/off#t',
+    profiles: [{ name: 'Sader Studio', link: 'https://portal.example.test/p/1', cameIn: [{ currency: 'ILS', amount: '12400' }], owed: [{ currency: 'ILS', amount: '3200' }], overdue: [{ currency: 'ILS', amount: '1100' }], overdueCount: 3, invoiceSplit: null }],
+  } as never,
+  'tax-authority-reconnect': { stage: 'soon', daysLeft: 10, profileName: 'Sader Studio', link: LINK },
+  'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
+  'customer-setup': { accountantName: 'Dana', businessName: 'Sader Studio', link: LINK, validDays: 14, reminder: false },
+  'customer-setup-cancelled': { accountantName: 'Dana', businessName: 'Sader Studio' },
+  'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk' },
+  'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
+  'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
+};
+
+describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {
+  const vars = SAMPLE[id] as never;
+  const mail = renderMail(id, 'he', vars, FRAME);
+
+  it('is Hebrew, in subject, text and html', () => {
+    expect(mail.subject).toMatch(HEBREW);
+    expect(mail.text).toMatch(HEBREW);
+    expect(mail.subject).not.toBe(renderMail(id, 'en', vars, FRAME).subject);
+    expect(mail.subject).not.toBe(renderMail(id, 'ar', vars, FRAME).subject);
+  });
+
+  it('is right to left with a Hebrew font stack', () => {
+    expect(mail.html).toContain('<html lang="he" dir="rtl">');
+    expect(mail.html).toContain("'IBM Plex Sans Hebrew', Arial, 'Arial Hebrew', sans-serif");
+    expect(mail.html).toContain(`text-align:right`);
+  });
+
+  it('names the product in Latin letters and never addresses a person as a pronoun', () => {
+    expect(BRAND_NAME.he).toBe('MTB3A');
+    expect(mail.text.split('\n').slice(0, 1)[0]).toBe('MTB3A');
+    expect(mail.text).not.toMatch(PRONOUN);
+  });
+
+  it('has no empty Hebrew heading, intro or action label', () => {
+    const body = (COPY[id] as Record<'he', (v: never) => { headline?: string; intro: unknown[][]; action?: { label: string } }>).he(vars);
+    expect(body.intro.length).toBeGreaterThan(0);
+    for (const paragraph of body.intro) expect(paragraph.length).toBeGreaterThan(0);
+    if (body.headline !== undefined) expect(body.headline).toMatch(HEBREW);
+    if (body.action) expect(body.action.label).toMatch(HEBREW);
+  });
+});
+
+describe('Hebrew art', () => {
+  it.each(Object.keys(LOOK) as CustomerTemplateId[])('%s names both pictures in Hebrew and mirrors art that has a direction', (id) => {
+    const { header, chip } = artFor(LOOK[id], 'he');
+    expect(header.alt).toMatch(HEBREW);
+    expect(chip.alt).toMatch(HEBREW);
+    expect(header.file).toBe(artFor(LOOK[id], 'ar').header.file);
+  });
+
+  it('uses the -rtl drawing of the milestone header', () => {
+    expect(renderMail('account-ready', 'he', SAMPLE['account-ready'], FRAME).html).toContain(`${MAIL_ART_PATH}mail-header-hello-milestone-firm-rtl-2x.png`);
+  });
+});
+
+describe('Hebrew dates and counts', () => {
+  it('writes the day as he-IL does, with Western digits', () => {
+    expect(mailDay({ year: 2026, month: 11, day: 23 }, 'he')).toBe('23 בנובמבר 2026');
+    const mail = renderMail('account-closing', 'he', SAMPLE['account-closing'], FRAME);
+    expect(mail.subject).toContain('23 בנובמבר 2026');
+    expect(mail.text).toContain('23 בנובמבר 2026');
+  });
+
+  it('counts hours, days and minutes as Hebrew nouns', () => {
+    const hours = (n: number) => renderMail('reset-password', 'he', { link: LINK, validHours: n }).text;
+    expect(hours(1)).toContain('שעה אחת');
+    expect(hours(2)).toContain('שעתיים');
+    expect(hours(5)).toContain('5 שעות');
+    const days = (n: number) => renderMail('trial-ending-soon', 'he', { daysLeft: n, subscribeLink: SUBSCRIBE }).subject;
+    expect(days(1)).toContain('יום אחד');
+    expect(days(2)).toContain('יומיים');
+    expect(days(3)).toContain('3 ימים');
+    const minutes = (n: number) => renderMail('sign-in-code', 'he', { code: '123456', validMinutes: n }).text;
+    expect(minutes(1)).toContain('דקה אחת');
+    expect(minutes(2)).toContain('שתי דקות');
+    expect(minutes(10)).toContain('10 דקות');
+  });
+});
+
+describe('Hebrew monthly summary and finish-signup (MUT-685 AC6)', () => {
+  it('keeps the shekel amount left to right inside the Hebrew line', () => {
+    const mail = renderMail('monthly-summary', 'he', SAMPLE['monthly-summary'], FRAME);
+    expect(mail.text).toContain('⁨₪12,400⁩');
+    expect(mail.text).toContain('נובמבר 2026');
+    expect(mail.html).toContain('dir="rtl"');
+  });
+
+  it('puts the advertisement label first in a Hebrew promotional subject and names the sender in Hebrew', () => {
+    const mail = renderMail('comeback-offer', 'he', SAMPLE['comeback-offer'], FRAME);
+    expect(mail.subject.startsWith('פרסומת:')).toBe(true);
+    expect(mail.text).toContain('Narabnd Studio Ltd');
+  });
+});
