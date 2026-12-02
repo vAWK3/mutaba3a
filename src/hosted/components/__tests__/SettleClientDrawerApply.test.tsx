@@ -202,6 +202,17 @@ describe('SettleClientDrawer, apply mode (MUT-412)', () => {
     expect(await screen.findByText(/October fees · /)).toBeInTheDocument();
   });
 
+  it('money a document already stands on shows no document control and sends no issue', async () => {
+    issuing.value = { canIssue: true, defaultPreference: 'ON_PAYMENT' };
+    const { posts } = stub({ owed: () => [OCT], received: () => [money(MONEY, '5000.00', '2026-11-28', { hasDocument: true })] });
+    const { user, onSaved } = open();
+    await screen.findAllByTestId('settle-client-row');
+    expect(screen.queryByTestId('settle-issue')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(posts()[0]!.body).not.toHaveProperty('issue');
+  });
+
   it('409 re-reads and says the entries changed', async () => {
     let owed = [OCT, NOV];
     stub({ owed: () => owed, apply: () => fail(409, 'CONFLICT', { reason: 'VERSION_MISMATCH' }) });

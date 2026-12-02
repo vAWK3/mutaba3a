@@ -158,7 +158,8 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const figure = (minor: number) => <bdi dir="ltr">{formatDecimal(minorToDecimal(minor, currency), currency, language)}</bdi>;
 
   const preference = customers.data?.get(customerId)?.documentsPreference ?? withPayment.defaultPreference;
-  const offersDocument = withPayment.canIssue && currency === 'ILS' && preference !== 'NO_DOCUMENT';
+  // Money a document already stands on (`hasDocument`, API 1.237.0) issues nothing new when applied: no control (MUT-412 AC6).
+  const offersDocument = withPayment.canIssue && currency === 'ILS' && preference !== 'NO_DOCUMENT' && !(source && source.hasDocument === true);
 
   const invalid = amountError(parsed, currency);
   const amountMessage = submitted && invalid ? t(invalid.key, invalid.params) : null;

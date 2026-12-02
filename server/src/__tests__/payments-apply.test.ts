@@ -276,6 +276,18 @@ describe('apply received money: documents (MUT-1015, option C)', () => {
     expect((await due(h, w)).filter((i) => i.entry.id === money.id)).toEqual([]);
   });
 
+  it('the payments reads say whether a document stands on the money (hasDocument, MUT-412)', async () => {
+    const h = accountantHarness();
+    const w = await invoicingWorld(h);
+    const a = await w.income('owed', '300.00', w.nour.id);
+    const money = await w.income('received', '1000.00', w.nour.id);
+    expect(await w.payment(money.id)).toMatchObject({ hasDocument: false });
+    await read(await w.apply(money.id, { allocations: [{ receivableId: a.id, amount: '300.00' }] }));
+    expect(await w.payment(money.id)).toMatchObject({ hasDocument: true });
+    const list = await read(await h.app.request('/v1/payments', { headers: w.on }));
+    expect(list.items.find((p: Loose) => p.id === money.id)).toMatchObject({ hasDocument: true });
+  });
+
   it('money with its document is 409 HAS_DOCUMENT on an entry with a payment request, and nothing is written', async () => {
     const h = accountantHarness();
     const w = await invoicingWorld(h);

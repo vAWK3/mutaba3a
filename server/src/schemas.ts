@@ -4152,6 +4152,7 @@ export const PaymentSchema = z
     receiptNumber: z.string().nullable(),
     /** MUT-660: marked "not for invoice" (due no document; outside Invoice income). */
     notForInvoice: z.boolean(),
+    hasDocument: z.boolean().optional().openapi({ description: 'MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.237.0-mut412.' }),
     notes: z.string().nullable(),
     status: PaymentStatusSchema,
     reversedAt: z.string().datetime().nullable(),
