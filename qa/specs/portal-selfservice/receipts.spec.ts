@@ -277,9 +277,12 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
     for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
   });
   await step('Under You › App, one of this month\'s AI reads is used', async () => {
-    await openYou(page, 'app');
-    await expect(page.getByText(`1 of ${me.limit} this month`)).toBeVisible();
+    // The read is counted when the AI reads (server/src/receipts/ai/meter.ts). The portal keeps /v1/me for a minute
+    // (ME_STALE_MS), so You › App is reloaded, as a person coming back to it later would see it.
     expect((await aiReadsUsed(page)).used).toBe(1);
+    await openYou(page, 'app');
+    await page.reload();
+    await expect(page.getByText(`1 of ${me.limit} this month`)).toBeVisible();
   });
 });
 
