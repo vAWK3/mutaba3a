@@ -21,6 +21,7 @@ function signupLink(overrides: Partial<SignupLinkRecord> = {}): SignupLinkRecord
     mailed: true,
     domainClass: 'BUSINESS',
     domainReasons: [],
+    partnerLinkId: null,
     ...overrides,
   };
 }
