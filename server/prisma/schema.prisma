@@ -384,6 +384,9 @@ model User {
   /// business role off under You; NULL = no private choice recorded. Never clears businessAt. /v1/me roles.choiceMade is
   /// businessAt or this.
   privateChosenAt                 DateTime?
+  /// MUT-762 (desk v2): the person's own phone number, as typed (digits, spaces, dashes, parentheses, a leading +); NULL = none.
+  /// Shown only to an accountant with an active grant on one of their profiles. Never logged, never in analytics.
+  phone                           String?   @db.VarChar(32)
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
@@ -2367,6 +2370,8 @@ model AccountantGrant {
   dismissedAt      DateTime?
   /// Written at most once an hour per grant (auth/middleware.ts).
   lastViewedAt     DateTime?
+  /// MUT-762 (desk v2): the accountant's own phone note for this client; seen by the accountant only, never by the owner.
+  contactPhone     String?   @db.VarChar(32)
   createdAt        DateTime
 
   @@index([organizationId])

@@ -25,6 +25,7 @@ export const DEFAULT_PACK_USERS: Readonly<Record<string, string>> = {
   'expenses/compose.ts': 'allocation-number input on an expense: expenses carry no jurisdiction',
   'receipts/extract/merge.ts': 'allocation threshold hint on a scanned receipt',
   'serializers.ts': 'the expense list\'s allocation-number-missing flag',
+  'accountants/desk-counts.ts': 'the accountant desk\'s can\'t-claim count: the same allocation-number rule as the expense flag above, and expenses carry no jurisdiction (MUT-762)',
   'get-started/facts.ts': 'the Tax Authority step reads a profile that may have no issuer details yet, so no country, exactly as the setup read does (MUT-675); the issuer\'s country is read first',
   'vat-periods/pack.ts': 'a profile with no issuer details carries no country yet, yet an accountant may still choose its VAT period (MUT-782); the country on its issuer details is read first',
   'routes/business-lookup.ts': 'tax-ID check on a lookup: no issuer in the request',

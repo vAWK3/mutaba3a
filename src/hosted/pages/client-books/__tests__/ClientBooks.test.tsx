@@ -27,10 +27,17 @@ function client(over: Partial<AccountantClientWithStats> = {}): AccountantClient
     endedAt: null,
     entriesThisMonth: 23,
     lastActivityAt: '2026-11-05T09:00:00.000Z',
+    ownerEmail: 'rana@studio.example',
+    ownerPhone: null,
+    contactPhone: null,
+    lastFiled: null,
+    invoicesSince: 4,
+    receiptsSince: 23,
+    receiptsCantClaim: 0,
     ...over,
   };
 }
-const ended = client({ profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh', status: 'ended', endedReason: 'revoked', endedAt: '2026-11-01T00:00:00.000Z', entriesThisMonth: null, lastActivityAt: null });
+const ended = client({ profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh', status: 'ended', endedReason: 'revoked', endedAt: '2026-11-01T00:00:00.000Z', entriesThisMonth: null, ownerEmail: null, invoicesSince: null, receiptsSince: null, receiptsCantClaim: null, lastActivityAt: null });
 /** MUT-787: the desk and the plan offer show only to the accountant role (`/v1/me` user.roles), not to a grant alone. */
 const asAccountant = (m: ReturnType<typeof me>) => ({ ...m, user: { ...m.user, roles: { business: false, accountant: true } } });
 
@@ -107,12 +114,14 @@ describe('the Client books corner', () => {
 });
 
 describe('the desk list (AC1)', () => {
-  it('lists owner, profile, entries this month and last activity; an ended row is faded with Remove', async () => {
+  it('lists owner, profile, contact and the counts since last filed; an ended row is faded with Remove', async () => {
     portal('/client-books');
     const table = await screen.findByRole('table', { name: 'Client books' });
     const rows = within(table).getAllByRole('row');
     expect(rows[1]).toHaveTextContent('Rana Haddad');
     expect(rows[1]).toHaveTextContent('Studio');
+    expect(rows[1]).toHaveTextContent('rana@studio.example');
+    expect(rows[1]).toHaveTextContent('Add phone');
     expect(rows[1]).toHaveTextContent('23');
     expect(rows[2]).toHaveClass('hp-row-ended');
     expect(rows[2]).toHaveTextContent('No longer shared');

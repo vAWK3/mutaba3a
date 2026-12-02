@@ -25,6 +25,7 @@ function grant(organizationId: string, over: Partial<AccountantGrantRecord> = {}
     revokedAt: null,
     dismissedAt: null,
     lastViewedAt: null,
+    contactPhone: null,
     createdAt: at(1),
     ...over,
   };
@@ -32,7 +33,7 @@ function grant(organizationId: string, over: Partial<AccountantGrantRecord> = {}
 
 function profile(id: string, name: string, closingSince: Date | null = null, profileType: Organization['profileType'] = 'BUSINESS'): [string, ClientProfileFacts] {
   const organization = { id, name, profileType } as Organization;
-  return [id, { organization, ownerName: `Owner of ${name}`, closingSince }];
+  return [id, { organization, ownerName: `Owner of ${name}`, ownerEmail: null, ownerPhone: null, closingSince }];
 }
 
 const A = '00000000-0000-4000-8000-00000000000a';

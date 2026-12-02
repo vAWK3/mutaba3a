@@ -42,6 +42,8 @@ export function localPersonOf(person: UserRecord): UserRecord {
     monthlySummaryMail: null,
     // MUT-675: the Get started card is the hosted account's; a device has no card.
     getStartedDismissedAt: null,
+    // MUT-762: the person's own phone is theirs; it travels in their own records file.
+    phone: person.phone,
     // ADR-279: promotional mail is the hosted account's.
     offerMail: null, createdAt: person.createdAt, updatedAt: person.updatedAt,
   };

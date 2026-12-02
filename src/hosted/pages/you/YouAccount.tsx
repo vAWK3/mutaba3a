@@ -51,6 +51,8 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {/* MUT-325: the account's own Download my records */}
         <RowButton label={t('hosted.yourData.title')} sub={t('hosted.local.data.download')} onClick={drawers.openYourData} />
         <RowButton label={t('hosted.auth.changePassword')} onClick={drawers.open} />
+        {/* MUT-762: the person's own phone, shown to an accountant they share books with */}
+        <RowButton label={t('hosted.phone.title')} sub={me.user.phone ? <bdi dir="ltr">{me.user.phone}</bdi> : t('hosted.phone.rowAdd')} onClick={drawers.openPhone} />
         {/* MUT-115 (DR2): directly after Change password, where passkeys work on this host */}
         {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
         {/* MUT-710: after the other ways in (wireframe "Turn on"); an API older than 1.135.0 sends no twoFactor */}

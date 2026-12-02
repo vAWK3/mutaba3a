@@ -19,7 +19,7 @@ const book = (profileId: string, name: string, over: Partial<AccountantClientWit
   profileId, name, ownerName: `${name} Owner`, sharedSince: '2026-11-01T09:00:00.000Z', profileType: 'business', status: 'active', endedReason: null, endedAt: null, entriesThisMonth: 3, lastActivityAt: '2026-11-20T09:00:00.000Z', needsPlan: false, ...over,
 } as AccountantClientWithStats);
 const view = (state: Schemas['VatPeriodState'], over: Partial<Schemas['VatPeriodView']> = {}): Schemas['VatPeriodView'] => ({
-  periodKey: KEY, kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10, startDate: '2026-09-01', endDate: '2026-10-31', due: '2026-11-15', state, note: null, announcedAt: '2026-11-01T06:00:00.000Z', doneAt: null, ...over,
+  periodKey: KEY, kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10, startDate: '2026-09-01', endDate: '2026-10-31', due: '2099-11-15', state, note: null, announcedAt: '2026-11-01T06:00:00.000Z', doneAt: null, ...over,
 });
 type Item = Schemas['ClientVatPeriodsResponse']['items'][number];
 const item = (profileId: string, period: Schemas['VatPeriodView'] | null, chosenKind: Schemas['VatPeriodKind'] | null = null): Item => ({ profileId, kind: period ? period.kind : 'NONE', chosenKind, period });
@@ -59,13 +59,13 @@ describe('the desk: VAT period column and chips', () => {
   it('shows the period, its filing day and a state word on each client', async () => {
     desk(THREE);
     const table = await screen.findByRole('table', { name: 'Client books' });
-    await within(table).findByText('Waiting for client');
+    await within(table).findByText('Waiting for documents');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Sep – Oct 2026');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Nov 15');
-    expect(rowOf(table, 'Café Nour')).toHaveTextContent('Waiting for client');
-    expect(rowOf(table, 'Bakery')).toHaveTextContent('Client sent');
-    expect(rowOf(table, 'Studio')).toHaveTextContent('Confirmed');
-    expect(within(table).getByRole('columnheader', { name: 'VAT' })).toBeInTheDocument();
+    expect(rowOf(table, 'Café Nour')).toHaveTextContent('Waiting for documents');
+    expect(rowOf(table, 'Bakery')).toHaveTextContent('Client sent everything');
+    expect(rowOf(table, 'Studio')).toHaveTextContent('Filed');
+    expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
   });
 
   it('shows "VAT period" for a client with none, and nothing for an ended client', async () => {
@@ -78,10 +78,10 @@ describe('the desk: VAT period column and chips', () => {
 
   it('counts clients per state in the chips and filters by one', async () => {
     const { user } = desk([...THREE, item(OLD, null)]);
-    const chips = await screen.findByRole('group', { name: 'VAT state' });
+    const chips = await screen.findByRole('group', { name: 'Status' });
     expect(within(chips).getByRole('button', { name: /^All/ })).toHaveTextContent('4');
-    expect(within(chips).getByRole('button', { name: /Client sent/ })).toHaveTextContent('1');
-    await user.click(within(chips).getByRole('button', { name: /Confirmed/ }));
+    expect(within(chips).getByRole('button', { name: /Sent all/ })).toHaveTextContent('1');
+    await user.click(within(chips).getByRole('button', { name: /Filed/ }));
     const table = screen.getByRole('table', { name: 'Client books' });
     expect(within(table).queryByText('Café Nour')).toBeNull();
     expect(within(table).getByText('Studio')).toBeInTheDocument();
@@ -89,22 +89,22 @@ describe('the desk: VAT period column and chips', () => {
 
   it('says all confirmed when every client with a period has confirmed', async () => {
     desk([item(CAFE, view('CONFIRMED')), item(BAKERY, view('CONFIRMED')), item(STUDIO, null)]);
-    expect(await screen.findByText('All confirmed')).toBeInTheDocument();
+    expect(await screen.findByText('All filed')).toBeInTheDocument();
   });
 
   it('has no VAT column and no chips while the switch is off (404)', async () => {
     desk(null);
     const table = await screen.findByRole('table', { name: 'Client books' });
     await waitFor(() => expect(table).toBeInTheDocument());
-    expect(within(table).queryByRole('columnheader', { name: 'VAT' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'VAT state' })).toBeNull();
+    expect(within(table).queryByRole('columnheader', { name: 'Status' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Status' })).toBeNull();
   });
 
   it('writes the column in Arabic', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     desk([item(CAFE, view('CLIENT_DONE', { firstMonth: 1, lastMonth: 2 }))]);
     const table = await screen.findByRole('table');
-    await within(table).findByText('أرسل العميل');
+    await within(table).findByText('أرسل العميل كل شي');
     expect(table).toHaveTextContent('كانون الثاني');
   });
 });
@@ -132,12 +132,12 @@ describe('the VAT drawer, edge cases', () => {
 
   it('a filter does not outlive the chips: when no client has a period any more, every row shows again', async () => {
     const { user, set, queryClient } = desk(THREE);
-    const chips = await screen.findByRole('group', { name: 'VAT state' });
-    await user.click(within(chips).getByRole('button', { name: /Confirmed/ }));
+    const chips = await screen.findByRole('group', { name: 'Status' });
+    await user.click(within(chips).getByRole('button', { name: /Filed/ }));
     set([item(CAFE, null), item(BAKERY, null), item(STUDIO, null)]);
     await queryClient.invalidateQueries({ queryKey: ['clientBooks', 'vatPeriods'] });
     const table = screen.getByRole('table', { name: 'Client books' });
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'VAT state' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Status' })).toBeNull());
     expect(within(table).getByText('Café Nour')).toBeInTheDocument();
   });
 });
@@ -150,7 +150,7 @@ describe('the VAT drawer', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Café Nour' });
     expect(locationOf(router)).toBe(`/client-books?vat=${CAFE}`);
     expect(within(drawer).getByText('VAT · Sep – Oct 2026')).toBeInTheDocument();
-    expect(within(drawer).getByText('Waiting for client')).toBeInTheDocument();
+    expect(within(drawer).getByText('Waiting for documents')).toBeInTheDocument();
   });
 
   it('Confirm posts the decision and the row moves to Confirmed', async () => {
@@ -167,7 +167,7 @@ describe('the VAT drawer', () => {
     await waitFor(() => expect(api.count(`POST /v1/clients/${BAKERY}/vat-periods/${KEY}/review`)).toBe(1));
     expect(handled).toEqual({ decision: 'CONFIRMED' });
     await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Bakery' })).queryByRole('button', { name: 'Confirm' })).toBeNull());
-    expect(rowOf(screen.getByRole('table', { name: 'Client books' }), 'Bakery')).toHaveTextContent('Confirmed');
+    expect(rowOf(screen.getByRole('table', { name: 'Client books' }), 'Bakery')).toHaveTextContent('Filed');
   });
 
   it('Ask for more has its own pane with a note, posts it, and returns to the summary', async () => {
@@ -200,7 +200,7 @@ describe('the VAT drawer', () => {
   it('a confirmed period offers no review', async () => {
     desk(THREE, {}, `/client-books?vat=${STUDIO}`);
     const drawer = await screen.findByRole('dialog', { name: 'Studio' });
-    await within(drawer).findByText('Confirmed');
+    await within(drawer).findByText('Filed');
     expect(within(drawer).queryByRole('button', { name: 'Confirm' })).toBeNull();
     expect(within(drawer).queryByRole('button', { name: 'Ask for more' })).toBeNull();
   });

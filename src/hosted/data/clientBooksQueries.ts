@@ -106,3 +106,40 @@ export function useForgetClient() {
     [queryClient],
   );
 }
+
+/** MUT-762: the accountant's phone note for a client; the desk re-reads so the row shows it. */
+export function useSetClientContactPhone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ profileId, contactPhone }: { profileId: string; contactPhone: string | null }) => api.setClientContactPhone(profileId, contactPhone),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: CLIENT_BOOKS_KEY }),
+  });
+}
+
+/**
+ * MUT-762: a client's issued invoices in the period, read-only. The server answers only where the owner holds the
+ * `invoicing` feature (404, or 403 for a profile that does not): that is "no Invoices part", never an error on screen.
+ */
+export function useClientInvoices(profileId: string, period: Period) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'invoices', period.from, period.to),
+    queryFn: async ({ signal }) => {
+      try {
+        return { available: true as const, items: (await api.issuedDocuments(profileId, { from: firstDay(period.from), to: lastDay(period.to) }, signal)).items };
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return { available: false as const, items: [] };
+        throw error;
+      }
+    },
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
+export function useClientInvoice(profileId: string, documentId: string) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'invoice', documentId),
+    queryFn: ({ signal }) => api.issuedDocument(profileId, documentId, signal),
+    retry: false,
+  });
+}

@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
-import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO } from '../../support/clientBooksApi';
+import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO, type StubInvoice } from '../../support/clientBooksApi';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -182,5 +182,40 @@ test('A client book downloads its period: the Excel report and the receipts, and
     const mint = list.calls('GET', '/v1/period-downloads/ticket')[0]!;
     expect(mint.query.get('type')).toBe('report');
     expect(mint.query.get('from')).toBe(mint.query.get('to'));
+  });
+});
+
+
+const INVOICE: StubInvoice = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', number: 7, customer: 'Layla Design', documentDate: new Date().toISOString().slice(0, 10), currency: 'ILS', net: '1000.00', vat: '180.00', gross: '1180.00', line: 'Logo design' };
+
+test('A client\'s issued invoices are read in an Invoices part, read-only', { tag: '@portal.client-books.invoices' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [{ ...RANA, invoices: [INVOICE] }, { ...RANA, profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh' }] });
+
+  await step('Open a client whose owner can issue invoices', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByRole('radio', { name: 'Invoices' })).toBeVisible();
+  });
+
+  await step('Choose Invoices beside Entries', async () => {
+    await page.getByRole('radio', { name: 'Invoices' }).click();
+    const table = page.getByRole('table', { name: 'Invoices' });
+    await expect(table).toContainText('Tax invoice 7');
+    await expect(table).toContainText('Layla Design');
+  });
+
+  await step('Open an invoice', async () => {
+    await page.getByRole('button', { name: 'Tax invoice 7' }).click();
+    const pane = page.getByRole('dialog', { name: 'Tax invoice 7' });
+    await expect(pane).toContainText('Logo design');
+    await expect(pane.getByRole('button', { name: 'View PDF' })).toBeVisible();
+    for (const word of [/issue/i, /cancel/i, /credit/i, /edit/i]) await expect(pane.getByRole('button', { name: word })).toHaveCount(0);
+    expect(api.calls('POST', '/v1/issued-documents')).toHaveLength(0);
+  });
+
+  await step('Open a client whose owner cannot', async () => {
+    await api.open(page, `/client-books/${BAKERY}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Invoices' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });

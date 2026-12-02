@@ -1,4 +1,5 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
+import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
@@ -1552,9 +1553,47 @@ export const ClientBooksSummarySchema = z
   .openapi('ClientBooksSummary');
 
 /** MUT-575: a row of GET /v1/clients: the /v1/me row plus this month's stats (null on an ended client). */
+/**
+ * MUT-762 (desk v2): a phone number as typed: an optional leading +, then digits with spaces, dashes or parentheses,
+ * 6 to 20 digits (src/phone.ts). Trimmed on the way in.
+ */
+export const PhoneSchema = z
+  .string()
+  .max(64)
+  .transform((value, ctx) => {
+    const phone = readPhone(value);
+    if (phone === null) ctx.addIssue({ code: 'custom', message: 'Enter a phone number: digits, with an optional leading + (6 to 20 digits)' });
+    return phone ?? '';
+  })
+  .openapi({ type: 'string', example: '+972 50 123 4567' });
+
+export const SetOwnPhoneRequestSchema = z.object({ phone: PhoneSchema.nullable() }).strict().openapi('SetOwnPhoneRequest');
+export const OwnPhoneSchema = z.object({ phone: z.string().nullable() }).openapi('OwnPhone');
+export const SetClientContactRequestSchema = z.object({ contactPhone: PhoneSchema.nullable() }).strict().openapi('SetClientContactRequest');
+export const ClientContactSchema = z.object({ contactPhone: z.string().nullable() }).openapi('ClientContact');
+
+/** MUT-762 (desk v2): the last filed VAT period, as the desk words it (the accountant's own confirmation; the system files nothing). */
+export const LastFiledPeriodSchema = z
+  .object({
+    periodKey: z.string().openapi({ example: '2026-B5' }),
+    kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']),
+    year: z.number().int(),
+    firstMonth: z.number().int().min(1).max(12),
+    lastMonth: z.number().int().min(1).max(12),
+    endDate: z.string().openapi({ example: '2026-10-31' }),
+  })
+  .openapi('LastFiledPeriod');
+
 export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   entriesThisMonth: z.number().int().nonnegative().nullable().openapi({ description: 'Live expenses and received payments dated in the current calendar month, in the profile’s timezone. Null when ended.' }),
   lastActivityAt: z.string().datetime().nullable().openapi({ description: 'When the newest live expense or received payment was logged. Null when ended or when there is none.' }),
+  ownerEmail: z.string().nullable().openapi({ description: 'MUT-762 (desk v2): the owner’s account email. Null for an operator firm (no owner account), and for an ended or locked row. Additive.' }),
+  ownerPhone: z.string().nullable().openapi({ description: 'MUT-762: the owner’s own phone (PUT /v1/me/phone), when set. Null otherwise and for an ended or locked row.' }),
+  contactPhone: z.string().nullable().openapi({ description: 'MUT-762: your own phone note for this client (PATCH /v1/clients/{profileId}); only you see it. Null when none, and for an ended or locked row.' }),
+  lastFiled: LastFiledPeriodSchema.nullable().openapi({ description: 'MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row.' }),
+  invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
+  receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
+  receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -1588,6 +1627,8 @@ export const MeSchema = z
       id: z.string().uuid(),
       email: z.string(),
       displayName: z.string(),
+      /** MUT-762 (desk v2): your own phone number as typed (PUT /v1/me/phone); null = none. Additive. */
+      phone: z.string().nullable(),
       locale: UserLocaleSchema,
       /** MUT-191: on, nothing dismissed, until the person changes it. */
       malafatSuggestions: MalafatSuggestionsSchema,

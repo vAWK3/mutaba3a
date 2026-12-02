@@ -10,6 +10,8 @@ paths:
   - src/hosted/pages/you/YouAccount.tsx
   - src/hosted/pages/you/YouApp.tsx
   - src/hosted/components/YouRows.tsx
+  - src/hosted/components/PhoneDrawer.tsx
+  - src/hosted/components/PhoneForm.tsx
   - src/hosted/components/ProfileKindLine.tsx
   - src/hosted/shell/YouIsland.tsx
   - src/hosted/shell/youRoutes.ts
@@ -127,3 +129,13 @@ features:
       - The parts read Profiles, Account, App, Get started, and the last lists the two steps
       - With no steps the address goes to You › Profiles and only three parts show
       - A server without the route shows the same three parts
+  - id: phone
+    title: The person's own phone number is set from You › Account
+    tier: secondary
+    tickets: [MUT-762]
+    steps:
+      - Open You › Account and the Phone row
+      - Save a number
+    expect:
+      - PUT /v1/me/phone carries the number and the row shows it
+

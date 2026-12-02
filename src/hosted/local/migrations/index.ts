@@ -312,6 +312,15 @@ function addPrivateChosenAt(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, privateChosenAt: null }])) } };
 }
 
+/**
+ * MUT-762 (accountant desk v2), 26 → 27: a person gains `phone`, their own number as typed. A device's person has none
+ * until they enter one under You; a snapshot from 26 never reads `undefined`.
+ */
+function addPhone(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'phone'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, phone: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -372,6 +381,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 23, to: 24, migrate: addGetStartedDismissedAt },
   { from: 24, to: 25, migrate: addAddressAndRoles },
   { from: 25, to: 26, migrate: addPrivateChosenAt },
+  { from: 26, to: 27, migrate: addPhone },
 ];
 
 /**

@@ -53,19 +53,47 @@ export const canSayDone = (state: VatState): boolean => state === 'OPEN' || stat
 /** The accountant can confirm or ask for more on any period not yet confirmed. */
 export const canReview = (state: VatState): boolean => state !== 'CONFIRMED';
 
-export type VatFilter = 'all' | VatState;
-export const VAT_FILTERS: readonly VatFilter[] = ['all', ...VAT_STATES];
+/** The accountant's three words (desk v2): the four server states fold into what they are waiting on. */
+export type DeskVatStatus = 'waiting' | 'sent' | 'filed';
+export const DESK_VAT_STATUSES: readonly DeskVatStatus[] = ['waiting', 'sent', 'filed'];
+export function deskStatusOf(state: VatState): DeskVatStatus {
+  if (state === 'CLIENT_DONE') return 'sent';
+  return state === 'CONFIRMED' ? 'filed' : 'waiting';
+}
 
-/** Clients per state (a client with no period counts only under All). */
+export type VatFilter = 'all' | DeskVatStatus;
+export const VAT_FILTERS: readonly VatFilter[] = ['all', ...DESK_VAT_STATUSES];
+
+/** Clients per status (a client with no period counts only under All). */
 export function vatFilterCounts(items: readonly ClientVat[]): Record<VatFilter, number> {
-  const counts: Record<VatFilter, number> = { all: items.length, OPEN: 0, CLIENT_DONE: 0, CONFIRMED: 0, MORE_NEEDED: 0 };
-  for (const item of items) if (item.period) counts[item.period.state] += 1;
+  const counts: Record<VatFilter, number> = { all: items.length, waiting: 0, sent: 0, filed: 0 };
+  for (const item of items) if (item.period) counts[deskStatusOf(item.period.state)] += 1;
   return counts;
 }
 
 export function matchesVatFilter(item: ClientVat | undefined, filter: VatFilter): boolean {
   if (filter === 'all') return true;
-  return item?.period?.state === filter;
+  return item?.period ? deskStatusOf(item.period.state) === filter : false;
+}
+
+/** How a client files: Monthly, Bi-monthly or Yearly (a client that files nothing shows under All only). */
+export type FilingFilter = 'all' | Exclude<VatKind, 'NONE'>;
+export const FILING_FILTERS: readonly FilingFilter[] = ['all', 'MONTHLY', 'BIMONTHLY', 'YEARLY'];
+
+export function filingCounts(items: readonly ClientVat[]): Record<FilingFilter, number> {
+  const counts: Record<FilingFilter, number> = { all: items.length, MONTHLY: 0, BIMONTHLY: 0, YEARLY: 0 };
+  for (const item of items) if (item.kind !== 'NONE') counts[item.kind] += 1;
+  return counts;
+}
+
+export function matchesFiling(item: ClientVat | undefined, filter: FilingFilter): boolean {
+  if (filter === 'all') return true;
+  return item?.kind === filter;
+}
+
+/** The last period the accountant confirmed as filed ("Jul – Aug 2026"), or the word for none. */
+export function lastFiledWords(lastFiled: Pick<VatPeriodView, 'kind' | 'year' | 'firstMonth' | 'lastMonth'> | null | undefined, language: Language, none: string): string {
+  return lastFiled ? vatPeriodWords(lastFiled, language) : none;
 }
 
 /** Every client that has a period has confirmed it (and there is at least one): the desk is clear. */

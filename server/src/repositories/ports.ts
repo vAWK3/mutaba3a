@@ -1776,6 +1776,8 @@ export interface UserRecord {
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
   getStartedDismissedAt: Date | null;
+  /** MUT-762: the person's own phone number as typed (validated by routes/phone.ts); null = none. Personal data: never logged. */
+  phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
   offerMail: OfferMailChoice | null;
   createdAt: Date;
@@ -1915,6 +1917,8 @@ export interface UserRepository {
   recordSignupChoice(id: string, choice: SignupChoice, at: Date): Promise<UserRecord | null>;
   /** MUT-535 (D6): stores the monthly summary choice (null = the default). Null for an unknown user. */
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
+  /** MUT-762: stores the person's own phone (null clears it). Null for an unknown user. */
+  setPhone(id: string, phone: string | null, at: Date): Promise<UserRecord | null>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
   setOfferMail(id: string, choice: OfferMailChoice | null, at: Date): Promise<UserRecord | null>;
   /** MUT-418: applies one trial-prompt action under a row lock (billing/trial-prompt.ts). Null for an unknown user. */
@@ -3520,6 +3524,8 @@ export interface AccountantGrantRecord {
   /** MUT-575 (ADR-249): when the accountant removed this ended (REVOKED) client from their list; null = still listed. */
   dismissedAt: Date | null;
   lastViewedAt: Date | null;
+  /** MUT-762: the accountant's own phone note for this client; the owner never sees it. */
+  contactPhone: string | null;
   createdAt: Date;
 }
 
@@ -3755,6 +3761,8 @@ export interface AccountantGrantRepository {
    * oldest accept first. LEFT is never returned (the accountant chose to stop). One indexed query.
    */
   listForAccountant(accountantUserId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-762: sets (or clears) the accountant's phone note on their ACTIVE grant on the profile; false when they hold none. */
+  setContactPhone(accountantUserId: string, organizationId: string, phone: string | null): Promise<boolean>;
   /**
    * Conditional: only a PENDING grant with this digest, unexpired at `at`, becomes ACTIVE for `accountantUserId`
    * (token nulled), with `auditFor(grant)`. Null when it lost: unknown, used, ended, expired, a concurrent accept, or
@@ -4977,6 +4985,27 @@ export interface EntriesRepository {
    * conversions never count. Every window's organization is in the answer (0 and null when nothing).
    */
   clientActivity(windows: readonly ClientActivityWindow[]): Promise<Map<string, ClientActivity>>;
+  /**
+   * MUT-762 (desk v2): per profile, what arrived after `after` (a money date, exclusive; null = from the start), in a
+   * fixed number of queries. `receipts`: live expenses with a READY, live receipt. `cantClaim`: of those, the ones
+   * `allocationNumberRequired` flags on a `firm` profile with no number. `invoices`: live receivables, any origin, by
+   * postingDate, plus received payments that settle none, by receivedOn (a settling payment counts with its owed).
+   * Every window's organization is in the answer.
+   */
+  clientDeskCounts(windows: readonly ClientDeskWindow[]): Promise<Map<string, ClientDeskCounts>>;
+}
+
+/** MUT-762: one client's cutoff: the end of its last filed VAT period, and whether it has firm features. */
+export interface ClientDeskWindow {
+  organizationId: string;
+  after: IsoDate | null;
+  firm: boolean;
+}
+
+export interface ClientDeskCounts {
+  invoices: number;
+  receipts: number;
+  cantClaim: number;
 }
 
 /** MUT-575: one client's month, as money dates in the profile's own calendar. */
@@ -5904,6 +5933,8 @@ export interface VatPeriodRepository {
   viewsOf(organizationIds: readonly string[]): Promise<Map<string, VatClientView>>;
   /** The most recently announced period of each profile (one query), for the client's home and the desk rows. */
   latestOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord>>;
+  /** MUT-762: every CONFIRMED period of these profiles (one query); the desk picks each profile's latest by period end. */
+  confirmedOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
   markDone(input: { organizationId: string; periodKey: string; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<VatDoneResult>;
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */

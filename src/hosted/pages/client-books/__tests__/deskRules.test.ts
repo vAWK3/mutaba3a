@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountantClientWithStats, DeskCustomer } from '../deskRules';
-import { buildDeskRows, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf } from '../deskRules';
+import { buildDeskRows, dueInDays, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
+import type { ClientVat } from '../vatPeriodRules';
 
 /**
  * MUT-768 (accountant channel, wireframe states): one row per client book, joined with the accountant's customers by
@@ -138,5 +139,64 @@ describe('search', () => {
   it('matches the business, the owner and the email, ignoring case, and everything on an empty query', () => {
     for (const q of ['café', 'SAMER', 'cafenour.ps', '']) expect(matchesDeskRow(row!, q), q).toBe(true);
     expect(matchesDeskRow(row!, 'jaber')).toBe(false);
+  });
+});
+
+
+/** MUT-762 (desk v2): urgency order, the row's edge and its one pill. */
+const NOW = new Date('2026-11-12T10:00:00Z');
+const vat = (state: 'OPEN' | 'CLIENT_DONE' | 'CONFIRMED' | 'MORE_NEEDED', due: string | null, kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY' = 'BIMONTHLY'): ClientVat =>
+  ({ profileId: 'p', kind, chosenKind: null, period: { periodKey: '2026-B5', kind, year: 2026, firstMonth: 9, lastMonth: 10, startDate: '2026-09-01', endDate: '2026-10-31', due, state, note: null, announcedAt: '2026-11-01T06:00:00.000Z', doneAt: null } }) as ClientVat;
+const row = (id: string, over: Partial<AccountantClientWithStats> = {}) => buildDeskRows([client({ profileId: id, name: id, ...over })], [], new Set())[0]!;
+
+describe('dueInDays', () => {
+  it('counts whole days to the filing day, negative once past, null where none is stated', () => {
+    expect(dueInDays('2026-11-15', NOW)).toBe(3);
+    expect(dueInDays('2026-11-12', NOW)).toBe(0);
+    expect(dueInDays('2026-11-09', NOW)).toBe(-3);
+    expect(dueInDays(null, NOW)).toBeNull();
+  });
+});
+
+describe('the pill', () => {
+  it('is Late, Due in, Waiting, Sent all or Filed, the one most urgent word', () => {
+    expect(pillOf(vat('OPEN', '2026-11-09'), NOW)).toEqual({ kind: 'late', days: 3 });
+    expect(pillOf(vat('OPEN', '2026-11-15'), NOW)).toEqual({ kind: 'due', days: 3 });
+    expect(pillOf(vat('MORE_NEEDED', '2026-11-30'), NOW)).toEqual({ kind: 'waiting', days: null });
+    expect(pillOf(vat('OPEN', null), NOW)).toEqual({ kind: 'waiting', days: null });
+    expect(pillOf(vat('CLIENT_DONE', '2026-11-09'), NOW)).toEqual({ kind: 'sent', days: null });
+    expect(pillOf(vat('CONFIRMED', '2026-11-09'), NOW)).toEqual({ kind: 'filed', days: null });
+    expect(pillOf(undefined, NOW)).toEqual({ kind: 'none', days: null });
+  });
+});
+
+describe('urgency order', () => {
+  const items = new Map<string, ClientVat>([
+    ['late', vat('OPEN', '2026-11-09')],
+    ['soon', vat('OPEN', '2026-11-15')],
+    ['far', vat('OPEN', '2026-11-30')],
+    ['sent', vat('CLIENT_DONE', '2026-11-30')],
+    ['filed', vat('CONFIRMED', null)],
+    ['filedMany', vat('CONFIRMED', null)],
+  ]);
+  const rows = ['filed', 'sent', 'far', 'soon', 'late', 'filedMany'].map((id) => row(id, id === 'filedMany' ? ({ receiptsSince: 9, receiptsCantClaim: 2 } as never) : {}));
+  it('puts late VAT first, then due soon, waiting, sent, and filed last; counts break ties among the same status', () => {
+    expect(sortByUrgency(rows, items, NOW).map((r) => r.name)).toEqual(['late', 'soon', 'far', 'sent', 'filedMany', 'filed']);
+  });
+  it('puts an ended book after everything and keeps the order of equals stable by name', () => {
+    const ended = row('zz', { status: 'ended' });
+    expect(sortByUrgency([ended, row('b'), row('a')], new Map(), NOW).map((r) => r.name)).toEqual(['a', 'b', 'zz']);
+    expect(urgencyOf(ended, undefined, NOW)).toBeLessThan(urgencyOf(row('a'), undefined, NOW));
+  });
+});
+
+describe('the edge', () => {
+  it('is danger for late VAT, warning for due within a week or receipts that cannot claim, accent once the client sent everything, else none', () => {
+    expect(edgeOf(row('a'), vat('OPEN', '2026-11-09'), NOW)).toBe('danger');
+    expect(edgeOf(row('a'), vat('OPEN', '2026-11-18'), NOW)).toBe('warning');
+    expect(edgeOf(row('a', { receiptsCantClaim: 2 } as never), vat('OPEN', '2026-11-30'), NOW)).toBe('warning');
+    expect(edgeOf(row('a'), vat('CLIENT_DONE', '2026-11-09'), NOW)).toBe('accent');
+    expect(edgeOf(row('a'), vat('CONFIRMED', null), NOW)).toBeNull();
+    expect(edgeOf(row('a'), undefined, NOW)).toBeNull();
   });
 });

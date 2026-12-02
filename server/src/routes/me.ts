@@ -15,7 +15,7 @@ import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, UserRecord } from '../repositories/ports.js';
-import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, SignupChoiceRequestSchema } from '../schemas.js';
+import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -25,7 +25,7 @@ import { clientBooksOf } from '../accountants/grants.js';
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
 
 /** GET /v1/me and the person's roles, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
-export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice']);
+export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone']);
 
 /** MUT-787 (ADR-363): the roles `/v1/me` reports, from the person's stored times. A choice is made once either side is recorded. */
 export const accountRolesOf = (user: Pick<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>) => ({
@@ -87,6 +87,30 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
       const { user } = c.get('identity');
       const updated = await store.users.recordSignupChoice(user.id, c.req.valid('json').choice, c.get('now')());
       return c.json(accountRolesOf(updated ?? user), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/me/phone',
+      tags: ['Sessions'],
+      summary: 'Set or clear your own phone number (MUT-762)',
+      description:
+        'Optional. An accountant with an active grant on one of your profiles sees it beside your email on their desk; nobody else does. As typed: an optional leading +, digits with spaces, dashes or parentheses, 6 to 20 digits (trimmed). `null` clears it. Idempotent, so no Idempotency-Key; not verified; never logged, never in an audit row or analytics.',
+      security: PERSON,
+      request: { body: { content: { 'application/json': { schema: SetOwnPhoneRequestSchema } }, required: true } },
+      responses: {
+        200: { description: 'The phone now', content: { 'application/json': { schema: OwnPhoneSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+        422: errorResponse('VALIDATION_FAILED: not a phone number'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const updated = await store.users.setPhone(user.id, c.req.valid('json').phone, c.get('now')());
+      return c.json({ phone: (updated ?? user).phone }, 200);
     },
   );
 
@@ -173,6 +197,7 @@ export async function buildMe(
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+      phone: user.phone,
       locale: user.locale,
       malafatSuggestions: resolveMalafatSuggestions(user.malafatSuggestions),
       // MUT-596: false for an account Sign in with Malafat created, until the person adds a passkey or their own password.

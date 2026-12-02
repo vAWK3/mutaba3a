@@ -12,6 +12,7 @@ import { HostedYourDataDrawer } from '../components/HostedYourDataDrawer';
 import { YourDataDrawer } from '../components/YourDataDrawer';
 import { useIsLocalMode } from '../session/mode';
 import { TwoFactorDrawer } from '../twoFactor/TwoFactorDrawer';
+import { PhoneDrawer } from '../components/PhoneDrawer';
 import { PilotWelcomeDrawer } from '../components/PilotWelcomeDrawer';
 import { GuideDrawer } from '../components/GuideDrawer';
 
@@ -53,6 +54,8 @@ export function useAccountDrawers() {
     openConnectedApps: () => go({ connectedApps: true }, false),
     /** MUT-710: Two-step sign-in (`?twoFactor=true`); over the issue drawer, closing it returns to the invoice. */
     openTwoFactor: () => go({ twoFactor: true }, false),
+    /** MUT-762: You › Account › Phone (`?phone=true`). */
+    openPhone: () => go({ phone: true }, false),
     /** MUT-755: the pilot Welcome; it takes the page's entry, so Back never reopens it. */
     openPilotWelcome: () => go({ pilotWelcome: true }, true),
     /** MUT-674: a guide in its drawer (`?guide=<id>`), on any page. Its own history entry, so Back closes it and the page is as it was. */
@@ -81,6 +84,8 @@ export function AccountDrawers() {
   if (drawers.state.connectedApps && !local) return <ConnectedAppsDrawer onClose={drawers.close} />;
   // MUT-710: an account's.
   if (drawers.state.twoFactor && !local) return <TwoFactorDrawer onClose={drawers.close} />;
+  // MUT-762: an account's.
+  if (drawers.state.phone && !local) return <PhoneDrawer onClose={drawers.close} />;
   // MUT-755: an account's, on a pilot (the drawer closes itself otherwise).
   if (drawers.state.pilotWelcome && !local) return <PilotWelcomeDrawer onClose={drawers.close} />;
   if (drawers.state.billing && !local) {

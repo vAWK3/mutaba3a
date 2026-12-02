@@ -2,7 +2,8 @@ import { closingSince, profileOwner } from '../access/owner-closing.js';
 import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
 import { profileOwnerOf } from '../personal-profile.js';
-import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, LedgerStore, Organization } from '../repositories/ports.js';
+import { vatPackFor } from '../vat-periods/pack.js';
+import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
  * MUT-559 (ADR-245): an owner shares one profile, read-only, with an accountant. The rules of a grant's life live
@@ -77,8 +78,11 @@ export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizati
 
 /** What the client list needs to know about one profile: the profile, its owner's name, and whether they are closing. */
 export interface ClientProfileFacts {
-  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone'>;
+  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'firmEnabledAt'>;
   ownerName: string | null;
+  /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
+  ownerEmail: string | null;
+  ownerPhone: string | null;
   /** When the owner asked to close their account (MUT-333); null when they aren't closing. */
   closingSince: Date | null;
 }
@@ -95,6 +99,38 @@ export interface AccountantClientRow {
   endedAt: string | null;
   /** MUT-565 (ADR-251): active, but past the books the accountant may read without the plan: every read answers 402. */
   needsPlan: boolean;
+}
+
+/** MUT-762 (desk v2): the last filed (CONFIRMED) VAT period, as the desk words it. */
+export interface LastFiledPeriod {
+  periodKey: string;
+  kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY';
+  year: number;
+  firstMonth: number;
+  lastMonth: number;
+  endDate: string;
+}
+
+/** MUT-762 (desk v2): what an active, readable client row adds on /v1/clients; null on an ended or locked one. */
+export interface DeskFields {
+  ownerEmail: string | null;
+  ownerPhone: string | null;
+  contactPhone: string | null;
+  lastFiled: LastFiledPeriod | null;
+  invoicesSince: number | null;
+  receiptsSince: number | null;
+  receiptsCantClaim: number | null;
+}
+
+/** The latest of a profile's CONFIRMED periods by period end, as the desk shows it; null when none is filed or the pack no longer reads the key. */
+export function lastFiledOf(records: readonly VatPeriodRecord[], country: string | null): LastFiledPeriod | null {
+  const periods = vatPackFor(country).vat.periods;
+  let best: LastFiledPeriod | null = null;
+  for (const record of records) {
+    const period = periods.fromKey(record.periodKey);
+    if (period && (best === null || period.endDate > best.endDate)) best = { periodKey: period.key, kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth, endDate: period.endDate };
+  }
+  return best;
 }
 
 const PROFILE_TYPE_VIEW = { PERSONAL: 'personal', BUSINESS: 'business' } as const;
@@ -159,7 +195,7 @@ async function profileFactsOf(store: LedgerStore, grants: readonly AccountantGra
       if (!organization) return null;
       const owner = await profileOwner(store, organization);
       const ownerName = owner?.displayName ?? (await displayNameOf(store, grant.invitedByUserId));
-      return [organization.id, { organization, ownerName, closingSince: closingSince(owner) }];
+      return [organization.id, { organization, ownerName, ownerEmail: owner?.email ?? null, ownerPhone: owner?.phone ?? null, closingSince: closingSince(owner) }];
     }),
   );
   return new Map(facts.filter((f) => f !== null));
@@ -190,7 +226,7 @@ export interface ClientBooks<R> {
  * rows past the readable ones `needsPlan`, and those carry null stats too: a locked client is never read.
  */
 export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null): Promise<ClientBooks<AccountantClientRow>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null, activityAt: Date): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null }>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null, activityAt: Date): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields>>;
 export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date) {
   const grants = await store.accountantGrants.listForAccountant(userId);
   const profiles = await profileFactsOf(store, grants);
@@ -201,9 +237,31 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const read = rows.filter((r) => r.status === 'active' && !r.needsPlan);
   const windows = read.map((r) => monthWindowOf(profiles.get(r.profileId)!.organization, activityAt));
   const activity = windows.length > 0 ? await store.entries.clientActivity(windows) : new Map<string, ClientActivity>();
+  // MUT-762 (desk v2): the last filed period per client, then the counts since its end; a fixed number of queries.
+  const readIds = read.map((r) => r.profileId);
+  const [confirmed, views] = readIds.length > 0 ? await Promise.all([store.vatPeriods.confirmedOf(readIds), store.vatPeriods.viewsOf(readIds)]) : [new Map<string, VatPeriodRecord[]>(), new Map()];
+  const filed = new Map(readIds.map((id) => [id, lastFiledOf(confirmed.get(id) ?? [], views.get(id)?.country ?? null)]));
+  const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: profiles.get(r.profileId)!.organization.firmEnabledAt !== null }));
+  const desk = deskWindows.length > 0 ? await store.entries.clientDeskCounts(deskWindows) : new Map<string, ClientDeskCounts>();
+  const noteOf = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.contactPhone]));
   const withStats = rows.map((row) => {
-    const stats = row.status === 'active' && !row.needsPlan ? activity.get(row.profileId) : undefined;
-    return { ...row, entriesThisMonth: stats ? stats.entriesThisMonth : null, lastActivityAt: stats?.lastActivityAt?.toISOString() ?? null };
+    const readable = row.status === 'active' && !row.needsPlan;
+    const stats = readable ? activity.get(row.profileId) : undefined;
+    const counts = readable ? desk.get(row.profileId) : undefined;
+    const facts = profiles.get(row.profileId)!;
+    return {
+      ...row,
+      entriesThisMonth: stats ? stats.entriesThisMonth : null,
+      lastActivityAt: stats?.lastActivityAt?.toISOString() ?? null,
+      // An ended or locked client shows no owner contact: access to the profile (and what it knows of its owner) is over.
+      ownerEmail: readable ? facts.ownerEmail : null,
+      ownerPhone: readable ? facts.ownerPhone : null,
+      contactPhone: readable ? (noteOf.get(row.profileId) ?? null) : null,
+      lastFiled: readable ? (filed.get(row.profileId) ?? null) : null,
+      invoicesSince: counts ? counts.invoices : null,
+      receiptsSince: counts ? counts.receipts : null,
+      receiptsCantClaim: counts ? counts.cantClaim : null,
+    };
   });
   return { rows: withStats, activeCount: active.length };
 }

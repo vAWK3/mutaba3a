@@ -1213,6 +1213,10 @@ export const api = {
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
+  // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
+  setClientContactPhone: (profileId: string, contactPhone: string | null) =>
+    request<{ contactPhone: string | null }>('PATCH', `/v1/clients/${encodeURIComponent(profileId)}`, { body: { contactPhone } }),
+  setMyPhone: (phone: string | null) => request<{ phone: string | null }>('PUT', '/v1/me/phone', { body: { phone } }),
   // MUT-783 (MUT-782, ADR-343): VAT periods. The client's read and Done are profile routes; the accountant's period and
   // review live under /v1/clients (an accountant never writes through a profile). All 404 while the switch is off.
   currentVatPeriod: (profileId: string, signal?: AbortSignal) =>

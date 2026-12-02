@@ -2881,7 +2881,30 @@
       "needsPlan": "يحتاج خطة المحاسب",
       "needsPlanTitle": "«{profile}» يحتاج خطة المحاسب",
       "subscribeAria": "اشترك في خطة المحاسب لتقرأ «{profile}»",
-      "planPrompt": "قراءة حتى {count} دفاتر عملاء مجانية. اشترك في خطة المحاسب لتقرأ المزيد."
+      "planPrompt": "قراءة حتى {count} دفاتر عملاء مجانية. اشترك في خطة المحاسب لتقرأ المزيد.",
+      "invoices": {
+        "label": "الفواتير",
+        "document": "المستند",
+        "client": "العميل",
+        "date": "التاريخ",
+        "amount": "المبلغ",
+        "empty": "ما في فواتير بهالفترة.",
+        "loading": "جارٍ التحميل…",
+        "failed": "تعذّر تحميل الفواتير. جرّب مرة ثانية.",
+        "pdf": "اعرض PDF",
+        "pdfFailed": "تعذّر فتح الـ PDF. جرّب مرة ثانية.",
+        "close": "أغلق",
+        "paneTitle": "الفاتورة",
+        "subtotal": "المجموع قبل الضريبة",
+        "vat": "الضريبة",
+        "gross": "الإجمالي",
+        "lines": "البنود"
+      },
+      "views": {
+        "label": "اعرض",
+        "entries": "القيود",
+        "invoices": "الفواتير"
+      }
     },
     "shareLink": {
       "enterPin": "أدخل الرمز الذي وصلك",
@@ -4202,7 +4225,13 @@
       },
       "cols": {
         "customer": "العميل",
-        "state": "الحالة"
+        "state": "الحالة",
+        "receipts": "الإيصالات",
+        "client": "العميل",
+        "invoices": "الفواتير",
+        "status": "الحالة",
+        "contact": "التواصل",
+        "lastFiled": "آخر تقديم"
       },
       "next": {
         "newCode": "رمز جديد",
@@ -4278,6 +4307,54 @@
         "addressInvalid": "تحقق من العنوان",
         "stripeDown": "Stripe غير متاح",
         "failed": "حدث خطأ"
+      },
+      "filing": {
+        "label": "التقديم",
+        "all": "الكل",
+        "MONTHLY": "شهري",
+        "BIMONTHLY": "كل شهرين",
+        "YEARLY": "سنوي"
+      },
+      "cantClaim": "{count} غير قابلة للخصم",
+      "contact": {
+        "title": "التواصل",
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف",
+        "addPhone": "أضف هاتفًا",
+        "ownPhone": "رقمهم الخاص",
+        "note": "ملاحظتك",
+        "noteSave": "احفظ",
+        "noteClear": "احذف",
+        "noEmail": "ما في بريد",
+        "aria": "تواصل مع {profile}"
+      },
+      "noMatch": "ما في عملاء مطابقين.",
+      "lastFiledNone": "ولا مرة",
+      "moreNeeded": "مطلوب المزيد",
+      "counts": {
+        "invoices": {
+          "one": "فاتورة واحدة",
+          "two": "فاتورتان",
+          "few": "{count} فواتير",
+          "many": "{count} فاتورةً",
+          "other": "{count} فاتورة",
+          "zero": "{count} فاتورة"
+        },
+        "receipts": {
+          "one": "إيصال واحد",
+          "two": "إيصالان",
+          "few": "{count} إيصالات",
+          "many": "{count} إيصالًا",
+          "other": "{count} إيصال",
+          "zero": "{count} إيصال"
+        }
+      },
+      "pill": {
+        "late": "متأخر {count} يوم",
+        "due": "بعد {count} يوم",
+        "waiting": "بالانتظار",
+        "sent": "أرسل كل شي",
+        "filed": "مقدَّم"
       }
     },
     "accountantChannel": {
@@ -4349,13 +4426,13 @@
       "note": "ملاحظة",
       "col": "ضريبة القيمة المضافة",
       "unset": "فترة الضريبة",
-      "allConfirmed": "الكل مؤكَّد",
+      "allConfirmed": "كلها مقدَّمة",
       "failed": "تعذّر الحفظ. حاول مرة أخرى.",
       "openAria": "فترة الضريبة: {profile}",
       "states": {
-        "OPEN": "بانتظار العميل",
-        "CLIENT_DONE": "أرسل العميل",
-        "CONFIRMED": "مؤكَّد",
+        "OPEN": "بانتظار المستندات",
+        "CLIENT_DONE": "أرسل العميل كل شي",
+        "CONFIRMED": "مقدَّمة",
         "MORE_NEEDED": "مطلوب المزيد"
       },
       "client": {
@@ -4364,8 +4441,11 @@
         "more": "يطلب المحاسب المزيد"
       },
       "filters": {
-        "label": "حالة الضريبة",
-        "all": "الكل"
+        "label": "الحالة",
+        "all": "الكل",
+        "waiting": "بالانتظار",
+        "filed": "مقدَّمة",
+        "sent": "أرسل كل شي"
       },
       "period": {
         "label": "فترة الضريبة",
@@ -4562,6 +4642,16 @@
     },
     "madeIn": {
       "malafat": "من ملفات"
+    },
+    "phone": {
+      "title": "الهاتف",
+      "rowAdd": "أضف",
+      "label": "رقم الهاتف",
+      "save": "احفظ",
+      "clear": "احذف",
+      "invalid": "تأكد من الرقم",
+      "failed": "تعذّر الحفظ. جرّب مرة ثانية.",
+      "saved": "تم الحفظ"
     }
   }
 }

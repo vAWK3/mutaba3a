@@ -6,6 +6,7 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import { cantClaimCount } from '../accountants/desk-counts.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,8 @@ import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
 import { isLiveGrant } from '../accountants/grants.js';
 import type {
+  ClientDeskCounts,
+  ClientDeskWindow,
   FeedPageRequest,
   OwnRows,
   UploadedRows,
@@ -318,8 +321,10 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 23 (ADR-279): `people` gained `offerMail`.
  * 24 (MUT-675): `people` gained `getStartedDismissedAt`.
  * 25 (MUT-788, MUT-787 accountantAt): `orgs` gained `addressLine1`, `city`, `postalCode`, `addressCountry`; `people` gained `businessAt` and `accountantAt`.
+ * 26 (MUT-787): `people` gained `privateChosenAt`.
+ * 27 (MUT-762): `people` gained `phone`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 26;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 27;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -801,6 +806,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { monthlySummaryMail: choice, updatedAt: at });
       return { ...u };
     },
+    setPhone: async (id, phone, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { phone, updatedAt: at });
+      return { ...u };
+    },
     setOfferMail: async (id, choice, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -969,7 +980,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, createdAt: input.at,
+        accountantUserId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
@@ -998,6 +1009,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.accountantUserId === accountantUserId && (g.status === 'ACTIVE' || (g.status === 'REVOKED' && g.dismissedAt === null)))
         .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
         .map((g) => ({ ...g })),
+    setContactPhone: async (accountantUserId, organizationId, phone) => {
+      const grant = [...this.accountantGrantMap.values()].find((g) => g.organizationId === organizationId && g.accountantUserId === accountantUserId && g.status === 'ACTIVE');
+      if (!grant) return false;
+      grant.contactPhone = phone;
+      return true;
+    },
     dismiss: async ({ organizationId, accountantUserId, at }) => {
       const ended = [...this.accountantGrantMap.values()].filter((g) => g.organizationId === organizationId && g.accountantUserId === accountantUserId && g.status === 'REVOKED' && g.dismissedAt === null);
       for (const g of ended) g.dismissedAt = at;
@@ -1133,6 +1150,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       return r ? { ...r } : null;
     },
+    confirmedOf: async (organizationIds) => {
+      const wanted = new Set(organizationIds);
+      const out = new Map<string, VatPeriodRecord[]>();
+      for (const r of this.vatRecords.values()) if (wanted.has(r.organizationId) && r.state === 'CONFIRMED') out.set(r.organizationId, [...(out.get(r.organizationId) ?? []), { ...r }]);
+      return out;
+    },
     latestOf: async (organizationIds) => {
       const wanted = new Set(organizationIds);
       const out = new Map<string, VatPeriodRecord>();
@@ -1218,6 +1241,7 @@ export class MemoryLedgerStore implements LedgerStore {
         revokedAt: null,
         dismissedAt: null,
         lastViewedAt: null,
+        contactPhone: null,
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
@@ -2790,6 +2814,7 @@ export class MemoryLedgerStore implements LedgerStore {
       accountantAt: null,
       monthlySummaryMail: null,
       getStartedDismissedAt: null,
+      phone: null,
       offerMail: null,
       createdAt: input.at,
       updatedAt: input.at,
@@ -6018,6 +6043,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return links;
     },
+    clientDeskCounts: async (windows) => new Map(windows.map((w) => [w.organizationId, this.deskCountsOf(w)])),
     clientActivity: async (windows) => {
       const live = [
         // An expense counts only with a READY, live receipt: what the accountant sees of the profile.
@@ -6033,6 +6059,17 @@ export class MemoryLedgerStore implements LedgerStore {
       );
     },
   };
+
+  /** MUT-762: see EntryRepository.clientDeskCounts. */
+  private deskCountsOf(w: ClientDeskWindow): ClientDeskCounts {
+    const after = (day: string) => w.after === null || day > w.after;
+    const receipted = [...this.exps.values()].filter((e) => e.organizationId === w.organizationId && !e.deletedAt && after(e.occurredOn) && this.hasReadyReceipt(e.id));
+    const settling = new Set<string>();
+    for (const a of this.allocs.values()) if (a.organizationId === w.organizationId && !a.releasedAt) settling.add(a.paymentId);
+    const owed = [...this.recs.values()].filter((r) => r.organizationId === w.organizationId && !r.deletedAt && after(r.postingDate)).length;
+    const direct = [...this.pays.values()].filter((p) => p.organizationId === w.organizationId && p.status === 'POSTED' && p.reversalReason !== CAPTURE_UNDO_REASON && after(p.receivedOn) && !settling.has(p.id)).length;
+    return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm) };
+  }
 
   /** ExpenseFilter `withReceipt` (Prisma: `receipts: { some: READY_RECEIPT }`): a READY receipt on the expense, not deleted. */
   private hasReadyReceipt(expenseId: string): boolean {

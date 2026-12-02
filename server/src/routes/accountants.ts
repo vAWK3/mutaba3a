@@ -33,6 +33,8 @@ import type { AccountantGrantRecord, LedgerStore, Organization, UserRecord } fro
 import {
   AccountantClientListSchema,
   AccountantClientSchema,
+  ClientContactSchema,
+  SetClientContactRequestSchema,
   AccountantGrantListSchema,
   AccountantGrantParamSchema,
   AccountantGrantSchema,
@@ -59,6 +61,7 @@ import { PERSON_OR_MALAFAT } from './security.js';
  *     POST   /v1/accountant-invites/accept   session: the invited address, or a colleague on its business domain (D4)
  *     POST   /v1/accountant-invites/signup   public: a new account from the invite, accepted at once
  *     GET    /v1/clients                     session: the client books with this month's stats (MUT-575)
+ *     PATCH  /v1/clients/{profileId}         session: set or clear the accountant's phone note for a client (MUT-762)
  *     DELETE /v1/clients/{profileId}         session: leave an active client, or remove an ended one (MUT-575)
  *
  * The token travels in a body, never a path (D3). The routes never call ownedProfileConflict: a personal profile can
@@ -73,6 +76,7 @@ export const ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = n
   'DELETE /v1/profiles/:profileId/accountants/:grantId',
   'POST /v1/accountant-invites/accept',
   'GET /v1/clients',
+  'PATCH /v1/clients/:profileId',
   'DELETE /v1/clients/:profileId',
 ]);
 
@@ -474,6 +478,31 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const now = c.get('now')();
       const plan = await planOf(userId, now);
       return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now)).rows }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/clients/{profileId}',
+      tags: ['Sessions'],
+      summary: 'Set or clear your phone note for a client (MUT-762)',
+      description:
+        'Your own note, for when the client has not set a phone of their own; only you see it (never the client, never an audit row). Same format as PUT /v1/me/phone; `null` clears it. Idempotent, so no Idempotency-Key. 404 for a profile that is not on your list as an active client (another person’s, one you left, one that ended).',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema, body: { required: true, content: { 'application/json': { schema: SetClientContactRequestSchema } } } },
+      responses: {
+        200: { description: 'The note now', content: { 'application/json': { schema: ClientContactSchema } } },
+        404: errorResponse('NOT_FOUND: no such active client on your list'),
+        422: errorResponse('VALIDATION_FAILED: not a phone number'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId } = c.req.valid('param');
+      const { contactPhone } = c.req.valid('json');
+      if (!(await store.accountantGrants.setContactPhone(user.id, profileId, contactPhone))) throw new ApiError('NOT_FOUND', 'Profile not found');
+      return c.json({ contactPhone }, 200);
     },
   );
 

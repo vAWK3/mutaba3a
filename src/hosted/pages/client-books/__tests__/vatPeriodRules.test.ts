@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientVat, VatPeriodView } from '../vatPeriodRules';
-import { allVatConfirmed, canReview, canSayDone, clientVatVisible, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_CONFIRMED_SHOWN_DAYS } from '../vatPeriodRules';
+import { allVatConfirmed, canReview, canSayDone, clientVatVisible, deskStatusOf, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_CONFIRMED_SHOWN_DAYS } from '../vatPeriodRules';
 
 /** MUT-783: the VAT period rules, pure. */
 const period = (over: Partial<VatPeriodView> = {}): VatPeriodView => ({
@@ -51,22 +51,55 @@ describe('what each side may do', () => {
   });
 });
 
-describe('the desk filter', () => {
-  const items = [item('a', period({ state: 'OPEN' })), item('b', period({ state: 'CLIENT_DONE' })), item('c', period({ state: 'CONFIRMED' })), item('d', period({ state: 'CONFIRMED' })), item('e', null)];
-  it('counts clients per state; one with no period counts only under All', () => {
-    expect(vatFilterCounts(items)).toEqual({ all: 5, OPEN: 1, CLIENT_DONE: 1, CONFIRMED: 2, MORE_NEEDED: 0 });
+describe('the desk status', () => {
+  it('folds the four states into the three the accountant works with', () => {
+    expect(deskStatusOf('OPEN')).toBe('waiting');
+    expect(deskStatusOf('MORE_NEEDED')).toBe('waiting');
+    expect(deskStatusOf('CLIENT_DONE')).toBe('sent');
+    expect(deskStatusOf('CONFIRMED')).toBe('filed');
   });
-  it('matches by state; All matches every client, those with no period included', () => {
-    expect(matchesVatFilter(items[0], 'OPEN')).toBe(true);
-    expect(matchesVatFilter(items[0], 'CONFIRMED')).toBe(false);
+});
+
+describe('the desk filters', () => {
+  const items = [
+    item('a', period({ state: 'OPEN' })),
+    item('b', period({ state: 'MORE_NEEDED' })),
+    item('c', period({ state: 'CLIENT_DONE', kind: 'MONTHLY' })),
+    item('d', period({ state: 'CONFIRMED', kind: 'YEARLY' })),
+    item('e', null),
+  ];
+  it('counts clients per status; one with no period counts only under All', () => {
+    expect(vatFilterCounts(items)).toEqual({ all: 5, waiting: 2, sent: 1, filed: 1 });
+  });
+  it('matches by status; All matches every client, those with no period included', () => {
+    expect(matchesVatFilter(items[0], 'waiting')).toBe(true);
+    expect(matchesVatFilter(items[1], 'waiting')).toBe(true);
+    expect(matchesVatFilter(items[0], 'filed')).toBe(false);
     expect(matchesVatFilter(items[4], 'all')).toBe(true);
-    expect(matchesVatFilter(items[4], 'OPEN')).toBe(false);
-    expect(matchesVatFilter(undefined, 'OPEN')).toBe(false);
+    expect(matchesVatFilter(items[4], 'waiting')).toBe(false);
+    expect(matchesVatFilter(undefined, 'waiting')).toBe(false);
+  });
+  it('counts and matches by how the client files (kind); NONE shows under All only', () => {
+    expect(filingCounts(items)).toEqual({ all: 5, MONTHLY: 1, BIMONTHLY: 2, YEARLY: 1 });
+    expect(matchesFiling(items[2], 'MONTHLY')).toBe(true);
+    expect(matchesFiling(items[2], 'YEARLY')).toBe(false);
+    expect(matchesFiling(items[4], 'all')).toBe(true);
+    expect(matchesFiling(items[4], 'MONTHLY')).toBe(false);
+    expect(matchesFiling(undefined, 'MONTHLY')).toBe(false);
   });
   it('is all confirmed only when at least one client has a period and every period is confirmed', () => {
     expect(allVatConfirmed(items)).toBe(false);
     expect(allVatConfirmed([item('c', period({ state: 'CONFIRMED' })), item('e', null)])).toBe(true);
     expect(allVatConfirmed([item('e', null)])).toBe(false);
     expect(allVatConfirmed([])).toBe(false);
+  });
+});
+
+describe('lastFiledWords', () => {
+  it('names the last filed period, and says none yet where there is none', () => {
+    expect(lastFiledWords({ periodKey: '2026-B4', kind: 'BIMONTHLY', year: 2026, firstMonth: 7, lastMonth: 8, endDate: '2026-08-31' }, 'en', 'None yet')).toBe('Jul – Aug 2026');
+    expect(lastFiledWords({ periodKey: '2025-Y', kind: 'YEARLY', year: 2025, firstMonth: 1, lastMonth: 12, endDate: '2025-12-31' }, 'en', 'None yet')).toBe('2025');
+    expect(lastFiledWords(null, 'en', 'None yet')).toBe('None yet');
+    expect(lastFiledWords(undefined, 'en', 'None yet')).toBe('None yet');
   });
 });

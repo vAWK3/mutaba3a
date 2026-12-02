@@ -203,5 +203,55 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
         expect([...all].sort()).toEqual(all);
       });
     });
+
+    /** MUT-762 (desk v2): the desk's reads and the two phone writes, whatever the store. */
+    describe('the desk v2 reads and phone writes', () => {
+      it('confirmedOf answers each profile\'s CONFIRMED periods only, in one read', async () => {
+        const store = await makeStore();
+        const a = await client(store);
+        const b = await client(store);
+        const { accountantId } = await accountantOn(store, a.organizationId, a.ownerId);
+        for (const key of ['2026-B4', '2026-B5']) await store.vatPeriods.announce({ organizationId: a.organizationId, periodKey: key, at: at(3), followUpDueAt: at(4) });
+        await store.vatPeriods.announce({ organizationId: b.organizationId, periodKey: '2026-B5', at: at(3), followUpDueAt: at(4) });
+        expect(await store.vatPeriods.review({ organizationId: a.organizationId, periodKey: '2026-B4', userId: accountantId, decision: 'CONFIRMED', note: null, at: at(5), followUpDueAt: null })).toBe('ok');
+        const got = await store.vatPeriods.confirmedOf([a.organizationId, b.organizationId]);
+        expect(got.get(a.organizationId)?.map((r) => r.periodKey)).toEqual(['2026-B4']);
+        expect(got.has(b.organizationId)).toBe(false);
+        expect((await store.vatPeriods.confirmedOf([])).size).toBe(0);
+      });
+
+      it('clientDeskCounts counts what arrived after the cutoff, every window answered', async () => {
+        const store = await makeStore();
+        const a = await client(store);
+        const empty = await client(store);
+        const result = await store.entries.clientDeskCounts([
+          { organizationId: a.organizationId, after: '2026-10-31', firm: true },
+          { organizationId: empty.organizationId, after: null, firm: false },
+        ]);
+        expect(result.get(a.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0 });
+        expect(result.get(empty.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0 });
+        expect((await store.entries.clientDeskCounts([])).size).toBe(0);
+      });
+
+      it('setPhone stores and clears a person\'s phone, null for an unknown user', async () => {
+        const store = await makeStore();
+        const { ownerId } = await client(store);
+        expect((await store.users.setPhone(ownerId, '+972 50 123 4567', at(5)))?.phone).toBe('+972 50 123 4567');
+        expect((await store.users.getById(ownerId))?.phone).toBe('+972 50 123 4567');
+        expect((await store.users.setPhone(ownerId, null, at(6)))?.phone).toBeNull();
+        expect(await store.users.setPhone('00000000-0000-4000-8000-000000000999', '0501234567', at(6))).toBeNull();
+      });
+
+      it('setContactPhone writes the accountant\'s note on their ACTIVE grant only', async () => {
+        const store = await makeStore();
+        const a = await client(store);
+        const { accountantId } = await accountantOn(store, a.organizationId, a.ownerId);
+        expect(await store.accountantGrants.setContactPhone(accountantId, a.organizationId, '052-765-4321')).toBe(true);
+        expect((await store.accountantGrants.listForAccountant(accountantId))[0]?.contactPhone).toBe('052-765-4321');
+        expect(await store.accountantGrants.setContactPhone(accountantId, a.organizationId, null)).toBe(true);
+        expect((await store.accountantGrants.listForAccountant(accountantId))[0]?.contactPhone).toBeNull();
+        expect(await store.accountantGrants.setContactPhone(a.ownerId, a.organizationId, '0521234567')).toBe(false);
+      });
+    });
   });
 }

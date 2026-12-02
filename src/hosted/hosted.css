@@ -2587,6 +2587,24 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
   .hp-bills-aging .hp-stat { flex: 1 1 45%; border-inline-end: 0; padding-inline-start: 0; }
 }
 
+/* MUT-762 (desk v2): the triage table's edge, calm rows, counts and the phone list. */
+.hp-edge > td:first-child { border-inline-start: 3px solid transparent; }
+.hp-edge-danger > td:first-child { border-inline-start-color: var(--error); }
+.hp-edge-warning > td:first-child { border-inline-start-color: var(--warning); }
+.hp-edge-accent > td:first-child { border-inline-start-color: var(--accent-2); }
+.hp-row-calm td { color: var(--muted); }
+.hp-desk-zero { color: var(--muted); }
+.hp-desk-count { font-weight: 500; }
+.hp-desk-cant { color: var(--error); font-size: var(--text-label); }
+.hp-desk-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.hp-desk-list-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--border); border-inline-start: 3px solid transparent; min-block-size: 56px; }
+.hp-desk-list-row:last-child { border-bottom: 0; }
+.hp-desk-list-row.hp-edge-danger { border-inline-start-color: var(--error); }
+.hp-desk-list-row.hp-edge-warning { border-inline-start-color: var(--warning); }
+.hp-desk-list-row.hp-edge-accent { border-inline-start-color: var(--accent-2); }
+.hp-desk-list-main { flex: 1; min-width: 0; font-weight: 500; }
+.hp-desk-list-sub { font-weight: 400; font-size: var(--text-label); }
+.hp-desk-pill { flex: none; }
 /* MUT-964: the expense category editor. Rows reuse .hp-passkey-row; the count sits between the name and Edit. */
 .hp-category-list { margin-top: var(--space-4); }
 .hp-category-count { font-size: var(--text-label); color: var(--muted); }
