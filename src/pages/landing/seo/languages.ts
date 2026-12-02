@@ -44,8 +44,10 @@ export function localizedPath(path: string, language: SiteLanguage): string {
  */
 export function splitLanguage(pathname: string): { language: SiteLanguage; path: string } {
   const match = /^\/([a-z]{2})(?=\/|$)(.*)$/.exec(pathname);
-  if (match && match[1] !== ROOT_LANGUAGE && isSiteLanguage(match[1])) {
-    return { language: match[1], path: match[2] === '' ? '/' : match[2]! };
+  const prefix = match?.[1];
+  if (match && prefix !== ROOT_LANGUAGE && isSiteLanguage(prefix)) {
+    const rest = match[2] ?? '';
+    return { language: prefix, path: rest === '' ? '/' : rest };
   }
   return { language: ROOT_LANGUAGE, path: pathname };
 }

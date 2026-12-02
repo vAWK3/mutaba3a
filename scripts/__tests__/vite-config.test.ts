@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ConfigEnv, PluginOption, UserConfig } from 'vite';
 import configFn, {
+  seoFileSources,
   DEFAULT_PORTAL_URL,
   DEFAULT_PUBLIC_ORIGIN,
   hostedOfferUrl,
@@ -253,6 +254,22 @@ describe('vite.config', () => {
         const froms = forced.map((rule) => /^\s*from\s*=\s*"([^"]+)"/m.exec(rule)?.[1] ?? '');
         expect(froms.filter(matches)).toEqual([]);
       });
+    });
+  });
+
+  describe('crawl files (MUT-691)', () => {
+    it('emits robots.txt, sitemap.xml and 404.html in the web build only', () => {
+      expect(pluginNames(resolve('web').plugins)).toContain('mutaba3a:seo-files');
+      expect(pluginNames(resolve('hosted').plugins)).not.toContain('mutaba3a:seo-files');
+    });
+
+    it('names the sitemap on the configured origin, lists the pages per language, and leaves terms versions out', () => {
+      const files = seoFileSources('https://example.com/', ['2026-10-26']);
+      expect(files['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
+      expect(files['sitemap.xml']).toContain('<loc>https://example.com/en/privacy</loc>');
+      expect(files['sitemap.xml']).not.toContain('2026-10-26');
+      expect(files['404.html']).toContain(ar.landing.seo.notFound.title);
+      expect(() => seoFileSources('http://example.com', [])).toThrow(/MUTABA3A_PUBLIC_ORIGIN/);
     });
   });
 
