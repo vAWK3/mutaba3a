@@ -213,6 +213,7 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
   margin: 0 0 var(--space-4);
 }
 [dir="rtl"] .hp-signin-card h1 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-signin-card h1:lang(he) { font-family: var(--font-heading-he); } /* MUT-686 */
 /* MUT-346: the same step as a dialog above the portal names itself with an h2 (the page behind keeps its h1) */
 .hp-terms-dialog h2 {
   font-family: var(--font-heading);
@@ -221,6 +222,7 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
   margin: 0 0 var(--space-4);
 }
 [dir="rtl"] .hp-terms-dialog h2 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-terms-dialog h2:lang(he) { font-family: var(--font-heading-he); }
 
 .hp-field { margin: 0 0 var(--space-3); }
 /* A checkbox row inside a field keeps its own flex layout (.hp-check-row) */
@@ -1329,6 +1331,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-carry-over { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-6); max-width: 640px; width: 100%; }
 .hp-carry-over h1 { font-family: var(--font-heading); font-size: var(--text-headline); font-weight: var(--weight-bold); margin: 0; }
 [dir="rtl"] .hp-carry-over h1 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-carry-over h1:lang(he) { font-family: var(--font-heading-he); }
 /* The column's gap sets the rhythm; a banner's own margin would add to it. */
 .hp-carry-over .hp-banner, .hp-carry-over-details .hp-banner { margin: 0; }
 .hp-carry-over p { margin: 0; }
