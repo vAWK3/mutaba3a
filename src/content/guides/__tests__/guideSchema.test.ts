@@ -25,12 +25,19 @@ describe('parseGuide', () => {
     }
   });
 
-  it('accepts a guide with no note and no source, and an optional Hebrew line', () => {
+  it('accepts a guide with no note and no source, and no Hebrew at all', () => {
+    const raw = clone();
+    delete raw.note;
+    delete raw.source;
+    expect(problemsOf(raw)).toEqual([]);
+  });
+
+  it('a guide with any Hebrew needs it on every text (MUT-678)', () => {
     const raw = clone();
     delete raw.note;
     delete raw.source;
     (raw.title as Record<string, string>).he = 'כותרת';
-    expect(problemsOf(raw)).toEqual([]);
+    expect(problemsOf(raw)).toEqual(expect.arrayContaining([expect.stringContaining('every text needs a he line')]));
   });
 
   it('rejects anything that is not an object', () => {

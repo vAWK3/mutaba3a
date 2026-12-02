@@ -38,7 +38,7 @@ import { useHelpLanguage } from './HelpShell';
  */
 type Pair = readonly [ComponentType<SceneArtProps>, ComponentType<SceneArtProps>];
 
-export const GUIDE_SCENES: Readonly<Record<string, Pair>> = {
+const GUIDE_SCENES: Readonly<Record<string, Pair>> = {
   'guide-tax-hero': [GuideTaxHeroScene, GuideTaxHeroRtlScene],
   'guide-tax-1': [GuideTax1Scene, GuideTax1RtlScene],
   'guide-tax-2': [GuideTax2Scene, GuideTax2RtlScene],
