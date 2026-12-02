@@ -80,21 +80,17 @@ describe('LanguageSwitch (MUT-686)', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'EN']);
   });
 
-  it('offers عربي · עברית · EN with the flag on, each in its own script, and picking Hebrew switches the page to right to left', async () => {
-    vi.resetModules();
+  it('offers عربي · עברית · EN with the flag on, each in its own script, and picking Hebrew switches the page to right to left', () => {
     vi.stubEnv('VITE_HEBREW_UI', 'true');
-    const { HostedLanguageProvider: Provider } = await import('../../i18n/HostedLanguageProvider');
-    const { LanguageSwitch: Switch } = await import('../Brand');
     render(
-      <Provider>
-        <Switch />
-      </Provider>,
+      <HostedLanguageProvider>
+        <LanguageSwitch />
+      </HostedLanguageProvider>,
     );
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'עברית', 'EN']);
     fireEvent.click(screen.getByRole('button', { name: 'עברית' }));
     expect(screen.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
     expect(document.documentElement.lang).toBe('he');
     expect(document.documentElement.dir).toBe('rtl');
-    vi.resetModules();
   });
 });

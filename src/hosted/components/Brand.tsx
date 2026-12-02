@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLanguage, useT } from '../../lib/i18n/core';
-import { LANGUAGE_SHORT_NAMES, PORTAL_LANGUAGES } from '../../lib/i18n/languages';
+import { LANGUAGE_SHORT_NAMES, portalLanguages } from '../../lib/i18n/languages';
 import { Wordmark as BrandWordmark } from '../../components/brand/Wordmark';
 import { BrandName } from '../../components/brand/Logotype';
 
@@ -41,7 +41,7 @@ export function LanguageSwitch() {
   const { language, setLanguage, t } = useLanguage();
   return (
     <div className="hp-lang" role="group" aria-label={t('hosted.shell.language')}>
-      {PORTAL_LANGUAGES.map((value) => (
+      {portalLanguages().map((value) => (
         <button
           key={value}
           type="button"

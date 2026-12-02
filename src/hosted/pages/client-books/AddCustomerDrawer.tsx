@@ -14,7 +14,7 @@ import { ProfileBanner } from '../../components/ProfileBanner';
 import { ACCOUNTANT_CUSTOMERS_KEY, useCreateCustomer, useReissueLink } from '../../data/accountantCustomersQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { countryName } from '../../data/countries';
-import { isPortalLanguage, LANGUAGE_NAMES, PORTAL_LANGUAGES } from '../../../lib/i18n/languages';
+import { isPortalLanguage, LANGUAGE_NAMES, portalLanguages } from '../../../lib/i18n/languages';
 import { DEFAULT_DESK_COUNTRY, DESK_COUNTRIES, deskCountryOf } from './deskCountries';
 import { TakeCardPane } from './TakeCardPane';
 
@@ -209,7 +209,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
             {t('hosted.desk.addDrawer.language')}
           </label>
           <Select id={`${FORM_ID}-language`} {...register('locale')}>
-            {PORTAL_LANGUAGES.map((option) => (
+            {portalLanguages().map((option) => (
               <option key={option} value={option}>
                 {LANGUAGE_NAMES[option]}
               </option>

@@ -1,5 +1,5 @@
 import type { Language } from './types';
-import { LANDING_LANGUAGES, PORTAL_LANGUAGES } from './languages';
+import { LANDING_LANGUAGES, portalLanguages } from './languages';
 
 /**
  * The `?lang` a link names (MUT-324 review fix 1, MUT-356, MUT-369): the language of the page or app the person
@@ -25,7 +25,7 @@ interface HistoryLike {
  * Reads a link's `?lang` once, at the portal's start, and takes it off the address (MUT-369 D15), so a reload after
  * the person switches language keeps their switch instead of the link's. Call before the router reads the URL.
  */
-export function takeLinkedLanguage(location: LocationLike = window.location, history: HistoryLike = window.history, allowed: readonly Language[] = PORTAL_LANGUAGES): Language | null {
+export function takeLinkedLanguage(location: LocationLike = window.location, history: HistoryLike = window.history, allowed: readonly Language[] = portalLanguages()): Language | null {
   const params = new URLSearchParams(location.search);
   if (!params.has('lang')) return null;
   const language = linkedLanguageOf(location.search, allowed);

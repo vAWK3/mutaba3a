@@ -8,17 +8,27 @@ import type { Language } from './types';
 export type LandingLanguage = 'ar' | 'en';
 export const LANDING_LANGUAGES: readonly LandingLanguage[] = ['ar', 'en'];
 
-/** The flag, read once at build time. Functions below take it as a parameter so tests can run both ways. */
-export const hebrewUi: boolean = import.meta.env.VITE_HEBREW_UI === 'true';
+/**
+ * The flag: a build-time constant in a real build (Vite inlines it). Read through a function, not once at import, so a
+ * test can switch it with `vi.stubEnv` without reloading React; the functions below also take it as a parameter.
+ */
+export function hebrewUiEnabled(): boolean {
+  return import.meta.env.VITE_HEBREW_UI === 'true';
+}
+export const hebrewUi: boolean = hebrewUiEnabled();
 
 /** The portal's languages in picker order (Arabic first, ADR-077): ar, he, en with the flag on, else ar, en. */
 export function portalLanguagesFor(hebrew: boolean): readonly Language[] {
   return hebrew ? ['ar', 'he', 'en'] : ['ar', 'en'];
 }
 export const PORTAL_LANGUAGES: readonly Language[] = portalLanguagesFor(hebrewUi);
+/** `PORTAL_LANGUAGES` as the flag stands now: what the picker and the link reader use. */
+export function portalLanguages(): readonly Language[] {
+  return portalLanguagesFor(hebrewUiEnabled());
+}
 
 /** A value the portal accepts as a language (stored choice, account hint, `?lang`); anything else is absent. */
-export function isPortalLanguage(value: unknown, hebrew: boolean = hebrewUi): value is Language {
+export function isPortalLanguage(value: unknown, hebrew: boolean = hebrewUiEnabled()): value is Language {
   return portalLanguagesFor(hebrew).some((language) => language === value);
 }
 
@@ -59,7 +69,7 @@ export function browserPrefersHebrew(nav: Pick<Navigator, 'languages' | 'languag
  */
 export function resolvePortalLanguage(
   sources: { linked?: Language | null; choice?: Language | null; account?: Language | null; browserHebrew?: boolean },
-  hebrew: boolean = hebrewUi,
+  hebrew: boolean = hebrewUiEnabled(),
 ): Language {
   const ok = (value: Language | null | undefined): Language | null => (value && isPortalLanguage(value, hebrew) ? value : null);
   return ok(sources.linked) ?? ok(sources.choice) ?? ok(sources.account) ?? (hebrew && sources.browserHebrew ? 'he' : 'ar');
