@@ -259,7 +259,7 @@ describe('Stripe sync (MUT-360)', () => {
 
   it('answers the cases with nothing to do with 200 and stores nothing', async () => {
     const h = await harness();
-    expect(await h.sync.handleEvent(h.event('charge.refunded', { id: 'ch_1' }), null)).toMatchObject({ status: 200, result: 'ignored' });
+    expect(await h.sync.handleEvent(h.event('payout.paid', { id: 'po_1' }), null)).toMatchObject({ status: 200, result: 'ignored' });
     expect(await h.sync.handleEvent(h.event('customer.subscription.updated', { id: 'sub_1' }, 'evt_live', true), null)).toMatchObject({ status: 200, result: 'ignored' });
     expect(await h.sync.handleEvent(h.event('invoice.paid', { id: 'in_1', parent: null }), null)).toMatchObject({ status: 200, result: 'noop' });
     expect(await h.sync.handleEvent(h.event('checkout.session.completed', { id: 'cs_1', mode: 'payment', subscription: null, customer: 'cus_1' }), null)).toMatchObject({ status: 200, result: 'noop' });
@@ -363,7 +363,7 @@ describe('Stripe sync (MUT-360)', () => {
   it('pilot runbook §1.7 lists exactly the events the handler handles', () => {
     const runbook = readFileSync(new URL('../../../../../docs/operations/pilot-runbook.md', import.meta.url), 'utf8');
     const step = /4\. \*\*Webhook endpoint\.\*\*[\s\S]*?Set \*\*its API version/.exec(runbook)?.[0] ?? '';
-    const listed = [...step.matchAll(/`((?:checkout|customer|invoice)\.[a-z_.]+)`/g)].map((m) => m[1]);
+    const listed = [...step.matchAll(/`((?:checkout|customer|invoice|charge)\.[a-z_.]+)`/g)].map((m) => m[1]);
     expect(listed.sort()).toEqual([...HANDLED_EVENT_TYPES].sort());
   });
 

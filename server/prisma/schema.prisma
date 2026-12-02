@@ -491,6 +491,8 @@ model User {
   partnerLinks           PartnerLink[]
   referral               Referral?               @relation("ReferralReferred")
   referralsMade          Referral[]              @relation("ReferralPartner")
+  /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
+  billingInvoices        BillingInvoice[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -2207,6 +2209,42 @@ model UserFeatureGrant {
   @@unique([userId, feature])
   @@index([feature])
   @@map("user_feature_grants")
+}
+
+/// MUT-581 (ADR-375): one row per paid provider invoice: payment truth for everyone (the partner report reads it).
+/// Provider-neutral columns (MUT-700); amounts in minor units of `currency`. `amountNet` is what was paid less its tax;
+/// `refundedAmount` is the provider's cumulative refunded amount (tax included), never more than amountNet + tax.
+model BillingInvoice {
+  id                       String    @id @default(uuid()) @db.Uuid
+  provider                 String    @default("stripe") @db.VarChar(16)
+  providerInvoiceId        String    @unique @db.VarChar(255)
+  userId                   String?   @db.Uuid
+  user                     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// The provider's subscription id (BillingSubscription.stripeSubscriptionId), when the invoice is a subscription's.
+  subscriptionId           String?   @db.VarChar(255)
+  amountNet                Int
+  tax                      Int
+  currency                 String    @db.VarChar(3)
+  /// 'month' | 'year', from the invoice's billing period; null when it has none.
+  interval                 String?   @db.VarChar(8)
+  paidAt                   DateTime
+  refundedAmount           Int       @default(0)
+  disputedAt               DateTime?
+  payerCustomerId          String?   @db.VarChar(255)
+  /// The card's fingerprint (the same card on two accounts shares it); null until read, or for a non-card payment.
+  cardFingerprint          String?   @db.VarChar(64)
+  /// The payment behind the invoice, so a refund or a dispute (which name a charge) finds its invoice.
+  providerChargeId         String?   @db.VarChar(255)
+  providerPaymentIntentId  String?   @db.VarChar(255)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([userId, paidAt])
+  @@index([paidAt])
+  @@index([providerChargeId])
+  @@index([providerPaymentIntentId])
+  @@index([cardFingerprint])
+  @@map("billing_invoices")
 }
 
 /// MUT-358: Stripe webhook events already handled, for idempotency and replay. MUT-360 writes it.

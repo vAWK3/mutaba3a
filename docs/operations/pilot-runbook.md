@@ -234,10 +234,11 @@ Do each step only when the one before it checks out. Nothing changes for anyone 
    old Price keeps the subscriptions already on it. The sandbox holds the same amounts
    (`node qa/support/billing-live.mjs --catalog-only` sets them).
 4. **Webhook endpoint.** In the Mutaba3a Stripe account, add the endpoint `https://<api host>/v1/billing/stripe/webhook`
-   with exactly these 9 events (`HANDLED_EVENT_TYPES` in `server/src/billing/stripe/sync.ts`):
+   with exactly these 11 events (`HANDLED_EVENT_TYPES` in `server/src/billing/stripe/sync.ts`):
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`,
-   `invoice.paid`, `invoice.payment_failed`, `customer.updated`. Set **its API version to `2026-09-30.endive`**
+   `invoice.paid`, `invoice.payment_failed`, `customer.updated`, `charge.refunded`, `charge.dispute.created`
+   (the last two since MUT-581: refunds and disputes on the paid-invoice mirror). Set **its API version to `2026-09-30.endive`**
    (`STRIPE_API_VERSION` in `gateway.ts`), so its payloads match what the server reads. Then add the endpoint's
    signing secret (`whsec_…`) to Secret Manager (§6e). Until step 5 the endpoint answers 503 and Stripe queues
    retries; that is expected, so do step 5 right after this one.

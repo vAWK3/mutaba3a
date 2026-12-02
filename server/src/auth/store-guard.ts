@@ -166,7 +166,10 @@ export const STORE_ACCESS: StoreAccess = {
     override: 'operator',
     markPaying: 'operator',
     expireDue: 'operator',
+    reportFacts: 'operator',
   },
+  // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
+  billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {

@@ -8,6 +8,7 @@ import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
+import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
@@ -4584,6 +4585,9 @@ export class PrismaLedgerStore implements LedgerStore {
   // ---- MUT-580 (ADR-374): partner links and referrals ----
   readonly partners = prismaPartners(() => this.prisma);
 
+  // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
+  readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
+
   // ---- MUT-780 (ADR-351): phone push tokens ----
   readonly pushDevices: PushDeviceRepository = {
     register: async ({ userId, sessionId, platform, token, environment, at }) => {
@@ -5135,6 +5139,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         // D7: on every profile that survives, the person's records lose their name (SET NULL would do most of it; done
         // explicitly so the memory store and Postgres agree, and so the unkeyed receivables column is covered).
+        // MUT-581: their paid invoices stay as payment truth, naming no one (no card, no payer; userId is nulled below).
+        await tx.$executeRaw`UPDATE "billing_invoices" SET "cardFingerprint" = NULL, "payerCustomerId" = NULL WHERE "userId" = ${userId}::uuid`;
         for (const column of [...Object.entries(PURGE_USER_COLUMNS).filter(([, rule]) => rule === 'anonymize').map(([c]) => c), ...PURGE_UNKEYED_USER_COLUMNS]) {
           const [table, field] = column.split('.') as [string, string];
           await tx.$executeRawUnsafe(`UPDATE "${table}" SET "${field}" = NULL WHERE "${field}" = $1::uuid`, userId);

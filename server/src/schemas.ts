@@ -4806,7 +4806,7 @@ export const ReceiptSuggestionSchema = z
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
     /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.225.0-mut787. */
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
-    /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.237.0-mut580. */
+    /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
     categoryId: suggestedField(uuid).optional(),
   })
   .openapi('ReceiptSuggestion');
@@ -6873,3 +6873,87 @@ export const OperatorAssignReferralRequestSchema = z
 export const OperatorRemoveReferralRequestSchema = z.object({ reason: OverrideReasonSchema }).strict().openapi('OperatorRemoveReferralRequest');
 
 export const ReferralSweepSummarySchema = z.object({ expired: z.number().int(), batches: z.number().int() }).openapi('ReferralSweepSummary');
+
+// ---- MUT-581 (ADR-375): the partner funnel report -------------------------------------------------------------------
+
+const CurrencyAmountSchema = z.object({ currency: z.string(), amount: z.number().int() }).openapi('CurrencyAmount');
+
+const FunnelFields = {
+  signedUp: z.number().int(),
+  starter: z.number().int(),
+  inTrial: z.number().int(),
+  payingNow: z.number().int(),
+  everPaid: z.number().int(),
+  paidTwice: z.number().int(),
+  retained30: z.number().int(),
+  retained60: z.number().int(),
+  retained90: z.number().int(),
+  churned: z.number().int(),
+  refunded: z.number().int(),
+  /** Net of tax and of refunds, per currency, minor units; never summed across currencies. */
+  revenue: z.array(CurrencyAmountSchema),
+  conversionPct: z.number().nullable(),
+  /** Paid twice and retained 60 days. */
+  earned: z.number().int(),
+};
+
+export const ReferralFlagCountsSchema = z
+  .object({ sameCard: z.number().int(), memberOverlap: z.number().int(), burst: z.number().int(), partnerPays: z.number().int() })
+  .openapi('ReferralFlagCounts');
+
+export const PartnerFunnelRowSchema = z
+  .object({
+    partnerUserId: z.string().uuid().nullable(),
+    /** Null once the partner's account is deleted (his counts stay). */
+    partnerEmail: z.string().nullable(),
+    ...FunnelFields,
+    void: z.number().int(),
+    expired: z.number().int(),
+    bySource: z.object({ PARTNER_LINK: z.number().int(), PROVISIONED: z.number().int(), PILOT: z.number().int(), OPERATOR: z.number().int() }),
+    flags: ReferralFlagCountsSchema,
+  })
+  .openapi('PartnerFunnelRow');
+
+export const PartnerReportSchema = z
+  .object({
+    from: z.string(),
+    to: z.string(),
+    partners: z.array(PartnerFunnelRowSchema),
+    totals: z.object({ ...FunnelFields, void: z.number().int(), expired: z.number().int() }),
+    /** Accounts created in the range with no referral at all. */
+    organic: z.object(FunnelFields),
+  })
+  .openapi('PartnerReport');
+
+export const PartnerReferralRowSchema = z
+  .object({
+    /** An HMAC of the person's id: the same person keeps it across reports; never a name or an address. */
+    clientId: z.string(),
+    source: ReferralSourceSchema,
+    status: ReferralStatusSchema,
+    voidReason: z.enum(['SELF', 'COLLEAGUE', 'OPERATOR']).nullable(),
+    signedUpAt: z.string().datetime(),
+    firstPaidAt: z.string().datetime().nullable(),
+    secondPaidAt: z.string().datetime().nullable(),
+    /** null: that day has not come yet. */
+    retained30: z.boolean().nullable(),
+    retained60: z.boolean().nullable(),
+    retained90: z.boolean().nullable(),
+    churnedAt: z.string().datetime().nullable(),
+    refunded: z.boolean(),
+    revenue: z.array(CurrencyAmountSchema),
+    flags: z.object({ sameCard: z.boolean(), memberOverlap: z.boolean(), burst: z.boolean(), partnerPays: z.boolean() }),
+  })
+  .openapi('PartnerReferralRow');
+
+export const PartnerReferralListSchema = z
+  .object({ from: z.string(), to: z.string(), partnerUserId: z.string().uuid(), referrals: z.array(PartnerReferralRowSchema) })
+  .openapi('PartnerReferralList');
+
+const ReportDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const PartnerReportQuerySchema = z.object({
+  /** First day, inclusive (UTC). Default: a year before `to`. */
+  from: ReportDate.optional().openapi({ example: '2026-01-01' }),
+  /** Last day, inclusive (UTC). Default: today. */
+  to: ReportDate.optional().openapi({ example: '2026-12-31' }),
+});

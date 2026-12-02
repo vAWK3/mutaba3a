@@ -296,6 +296,10 @@ const OPERATOR_OPERATIONS = [
   'POST /v1/operator/accounts/{userId}/partner-link/rotate',
   'PUT /v1/operator/accounts/{userId}/referral',
   'POST /v1/operator/accounts/{userId}/referral/remove',
+  // MUT-581: the partner funnel report, one partner's referrals and the CSV.
+  'GET /v1/operator/partners',
+  'GET /v1/operator/partners/{partnerId}/referrals',
+  'GET /v1/operator/partners/export.csv',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */

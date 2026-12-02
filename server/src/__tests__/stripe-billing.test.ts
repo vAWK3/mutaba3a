@@ -127,7 +127,7 @@ describe('POST /v1/billing/stripe/webhook (MUT-360)', () => {
 
   it('ignores events it doesn’t handle, with 200', async () => {
     const h = harness();
-    expect(await read(await h.deliver({ id: 'evt_x', type: 'charge.refunded', data: { object: { id: 'ch_1' } } }))).toEqual({ received: true, result: 'ignored' });
+    expect(await read(await h.deliver({ id: 'evt_x', type: 'payout.paid', data: { object: { id: 'po_1' } } }))).toEqual({ received: true, result: 'ignored' });
   });
 
   it('answers 503 when Stripe isn’t configured, 413 past 256 KB and 429 past the per-address budget', async () => {

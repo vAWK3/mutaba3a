@@ -7,6 +7,8 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
+import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
@@ -30,6 +32,8 @@ import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
 import { isLiveGrant } from '../accountants/grants.js';
 import type {
+  PaymentFacts,
+  ReferralFact,
   ClientDeskCounts,
   ClientDeskWindow,
   FeedPageRequest,
@@ -5227,10 +5231,62 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly usage = new MemoryUsage(() => limitsOf(this, new Date()));
 
   // ---- MUT-580 (ADR-374): partner links and referrals ----
-  readonly partners = new MemoryPartners(
+  readonly partners: MemoryPartners = new MemoryPartners(
     (userId) => this.people.has(userId),
     (audit, at) => this.pushEvents(audit, at),
+    async (range) => this.partnerReportFacts(range),
   );
+
+  // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
+  readonly billingInvoices = new MemoryBillingInvoices();
+
+  /** MUT-581: the report's facts, from the same maps the Postgres query joins (contract-tested together). */
+  private partnerReportFacts(range: { from: Date; to: Date }): { referrals: ReferralFact[]; organic: PaymentFacts[] } {
+    const inRange = (at: Date) => at >= range.from && at < range.to;
+    const invoices = this.billingInvoices.all();
+    const subsOf = (userId: string) => {
+      const accountIds = new Set([...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.id));
+      return [...this.billingSubs.values()].filter((s) => accountIds.has(s.billingAccountId));
+    };
+    const factsOf = (userId: string, startedAt: Date) => paymentFactsOf(userId, startedAt, invoices.filter((i) => i.userId === userId), subsOf(userId));
+    const all = this.partners.allReferrals();
+    const ownedBy = (orgId: string, userId: string) => {
+      const org = this.orgs.get(orgId);
+      return org !== undefined && (org.ownerUserId === userId || org.personalOwnerUserId === userId);
+    };
+    const monthOf = (at: Date) => `${at.getUTCFullYear()}-${at.getUTCMonth()}`;
+    const referrals = all
+      .filter((r) => inRange(r.createdAt))
+      .map((r): ReferralFact => {
+        const partner = r.partnerUserId;
+        const cards = (userId: string) => new Set(invoices.filter((i) => i.userId === userId && i.cardFingerprint).map((i) => i.cardFingerprint!));
+        const partnerCards = partner ? cards(partner) : new Set<string>();
+        const subOrgs = new Map([...this.billingSubs.values()].map((s) => [s.stripeSubscriptionId, s.organizationId]));
+        return {
+          ...factsOf(r.referredUserId, r.createdAt),
+          referralId: r.id,
+          partnerUserId: partner,
+          partnerKey: r.partnerKey,
+          source: r.source,
+          status: r.status,
+          voidReason: r.voidReason,
+          flags: {
+            sameCard: partner !== null && [...cards(r.referredUserId)].some((c) => partnerCards.has(c)),
+            memberOverlap: partner !== null && [...this.members.values()].some((m) => m.userId === r.referredUserId && ownedBy(m.organizationId, partner)),
+            burst: all.filter((o) => o.partnerKey === r.partnerKey && monthOf(o.createdAt) === monthOf(r.createdAt)).length > 10,
+            partnerPays:
+              partner !== null &&
+              invoices.some((i) => {
+                const orgId = i.userId === partner && i.subscriptionId ? subOrgs.get(i.subscriptionId) : null;
+                return orgId ? this.orgs.get(orgId)?.ownerUserId === r.referredUserId : false;
+              }),
+          },
+        };
+      });
+    const referred = new Set(all.map((r) => r.referredUserId));
+    const organic = [...this.people.values()].filter((u) => !referred.has(u.id) && inRange(u.createdAt)).map((u) => factsOf(u.id, u.createdAt));
+    return { referrals, organic };
+  }
 
   // ---- MUT-780 (ADR-351): phone push tokens, by session id; outside the snapshot like sessions ----
   private readonly pushDeviceBySession = new Map<string, PushDeviceRecord>();
@@ -5433,6 +5489,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.usage.forgetPerson(userId, deleted);
       // MUT-580: their referral goes; the ones they made keep their key; their links go (setup links lose them).
       this.partners.forgetPerson(userId);
+      // MUT-581: their paid invoices stay as payment truth, naming no one.
+      this.billingInvoices.forgetPerson(userId);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
