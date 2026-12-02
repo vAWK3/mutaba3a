@@ -516,6 +516,7 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     malafatDelegation: true,
     // MUT-560: and share links (SHARE_LINKS).
     shareLinks: true,
