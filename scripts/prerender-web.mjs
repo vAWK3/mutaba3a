@@ -21,6 +21,7 @@ import {
   prerenderedHtml,
   renderedProblems,
 } from './prerender/lib.mjs';
+import { TYPES } from './prerender/serve-dist.mjs';
 import { SITE_LANGUAGES } from '../src/pages/landing/seo/languages.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,23 +30,6 @@ const DIST = resolve(ROOT, distFlag === -1 ? 'dist-web' : process.argv[distFlag 
 const CONCURRENCY = 3;
 const PAGE_TIMEOUT_MS = 30_000;
 
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.otf': 'font/otf',
-  '.ttf': 'font/ttf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml',
-  '.webmanifest': 'application/manifest+json',
-};
 
 function fail(message) {
   console.error(`prerender: ${message}`);

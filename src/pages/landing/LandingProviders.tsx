@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { DEFAULT_LANGUAGE, LanguageProvider, useLanguage, type Language } from '../../lib/i18n';
 import { ThemeProvider } from '../../lib/theme';
-import { localizedPath, type SiteLanguage } from './seo/languages';
+import { ROOT_LANGUAGE, localizedPath, type SiteLanguage } from './seo/languages';
 
 /**
  * The marketing site opens in Arabic whatever the system language (MUT-202,
@@ -23,22 +23,27 @@ export interface LandingPathContext {
 }
 
 /**
- * The address follows a language switch: on /en/privacy, switching to Arabic shows /privacy, so a reload or a
- * shared link opens the language the person sees. Replaces the entry; never adds one.
+ * The address follows the language on screen: on /en/privacy, switching to Arabic shows /privacy, and a
+ * visitor who chose English opening /privacy sees /en/privacy. A reload or a shared link then opens the
+ * language the person sees. Replaces the entry; never adds one.
  */
-function UrlFollowsLanguage({ page }: { page: LandingPathContext }) {
+function UrlFollowsLanguage({ path }: { path: string }) {
   const { language } = useLanguage();
-  const first = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      if (language === landingLanguage(page.language)) return;
-    }
     const { pathname, search, hash } = window.location;
-    const next = localizedPath(page.path, language);
+    const next = localizedPath(path, language);
     if (next !== pathname) window.history.replaceState(window.history.state, '', `${next}${search}${hash}`);
-  }, [language, page.path, page.language]);
+  }, [language, path]);
   return null;
+}
+
+/**
+ * The language a URL imposes: a prefix (`/en/…`) wins over a stored choice and is not stored. The root
+ * (Arabic, x-default) imposes nothing, so a returning visitor keeps their choice there (MUT-202) and the
+ * address moves to their language's page; a crawler, with nothing stored, gets Arabic.
+ */
+function prefixLanguage(page: LandingPathContext | undefined): Language | undefined {
+  return page && page.language !== ROOT_LANGUAGE ? landingLanguage(page.language) : undefined;
 }
 
 /**
@@ -50,14 +55,14 @@ function UrlFollowsLanguage({ page }: { page: LandingPathContext }) {
  * app's `TopBar` uses all three). Tests render these pages through this
  * wrapper, so they see exactly what production sees.
  *
- * `page` (MUT-691 D2): the page's URL names its language (Arabic at the root, English under /en/), which wins
- * over a stored choice and is not stored. Without it (tests, old callers): the stored choice or Arabic, as before.
+ * `page` (MUT-691 D2): where the URL says the page is. An `/en/` page opens in English whatever is stored, and
+ * stores nothing; the root opens as before (the stored choice or Arabic). The address follows the language.
  */
 export function LandingProviders({ children, page }: { children: ReactNode; page?: LandingPathContext }) {
   return (
     <ThemeProvider>
-      <LanguageProvider defaultLanguage={LANDING_DEFAULT_LANGUAGE} pathLanguage={page ? landingLanguage(page.language) : undefined}>
-        {page ? <UrlFollowsLanguage page={page} /> : null}
+      <LanguageProvider defaultLanguage={LANDING_DEFAULT_LANGUAGE} pathLanguage={prefixLanguage(page)}>
+        {page ? <UrlFollowsLanguage path={page.path} /> : null}
         {children}
       </LanguageProvider>
     </ThemeProvider>

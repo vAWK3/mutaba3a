@@ -249,3 +249,19 @@ test('package.json: build:web prerenders after the Vite build', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   assert.match(pkg.scripts['build:web'], /vite build --mode web && tsx scripts\/prerender-web\.mjs$/);
 });
+
+test('serve-dist: resolves like Netlify with no SPA fallback (file, .html, index.html, else 404.html)', async () => {
+  const { resolveStatic } = await import('../serve-dist.mjs');
+  const dist = '/d';
+  const files = new Set(['/d/index.html', '/d/privacy.html', '/d/en/index.html', '/d/en/privacy.html', '/d/robots.txt', '/d/404.html', '/d/terms.html']);
+  const isFile = (file) => files.has(file);
+  assert.deepEqual(resolveStatic(dist, '/', isFile), { file: '/d/index.html', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/privacy?x=1', isFile), { file: '/d/privacy.html', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/en/', isFile), { file: '/d/en/index.html', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/en', isFile), { file: '/d/en/index.html', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/en/privacy', isFile), { file: '/d/en/privacy.html', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/robots.txt', isFile), { file: '/d/robots.txt', status: 200 });
+  assert.deepEqual(resolveStatic(dist, '/nope', isFile), { file: '/d/404.html', status: 404 });
+  assert.deepEqual(resolveStatic(dist, '/../etc/passwd', isFile), { file: '/d/404.html', status: 404 });
+  assert.deepEqual(resolveStatic(dist, '/%E0%A4%A', isFile), { file: '/d/404.html', status: 404 });
+});

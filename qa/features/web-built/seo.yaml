@@ -1,0 +1,54 @@
+app: web-built
+area: seo
+title: The website as search engines see it (MUT-691)
+tier: secondary
+paths:
+  - src/pages/landing/seo/**
+  - src/pages/landing/marketingPath.ts
+  - src/pages/landing/LandingProviders.tsx
+  - src/main.tsx
+  - netlify.toml
+  - scripts/prerender-web.mjs
+  - scripts/prerender/**
+features:
+  - id: rendered-without-js
+    title: A website page shows its real text with JavaScript off, in its own language, with its head tags
+    tier: secondary
+    tickets: [MUT-691]
+    steps:
+      - With JavaScript off, open the home page, then /privacy and /terms
+      - Open the home page with JavaScript on
+    expect:
+      - Each page shows its Arabic heading and text, right to left, before any script runs
+      - Each page has a title, a description, a canonical address and its Arabic, English and default alternates
+      - With JavaScript on, the home page shows the same heading with no splash in between
+  - id: english-url
+    title: /en/ pages open in English, link their Arabic page, and a language switch moves the address
+    tier: secondary
+    tickets: [MUT-691]
+    steps:
+      - Open /en/ and /en/privacy
+      - Switch the language to Arabic on /en/privacy
+    expect:
+      - The pages show in English, left to right, and their alternates name the Arabic page
+      - After the switch the page is Arabic and the address is /privacy
+  - id: sitemap-and-robots
+    title: robots.txt names the sitemap, and the sitemap lists every page in each of its languages
+    tier: secondary
+    tickets: [MUT-691]
+    steps:
+      - Open /robots.txt
+      - Open /sitemap.xml and every address it lists
+    expect:
+      - robots.txt allows crawling and names the sitemap
+      - Every listed page answers, with Arabic, English and default alternates
+  - id: unknown-404
+    title: An unknown address answers a real 404 page with a link home
+    tier: secondary
+    tickets: [MUT-691]
+    steps:
+      - Open /no-such-page
+      - Follow the link home
+    expect:
+      - The answer is 404 and the page says it doesn't exist, in Arabic then English
+      - The link opens the home page

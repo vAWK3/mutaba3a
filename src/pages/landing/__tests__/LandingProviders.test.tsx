@@ -81,14 +81,38 @@ describe('LandingProviders path language', () => {
     expect(window.location.pathname).toBe('/en/privacy');
   });
 
-  it('the root stays Arabic for a visitor who chose English', () => {
+  it('opens /en/privacy in English for a visitor who chose Arabic, and keeps their choice', () => {
+    chooseLanguage('ar');
+    window.history.replaceState(null, '', '/en/privacy');
+    render(
+      <LandingProviders page={{ path: '/privacy', language: 'en' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('en ltr');
+    expect(localStorage.getItem('mutaba3a-language')).toBe('ar');
+  });
+
+  it('the root keeps a visitor\'s English choice and moves the address to the English page', async () => {
     chooseLanguage('en');
+    window.history.replaceState(null, '', '/privacy');
+    render(
+      <LandingProviders page={{ path: '/privacy', language: 'ar' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('en ltr');
+    await waitFor(() => expect(window.location.pathname).toBe('/en/privacy'));
+  });
+
+  it('the root opens in Arabic with nothing stored, as a crawler sees it', () => {
     render(
       <LandingProviders page={{ path: '/', language: 'ar' }}>
         <Probe />
       </LandingProviders>,
     );
     expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl');
+    expect(window.location.pathname).toBe('/');
   });
 
   it('a switch moves the address to that language\'s page, keeping the query', async () => {

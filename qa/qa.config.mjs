@@ -334,6 +334,30 @@ export default {
       ready: `http://localhost:${SELFSERVICE_API_PORT}/v1/self-service`,
       personas: {},
     },
+    'web-built': {
+      label: 'Website as built: prerendered pages, crawl files and the 404 (MUT-691)',
+      platform: 'web',
+      formFactors: ['desktop'], // QA-STANDARD.md rule 3 (Basel, 2026-11-09): desktop only
+      primary: 'desktop',
+      release: { strategy: 'tag', pattern: 'web-v*', version: 'web-v(.+)' },
+      watch: [
+        'src/pages/landing/seo/**',
+        'src/pages/landing/marketingPath.ts',
+        'src/main.tsx',
+        'index.html',
+        'netlify.toml',
+        'scripts/prerender-web.mjs',
+        'scripts/prerender/**',
+        '!scripts/prerender/__tests__/**',
+        '!src/**/__tests__/**',
+      ],
+      // support/web-built.mjs: npm run build:web, then dist-web served like Netlify without the SPA fallback (a real 404)
+      baseURL: 'http://127.0.0.1:5189',
+      attachURL: 'http://127.0.0.1:5189',
+      start: { cmd: `${HEAP_CAPPED} node qa/support/web-built.mjs`, env: { ...TELEMETRY_OFF } },
+      ready: 'http://127.0.0.1:5189/robots.txt',
+      personas: {},
+    },
     'carry-over': {
       label: 'Carry-over: the old address, or a file from the old web app, to the new address',
       platform: 'web',
