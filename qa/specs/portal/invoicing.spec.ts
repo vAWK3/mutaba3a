@@ -399,7 +399,7 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(badge).toHaveText('Issued elsewhere');
     await badge.click();
     await expect(attached.getByRole('heading', { name: 'Invoice 3382' })).toBeVisible();
-    await expect(attached).toContainText('2026-10-12');
+    await expect(attached).toContainText('Oct 12, 2026');
     const popup = page.context().waitForEvent('page');
     await attached.getByTestId('external-open').click();
     // The signed URL opens in a new tab (noopener: it starts at about:blank), and the bucket serves the file inline.
