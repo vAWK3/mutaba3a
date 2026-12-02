@@ -221,6 +221,7 @@ than write a second one. A contract change updates `sentry-rules.ts` in the same
      (500) or higher.
    - `ignoredErrors` lists each surface's offline, cancellation and browser-noise errors. A
      pattern is matched against `<exception type>: <exception value>` of the top exception.
+   - MUT-1022: the portal and landing ignore `Script error.` (a script from another origin, no message or stack) and only report errors whose frames come from their own origin (`allowUrls`). A script served from a CDN would be filtered the same way; none is today, all assets are same-origin.
    - Chunk-load errors **are** reported: they mean a bad deploy.
 9. **Ignored-error patterns use a regex subset that JavaScript and Dart read the same way.**
    - Not allowed: inline flags (`(?i)`), lookbehind, named groups, `\p{…}`, backreferences.

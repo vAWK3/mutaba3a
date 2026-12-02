@@ -22,7 +22,9 @@ function recordingTransport() {
   };
 }
 
-const start = () => startLandingSentry({ dsn: DSN, release: 'mutaba3a-landing@0.1.21+abc1234', environment: 'test', transport: recordingTransport });
+/** `allowUrls: ['']` takes every frame (the test files' paths aren't this origin); `own` uses the production default. */
+const start = (own = false) =>
+  startLandingSentry({ dsn: DSN, release: 'mutaba3a-landing@0.1.21+abc1234', environment: 'test', transport: recordingTransport, ...(own ? {} : { allowUrls: [''] }) });
 
 const delivered = async () => {
   await Sentry.flush(2000);
@@ -37,6 +39,17 @@ afterEach(async () => {
 });
 
 describe('landingSentry (MUT-150 D2, AC2)', () => {
+  it('reports an error from its own origin and drops one whose frames are all from another origin (MUT-1022)', async () => {
+    const own = new Error('own');
+    own.stack = `Error: own\n    at f (${window.location.origin}/assets/app.js:1:1)`;
+    const foreign = new Error('foreign');
+    foreign.stack = 'Error: foreign\n    at g (https://cdn.other.test/lib.js:1:1)';
+    const r = start(true);
+    r.reportGlobal(foreign);
+    r.reportGlobal(own);
+    expect((await delivered()).map((event) => event.exception?.values?.[0]?.value)).toEqual(['own']);
+  });
+
   it('reports with the landing surface, the release, the route template and the language, and no user', async () => {
     document.documentElement.lang = 'ar';
     window.history.replaceState(null, '', '/terms/2026-10-20?lang=ar');

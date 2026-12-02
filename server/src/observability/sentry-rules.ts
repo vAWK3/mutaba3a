@@ -6,7 +6,7 @@
  * Pure data, no imports: the portal and landing (MUT-149/150) import this module into the browser bundle.
  */
 export const SENTRY_RULES = {
-  version: '1.2.0',
+  version: '1.5.0',
   sdk: {
     sendDefaultPii: false,
     sampleRate: 1,
@@ -172,6 +172,7 @@ export const SENTRY_RULES = {
       },
     ],
     portal: [
+      { pattern: '^(Error: )?Script error\\.?$', reason: 'A script from another origin; the browser hides its message and stack.' },
       {
         pattern: '^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource\\.|Load failed)$',
         reason: 'The browser is offline or the request never reached the server.',
@@ -186,6 +187,7 @@ export const SENTRY_RULES = {
       },
     ],
     landing: [
+      { pattern: '^(Error: )?Script error\\.?$', reason: 'A script from another origin; the browser hides its message and stack.' },
       {
         pattern: '^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource\\.|Load failed)$',
         reason: 'The browser is offline or the request never reached the server.',
