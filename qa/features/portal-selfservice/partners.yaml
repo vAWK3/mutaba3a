@@ -72,7 +72,7 @@ features:
       - Open the old /join link signed out and sign up
     expect:
       - The rotation is sent after the Undo window and answers 200
-      - The page shows Create your account with no invitation and no error; the partner's counts stay at 0
+      - The page shows Create your account with no invitation and no error; the partner's counts stay at the one referral he had before
   - id: partner-area
     title: A partner opens the Partner tab, accepts the terms, copies his link; a client signs up through it and the counts show 1
     tier: secondary

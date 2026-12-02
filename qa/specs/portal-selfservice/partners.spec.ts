@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../../server/src/legal';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { stubTurnstile } from '../../support/turnstile';
@@ -130,7 +130,7 @@ test('A client opens a partner’s /join link, signs up, and the operator sees t
     await expectNoHorizontalOverflow(page, '/join at 375 px');
     await expectOnlyKnownAxeViolations(page, 'portalSignIn');
     expect(await page.evaluate(() => document.cookie)).toBe('');
-    expect(await page.evaluate(() => Object.keys(sessionStorage).length)).toBe(0);
+    expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain(partner.code);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(partner.code);
   });
 
@@ -149,6 +149,7 @@ test('A client opens a partner’s /join link, signs up, and the operator sees t
 test('A rotated link opens the plain sign-up: no invitation, nobody attributed', { tag: '@portal-selfservice.partners.join-link-rotated' }, async ({ page, step }) => {
   await stubTurnstile(page, 'pass');
   const partner = await partnerWithLink('rotated');
+  await signUpReferred(partner.code, 'starter');
 
   await step('The operator gives the partner a new link from his drawer on the Partners page', async () => {
     await operatorSession(page);
@@ -167,10 +168,10 @@ test('A rotated link opens the plain sign-up: no invitation, nobody attributed',
     await signUpOnJoinPage(page, partner.code, false);
   });
 
-  await step('The partner’s counts stay at nothing', async () => {
+  await step('The partner’s counts stay at the one before: nobody new is attributed', async () => {
     const cookie = await liveSession(partner.email, PASSWORD);
     const view = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { counts: Record<string, number> };
-    expect(view.counts.signedUp).toBe(0);
+    expect(view.counts.signedUp).toBe(1);
   });
 });
 

@@ -963,6 +963,7 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
 
 /** MUT-1020: a partner with three referrals (one paying, one Starter, one void) and the people who came on their own. */
 test('The operator opens Partners: the figures match the seeded partner, the drawer lists his referrals, the CSV downloads', { tag: '@portal-selfservice.operator.partners-report' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
   const partnerEmail = address('report-partner', 'saleh-cpa.example');
   const { id: partnerId } = await operatorAccount(partnerEmail, 'en', PASSWORD);
   await grantFeature(partnerId, 'partner_program');
