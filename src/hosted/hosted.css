@@ -720,7 +720,7 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-settle-row-main input { margin-block-start: var(--space-1); flex: none; }
 .hp-settle-row-title { flex: 1; overflow-wrap: anywhere; }
 .hp-settle-row-amount { font-family: var(--font-mono); white-space: nowrap; }
-.hp-settle-row-meta, .hp-settle-row-outcome { margin: var(--space-1) 0 0; padding-inline-start: calc(var(--space-2) + 1rem); font-size: var(--text-label); color: var(--ink2, var(--muted)); }
+.hp-settle-row-meta, .hp-settle-row-outcome { margin: var(--space-1) 0 0; padding-inline-start: var(--space-6); font-size: var(--text-label); color: var(--ink2, var(--muted)); }
 .hp-settle-row-meta .hp-chip { margin-inline-start: var(--space-2); }
 .hp-settle-row-outcome-full { color: var(--success); }
 @media (pointer: coarse) { .hp-settle-row-main input { min-inline-size: 44px; min-block-size: 44px; margin-block-start: 0; } }
