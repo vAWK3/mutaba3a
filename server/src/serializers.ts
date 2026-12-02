@@ -707,13 +707,16 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     uploadedByUserId: r.uploadedByUserId,
     createdAt: r.createdAt.toISOString(),
     completedAt: iso(r.completedAt),
-    reading: readingOf(r.readStatus),
+    reading: readingOf(r.readStatus, r.aiReadStatus),
   };
 }
 
-/** MUT-441: the wire's `reading`: the states a client acts on; NONE, SKIPPED and a local-mode record (no state) are null. */
-function readingOf(status: ReceiptReadStatus | undefined): 'pending' | 'done' | 'failed' | null {
-  if (status === 'PENDING') return 'pending';
+/**
+ * MUT-441: the wire's `reading`: the states a client acts on; NONE, SKIPPED and a local-mode record (no state) are null.
+ * MUT-1009: `pending` while the AI fallback reads it too, so a client keeps polling until its fields are in.
+ */
+function readingOf(status: ReceiptReadStatus | undefined, aiStatus: ReceiptReadStatus | undefined): 'pending' | 'done' | 'failed' | null {
+  if (status === 'PENDING' || aiStatus === 'PENDING') return 'pending';
   if (status === 'DONE') return 'done';
   if (status === 'FAILED') return 'failed';
   return null;

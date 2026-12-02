@@ -65,6 +65,19 @@ features:
       - '"No ads, no tracking" no longer says the apps use no crash reporting, names no free apps, and says our own log lines never include the IP address'
       - '"Who else handles your data" names Sentry, hosted in the EU'
       - The Arabic page says the same, right to left
+  - id: privacy-ai-reading
+    title: The privacy policy says receipts are read by our own software by default, and only if the person turns AI reading on, also by Claude on Google Cloud Vertex AI in the EU (MUT-1008, ADR-371)
+    tier: secondary
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open the privacy policy in English, then in Arabic
+    expect:
+      - '"What you enter" says the reading is done by our own software by default and names AI reading as an option on paid plans, off until turned on, run by Google Cloud (Vertex AI) in the EU; it no longer says no AI language model reads receipts'
+      - '"Who else handles your data" says only a person who turned AI reading on has receipts with missing fields sent to Vertex AI in the EU, names Claude by Anthropic, says Google does not train on it, that only the suggested fields are kept, and that turning it off stops it'
+      - The Arabic page says the same, right to left
   - id: links
     title: The terms are linked from the landing footer and under the /hosted request form, and the privacy policy explains hosted accounts (MUT-324)
     tier: secondary

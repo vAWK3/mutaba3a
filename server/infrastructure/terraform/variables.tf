@@ -402,6 +402,25 @@ variable "bank_statements_enabled" {
   default     = false
 }
 
+# MUT-1014: the receipt AI fallback (receipt_ai.tf).
+variable "receipt_ai_enabled" {
+  description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "receipt_ai_model" {
+  description = "MUT-1014: the model id the API sends to Vertex for the first read, as Model Garden names it. Confirm the exact id there before enabling."
+  type        = string
+  default     = "claude-haiku-5-5"
+}
+
+variable "receipt_ai_escalation_model" {
+  description = "MUT-1014: the model id for fields the first read left empty, as Model Garden names it."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}
+
 variable "ocr_image_tag" {
   description = "MUT-441: tag of the receipt-ocr image. null (default) = image_tag, the same commit as the API; deploy.sh passes it, and a rollback keeps the running one when the target commit has no OCR image (F6)."
   type        = string

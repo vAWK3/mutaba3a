@@ -20,6 +20,7 @@ import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
+import { receiptAiViewFor } from '../receipts/ai/view.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
@@ -61,7 +62,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -139,6 +140,7 @@ export async function buildMe(
   twoFactorIssuingGate = false,
   invoicingForAll = false,
   soloTrialOfferSince: Date | null = null,
+  receiptAiOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -189,6 +191,10 @@ export async function buildMe(
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
   const starterCap = currentPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
+  // MUT-1013: AI receipt reading, from the same billing read (no query of its own beyond the person's row and meter).
+  const receiptAi = billingRead
+    ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
+    : null;
   const planView = billingRead
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;
@@ -225,6 +231,7 @@ export async function buildMe(
     terms: termsNow,
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
     ...(planView ? { plan: planView } : {}),
+    ...(receiptAi ? { receiptAi } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
   };
 }

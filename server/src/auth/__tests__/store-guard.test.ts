@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread']);
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
@@ -143,14 +143,23 @@ describe('STORE_ACCESS', () => {
       'email.pruneDeliveries',
       'email.suppress',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
+      'expenseReceipts.claimAiRead',
       'expenseReceipts.claimRead',
       // MUT-255: the receipt-scanning success measure, across every profile (counts only).
       'expenseReceipts.editRates',
+      // MUT-1009: the AI read's phase, its sweep and the opt-in's requester.
+      'expenseReceipts.finishAiRead',
       'expenseReceipts.finishRead',
+      // MUT-1013: the AI opt-in's backfill and `readFirst`, across the person's profiles on the unguarded store.
+      'expenseReceipts.getUploadedBy',
+      'expenseReceipts.listAiBackfillCandidates',
+      'expenseReceipts.listAiPendingForSweep',
       'expenseReceipts.listPendingForSweep',
       // MUT-514: the operator's re-read command.
       'expenseReceipts.listServerReadToReview',
+      'expenseReceipts.markAiPending',
       'expenseReceipts.markBacklogPending',
+      'expenseReceipts.releaseAiRead',
       'expenseReceipts.releaseMovedRead',
       'expenseReceipts.releaseRead',
       'expenseReceipts.resetForReread',

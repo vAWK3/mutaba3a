@@ -1,0 +1,23 @@
+app: portal
+area: pilot
+title: The Pilot panel's prices, stubbed API
+tier: secondary
+# MUT-761 (epic MUT-751, amends ADR-330): with plans on sale GET /v1/billing gives the pilot the catalog's prices
+# (`pricesExpected` false), and the panel shows them as the Subscribe step does. The server's choice between the catalog
+# and the file is route-tested in server/src/__tests__/billing-pilot-prices.test.ts; the Expected rendering is
+# portal-selfservice.pilot.pilot-panel's.
+paths:
+  - src/hosted/components/PilotBilling.tsx
+features:
+  - id: pilot-final-prices
+    title: With plans on sale, the Pilot panel shows each plan's price with "a month + VAT where it applies" and no Expected
+    tier: secondary
+    tickets: [MUT-761]
+    paths:
+      - src/hosted/components/PilotBilling.tsx
+    steps:
+      - A pilot tester, with Solo, Business and Firm on sale, opens You › Account › Billing
+      - Open it at 375 px in Arabic
+    expect:
+      - Plans lists Solo ₪39, Business ₪99 and Firm ₪249, each "a month + VAT where it applies", and no Expected
+      - «شهريًا + الضريبة حيث تنطبق» beside each price, no «متوقّع», right to left, no horizontal scroll

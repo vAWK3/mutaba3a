@@ -41,6 +41,15 @@ describe('CloudTasksDispatcher', () => {
     expect(JSON.stringify(created)).not.toMatch(/x-job-token/i);
   });
 
+  it('MUT-1009: the AI phase is its own task: `<id>-ai-<attempt>`, `phase: ai` in the body, a 180 s deadline', async () => {
+    const { client, created } = tasks();
+    const dispatcher = new CloudTasksDispatcher({ queue: QUEUE, apiOrigin: 'https://api.example.test', invokerServiceAccount: 'reads@p.iam.gserviceaccount.com', audience: 'https://api.example.test', client });
+    await dispatcher.enqueue('3f1c0e8a-0000-4000-8000-000000000001', 1, 'ai');
+    expect(created[0]!.task.name).toBe(`${QUEUE}/tasks/3f1c0e8a-0000-4000-8000-000000000001-ai-1`);
+    expect(created[0]!.task.dispatchDeadline).toEqual({ seconds: 180 });
+    expect(JSON.parse(Buffer.from(created[0]!.task.httpRequest.body, 'base64').toString())).toEqual({ receiptId: '3f1c0e8a-0000-4000-8000-000000000001', phase: 'ai' });
+  });
+
   it('a task that already exists (the same attempt asked twice) is success; any other failure throws', async () => {
     const options = { queue: QUEUE, apiOrigin: 'https://api.example.test', invokerServiceAccount: 'r@p.iam.gserviceaccount.com', audience: 'https://api.example.test' };
     await expect(new CloudTasksDispatcher({ ...options, client: tasks({ code: 6 }).client }).enqueue('id', 0)).resolves.toBeUndefined();
@@ -65,6 +74,17 @@ describe('InlineDispatcher', () => {
     await dispatcher.enqueue('a', 0);
     await dispatcher.idle();
     expect(ran).toEqual(['a', 'b', 'a']);
+  });
+
+  it('MUT-1009: runs the AI phase as its own task, beside the OCR read of the same attempt', async () => {
+    const dispatcher = new InlineDispatcher();
+    const ran: string[] = [];
+    dispatcher.bind(async (id, phase) => void ran.push(`${id}:${phase}`));
+    await dispatcher.enqueue('a', 0);
+    await dispatcher.enqueue('a', 0, 'ai');
+    await dispatcher.enqueue('a', 0, 'ai');
+    await dispatcher.idle();
+    expect(ran).toEqual(['a:ocr', 'a:ai']);
   });
 
   describe('with a QA delay (QA_READ_DELAY_MS)', () => {

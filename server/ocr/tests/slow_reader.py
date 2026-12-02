@@ -14,7 +14,12 @@ class SlowReader:
     def warm_up(self) -> None:
         return None
 
-    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None) -> dict:
+    def read(self, body: bytes, content_type: str, hint: str, time_left: float | None = None, ai_image: bool = False) -> dict:
+        if ai_image:
+            # MUT-1009: the real no-OCR path (it loads no model).
+            from app.pipeline import read_for_ai
+
+            return read_for_ai(body, content_type)
         if body == b"slow":
             time.sleep(10)
         if body == b"crash":

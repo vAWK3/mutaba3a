@@ -86,6 +86,11 @@ export const STORE_ACCESS: StoreAccess = {
     // through the unguarded store, its token standing in for the session.
     setMonthlySummaryMail: { write: 'identity' },
     setGetStartedDismissedAt: { write: 'identity' },
+    // MUT-1013: the person's own AI-reading choice; the routes pass the session's user. The reader's job reads it unguarded.
+    receiptAiOf: 'read',
+    setReceiptAi: { write: 'identity' },
+    dismissReceiptAiOffer: { write: 'identity' },
+    claimReceiptAiBackfill: { write: 'identity' },
     // MUT-787 (ADR-363): the person's own business role, from You › Account or a business profile they create.
     markBusiness: { write: 'identity' },
     // MUT-787 (ADR-363): the person's own signup choice, recorded after a phone-first signup.
@@ -374,6 +379,15 @@ export const STORE_ACCESS: StoreAccess = {
     finishRead: 'operator',
     listPendingForSweep: 'operator',
     markBacklogPending: 'operator',
+    // MUT-1013: the AI opt-in reads the person's receipts across their profiles on the unguarded store.
+    getUploadedBy: 'operator',
+    listAiBackfillCandidates: 'operator',
+    // MUT-1009: the AI read's phase of the read job, its sweep and the opt-in's requester, on the unguarded store.
+    markAiPending: 'operator',
+    claimAiRead: 'operator',
+    releaseAiRead: 'operator',
+    finishAiRead: 'operator',
+    listAiPendingForSweep: 'operator',
     // MUT-514: the operator's re-read command (`receipts:reread`), across every profile.
     listServerReadToReview: 'operator',
     resetForReread: 'operator',

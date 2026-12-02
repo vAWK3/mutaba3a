@@ -1,5 +1,5 @@
 import { PAID_HARD_CAP_PLANS } from '../billing/plans.js';
-import type { UsageMeter, UsagePlan } from './kinds.js';
+import type { PlanUsageMeter, UsageMeter, UsagePlan } from './kinds.js';
 import { monthPlus, USAGE_TIMEZONE } from './month.js';
 
 /**
@@ -9,7 +9,7 @@ import { monthPlus, USAGE_TIMEZONE } from './month.js';
  */
 export interface GiftState {
   usedAt: Date | null;
-  meter: UsageMeter | null;
+  meter: PlanUsageMeter | null;
   /** The Jerusalem month (YYYY-MM) the gift was taken in. */
   month: string | null;
 }

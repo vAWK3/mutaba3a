@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.233.0-mut85
+  version: 1.234.0-mut85
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -412,6 +412,8 @@ components:
             - current
             - businesses
             - soloTrialOffer
+        receiptAi:
+          $ref: "#/components/schemas/ReceiptAi"
       required:
         - user
         - profiles
@@ -866,6 +868,46 @@ components:
         - source
         - until
         - cancelAtPeriodEnd
+    ReceiptAi:
+      type: object
+      properties:
+        on:
+          type: boolean
+        available:
+          type: boolean
+        offer:
+          type: boolean
+        cap:
+          type: object
+          nullable: true
+          properties:
+            used:
+              type: integer
+              minimum: 0
+            limit:
+              type: integer
+              minimum: 0
+            level:
+              type: string
+              enum:
+                - ok
+                - near
+                - nudge
+                - at_cap
+            resetsOn:
+              type: string
+              example: 2027-01-01
+              description: The 1st of the next Asia/Jerusalem month.
+          required:
+            - used
+            - limit
+            - level
+            - resetsOn
+      required:
+        - on
+        - available
+        - offer
+        - cap
     ErrorEnvelope:
       type: object
       properties:
@@ -913,6 +955,7 @@ components:
                 - PASSKEY_LIMIT
                 - SUBSCRIPTION_LAPSED
                 - ACCOUNTANT_PLAN_REQUIRED
+                - PLAN_REQUIRED
                 - ACCOUNTANT_NOT_APPROVED
                 - CLAIM_CODE_WRONG
                 - CLAIM_CODE_LOCKED
@@ -6327,7 +6370,7 @@ components:
               items:
                 type: string
                 format: uuid
-              description: "MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.233.0-mut85."
+              description: "MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85."
             replacesPaymentId:
               type: string
               nullable: true
@@ -9441,6 +9484,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9462,6 +9506,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9483,6 +9528,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9504,6 +9550,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9526,6 +9573,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9548,6 +9596,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9570,6 +9619,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9592,6 +9642,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9614,6 +9665,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9635,6 +9687,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9656,6 +9709,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9701,7 +9755,7 @@ components:
         - done
         - failed
         - null
-      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441."
+      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009)."
     CreateExpenseRequest:
       type: object
       properties:
@@ -11328,7 +11382,7 @@ components:
             shareOf:
               type: string
               format: uuid
-              description: "MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.233.0-mut85."
+              description: "MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85."
           required:
             - kind
             - id
@@ -11558,7 +11612,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.233.0-mut85."
+          description: "MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85."
         refundId:
           type: string
           nullable: true
@@ -11989,7 +12043,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.233.0-mut85."
+          description: "MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85."
       required:
         - kind
         - entry
@@ -12086,7 +12140,7 @@ components:
             shareOf:
               type: string
               format: uuid
-              description: "A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.233.0-mut85."
+              description: "A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.234.0-mut85."
     PlanLimitDetails:
       type: object
       properties:
@@ -13448,6 +13502,7 @@ components:
             - partners
             - documentsPerMonth
             - scansPerMonth
+            - aiReadsPerMonth
         from:
           type: integer
         to:
@@ -13540,6 +13595,9 @@ components:
           type: integer
         scansPerMonth:
           type: integer
+        aiReadsPerMonth:
+          type: integer
+          description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
       required:
         - businesses
         - partners
@@ -13715,6 +13773,9 @@ components:
                     type: integer
                   scansPerMonth:
                     type: integer
+                  aiReadsPerMonth:
+                    type: integer
+                    description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
                 required:
                   - businesses
                   - partners
@@ -14166,6 +14227,8 @@ components:
                   type: integer
                 scansPerMonth:
                   type: integer
+                aiReadsPerMonth:
+                  type: integer
               required:
                 - businesses
                 - partners
@@ -14215,6 +14278,8 @@ components:
                 documentsPerMonth:
                   type: integer
                 scansPerMonth:
+                  type: integer
+                aiReadsPerMonth:
                   type: integer
               required:
                 - businesses
@@ -14454,6 +14519,7 @@ components:
                         - partners
                         - documentsPerMonth
                         - scansPerMonth
+                        - aiReadsPerMonth
                     value:
                       type: integer
                     effectiveFrom:
@@ -14517,6 +14583,12 @@ components:
         receiptId:
           type: string
           format: uuid
+        phase:
+          type: string
+          enum:
+            - ocr
+            - ai
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
       required:
         - receiptId
     StatementRead:
@@ -15868,12 +15940,294 @@ components:
           required:
             - suggested
             - unedited
+        bySource:
+          type: object
+          properties:
+            qr:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            pdf-text:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            ocr:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            vendor:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            ai:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+          required:
+            - qr
+            - pdf-text
+            - ocr
+            - vendor
+            - ai
+          description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
+        recheck:
+          type: object
+          properties:
+            replaced:
+              type: object
+              properties:
+                suggested:
+                  type: integer
+                edited:
+                  type: integer
+              required:
+                - suggested
+                - edited
+            agreed:
+              type: object
+              properties:
+                suggested:
+                  type: integer
+                edited:
+                  type: integer
+              required:
+                - suggested
+                - edited
+            aiEmpty:
+              type: integer
+          required:
+            - replaced
+            - agreed
+            - aiEmpty
+          description: "MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR's; agreed: OCR's kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009)."
       required:
         - from
         - to
         - approved
         - fields
         - amountAndDate
+        - bySource
+        - recheck
       description: "MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile."
     FirmRequestList:
       type: object
@@ -17119,6 +17473,7 @@ components:
           enum:
             - documents
             - scans
+            - ai_reads
         used:
           type: integer
           minimum: 0
@@ -17454,6 +17809,7 @@ components:
                   - partners
                   - documentsPerMonth
                   - scansPerMonth
+                  - aiReadsPerMonth
               value:
                 type: integer
               effectiveFrom:
@@ -17486,6 +17842,7 @@ components:
                   - partners
                   - documentsPerMonth
                   - scansPerMonth
+                  - aiReadsPerMonth
               value:
                 type: integer
               previousValue:
@@ -17545,6 +17902,7 @@ components:
                   - partners
                   - documentsPerMonth
                   - scansPerMonth
+                  - aiReadsPerMonth
               value:
                 type: integer
               previousValue:
@@ -17614,6 +17972,7 @@ components:
                   - partners
                   - documentsPerMonth
                   - scansPerMonth
+                  - aiReadsPerMonth
               value:
                 type: integer
               effectiveFrom:
@@ -17646,6 +18005,7 @@ components:
                   - partners
                   - documentsPerMonth
                   - scansPerMonth
+                  - aiReadsPerMonth
               value:
                 type: integer
               previousValue:
@@ -17699,6 +18059,9 @@ components:
                   type: integer
                 scansPerMonth:
                   type: integer
+                aiReadsPerMonth:
+                  type: integer
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
               additionalProperties: false
             solo:
               type: object
@@ -17711,6 +18074,9 @@ components:
                   type: integer
                 scansPerMonth:
                   type: integer
+                aiReadsPerMonth:
+                  type: integer
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
               additionalProperties: false
             business:
               type: object
@@ -17723,6 +18089,9 @@ components:
                   type: integer
                 scansPerMonth:
                   type: integer
+                aiReadsPerMonth:
+                  type: integer
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
               additionalProperties: false
             firm:
               type: object
@@ -17735,6 +18104,9 @@ components:
                   type: integer
                 scansPerMonth:
                   type: integer
+                aiReadsPerMonth:
+                  type: integer
+                  description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -18784,6 +19156,18 @@ components:
       required:
         - id
         - done
+    SetReceiptAiRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+        readFirst:
+          type: string
+          format: uuid
+          description: Your own To-review receipt to read first (the review offer); 404 otherwise.
+      required:
+        - on
+      additionalProperties: false
     TaxAuthorityReminderSummary:
       type: object
       properties:
@@ -26639,9 +27023,9 @@ paths:
               - RETAINER_CHARGE
               - ADJUSTMENT
               - ISSUED_DOCUMENT
-            description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.233.0-mut85."
+            description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85."
           required: false
-          description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.233.0-mut85."
+          description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85."
           name: origin
           in: query
         - schema:
@@ -34040,7 +34424,7 @@ paths:
       tags:
         - Billing
       summary: The signed-in person's subscription, trial, prices and country rules
-      description: "One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their Expected prices and limits; null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise."
+      description: "One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise."
       security:
         - session: []
         - deviceSession: []
@@ -35248,7 +35632,7 @@ paths:
       tags:
         - Receipts
       summary: Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With no body: ask again for every waiting receipt whose claim lapsed, and give up on those past 3 tries or 30 minutes. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
+      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: \"ai\"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
       security:
         - googleOidc: []
       requestBody:
@@ -40278,7 +40662,7 @@ paths:
       tags:
         - Admin
       summary: Change plan limits
-      description: "MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands."
+      description: "MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners or AI reads above 0), now or when an announced change lands."
       requestBody:
         required: true
         content:
@@ -41301,6 +41685,86 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/receipt-ai:
+    put:
+      tags:
+        - Sessions
+      summary: Turn AI receipt reading on or off (MUT-1013)
+      description: On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReceiptAiRequest"
+      responses:
+        "200":
+          description: AI receipt reading now, as /v1/me reports it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptAi"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PLAN_REQUIRED, PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: AI reading is off here, or `readFirst` is not your To-review receipt"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/receipt-ai/offer-dismissed:
+    post:
+      tags:
+        - Sessions
+      summary: Answer the review’s AI offer "Not now" (MUT-1013)
+      description: Hides the offer on every device for the current consent version; a new consent version shows it again. The switch under You still turns it on. Idempotent, so no Idempotency-Key; no audit row. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: AI receipt reading now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptAi"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: AI reading is off here"
           content:
             application/json:
               schema:

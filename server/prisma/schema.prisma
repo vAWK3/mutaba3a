@@ -396,6 +396,14 @@ model User {
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
+  /// MUT-1013 (epic MUT-1006): AI receipt reading, per person, default off. On = a consent time and the consent version
+  /// it was given under (receipts/ai/consent.ts); off clears both. A consent under an older version reads as off.
+  receiptAiConsentAt              DateTime?
+  receiptAiConsentVersion         String?    @db.VarChar(16)
+  /// MUT-1013: the consent version under which the person answered the review's offer "Not now"; NULL = never.
+  receiptAiOfferDismissedVersion  String?    @db.VarChar(16)
+  /// MUT-1013 (Basel 2026-12-02): when the one-time read of the last 30 days' waiting receipts ran; NULL = never.
+  receiptAiBackfilledAt           DateTime?
   createdAt                       DateTime
   updatedAt                       DateTime
 
@@ -1714,6 +1722,20 @@ model ExpenseReceipt {
   /// MUT-514 (D6, D10): the last server read's phone and ID numbers, digits only, `{ buyer: [], vendor: [] }`: the
   /// receipt's bill-to blocks and what it filled as the vendor's. The organization's buyer memory. Never in the API.
   readIdentifiers    Json?
+  /// MUT-1009 (epic MUT-1006): the AI fallback's read of the receipt, a second phase after the OCR read, only for an
+  /// opted-in uploader on a paid plan under the AI-read cap. Its own state, lease and attempts, so the OCR read's stay as
+  /// they were. The partial index on (aiReadStatus, aiReadLeaseUntil) WHERE PENDING, which the sweep scans, is raw SQL.
+  aiReadStatus       ReceiptReadStatus   @default(NONE)
+  /// One AI read per receipt ever: at most 2 attempts, then FAILED.
+  aiReadAttempts     Int                 @default(0)
+  aiReadLeaseUntil   DateTime?
+  /// When the AI read was asked for; the sweep takes the oldest first.
+  aiReadRequestedAt  DateTime?
+  /// A code only (`timeout`, `invalid`, `quota`, `model`, `cap`, `not_opted_in`…), never receipt text.
+  aiReadFailReason   String?             @db.VarChar(40)
+  /// The totals re-check, `{ ocrTotalMinor, ocrConfidence, aiTotalMinor, outcome: replaced | agreed | ai_empty }`, for
+  /// the edit rate by source. Amounts only, never on the wire.
+  aiRecheck          Json?
 
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])

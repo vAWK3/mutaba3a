@@ -2650,7 +2650,8 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | Module | Exports | Used by |
 |---|---|---|
 | `src/hosted/data/planUsage.ts` | `planUsageOf`, `PlanUsage`, `LIMITED_PLANS`, `nextPlanOf`, `sellablePlanOf`, `recommendedPlanOf`, `meterWarns` | Billing drawer, `PlanMeters`, `UsageNotice`, `PlanLimitNotice`, New profile |
-| `src/hosted/components/PlanMeters.tsx` | `PlanMeters` (a paid plan's meter rows, usage-meter motion) | Billing drawer (MUT-733/754 reuse it) |
+| `src/hosted/components/MeterRow.tsx` | MUT-754: the one Billing usage row (name, "N of cap", bar, usage-meter motion); the caller passes tone, status and what sits under it | `<MeterRow testId name used cap tone status>children</MeterRow>`; `PlanMeters`, `StarterPlan`, `PilotBilling` |
+| `src/hosted/components/PlanMeters.tsx` | `PlanMeters` (a paid plan's meter rows: documents, scans, businesses; partners line) | Billing drawer, built on `MeterRow` |
 | `src/hosted/components/BusinessChecklist.tsx` | `BusinessChecklist` (checkboxes + N of N), `PickActiveBusinesses` (save pane), `ReadOnlyBusinesses` (Billing section) | Billing drawer; MUT-734's downgrade preview |
 | `src/hosted/components/PlanLimitNotice.tsx` | `PlanLimitNotice` (any plan, next plan + price), `UpgradeTo({ plan })`, `UpgradeToSolo` | as MUT-731, plus `PlanMeters`, Home's paid line |
 | `src/hosted/shell/AccountDrawers.tsx` | `openUpgrade(plan)` (`?billing=true&step=subscribe&billingPlan=`) | `UpgradeTo` |
