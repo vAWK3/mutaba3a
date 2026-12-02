@@ -8032,3 +8032,19 @@ Date: 2026-12-02. Status: accepted (MUT-1 plan and its eng-review amendment; Bas
 
 **Alternatives considered:** a cookie set by `/join` (breaks in WhatsApp and in-app browsers; Xero's cookie note); storing a digest of the code (the partner could not see his own link again); attributing existing accounts that click a link (Basel: new accounts only, with an audited override).
 
+## ADR-375: A Paid-Invoice Mirror Is Billing Truth, and the Partner Funnel Is Derived From It at Read Time (MUT-581, epic MUT-579; builds on ADR-374, ADR-165)
+**Date:** 2026-12-02
+
+**Context:** Basel sets partner rewards offline and wants the numbers to back them (MUT-579, 2026-11-07). The billing mirror kept subscription state but no paid amounts.
+
+**Decision:**
+1. **Mirror.** `billing_invoices`: one row per paid provider invoice (unique `providerInvoiceId`), for everyone, provider-neutral (MUT-700): `amountNet` (paid less its tax, minor units), `tax`, `currency`, `interval` (month/year from the line's period), `paidAt`, `refundedAmount` (cumulative, tax included, only grows, capped by CHECK), `disputedAt` (first kept), `payerCustomerId`, `cardFingerprint`, the charge and payment-intent ids. $0 invoices are not payments and get no row.
+2. **Writes.** `invoice.paid` (after the subscription sync) upserts the row, then reads the payment's details (charge, card fingerprint, refunds or a dispute that came first) through the gateway: a refusal leaves them empty, a transient failure makes Stripe redeliver. `charge.refunded` and `charge.dispute.created` (added to the handled events and the runbook) attach by charge or payment intent; one that arrives before its invoice is caught by the invoice's details read, so order never matters. The same module serves the operator-run backfill (`npm run billing:invoices-backfill`, dry run by default, idempotent).
+3. **PAYING.** The first paid invoice of a referred person moves the referral to PAYING with its paid time, inside the 90-day window. This replaces ADR-374 §7's interim subscription rule.
+4. **Report at read time.** No stored milestones. The store returns facts per person (one SQL each for referrals and the organic baseline: invoices, revenue per currency, subscription states, the four flags); `partners/report.ts` derives milestones (first and second payment, retained 30/60/90 known only once the day has come, churn when no subscription is active or trialing, refunded), the per-partner rows (by `partnerKey`, so a deleted partner's row stays), the totals and the organic row (accounts created in the range with no referral; VOID referrals are neither organic nor counted for the partner, shown as `void`). Revenue is net of tax and of each refund's net share, per currency, never summed across currencies (ADR-004). "Earned" = paid twice and retained 60 days. Each referral carries its source (Basel's D-1 answer).
+5. **Flags, never blocking.** Same card fingerprint as the partner's; member or co-owner of a profile the partner owns; more than 10 referrals in the calendar month (UTC); the partner pays for a profile the client owns.
+6. **Operator only.** `GET /v1/operator/partners`, `…/{partnerId}/referrals`, `…/export.csv` behind the operator gate and `PARTNER_PROGRAM`; clients appear only as an HMAC of their id under the session pepper (not a separate secret: one less key to hold, and the pepper already never leaves the server); the CSV (UTF-8 with a BOM) has no name or address column, needs the passkey step-up like the usage export, and is audited `partner_report.exported`.
+7. **Purge (ADR-188).** A deleted person's invoices stay as payment truth with no person, card or payer.
+
+**Alternatives considered:** storing milestone columns (they go stale and need a job; derived is always right); reading Stripe at report time (slow, rate-limited, and not provider-neutral); a separate export secret (the plan's `PARTNER_EXPORT_SECRET`; the pepper does the job).
+

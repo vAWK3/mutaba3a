@@ -277,13 +277,14 @@ const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 254)
  * Asks for a signup link as the /signup page does (Turnstile's always-pass test secret on this dev API), reads the
  * mail from the memory outbox, and returns the /setup link the person would click.
  */
-export async function requestSignup(locale: 'en' | 'ar', label: string): Promise<{ email: string; setupLink: string }> {
+export async function requestSignup(locale: 'en' | 'ar', label: string, partnerCode?: string): Promise<{ email: string; setupLink: string }> {
   const { apiOrigin, portalOrigin, adminToken } = liveState();
   const email = signupAddress(label);
   const res = await fetch(`${apiOrigin}/v1/signups`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: portalOrigin, 'x-forwarded-for': randomIp() },
-    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+    // MUT-580: the /join code rides the request, as the /join page sends it.
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token', ...(partnerCode ? { partnerCode } : {}) }),
   });
   expect(res.status, `signup ${await res.clone().text()}`).toBe(202);
   let link: string | undefined;

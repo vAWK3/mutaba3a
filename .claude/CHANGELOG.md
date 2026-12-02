@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-02 — Paid-invoice mirror and the partner report, server (MUT-581, epic MUT-579, API 1.238.0-mut581, ADR-375)
+Stacked on MUT-580. **Migration `20261202150000_mut581_billing_invoices`** (additive: one table). **Stripe: the webhook endpoint must also send `charge.refunded` and `charge.dispute.created`** (runbook §1.7 step 4). The report routes are dark with `PARTNER_PROGRAM`; the mirror runs for everyone.
+- **Mirror** `billing_invoices` from `invoice.paid` (`billing/stripe/invoice-mirror.ts`, shared with `npm run billing:invoices-backfill`): net, tax, currency, interval, paid time, payer, card fingerprint, charge and payment intent; refunds and disputes attach by charge (`charge.refunded`, `charge.dispute.created`), in any order. Gateway: `paidInvoiceDetails`, `listPaidInvoices`.
+- **PAYING** on the first paid invoice (MUT-580's interim subscription rule removed).
+- **Report:** `GET /v1/operator/partners?from&to` (per-partner rows with source counts, totals, organic), `GET /v1/operator/partners/{partnerId}/referrals` (anonymous client ids, milestones, flags), `GET /v1/operator/partners/export.csv` (step-up, audited, no name/email). `partners/{facts,report}.ts`; facts from one SQL per list (`prisma-partners.ts reportFacts`), memory in TS.
+- **Purge:** invoices stay, with no person, card or payer.
+- **Tests.** `invoice-mirror.test.ts`, `partners/__tests__/report.test.ts`, `routes-partner-report.test.ts`, `store-contract-billing-invoices.ts` (memory + Postgres), `migration-mut581.test.ts`, route-security pins, the runbook pin. QA: `portal-live.partners.paid-invoice-mirror` (Stripe sandbox).
+
 ## 2026-12-02 — Partner attribution, server (MUT-580, epic MUT-579, API 1.237.0-mut580, ADR-374)
 Server only, dark behind `PARTNER_PROGRAM` (default off). **Migration `20261202140000_mut580_partner_referrals`** (additive: `partner_links`, `referrals`, `account_setup_tokens.partnerLinkId`). Plan `.claude/designs/mut-579/plan.md` and the MUT-580 ticket.
 - **Partner flag** `partner_program` (features.ts) + env `PARTNER_PROGRAM`. `/v1/me.user.partner: true` for an active partner while it is on.

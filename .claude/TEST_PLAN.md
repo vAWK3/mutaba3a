@@ -5483,3 +5483,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Store contract (memory + Postgres): `store-contract-partners.ts` (links, race, rotation, record, override, counts, PAYING, expiry, redeem and provisioning in-transaction, purge both sides). Migration: `migration-mut580.test.ts`. Pins: `route-security.test.ts`.
 - QA: `portal-selfservice.partners.partner-attribution` (API-level spec on the self-service stack).
 
+## Paid-invoice mirror and partner report, server (2026-12-02, MUT-581)
+- `billing/stripe/__tests__/invoice-mirror.test.ts`: fields, one row per invoice (replay, late event), $0, partial/full refund, refund before invoice, dispute first date, details refused vs transient, PAYING on first paid invoice, backfill dry run/apply/idempotent.
+- `partners/__tests__/report.test.ts`: milestones on a fake clock (first, second, 30/60/90 null before due, churn, refund), net revenue, funnel columns, per-partner rows, organic, CSV columns.
+- `routes-partner-report.test.ts`: report, referrals (anonymous), CSV (no email, audited, step-up), operators only, dark.
+- Store contract (memory + Postgres): `store-contract-billing-invoices.ts` (upsert rules, purge, report facts and the four flags). Migration: `migration-mut581.test.ts`.
+- QA: `portal-live.partners.paid-invoice-mirror` (Stripe sandbox).
+
