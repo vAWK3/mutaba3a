@@ -330,7 +330,7 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 27;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 28;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every

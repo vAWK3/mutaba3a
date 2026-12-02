@@ -35263,7 +35263,7 @@ export interface components {
             code: string;
             /**
              * Format: uri
-             * @example https://app.mtb3a.com/join/7K3QW9XH2M
+             * @example https://app.example.test/join/7K3QW9XH2M
              */
             url: string;
             qrSvg?: string;

@@ -6860,7 +6860,7 @@ export const ReferralStatusSchema = z.enum(['SIGNED_UP', 'PAYING', 'EXPIRED', 'V
 export const PartnerLinkSchema = z
   .object({
     code: z.string().openapi({ example: '7K3QW9XH2M' }),
-    url: z.string().url().openapi({ example: 'https://app.mtb3a.com/join/7K3QW9XH2M' }),
+    url: z.string().url().openapi({ example: 'https://app.example.test/join/7K3QW9XH2M' }),
     /** MUT-583: the link's QR code as SVG, on GET /v1/partner only (the operator's views omit it). Since 1.239.0. */
     qrSvg: z.string().optional(),
   })

@@ -21,7 +21,7 @@ const VERSION = '2026-12-02';
 const CAFE = '11111111-1111-4111-8111-111111111111';
 const TRIAL = '22222222-2222-4222-8222-222222222222';
 const GONE = '33333333-3333-4333-8333-333333333333';
-const LINK = { code: '7K3QW9XH2M', url: 'https://app.mtb3a.com/join/7K3QW9XH2M', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="7" height="7"/></svg>' };
+const LINK = { code: '7K3QW9XH2M', url: 'https://app.example.test/join/7K3QW9XH2M', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="7" height="7"/></svg>' };
 
 const accepted = (over: Partial<PartnerView> = {}): PartnerView => ({
   termsAccepted: true,
@@ -71,7 +71,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
   vi.stubGlobal('matchMedia', matchMediaFor(false));
-  vi.stubGlobal('__TERMS_URL__', 'https://mtb3a.com/terms');
+  vi.stubGlobal('__TERMS_URL__', 'https://example.test/terms');
   tracked.viewed.mockClear();
   tracked.copied.mockClear();
 });
@@ -85,7 +85,7 @@ describe('tabs (AC1)', () => {
   it('a partner sees Clients · n | Partner; the Partner tab lives in the URL', async () => {
     const { user, router } = open('/client-books');
     const tabs = await screen.findByRole('tablist', { name: 'Client books' });
-    await within(tabs).findByRole('tab', { name: /Clients · 2/ });
+    await within(tabs).findByRole('tab', { name: /Clients\s*·\s*2/ });
     await user.click(within(tabs).getByRole('tab', { name: 'Partner' }));
     await waitFor(() => expect(locationOf(router)).toBe('/client-books?view=partner'));
     expect(await screen.findByTestId('partner-tab')).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('terms (AC2)', () => {
     const card = await screen.findByTestId('partner-terms');
     expect(card).toHaveTextContent('Partner terms');
     expect(card).toHaveTextContent('Version of December 2026');
-    expect(within(card).getByRole('link', { name: 'Read the terms' })).toHaveAttribute('href', 'https://mtb3a.com/partner-terms?lang=en');
+    expect(within(card).getByRole('link', { name: 'Read the terms' })).toHaveAttribute('href', 'https://example.test/partner-terms?lang=en');
     expect(screen.queryByTestId('partner-link')).not.toBeInTheDocument();
     await user.click(within(card).getByRole('button', { name: 'I accept the terms' }));
     expect(await screen.findByTestId('partner-link')).toBeInTheDocument();
@@ -143,8 +143,9 @@ describe('terms (AC2)', () => {
 describe('the link card (AC3)', () => {
   it('Copy link confirms on the button and announces it; method copy', async () => {
     const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText }, platform: 'Win32' });
     const { user } = open();
+    // userEvent.setup() (in renderPortal) installs its own clipboard, so the test's goes in after it.
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText }, platform: 'Win32' });
     await user.click(await screen.findByRole('button', { name: 'Copy link' }));
     expect(writeText).toHaveBeenCalledWith(LINK.url);
     expect(await screen.findByRole('button', { name: '✓ Copied' })).toBeInTheDocument();
@@ -152,8 +153,8 @@ describe('the link card (AC3)', () => {
   });
 
   it('clipboard blocked: the URL is selected and the button says Press Ctrl+C', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) }, platform: 'Win32' });
     const { user } = open();
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) }, platform: 'Win32' });
     await user.click(await screen.findByRole('button', { name: 'Copy link' }));
     expect(await screen.findByRole('button', { name: 'Press Ctrl+C' })).toBeInTheDocument();
     expect(tracked.copied).not.toHaveBeenCalled();
@@ -161,8 +162,9 @@ describe('the link card (AC3)', () => {
 
   it('desktop: Copy message copies the ready message (MTB3A in English) with the link', async () => {
     const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText }, platform: 'MacIntel' });
     const { user } = open();
+    // userEvent.setup() (in renderPortal) installs its own clipboard, so the test's goes in after it.
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText }, platform: 'MacIntel' });
     await user.click(await screen.findByRole('button', { name: 'Copy message' }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('MTB3A'));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(LINK.url));

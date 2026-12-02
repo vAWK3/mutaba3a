@@ -58,7 +58,7 @@ const referrals: PartnerReferralList = {
 };
 const account: OperatorAccountPartner = {
   referral: null,
-  partner: { active: true, link: { code: 'ABC', url: 'https://app.mtb3a.com/join/ABC' }, counts: { signedUp: 3, paying: 1, expired: 0, void: 1 }, terms: { version: '2026-12-02', acceptedAt: '2026-12-01T10:00:00.000Z', current: true } },
+  partner: { active: true, link: { code: 'ABC', url: 'https://app.example.test/join/ABC' }, counts: { signedUp: 3, paying: 1, expired: 0, void: 1 }, terms: { version: '2026-12-02', acceptedAt: '2026-12-01T10:00:00.000Z', current: true } },
 };
 
 function portal(extra: Record<string, Handler> = {}, who: Me = operator()) {
@@ -69,7 +69,7 @@ function portal(extra: Record<string, Handler> = {}, who: Me = operator()) {
     'GET /v1/operator/partners': () => ok(report),
     [`GET /v1/operator/partners/${SAMIR}/referrals`]: () => ok(referrals),
     [`GET /v1/operator/accounts/${SAMIR}/partner`]: () => ok(account),
-    [`POST /v1/operator/accounts/${SAMIR}/partner-link/rotate`]: () => ok({ code: 'NEW', url: 'https://app.mtb3a.com/join/NEW' }),
+    [`POST /v1/operator/accounts/${SAMIR}/partner-link/rotate`]: () => ok({ code: 'NEW', url: 'https://app.example.test/join/NEW' }),
     'GET /v1/operator/partners/export.csv': () => new Response('﻿a,b\r\n', { status: 200, headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="partners-2026-01-01-2026-12-02.csv"' } }),
     'POST /v1/operator/step-up/options': () => ok(CHALLENGE),
     'POST /v1/operator/step-up': () => ok({ stepUpUntil: FRESH }),

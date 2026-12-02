@@ -55,8 +55,11 @@ export async function downloadQr(svg: string, code: string): Promise<void> {
   canvas.height = PNG_SIDE;
   const context = canvas.getContext('2d');
   if (!context) return;
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, PNG_SIDE, PNG_SIDE);
+  const plate = getComputedStyle(document.documentElement).getPropertyValue('--qr-plate').trim();
+  if (plate) {
+    context.fillStyle = plate;
+    context.fillRect(0, 0, PNG_SIDE, PNG_SIDE);
+  }
   const pad = Math.round(PNG_SIDE * PLATE);
   context.imageSmoothingEnabled = false;
   context.drawImage(image, pad, pad, PNG_SIDE - 2 * pad, PNG_SIDE - 2 * pad);
