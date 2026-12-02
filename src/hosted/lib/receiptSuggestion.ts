@@ -19,7 +19,7 @@ import type { HostedExpenseFormValues } from '../components/expenseForm/useHoste
 export type ReceiptSuggestion = components['schemas']['ReceiptSuggestion'];
 
 /** The form fields a suggestion can fill, as the review page hints them. */
-export type SuggestedField = 'date' | 'amount' | 'currency' | 'vendor' | 'vat' | 'allocationNumber';
+export type SuggestedField = 'date' | 'amount' | 'currency' | 'vendor' | 'vat' | 'allocationNumber' | 'category';
 
 /** Below this, the hint says the reader was unsure (display only). */
 export const LOW_CONFIDENCE = 0.5;
@@ -28,6 +28,8 @@ export interface SuggestionPrefill {
   values: Partial<HostedExpenseFormValues>;
   /** The fields filled, with the reader's confidence in each. */
   prefilled: Partial<Record<SuggestedField, number>>;
+  /** MUT-1011: the filled fields the AI read (source `ai`): their hint always says to check them. */
+  fromAi: Partial<Record<SuggestedField, true>>;
   /** A total in a currency the portal doesn't offer (A14): shown as a hint beside the empty amount. */
   unsupported: { currency: string; amount: string | null } | null;
   /** MUT-302 (D6): a VAT amount the receipt showed without a usable rate, in the form's currency digits; else null. */
@@ -58,9 +60,10 @@ export function suggestionToFormValues(
 ): SuggestionPrefill {
   const values: Partial<HostedExpenseFormValues> = {};
   const prefilled: Partial<Record<SuggestedField, number>> = {};
+  const fromAi: Partial<Record<SuggestedField, true>> = {};
   let unsupported: SuggestionPrefill['unsupported'] = null;
   let vatRead: string | null = null;
-  if (!suggested) return { values, prefilled, unsupported, vatRead };
+  if (!suggested) return { values, prefilled, fromAi, unsupported, vatRead };
 
   if (suggested.date) {
     values.occurredAt = suggested.date.value;
@@ -106,5 +109,34 @@ export function suggestionToFormValues(
     }
   }
 
-  return { values, prefilled, unsupported, vatRead };
+  // MUT-1010: a category of this profile the AI picked (the server leaves out one that is no longer live).
+  if (suggested.categoryId) {
+    values.categoryId = suggested.categoryId.value;
+    prefilled.category = suggested.categoryId.confidence;
+  }
+
+  const sources: Record<SuggestedField, string | undefined> = {
+    date: suggested.date?.source,
+    amount: suggested.totalMinor?.source,
+    currency: suggested.currency?.source,
+    vendor: suggested.vendorName?.source,
+    vat: suggested.vatRateBasisPoints?.source,
+    allocationNumber: suggested.allocationNumber?.source,
+    category: suggested.categoryId?.source,
+  };
+  for (const field of Object.keys(prefilled) as SuggestedField[]) if (sources[field] === 'ai') fromAi[field] = true;
+
+  return { values, prefilled, fromAi, unsupported, vatRead };
+}
+
+/** An OCR total under this is worth a second read (the server's RECEIPT_AI_RECHECK_THRESHOLD, provisional until MUT-1007). */
+const RECHECK_BELOW = 0.85;
+
+/**
+ * MUT-1011: whether OCR left a gap the AI read would fill: date, total or vendor missing, or an OCR total it was unsure
+ * of. The review's offer shows only then (ux §3.1). A total from a QR, a PDF's text or the AI is not a gap.
+ */
+export function aiReadGap(suggested: ReceiptSuggestion | null | undefined): boolean {
+  if (!suggested?.date || !suggested.totalMinor || !suggested.vendorName) return true;
+  return suggested.totalMinor.source === 'ocr' && suggested.totalMinor.confidence < RECHECK_BELOW;
 }
