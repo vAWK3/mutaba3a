@@ -10,6 +10,7 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
+import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { useToast } from '../../components/Toast';
 import { AlertIcon, LockIcon } from '../../components/Icons';
@@ -153,6 +154,8 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   {t('hosted.receipts.review.reading')}
                 </p>
               )}
+              {/* MUT-1011: the one-line offer to fill the gaps with AI, only while OCR left one. */}
+              {!asBill && <ReceiptAiOffer profileId={profile.id} receipt={receipt.data} />}
               {offerBill && (
                 <SegmentedTabs<'expense' | 'bill'>
                   className="hp-receipt-save-as"
@@ -201,20 +204,25 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
   const { form, categoriesLoading, errorLabels, picks } = expenseForm;
   // Before the late suggestion, so a value the receipt reads in the same answer still wins over the vendor's.
   useLateVendorDefaults(form, receipt.vendorDefaults, readFields, profile.firm, vendorFilled, setVendorFilled);
-  const late = useLateSuggestion(form, receipt.suggested, profile.firm, vendorFilled);
+  const late = useLateSuggestion(form, receipt.suggested, profile.firm, vendorFilled, prefill.values);
   const current = useWatch({ control: form.control, name: SUGGESTED_FORM_FIELDS });
   // MUT-775: the category the vendor filled, while the field still holds it (its hint and the autofill underline).
   const categoryId = useWatch({ control: form.control, name: 'categoryId' });
   const categoryFilled = vendorFilled.categoryId !== undefined && categoryId === vendorFilled.categoryId;
+  // MUT-1010/1011: the category the AI picked, while the field still holds it (the same underline, not the vendor's hint).
+  const aiCategory = late?.values.categoryId ?? prefill.values.categoryId;
+  const categoryFromAi = !categoryFilled && aiCategory !== undefined && categoryId === aiCategory;
 
   const hints = useMemo(() => {
     const out: Partial<Record<HostedExpenseHintField, string>> = {};
-    const fromReceipt = (confidence: number) => t(confidence < LOW_CONFIDENCE ? 'hosted.receipts.review.fromReceiptUnsure' : 'hosted.receipts.review.fromReceipt');
+    // MUT-1011: a field the AI read always says to check it, whatever its confidence; its category reads like any prefilled one (ux §3.6).
+    const checkAi = (field: SuggestedField, fromAi: SuggestionPrefill['fromAi']) => (field === 'category' ? undefined : fromAi[field]);
+    const fromReceipt = (confidence: number, ai?: true) => t(confidence < LOW_CONFIDENCE || ai ? 'hosted.receipts.review.fromReceiptUnsure' : 'hosted.receipts.review.fromReceipt');
     const receiptSays = (unsupported: NonNullable<SuggestionPrefill['unsupported']>) =>
       unsupported.amount
         ? t('hosted.receipts.review.receiptSays', { currency: unsupported.currency, amount: unsupported.amount })
         : t('hosted.receipts.review.receiptSaysCurrency', { currency: unsupported.currency });
-    for (const [field, confidence] of Object.entries(prefill.prefilled) as [HostedExpenseHintField, number][]) out[field] = fromReceipt(confidence);
+    for (const [field, confidence] of Object.entries(prefill.prefilled) as [SuggestedField, number][]) out[field] = fromReceipt(confidence, checkAi(field, prefill.fromAi));
     // A14: what the receipt said, beside the amount the form leaves empty.
     if (prefill.unsupported) out.amount = receiptSays(prefill.unsupported);
     // MUT-302 (D6): a VAT amount with no usable rate is only said, beside the empty rate.
@@ -226,13 +234,14 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       const now = Object.fromEntries(SUGGESTED_FORM_FIELDS.map((name, i) => [name, current[i]]));
       for (const [field, confidence] of Object.entries(late.prefilled) as [SuggestedField, number][]) {
         const name = FORM_FIELD_OF[field];
-        if (late.values[name] !== undefined && now[name] === late.values[name]) out[field] = fromReceipt(confidence);
+        if (late.values[name] !== undefined && now[name] === late.values[name]) out[field] = fromReceipt(confidence, checkAi(field, late.fromAi));
       }
       if (late.unsupported && !out.amount && now.amount === '') out.amount = receiptSays(late.unsupported);
       if (late.vatRead && !out.vat && now.vatTreatment === '') out.vat = t('hosted.receipts.review.vatRead', { amount: late.vatRead });
     }
     return out;
   }, [prefill, late, current, categoryFilled, t]);
+
 
   const reviewPath = (id: string) => `/p/${profile.id}/expenses/receipts/${id}`;
 
@@ -310,7 +319,7 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       <form id={FORM_ID} onSubmit={picks.guard(form.handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={!writable}>
           {/* MUT-775 (motion-autofill): the peach underline under the category the vendor filled, keyed so a late fill replays it. */}
-          <div className="hp-autofill-scope" data-autofill={categoryFilled ? 'category' : undefined} key={categoryFilled ? `fill-${vendorFilled.categoryId}` : 'none'}>
+          <div className="hp-autofill-scope" data-autofill={categoryFilled || categoryFromAi ? 'category' : undefined} key={categoryFilled || categoryFromAi ? `fill-${categoryId}` : 'none'}>
           <HostedExpenseFields
             expenseForm={expenseForm}
             profileId={profile.id}
@@ -346,11 +355,11 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
 }
 
 /** The suggestion's fields as the form names them. */
-const FORM_FIELD_OF = { date: 'occurredAt', amount: 'amount', currency: 'currency', vendor: 'vendor', vat: 'vatTreatment', allocationNumber: 'allocationNumber' } as const satisfies Record<SuggestedField, keyof HostedExpenseFormValues>;
-const SUGGESTED_FORM_FIELDS = ['occurredAt', 'amount', 'currency', 'vendor', 'vatTreatment', 'allocationNumber'] as const;
+const FORM_FIELD_OF = { date: 'occurredAt', amount: 'amount', currency: 'currency', vendor: 'vendor', vat: 'vatTreatment', allocationNumber: 'allocationNumber', category: 'categoryId' } as const satisfies Record<SuggestedField, keyof HostedExpenseFormValues>;
+const SUGGESTED_FORM_FIELDS = ['occurredAt', 'amount', 'currency', 'vendor', 'vatTreatment', 'allocationNumber', 'categoryId'] as const;
 type SuggestedFormField = (typeof SUGGESTED_FORM_FIELDS)[number];
 /** Fields that start empty: filled only while still empty. The date and currency always hold a value: filled while it is still the default. */
-const STARTS_EMPTY: readonly SuggestedFormField[] = ['amount', 'vendor', 'allocationNumber'];
+const STARTS_EMPTY: readonly SuggestedFormField[] = ['amount', 'vendor', 'allocationNumber', 'categoryId'];
 
 /**
  * MUT-303 (review #1): vendor defaults that arrive after the page opened (the server finished reading and the read
@@ -407,8 +416,16 @@ function useLateVendorDefaults(
  * still untouched (the effect re-runs when submitting ends). MUT-302: a read rate fills the VAT row only while the
  * person hasn't touched it and it still records none. Returns the late suggestion, for hints.
  */
-function useLateSuggestion(form: HostedExpenseForm['form'], suggested: ExpenseReceipt['suggested'], firm: boolean, vendorFilled: { vatTreatment?: string } = {}): SuggestionPrefill | null {
+function useLateSuggestion(
+  form: HostedExpenseForm['form'],
+  suggested: ExpenseReceipt['suggested'],
+  firm: boolean,
+  vendorFilled: { vatTreatment?: string } = {},
+  initial: Partial<HostedExpenseFormValues> = {},
+): SuggestionPrefill | null {
   const changed = useRef(new Set<string>());
+  // MUT-1011: the amount a suggestion put in the form last, so the AI's re-check may replace it while nobody has touched it.
+  const suggestedAmount = useRef(initial.amount);
   useEffect(() => {
     const subscription = form.watch((_values, { name, type }) => {
       if (type === 'change' && name) changed.current.add(name);
@@ -433,12 +450,17 @@ function useLateSuggestion(form: HostedExpenseForm['form'], suggested: ExpenseRe
       return !changed.current.has(name) && !state.isDirty && !state.isTouched;
     };
     const fillable = (name: SuggestedFormField) => untouched(name) && (!STARTS_EMPTY.includes(name) || !form.getValues(name));
-    for (const name of ['occurredAt', 'currency', 'vendor', 'allocationNumber'] as const) {
+    for (const name of ['occurredAt', 'currency', 'vendor', 'allocationNumber', 'categoryId'] as const) {
       const value = late.values[name];
       if (value !== undefined && fillable(name)) form.setValue(name, value);
     }
-    // An amount read in another currency than the one the form now holds would be the wrong number.
-    if (late.values.amount !== undefined && fillable('amount') && form.getValues('currency') === late.values.currency) form.setValue('amount', late.values.amount);
+    // An amount read in another currency than the one the form now holds would be the wrong number. MUT-1011: the amount a
+    // suggestion filled earlier (OCR's, unsure) is replaced by the AI's re-check while the person hasn't touched it.
+    const amountOpen = untouched('amount') && (!form.getValues('amount') || form.getValues('amount') === suggestedAmount.current);
+    if (late.values.amount !== undefined && amountOpen && form.getValues('currency') === late.values.currency) {
+      form.setValue('amount', late.values.amount);
+      suggestedAmount.current = late.values.amount;
+    }
     // MUT-303 (R5): a VAT the vendor filled is a default too; what the receipt read replaces it.
     const vatOpen = form.getValues('vatTreatment') === '' || (vendorFilled.vatTreatment !== undefined && form.getValues('vatTreatment') === vendorFilled.vatTreatment);
     if (late.values.vatTreatment && late.values.vatRate !== undefined && untouched('vatTreatment') && !changed.current.has('vatRate') && vatOpen) {
