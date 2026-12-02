@@ -348,13 +348,17 @@ export default {
         'netlify.toml',
         'scripts/prerender-web.mjs',
         'scripts/prerender/**',
+        'src/pages/landing/help/**',
+        'src/content/help/**',
         '!scripts/prerender/__tests__/**',
         '!src/**/__tests__/**',
       ],
-      // support/web-built.mjs: npm run build:web, then dist-web served like Netlify without the SPA fallback (a real 404)
+      // support/web-built.mjs: npm run build:web, then dist-web served like Netlify without the SPA fallback (a real 404).
+      // VITE_HELP_DRAFTS=1 builds the help centre's draft pages too (MUT-692), so its templates are recorded before
+      // any page is published; production never sets it.
       baseURL: 'http://127.0.0.1:5189',
       attachURL: 'http://127.0.0.1:5189',
-      start: { cmd: `${HEAP_CAPPED} node qa/support/web-built.mjs`, env: { ...TELEMETRY_OFF } },
+      start: { cmd: `${HEAP_CAPPED} node qa/support/web-built.mjs`, env: { ...TELEMETRY_OFF, VITE_HELP_DRAFTS: '1' } },
       ready: 'http://127.0.0.1:5189/robots.txt',
       personas: {},
     },

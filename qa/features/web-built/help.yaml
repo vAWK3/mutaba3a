@@ -1,0 +1,48 @@
+app: web-built
+area: help
+title: The help centre (MUT-692)
+tier: secondary
+paths:
+  - src/pages/landing/help/**
+  - src/content/help/**
+  - src/pages/landing/seo/pages.ts
+  - src/pages/landing/seo/seoFiles.ts
+  - netlify.toml
+features:
+  - id: index
+    title: The help index lists each topic's pages, and a page opens with its answer, its source and the support address
+    tier: secondary
+    tickets: [MUT-692]
+    steps:
+      - With JavaScript off, open /help and /en/help
+      - Open /help, then the allocation number page from its topic card
+      - Open the questions page from the topic list and go through it with the keyboard
+      - Check the page in light and dark, and at 375 px wide
+    expect:
+      - The index shows its heading and the topic cards in Arabic, right to left, before any script runs; /en/help in English
+      - The page shows its title, the one-sentence answer, the Tax Authority source link and the support address
+      - The topic list marks the open page; each question has its own heading
+      - The skip link is the first stop and the switch, the topic list and the source are reachable by keyboard
+      - No unexpected accessibility rule fires in light or dark, and nothing scrolls sideways at 375 px
+  - id: language-switch
+    title: The switch moves between the page's own languages; a page without Hebrew offers Arabic or English
+    tier: secondary
+    tickets: [MUT-692]
+    steps:
+      - On the allocation number page, switch to English, then to Hebrew
+      - Open the receipts page and look at the switch
+      - Open the receipts page under /he/help
+    expect:
+      - English opens /en/help/<page> left to right; Hebrew opens /he/help/<page> right to left with Hebrew interface text
+      - The receipts page's switch offers Arabic and English only
+      - /he/help/<receipts page> stays at its address, is noindex, and offers العربية and English, each opening the page
+  - id: not-found
+    title: An unknown help address answers a real 404 in the language of its path
+    tier: secondary
+    tickets: [MUT-692]
+    steps:
+      - Open /help/no-such-page, /en/help/no-such-page and /he/help/no-such-page
+      - Follow the Hebrew page's link
+    expect:
+      - Each answers 404 with its heading in Arabic, English and Hebrew respectively, and the support address
+      - The Hebrew link opens the Hebrew help index

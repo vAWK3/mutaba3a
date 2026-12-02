@@ -87,7 +87,9 @@ test('robots.txt names the sitemap, and every sitemap page answers', { tag: '@we
     expect(response?.status()).toBe(200);
     const xml = (await response?.text()) ?? '';
     locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
-    expect(locs.map((loc) => new URL(loc).pathname)).toEqual(['/', '/en/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
+    // The help pages (MUT-692) follow their own files; web-built.help covers them
+    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?help(?:\/|$)/.test(path));
+    expect(site).toEqual(['/', '/en/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
     expect(xml.match(/hreflang="x-default"/g)?.length).toBe(locs.length);
   });
   await step('Every listed page answers here with its own canonical', async () => {
