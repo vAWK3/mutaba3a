@@ -2,15 +2,21 @@
   "0.7.0": {
     "en": [
       "Accountants: add a customer and take their card in the same step, with the monthly and yearly price shown before paying.",
+      "Accountants: Client books puts the clients who need you first, with each one's VAT status, last filed period, and invoice and receipt counts.",
+      "Accountants can read a client's invoices.",
       "Accountants now open straight to Client books.",
       "Add a client from the Clients page.",
-      "Add and edit your expense categories."
+      "Add and edit your expense categories.",
+      "Add a phone number to your account."
     ],
     "ar": [
       "للمحاسبين: أضف عميلًا وخذ بطاقته في الخطوة نفسها، مع عرض السعر الشهري والسنوي قبل الدفع.",
+      "للمحاسبين: تعرض «دفاتر العملاء» أولًا العملاء الذين يحتاجونك، مع حالة ضريبة القيمة المضافة لكل منهم وآخر فترة قُدّمت وعدد الفواتير والإيصالات.",
+      "يستطيع المحاسب قراءة فواتير عميله.",
       "يفتح حساب المحاسب الآن على «دفاتر العملاء» مباشرة.",
       "أضف عميلًا من صفحة «العملاء».",
-      "أضف فئات المصاريف وعدّلها."
+      "أضف فئات المصاريف وعدّلها.",
+      "أضف رقم هاتفك إلى حسابك."
     ]
   },
   "0.6.0": {
