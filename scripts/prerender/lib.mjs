@@ -7,6 +7,8 @@ import { localizedPath } from '../../src/pages/landing/seo/languages.ts';
 import { applyHead, cardImageAlt, pageHead } from '../../src/pages/landing/seo/head.ts';
 import { sitePages } from '../../src/pages/landing/seo/pages.ts';
 import { outputFile } from '../../src/pages/landing/seo/seoFiles.ts';
+import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts';
+import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
 
 export { outputFile };
 
@@ -40,23 +42,55 @@ export function homeCardAlt(arabic) {
 }
 
 /**
- * Every page × each of its own languages, with its URL, output file and head. Throws when a page lists a
- * language with no dictionary, or a text is missing.
+ * The help centre's page files and review record (MUT-692), read from `contentDir` (`src/content/help`). Drafts
+ * count only when `env.VITE_HELP_DRAFTS` is "1" (the QA build). Throws when a page file has a problem, so the build
+ * never skips a page silently.
  */
-export function prerenderPlan({ termsVersions, origin, dictionaries }) {
+export function readHelpCatalog(contentDir, env = process.env) {
+  const pagesDir = join(contentDir, 'pages');
+  const files = existsSync(pagesDir)
+    ? readdirSync(pagesDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(pagesDir, name), 'utf8')) }))
+    : [];
+  const reviewsFile = join(contentDir, 'reviews.json');
+  const reviews = existsSync(reviewsFile) ? JSON.parse(readFileSync(reviewsFile, 'utf8')) : [];
+  const catalog = helpCatalog({ files, reviews, includeDrafts: env[HELP_DRAFTS_ENV] === '1' });
+  const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
+  if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join('\n  - ')}`);
+  return catalog;
+}
+
+/** The help centre's registry entries (MUT-692) for `sitePages`, from `src/content/help`. */
+export function readHelpSeoPages(contentDir, env = process.env) {
+  return helpSeoPages(readHelpCatalog(contentDir, env));
+}
+
+/** A page's head title and description in `language`: its own text (help pages), else its i18n keys. */
+function pageText(page, language, dictionaries) {
+  const own = page.text?.[language];
+  if (own) return own;
+  const dictionary = dictionaries[language];
+  if (!dictionary) throw new Error(`${page.path} lists ${language}, which has no dictionary`);
+  return {
+    title: translate(dictionary, page.titleKey, page.vars, language),
+    description: translate(dictionary, page.descriptionKey, page.vars, language),
+  };
+}
+
+/**
+ * Every page × each of its own languages (and its noindex languages, MUT-692), with its URL, output file and head.
+ * Throws when a page lists a language with no dictionary and no text of its own, or a text is missing.
+ */
+export function prerenderPlan({ termsVersions, origin, dictionaries, help = [] }) {
   const arabic = dictionaries.ar;
   if (!arabic) throw new Error('the Arabic dictionary is missing');
   const imageAlt = homeCardAlt(arabic);
-  return sitePages({ termsVersions }).flatMap((page) =>
-    page.languages.map((language) => {
-      const dictionary = dictionaries[language];
-      if (!dictionary) throw new Error(`${page.path} lists ${language}, which has no dictionary`);
+  return sitePages({ termsVersions, help }).flatMap((page) =>
+    [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
       const urlPath = localizedPath(page.path, language);
-      const head = pageHead(page, language, origin, {
-        title: translate(dictionary, page.titleKey, page.vars, language),
-        description: translate(dictionary, page.descriptionKey, page.vars, language),
-        imageAlt,
-      });
+      const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });
       return { page, language, urlPath, file: outputFile(urlPath), head };
     }),
   );

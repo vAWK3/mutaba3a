@@ -1,0 +1,70 @@
+{
+  "slug": "what-is-an-allocation-number",
+  "type": "explainer",
+  "cluster": "allocation",
+  "status": "draft",
+  "languages": ["ar", "en", "he"],
+  "title": {
+    "ar": "ما هو رقم التخصيص للفاتورة الضريبية؟",
+    "en": "What is an allocation number?",
+    "he": "מהו מספר הקצאה לחשבונית?"
+  },
+  "description": {
+    "ar": "رقم التخصيص رقم تمنحه سلطة الضرائب للفاتورة الضريبية. ما معناه، ولمن يلزم، وأين يظهر على الفاتورة.",
+    "en": "An allocation number is issued by the Tax Authority for a tax invoice. What it means, who needs it and where it appears.",
+    "he": "מספר הקצאה הוא מספר שרשות המסים מקצה לחשבונית מס. מה משמעותו, מי צריך אותו ואיפה הוא מופיע."
+  },
+  "lead": {
+    "ar": "رقم التخصيص رقم من تسع خانات تمنحه سلطة الضرائب للفاتورة الضريبية. يحتاجه المشتري ليخصم ضريبة المدخلات عن هذه الفاتورة.",
+    "en": "An allocation number is a nine-digit number the Tax Authority issues for a tax invoice. The buyer needs it to deduct the input VAT on that invoice.",
+    "he": "מספר הקצאה הוא מספר בן תשע ספרות שרשות המסים מקצה לחשבונית מס. הקונה זקוק לו כדי לנכות את מס התשומות בגין החשבונית."
+  },
+  "blocks": [
+    { "kind": "h2", "text": { "ar": "ماذا يعني", "en": "What it means", "he": "מה משמעותו" } },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تطلب الفاتورة الرقم من سلطة الضرائب عند إصدارها، وتمنحه السلطة لتلك الفاتورة وحدها.",
+          "en": "The number is requested from the Tax Authority when the invoice is issued, and it belongs to that invoice only.",
+          "he": "המספר מתבקש מרשות המסים בעת הוצאת החשבונית, ומוקצה לאותה חשבונית בלבד."
+        },
+        {
+          "ar": "يُكتب الرقم على الفاتورة الصادرة تحت عنوان «رقم التخصيص».",
+          "en": "It is printed on the issued invoice as \"Allocation no.\"",
+          "he": "המספר מודפס על החשבונית שהופקה, תחת הכותרת «מספר הקצאה»."
+        },
+        {
+          "ar": "ليست كل فاتورة بحاجة إليه، ولمعرفة متى يلزم راجع «متى يلزم رقم التخصيص؟».",
+          "en": "Not every invoice needs one. To see when one is required, read \"When is an allocation number required?\"",
+          "he": "לא כל חשבונית זקוקה למספר. מתי הוא נדרש מפורט בעמוד «מתי נדרש מספר הקצאה?»."
+        }
+      ]
+    },
+    { "kind": "h2", "text": { "ar": "كيف تحصل عليه", "en": "How you get it", "he": "איך מקבלים אותו" } },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "إن كان ملفك مرتبطًا بسلطة الضرائب في «متابعة»، تطلبه «متابعة» لك عند إصدار الفاتورة.",
+          "en": "If your profile is connected to the Tax Authority in MTB3A, MTB3A requests the number for you when you issue the invoice.",
+          "he": "אם הפרופיל מחובר לרשות המסים ב-MTB3A, MTB3A מבקשת את המספר בעת הוצאת החשבונית."
+        },
+        {
+          "ar": "إن لم يكن مرتبطًا، اطلب الرقم من موقع سلطة الضرائب وأدخله في الفاتورة قبل إصدارها.",
+          "en": "If it isn't connected, request the number on the Tax Authority's site and enter it on the invoice before issuing.",
+          "he": "אם הפרופיל אינו מחובר, יש לבקש את המספר באתר רשות המסים ולהזין אותו בחשבונית לפני ההוצאה."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": { "ar": "صفحة سلطة الضرائب", "en": "The Tax Authority's page", "he": "אתר רשות המסים" },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": ["allocation-number-when-required", "connect-tax-authority", "allocation-number-not-issued"]
+}

@@ -19,6 +19,7 @@ import {
   originFromRobots,
   prerenderPlan,
   prerenderedHtml,
+  readHelpSeoPages,
   renderedProblems,
 } from './prerender/lib.mjs';
 import { TYPES } from './prerender/serve-dist.mjs';
@@ -46,7 +47,9 @@ const translationsDir = join(ROOT, 'src/lib/i18n/translations');
 const dictionaries = Object.fromEntries(
   SITE_LANGUAGES.map((language) => [language, loadDictionary(translationsDir, language)]).filter(([, dictionary]) => dictionary),
 );
-const plan = prerenderPlan({ termsVersions, origin, dictionaries });
+// MUT-692: the help centre's published pages (drafts too in the QA build, VITE_HELP_DRAFTS=1)
+const help = readHelpSeoPages(join(ROOT, 'src/content/help'));
+const plan = prerenderPlan({ termsVersions, origin, dictionaries, help });
 
 /** The dist as Netlify would serve it, except that a path with no file gets the shell (the snapshot needs the app). */
 const server = createServer((req, res) => {

@@ -37,6 +37,18 @@
 # MUT-691 (D3): no SPA fallback. Every website page is a prerendered file (scripts/prerender-web.mjs), and
 # Netlify answers any other path with 404.html and status 404, so search engines see a real 404.
 
+# MUT-692: an unknown /en/… or /he/… path answers 404 in its own language. Not forced, so every published file
+# under those prefixes is served as is; only a path with no file reaches these (the Vite config writes both files).
+[[redirects]]
+  from = "/en/*"
+  to = "/en/404.html"
+  status = 404
+
+[[redirects]]
+  from = "/he/*"
+  to = "/he/404.html"
+  status = 404
+
 # Web release standard (MUT-551) WX-4: the basic security headers on every page of the website. No CSP yet (the
 # landing loads PostHog, Sentry and Turnstile; a report-only CSP first is its own ticket), and never
 # a cross-origin opener header (MUT-291, netlify-no-coop.test.ts). Netlify adds HSTS itself.

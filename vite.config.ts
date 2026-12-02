@@ -2,7 +2,7 @@ import { defineConfig, type HtmlTagDescriptor, type Plugin, type PluginOption, t
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { SENTRY_INGEST_ORIGIN } from "./server/src/observability/sentry-ingest";
 import react from "@vitejs/plugin-react";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pkg from "./package.json";
 import { HOSTS, type ResolvedHosts } from "./config/hosts";
@@ -19,7 +19,11 @@ import { HOSTED_OFFER_URL } from "./src/content/download-config";
 import { TERMS_MANIFEST_FILE, termsManifest } from "./src/content/legal/termsManifest";
 import { SITE_NAME, cardImageAlt, openGraph } from "./src/pages/landing/seo/head";
 import { sitePages } from "./src/pages/landing/seo/pages";
-import { NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
+import type { HelpReview } from "./src/content/help/types";
+import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
+import { HELP_COPY, SUPPORT_EMAIL } from "./src/pages/landing/help/copy";
 import { parseTelemetryFlag, TELEMETRY_FLAGS, telemetryBuildMode, type TelemetryGate, type TelemetryTool } from "./src/lib/telemetry/telemetryGate";
 
 /** Dev-only default for where `vite --mode hosted` proxies `/v1`; override with MUTABA3A_API_ORIGIN. */
@@ -534,22 +538,67 @@ function domainMoveRedirects(): Plugin {
 /**
  * MUT-691 (step 3): robots.txt, sitemap.xml and the 404 page, from the one page registry and the landing
  * origin in config/hosts.json. Web build only. The prerender (scripts/prerender-web.mjs) then writes each
- * registry page as real HTML.
+ * registry page as real HTML. MUT-692: the help pages join the registry, and `/en/…` and `/he/…` get a 404 in
+ * their own language (netlify.toml serves them), each linking the help centre and naming the support address.
  */
-export function seoFileSources(origin: string, termsVersions: readonly string[]): Record<string, string> {
+export function seoFileSources(
+  origin: string,
+  termsVersions: readonly string[],
+  help: Pick<HelpCatalog, "pages" | "languages"> = { pages: [], languages: [] },
+): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const pages = sitePages({ termsVersions });
-  return {
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help) });
+  const helpLink = (language: "ar" | "en" | "he") =>
+    help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
+  const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;
+  const files: Record<string, string> = {
     [ROBOTS_FILE]: robotsTxt(base),
     [SITEMAP_FILE]: sitemapXml(pages, base),
     [NOT_FOUND_FILE]: notFoundHtml(
       [
-        { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home },
-        { language: "en", dir: "ltr", title: en.landing.seo.notFound.title, home: en.landing.seo.notFound.home },
+        { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home, links: helpLink("ar"), contact: contact("ar") },
+        { language: "en", dir: "ltr", title: en.landing.seo.notFound.title, home: en.landing.seo.notFound.home, links: helpLink("en"), contact: contact("en") },
       ],
       SITE_NAME_AR,
     ),
+    [notFoundFile("en")]: notFoundHtml(
+      [{ language: "en", dir: "ltr", title: en.landing.seo.notFound.title, home: en.landing.seo.notFound.home, links: helpLink("en"), contact: contact("en") }],
+      SITE_NAME.en,
+    ),
   };
+  // Hebrew has no home page (MUT-689): its 404 leads to the Hebrew help centre once there is one, else home
+  const hebrewHelp = help.languages.includes("he");
+  files[notFoundFile("he")] = notFoundHtml(
+    [
+      {
+        language: "he",
+        dir: "rtl",
+        title: HELP_COPY.he.notFound,
+        home: hebrewHelp ? HELP_COPY.he.toHelp : HELP_COPY.he.footer.home,
+        homeHref: hebrewHelp ? "/he/help" : "/",
+        contact: contact("he"),
+      },
+    ],
+    SITE_NAME.he,
+  );
+  return files;
+}
+
+/** The help centre's pages and reviews (MUT-692), drafts only in the QA build (`VITE_HELP_DRAFTS=1`). */
+function readHelpContent(): HelpCatalog {
+  const dir = fileURLToPath(new URL("./src/content/help/", import.meta.url));
+  const pagesDir = `${dir}pages/`;
+  const files = existsSync(pagesDir)
+    ? readdirSync(pagesDir)
+        .filter((name) => name.endsWith(".json"))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(`${pagesDir}${name}`, "utf8")) as unknown }))
+    : [];
+  const reviews = existsSync(`${dir}reviews.json`) ? (JSON.parse(readFileSync(`${dir}reviews.json`, "utf8")) as HelpReview[]) : [];
+  const catalog = helpCatalog({ files, reviews, includeDrafts: process.env[HELP_DRAFTS_ENV] === "1" });
+  const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
+  if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join("\n  - ")}`);
+  return catalog;
 }
 
 function seoFiles(): Plugin {
@@ -562,7 +611,7 @@ function seoFiles(): Plugin {
         .filter((entry) => entry.isFile())
         .map(({ name }) => ({ name, bytes: readFileSync(`${dir}${name}`) }));
       const versions = termsManifest(files).versions.map(({ version }) => version);
-      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions);
+      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent());
       for (const [fileName, source] of Object.entries(sources)) this.emitFile({ type: "asset", fileName, source });
     },
   };

@@ -263,7 +263,9 @@ export function prerenderedPageProblems(html: string, origin: string): string[] 
   if (canonical && !canonical.startsWith(`${origin}/`)) problems.push(`canonical ${canonical} is not on ${origin}`);
   const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map((m) => ({ lang: m[1]!, href: m[2]! }));
   if (!alternates.some((a) => a.lang === 'x-default')) problems.push('no hreflang x-default');
-  if (canonical && !alternates.some((a) => a.href === canonical && a.lang !== 'x-default')) problems.push('hreflang does not list the page itself');
+  // A noindex page (MUT-692: a help page's "not in this language" page) is not one of the page's versions
+  const noindex = /<meta name="robots" content="noindex">/.test(html);
+  if (canonical && !noindex && !alternates.some((a) => a.href === canonical && a.lang !== 'x-default')) problems.push('hreflang does not list the page itself');
   if (alternates.some((a) => !a.href.startsWith(`${origin}/`))) problems.push(`an hreflang link is not on ${origin}`);
   if (count(/<meta property="og:title" content="[^"]+">/g) !== 1 || count(/<meta property="og:url" content="[^"]+">/g) !== 1) {
     problems.push('needs one og:title and one og:url');

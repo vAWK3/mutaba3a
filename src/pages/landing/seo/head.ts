@@ -38,6 +38,8 @@ export interface PageHead {
   twitter: Array<[string, string]>;
   /** Structured data blocks (MUT-693); empty here. */
   jsonLd: object[];
+  /** A page kept out of search (MUT-692: a help page's "not in this language" page). */
+  noindex?: boolean;
 }
 
 /** `origin` as a bare https origin, or throws: a bad public origin fails the build, never ships broken tags. */
@@ -107,9 +109,13 @@ export interface PageText {
   imageAlt: string;
 }
 
-/** The full head of `page` in `language`. Throws for a language the page doesn't have. */
+/**
+ * The full head of `page` in `language`. Throws for a language the page doesn't have. A `noindexLanguages` language
+ * gets a noindex head whose alternates name the page's real versions only, never itself (MUT-692).
+ */
 export function pageHead(page: SeoPage, language: SiteLanguage, origin: string, text: PageText): PageHead {
-  if (!page.languages.includes(language)) throw new Error(`${page.path} has no ${language} version`);
+  const noindex = page.noindexLanguages?.includes(language) === true;
+  if (!page.languages.includes(language) && !noindex) throw new Error(`${page.path} has no ${language} version`);
   if (!text.title.trim() || !text.description.trim()) throw new Error(`${page.path} (${language}) needs a title and a description`);
   const base = httpsOrigin(origin);
   return {
@@ -129,6 +135,7 @@ export function pageHead(page: SeoPage, language: SiteLanguage, origin: string, 
       imageAlt: text.imageAlt,
     }),
     jsonLd: [],
+    ...(noindex ? { noindex: true } : {}),
   };
 }
 
@@ -141,6 +148,7 @@ const scriptJson = (value: object) => JSON.stringify(value).replace(/</g, '\\u00
 /** The tags `applyHead` writes, in order, one per line. */
 export function headTags(head: PageHead): string[] {
   return [
+    ...(head.noindex ? ['<meta name="robots" content="noindex">'] : []),
     `<meta name="description" content="${escapeHtml(head.description)}">`,
     `<link rel="canonical" href="${escapeHtml(head.canonical)}">`,
     ...head.alternates.map(({ hreflang, href }) => `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}">`),
@@ -152,7 +160,7 @@ export function headTags(head: PageHead): string[] {
 
 /** Tags a built shell may already carry that a page head replaces (the home card from the Vite config). */
 const REPLACED_TAG =
-  /[ \t]*<(?:meta\s+(?:property|name)="(?:og:[^"]*|twitter:[^"]*|description)"[^>]*|link\s+rel="(?:canonical|alternate)"[^>]*)>\s*\n?/g;
+  /[ \t]*<(?:meta\s+(?:property|name)="(?:og:[^"]*|twitter:[^"]*|description|robots)"[^>]*|link\s+rel="(?:canonical|alternate)"[^>]*)>\s*\n?/g;
 
 /**
  * `html` (the built shell) with `head` applied: `<html lang dir>`, the `<title>`, and the head tags,

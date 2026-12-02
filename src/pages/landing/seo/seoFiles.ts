@@ -56,6 +56,17 @@ export interface NotFoundText {
   dir: 'rtl' | 'ltr';
   title: string;
   home: string;
+  /** Where `home` goes: the language's home page unless set (Hebrew has no home page; its 404 links /he/help). */
+  homeHref?: string;
+  /** More links after home (MUT-692: the help centre). */
+  links?: ReadonlyArray<{ href: string; label: string }>;
+  /** One line after the links: the support address (MUT-692). */
+  contact?: string;
+}
+
+/** The 404 file per language prefix (MUT-692): `/en/…` and `/he/…` get their own; the root keeps 404.html. */
+export function notFoundFile(language: SiteLanguage): string {
+  return language === 'ar' ? NOT_FOUND_FILE : `${language}/${NOT_FOUND_FILE}`;
 }
 
 /**
@@ -66,10 +77,13 @@ export function notFoundHtml(texts: readonly NotFoundText[], siteName: string): 
   if (texts.length === 0) throw new Error('notFoundHtml needs at least one language');
   const first = texts[0]!;
   const sections = texts
-    .map(
-      ({ language, dir, title, home }) =>
-        `    <section lang="${language}" dir="${dir}">\n      <h1>${escapeHtml(title)}</h1>\n      <p><a href="${escapeHtml(localizedPath('/', language))}">${escapeHtml(home)}</a></p>\n    </section>`,
-    )
+    .map(({ language, dir, title, home, homeHref, links = [], contact }) => {
+      const anchors = [{ href: homeHref ?? localizedPath('/', language), label: home }, ...links]
+        .map(({ href, label }) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`)
+        .join(' · ');
+      const support = contact ? `\n      <p>${escapeHtml(contact)}</p>` : '';
+      return `    <section lang="${language}" dir="${dir}">\n      <h1>${escapeHtml(title)}</h1>\n      <p>${anchors}</p>${support}\n    </section>`;
+    })
     .join('\n');
   return `<!doctype html>
 <html lang="${first.language}" dir="${first.dir}">
