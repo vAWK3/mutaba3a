@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.233.0-mut1009
+  version: 1.234.0-mut85
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6365,6 +6365,12 @@ components:
               type: string
               nullable: true
               format: uuid
+            settlesOwedIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: "MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85."
             replacesPaymentId:
               type: string
               nullable: true
@@ -6378,6 +6384,7 @@ components:
             - createdByUserId
             - origin
             - settlesOwedId
+            - settlesOwedIds
             - replacesPaymentId
             - income
         - type: object
@@ -11372,6 +11379,10 @@ components:
             id:
               type: string
               format: uuid
+            shareOf:
+              type: string
+              format: uuid
+              description: "MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85."
           required:
             - kind
             - id
@@ -11597,6 +11608,11 @@ components:
           type: string
           nullable: true
           format: uuid
+        shareReceivableId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85."
         refundId:
           type: string
           nullable: true
@@ -11643,6 +11659,7 @@ components:
         - allocationSource
         - receivableId
         - paymentId
+        - shareReceivableId
         - refundId
         - coreVersion
         - jurisdiction
@@ -12022,6 +12039,11 @@ components:
           nullable: true
           format: uuid
           description: "A receipt: the tax invoice it pays"
+        shareOf:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85."
       required:
         - kind
         - entry
@@ -12032,6 +12054,7 @@ components:
         - issuable
         - reason
         - appliesToDocumentId
+        - shareOf
     DueKind:
       type: string
       nullable: true
@@ -12082,7 +12105,7 @@ components:
             type: object
             properties:
               entry:
-                $ref: "#/components/schemas/DueEntryRef"
+                $ref: "#/components/schemas/IssueDueRef"
               status:
                 type: string
                 enum:
@@ -12109,6 +12132,15 @@ components:
       required:
         - results
         - issued
+    IssueDueRef:
+      allOf:
+        - $ref: "#/components/schemas/DueEntryRef"
+        - type: object
+          properties:
+            shareOf:
+              type: string
+              format: uuid
+              description: "A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.234.0-mut85."
     PlanLimitDetails:
       type: object
       properties:
@@ -12154,7 +12186,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/DueEntryRef"
+            $ref: "#/components/schemas/IssueDueRef"
           minItems: 1
           maxItems: 25
       required:
@@ -12214,6 +12246,83 @@ components:
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
+      additionalProperties: false
+    SettleBatchResponse:
+      type: object
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        receivables:
+          type: array
+          items:
+            $ref: "#/components/schemas/Receivable"
+          description: The entries it paid, as they read after it, in the order of the request
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettleBatchIssue"
+          description: One per entry, in the same order. Empty when invoicing is off for the profile.
+      required:
+        - payment
+        - receivables
+        - issues
+    SettleBatchIssue:
+      type: object
+      properties:
+        receivableId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - issued
+            - not_requested
+            - not_due
+            - held
+            - failed
+          description: As SettleAndIssueResponse.issue.status, per entry
+        reason:
+          type: string
+          nullable: true
+        document:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocument"
+            - nullable: true
+      required:
+        - receivableId
+        - status
+        - reason
+        - document
+    SettleBatchRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        currency:
+          $ref: "#/components/schemas/Currency"
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationRequest"
+          minItems: 1
+          maxItems: 200
+          description: The entries this payment pays and how much of each; the payment’s amount is their sum. Each one an Owed a person recorded (origin ADJUSTMENT) of this client, in this currency, no more than it still owes; no entry twice.
+        paidAt:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "Calendar date in the organization timezone, YYYY-MM-DD. Not later than the organization's today and not more than ten years (3660 days) before it: 422 DATE_INVALID with details.bound future or past."
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        captureSource:
+          $ref: "#/components/schemas/CaptureSource"
+        issue:
+          type: boolean
+          description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
+      required:
+        - customerId
+        - currency
+        - allocations
       additionalProperties: false
     NotForInvoiceResult:
       type: object
@@ -26909,6 +27018,18 @@ paths:
           in: query
         - schema:
             type: string
+            enum:
+              - INSTALLMENT
+              - RETAINER_CHARGE
+              - ADJUSTMENT
+              - ISSUED_DOCUMENT
+            description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85."
+          required: false
+          description: "MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85."
+          name: origin
+          in: query
+        - schema:
+            type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
             description: Calendar date in the organization timezone, YYYY-MM-DD
           required: false
@@ -32826,6 +32947,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SettleAndIssueResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receivables/settle:
+    post:
+      tags:
+        - Receivables
+      summary: Record one payment that pays several Owed entries of a client, and issue each entry’s document in the same step
+      description: "MUT-85 (ADR-372): one transfer, one payment, one allocation per entry, written in one transaction (all or nothing). The request names every allocation; the payment’s amount is their sum. Each entry is an Owed a person recorded (origin ADJUSTMENT) of `customerId`; any other (a tax invoice’s Owed is paid by its receipt, ADR-280.4), another client’s or a missing one answers 404 and nothing is written. 422 with the allocation reasons (CURRENCY_MISMATCH, RECEIVABLE_NOT_OPEN, ALLOCATION_EXCEEDS_OUTSTANDING with receivableId and outstanding, ALLOCATION_DUPLICATE), and for paidAt as the single settle. 409 VERSION_MISMATCH when another settle changed an entry meanwhile. An entry dated after today may be paid (MUT-392 D2). Then, unless issue is false, and only where invoicing is on for the profile, each entry gets its own document (Basel’s option C): the one that entry’s share is due (MUT-660), linked to the payment and that entry. Money first: a refused or held document is that entry’s answer in `issues` and waits in To issue; the payment stands. The Idempotency-Key covers both: a retry returns the payment and documents recorded before (MUT-709), never a second of either."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettleBatchRequest"
+      responses:
+        "201":
+          description: Recorded, and issued where it could be
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettleBatchResponse"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

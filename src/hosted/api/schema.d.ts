@@ -9923,6 +9923,8 @@ export interface paths {
                     projectId?: string;
                     currency?: components["schemas"]["Currency"];
                     status?: "OPEN" | "SETTLED";
+                    /** @description MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85. */
+                    origin?: "INSTALLMENT" | "RETAINER_CHARGE" | "ADJUSTMENT" | "ISSUED_DOCUMENT";
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     dueBefore?: string;
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -18144,6 +18146,106 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SettleAndIssueResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one payment that pays several Owed entries of a client, and issue each entry’s document in the same step
+         * @description MUT-85 (ADR-372): one transfer, one payment, one allocation per entry, written in one transaction (all or nothing). The request names every allocation; the payment’s amount is their sum. Each entry is an Owed a person recorded (origin ADJUSTMENT) of `customerId`; any other (a tax invoice’s Owed is paid by its receipt, ADR-280.4), another client’s or a missing one answers 404 and nothing is written. 422 with the allocation reasons (CURRENCY_MISMATCH, RECEIVABLE_NOT_OPEN, ALLOCATION_EXCEEDS_OUTSTANDING with receivableId and outstanding, ALLOCATION_DUPLICATE), and for paidAt as the single settle. 409 VERSION_MISMATCH when another settle changed an entry meanwhile. An entry dated after today may be paid (MUT-392 D2). Then, unless issue is false, and only where invoicing is on for the profile, each entry gets its own document (Basel’s option C): the one that entry’s share is due (MUT-660), linked to the payment and that entry. Money first: a refused or held document is that entry’s answer in `issues` and waits in To issue; the payment stands. The Idempotency-Key covers both: a retry returns the payment and documents recorded before (MUT-709), never a second of either.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SettleBatchRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded, and issued where it could be */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettleBatchResponse"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -35892,6 +35994,8 @@ export interface components {
             origin: "capture" | "integration" | "issued_document";
             /** Format: uuid */
             settlesOwedId: string | null;
+            /** @description MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85. */
+            settlesOwedIds: string[];
             /** Format: uuid */
             replacesPaymentId: string | null;
             income: components["schemas"]["IncomeResponse"];
@@ -37801,6 +37905,11 @@ export interface components {
                 kind: "owed" | "received";
                 /** Format: uuid */
                 id: string;
+                /**
+                 * Format: uuid
+                 * @description MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.
+                 */
+                shareOf?: string;
             };
             notes?: string | null;
             /** @description MUT-572: issue without an allocation number after the Tax Authority held one. Names the held request by its Idempotency-Key; the server reports CONTINUE first. */
@@ -37898,6 +38007,11 @@ export interface components {
             receivableId: string | null;
             /** Format: uuid */
             paymentId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.
+             */
+            shareReceivableId: string | null;
             /**
              * Format: uuid
              * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
@@ -38069,6 +38183,11 @@ export interface components {
              * @description A receipt: the tax invoice it pays
              */
             appliesToDocumentId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.
+             */
+            shareOf: string | null;
         };
         /**
          * @description The document due; null in the not-for-invoice view
@@ -38091,7 +38210,7 @@ export interface components {
         };
         IssueDueResult: {
             results: {
-                entry: components["schemas"]["DueEntryRef"];
+                entry: components["schemas"]["IssueDueRef"];
                 /** @enum {string} */
                 status: "issued" | "held" | "refused";
                 /** @description Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason) */
@@ -38100,6 +38219,13 @@ export interface components {
             }[];
             issued: number;
             limit?: components["schemas"]["PlanLimitDetails"];
+        };
+        IssueDueRef: components["schemas"]["DueEntryRef"] & {
+            /**
+             * Format: uuid
+             * @description A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.234.0-mut85.
+             */
+            shareOf?: string;
         };
         PlanLimitDetails: {
             /** @enum {string} */
@@ -38116,7 +38242,7 @@ export interface components {
         IssueDueRequest: {
             /** Format: uuid */
             customerId: string | null;
-            items: components["schemas"]["DueEntryRef"][];
+            items: components["schemas"]["IssueDueRef"][];
         };
         SettleAndIssueResponse: {
             receivable: components["schemas"]["Receivable"];
@@ -38140,6 +38266,37 @@ export interface components {
             method?: components["schemas"]["PaymentMethod"];
             captureSource?: components["schemas"]["CaptureSource"];
             /** @description Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue. */
+            issue?: boolean;
+        };
+        SettleBatchResponse: {
+            payment: components["schemas"]["Payment"];
+            /** @description The entries it paid, as they read after it, in the order of the request */
+            receivables: components["schemas"]["Receivable"][];
+            /** @description One per entry, in the same order. Empty when invoicing is off for the profile. */
+            issues: components["schemas"]["SettleBatchIssue"][];
+        };
+        SettleBatchIssue: {
+            /** Format: uuid */
+            receivableId: string;
+            /**
+             * @description As SettleAndIssueResponse.issue.status, per entry
+             * @enum {string}
+             */
+            status: "issued" | "not_requested" | "not_due" | "held" | "failed";
+            reason: string | null;
+            document: components["schemas"]["IssuedDocument"] & unknown;
+        };
+        SettleBatchRequest: {
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /** @description The entries this payment pays and how much of each; the payment’s amount is their sum. Each one an Owed a person recorded (origin ADJUSTMENT) of this client, in this currency, no more than it still owes; no entry twice. */
+            allocations: components["schemas"]["AllocationRequest"][];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not later than the organization's today and not more than ten years (3660 days) before it: 422 DATE_INVALID with details.bound future or past. */
+            paidAt?: string;
+            method?: components["schemas"]["PaymentMethod"];
+            captureSource?: components["schemas"]["CaptureSource"];
+            /** @description Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue. */
             issue?: boolean;
         };
         NotForInvoiceResult: {

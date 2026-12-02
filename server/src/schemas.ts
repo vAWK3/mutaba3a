@@ -3752,6 +3752,10 @@ export const ListReceivablesQuerySchema = z.object({
   projectId: uuid.optional(),
   currency: CurrencySchema.optional(),
   status: z.enum(['OPEN', 'SETTLED']).optional(),
+  origin: z
+    .enum(['INSTALLMENT', 'RETAINER_CHARGE', 'ADJUSTMENT', 'ISSUED_DOCUMENT'])
+    .optional()
+    .openapi({ description: 'MUT-85: only receivables of this origin (ADJUSTMENT: the Owed a person recorded, what a lump sum settles). Since 1.234.0-mut85.' }),
   dueBefore: IsoDateSchema.optional(),
   dueAfter: IsoDateSchema.optional(),
 });
@@ -4366,6 +4370,25 @@ export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.extend(
 })
   .strict()
   .openapi('SettleAndIssueRequest');
+
+/** MUT-85 (ADR-372): one payment that pays several Owed entries of one client, one allocation each. */
+export const SettleBatchRequestSchema = z
+  .object({
+    customerId: uuid,
+    currency: CurrencySchema,
+    allocations: z
+      .array(AllocationRequestSchema)
+      .min(1)
+      .max(200)
+      .openapi({ description: 'The entries this payment pays and how much of each; the payment’s amount is their sum. Each one an Owed a person recorded (origin ADJUSTMENT) of this client, in this currency, no more than it still owes; no entry twice.' }),
+    /** Defaults to today; rejected if later than today or more than ten years before it (MUT-227). */
+    paidAt: PastMoneyDateSchema.optional(),
+    method: PaymentMethodSchema.optional(),
+    captureSource: CaptureSourceSchema.optional(),
+    issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
+  })
+  .strict()
+  .openapi('SettleBatchRequest');
 export const OperationKeyParamSchema = z.object({ idempotencyKey: z.string().min(8).max(128) });
 export const OperationSchema = z
   .object({
@@ -5557,6 +5580,7 @@ export const EntrySchema = z
       origin: z.enum(['capture', 'integration', 'issued_document']),
       /** The one Owed entry this payment paid toward (a settle, full or partial), or null. The Owed reads `settled` once paid in full, `open` before. */
       settlesOwedId: uuid.nullable(),
+      settlesOwedIds: z.array(uuid).openapi({ description: 'MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85.' }),
       /** The payment Malafat reversed and replaced with this one, or null. The replaced one reads `reversed`. */
       replacesPaymentId: uuid.nullable(),
       income: IncomeResponseSchema,
@@ -6158,7 +6182,11 @@ export const IssueDocumentRequestSchema = z
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
-      .object({ kind: z.enum(['owed', 'received']), id: uuid })
+      .object({
+        kind: z.enum(['owed', 'received']),
+        id: uuid,
+        shareOf: uuid.optional().openapi({ description: 'MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.' }),
+      })
       .optional()
       .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH).' }),
     notes: z.string().max(1000).nullable().optional(),
@@ -6247,6 +6275,7 @@ export const IssuedDocumentSchema = IssuedTotalsSchema.extend({
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),
   paymentId: uuid.nullable(),
+  shareReceivableId: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.' }),
   refundId: uuid.nullable().openapi({ description: 'MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.' }),
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
@@ -6280,6 +6309,10 @@ export const IssuingGapsSchema = z
 // ---- MUT-660 (ADR-270): documents due, Issue all, not for invoice ----
 const DueEntryKindSchema = z.enum(['owed', 'received']);
 const DueEntryRefSchema = z.object({ kind: DueEntryKindSchema, id: uuid }).openapi('DueEntryRef');
+/** MUT-85 (ADR-372): an item of Issue all; a lump sum's per-entry document names its share. */
+const IssueDueRefSchema = DueEntryRefSchema.extend({
+  shareOf: uuid.optional().openapi({ description: 'A lump sum’s per-entry document: the Owed whose share of this Received it is (the item’s shareOf). Without it, the first share not yet issued in this call. Since 1.234.0-mut85.' }),
+}).openapi('IssueDueRef');
 export const DueKindSchema = z.enum(['TAX_INVOICE', 'PAYMENT_REQUEST', 'RECEIPT', 'TAX_INVOICE_RECEIPT']).openapi('DueKind');
 export const DueReasonSchema = z
   .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE'])
@@ -6295,6 +6328,7 @@ export const DueItemSchema = z
     issuable: z.boolean(),
     reason: DueReasonSchema.nullable(),
     appliesToDocumentId: uuid.nullable().openapi({ description: 'A receipt: the tax invoice it pays' }),
+    shareOf: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.' }),
   })
   .openapi('DueItem');
 export const DocumentsDueQuerySchema = z.object({
@@ -6310,7 +6344,7 @@ export const DocumentsDueSchema = z
   .openapi('DocumentsDue');
 export const DocumentsDueCountSchema = z.object({ total: z.number().int() }).openapi('DocumentsDueCount');
 export const IssueDueRequestSchema = z
-  .object({ customerId: uuid.nullable(), items: z.array(DueEntryRefSchema).min(1).max(25) })
+  .object({ customerId: uuid.nullable(), items: z.array(IssueDueRefSchema).min(1).max(25) })
   .strict()
   .openapi('IssueDueRequest');
 /**
@@ -6333,7 +6367,7 @@ export const IssueDueResultSchema = z
   .object({
     results: z.array(
       z.object({
-        entry: DueEntryRefSchema,
+        entry: IssueDueRefSchema,
         status: z.enum(['issued', 'held', 'refused']),
         reason: z.string().nullable().openapi({ description: 'Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason)' }),
         document: IssuedDocumentSchema.nullable(),
@@ -6358,6 +6392,23 @@ export const SettleAndIssueResponseSchema = z
     }),
   })
   .openapi('SettleAndIssueResponse');
+
+/** MUT-85 (ADR-372): what happened to each entry's document. */
+export const SettleBatchIssueSchema = z
+  .object({
+    receivableId: uuid,
+    status: z.enum(['issued', 'not_requested', 'not_due', 'held', 'failed']).openapi({ description: 'As SettleAndIssueResponse.issue.status, per entry' }),
+    reason: z.string().nullable(),
+    document: IssuedDocumentSchema.nullable(),
+  })
+  .openapi('SettleBatchIssue');
+export const SettleBatchResponseSchema = z
+  .object({
+    payment: PaymentSchema,
+    receivables: z.array(ReceivableSchema).openapi({ description: 'The entries it paid, as they read after it, in the order of the request' }),
+    issues: z.array(SettleBatchIssueSchema).openapi({ description: 'One per entry, in the same order. Empty when invoicing is off for the profile.' }),
+  })
+  .openapi('SettleBatchResponse');
 
 export const NotForInvoiceRequestSchema = z.object({ items: z.array(DueEntryRefSchema).min(1).max(500), value: z.boolean() }).strict().openapi('NotForInvoiceRequest');
 export const NotForInvoiceResultSchema = z.object({ changed: z.number().int() }).openapi('NotForInvoiceResult');

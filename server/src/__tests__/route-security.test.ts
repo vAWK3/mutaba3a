@@ -148,6 +148,8 @@ const ISSUING_OPERATIONS = [
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.
   'POST /v1/receivables/{receivableId}/settle-and-issue',
+  // MUT-85 (ADR-372): the lump sum, beside settle-and-issue (it issues each entry's document in the same step).
+  'POST /v1/receivables/settle',
   'PUT /v1/receivables/{receivableId}/not-for-invoice',
   'PUT /v1/payments/{paymentId}/not-for-invoice',
 ];

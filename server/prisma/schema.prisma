@@ -2730,6 +2730,9 @@ model IssuedDocument {
   allocationSource        String?       @db.VarChar(8)
   receivableId            String?       @db.Uuid
   paymentId               String?       @db.Uuid
+  /// MUT-85 (ADR-372): a lump sum's per-entry document (linked to paymentId, posting nothing): the Owed whose share of
+  /// that payment it documents. Null on every other document. No FK, like creditId.
+  shareReceivableId       String?       @db.Uuid
   creditId                String?       @db.Uuid
   /// MUT-643: a credit note whose paid part went back to the client (refunds.id; no FK, like creditId).
   refundId                String?       @db.Uuid

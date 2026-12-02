@@ -299,6 +299,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       assertLive(c.get('invoicingJurisdictions'), current!.country);
+      // MUT-85 (ADR-372): only a Received is paid in shares.
+      if (body.fromEntry?.shareOf && body.fromEntry.kind !== 'received') throw new ApiError('VALIDATION_FAILED', 'Only a Received has shares', { field: 'fromEntry.shareOf' });
       // MUT-647 (AC3): an entry whose invoice was issued elsewhere gets no second document from MTB3A.
       if (body.fromEntry) {
         const [attached] = await store.issuing.liveExternal(organization.id, body.fromEntry.kind === 'owed' ? 'OWED' : 'RECEIVED', [body.fromEntry.id]);
@@ -334,7 +336,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
         appliesToDocumentId: body.appliesToDocumentId ?? null,
-        fromEntry: body.fromEntry ? { kind: body.fromEntry.kind === 'owed' ? 'receivable' : 'payment', id: body.fromEntry.id } : null,
+        fromEntry: body.fromEntry ? { kind: body.fromEntry.kind === 'owed' ? 'receivable' : 'payment', id: body.fromEntry.id, ...(body.fromEntry.shareOf ? { shareOf: body.fromEntry.shareOf } : {}) } : null,
         allocationNumber: null,
         titlePrefix: DOC_TYPE_TITLES[body.language][body.docType],
         coreVersion: ISSUING_CORE_VERSION,
@@ -1169,6 +1171,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           allocationSource: null,
           receivableId: null,
           paymentId: null,
+          shareReceivableId: null,
           creditId: null,
           refundId: null,
           coreVersion: ISSUING_CORE_VERSION,

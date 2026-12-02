@@ -1360,6 +1360,8 @@ export interface AgreementRepository {
 export interface ReceivableFilter {
   customerId?: string;
   projectId?: string;
+  /** MUT-85 (D6): only receivables of this origin (ADJUSTMENT: the Owed a person recorded). */
+  origin?: ReceivableRecord['origin'];
   currency?: string;
   dueBefore?: IsoDate;
   dueAfter?: IsoDate;
@@ -5063,11 +5065,12 @@ export interface EntriesRepository {
    */
   loggedDays(organizationId: string, since: Date, timezone: string): Promise<IsoDate[]>;
   /**
-   * MUT-270 review (D2): for each payment with exactly one allocation, to an Owed (ADJUSTMENT) receivable, that
-   * receivable's id: the Owed it paid toward, which a settle (full or partial) is. Judged by shape, not by which route
-   * made it. Other payments are absent. Same trust in `organizationIds` as `list`.
+   * MUT-270 review (D2), MUT-85 (D4): for each POSTED payment whose live allocations all go to Owed (ADJUSTMENT)
+   * receivables, those receivables' ids (oldest allocation first, then by id): the Owed it paid toward, which a settle (one) or a lump sum
+   * (several) is. Judged by shape, not by which route made it. Other payments are absent. Same trust in
+   * `organizationIds` as `list`.
    */
-  settledOwedIds(organizationIds: readonly string[], paymentIds: readonly string[]): Promise<Map<string, string>>;
+  settledOwedIds(organizationIds: readonly string[], paymentIds: readonly string[]): Promise<Map<string, string[]>>;
   /**
    * MUT-575 (ADR-249): an accountant's client-list stats, two queries whatever the number of windows. Per window: the
    * live expenses with a READY receipt (what an accountant sees of a profile) and received payments (the feed's own rules: not deleted, not a capture undo) whose money date is
@@ -5453,6 +5456,8 @@ export interface IssuedDocumentRecord {
   allocationSource: AllocationSource | null;
   receivableId: string | null;
   paymentId: string | null;
+  /** MUT-85 (ADR-372): a lump sum's per-entry document: the Owed whose share of `paymentId` it covers; null otherwise. */
+  shareReceivableId: string | null;
   creditId: string | null;
   /** MUT-643: a credit note whose paid part went back to the client. */
   refundId: string | null;
@@ -5536,7 +5541,7 @@ export interface IssueDocumentInput {
    * I1-a: the recorded entry this document is for. The document takes it over (no new Owed or Received): a 305 an Owed
    * a person recorded; a 320 or 400 a Received a person captured. Same customer, currency and amount.
    */
-  fromEntry: { kind: 'receivable' | 'payment'; id: string } | null;
+  fromEntry: { kind: 'receivable' | 'payment'; id: string; /** MUT-85 (ADR-372): a payment's share for this Owed only (a lump sum). */ shareOf?: string } | null;
   /** MUT-572 fills it; null until then. */
   allocationNumber: string | null;
   /** MUT-711: where a given `allocationNumber` came from (API when absent); an `allocate` outcome names its own. */
@@ -5683,7 +5688,11 @@ export interface IssuingRepository {
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */
-  moneyDocumentOn(organizationId: string, paymentId: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
+  /**
+   * The first receipt or invoice-receipt on the payment (any share of it). MUT-85 (ADR-372): with `shareOf`, only the
+   * document of that Owed's share of a lump sum.
+   */
+  moneyDocumentOn(organizationId: string, paymentId: string, shareOf?: string): Promise<{ id: string; docType: IssuedDocType; number: number } | null>;
   /**
    * MUT-712: the first invoice issued for this receivable (an Owed), or null; credit notes and payment requests are not invoices. What an
    * Owed's correction by role is refused for: an invoiced record changes only through a partner's credit note.
@@ -5752,8 +5761,11 @@ export interface IncomeContextRecord {
   defaultPreference: DocumentsPreference;
   preferences: Map<string, DocumentsPreference | null>;
   receivables: Map<string, { customerId: string; notForInvoice: boolean }>;
-  /** paymentId → a document is linked / a live external invoice is attached / its live allocations. */
-  payments: Map<string, { documented: boolean; externalInvoice: boolean; allocations: Array<{ receivableId: string; amountMinor: bigint }> }>;
+  /**
+   * paymentId → a document for the whole payment is linked / a live external invoice is attached / its live allocations /
+   * (MUT-85) the Owed whose lump-sum share has its own document.
+   */
+  payments: Map<string, { documented: boolean; externalInvoice: boolean; allocations: Array<{ receivableId: string; amountMinor: bigint }>; documentedShares: string[] }>;
 }
 
 // ---- MUT-735 (ADR-281): usage metering ------------------------------------------

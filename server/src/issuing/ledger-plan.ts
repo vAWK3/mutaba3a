@@ -1,6 +1,7 @@
 import type { IsoDate } from '../dates.js';
 import type { CreditInput, IssueDocumentInput, IssueResult, PaymentMethod, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
+import { splitsByEntry } from './documents-due.js';
 import type { VatTreatment } from '../vat.js';
 
 /**
@@ -154,6 +155,24 @@ export function fromEntryMode(entry: EntryState | null, docType: IssueDocumentIn
   if (docType !== 'TAX_INVOICE_RECEIPT' && docType !== 'RECEIPT') return null;
   if (entry.allocatedMinor === 0n && (entry.customerId || docType === 'RECEIPT')) return 'take';
   return 'link';
+}
+
+/**
+ * MUT-85 (ADR-372): a lump sum's share read as an entry of its own, for its per-entry document: the amount is that Owed's
+ * live allocation, and it is documented when the share (or the whole payment) already has a document. With no share
+ * named the entry is returned as it is; a share of a payment that isn't a lump sum, or that it doesn't pay, is no entry.
+ */
+export function shareEntryState(
+  entry: EntryState,
+  shareOf: string | undefined,
+  allocations: ReadonlyArray<{ receivableId: string; amountMinor: bigint }>,
+  docs: ReadonlyArray<{ shareReceivableId: string | null }>,
+): EntryState | null {
+  if (shareOf === undefined) return entry;
+  const share = allocations.find((a) => a.receivableId === shareOf);
+  const inShares = splitsByEntry({ origin: entry.origin, amountMinor: entry.grossMinor, allocations }) || docs.some((d) => d.shareReceivableId);
+  if (!share || !inShares) return null;
+  return { ...entry, grossMinor: share.amountMinor, documented: docs.some((d) => d.shareReceivableId === null || d.shareReceivableId === shareOf) };
 }
 
 /** The amount a document for this entry must carry. */
