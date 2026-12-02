@@ -15,8 +15,6 @@ Stacked on MUT-85 (ADR-372). **Migration `20261202130000_mut1015_apply_request_k
 **Tests.** New `payments-apply.test.ts` (18); `store-contract-capture.ts` (version moves, request key); route-security lists; version pins.
 **Not run.** `test:db` (no Postgres here).
 
-## 2026-12-02 — Lump sum, server: one payment over several Owed entries, one document per entry (MUT-85, API 1.233.0-mut85, ADR-372)
-Server half of MUT-85 (the portal drawer waits on Basel's pick of the "settle several entries" wireframes). **Migration `20261202120000_mut85_share_documents` (one nullable column and a partial unique index on `issued_documents`) must be applied before this API is released.**
 ## 2026-12-02 — Lump sum, server: one payment over several Owed entries, one document per entry (MUT-85, API 1.234.0-mut85, ADR-372)
 Server half of MUT-85 (the portal drawer waits on Basel's pick of the "settle several entries" wireframes). **Migration `20261202123000_mut85_share_documents` (one nullable column and a partial unique index on `issued_documents`) must be applied before this API is released.**
 - **`POST /v1/receivables/settle`** (session, device session; `payments:write`; idempotent `receivables.settle_batch`): `{ customerId, currency, allocations[{receivableId, amount}] 1..200, paidAt?, method?, captureSource?, issue? }` → 201 `{ payment, receivables, issues[] }`. One payment, one allocation each, one transaction; 404 for an entry that is missing, another client's, Malafat's or a tax invoice's; 422 with the allocation reasons; 409 `VERSION_MISMATCH` on a lost race; a retry after a 5xx answers with the payment recorded (MUT-709). Then each entry's document (Basel's option C), money first.
