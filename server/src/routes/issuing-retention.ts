@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { retentionDatesOf, runIssuingRetentionSweep } from '../accounts/issuing-retention-sweep.js';
 import type { AppEnv } from '../auth/middleware.js';
-import { ApiError } from '../errors.js';
+import { ApiError, signingFailureCause } from '../errors.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { ARCHIVE_KEEP_NOTICE_VERSION } from '../issuing/retention.js';
 import { defaultPack, type UniformFileHouse } from '../jurisdictions/index.js';
@@ -212,7 +212,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
         out.push([doc, await sign(doc, bytes, now)]);
       } catch (error) {
         issuedPdf.signingFailed?.({ organizationId, documentId: doc.id, error });
-        throw new ApiError('SIGNING_UNAVAILABLE', 'A copy could not be signed, so nothing was exported. Try again shortly.');
+        throw new ApiError('SIGNING_UNAVAILABLE', 'A copy could not be signed, so nothing was exported. Try again shortly.', undefined, { cause: signingFailureCause(error) });
       }
     }
     return out;
