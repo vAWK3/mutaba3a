@@ -213,6 +213,9 @@ function monthWindowOf(organization: Pick<Organization, 'id' | 'timezone'>, now:
   return { organizationId: organization.id, from: `${month}-01`, before: `${addMonths(month, 1)}-01` };
 }
 
+/** MUT-583: of these profile owners, the ones the accountant brought through his partner link (partners/view.ts). */
+export type PartnerLinkReferees = (ownerUserIds: readonly string[]) => Promise<ReadonlySet<string>>;
+
 /** MUT-565: the person's client books with the cap applied: the rows, and how many grants are ACTIVE (what the cap counts). */
 export interface ClientBooks<R> {
   rows: R[];
@@ -226,8 +229,14 @@ export interface ClientBooks<R> {
  * rows past the readable ones `needsPlan`, and those carry null stats too: a locked client is never read.
  */
 export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null): Promise<ClientBooks<AccountantClientRow>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null, activityAt: Date): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date) {
+export async function clientBooksOf(
+  store: LedgerStore,
+  userId: string,
+  cap: number | null,
+  activityAt: Date,
+  partnerLinkReferees?: PartnerLinkReferees,
+): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean }>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees) {
   const grants = await store.accountantGrants.listForAccountant(userId);
   const profiles = await profileFactsOf(store, grants);
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
@@ -244,6 +253,10 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: profiles.get(r.profileId)!.organization.firmEnabledAt !== null }));
   const desk = deskWindows.length > 0 ? await store.entries.clientDeskCounts(deskWindows) : new Map<string, ClientDeskCounts>();
   const noteOf = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.contactPhone]));
+  // MUT-583: the "Via your link" badge: which rows' owners came through this accountant's partner link (one read).
+  const ownerOfRow = new Map(rows.map((r) => [r.profileId, profileOwnerOf(profiles.get(r.profileId)!.organization)]));
+  const owners = [...new Set([...ownerOfRow.values()].filter((id): id is string => id !== null))];
+  const viaLink = partnerLinkReferees && owners.length > 0 ? await partnerLinkReferees(owners) : new Set<string>();
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;
     const stats = readable ? activity.get(row.profileId) : undefined;
@@ -261,6 +274,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       invoicesSince: counts ? counts.invoices : null,
       receiptsSince: counts ? counts.receipts : null,
       receiptsCantClaim: counts ? counts.cantClaim : null,
+      viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
     };
   });
   return { rows: withStats, activeCount: active.length };

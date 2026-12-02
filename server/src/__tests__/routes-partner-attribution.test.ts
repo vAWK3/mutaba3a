@@ -70,7 +70,15 @@ describe('MUT-580 partner flag and link (AC1)', () => {
     const p = await partner(h);
     expect(p.code).toMatch(new RegExp(`^[${PARTNER_CODE_ALPHABET}]{10}$`));
     const again = await read(await get(h, '/v1/partner', p.token));
-    expect(again).toEqual({ termsAccepted: true, termsVersion: CURRENT_PARTNER_TERMS.version, link: { code: p.code, url: `http://localhost/join/${p.code}` }, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 } });
+    expect(again).toEqual({
+      termsAccepted: true,
+      termsVersion: CURRENT_PARTNER_TERMS.version,
+      acceptedTermsVersion: CURRENT_PARTNER_TERMS.version,
+      link: { code: p.code, url: `http://localhost/join/${p.code}`, qrSvg: expect.stringContaining('<svg') },
+      counts: { signedUp: 0, inTrial: 0, payingNow: 0, everPaid: 0, stopped: 0 },
+      named: [],
+      othersCount: 0,
+    });
     expect((await read(await get(h, '/v1/me', p.token))).user.partner).toBe(true);
   });
 
@@ -95,7 +103,7 @@ describe('MUT-580 attribution at sign-up (AC2–AC5)', () => {
     const referral = await h.store.partners.referralOf(user.id);
     expect(referral).toMatchObject({ partnerUserId: p.id, source: 'PARTNER_LINK', status: 'SIGNED_UP', voidReason: null, paidAt: null });
     expect(referral!.expiresAt.getTime() - referral!.createdAt.getTime()).toBe(90 * DAY_MS);
-    expect((await read(await get(h, '/v1/partner', p.token))).counts).toEqual({ signedUp: 1, paying: 0, expired: 0, void: 0 });
+    expect((await read(await get(h, '/v1/partner', p.token))).counts).toEqual({ signedUp: 1, inTrial: 0, payingNow: 0, everPaid: 0, stopped: 0 });
   });
 
   it('AC2: a later link never overwrites the first referral (the first referrer wins)', async () => {
@@ -142,7 +150,9 @@ describe('MUT-580 attribution at sign-up (AC2–AC5)', () => {
     expect(await h.store.partners.referralOf(self.id)).toMatchObject({ status: 'VOID', voidReason: 'SELF' });
     const colleague = await signUpThrough(h, client(domain), p.code);
     expect(await h.store.partners.referralOf(colleague.id)).toMatchObject({ status: 'VOID', voidReason: 'COLLEAGUE' });
-    expect((await read(await get(h, '/v1/partner', p.token))).counts).toEqual({ signedUp: 0, paying: 0, expired: 0, void: 2 });
+    // MUT-583: VOID referrals are in no count.
+    expect((await read(await get(h, '/v1/partner', p.token))).counts).toEqual({ signedUp: 0, inTrial: 0, payingNow: 0, everPaid: 0, stopped: 0 });
+    expect((await h.store.partners.countsFor(p.id)).VOID).toBe(2);
   });
 
   it('AC5: after a rotation the old code is {valid:false} and attributes nothing, even on a link asked before it', async () => {

@@ -2664,3 +2664,105 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-partner-undo { margin: 0; display: flex; gap: var(--space-2); align-items: center; }
 .hp-partner-undo button { min-height: 44px; padding: 0 var(--space-2); background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) { .hp-partners-open { transition: opacity 100ms; } }
+
+/* MUT-583 (epic MUT-579, design A refined): Client books' Clients | Partner tabs, the Partner tab, the "Via your link" badge */
+.hp-client-books-tabs { display: inline-flex; gap: var(--space-1); padding: var(--space-0-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.hp-tab {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background var(--duration-toggle), transform 100ms;
+}
+.hp-tab[aria-selected="true"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-tab:active, .hp-partner-chips .hp-chip:active, .hp-partner-row:active { transform: scale(0.97); }
+.hp-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-tab-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.hp-partner { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-partner-appear .hp-partner-link { animation: hp-partner-fade 240ms ease-out both; }
+@keyframes hp-partner-fade { from { opacity: 0; } to { opacity: 1; } }
+.hp-partner-terms, .hp-partner-link { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.hp-partner-terms h2, .hp-partner-link h2 { font-size: var(--text-headline); margin: 0; }
+.hp-partner-terms p { margin: 0; }
+.hp-partner-terms .btn { align-self: flex-start; }
+.hp-partner-link-field {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  cursor: copy;
+}
+.hp-partner-link-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-partner-link-actions .btn { min-height: 44px; }
+.hp-copied { background: var(--m-mint); color: var(--text); }
+
+.hp-partner-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.hp-partner-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text);
+  text-decoration: none;
+}
+.hp-partner-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-partner-status { font-size: var(--text-label); padding: var(--space-px) var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); }
+.hp-partner-status-paying { background: var(--m-mint); }
+.hp-partner-status-inTrial { background: var(--m-lavender); }
+.hp-partner-chevron { color: var(--muted); }
+[dir="rtl"] .hp-partner-chevron { transform: scaleX(-1); }
+.hp-partner-others { margin: var(--space-2) 0 0; }
+.hp-partner-foot { margin: 0; font-size: var(--text-label); }
+.hp-partner-empty { text-align: center; }
+.hp-partner-empty-art { width: 160px; }
+
+/* The QR view grows from its button and shrinks back into it; the code keeps a white plate in both themes */
+.hp-partner-qr {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface);
+  transform-origin: var(--qr-origin-x, 50%) var(--qr-origin-y, 50%);
+  animation: hp-partner-qr-in 280ms var(--ease-spring) both;
+}
+@keyframes hp-partner-qr-in { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.hp-partner-qr-plate { width: min(72vmin, 420px); aspect-ratio: 1; padding: 6%; background: #fff; border-radius: var(--radius-lg); }
+.hp-partner-qr-plate svg { display: block; width: 100%; height: 100%; }
+.hp-partner-qr-actions { display: flex; gap: var(--space-2); }
+.hp-partner-qr-actions .btn { min-height: 44px; }
+
+.hp-via-link { background: var(--m-peach-strong); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-partner-qr { animation: hp-partner-fade 160ms linear both; }
+  .hp-tab:active, .hp-partner-chips .hp-chip:active, .hp-partner-row:active { transform: none; }
+}
+@media (max-width: 600px) {
+  .hp-client-books-tabs { display: flex; }
+  .hp-tab { flex: 1; }
+  .hp-partner-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name status chevron" "joined joined joined"; row-gap: var(--space-0-5); }
+  .hp-partner-row-name { grid-area: name; }
+  .hp-partner-status { grid-area: status; }
+  .hp-partner-chevron { grid-area: chevron; }
+  .hp-partner-row-joined { grid-area: joined; font-size: var(--text-label); }
+  .hp-partner-empty-art { width: 120px; }
+}

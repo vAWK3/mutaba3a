@@ -63,6 +63,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-582: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred),
   // partner_page_viewed, partner_link_copied (method: copy | share | qr).
   '2.18.0': '6ebf4bac8270477f563dc42dd4b6bcc45f74f284840e844e04ea17504665f840',
+  // MUT-583: partner_link_copied.method gains download (Download QR, inside the full-screen QR view).
+  '2.19.0': 'dec697ac15c6769555204a6ede0582211a6495715adcb42206fd64cd48e6afa7',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

@@ -3072,6 +3072,10 @@
         "label": "اعرض",
         "entries": "القيود",
         "invoices": "الفواتير"
+      },
+      "tabs": {
+        "clients": "العملاء",
+        "partner": "الشراكة"
       }
     },
     "shareLink": {
@@ -4523,7 +4527,8 @@
         "waiting": "بالانتظار",
         "sent": "أرسل كل شي",
         "filed": "مقدَّم"
-      }
+      },
+      "viaLink": "عبر رابطك"
     },
     "accountantChannel": {
       "code": {
@@ -4820,6 +4825,56 @@
       "invalid": "تأكد من الرقم",
       "failed": "تعذّر الحفظ. جرّب مرة ثانية.",
       "saved": "تم الحفظ"
+    },
+    "partner": {
+      "yourLink": "رابطك",
+      "copy": "نسخ الرابط",
+      "copied": "نُسخ",
+      "copyManual": "اضغط {key}+C",
+      "qr": "رمز QR",
+      "downloadQr": "تنزيل الرمز",
+      "copyMessage": "نسخ الرسالة",
+      "share": "مشاركة",
+      "close": "إغلاق",
+      "counts": {
+        "signedUp": "سجّلوا",
+        "inTrial": "في التجربة",
+        "payingNow": "يدفعون الآن",
+        "everPaid": "سبق أن دفعوا",
+        "stopped": "توقّفوا"
+      },
+      "status": {
+        "signedUp": "مسجَّل",
+        "inTrial": "في التجربة",
+        "paying": "يدفع",
+        "stopped": "توقّف"
+      },
+      "cols": {
+        "client": "العميل",
+        "status": "الحالة",
+        "joined": "انضم في"
+      },
+      "others": {
+        "one": "عميل آخر",
+        "two": "عميلان آخران",
+        "few": "{count} عملاء آخرون",
+        "many": "{count} عميلًا آخر",
+        "other": "{count} عميل آخر"
+      },
+      "empty": "لم ينضم أحد عبر رابطك بعد",
+      "terms": {
+        "title": "شروط الشراكة",
+        "updated": "شروط محدَّثة",
+        "version": "إصدار {month}",
+        "read": "قراءة الشروط",
+        "accept": "أوافق على الشروط"
+      },
+      "error": {
+        "notSaved": "لم يُحفظ. حاول مجددًا.",
+        "load": "تعذّر التحميل."
+      },
+      "retry": "إعادة المحاولة",
+      "message": "أنصحك باستخدام متابعة لتسجيل مصروفات عملك وإيراداته.\nللتسجيل: {link}"
     }
   }
 }

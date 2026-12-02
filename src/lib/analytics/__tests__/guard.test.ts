@@ -254,8 +254,8 @@ describe('guardEvent: the partner funnel (MUT-582)', () => {
     expect(guardEvent(capture('partner_signup_attributed', { referred: false }), PORTAL)?.properties.referred).toBe(false);
   });
 
-  it('partner_link_copied keeps method copy | share | qr and nothing else; signed in only', () => {
-    for (const method of ['copy', 'share', 'qr']) expect(guardEvent(capture('partner_link_copied', { method, ...LEAK }), IOS)?.properties.method).toBe(method);
+  it('partner_link_copied keeps method copy | share | qr | download (2.19.0, MUT-583) and nothing else; signed in only', () => {
+    for (const method of ['copy', 'share', 'qr', 'download']) expect(guardEvent(capture('partner_link_copied', { method, ...LEAK }), IOS)?.properties.method).toBe(method);
     const guarded = guardEvent(capture('partner_link_copied', { method: 'email', ...LEAK }), PORTAL);
     expect(guarded?.properties).not.toHaveProperty('method');
     for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);

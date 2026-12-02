@@ -1,5 +1,5 @@
 import { Prisma, type PartnerLink, type PrismaClient, type Referral } from '@prisma/client';
-import type { CurrencyAmount, PartnerLinkRecord, PartnerRepository, PaymentFacts, ReferralCounts, ReferralDraft, ReferralFact, ReferralRecord, ReferralSource, ReferralStatus, ReferralVoidReason } from './ports.js';
+import type { CurrencyAmount, PartnerLinkRecord, PartnerReferralFact, PartnerRepository, PaymentFacts, ReferralCounts, ReferralDraft, ReferralFact, ReferralRecord, ReferralSource, ReferralStatus, ReferralVoidReason } from './ports.js';
 import { REFERRAL_STATUSES } from './ports.js';
 import { auditRows, translate } from './prisma.js';
 
@@ -159,6 +159,17 @@ async function reportFactsOf(db: PrismaClient, range: { from: Date; to: Date }):
   };
 }
 
+/** MUT-583: one partner's referrals (VOID too) with their payment facts, in one statement (factsSql). */
+async function factsForPartner(db: PrismaClient, partnerUserId: string): Promise<PartnerReferralFact[]> {
+  const referred = Prisma.sql`
+    SELECT r."referredUserId" AS "userId", r."createdAt" AS "startedAt", r."id" AS "referralId", r."source", r."status"
+    FROM "referrals" r WHERE r."partnerUserId" = ${partnerUserId}::uuid`;
+  const extra = Prisma.sql`, p."referralId"::text AS "referralId", p."source"::text AS "source", p."status"::text AS "status"`;
+  type Row = FactsRow & { referralId: string; source: string; status: string };
+  const rows = await db.$queryRaw<Row[]>(factsSql(referred, extra));
+  return rows.map((row) => ({ ...toFacts(row), referralId: row.referralId, source: row.source as ReferralSource, status: row.status as ReferralStatus }));
+}
+
 export function prismaPartners(db: () => PrismaClient): PartnerRepository {
   const activeOf = (client: Tx | PrismaClient, partnerUserId: string) => client.partnerLink.findFirst({ where: { partnerUserId, rotatedAt: null } });
 
@@ -222,6 +233,11 @@ export function prismaPartners(db: () => PrismaClient): PartnerRepository {
       const counts = Object.fromEntries(REFERRAL_STATUSES.map((s) => [s, 0])) as ReferralCounts;
       for (const g of groups) counts[g.status] = g._count._all;
       return counts;
+    },
+    factsFor: (partnerUserId) => factsForPartner(db(), partnerUserId),
+    referralsOf: async (referredUserIds) => {
+      if (referredUserIds.length === 0) return [];
+      return (await db().referral.findMany({ where: { referredUserId: { in: [...new Set(referredUserIds)] } } })).map(toReferral);
     },
     markPaying: async (referredUserId, at) =>
       (await db().referral.updateMany({ where: { referredUserId, status: 'SIGNED_UP', expiresAt: { gt: at } }, data: { status: 'PAYING', paidAt: at, updatedAt: at } })).count > 0,

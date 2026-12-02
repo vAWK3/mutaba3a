@@ -2892,6 +2892,10 @@
         "label": "Show",
         "entries": "Entries",
         "invoices": "Invoices"
+      },
+      "tabs": {
+        "clients": "Clients",
+        "partner": "Partner"
       }
     },
     "shareLink": {
@@ -4234,7 +4238,8 @@
         "waiting": "Waiting",
         "sent": "Sent all",
         "filed": "Filed"
-      }
+      },
+      "viaLink": "Via your link"
     },
     "accountantChannel": {
       "code": {
@@ -4511,6 +4516,53 @@
       "invalid": "Check the number",
       "failed": "Couldn't save. Try again.",
       "saved": "Saved"
+    },
+    "partner": {
+      "yourLink": "Your link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyManual": "Press {key}+C",
+      "qr": "QR code",
+      "downloadQr": "Download QR",
+      "copyMessage": "Copy message",
+      "share": "Share",
+      "close": "Close",
+      "counts": {
+        "signedUp": "Signed up",
+        "inTrial": "In trial",
+        "payingNow": "Paying now",
+        "everPaid": "Ever paid",
+        "stopped": "Stopped"
+      },
+      "status": {
+        "signedUp": "Signed up",
+        "inTrial": "In trial",
+        "paying": "Paying",
+        "stopped": "Stopped"
+      },
+      "cols": {
+        "client": "Client",
+        "status": "Status",
+        "joined": "Joined"
+      },
+      "others": {
+        "one": "{count} other",
+        "other": "{count} others"
+      },
+      "empty": "No one has joined through your link yet",
+      "terms": {
+        "title": "Partner terms",
+        "updated": "Updated terms",
+        "version": "Version of {month}",
+        "read": "Read the terms",
+        "accept": "I accept the terms"
+      },
+      "error": {
+        "notSaved": "Not saved. Try again.",
+        "load": "Not loaded."
+      },
+      "retry": "Retry",
+      "message": "I recommend MTB3A for recording your business expenses and income.\nSign up here: {link}"
     }
   }
 }

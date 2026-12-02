@@ -157,6 +157,9 @@ export const STORE_ACCESS: StoreAccess = {
   partners: {
     activeLink: 'sessionOnly',
     countsFor: 'sessionOnly',
+    // MUT-583: the Partner tab's counts and named list, and the desk's "Via your link" badge, on his own session.
+    factsFor: 'sessionOnly',
+    referralsOf: 'sessionOnly',
     activeLinkOf: 'operator',
     findActiveByCode: 'operator',
     getLink: 'operator',

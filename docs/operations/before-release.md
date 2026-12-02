@@ -380,6 +380,13 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Web first:** `/partner-terms` lives on the website, which must be live before a partner can accept (the API names the version and its text fingerprints; `scripts/__tests__/partner-terms.test.ts` keeps them in step).
 - **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The text is marked draft on the page.
 
+## MUT-583: the Partner tab in Client books (API 1.243.0-mut583, analytics 2.19.0, with MUT-580..585, 1019, 1020)
+- **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.
+- **Portal + API ship together:** the Partner tab reads the new `GET /v1/partner` shape (`counts` changed from by-status to the five chips; counts hidden until the terms are accepted). Nothing else reads `/v1/partner`.
+- **Analytics 2.19.0:** the Flutter copy of `events.json` follows when the phone emits `download` (it does not today).
+- **Before Done:** wire Claude Design's `partner-empty.svg` and `partner-empty-rtl.svg` (`npm run illustrations:generate`, drop `partner-empty` from `PlannedScene`).
+- **Check:** a partner opens Client books › Partner, accepts the terms, copies the link and downloads the QR; a client signs up through it; the tab shows Signed up 1 and "1 other"; a client who shares a book with him is named.
+
 ## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
 - **No migration.** Dark behind `PARTNER_PROGRAM`: with it off `/v1/join/{code}` answers `{valid:false}` (the page is the plain sign-up) and Operator › Partners reads a 404.
 - **Portal + API ship together:** the Partners page sends `source` on the report routes; an older API ignores it.

@@ -423,8 +423,11 @@ export interface DeskSearch {
   vat?: string;
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
+  /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
+  view?: 'partner';
 }
-export const parseDeskSearch = (raw: Raw): DeskSearch => compact({ newCustomer: flag(raw.newCustomer), customer: id(raw.customer), pane: raw.pane === 'card' ? ('card' as const) : undefined, vat: id(raw.vat), contact: id(raw.contact) });
+export const parseDeskSearch = (raw: Raw): DeskSearch =>
+  compact({ newCustomer: flag(raw.newCustomer), customer: id(raw.customer), pane: raw.pane === 'card' ? ('card' as const) : undefined, vat: id(raw.vat), contact: id(raw.contact), view: raw.view === 'partner' ? ('partner' as const) : undefined });
 
 /** MUT-964: `?categories=` is `1` (the list), `new`, or a category id; anything else opens nothing. */
 export const CATEGORIES_LIST = '1';
