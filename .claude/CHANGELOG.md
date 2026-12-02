@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-02 — Vertex AI access for the receipt AI fallback, dark (MUT-1014, epic MUT-1006)
+Terraform `receipt_ai.tf`: with `server_ocr_enabled` and `receipt_ai_enabled` (default false) it enables `aiplatform.googleapis.com`, grants the API's service account `roles/aiplatform.user` and nothing else, and sets `RECEIPT_AI`, `VERTEX_PROJECT`, `VERTEX_LOCATION=eu`, `RECEIPT_AI_MODEL`, `RECEIPT_AI_ESCALATION_MODEL` on the API (off: `RECEIPT_AI=false` only). `config.ts` refuses `RECEIPT_AI` without `SERVER_OCR` or `VERTEX_PROJECT`, `RECEIPT_AI_FAKE` and a non-`eu` location on production and staging. The receipt-ocr egress lock is untouched. Operator steps (privacy policy live, Model Garden terms, `terraform plan`, apply) are in `docs/operations/before-release.md`.
+- Files: `server/infrastructure/terraform/{receipt_ai.tf,main.tf,variables.tf,production.tfvars.example,tests/receipt_ai.tftest.hcl}`, `server/src/config.ts`, `server/src/__tests__/config.test.ts`, `server/.env.example`.
+
+
+
 ## 2026-12-02 — Accountant desk v2, portal: triage table, filters, contact, Invoices part, phone fields (MUT-762)
 Plan `.claude/designs/accountant-desk-v2.md` parts A, B and D (portal; the server slice is API 1.230.0-mut762 above). **The migration `20261130120000_mut762_desk_phones` must be applied before the API that serves these fields is released; the portal needs that API.**
 - **Desk table (A).** Columns Client (owner underneath where it differs, the customer state badge), Contact (email; the client's own phone, else the accountant's note, else Add phone), Last filed, Status (the VAT badge as a button to the VAT drawer, with the period and how late or soon), Invoices, Receipts (with "N can't claim"), then the action. Rows are sorted by urgency (`deskRules.sortByUrgency`: late VAT, due within a week, waiting, sent everything, filed last; receipts that cannot claim and counts break ties) with a danger, warning or accent edge and a calm look once filed. "This month" and "Last activity" left the table.
