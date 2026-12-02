@@ -5421,3 +5421,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## Accountant CLI: accountant-create (2026-11-30)
 - `server/src/scripts/__tests__/users-cli.test.ts` (`accountant-create`): creates and approves with the default limits and prints one link; forwards both limits and audits ADMIN with no actor id on the personal profile; refuses a limit outside 1 to 1000 before creating anyone; an approval that fails leaves the account, prints the link and says it is not approved.
 
+## Accountant desk v2, server (2026-12-02, MUT-762)
+- `server/src/__tests__/routes-desk-v2.test.ts`: the client row's owner email and phone, a nothing-filed row, the counts since the last filed period (receipts, the ones that cannot claim, invoices: owed and direct payments; a filing resets them), a settling payment counted once, null fields on ended rows, one `clientDeskCounts` and one `confirmedOf` call for every client, `/v1/me clients` staying lean; `PUT /v1/me/phone` (set, trim, clear, 12 refusals, needs a session) and `PATCH /v1/clients/{profileId}` (set, clear, owner never sees it, no audit row holds it, validation, 404 for a stranger or an ended client).
+- `store-contract-vat-periods.ts` (memory; Postgres in CI): `confirmedOf`, `clientDeskCounts`, `setPhone`, `setContactPhone`.
+- Local mode: `migrations.test.ts` 26 → 27, the fingerprint and fixture know `people.phone`.
+- Part B stays covered by `accountant-route-matrix.test.ts` (issued-documents reads allowed, every write refused).

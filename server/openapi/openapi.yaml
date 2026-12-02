@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.229.0-mut718
+  version: 1.230.0-mut762
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -279,6 +279,9 @@ components:
               type: string
             displayName:
               type: string
+            phone:
+              type: string
+              nullable: true
             locale:
               $ref: "#/components/schemas/UserLocale"
             malafatSuggestions:
@@ -313,6 +316,7 @@ components:
             - id
             - email
             - displayName
+            - phone
             - locale
             - malafatSuggestions
             - ownSignIn
@@ -2127,9 +2131,96 @@ components:
               nullable: true
               format: date-time
               description: When the newest live expense or received payment was logged. Null when ended or when there is none.
+            ownerEmail:
+              type: string
+              nullable: true
+              description: "MUT-762 (desk v2): the owner’s account email. Null for an operator firm (no owner account), and for an ended or locked row. Additive."
+            ownerPhone:
+              type: string
+              nullable: true
+              description: "MUT-762: the owner’s own phone (PUT /v1/me/phone), when set. Null otherwise and for an ended or locked row."
+            contactPhone:
+              type: string
+              nullable: true
+              description: "MUT-762: your own phone note for this client (PATCH /v1/clients/{profileId}); only you see it. Null when none, and for an ended or locked row."
+            lastFiled:
+              $ref: "#/components/schemas/LastFiledPeriod"
+            invoicesSince:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: "MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row."
+            receiptsSince:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: "MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row."
+            receiptsCantClaim:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: "MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row."
           required:
             - entriesThisMonth
             - lastActivityAt
+            - ownerEmail
+            - ownerPhone
+            - contactPhone
+            - lastFiled
+            - invoicesSince
+            - receiptsSince
+            - receiptsCantClaim
+    LastFiledPeriod:
+      type: object
+      nullable: true
+      properties:
+        periodKey:
+          type: string
+          example: 2026-B5
+        kind:
+          type: string
+          enum:
+            - MONTHLY
+            - BIMONTHLY
+            - YEARLY
+        year:
+          type: integer
+        firstMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        lastMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        endDate:
+          type: string
+          example: 2026-10-31
+      required:
+        - periodKey
+        - kind
+        - year
+        - firstMonth
+        - lastMonth
+        - endDate
+      description: "MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row."
+    ClientContact:
+      type: object
+      properties:
+        contactPhone:
+          type: string
+          nullable: true
+      required:
+        - contactPhone
+    SetClientContactRequest:
+      type: object
+      properties:
+        contactPhone:
+          type: string
+          example: +972 50 123 4567
+      required:
+        - contactPhone
+      additionalProperties: false
     ProvisionExistingAddress:
       type: object
       properties:
@@ -12344,6 +12435,23 @@ components:
       required:
         - choice
       additionalProperties: false
+    OwnPhone:
+      type: object
+      properties:
+        phone:
+          type: string
+          nullable: true
+      required:
+        - phone
+    SetOwnPhoneRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          example: +972 50 123 4567
+      required:
+        - phone
+      additionalProperties: false
     RecordsFile:
       type: object
       properties:
@@ -21950,6 +22058,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}:
+    patch:
+      tags:
+        - Sessions
+      summary: Set or clear your phone note for a client (MUT-762)
+      description: Your own note, for when the client has not set a phone of their own; only you see it (never the client, never an audit row). Same format as PUT /v1/me/phone; `null` clears it. Idempotent, so no Idempotency-Key. 404 for a profile that is not on your list as an active client (another person’s, one you left, one that ended).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientContactRequest"
+      responses:
+        "200":
+          description: The note now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientContact"
+        "404":
+          description: "NOT_FOUND: no such active client on your list"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: not a phone number"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
     delete:
       tags:
         - Sessions
@@ -33006,6 +33154,46 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: a choice other than business or private"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/phone:
+    put:
+      tags:
+        - Sessions
+      summary: Set or clear your own phone number (MUT-762)
+      description: "Optional. An accountant with an active grant on one of your profiles sees it beside your email on their desk; nobody else does. As typed: an optional leading +, digits with spaces, dashes or parentheses, 6 to 20 digits (trimmed). `null` clears it. Idempotent, so no Idempotency-Key; not verified; never logged, never in an audit row or analytics."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOwnPhoneRequest"
+      responses:
+        "200":
+          description: The phone now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnPhone"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: not a phone number"
           content:
             application/json:
               schema:

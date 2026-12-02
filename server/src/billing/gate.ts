@@ -138,6 +138,9 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/profiles/:profileId/accountants': 'pathProfile',
   'POST /v1/accountant-invites/accept': 'open',
   'DELETE /v1/clients/:profileId': 'open',
+  // MUT-762 (desk v2): a phone number is the person's own; billing never gates it.
+  'PATCH /v1/clients/:profileId': 'open',
+  'PUT /v1/me/phone': 'open',
   // MUT-764 (accountant channel): the accountant never pays, so creating a customer's account is never gated by their own billing; the customer's plan is theirs.
   'POST /v1/accountant/customers': 'open',
   // MUT-765: the same rule for the list and the setup actions.

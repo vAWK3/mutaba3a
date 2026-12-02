@@ -3822,7 +3822,54 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear your phone note for a client (MUT-762)
+         * @description Your own note, for when the client has not set a phone of their own; only you see it (never the client, never an audit row). Same format as PUT /v1/me/phone; `null` clears it. Idempotent, so no Idempotency-Key. 404 for a profile that is not on your list as an active client (another person’s, one you left, one that ended).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetClientContactRequest"];
+                };
+            };
+            responses: {
+                /** @description The note now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientContact"];
+                    };
+                };
+                /** @description NOT_FOUND: no such active client on your list */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: not a phone number */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/accountant/customers": {
@@ -19214,6 +19261,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear your own phone number (MUT-762)
+         * @description Optional. An accountant with an active grant on one of your profiles sees it beside your email on their desk; nobody else does. As typed: an optional leading +, digits with spaces, dashes or parentheses, 6 to 20 digits (trimmed). `null` clears it. Idempotent, so no Idempotency-Key; not verified; never logged, never in an audit row or analytics.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetOwnPhoneRequest"];
+                };
+            };
+            responses: {
+                /** @description The phone now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnPhone"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: not a phone number */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records-export": {
         parameters: {
             query?: never;
@@ -26309,6 +26426,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/users/{userId}/accountant-provisioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve the person to create customers, with their two daily limits (idempotent; a null or omitted limit is the default) (MUT-762)
+         * @description The operator console’s approval (PUT /v1/operator/accounts/{userId}/accountant-provisioning), for the CLI (`accountant-create`). Also makes the person an accountant (roles.accountant). A full replace of the limits. Audited on the person’s own profile with no actor id.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorProvisioningRequest"];
+                };
+            };
+            responses: {
+                /** @description The approval as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorProvisioningApproval"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown user */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Withdraw the approval to create customers; the limits are kept for a later approval (idempotent) (MUT-762) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The approval as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorProvisioningApproval"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown user */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/users/{userId}/features/{feature}": {
         parameters: {
             query?: never;
@@ -33250,6 +33470,7 @@ export interface components {
                 id: string;
                 email: string;
                 displayName: string;
+                phone: string | null;
                 locale: components["schemas"]["UserLocale"];
                 malafatSuggestions: components["schemas"]["MalafatSuggestions"];
                 /** @description MUT-596: whether the person has a way in of their own (a password they chose, or a passkey). False only for an account Sign in with Malafat created, until they add one; the portal and app suggest it. */
@@ -33924,6 +34145,38 @@ export interface components {
              * @description When the newest live expense or received payment was logged. Null when ended or when there is none.
              */
             lastActivityAt: string | null;
+            /** @description MUT-762 (desk v2): the owner’s account email. Null for an operator firm (no owner account), and for an ended or locked row. Additive. */
+            ownerEmail: string | null;
+            /** @description MUT-762: the owner’s own phone (PUT /v1/me/phone), when set. Null otherwise and for an ended or locked row. */
+            ownerPhone: string | null;
+            /** @description MUT-762: your own phone note for this client (PATCH /v1/clients/{profileId}); only you see it. Null when none, and for an ended or locked row. */
+            contactPhone: string | null;
+            lastFiled: components["schemas"]["LastFiledPeriod"];
+            /** @description MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row. */
+            invoicesSince: number | null;
+            /** @description MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row. */
+            receiptsSince: number | null;
+            /** @description MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row. */
+            receiptsCantClaim: number | null;
+        };
+        /** @description MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row. */
+        LastFiledPeriod: {
+            /** @example 2026-B5 */
+            periodKey: string;
+            /** @enum {string} */
+            kind: "MONTHLY" | "BIMONTHLY" | "YEARLY";
+            year: number;
+            firstMonth: number;
+            lastMonth: number;
+            /** @example 2026-10-31 */
+            endDate: string;
+        } | null;
+        ClientContact: {
+            contactPhone: string | null;
+        };
+        SetClientContactRequest: {
+            /** @example +972 50 123 4567 */
+            contactPhone: string;
         };
         ProvisionExistingAddress: {
             /** @enum {string} */
@@ -37833,6 +38086,13 @@ export interface components {
             /** @enum {string} */
             choice: "business" | "private";
         };
+        OwnPhone: {
+            phone: string | null;
+        };
+        SetOwnPhoneRequest: {
+            /** @example +972 50 123 4567 */
+            phone: string;
+        };
         RecordsFile: {
             /** @enum {string} */
             kind: "mutaba3a-local-records";
@@ -39222,6 +39482,23 @@ export interface components {
             operatorAt: string | null;
             changed: boolean;
         };
+        OperatorProvisioningApproval: {
+            /** Format: uuid */
+            userId: string;
+            enabled: boolean;
+            createLimitPerDay: number | null;
+            lookupLimitPerDay: number | null;
+            defaults: {
+                createLimitPerDay: number;
+                lookupLimitPerDay: number;
+            };
+            createdToday: number;
+            lookupsToday: number;
+        };
+        OperatorProvisioningRequest: {
+            createLimitPerDay?: number | null;
+            lookupLimitPerDay?: number | null;
+        };
         FeatureGrantResponse: {
             feature: string;
             /** Format: date-time */
@@ -39554,23 +39831,6 @@ export interface components {
             }[];
             /** Format: date-time */
             stepUpUntil: string | null;
-        };
-        OperatorProvisioningApproval: {
-            /** Format: uuid */
-            userId: string;
-            enabled: boolean;
-            createLimitPerDay: number | null;
-            lookupLimitPerDay: number | null;
-            defaults: {
-                createLimitPerDay: number;
-                lookupLimitPerDay: number;
-            };
-            createdToday: number;
-            lookupsToday: number;
-        };
-        OperatorProvisioningRequest: {
-            createLimitPerDay?: number | null;
-            lookupLimitPerDay?: number | null;
         };
         OperatorProvisionedAccounts: {
             items: {

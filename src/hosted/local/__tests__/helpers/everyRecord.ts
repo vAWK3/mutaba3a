@@ -278,6 +278,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.users.setMonthlySummaryMail(other.id, 'OFF', LATER);
   // ADR-279: the promotional-mail opt-out, so the fingerprint sees offerMail with a value
   await store.users.setOfferMail(other.id, 'OFF', LATER);
+  // MUT-762: the person's own phone, so the fingerprint sees phone with a value
+  await store.users.setPhone(other.id, '+972 50 123 4567', LATER);
   // MUT-675: the Get started card's dismissal, so the fingerprint sees getStartedDismissedAt with a value
   await store.users.setGetStartedDismissedAt(other.id, LATER, LATER);
   // MUT-787: the accountant role follows the approval, so the fingerprint sees accountantAt with a value

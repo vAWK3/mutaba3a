@@ -143,7 +143,9 @@ describe('3. GET /v1/clients (MUT-575)', () => {
     expect(items[0].lastActivityAt).toBe('2026-10-31T22:30:02.000Z');
     expect(items[2]).toMatchObject({ entriesThisMonth: null, lastActivityAt: null, endedReason: 'revoked' });
     // The same rows as /v1/me, plus the stats.
-    const withoutStats = (row: Loose) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'entriesThisMonth' && key !== 'lastActivityAt'));
+    // MUT-762 (desk v2): the desk's own fields ride on /v1/clients only; /v1/me stays lean.
+    const STATS = ['entriesThisMonth', 'lastActivityAt', 'ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim'];
+    const withoutStats = (row: Loose) => Object.fromEntries(Object.entries(row).filter(([key]) => !STATS.includes(key)));
     expect((await me(h, acc)).clients).toEqual(items.map(withoutStats));
   });
 

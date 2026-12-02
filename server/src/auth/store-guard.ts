@@ -92,6 +92,8 @@ export const STORE_ACCESS: StoreAccess = {
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
+    // MUT-762: the person's own phone, from You › Account.
+    setPhone: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
     changePassword: { write: 'identity' },
     // MUT-324: a person's own acceptance of the terms, the same identity-row write.
@@ -463,7 +465,7 @@ export const STORE_ACCESS: StoreAccess = {
    * no person behind it and so no feed.
    */
   // MUT-575: clientActivity is an accountant's client-list stats (GET /v1/clients), read from their own session.
-  entries: { list: 'sessionOnly', loggedDays: 'sessionOnly', settledOwedIds: 'sessionOnly', clientActivity: 'sessionOnly' },
+  entries: { list: 'sessionOnly', loggedDays: 'sessionOnly', settledOwedIds: 'sessionOnly', clientActivity: 'sessionOnly', clientDeskCounts: 'sessionOnly' },
   /**
    * MUT-358: a signed-in person's /v1/me reads the billing facts of their own profiles (`sessionOnly`: an API key has no
    * person behind it, and MUT-361's gate runs on sessions only). Grants, links and Stripe's mirror are written by the
@@ -552,6 +554,7 @@ export const STORE_ACCESS: StoreAccess = {
     listActiveByAccountant: 'sessionOnly',
     // MUT-575: the accountant's client books and Remove, from their own session (like `leave`).
     listForAccountant: 'sessionOnly',
+    setContactPhone: 'sessionOnly',
     dismiss: 'sessionOnly',
     accept: 'sessionOnly',
     // MUT-565: selectProfile's rank read runs on the store beneath the guard (like the view stamp).
@@ -602,6 +605,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordOf: 'sessionOnly',
     viewsOf: 'sessionOnly',
     latestOf: 'sessionOnly',
+    confirmedOf: 'sessionOnly',
     markDone: 'sessionOnly',
     review: 'sessionOnly',
     markFollowUpSent: 'operator',

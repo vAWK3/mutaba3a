@@ -1,4 +1,6 @@
 import { userSubjectKey } from '../usage/subject.js';
+import { cantClaimCount, DESK_MIN_CANDIDATE_NET_MINOR } from '../accountants/desk-counts.js';
+import type { VatTreatment } from '../vat.js';
 import { addressColumnsFor } from '../organization-address.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
@@ -229,6 +231,7 @@ import type {
   InboxEntryRepository,
   EntriesRepository,
   ClientActivity,
+  ClientDeskCounts,
   EntryRow,
   FeedPageRequest,
   OwnRows,
@@ -533,6 +536,10 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { monthlySummaryMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
+    setPhone: async (id, phone, at) => {
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data: { phone, updatedAt: at } });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     setOfferMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { offerMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -814,6 +821,8 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.accountantGrant.count({
         where: { AND: [liveClientGrantWhere(accountantUserId), { OR: [{ acceptedAt: { lt: acceptedAt ?? new Date(0) } }, { acceptedAt: acceptedAt ?? new Date(0), id: { lt: id } }] }] },
       }),
+    setContactPhone: async (accountantUserId, organizationId, phone) =>
+      (await this.prisma.accountantGrant.updateMany({ where: { organizationId, accountantUserId, status: 'ACTIVE' }, data: { contactPhone: phone } })).count > 0,
     dismiss: async ({ organizationId, accountantUserId, at }) =>
       (await this.prisma.accountantGrant.updateMany({ where: { organizationId, accountantUserId, status: 'REVOKED', dismissedAt: null }, data: { dismissedAt: at } })).count,
     accept: async ({ tokenDigest, accountantUserId, at, maxActive, auditFor }) => {
@@ -995,6 +1004,13 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     recordOf: async (organizationId, periodKey) => mapNullable(await this.prisma.vatPeriodRecord.findUnique({ where: { organizationId_periodKey: { organizationId, periodKey } } }), toVatPeriodRecord),
+    confirmedOf: async (organizationIds) => {
+      const out = new Map<string, VatPeriodRecord[]>();
+      if (organizationIds.length === 0) return out;
+      const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, state: 'CONFIRMED' } });
+      for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
+      return out;
+    },
     latestOf: async (organizationIds) => {
       const out = new Map<string, VatPeriodRecord>();
       if (organizationIds.length === 0) return out;
@@ -5332,6 +5348,44 @@ export class PrismaLedgerStore implements LedgerStore {
     // accountant sees of the profile. The counts read each kind's money-date index
     // ((organizationId, occurredOn | receivedOn, …)), bounded by the month; the newest logged reads the createdAt
     // indexes, one row per kind per client. GREATEST ignores a NULL (a kind with no live row).
+    // MUT-762 (desk v2): two queries whatever the number of clients. `after` null becomes '' (sorts before every money date).
+    // Receipts and invoices are counted in SQL; the can't-claim candidates (a firm profile's receipted ILS expenses with VAT
+    // recorded, no number, at or above the lowest threshold) come back as rows for the pack's own rule (desk-counts.ts).
+    clientDeskCounts: async (windows) => {
+      if (windows.length === 0) return new Map();
+      const ids = windows.map((w) => w.organizationId);
+      const afters = windows.map((w) => w.after ?? '');
+      const firms = windows.map((w) => w.firm);
+      const [counts, candidates] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ organizationId: string; receipts: bigint; invoices: bigint }>>`
+          SELECT w.org::text AS "organizationId",
+            (SELECT count(*) FROM "expenses" e
+               WHERE e."organizationId" = w.org AND e."deletedAt" IS NULL AND e."occurredOn" > w.a
+                 AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."organizationId" = e."organizationId" AND r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)) AS receipts,
+            (SELECT count(*) FROM "receivables" v WHERE v."organizationId" = w.org AND v."deletedAt" IS NULL AND v."postingDate" > w.a)
+            + (SELECT count(*) FROM "payments" p
+                 WHERE p."organizationId" = w.org AND p."status" = 'POSTED' AND (p."reversalReason" IS NULL OR p."reversalReason" <> ${CAPTURE_UNDO_REASON})
+                   AND p."receivedOn" > w.a
+                   AND NOT EXISTS (SELECT 1 FROM "payment_allocations" pa WHERE pa."organizationId" = p."organizationId" AND pa."paymentId" = p."id" AND pa."releasedAt" IS NULL)) AS invoices
+          FROM unnest(${ids}::uuid[], ${afters}::text[]) AS w(org, a)`,
+        this.prisma.$queryRaw<Array<{ organizationId: string; currency: string; occurredOn: string; vatTreatment: string | null; netMinor: bigint | null; vatMinor: bigint | null; allocationNumber: string | null }>>`
+          SELECT e."organizationId"::text AS "organizationId", e."currency", e."occurredOn", e."vatTreatment"::text AS "vatTreatment", e."netMinor", e."vatMinor", e."allocationNumber"
+          FROM unnest(${ids}::uuid[], ${afters}::text[], ${firms}::boolean[]) AS w(org, a, firm)
+          JOIN "expenses" e ON e."organizationId" = w.org
+          WHERE w.firm AND e."deletedAt" IS NULL AND e."occurredOn" > w.a AND e."currency" = 'ILS' AND e."vatTreatment" IS NOT NULL
+            AND e."allocationNumber" IS NULL AND e."vatMinor" > 0 AND e."netMinor" >= ${DESK_MIN_CANDIDATE_NET_MINOR}
+            AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."organizationId" = e."organizationId" AND r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`,
+      ]);
+      const out = new Map<string, ClientDeskCounts>(windows.map((w) => [w.organizationId, { invoices: 0, receipts: 0, cantClaim: 0 }]));
+      for (const row of counts) out.set(row.organizationId, { invoices: Number(row.invoices), receipts: Number(row.receipts), cantClaim: 0 });
+      const byOrg = new Map<string, typeof candidates>();
+      for (const row of candidates) byOrg.set(row.organizationId, [...(byOrg.get(row.organizationId) ?? []), row]);
+      for (const w of windows) {
+        const rows = byOrg.get(w.organizationId) ?? [];
+        out.get(w.organizationId)!.cantClaim = cantClaimCount(rows.map((r) => ({ ...r, vatTreatment: r.vatTreatment as VatTreatment | null })), w.firm);
+      }
+      return out;
+    },
     clientActivity: async (windows) => {
       if (windows.length === 0) return new Map();
       const ids = windows.map((w) => w.organizationId);
@@ -5545,6 +5599,7 @@ function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): Accou
     revokedAt: row.revokedAt,
     dismissedAt: row.dismissedAt,
     lastViewedAt: row.lastViewedAt,
+    contactPhone: row.contactPhone,
     createdAt: row.createdAt,
   };
 }
@@ -6535,6 +6590,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,
+    phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
