@@ -1,0 +1,11 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=studio.co.il; spf=pass smtp.mailfrom=studio.co.il; dmarc=pass header.from=studio.co.il
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=studio.co.il; s=google; t=1764633600; h=from:to:subject:date:message-id; bh=DFtedii/NBP2ZhVpL1/ozEqMopp72hvJFz5PFtrJi9M=; b=WthXm6Al7l5FVFfFhpH/wZWATEq2rVWL4aSrijbLrA/66BJJTPOGLoaT6VOySmf7j4d6YjlVQwHdGGNWuxhMTY87KZHzGwKC+9umQ2M0ncLpWVmpLPM2/fnTEzGjIXXGHjq8MxEUozEa8nNzkjcCOOah1gf1w579EWmCoLj7FJBp9k43GN7EcSDT/cNWoatj536iWs0C8x60lwFzAPCnHiRs7qCCojsq/ppIo6Hixmvch2C0s2zQ8PEjFoRKbGeiIDEGpE3/bhqeXjPX8RecHA4WKE2MUwEae0pswhTwWcj7qZWWe3KXmb7ryrFfDtVd1FluiKO1ZX8xfZ9yzxrFBQ==
+From: Dana <dana@studio.co.il>
+To: receipts@mtb3a.com
+Subject: Fwd: חשבונית
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <bc5edadf-8c62-4f3a-82be-1dd8aac05b08@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Begin forwarded message:
