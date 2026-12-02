@@ -2718,11 +2718,6 @@
       "needsPlanTitle": "{profile} needs the Accountant plan",
       "subscribeAria": "Subscribe to the Accountant plan to read {profile}",
       "planPrompt": "Reading up to {count} client books is free. Subscribe to the Accountant plan to read more.",
-      "views": {
-        "label": "Show",
-        "entries": "Entries",
-        "invoices": "Invoices"
-      },
       "invoices": {
         "label": "Invoices",
         "document": "Document",
@@ -2740,6 +2735,11 @@
         "vat": "VAT",
         "gross": "Total",
         "lines": "Items"
+      },
+      "views": {
+        "label": "Show",
+        "entries": "Entries",
+        "invoices": "Invoices"
       }
     },
     "shareLink": {
@@ -3959,12 +3959,12 @@
       "cols": {
         "customer": "Customer",
         "state": "State",
+        "receipts": "Receipts",
         "client": "Client",
-        "contact": "Contact",
-        "lastFiled": "Last filed",
-        "status": "Status",
         "invoices": "Invoices",
-        "receipts": "Receipts"
+        "status": "Status",
+        "contact": "Contact",
+        "lastFiled": "Last filed"
       },
       "next": {
         "newCode": "New code",
@@ -4041,16 +4041,29 @@
         "stripeDown": "Stripe is unavailable",
         "failed": "Something went wrong"
       },
-      "lastFiledNone": "None yet",
-      "cantClaim": "{count} can't claim",
-      "moreNeeded": "More needed",
-      "pill": {
-        "late": "Late {count}d",
-        "due": "Due in {count}d",
-        "waiting": "Waiting",
-        "sent": "Sent all",
-        "filed": "Filed"
+      "filing": {
+        "label": "Files",
+        "all": "All",
+        "MONTHLY": "Monthly",
+        "BIMONTHLY": "Bi-monthly",
+        "YEARLY": "Annual"
       },
+      "cantClaim": "{count} can't claim",
+      "contact": {
+        "title": "Contact",
+        "email": "Email",
+        "phone": "Phone",
+        "addPhone": "Add phone",
+        "ownPhone": "Their own number",
+        "note": "Your note",
+        "noteSave": "Save",
+        "noteClear": "Remove",
+        "noEmail": "No email",
+        "aria": "Contact {profile}"
+      },
+      "noMatch": "No clients match.",
+      "lastFiledNone": "None yet",
+      "moreNeeded": "More needed",
       "counts": {
         "invoices": {
           "one": "{count} invoice",
@@ -4063,25 +4076,12 @@
           "zero": "{count} receipts"
         }
       },
-      "filing": {
-        "label": "Files",
-        "all": "All",
-        "MONTHLY": "Monthly",
-        "BIMONTHLY": "Bi-monthly",
-        "YEARLY": "Annual"
-      },
-      "noMatch": "No clients match.",
-      "contact": {
-        "title": "Contact",
-        "email": "Email",
-        "phone": "Phone",
-        "addPhone": "Add phone",
-        "ownPhone": "Their own number",
-        "note": "Your note",
-        "noteSave": "Save",
-        "noteClear": "Remove",
-        "noEmail": "No email",
-        "aria": "Contact {profile}"
+      "pill": {
+        "late": "Late {count}d",
+        "due": "Due in {count}d",
+        "waiting": "Waiting",
+        "sent": "Sent all",
+        "filed": "Filed"
       }
     },
     "accountantChannel": {
@@ -4167,8 +4167,8 @@
         "label": "Status",
         "all": "All",
         "waiting": "Waiting",
-        "sent": "Sent all",
-        "filed": "Filed"
+        "filed": "Filed",
+        "sent": "Sent all"
       },
       "period": {
         "label": "VAT period",
@@ -4324,6 +4324,31 @@
         "saved": "Saved as a bill",
         "onBill": "Filed on this bill"
       }
+    },
+    "categories": {
+      "title": "Categories",
+      "new": "New category",
+      "name": "Name",
+      "edit": "Edit",
+      "done": "Done",
+      "archive": "Archive",
+      "archived": "Archived",
+      "restore": "Restore",
+      "empty": "No categories yet",
+      "archiveConfirm": "Archive “{name}”?",
+      "expenses": {
+        "one": "{count} expense",
+        "other": "{count} expenses"
+      },
+      "errors": {
+        "empty": "Enter a name",
+        "taken": "Name already used",
+        "changed": "Changed elsewhere. Close and try again.",
+        "failed": "Couldn’t save. Try again."
+      }
+    },
+    "madeIn": {
+      "malafat": "From Malafat"
     },
     "phone": {
       "title": "Phone",

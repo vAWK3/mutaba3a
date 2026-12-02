@@ -35208,6 +35208,7 @@ export interface components {
             agreementId: string | null;
             /** @enum {string} */
             origin: "INSTALLMENT" | "RETAINER_CHARGE" | "ADJUSTMENT" | "ISSUED_DOCUMENT";
+            madeIn: components["schemas"]["MadeIn"];
             /** Format: uuid */
             originId: string | null;
             currency: components["schemas"]["Currency"];
@@ -35246,6 +35247,11 @@ export interface components {
             number: string;
             version: number;
         };
+        /**
+         * @description Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964.
+         * @enum {string}
+         */
+        MadeIn: "MALAFAT" | "MTB3A";
         CorrectAgreementRequest: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
@@ -35598,6 +35604,7 @@ export interface components {
              * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
              */
             createdByUserId: string | null;
+            madeIn: components["schemas"]["MadeIn"];
             captureSource: components["schemas"]["StoredCaptureSource"] & unknown;
             vat: components["schemas"]["ExpenseVat"];
             /** @description MUT-557: the supplier invoice's Israeli allocation number (מספר הקצאה), nine digits; null = none recorded. Since 1.106.0-mut557. */
@@ -36105,6 +36112,7 @@ export interface components {
              */
             projectId: string | null;
             origin: components["schemas"]["PaymentOrigin"];
+            madeIn: components["schemas"]["MadeIn"];
             /**
              * @description The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
              * @enum {string|null}
@@ -37124,6 +37132,8 @@ export interface components {
             presetKey: string | null;
             color: string | null;
             archived: boolean;
+            /** @description MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964. */
+            expenseCount?: number;
             version: number;
             /** Format: date-time */
             createdAt: string;

@@ -165,13 +165,13 @@ describe('SUBMITTER_OWN_WRITES (§2.4)', () => {
   });
 
   it('refuses the firm-wide tagging data and moves', () => {
-    for (const m of ['expenseGroups.create', 'expenseGroups.setOverride', 'expenseCategories.create', 'expenseCategories.update', 'expenses.moveToProfile', 'expenseReceipts.moveToProfile', 'vendors.removeIfUnused']) {
+    for (const m of ['expenseGroups.create', 'expenseGroups.setOverride', 'expenses.moveToProfile', 'expenseReceipts.moveToProfile', 'vendors.removeIfUnused']) {
       expect(SUBMITTER_REFUSED_WRITES.has(m), m).toBe(true);
     }
   });
 
-  it('allows recording their own expenses and receipts, the vendor a name resolves to, and the lazy category seed', () => {
-    for (const m of ['expenses.create', 'expenses.update', 'expenses.softDelete', 'expenseReceipts.create', 'expenseReceipts.fileAsExpense', 'inboxEntries.fileAsExpense', 'vendors.resolve', 'expenseCategories.seed']) {
+  it('allows recording their own expenses and receipts, the vendor a name resolves to, the lazy category seed and category edits (MUT-964)', () => {
+    for (const m of ['expenses.create', 'expenses.update', 'expenses.softDelete', 'expenseReceipts.create', 'expenseReceipts.fileAsExpense', 'inboxEntries.fileAsExpense', 'vendors.resolve', 'expenseCategories.seed', 'expenseCategories.create', 'expenseCategories.update']) {
       expect(SUBMITTER_OWN_WRITES.has(m), m).toBe(true);
     }
   });
@@ -198,7 +198,7 @@ describe('roleStoreRefusal and the role-aware store guard', () => {
   });
 
   it('lets a SUBMITTER create and change their expenses and read tagging data', () => {
-    for (const [repo, method] of [['expenses', 'create'], ['expenses', 'update'], ['expenses', 'list'], ['expenseCategories', 'list'], ['vendors', 'search'], ['expenseReceipts', 'create']] as const) {
+    for (const [repo, method] of [['expenses', 'create'], ['expenses', 'update'], ['expenses', 'list'], ['expenseCategories', 'list'], ['expenseCategories', 'create'], ['expenseCategories', 'update'], ['vendors', 'search'], ['expenseReceipts', 'create']] as const) {
       expect(codeOf(() => submitter.assertCanCall(repo, method)), `${repo}.${method}`).toBeNull();
     }
   });

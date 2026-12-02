@@ -2789,3 +2789,5 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/MoneyStrip.tsx` | `MoneyStat` gains `figure?` (drawn instead of the plain amount) | `BillAmounts({ countLeft })` |
 | `src/hosted/components/Scene.tsx` | `SceneMotion` gains `bill-paid`; the drop-in reads `--scene-drop-distance`, `--scene-drop-duration`, `--scene-drop-ease` | the bill drawer's spot, `.hp-bills-empty` |
 
+| `src/hosted/components/CategoriesDrawer.tsx` | MUT-964: expense category editor (list, New, Edit panes; archive in place); mounted from `?categories=` in `shell/ProfileDrawers.tsx` | `<CategoriesDrawer profileId pane onPane onList onNew onClose />` |
+| `src/hosted/components/MadeInCaption.tsx` | MUT-964: plain "From Malafat" second line on a Malafat-made row | `<MadeInCaption madeIn={row.madeIn} />` |

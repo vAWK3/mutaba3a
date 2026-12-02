@@ -3770,6 +3770,14 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map((r) => ({ currency: r.currency, totalMinor: r._sum.amountMinor ?? 0n, count: r._count._all }));
     },
+    countsByCategory: async (organizationId, filter) => {
+      const rows = await this.prisma.expense.groupBy({
+        by: ['categoryId'],
+        where: { organizationId, deletedAt: null, categoryId: { not: null }, ...expenseWhere(filter) },
+        _count: { _all: true },
+      });
+      return Object.fromEntries(rows.flatMap((r) => (r.categoryId === null ? [] : [[r.categoryId, r._count._all] as const])));
+    },
   };
 
   // ---- MUT-308 (ADR-360): vendor bills, bill payments and allocations -------------------------------------------

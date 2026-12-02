@@ -2882,11 +2882,6 @@
       "needsPlanTitle": "«{profile}» يحتاج خطة المحاسب",
       "subscribeAria": "اشترك في خطة المحاسب لتقرأ «{profile}»",
       "planPrompt": "قراءة حتى {count} دفاتر عملاء مجانية. اشترك في خطة المحاسب لتقرأ المزيد.",
-      "views": {
-        "label": "اعرض",
-        "entries": "القيود",
-        "invoices": "الفواتير"
-      },
       "invoices": {
         "label": "الفواتير",
         "document": "المستند",
@@ -2904,6 +2899,11 @@
         "vat": "الضريبة",
         "gross": "الإجمالي",
         "lines": "البنود"
+      },
+      "views": {
+        "label": "اعرض",
+        "entries": "القيود",
+        "invoices": "الفواتير"
       }
     },
     "shareLink": {
@@ -4226,12 +4226,12 @@
       "cols": {
         "customer": "العميل",
         "state": "الحالة",
+        "receipts": "الإيصالات",
         "client": "العميل",
-        "contact": "التواصل",
-        "lastFiled": "آخر تقديم",
-        "status": "الحالة",
         "invoices": "الفواتير",
-        "receipts": "الإيصالات"
+        "status": "الحالة",
+        "contact": "التواصل",
+        "lastFiled": "آخر تقديم"
       },
       "next": {
         "newCode": "رمز جديد",
@@ -4308,16 +4308,29 @@
         "stripeDown": "Stripe غير متاح",
         "failed": "حدث خطأ"
       },
-      "lastFiledNone": "ولا مرة",
-      "cantClaim": "{count} غير قابلة للخصم",
-      "moreNeeded": "مطلوب المزيد",
-      "pill": {
-        "late": "متأخر {count} يوم",
-        "due": "بعد {count} يوم",
-        "waiting": "بالانتظار",
-        "sent": "أرسل كل شي",
-        "filed": "مقدَّم"
+      "filing": {
+        "label": "التقديم",
+        "all": "الكل",
+        "MONTHLY": "شهري",
+        "BIMONTHLY": "كل شهرين",
+        "YEARLY": "سنوي"
       },
+      "cantClaim": "{count} غير قابلة للخصم",
+      "contact": {
+        "title": "التواصل",
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف",
+        "addPhone": "أضف هاتفًا",
+        "ownPhone": "رقمهم الخاص",
+        "note": "ملاحظتك",
+        "noteSave": "احفظ",
+        "noteClear": "احذف",
+        "noEmail": "ما في بريد",
+        "aria": "تواصل مع {profile}"
+      },
+      "noMatch": "ما في عملاء مطابقين.",
+      "lastFiledNone": "ولا مرة",
+      "moreNeeded": "مطلوب المزيد",
       "counts": {
         "invoices": {
           "one": "فاتورة واحدة",
@@ -4336,25 +4349,12 @@
           "zero": "{count} إيصال"
         }
       },
-      "filing": {
-        "label": "التقديم",
-        "all": "الكل",
-        "MONTHLY": "شهري",
-        "BIMONTHLY": "كل شهرين",
-        "YEARLY": "سنوي"
-      },
-      "noMatch": "ما في عملاء مطابقين.",
-      "contact": {
-        "title": "التواصل",
-        "email": "البريد الإلكتروني",
-        "phone": "الهاتف",
-        "addPhone": "أضف هاتفًا",
-        "ownPhone": "رقمهم الخاص",
-        "note": "ملاحظتك",
-        "noteSave": "احفظ",
-        "noteClear": "احذف",
-        "noEmail": "ما في بريد",
-        "aria": "تواصل مع {profile}"
+      "pill": {
+        "late": "متأخر {count} يوم",
+        "due": "بعد {count} يوم",
+        "waiting": "بالانتظار",
+        "sent": "أرسل كل شي",
+        "filed": "مقدَّم"
       }
     },
     "accountantChannel": {
@@ -4444,8 +4444,8 @@
         "label": "الحالة",
         "all": "الكل",
         "waiting": "بالانتظار",
-        "sent": "أرسل كل شي",
-        "filed": "مقدَّمة"
+        "filed": "مقدَّمة",
+        "sent": "أرسل كل شي"
       },
       "period": {
         "label": "فترة الضريبة",
@@ -4613,6 +4613,35 @@
         "saved": "حُفظ كفاتورة مورّد",
         "onBill": "مُدرج في هذه الفاتورة"
       }
+    },
+    "categories": {
+      "title": "التصنيفات",
+      "new": "تصنيف جديد",
+      "name": "الاسم",
+      "edit": "تعديل",
+      "done": "تم",
+      "archive": "أرشفة",
+      "archived": "مؤرشفة",
+      "restore": "استعادة",
+      "empty": "لا تصنيفات بعد",
+      "archiveConfirm": "أرشفة «{name}»؟",
+      "expenses": {
+        "zero": "لا مصروفات",
+        "one": "مصروف واحد",
+        "two": "مصروفان",
+        "few": "{count} مصروفات",
+        "many": "{count} مصروفًا",
+        "other": "{count} مصروف"
+      },
+      "errors": {
+        "empty": "أدخل اسمًا",
+        "taken": "الاسم مستخدم",
+        "changed": "تغيّر في مكان آخر. أغلق وحاول مجددًا.",
+        "failed": "تعذّر الحفظ. حاول مجددًا."
+      }
+    },
+    "madeIn": {
+      "malafat": "من ملفات"
     },
     "phone": {
       "title": "الهاتف",

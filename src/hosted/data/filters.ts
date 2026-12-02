@@ -350,6 +350,8 @@ export interface ProfileDrawerSearch {
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
+  /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
+  categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
    * shell's one shared overlay-key set — every page's `useReplaceSearch` (via `pickShellOverlay`) must carry it
    * forward across a filter change the same way it already does for the profile drawers. */
@@ -391,7 +393,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -412,11 +414,17 @@ export interface DeskSearch {
 }
 export const parseDeskSearch = (raw: Raw): DeskSearch => compact({ newCustomer: flag(raw.newCustomer), customer: id(raw.customer), pane: raw.pane === 'card' ? ('card' as const) : undefined, vat: id(raw.vat), contact: id(raw.contact) });
 
+/** MUT-964: `?categories=` is `1` (the list), `new`, or a category id; anything else opens nothing. */
+export const CATEGORIES_LIST = '1';
+export const CATEGORIES_NEW = 'new';
+const categoriesPane = (value: unknown): string | undefined => (value === true || value === 'true' || value === 1 || value === CATEGORIES_LIST ? CATEGORIES_LIST : value === CATEGORIES_NEW ? CATEGORIES_NEW : id(value));
+
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
+    categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),
     billing: flag(raw.billing),

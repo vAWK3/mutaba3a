@@ -308,6 +308,7 @@ export const STORE_ACCESS: StoreAccess = {
     update: { write: 'expenses' },
     softDelete: { write: 'expenses' },
     totalsByCurrency: { read: 'expenses' },
+    countsByCategory: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
   },
@@ -705,6 +706,7 @@ export function accountantExpenseView(repo: string, method: string, args: readon
   switch (`${repo}.${method}`) {
     case 'expenses.list':
     case 'expenses.totalsByCurrency':
+    case 'expenses.countsByCategory':
       return withArg(1, { withReceipt: true });
     case 'expenses.getById':
       return [args[0], args[1], { ...(args[2] as object | undefined), withReceipt: true }];

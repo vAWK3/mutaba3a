@@ -4583,6 +4583,14 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return [...totals.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1));
     },
+    countsByCategory: async (organizationId, filter: ExpenseFilter) => {
+      const counts: Record<string, number> = {};
+      for (const e of this.exps.values()) {
+        if (e.organizationId !== organizationId || e.deletedAt || e.categoryId === null || !matchesExpense(e, filter) || !this.inGroupFilter(e, filter.group) || !this.inReceiptFilter(e, filter)) continue;
+        counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
+      }
+      return counts;
+    },
   };
 
   /** MUT-267: the group filter through the one membership rule (groups.ts), as Postgres applies it in expenseWhere. */

@@ -140,6 +140,7 @@ describe('POST /v1/expenses', () => {
       projectId: a.project.id,
       notes: 'Stamp duty',
       createdByUserId: p.userId,
+      madeIn: 'MTB3A', // MUT-964
       captureSource: null, // MUT-436 (ADR-201): none sent, none kept
       vat: null, // MUT-302: none sent, "No VAT recorded"
       allocationNumber: null, // MUT-557
@@ -454,6 +455,27 @@ describe('PATCH /v1/expenses/{id}', () => {
     const moved = await h.app.request(`/v1/expenses/${other.id}`, json({ categoryId: first.id }, { ...p.as(a.org.id), 'if-match': '1' }, 'PATCH'));
     expect((await read(moved)).error.details.reason).toBe('CATEGORY_ARCHIVED');
     expect((await read(await create({ categoryId: first.id }))).error.details.reason).toBe('CATEGORY_ARCHIVED');
+  });
+});
+
+describe('MUT-964: category counts and madeIn', () => {
+  it('lists each category with its live expense count, archived ones too, and keeps the count after archiving', async () => {
+    const { h, a, p, create } = await setup();
+    const [first, second] = (await read(await h.app.request('/v1/expense-categories', { headers: p.as(a.org.id) }))).items;
+    expect(first.expenseCount).toBe(0);
+    await create({ categoryId: first.id });
+    const gone = await read(await create({ categoryId: first.id }));
+    await create({ categoryId: second.id });
+    await h.app.request(`/v1/expenses/${gone.id}`, { method: 'DELETE', headers: { ...p.as(a.org.id), 'if-match': '1' } });
+    await h.app.request(`/v1/expense-categories/${first.id}`, json({ archived: true }, { ...p.as(a.org.id), 'if-match': '1' }, 'PATCH'));
+    const items = (await read(await h.app.request('/v1/expense-categories?includeArchived=true', { headers: p.as(a.org.id) }))).items;
+    expect(items.find((c: Loose) => c.id === first.id)).toMatchObject({ archived: true, expenseCount: 1 });
+    expect(items.find((c: Loose) => c.id === second.id)).toMatchObject({ archived: false, expenseCount: 1 });
+  });
+
+  it('an expense made in MTB3A says madeIn MTB3A', async () => {
+    const { create } = await setup();
+    expect(await read(await create({}))).toMatchObject({ madeIn: 'MTB3A' });
   });
 });
 
@@ -827,7 +849,7 @@ describe('expense categories', () => {
     const list = () => h.app.request('/v1/expense-categories', { headers: p.as(a.org.id) });
     const first = await read(await list());
     expect(first.items.map((c: Loose) => c.name)).toEqual(LAW_FIRM_PRESET.map((c) => c.nameAr));
-    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, color: LAW_FIRM_PRESET[0]!.color, archived: false, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
+    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, color: LAW_FIRM_PRESET[0]!.color, archived: false, expenseCount: 0, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
     await list();
     const seeded = (await h.store.audit.list(a.org.id, { action: 'expense_category.seeded' }, { limit: 10, cursor: null })).items;
     expect(seeded).toHaveLength(1);

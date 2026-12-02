@@ -76,7 +76,8 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // The whole list, archived too, decides which row of a cross-language pair follows the language.
       const all = displayCategoryNames(await store.expenseCategories.list(organization.id, { includeArchived: true }), requestLanguage(c));
       const items = c.req.valid('query').includeArchived === 'true' ? all : all.filter((r) => r.archivedAt === null);
-      return c.json({ items: items.map(serializeExpenseCategory) }, 200);
+      const counts = await store.expenses.countsByCategory(organization.id, {});
+      return c.json({ items: items.map((r) => serializeExpenseCategory(r, counts[r.id] ?? 0)) }, 200);
     },
   );
 

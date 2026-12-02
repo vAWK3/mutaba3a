@@ -10,7 +10,8 @@ import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
 import type { RetainerTerms } from './retainers/terms.js';
-import type { CaptureSource, StoredCaptureSource } from './schemas.js';
+import type { CaptureSource, MadeIn, StoredCaptureSource } from './schemas.js';
+import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
 import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.js';
 import { defaultPack } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
@@ -42,6 +43,7 @@ import type {
   IdempotencyRecord,
   PaymentOrigin,
   PaymentRecord,
+  ReceivableOrigin,
   AuditEventRecord,
   CustomerRecord,
   ExternalReferenceRecord,
@@ -347,6 +349,18 @@ export function receivableStatus(r: ReceivableRecord, today: IsoDate): ItemStatu
   return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, today });
 }
 
+/** MUT-964: where a record was made, from what each record already keeps: Malafat posts installments and retainer charges, records payments through its key, and acts as the person under capture source 'malafat'. */
+export function madeInOf(record: { kind: 'receivable'; origin: ReceivableOrigin } | { kind: 'payment'; origin: PaymentOrigin; captureSource: string | null } | { kind: 'expense'; captureSource: string | null }): MadeIn {
+  switch (record.kind) {
+    case 'receivable':
+      return record.origin === 'INSTALLMENT' || record.origin === 'RETAINER_CHARGE' ? 'MALAFAT' : 'MTB3A';
+    case 'payment':
+      return record.origin === 'INTEGRATION' || record.captureSource === DELEGATED_CAPTURE_SOURCE ? 'MALAFAT' : 'MTB3A';
+    case 'expense':
+      return record.captureSource === DELEGATED_CAPTURE_SOURCE ? 'MALAFAT' : 'MTB3A';
+  }
+}
+
 export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
   return {
     id: r.id,
@@ -354,6 +368,7 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     projectId: r.projectId,
     agreementId: r.agreementId,
     origin: r.origin,
+    madeIn: madeInOf({ kind: 'receivable', origin: r.origin }),
     originId: r.originId,
     currency: r.currency as Currency,
     net: amt(r.netMinor, r.currency),
@@ -435,6 +450,7 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     customerId: p.customerId,
     projectId: p.projectId,
     origin: paymentOriginWire(p.origin),
+    madeIn: madeInOf({ kind: 'payment', origin: p.origin, captureSource: p.captureSource ?? null }),
     captureSource: p.captureSource as CaptureSource | null,
     capturedBy,
     currency: p.currency as Currency,
@@ -636,6 +652,7 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     projectId: e.projectId,
     notes: e.notes,
     createdByUserId: e.createdByUserId,
+    madeIn: madeInOf({ kind: 'expense', captureSource: e.captureSource ?? null }),
     captureSource: (e.captureSource ?? null) as StoredCaptureSource | null,
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
@@ -703,8 +720,8 @@ function readingOf(status: ReceiptReadStatus | undefined): 'pending' | 'done' | 
 }
 
 /** MUT-464: `c` as `displayCategoryNames` gives it — the name in the viewer's language, and the preset entry it is. */
-export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey: string | null }) {
-  return { id: c.id, name: c.name, presetKey: c.presetKey, color: c.color, archived: c.archivedAt !== null, version: c.version, createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString() };
+export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey: string | null }, expenseCount?: number) {
+  return { ...(expenseCount === undefined ? {} : { expenseCount }), id: c.id, name: c.name, presetKey: c.presetKey, color: c.color, archived: c.archivedAt !== null, version: c.version, createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString() };
 }
 
 // ---- MUT-65: personal profile income capture --------------------------------

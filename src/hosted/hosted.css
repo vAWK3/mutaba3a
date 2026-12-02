@@ -2605,3 +2605,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-desk-list-main { flex: 1; min-width: 0; font-weight: 500; }
 .hp-desk-list-sub { font-weight: 400; font-size: var(--text-label); }
 .hp-desk-pill { flex: none; }
+/* MUT-964: the expense category editor. Rows reuse .hp-passkey-row; the count sits between the name and Edit. */
+.hp-category-list { margin-top: var(--space-4); }
+.hp-category-count { font-size: var(--text-label); color: var(--muted); }
+.hp-category-archived { margin-top: var(--space-6); }
+.hp-category-archived-title { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: 0; }
+.hp-category-row-archived .hp-passkey-name { color: var(--muted); }

@@ -71,6 +71,20 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect(await store.expenses.getById(w.a.id, created.id)).toMatchObject({ currency: 'BHD', amountMinor: 12_345n });
     });
 
+    it('counts live expenses per category, leaving out uncategorized, deleted and other profiles’ (MUT-964)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const rent = await store.expenseCategories.create(w.a.id, { name: 'Rent', color: null }, at(0));
+      const fuel = await store.expenseCategories.create(w.a.id, { name: 'Fuel', color: null }, at(0));
+      await store.expenses.create(w.expense({ categoryId: rent.id }), at(1));
+      const gone = await store.expenses.create(w.expense({ categoryId: rent.id }), at(2));
+      await store.expenses.create(w.expense({ categoryId: fuel.id }), at(3));
+      await store.expenses.create(w.expense({}), at(4));
+      await store.expenses.softDelete(w.a.id, gone.id, at(5), 'remove');
+      expect(await store.expenses.countsByCategory(w.a.id, {})).toEqual({ [rent.id]: 1, [fuel.id]: 1 });
+      expect(await store.expenses.countsByCategory(w.b.id, {})).toEqual({});
+    });
+
     it('lists newest first by (occurredOn, id), paginated without gaps or repeats, with every filter', async () => {
       const store = await makeStore();
       const w = await world(store);

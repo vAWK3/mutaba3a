@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateExpenseRequest, type Expense, type UpdateExpenseRequest } from '../api/client';
+import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type UpdateExpenseRequest } from '../api/client';
 import { useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
@@ -73,6 +73,39 @@ export function useExpenseCategories(profileId: string) {
   });
 }
 
+/** MUT-964: every category, archived too, each with its live expense count: the category editor's list. */
+export function useAllExpenseCategories(profileId: string) {
+  const { language } = useLanguage();
+  return useQuery({
+    queryKey: expenseCategoriesKey(profileId, language, true),
+    queryFn: () => api.expenseCategories(profileId, { includeArchived: 'true' }),
+    select: (data) => data.items,
+    staleTime: STALE_MS,
+  });
+}
+
+/** MUT-964: a new category; the attempt's key makes a retry after a timeout replay instead of adding twice. */
+export function useCreateExpenseCategory(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: CreateExpenseCategoryRequest; idempotencyKey: string }) => api.createExpenseCategory(profileId, body, idempotencyKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense-categories') }),
+  });
+}
+
+/** MUT-964: rename, archive or restore one category. */
+export function useUpdateExpenseCategory(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, body, version }: { categoryId: string; body: UpdateExpenseCategoryRequest; version: string }) => api.updateExpenseCategory(profileId, categoryId, body, version),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense-categories') });
+      // A renamed category shows its new name on every expense row.
+      queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+    },
+  });
+}
+
 /**
  * MUT-254: the profile's vendors matching what was typed (`q` empty: the most recently used). The previous answer stays
  * up while the next one loads, so the list doesn't blink between keystrokes.
@@ -89,6 +122,8 @@ export function useVendorSuggestions(profileId: string, q: string) {
 
 export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+  // MUT-964: the category editor's counts.
+  queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense-categories') });
   // MUT-254: a save may have created a vendor or moved its default category.
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'vendors') });
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'summary', 'expenses') });

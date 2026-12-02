@@ -1,10 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { HostedProfile } from '../api/client';
-import { omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
+import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
 import { ProfilesManageDrawer } from '../components/ProfilesManageDrawer';
-import { usePersonWritable } from '../session/me';
+import { CategoriesDrawer } from '../components/CategoriesDrawer';
+import { usePersonWritable, useWritableFor } from '../session/me';
 
 /**
  * The shell's profile drawers (MUT-183), on every page and on the empty state.
@@ -27,6 +28,9 @@ export function useProfileDrawers() {
     /** Within the Manage drawer: swap panes in place, no extra history entry. */
     showEdit: (profileId: string) => go({ editProfile: profileId }, true),
     showList: () => go({ manageProfiles: true }, true),
+    /** MUT-964: the expense category editor, beside the Expenses title. */
+    openCategories: () => go({ categories: CATEGORIES_LIST }, false),
+    showCategoryPane: (pane: string) => go({ categories: pane }, true),
     close: () => go({}, true),
   };
 }
@@ -37,6 +41,9 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   // MUT-361 (review R4): a `?newProfile` link opens nothing while the lapse gate holds every profile the person has.
   const mayCreate = usePersonWritable();
   if (state.newProfile && mayCreate) return <ProfileCreateDrawer active={active} onClose={drawers.close} />;
+  if (state.categories && active) {
+    return <CategoriesHost profile={active} pane={state.categories} drawers={drawers} />;
+  }
   if (state.manageProfiles || state.editProfile) {
     return (
       <ProfilesManageDrawer
@@ -50,4 +57,11 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
     );
   }
   return null;
+}
+
+/** MUT-964: a `?categories` link on a read-only profile opens nothing, as `?newExpense` does. */
+function CategoriesHost({ profile, pane, drawers }: { profile: HostedProfile; pane: string; drawers: ReturnType<typeof useProfileDrawers> }) {
+  const writable = useWritableFor(profile);
+  if (!writable) return null;
+  return <CategoriesDrawer profileId={profile.id} pane={pane} onPane={drawers.showCategoryPane} onList={() => drawers.showCategoryPane(CATEGORIES_LIST)} onNew={() => drawers.showCategoryPane(CATEGORIES_NEW)} onClose={drawers.close} />;
 }

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-964 wireframes</title>
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primary-hover:#5E439E;--lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;
+  --rose:#FFCED5;--rose-ink:#742B35;--peach:#FED4B9;--peach-ink:#723300;--butter:#F6E8B3;--butter-ink:#67450A;
+  --focus:#866EC5;--scrim:rgba(57,47,75,.38);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primary-hover:#A58EF0;
+  --lav:#4D387E;--lav-ink:#E0D7FF;--mint:#00513E;--mint-ink:#BAEBD4;--rose:#742B35;--rose-ink:#FFCED5;--peach:#723300;--peach-ink:#FED4B9;
+  --butter:#67450A;--butter-ink:#F6E8B3;--scrim:rgba(0,0,0,.5);}}
+:root[data-theme=dark]{
+  --bg:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primary-hover:#A58EF0;
+  --lav:#4D387E;--lav-ink:#E0D7FF;--mint:#00513E;--mint-ink:#BAEBD4;--rose:#742B35;--rose-ink:#FFCED5;--peach:#723300;--peach-ink:#FED4B9;
+  --butter:#67450A;--butter-ink:#F6E8B3;--scrim:rgba(0,0,0,.5);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;margin:0;margin-inline-end:auto}
+.seg{display:flex;gap:4px;background:var(--field);padding:4px;border-radius:999px}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:999px;min-height:36px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.wrap{max-width:1280px;margin:0 auto;padding:24px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+h2{font-size:20px;margin:0 0 4px}h3{font-size:16px;margin:0}
+.cap{font-size:13px;color:var(--ink2)}
+.states{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.states button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
+.states button[aria-pressed=true]{background:var(--lav);color:var(--lav-ink);border-color:transparent}
+.notes{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;position:sticky;top:76px}
+.notes li{margin:0 0 8px;font-size:14px}.notes ul{padding-inline-start:18px;margin:8px 0 0}
+.q{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}
+.desk{position:relative;height:560px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--bg)}
+.desk .page{padding:20px 24px}
+.desk .scrim{position:absolute;inset:0;background:var(--scrim)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:min(480px,100%);background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column}
+.drawer header{padding:16px 20px;font-weight:600;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.drawer header .x{margin-inline-start:auto;border:0;background:none;min-width:44px;min-height:44px;font-size:18px}
+.drawer .body{padding:16px 20px;overflow:auto;flex:1}
+.drawer footer{padding:12px 20px;background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.drawer footer .left{margin-inline-end:auto}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.btn.primary{background:var(--primary-hover);border-color:transparent;color:var(--surface)}
+.btn.danger{color:var(--rose-ink);background:var(--rose);border-color:transparent}
+.link{border:0;background:none;color:var(--primary-hover);min-height:44px;padding:0 8px;font-size:14px}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.primary{color:#221B2D}}
+:root[data-theme=dark] .btn.primary{color:#221B2D}
+.rows{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.row{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:52px;border-top:1px solid var(--line);width:100%;background:none;border-inline:0;border-bottom:0;text-align:start}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.flash{background:var(--lav)}
+.row.dim{opacity:.55}
+.num{font-family:ui-monospace,"IBM Plex Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;font-size:12px;padding:1px 10px;border-radius:999px;background:var(--lav);color:var(--lav-ink)}
+.chip.warn{background:var(--butter);color:var(--butter-ink)}.chip.peach{background:var(--peach);color:var(--peach-ink)}
+.field{display:block;margin:0 0 12px}.field span{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.input{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);padding:0 12px;font:inherit;color:var(--ink)}
+.input:focus{outline:none;box-shadow:0 0 0 2px var(--focus)}
+.confirm{display:flex;gap:8px;align-items:center;width:100%}.confirm .t{flex:1}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}.toolbar h3{margin-inline-end:auto;font-size:20px}
+.empty{text-align:center;padding:40px 12px;color:var(--ink2)}
+.phone{width:375px;max-width:100%;height:700px;margin:0 auto;border:8px solid var(--ink);border-radius:36px;position:relative;overflow:hidden;background:var(--bg)}
+.phone .sb{height:34px;display:flex;justify-content:space-between;padding:10px 22px 0;font-size:12px;color:var(--ink2)}
+.phone .ph-head{padding:8px 16px 12px;font-size:20px;font-weight:600}
+.phone .scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;padding:8px 16px 16px;display:flex;flex-direction:column;max-height:92%}
+.sheet.full{top:34px;max-height:none}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+.sheet .btn{width:100%}
+.phone .rows{margin:0 12px}
+.sub{font-size:13px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>MUT-964 · wireframes (draft copy)</h1>
+  <div class="seg" role="group" aria-label="flow" id="flows">
+    <button data-f="cat" aria-pressed="true">Categories</button>
+    <button data-f="link" aria-pressed="false">Link payment</button>
+    <button data-f="origin" aria-pressed="false">Origin</button>
+  </div>
+  <div class="seg" role="group" aria-label="language" id="langs">
+    <button data-l="ar" aria-pressed="true">AR</button><button data-l="en" aria-pressed="false">EN</button>
+  </div>
+  <div class="seg" role="group" aria-label="theme" id="themes">
+    <button data-t="auto" aria-pressed="true">Auto</button><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+<div class="wrap" id="app"></div>
+<script>
+const T={
+ar:{
+ expenses:'المصروفات',payments:'الدفعات',cats:'التصنيفات',newCat:'تصنيف جديد',name:'الاسم',save:'حفظ',cancel:'إلغاء',archive:'أرشفة',archived:'مؤرشفة',restore:'استعادة',
+ expensesN:n=>n+' مصروف',archQ:n=>'أرشفة «'+n+'»؟',archBtn:'أرشفة',noCats:'لا تصنيفات بعد',
+ unsorted:'غير مصنّفة',linkClient:'ربط بعميل',client:'العميل',pick:'اختر عميلاً',search:'بحث',openMalafat:'افتح ملفات لإضافة العميل',none:'لا نتائج',
+ from:'من ملفات',date:'التاريخ',amount:'المبلغ',back:'رجوع',done:'تم',malafat:'ملفات',payment:'دفعة',edit:'تعديل',close:'إغلاق'},
+en:{
+ expenses:'Expenses',payments:'Payments',cats:'Categories',newCat:'New category',name:'Name',save:'Save',cancel:'Cancel',archive:'Archive',archived:'Archived',restore:'Restore',
+ expensesN:n=>n+' expenses',archQ:n=>'Archive “'+n+'”?',archBtn:'Archive',noCats:'No categories yet',
+ unsorted:'Unsorted',linkClient:'Link to client',client:'Client',pick:'Pick a client',search:'Search',openMalafat:'Open in Malafat to add client',none:'No results',
+ from:'From Malafat',date:'Date',amount:'Amount',back:'Back',done:'Done',malafat:'Malafat',payment:'Payment',edit:'Edit',close:'Close'}};
+const CATS=[['سيارة','Car',42],['رواتب','Salaries',18],['قرطاسية','Stationery',9],['رسوم محكمة','Court fees',6]];
+const CLIENTS=[['شركة الأمل','Al-Amal Co.'],['مكتب النور','Al-Nour Office'],['سامي حداد','Sami Haddad']];
+let S={f:'cat',l:'ar',catD:'list',catEdit:0,linkD:'unsorted',linked:null,q:''};
+const t=()=>T[S.l];const nm=(a)=>S.l==='ar'?a[0]:a[1];
+const $=(s,r=document)=>r.querySelector(s);
+function states(key,items){return `<div class="states" role="group">${items.map(([v,l])=>`<button data-s="${key}:${v}" aria-pressed="${S[key]===v}">${l}</button>`).join('')}</div>`}
+function drawer(title,body,foot,back){return `<div class="scrim"></div><div class="drawer" role="dialog" aria-label="${title}"><header>${back?`<button class="link" data-a="${back}">‹ ${t().back}</button>`:''}${title}<button class="x" data-a="closeD" aria-label="${t().close}">✕</button></header><div class="body">${body}</div>${foot?`<footer>${foot}</footer>`:''}</div>`}
+function catDesk(){
+  const T_=t();let d='';
+  const page=`<div class="page"><div class="toolbar"><h3>${T_.expenses}</h3><button class="link" data-a="openCats" style="text-decoration:underline">${T_.cats}</button><button class="btn primary">+</button></div><div class="rows"><div class="row dim"><span class="grow">${S.l==='ar'?'فاتورة كهرباء':'Electricity bill'}</span><span class="num">₪ 640.00</span></div><div class="row dim"><span class="grow">${S.l==='ar'?'وقود':'Fuel'}</span><span class="num">₪ 210.00</span></div><div class="row dim"><span class="grow">${S.l==='ar'?'قرطاسية':'Stationery'}</span><span class="num">₪ 85.00</span></div></div></div>`;
+  const st=S.catD;
+  if(st==='list'||st==='archiveConfirm'){
+    const rows=CATS.map((c,i)=>`<div class="row ${st==='archiveConfirm'&&i===S.catEdit?'flash':''}"><span class="grow" dir="auto">${nm(c)}</span><span class="cap num">${c[2]}</span><button class="link" data-a="editCat:${i}">${T_.edit}</button></div>`).join('');
+    const body=`<div class="toolbar"><button class="btn" data-a="newCat" style="width:100%">+ ${T_.newCat}</button></div><div class="rows">${rows}</div><p class="cap" style="margin-top:16px">${T_.archived} · 2</p><div class="rows"><div class="row dim"><span class="grow">${S.l==='ar'?'ضيافة':'Hospitality'}</span><button class="link" data-a="x">${T_.restore}</button></div></div>`;
+    let foot=`<button class="btn primary" data-a="closeD">${T_.done}</button>`;
+    if(st==='archiveConfirm'){const c=CATS[S.catEdit];foot=`<div class="confirm"><span class="t">${T_.archQ(nm(c))}</span><button class="btn" data-a="list">${T_.cancel}</button><button class="btn danger" data-a="list">${T_.archBtn}</button></div>`}
+    d=drawer(T_.cats,body,foot);
+  }else if(st==='edit'||st==='new'){
+    const c=st==='edit'?CATS[S.catEdit]:['',''],title=st==='edit'?nm(c):T_.newCat;
+    const body=`<label class="field"><span>${T_.name}</span><input class="input" dir="auto" value="${st==='edit'?nm(c):''}" ${st==='new'?'placeholder="'+T_.name+'"':''}></label>${st==='edit'?`<p class="cap">${T_.expensesN(c[2])}</p>`:''}`;
+    const foot=(st==='edit'?`<span class="left"><button class="btn danger" data-a="askArchive">${T_.archive}</button></span>`:'')+`<button class="btn" data-a="list">${T_.cancel}</button><button class="btn primary" data-a="list">${T_.save}</button>`;
+    d=drawer(title,body,foot,'list');
+  }else if(st==='empty'){
+    d=drawer(T_.cats,`<div class="empty">${T_.noCats}<br><button class="btn primary" data-a="newCat" style="margin-top:12px">+ ${T_.newCat}</button></div>`,`<button class="btn primary" data-a="closeD">${T_.done}</button>`);
+  }
+  return `<div class="desk">${page}${st!=='closed'?d:''}</div>`;
+}
+function cat(){
+  return `<div class="grid"><div><h2>${S.l==='ar'?'محرّر التصنيفات (البوابة)':'Category editor (portal)'}</h2><p class="cap">Drawer opened by <code>?categories=</code>, 480 px, list → edit pane swap, archive confirmed in place in the footer.</p>
+  ${states('catD',[['closed','Closed'],['list','List'],['edit','Edit'],['new','New'],['archiveConfirm','Archive confirm'],['empty','Empty']])}${catDesk()}</div>
+  <aside class="notes"><h3>Decisions (approved by Basel, 2026-11-30)</h3><ul>
+  <li>Same drawer on every profile. On a Malafat firm Partner, Bookkeeper and Submitter all see it (server already allows).</li>
+  <li><b>Archive, never delete</b>: expenses keep their category (matches the existing "no longer available" message).</li>
+  <li>Entry: a text button beside the Expenses title.</li>
+  <li>No hint text, no banner. Counts are plain numbers.</li>
+  <li>Phone: the Manage categories screen already exists; Submitters now see it. No new phone screen.</li></ul></aside></div>`;
+}
+function filtered(){const q=S.q.trim().toLowerCase();return CLIENTS.filter(c=>!q||c[0].includes(q)||c[1].toLowerCase().includes(q))}
+function pickerBody(){const T_=t();const list=filtered();return `<label class="field"><span>${T_.search}</span><input class="input" id="q" dir="auto" value="${S.q}" placeholder="${T_.search}"></label>${list.length?`<div class="rows">${list.map((c)=>`<button class="row" data-a="pick:${CLIENTS.indexOf(c)}"><span class="grow" dir="auto">${nm(c)}</span></button>`).join('')}</div>`:`<p class="empty">${T_.none}</p>`}<div class="rows" style="margin-top:12px"><button class="row" data-a="x"><span class="grow" style="color:var(--primary-hover)">${T_.openMalafat} ↗</span></button></div>`}
+function payRows(phone){const T_=t();const linked=S.linked!==null;return `<div class="rows" ${phone?'':'style="margin:0"'}>
+  <button class="row ${linked?'flash':''}" data-a="openPay"><span class="grow" dir="auto">${linked?nm(CLIENTS[S.linked]):T_.payment}<br><span class="sub">${S.l==='ar'?'١٢ كانون الأول':'12 Dec'}</span></span>${linked?'':`<span class="chip warn">${T_.unsorted}</span>`}<span class="num">₪ 1,500.00</span></button>
+  <div class="row"><span class="grow" dir="auto">${S.l==='ar'?'شركة الأمل':'Al-Amal Co.'}<br><span class="sub">${S.l==='ar'?'٩ كانون الأول':'9 Dec'}</span></span><span class="num">₪ 800.00</span></div></div>`}
+function linkDesk(){
+  const T_=t(),st=S.linkD;let d='';
+  const page=`<div class="page"><div class="toolbar"><h3>${T_.payments}</h3></div>${payRows(false)}</div>`;
+  if(st==='unsorted'||st==='linked'){
+    const linked=S.linked!==null;
+    const body=`<div class="rows"><div class="row"><span class="grow cap">${T_.amount}</span><span class="num">₪ 1,500.00</span></div><div class="row"><span class="grow cap">${T_.date}</span><span>${S.l==='ar'?'١٢ كانون الأول':'12 Dec'}</span></div><div class="row"><span class="grow cap">${T_.client}</span>${linked?`<span dir="auto">${nm(CLIENTS[S.linked])}</span>`:`<button class="link" data-a="pickOpen">${T_.linkClient}</button>`}</div></div>`;
+    d=drawer(T_.payment,body,`<button class="btn primary" data-a="closeD">${T_.done}</button>`);
+  }else if(st==='picker'){d=drawer(T_.pick,pickerBody(),'','backPay')}
+  else if(st==='nomatch'){S.q='zzz';d=drawer(T_.pick,pickerBody(),'','backPay');S.q=''}
+  return `<div class="desk">${page}${d}</div>`;
+}
+function linkPhone(){
+  const T_=t(),st=S.linkD;let sheet='';
+  if(st==='unsorted'||st==='linked'){const linked=S.linked!==null;
+    sheet=`<div class="scrim" data-a="closeD"></div><div class="sheet"><div class="grab"></div><div class="rows" style="margin:0 0 12px"><div class="row"><span class="grow cap">${T_.amount}</span><span class="num">₪ 1,500.00</span></div><div class="row"><span class="grow cap">${T_.date}</span><span>${S.l==='ar'?'١٢ كانون الأول':'12 Dec'}</span></div><div class="row"><span class="grow cap">${T_.client}</span>${linked?`<span dir="auto">${nm(CLIENTS[S.linked])}</span>`:'—'}</div></div>${linked?`<button class="btn" data-a="closeD">${T_.done}</button>`:`<button class="btn primary" data-a="pickOpen">${T_.linkClient}</button>`}</div>`;
+  }else if(st==='picker'||st==='nomatch'){
+    if(st==='nomatch')S.q='zzz';
+    sheet=`<div class="sheet full"><div class="grab"></div><div style="display:flex;align-items:center;margin-bottom:8px"><button class="link" data-a="backPay">‹ ${T_.back}</button><b style="margin-inline-start:auto">${T_.pick}</b></div>${pickerBody()}</div>`;
+    if(st==='nomatch')S.q='';
+  }
+  return `<div class="phone"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="ph-head">${T_.payments}</div>${payRows(true)}${sheet}</div>`;
+}
+function link(){
+  return `<div class="grid"><div><h2>${S.l==='ar'?'ربط دفعة غير مصنّفة بعميل':'Link an unsorted payment to a client'}</h2><p class="cap">Partner or Bookkeeper only. The client must already be linked to Malafat; clients not in Malafat yet are added in Malafat (link-out row, MAL-1605).</p>
+  ${states('linkD',[['unsorted','Unsorted'],['picker','Picker'],['nomatch','No match'],['linked','Linked']])}
+  <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:24px"><div><div class="cap" style="margin-bottom:6px">Portal drawer</div>${linkDesk()}</div><div><div class="cap" style="margin-bottom:6px">Phone</div>${linkPhone()}</div></div></div>
+  <aside class="notes"><h3>Decisions (approved by Basel, 2026-11-30)</h3><ul>
+  <li>The Unsorted chip (butter = attention) is the entry; tapping the row opens the payment.</li>
+  <li>One action, <b>Link to client</b>. Picker lists only Malafat-linked clients, newest first.</li>
+  <li>Not-in-Malafat client: one row at the end, “Open in Malafat to add client”. No create form here (clients live only in Malafat).</li>
+  <li>After a pick the row tints (saved-row tint) and shows the client; no toast.</li>
+  <li>Submitter never sees payments, so no disabled state is drawn.</li>
+  <li>Link is final from here (no Unlink / re-link); correcting is Malafat's or a reversal.</li></ul></aside></div>`;
+}
+function origin(){
+  const T_=t();
+  const web=`<div class="desk" style="height:auto"><div class="page"><div class="toolbar"><h3>${T_.payments}</h3></div><div class="rows"><div class="row"><span class="grow" dir="auto">${S.l==='ar'?'شركة الأمل':'Al-Amal Co.'}<br><span class="sub">${S.l==='ar'?'١٢ كانون الأول':'12 Dec'} · ${T_.from}</span></span><span class="num">₪ 1,500.00</span></div><div class="row"><span class="grow" dir="auto">${S.l==='ar'?'مكتب النور':'Al-Nour Office'}<br><span class="sub">${S.l==='ar'?'٩ كانون الأول':'9 Dec'}</span></span><span class="num">₪ 800.00</span></div></div></div></div>`;
+  const ph=`<div class="phone" style="height:420px"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="ph-head">${T_.payments}</div><div class="rows"><div class="row"><span class="grow" dir="auto">${S.l==='ar'?'شركة الأمل':'Al-Amal Co.'}<br><span class="sub">${S.l==='ar'?'١٢ كانون الأول':'12 Dec'}</span></span><span class="chip peach">${T_.malafat}</span><span class="num">₪ 1,500.00</span></div><div class="row"><span class="grow" dir="auto">${S.l==='ar'?'مكتب النور':'Al-Nour Office'}<br><span class="sub">${S.l==='ar'?'٩ كانون الأول':'9 Dec'}</span></span><span class="num">₪ 800.00</span></div></div></div>`;
+  return `<div class="grid"><div><h2>${S.l==='ar'?'مصدر السجل':'Where a record was made'}</h2><p class="cap">Only on Malafat firms, only for records Malafat made. Records made in MTB3A carry nothing.</p>
+  <div style="display:grid;gap:24px"><div><div class="cap" style="margin-bottom:6px">Portal: plain caption in the row's second line (no peach on the web, DESIGN.md)</div>${web}</div><div><div class="cap" style="margin-bottom:6px">Phone: small peach chip (peach is the phone's Malafat colour)</div>${ph}</div></div></div>
+  <aside class="notes"><h3>Decisions (approved by Basel, 2026-11-30)</h3><ul>
+  <li>Needs the server's <code>madeIn</code> field (not built yet).</li>
+  <li>Shown on payments, Owed and expenses lists and in their drawers' second line.</li>
+  <li>Label only Malafat-made rows; nothing for MTB3A-made rows.</li>
+  <li>No filter by origin in this version.</li></ul></aside></div>`;
+}
+function render(){
+  document.documentElement.lang=S.l;document.documentElement.dir=S.l==='ar'?'rtl':'ltr';
+  document.querySelectorAll('#flows button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===S.f));
+  document.querySelectorAll('#langs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===S.l));
+  const a=$('#app');a.innerHTML=S.f==='cat'?cat():S.f==='link'?link():origin();
+  const q=$('#q');if(q){q.addEventListener('input',e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)})}
+}
+document.addEventListener('click',e=>{
+  const fb=e.target.closest('#flows button');if(fb){S.f=fb.dataset.f;render();return}
+  const lb=e.target.closest('#langs button');if(lb){S.l=lb.dataset.l;render();return}
+  const tb=e.target.closest('#themes button');if(tb){const v=tb.dataset.t;if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b===tb));return}
+  const sb=e.target.closest('[data-s]');if(sb){const[k,v]=sb.dataset.s.split(':');S[k]=v;if(k==='linkD'&&v!=='linked')S.linked=null;if(k==='linkD'&&v==='linked')S.linked=0;render();return}
+  const ab=e.target.closest('[data-a]');if(!ab)return;const[act,arg]=ab.dataset.a.split(':');
+  if(act==='openCats')S.catD='list';
+  else if(act==='closeD'){if(S.f==='cat')S.catD='closed';else S.linkD='unsorted'}
+  else if(act==='editCat'){S.catEdit=+arg;S.catD='edit'}
+  else if(act==='newCat')S.catD='new';
+  else if(act==='list')S.catD='list';
+  else if(act==='askArchive')S.catD='archiveConfirm';
+  else if(act==='openPay')S.linkD='unsorted';
+  else if(act==='pickOpen')S.linkD='picker';
+  else if(act==='backPay')S.linkD='unsorted';
+  else if(act==='pick'){S.linked=+arg;S.linkD='linked'}
+  render();
+});
+render();
+</script>
+</body>
+</html>

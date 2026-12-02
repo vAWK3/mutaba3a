@@ -98,13 +98,16 @@ export const RECORDS_EXPORT_ROLES: ReadonlySet<FirmRole> = new Set(['OWNER', 'BO
 /**
  * O7 (§2.4): the `{ write: 'expenses' }` store methods a SUBMITTER's `own` cell allows: recording and changing their
  * own expenses and receipts (the rows are narrowed by `ownRowsView`; a receipt route reads the receipt first), the
- * vendor a typed name resolves to, and the lazy category seed a category list runs.
+ * vendor a typed name resolves to, the lazy category seed a category list runs, and the category edits (MUT-964).
  */
 export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenses.create',
   'expenses.update',
   'expenses.softDelete',
   'expenseCategories.seed',
+  /** MUT-964 (Basel, 2026-11-30): every role that can open a firm's expenses adds, renames, archives and restores categories. */
+  'expenseCategories.create',
+  'expenseCategories.update',
   'vendors.resolve',
   'vendors.touch',
   'expenseReceipts.create',
@@ -118,7 +121,7 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'inboxEntries.fileAsExpense',
 ]);
 
-/** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, categories, vendors) and moves out of the firm. */
+/** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, vendors; categories are open to every role since MUT-964) and moves out of the firm. */
 export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenses.moveToProfile',
   'expenseGroups.create',
@@ -126,8 +129,6 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseGroups.softDelete',
   'expenseGroups.setOverride',
   'expenseGroups.clearOverride',
-  'expenseCategories.create',
-  'expenseCategories.update',
   'vendors.removeIfUnused',
   'expenseReceipts.moveToProfile',
   /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
@@ -169,6 +170,7 @@ export function ownRowsView(userId: string): (repo: string, method: string, args
     switch (`${repo}.${method}`) {
       case 'expenses.list':
       case 'expenses.totalsByCurrency':
+      case 'expenses.countsByCategory':
         return merged(1, own);
       case 'expenses.getById':
         return merged(2, own);

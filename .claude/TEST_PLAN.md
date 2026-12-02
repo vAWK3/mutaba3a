@@ -5434,3 +5434,12 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `deskRules.test.ts`, `vatPeriodRules.test.ts`, `phone.test.ts`: pure rules.
 - QA (release-qa, `portal`): `accountant-desk` triage, filing-filter, contact; `client-books` invoices; `you` phone; `vat-period` and `client-books` updated for the new words and columns.
 
+
+
+## MUT-964: category editor and madeIn (2026-11-30)
+- `server/src/__tests__/made-in.test.ts`: `madeInOf` for every receivable origin, payment origin and capture source.
+- `routes-expenses.test.ts` (MUT-964): `expenseCount` per category (archived too, deleted expenses left out); expense `madeIn`.
+- `routes-firm-roles.test.ts`, `auth/__tests__/firm-roles.test.ts`: Submitter, Bookkeeper and Partner add, rename, archive and restore categories.
+- `store-contract-expenses.ts`: `countsByCategory`.
+- `src/hosted/components/__tests__/CategoriesDrawer.test.tsx`: list, empty, create, name taken, archive in place.
+- QA: `qa/specs/portal/categories.spec.ts` (editor, name-taken, firm-roles, made-in).
