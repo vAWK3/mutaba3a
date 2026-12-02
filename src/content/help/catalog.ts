@@ -49,6 +49,8 @@ export interface HelpCatalog {
   related(page: HelpPage, language: HelpLanguage): HelpPage[];
   /** The page's last recorded review (MUT-698), YYYY-MM-DD, or null. Only a page that cites a rule shows it. */
   lastReviewed(page: HelpPage): string | null;
+  /** The earliest recorded review of the page in any language (MUT-693: Article datePublished), or null. */
+  firstReviewed(page: HelpPage): string | null;
 }
 
 /** Explainers first, then questions; then by slug, so the order never depends on the file system. */
@@ -73,6 +75,15 @@ export function lastReviewedOf(page: Pick<HelpPage, 'slug' | 'languages'>, revie
     if (oldest === null || latest < oldest) oldest = latest;
   }
   return oldest;
+}
+
+/** The earliest dated review of `slug`, YYYY-MM-DD, or null (MUT-693). */
+export function firstReviewedOf(slug: string, reviews: readonly HelpReview[]): string | null {
+  let first: string | null = null;
+  for (const review of reviews) {
+    if (review.page === slug && /^\d{4}-\d{2}-\d{2}$/.test(review.date) && (first === null || review.date < first)) first = review.date;
+  }
+  return first;
 }
 
 export function helpCatalog({ files, reviews, includeDrafts = false }: HelpCatalogInput): HelpCatalog {
@@ -106,5 +117,6 @@ export function helpCatalog({ files, reviews, includeDrafts = false }: HelpCatal
     related: (page, language) =>
       page.related.map((slug) => bySlug.get(slug)).filter((other): other is HelpPage => other !== undefined && has(other, language)),
     lastReviewed: (page) => lastReviewedOf(page, reviews),
+    firstReviewed: (page) => firstReviewedOf(page.slug, reviews),
   };
 }

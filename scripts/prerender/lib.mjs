@@ -5,6 +5,8 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { localizedPath } from '../../src/pages/landing/seo/languages.ts';
 import { applyHead, cardImageAlt, pageHead } from '../../src/pages/landing/seo/head.ts';
+import { jsonLdFor } from '../../src/pages/landing/seo/jsonLd.ts';
+import { SUPPORT_EMAIL } from '../../src/pages/landing/help/copy.ts';
 import { sitePages } from '../../src/pages/landing/seo/pages.ts';
 import { outputFile } from '../../src/pages/landing/seo/seoFiles.ts';
 import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts';
@@ -91,6 +93,8 @@ export function prerenderPlan({ termsVersions, origin, dictionaries, help = [] }
     [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
       const urlPath = localizedPath(page.path, language);
       const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });
+      // A noindex page (a help page in a language it lacks) carries no structured data.
+      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL });
       return { page, language, urlPath, file: outputFile(urlPath), head };
     }),
   );

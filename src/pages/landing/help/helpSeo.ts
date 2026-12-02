@@ -3,6 +3,7 @@ import type { HelpLanguage } from '../../../content/help/types.ts';
 import { HELP_LANGUAGES } from '../seo/languages.ts';
 import { SITE_NAME } from '../seo/head.ts';
 import type { SeoPage } from '../seo/pages.ts';
+import type { PageStructured } from '../seo/jsonLd.ts';
 import { HELP_COPY } from './copy.ts';
 
 /**
@@ -14,7 +15,16 @@ import { HELP_COPY } from './copy.ts';
 
 const titled = (title: string, language: HelpLanguage) => `${title} · ${SITE_NAME[language]}`;
 
-export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages'>): SeoPage[] {
+/** Home › Help centre › page; the landing has no Hebrew, so a Hebrew trail starts at the help centre (MUT-693). */
+function trailOf(language: HelpLanguage, path: string, title?: string): Pick<PageStructured, 'trail'> {
+  const items: Array<{ name: string; path: string }> = [];
+  if (language !== 'he') items.push({ name: HELP_COPY[language].footer.home, path: '/' });
+  items.push({ name: HELP_COPY[language].helpCentre, path: '/help' });
+  if (title !== undefined) items.push({ name: title, path });
+  return items.length >= 2 ? { trail: items } : {};
+}
+
+export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages' | 'lastReviewed' | 'firstReviewed'>): SeoPage[] {
   if (catalog.languages.length === 0) return [];
   const index: SeoPage = {
     path: '/help',
@@ -22,6 +32,7 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages'>):
     text: Object.fromEntries(
       catalog.languages.map((language) => [language, { title: titled(HELP_COPY[language].helpCentre, language), description: HELP_COPY[language].indexDescription }]),
     ),
+    structured: Object.fromEntries(catalog.languages.map((language) => [language, { kind: 'index' as const, ...trailOf(language, '/help') }])),
     inSitemap: true,
   };
   const pages = catalog.pages.map((page): SeoPage => {
@@ -34,7 +45,21 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages'>):
       const notIn = HELP_COPY[language].notInLanguage ?? HELP_COPY[language].notFound;
       text[language] = { title: titled(page.title.ar, language), description: notIn };
     }
-    return { path: `/help/${page.slug}`, languages: [...page.languages], text, noindexLanguages: missing, inSitemap: true };
+    const path = `/help/${page.slug}`;
+    const datePublished = catalog.firstReviewed(page);
+    const dateModified = page.citesRule ? catalog.lastReviewed(page) : null;
+    const structured: Partial<Record<HelpLanguage, PageStructured>> = {};
+    for (const language of page.languages) {
+      const headline = page.title[language] ?? page.title.ar;
+      structured[language] = {
+        kind: 'article',
+        headline,
+        ...(datePublished ? { datePublished } : {}),
+        ...(dateModified ? { dateModified } : {}),
+        ...trailOf(language, path, headline),
+      };
+    }
+    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true };
   });
   return [index, ...pages];
 }

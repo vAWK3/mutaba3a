@@ -1,4 +1,5 @@
 import { HELP_LANGUAGES, LANDING_LANGUAGES, type SiteLanguage } from './languages.ts';
+import type { PageStructured } from './jsonLd.ts';
 
 /**
  * MUT-691 (D4): the one registry of website pages. The prerender, the head tags, the sitemap and the
@@ -23,6 +24,8 @@ export interface SeoPage {
   vars?: Readonly<Record<string, string>>;
   /** The title and description written out per language (help pages carry their own, MUT-692). Wins over the keys. */
   text?: Readonly<Partial<Record<SiteLanguage, { title: string; description: string }>>>;
+  /** Structured data per language (MUT-693): the home page's Organization and WebSite, a help page's Article and breadcrumbs. */
+  structured?: Readonly<Partial<Record<SiteLanguage, PageStructured>>>;
   /**
    * Languages the page is prerendered in as a small `noindex` page that is not one of its versions: no hreflang, not
    * in the sitemap (MUT-692: /he/help/<page> for a page without Hebrew offers Arabic or English, no redirect).
@@ -47,7 +50,13 @@ const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
 /** The landing and legal pages (MUT-691). */
 export function landingPages({ termsVersions }: PageSources): SeoPage[] {
   return [
-    { ...LANDING, path: '/', titleKey: 'landing.meta.title', descriptionKey: 'landing.hero.subheadline' },
+    {
+      ...LANDING,
+      path: '/',
+      titleKey: 'landing.meta.title',
+      descriptionKey: 'landing.hero.subheadline',
+      structured: { ar: { kind: 'home' }, en: { kind: 'home' } },
+    },
     { ...LANDING, path: '/privacy', titleKey: 'landing.seo.privacy.title', descriptionKey: 'landing.seo.privacy.description' },
     { ...LANDING, path: '/terms', titleKey: 'landing.seo.terms.title', descriptionKey: 'landing.seo.terms.description' },
     ...termsVersions.map((version) => ({

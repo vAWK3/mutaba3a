@@ -32,7 +32,7 @@ function Article({ page, language }: { page: HelpPage; language: HelpLanguage })
   const rail = [...topic, ...HELP.related(page, language).filter((other) => !topic.includes(other))];
 
   return (
-    <HelpLayout languages={page.languages} pathFor={(other) => helpHref(`/help/${page.slug}`, other)}>
+    <HelpLayout languages={page.languages} pathFor={(other) => helpHref(`/help/${page.slug}`, other)} analytics={{ page: page.type, cluster: page.cluster }}>
       <nav aria-label={copy.breadcrumb} className="help-crumbs-nav">
         <ol className="help-crumbs">
           <li>
@@ -173,7 +173,7 @@ function NotInLanguage({ page }: { page: HelpPage }) {
   useDocumentTitle(`${heading} · ${SITE_NAME[language]}`);
   useLandingAnalytics();
   return (
-    <HelpLayout languages={page.languages} pathFor={(other) => helpHref(`/help/${page.slug}`, other)}>
+    <HelpLayout languages={page.languages} pathFor={(other) => helpHref(`/help/${page.slug}`, other)} analytics={{ page: 'not_found' }}>
       <section className="help-elsewhere" data-part="help-not-in-language">
         <h1 className="help-title">{heading}</h1>
         <p lang="ar" dir="rtl" className="help-lead">
@@ -199,7 +199,7 @@ export function HelpNotFound() {
   useLandingAnalytics();
   const languages = HELP.languages.length > 0 ? HELP.languages : (['ar', 'en'] as const);
   return (
-    <HelpLayout languages={languages} pathFor={(other) => helpHref('/help', other)}>
+    <HelpLayout languages={languages} pathFor={(other) => helpHref('/help', other)} analytics={{ page: 'not_found' }}>
       <section className="help-elsewhere" data-part="help-not-found">
         <HelpScene scene={{ kind: 'not-found' }} size={160} />
         <h1 className="help-title">{copy.notFound}</h1>

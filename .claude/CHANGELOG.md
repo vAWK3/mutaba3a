@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-02 — Help pages: structured data, counted signup clicks, monthly Search Console report (MUT-693, epic MUT-690)
+Website only. Stacked on MUT-692's branch (help shell); not merged, not pushed.
+- **JSON-LD** `src/pages/landing/seo/jsonLd.ts` (pure): Organization + WebSite on the home page, BreadcrumbList on every help page (Home › Help centre › page; a Hebrew trail starts at the help centre, the landing has no Hebrew; no cluster item, a cluster has no page), Article on explainers and Q and A pages (`datePublished` = first recorded review, `dateModified` = last review, only for a page that cites a rule). Never FAQPage, HowTo or SoftwareApplication. The registry's `SeoPage.structured` carries it; `prerenderPlan` fills the head's `jsonLd` slot; noindex pages carry none. Guard: `structuredDataProblems` in `scripts/bundle-rules.ts` (parses, schema.org, forbidden types, one Article and one BreadcrumbList per indexable help page).
+- **Counting** `landing_cta_clicked` (events contract **2.18.0**, minor): cta gains `signup` (the help Create an account, or Request an account while signup is closed); optional enums `from` (home, help), `help_page` (index, explainer, howto, qa, not_found), `help_cluster`. No slug. Cookieless like the landing (same listener); `HelpLayout` takes `analytics`, marks its signup link `data-cta="signup"` and the page `data-help-page`.
+- **Report** `scripts/search-console-report.mjs` (`npm run seo:report`, dependency-free): read-only Search Console API with a service-account JWT, writes `docs/seo/reports/YYYY-MM.md` (pages with impressions; per language the queries, `docs/seo/target-queries.txt` first). `--dry-run` needs no credentials. Setup step in `docs/operations/before-release.md`.
+- Not done: plan item 5 (FAQ "Read more" links to help pages), it was outside this build's brief.
+**Tests.** `npm run seo:test` (51, node), vitest additions written, not run (code-only hold): `landingAnalytics.test.ts`, `prerender-guard.test.ts`, `analytics-taxonomy.test.ts` (2.18.0 row).
+
 ## 2026-12-02 — The website serves real HTML to search engines (MUT-691, epic MUT-690, ADR-377)
 Website only (`dist-web`). Every website page is prerendered at build time, per language, with its own head; unknown paths are a real 404.
 - **Registry and head** `src/pages/landing/seo/{languages,pages,head,seoFiles}.ts` (pure, Node-runnable): one page registry with per-page languages, the head builder (title, description, canonical, hreflang incl. x-default, og/twitter per language, empty JSON-LD slot), sitemap/robots/404 builders. `socialMetaTags` in `vite.config.ts` now uses the shared Open Graph builder (same tags); new Vite plugin `mutaba3a:seo-files` emits `robots.txt`, `sitemap.xml`, `404.html`.

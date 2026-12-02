@@ -5,7 +5,7 @@ import './help.css';
 import { Wordmark } from '../../../components/brand/Wordmark';
 import { BrandName } from '../../../components/brand/Logotype';
 import { hostedPortalUrl } from '../../../lib/goHosted';
-import type { HelpLanguage } from '../../../content/help/types.ts';
+import type { HelpCluster, HelpLanguage } from '../../../content/help/types.ts';
 import { localizedPath } from '../seo/languages';
 import { useLandingDoors } from '../signupDoor';
 import { HELP_COPY, LANGUAGE_NAMES, SUPPORT_EMAIL } from './copy';
@@ -40,7 +40,7 @@ function SignupButton() {
   const { signupUrl } = useLandingDoors(siteLanguage(language));
   if (signupUrl) {
     return (
-      <a href={signupUrl} target="_blank" rel="noopener noreferrer" className="landing-header-cta help-cta" data-part="help-cta" data-visible="true">
+      <a href={signupUrl} target="_blank" rel="noopener noreferrer" className="landing-header-cta help-cta" data-part="help-cta" data-cta="signup" data-visible="true">
         <span className="help-cta-label">{copy.signup}</span>
         <span className="help-cta-short" aria-hidden="true">
           {copy.signupShort}
@@ -50,7 +50,7 @@ function SignupButton() {
     );
   }
   return (
-    <a href={`${localizedPath('/', siteLanguage(language))}#get-it`} className="landing-header-cta help-cta" data-part="help-cta" data-visible="true">
+    <a href={`${localizedPath('/', siteLanguage(language))}#get-it`} className="landing-header-cta help-cta" data-part="help-cta" data-cta="signup" data-visible="true">
       {copy.request}
     </a>
   );
@@ -101,10 +101,15 @@ interface HelpLayoutProps {
   languages: readonly HelpLanguage[];
   /** This page's address in `language`. */
   pathFor: (language: HelpLanguage) => string;
+  /** MUT-693: the page type (and its cluster) a Create-an-account click is counted with; enums only, never a slug. */
+  analytics: { page: HelpPageKind; cluster?: HelpCluster };
   children: ReactNode;
 }
 
-export function HelpLayout({ languages, pathFor, children }: HelpLayoutProps) {
+/** The `help_page` values of the `landing_cta_clicked` contract. */
+export type HelpPageKind = 'index' | 'explainer' | 'howto' | 'qa' | 'not_found';
+
+export function HelpLayout({ languages, pathFor, analytics, children }: HelpLayoutProps) {
   const language = useHelpLanguage();
   const copy = HELP_COPY[language];
   const portalUrl = hostedPortalUrl();
@@ -114,7 +119,7 @@ export function HelpLayout({ languages, pathFor, children }: HelpLayoutProps) {
   const legal = (path: string) => localizedPath(path, siteLanguage(language));
 
   return (
-    <div className="landing-page help-page" data-language={language}>
+    <div className="landing-page help-page" data-language={language} data-help-page={analytics.page} data-help-cluster={analytics.cluster}>
       <a href="#main-content" className="landing-skip-link">
         {copy.skip}
       </a>

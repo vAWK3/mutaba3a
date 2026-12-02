@@ -274,6 +274,38 @@ export function prerenderedPageProblems(html: string, origin: string): string[] 
   const root = /<div\b[^>]*\bid="root"[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? '';
   const h1s = root.match(/<h1\b/gi)?.length ?? 0;
   if (h1s !== 1) problems.push(`#root has ${h1s} <h1>, expected 1`);
+  problems.push(...structuredDataProblems(html, canonical, noindex));
+  return problems;
+}
+
+/** Schema types the site never marks up: no rich result for FAQ or HowTo, SoftwareApplication needs a price and ratings. */
+const FORBIDDEN_LD_TYPES = ['FAQPage', 'HowTo', 'SoftwareApplication'];
+
+/**
+ * MUT-693: every JSON-LD script parses and is schema.org; none is a forbidden type; an indexable help article
+ * (`/help/<slug>`, `/en/help/<slug>`, `/he/help/<slug>`) has exactly one Article and one BreadcrumbList; a noindex page has none.
+ */
+export function structuredDataProblems(html: string, canonical: string | undefined, noindex: boolean): string[] {
+  const problems: string[] = [];
+  const types: string[] = [];
+  for (const [, body] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      const block = JSON.parse(body!) as { '@context'?: unknown; '@type'?: unknown };
+      if (block['@context'] !== 'https://schema.org') problems.push('a JSON-LD block has no schema.org @context');
+      if (typeof block['@type'] === 'string') types.push(block['@type']);
+    } catch {
+      problems.push('a JSON-LD script is not valid JSON');
+    }
+  }
+  for (const type of types) if (FORBIDDEN_LD_TYPES.includes(type)) problems.push(`JSON-LD ${type} is not allowed`);
+  if (noindex && types.length > 0) problems.push('a noindex page carries JSON-LD');
+  const article = canonical !== undefined && /^https:\/\/[^/]+\/(?:(?:en|he)\/)?help\/[^/]+$/.test(canonical);
+  if (article && !noindex) {
+    for (const type of ['Article', 'BreadcrumbList']) {
+      const n = types.filter((t) => t === type).length;
+      if (n !== 1) problems.push(`a help page needs exactly one JSON-LD ${type}, has ${n}`);
+    }
+  }
   return problems;
 }
 

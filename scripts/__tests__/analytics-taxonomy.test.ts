@@ -60,6 +60,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
   // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
+  // MUT-693: landing_cta_clicked gains the `signup` cta and optional enums from (home, help), help_page, help_cluster.
+  '2.18.0': 'bf0b962449d36a620142433fac6be0b00df613170762e1da084c3a994042122f',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

@@ -23,7 +23,7 @@ export function HelpIndexPage() {
   const others = (['ar', 'en'] as const).filter((other) => other !== language);
 
   return (
-    <HelpLayout languages={HELP.languages} pathFor={(other: HelpLanguage) => helpHref('/help', other)}>
+    <HelpLayout languages={HELP.languages} pathFor={(other: HelpLanguage) => helpHref('/help', other)} analytics={{ page: 'index' }}>
       <h1 className="help-title">{copy.helpCentre}</h1>
       <div className="help-grid">
         {topics.map(({ cluster, pages }) => (
