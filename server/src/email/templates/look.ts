@@ -1,5 +1,4 @@
 import type { UserLocale } from '../../repositories/ports.js';
-import { mailLocale, type MailLocale } from './mail-locale.js';
 import type { MailTemplateId } from '../ports.js';
 
 /**
@@ -19,7 +18,7 @@ export const MOODS: Record<Mood, { band: string; panel: string }> = {
   goodbye: { band: '#ECE7E1', panel: '#F5F1EC' },
 };
 
-type Words = Record<MailLocale, string>;
+type Words = Record<UserLocale, string>;
 type Header =
   | 'spot-email'
   | 'empty-state'
@@ -38,37 +37,37 @@ type Header =
   | 'accountant-unclaimed-digest';
 type Chip = 'email' | 'edit' | 'pending' | 'success' | 'password' | 'lock' | 'badge' | 'person' | 'calendar' | 'schedule' | 'info' | 'delete';
 
-/** `rtl`: the art has a direction, so Arabic mails use its mirrored `-rtl` file. */
+/** `rtl`: the art has a direction, so Arabic and Hebrew mails use its mirrored `-rtl` file. */
 const HEADERS: Record<Header, { rtl: boolean; alt: Words }> = {
-  'spot-email': { rtl: false, alt: { en: 'An envelope in a circle', ar: 'ظرف داخل دائرة' } },
-  'empty-state': { rtl: false, alt: { en: 'An envelope with an orange dot above it', ar: 'ظرف ونقطة برتقالية فوقه' } },
-  'spot-pending': { rtl: false, alt: { en: 'An hourglass in a circle', ar: 'ساعة رملية داخل دائرة' } },
-  'milestone-firm': { rtl: true, alt: { en: 'Three steps with a flag on top', ar: 'ثلاث درجات وعلم فوقها' } },
-  'spot-lock': { rtl: false, alt: { en: 'A padlock in a circle', ar: 'قفل داخل دائرة' } },
-  'spot-badge': { rtl: false, alt: { en: 'An ID card in a circle', ar: 'بطاقة هوية داخل دائرة' } },
-  'spot-person': { rtl: false, alt: { en: 'A person in a circle', ar: 'شخص داخل دائرة' } },
-  'spot-calendar': { rtl: false, alt: { en: 'A calendar in a circle', ar: 'تقويم داخل دائرة' } },
-  'spot-schedule': { rtl: false, alt: { en: 'A clock in a circle', ar: 'ساعة داخل دائرة' } },
-  'destructive-confirmation': { rtl: true, alt: { en: 'A bin with its lid open', ar: 'سلة بغطاء مفتوح' } },
-  'plan-change-scheduled': { rtl: true, alt: { en: 'A calendar with one day circled', ar: 'تقويم وعليه يوم محدد بدائرة' } },
-  'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى ملف' } },
-  'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'ملف عليه قفل' } },
-  'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة ملفات فوق بعضها' } },
+  'spot-email': { rtl: false, alt: { en: 'An envelope in a circle', ar: 'ظرف داخل دائرة', he: 'מעטפה בתוך עיגול' } },
+  'empty-state': { rtl: false, alt: { en: 'An envelope with an orange dot above it', ar: 'ظرف ونقطة برتقالية فوقه', he: 'מעטפה ונקודה כתומה מעליה' } },
+  'spot-pending': { rtl: false, alt: { en: 'An hourglass in a circle', ar: 'ساعة رملية داخل دائرة', he: 'שעון חול בתוך עיגול' } },
+  'milestone-firm': { rtl: true, alt: { en: 'Three steps with a flag on top', ar: 'ثلاث درجات وعلم فوقها', he: 'שלוש מדרגות ודגל מעליהן' } },
+  'spot-lock': { rtl: false, alt: { en: 'A padlock in a circle', ar: 'قفل داخل دائرة', he: 'מנעול בתוך עיגול' } },
+  'spot-badge': { rtl: false, alt: { en: 'An ID card in a circle', ar: 'بطاقة هوية داخل دائرة', he: 'תעודה מזהה בתוך עיגול' } },
+  'spot-person': { rtl: false, alt: { en: 'A person in a circle', ar: 'شخص داخل دائرة', he: 'אדם בתוך עיגול' } },
+  'spot-calendar': { rtl: false, alt: { en: 'A calendar in a circle', ar: 'تقويم داخل دائرة', he: 'לוח שנה בתוך עיגול' } },
+  'spot-schedule': { rtl: false, alt: { en: 'A clock in a circle', ar: 'ساعة داخل دائرة', he: 'שעון בתוך עיגול' } },
+  'destructive-confirmation': { rtl: true, alt: { en: 'A bin with its lid open', ar: 'سلة بغطاء مفتوح', he: 'פח עם מכסה פתוח' } },
+  'plan-change-scheduled': { rtl: true, alt: { en: 'A calendar with one day circled', ar: 'تقويم وعليه يوم محدد بدائرة', he: 'לוח שנה ועליו יום מסומן בעיגול' } },
+  'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى ملف', he: 'מפתח בדרכו אל תיקייה' } },
+  'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'ملف عليه قفل', he: 'תיקייה עם מנעול' } },
+  'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة ملفات فوق بعضها', he: 'שלוש תיקיות בערימה' } },
 };
 
 const CHIPS: Record<Chip, Words> = {
-  email: { en: 'Envelope icon', ar: 'أيقونة ظرف' },
-  edit: { en: 'Pencil icon', ar: 'أيقونة قلم' },
-  pending: { en: 'Hourglass icon', ar: 'أيقونة ساعة رملية' },
-  success: { en: 'Check mark icon', ar: 'أيقونة علامة صح' },
-  password: { en: 'Password icon', ar: 'أيقونة كلمة مرور' },
-  lock: { en: 'Padlock icon', ar: 'أيقونة قفل' },
-  badge: { en: 'ID card icon', ar: 'أيقونة بطاقة هوية' },
-  person: { en: 'Person icon', ar: 'أيقونة شخص' },
-  calendar: { en: 'Calendar icon', ar: 'أيقونة تقويم' },
-  schedule: { en: 'Clock icon', ar: 'أيقونة ساعة' },
-  info: { en: 'Information icon', ar: 'أيقونة معلومات' },
-  delete: { en: 'Bin icon', ar: 'أيقونة سلة' },
+  email: { en: 'Envelope icon', ar: 'أيقونة ظرف', he: 'סמל מעטפה' },
+  edit: { en: 'Pencil icon', ar: 'أيقونة قلم', he: 'סמל עיפרון' },
+  pending: { en: 'Hourglass icon', ar: 'أيقونة ساعة رملية', he: 'סמל שעון חול' },
+  success: { en: 'Check mark icon', ar: 'أيقونة علامة صح', he: 'סמל סימן וי' },
+  password: { en: 'Password icon', ar: 'أيقونة كلمة مرور', he: 'סמל סיסמה' },
+  lock: { en: 'Padlock icon', ar: 'أيقونة قفل', he: 'סמל מנעול' },
+  badge: { en: 'ID card icon', ar: 'أيقونة بطاقة هوية', he: 'סמל תעודה מזהה' },
+  person: { en: 'Person icon', ar: 'أيقونة شخص', he: 'סמל אדם' },
+  calendar: { en: 'Calendar icon', ar: 'أيقونة تقويم', he: 'סמל לוח שנה' },
+  schedule: { en: 'Clock icon', ar: 'أيقونة ساعة', he: 'סמל שעון' },
+  info: { en: 'Information icon', ar: 'أيقونة معلومات', he: 'סמל מידע' },
+  delete: { en: 'Bin icon', ar: 'أيقونة سلة', he: 'סמל פח' },
 };
 
 export interface Look {
@@ -137,12 +136,12 @@ export interface Picture {
   alt: string;
 }
 
-/** The two pictures of a look, in a language: Arabic takes the mirrored file of art with a direction. */
+/** The two pictures of a look, in a language: Arabic and Hebrew take the mirrored file of art with a direction. */
 export function artFor(look: Look, userLocale: UserLocale): { header: Picture; chip: Picture } {
-  const locale = mailLocale(userLocale);
+  const locale = userLocale;
   const header = HEADERS[look.header];
   return {
-    header: { file: headerFile(look.mood, look.header, locale === 'ar' && header.rtl), alt: header.alt[locale] },
+    header: { file: headerFile(look.mood, look.header, (locale === 'ar' || locale === 'he') && header.rtl), alt: header.alt[locale] },
     chip: { file: chipFile(look.mood, look.chip), alt: CHIPS[look.chip][locale] },
   };
 }

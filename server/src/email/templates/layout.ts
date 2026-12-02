@@ -1,5 +1,4 @@
 import type { UserLocale } from '../../repositories/ports.js';
-import { mailLocale, type MailLocale } from './mail-locale.js';
 import type { RenderedMail } from '../ports.js';
 import { artFor, MAIL_ART_PATH, MOODS, type Look } from './look.js';
 
@@ -22,7 +21,8 @@ const LINE = '#E6E2ED';
 const ON_LINK = '#FFFFFF';
 /** The brand's amber dot beside the wordmark and in the footer divider; decoration, never text. */
 const NUQTA = '#E89960';
-const FONTS: Record<MailLocale, string> = {
+const FONTS: Record<UserLocale, string> = {
+  he: "'IBM Plex Sans Hebrew', Arial, 'Arial Hebrew', sans-serif",
   ar: "-apple-system, 'Segoe UI', Tahoma, 'Geeza Pro', 'Noto Naskh Arabic', Arial, sans-serif",
   en: "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 };
@@ -51,7 +51,7 @@ export const TEXT_PAIRS: ReadonlyArray<{ fg: string; bg: string; where: string }
 ];
 
 /** MUT-400: the product's name in each language. */
-export const BRAND_NAME: Record<MailLocale, string> = { en: 'MTB3A', ar: 'متابعة' };
+export const BRAND_NAME: Record<UserLocale, string> = { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' };
 
 /** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command). */
 export type Inline = string | { ltr: string } | { mailto: string };
@@ -102,29 +102,34 @@ export interface MailFrame {
   websiteOrigin?: string | undefined;
 }
 
-const COPY_HINT: Record<MailLocale, string> = {
+const COPY_HINT: Record<UserLocale, string> = {
   en: "If the button doesn't work, copy this link into your browser:",
   ar: 'إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:',
+  he: 'אם הכפתור לא עובד, יש להעתיק את הקישור הזה לדפדפן:',
 };
-const FOOTER: Record<MailLocale, string> = {
+const FOOTER: Record<UserLocale, string> = {
   en: 'You received this email because of an action on your MTB3A account. MTB3A never asks for your password by email.',
   ar: 'وصلتك هذه الرسالة بسبب إجراء على حسابك في متابعة. لن تطلب منك متابعة كلمة المرور عبر البريد الإلكتروني أبدًا.',
+  he: 'הודעה זו נשלחה בעקבות פעולה בחשבון MTB3A שלכם. MTB3A לעולם לא מבקשת סיסמה בדוא״ל.',
 };
-const SAFE: Record<MailLocale, string> = {
+const SAFE: Record<UserLocale, string> = {
   en: 'MTB3A never asks for your password by email.',
   ar: 'لن تطلب منك متابعة كلمة المرور عبر البريد الإلكتروني أبدًا.',
+  he: 'MTB3A לעולם לא מבקשת סיסמה בדוא״ל.',
 };
-const SERVICE: Record<MailLocale, string> = {
+const SERVICE: Record<UserLocale, string> = {
   en: 'This is a service email about your MTB3A account',
   ar: 'هذه رسالة خدمة تخص حسابك في متابعة',
+  he: 'זוהי הודעת שירות על חשבון MTB3A שלכם',
 };
 /** Communications Law s.30A: an advertisement (one that names its sender) calls itself promotional, never a service email. */
-const PROMOTIONAL: Record<MailLocale, string> = {
+const PROMOTIONAL: Record<UserLocale, string> = {
   en: 'This is a promotional email from MTB3A',
   ar: 'هذه رسالة إعلانية من متابعة',
+  he: 'זוהי הודעה שיווקית מ-MTB3A',
 };
-const SENT_TO: Record<MailLocale, string> = { en: ', sent to ', ar: '، أُرسلت إلى ' };
-const PRIVACY: Record<MailLocale, string> = { en: 'Privacy', ar: 'الخصوصية' };
+const SENT_TO: Record<UserLocale, string> = { en: ', sent to ', ar: '، أُرسلت إلى ', he: ', נשלחה אל ' };
+const PRIVACY: Record<UserLocale, string> = { en: 'Privacy', ar: 'الخصوصية', he: 'פרטיות' };
 
 export function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -156,7 +161,7 @@ const img = (src: string, alt: string, px: number, margin: string) =>
   `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${px}" height="${px}" style="display:block;margin:${margin};border:0;width:${px}px;height:${px}px;">`;
 
 /** The wordmark: the product's name and the amber dot. */
-function wordmark(locale: MailLocale): string {
+function wordmark(locale: UserLocale): string {
   return [
     '<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr>',
     `<td style="font-size:20px;line-height:24px;font-weight:700;color:${INK};">${escapeHtml(BRAND_NAME[locale])}</td>`,
@@ -167,7 +172,7 @@ function wordmark(locale: MailLocale): string {
 }
 
 /** The band (tinted for a customer mail, canvas for the digest): wordmark, header art, then the card's top with chip and headline. */
-function top(locale: MailLocale, body: MailBody, look: Look | undefined, artOrigin: string | undefined): string {
+function top(locale: UserLocale, body: MailBody, look: Look | undefined, artOrigin: string | undefined): string {
   const band = look ? MOODS[look.mood].band : CANVAS;
   const art = look && artOrigin ? artFor(look, locale) : null;
   const artUrl = (file: string) => `${artOrigin}${MAIL_ART_PATH}${file}`;
@@ -222,7 +227,7 @@ function section(entry: NonNullable<MailBody['sections']>[number], look: Look | 
   ].join('');
 }
 
-function footer(locale: MailLocale, frame: MailFrame, optOut?: MailBody['optOut'], sender?: string): string {
+function footer(locale: UserLocale, frame: MailFrame, optOut?: MailBody['optOut'], sender?: string): string {
   const kind = escapeHtml((sender ? PROMOTIONAL : SERVICE)[locale]);
   const service = frame.to ? `${kind}${SENT_TO[locale]}<bdi dir="ltr">${escapeHtml(frame.to)}</bdi>.` : `${kind}.`;
   const privacy = frame.websiteOrigin ? `${originOf(frame.websiteOrigin)}/privacy?lang=${locale}` : null;
@@ -241,9 +246,10 @@ function footer(locale: MailLocale, frame: MailFrame, optOut?: MailBody['optOut'
 }
 
 export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look, frame: MailFrame = {}): RenderedMail {
-  const locale = mailLocale(userLocale);
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
-  const align = locale === 'ar' ? 'right' : 'left';
+  const locale = userLocale;
+  const rtl = locale === 'ar' || locale === 'he';
+  const dir = rtl ? 'rtl' : 'ltr';
+  const align = rtl ? 'right' : 'left';
   const action = body.action ? { label: body.action.label, href: checkedHref(body.action.href) } : null;
   const secondary = body.secondary ? { label: body.secondary.label, href: checkedHref(body.secondary.href) } : null;
   const artOrigin = frame.artOrigin ? originOf(frame.artOrigin) : undefined;
