@@ -347,6 +347,23 @@
         "title": "Card statement · {from}–{to}",
         "add": "Add 3 entries"
       }
+    },
+    "seo": {
+      "privacy": {
+        "title": "Privacy Policy · MTB3A",
+        "description": "What data MTB3A collects, where it is stored and who can see it, across the website, the portal and the iPhone and Android apps."
+      },
+      "terms": {
+        "title": "Terms of service · MTB3A",
+        "description": "The terms for using MTB3A: the website, the portal and the iPhone and Android apps."
+      },
+      "termsVersion": {
+        "title": "Terms of service ({version}) · MTB3A"
+      },
+      "notFound": {
+        "title": "Page not found",
+        "home": "Home page"
+      }
     }
   }
 }

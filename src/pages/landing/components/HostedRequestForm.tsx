@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, Select, Textarea } from '../../../components/ui/Input';
 import { useLanguage, useT } from '../../../lib/i18n';
 import { isolate } from '../../../lib/utils';
+import { useSitePath } from '../useSitePath';
 import {
   DEVICES,
   FIELD_MAX_LENGTH,
@@ -34,6 +35,7 @@ const T = 'landing.requestAccount';
 export function HostedRequestForm({ titleId }: { titleId: string }) {
   const t = useT();
   const { language } = useLanguage();
+  const sitePath = useSitePath();
   const [values, setValues] = useState<HostedRequestAnswers>(EMPTY_HOSTED_ANSWERS);
   const [errors, setErrors] = useState<HostedRequestErrors>({});
   const [status, setStatus] = useState<Status>('idle');
@@ -220,7 +222,7 @@ export function HostedRequestForm({ titleId }: { titleId: string }) {
         {t(`${T}.form.${sending ? 'sending' : status === 'error' ? 'retry' : 'send'}`)}
       </button>
       <p className="hosted-notice">
-        {t(`${T}.form.notice`)} <a href="/privacy">{t(`${T}.form.privacyLink`)}</a> · <a href="/terms">{t(`${T}.form.termsLink`)}</a>
+        {t(`${T}.form.notice`)} <a href={sitePath('/privacy')}>{t(`${T}.form.privacyLink`)}</a> · <a href={sitePath('/terms')}>{t(`${T}.form.termsLink`)}</a>
       </p>
     </form>
   );

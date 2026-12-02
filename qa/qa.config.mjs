@@ -66,6 +66,9 @@ export default {
         '!public/brand/malafat-mark*.svg',
         // MUT-674: the guide files are the portal's until MUT-678 builds the website's help pages from them.
         '!src/content/guides/**',
+        // MUT-692: the help centre is recorded on the built website (web-built.help), where its pages are prerendered
+        '!src/content/help/**',
+        '!src/pages/landing/help/**',
         '!src/**/__tests__/**',
         '!src/**/*.test.{ts,tsx}',
       ],
@@ -339,6 +342,34 @@ export default {
       start: { cmd: `${HEAP_CAPPED} node qa/support/selfservice-live.mjs` },
       // Answers only once the API is up with signup open (not just once something listens).
       ready: `http://localhost:${SELFSERVICE_API_PORT}/v1/self-service`,
+      personas: {},
+    },
+    'web-built': {
+      label: 'Website as built: prerendered pages, crawl files and the 404 (MUT-691)',
+      platform: 'web',
+      formFactors: ['desktop'], // QA-STANDARD.md rule 3 (Basel, 2026-11-09): desktop only
+      primary: 'desktop',
+      release: { strategy: 'tag', pattern: 'web-v*', version: 'web-v(.+)' },
+      watch: [
+        'src/pages/landing/seo/**',
+        'src/pages/landing/marketingPath.ts',
+        'src/main.tsx',
+        'index.html',
+        'netlify.toml',
+        'scripts/prerender-web.mjs',
+        'scripts/prerender/**',
+        'src/pages/landing/help/**',
+        'src/content/help/**',
+        '!scripts/prerender/__tests__/**',
+        '!src/**/__tests__/**',
+      ],
+      // support/web-built.mjs: npm run build:web, then dist-web served like Netlify without the SPA fallback (a real 404).
+      // VITE_HELP_DRAFTS=1 builds the help centre's draft pages too (MUT-692), so its templates are recorded before
+      // any page is published; production never sets it.
+      baseURL: 'http://127.0.0.1:5189',
+      attachURL: 'http://127.0.0.1:5189',
+      start: { cmd: `${HEAP_CAPPED} node qa/support/web-built.mjs`, env: { ...TELEMETRY_OFF, VITE_HELP_DRAFTS: '1' } },
+      ready: 'http://127.0.0.1:5189/robots.txt',
       personas: {},
     },
     'carry-over': {

@@ -1,0 +1,169 @@
+// MUT-691 (D1, step 4): the pure half of the build-time prerender. Dependency-free: Node's own modules and
+// the website's pure SEO modules (src/pages/landing/seo, type-stripped by Node 22.18+), so `node --test` runs
+// it with nothing installed. The browser half is scripts/prerender-web.mjs.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { localizedPath } from '../../src/pages/landing/seo/languages.ts';
+import { applyHead, cardImageAlt, pageHead } from '../../src/pages/landing/seo/head.ts';
+import { jsonLdFor } from '../../src/pages/landing/seo/jsonLd.ts';
+import { SUPPORT_EMAIL } from '../../src/pages/landing/help/copy.ts';
+import { sitePages } from '../../src/pages/landing/seo/pages.ts';
+import { outputFile } from '../../src/pages/landing/seo/seoFiles.ts';
+import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts';
+import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
+
+export { outputFile };
+
+/** The attribute a prerendered page's #root carries: main.tsx loads its chunk before mounting, the bundle guard checks its head. */
+export const PRERENDERED_ATTR = 'data-prerendered';
+
+/** One language's dictionary, composed from its per-feature files (as src/lib/i18n/translations/compose.ts does). */
+export function loadDictionary(translationsDir, language) {
+  const dir = join(translationsDir, language);
+  if (!existsSync(dir)) return null;
+  const dictionary = {};
+  for (const name of readdirSync(dir).filter((file) => file.endsWith('.json')).sort()) {
+    for (const [namespace, value] of Object.entries(JSON.parse(readFileSync(join(dir, name), 'utf8')))) {
+      if (namespace in dictionary) throw new Error(`${language}: namespace "${namespace}" is defined twice`);
+      dictionary[namespace] = value;
+    }
+  }
+  return dictionary;
+}
+
+/** `key` (dotted) from `dictionary` with `{name}` placeholders filled; throws on a missing key, so no page ships an empty tag. */
+export function translate(dictionary, key, vars = {}, language = '?') {
+  const value = key.split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), dictionary);
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`${language}: no text for "${key}"`);
+  return Object.entries(vars).reduce((text, [name, v]) => text.replaceAll(`{${name}}`, String(v)), value);
+}
+
+/** The home card's alt text, from the Arabic dictionary (the card is Arabic on every page). */
+export function homeCardAlt(arabic) {
+  return cardImageAlt(`${translate(arabic, 'landing.hero.headlineLine1')} ${translate(arabic, 'landing.hero.headlineLine2')}`);
+}
+
+/**
+ * The help centre's page files and review record (MUT-692), read from `contentDir` (`src/content/help`). Drafts
+ * count only when `env.VITE_HELP_DRAFTS` is "1" (the QA build). Throws when a page file has a problem, so the build
+ * never skips a page silently.
+ */
+export function readHelpCatalog(contentDir, env = process.env) {
+  const pagesDir = join(contentDir, 'pages');
+  const files = existsSync(pagesDir)
+    ? readdirSync(pagesDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(pagesDir, name), 'utf8')) }))
+    : [];
+  // MUT-678: the web guides are how-to pages; they live beside the help content, in src/content/guides
+  const guidesDir = join(contentDir, '..', 'guides');
+  const guides = existsSync(guidesDir)
+    ? readdirSync(guidesDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(guidesDir, name), 'utf8')) }))
+    : [];
+  const reviewsFile = join(contentDir, 'reviews.json');
+  const reviews = existsSync(reviewsFile) ? JSON.parse(readFileSync(reviewsFile, 'utf8')) : [];
+  const catalog = helpCatalog({ files, guides, reviews, includeDrafts: env[HELP_DRAFTS_ENV] === '1' });
+  const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
+  if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join('\n  - ')}`);
+  return catalog;
+}
+
+/** The help centre's registry entries (MUT-692) for `sitePages`, from `src/content/help`. */
+export function readHelpSeoPages(contentDir, env = process.env) {
+  return helpSeoPages(readHelpCatalog(contentDir, env));
+}
+
+/** A page's head title and description in `language`: its own text (help pages), else its i18n keys. */
+function pageText(page, language, dictionaries) {
+  const own = page.text?.[language];
+  if (own) return own;
+  const dictionary = dictionaries[language];
+  if (!dictionary) throw new Error(`${page.path} lists ${language}, which has no dictionary`);
+  return {
+    title: translate(dictionary, page.titleKey, page.vars, language),
+    description: translate(dictionary, page.descriptionKey, page.vars, language),
+  };
+}
+
+/**
+ * Every page × each of its own languages (and its noindex languages, MUT-692), with its URL, output file and head.
+ * Throws when a page lists a language with no dictionary and no text of its own, or a text is missing.
+ */
+export function prerenderPlan({ termsVersions, origin, dictionaries, help = [] }) {
+  const arabic = dictionaries.ar;
+  if (!arabic) throw new Error('the Arabic dictionary is missing');
+  const imageAlt = homeCardAlt(arabic);
+  return sitePages({ termsVersions, help }).flatMap((page) =>
+    [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
+      const urlPath = localizedPath(page.path, language);
+      const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });
+      // A noindex page (a help page in a language it lacks) carries no structured data.
+      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL });
+      return { page, language, urlPath, file: outputFile(urlPath), head };
+    }),
+  );
+}
+
+/** The site origin the build used, read back from its robots.txt (written from config/hosts.json by the Vite config). */
+export function originFromRobots(robots) {
+  const match = /^Sitemap:\s*(https:\/\/[^/\s]+)\/sitemap\.xml\s*$/m.exec(robots);
+  if (!match) throw new Error('robots.txt names no https sitemap');
+  return match[1];
+}
+
+/** Whether a request the page made stays on the snapshot's own origin (telemetry and fonts included). */
+export function isLocalRequest(url, localOrigin) {
+  try {
+    const { protocol, origin } = new URL(url);
+    return origin === localOrigin || protocol === 'data:' || protocol === 'blob:';
+  } catch {
+    return false;
+  }
+}
+
+const SHELL_ROOT = /<div id="root">[\s\S]*?<\/picture><\/div><\/div>/;
+
+/**
+ * The shell with the page's head applied, the rendered `#root` content in place of the boot splash, and the
+ * page chunk's own stylesheets linked (so the text is styled before any script runs). Scripts and every other
+ * head tag stay the shell's: the bundle guard keeps checking the entry graph it built.
+ */
+export function prerenderedHtml(shell, { rootHtml, stylesheets = [], head }) {
+  if (!SHELL_ROOT.test(shell)) throw new Error('the shell has no #root with the boot splash');
+  if (!rootHtml.trim()) throw new Error(`${head.canonical}: rendered nothing`);
+  const withHead = applyHead(shell, head);
+  const linked = new Set([...withHead.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]));
+  const extra = stylesheets.filter((href) => href.startsWith('/') && !linked.has(href));
+  const sheets = extra.map((href) => `    <link rel="stylesheet" href="${href.replace(/"/g, '&quot;')}">\n`).join('');
+  return withHead
+    .replace('</head>', () => `${sheets}  </head>`)
+    .replace(SHELL_ROOT, () => `<div id="root" ${PRERENDERED_ATTR}="">${rootHtml}</div>`);
+}
+
+/** Problems with one rendered page: it must carry exactly one h1 and some text. */
+export function renderedProblems(rootHtml) {
+  const problems = [];
+  const h1s = rootHtml.match(/<h1\b/gi)?.length ?? 0;
+  if (h1s !== 1) problems.push(`has ${h1s} <h1>, expected 1`);
+  const text = rootHtml.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text.length < 40) problems.push('has almost no text');
+  return problems;
+}
+
+/** Runs `worker` over `items`, at most `limit` at a time, in order of start. */
+export async function inBatches(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+  return results;
+}

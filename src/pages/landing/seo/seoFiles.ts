@@ -1,0 +1,109 @@
+import { localizedPath, type SiteLanguage } from './languages.ts';
+import { alternatesOf, escapeHtml, httpsOrigin } from './head.ts';
+import type { SeoPage } from './pages.ts';
+
+/**
+ * MUT-691 (step 3): the files search engines read: robots.txt, sitemap.xml with each page's language
+ * alternates, and the 404 page Netlify serves with status 404 once the catch-all rewrite is gone (D3).
+ * Absorbs MUT-547 and the sitemap part of MUT-552 (web release standard WO-1, WO-2).
+ *
+ * Pure and dependency-free (type imports only), so the Vite config, the prerender and `node --test` share it.
+ */
+
+export const SITEMAP_FILE = 'sitemap.xml';
+export const ROBOTS_FILE = 'robots.txt';
+export const NOT_FOUND_FILE = '404.html';
+
+/**
+ * The dist file a page URL is written to. Pages are `<path>.html` (Netlify serves `/privacy` from
+ * `privacy.html` with no trailing-slash redirect, so the canonical URL is the one served); a home is
+ * `index.html` in its folder (`/en/`).
+ */
+export function outputFile(urlPath: string): string {
+  if (!urlPath.startsWith('/') || urlPath.includes('..')) throw new Error(`bad page path: ${urlPath}`);
+  if (urlPath.endsWith('/')) return `${urlPath.slice(1)}index.html`;
+  return `${urlPath.slice(1)}.html`;
+}
+
+const xml = (value: string) => escapeHtml(value).replace(/'/g, '&apos;');
+
+/** Every in-sitemap page, once per language it has, each with all its alternates (x-default included). */
+export function sitemapXml(pages: readonly SeoPage[], origin: string): string {
+  const base = httpsOrigin(origin);
+  const urls = pages
+    .filter((page) => page.inSitemap)
+    .flatMap((page) => {
+      const alternates = alternatesOf(page, base)
+        .map(({ hreflang, href }) => `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(href)}"/>`)
+        .join('\n');
+      return page.languages.map((language) => `  <url>\n    <loc>${xml(`${base}${localizedPath(page.path, language)}`)}</loc>\n${alternates}\n  </url>`);
+    });
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+    `${urls.join('\n')}\n` +
+    '</urlset>\n'
+  );
+}
+
+/** Allow every crawler everywhere and name the sitemap (WO-1). */
+export function robotsTxt(origin: string): string {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
+}
+
+export interface NotFoundText {
+  language: SiteLanguage;
+  dir: 'rtl' | 'ltr';
+  title: string;
+  home: string;
+  /** Where `home` goes: the language's home page unless set (Hebrew has no home page; its 404 links /he/help). */
+  homeHref?: string;
+  /** More links after home (MUT-692: the help centre). */
+  links?: ReadonlyArray<{ href: string; label: string }>;
+  /** One line after the links: the support address (MUT-692). */
+  contact?: string;
+}
+
+/** The 404 file per language prefix (MUT-692): `/en/…` and `/he/…` get their own; the root keeps 404.html. */
+export function notFoundFile(language: SiteLanguage): string {
+  return language === 'ar' ? NOT_FOUND_FILE : `${language}/${NOT_FOUND_FILE}`;
+}
+
+/**
+ * The static 404 page: no script, no request beyond our own favicon, one heading and a link home per
+ * language (Arabic first). Netlify serves it for any path with no file, with status 404.
+ */
+export function notFoundHtml(texts: readonly NotFoundText[], siteName: string): string {
+  if (texts.length === 0) throw new Error('notFoundHtml needs at least one language');
+  const first = texts[0]!;
+  const sections = texts
+    .map(({ language, dir, title, home, homeHref, links = [], contact }) => {
+      const anchors = [{ href: homeHref ?? localizedPath('/', language), label: home }, ...links]
+        .map(({ href, label }) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`)
+        .join(' · ');
+      const support = contact ? `\n      <p>${escapeHtml(contact)}</p>` : '';
+      return `    <section lang="${language}" dir="${dir}">\n      <h1>${escapeHtml(title)}</h1>\n      <p>${anchors}</p>${support}\n    </section>`;
+    })
+    .join('\n');
+  return `<!doctype html>
+<html lang="${first.language}" dir="${first.dir}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <title>${escapeHtml(`${first.title} · ${siteName}`)}</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #FCF6ED; --fg: #221B2D; --link: #5E439E; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #221B2D; --fg: #FCF6ED; --link: #C8B7FF; } }
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 2rem; padding: 2rem 1rem; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; text-align: center; }
+      h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+      a { color: var(--link); }
+    </style>
+  </head>
+  <body>
+${sections}
+  </body>
+</html>
+`;
+}

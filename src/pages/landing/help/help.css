@@ -1,0 +1,378 @@
+/*
+ * MUT-692, layout A (wireframes.html, Basel's pick 2026-12-02): the help centre on the landing's chrome
+ * (LandingPage.css) and the theme tokens, light and dark. Logical properties only, so Arabic and Hebrew lay out
+ * right to left with nothing mirrored by hand: the rail sits on the start side.
+ */
+
+/* Hebrew: IBM Plex Sans Hebrew, whose @font-face (Hebrew unicode-range) MUT-686 adds to brand/fonts.css. Until it
+ * lands, the name falls through to the system's Hebrew face. Headings follow MUT-682's heading pick when it ships. */
+.help-page[data-language='he'] {
+  font-family: 'IBM Plex Sans Hebrew', var(--font-ar), system-ui, sans-serif;
+}
+.help-page[data-language='he'] :is(h1, h2, h3) {
+  font-family: 'IBM Plex Sans Hebrew', var(--font-heading-ar), system-ui, sans-serif;
+}
+
+.help-header-actions {
+  gap: var(--space-4);
+}
+
+.help-header-link {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: var(--weight-medium);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The help header always shows its button (no hero to mirror, ux.md 6) */
+.help-cta {
+  visibility: visible;
+  opacity: 1;
+}
+.help-cta-short {
+  display: none;
+}
+
+.help-lang ul {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-lang a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: var(--weight-semibold);
+}
+.help-lang a[aria-current='page'] {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.help-main {
+  padding-block: var(--space-10) var(--space-16);
+}
+
+.help-container {
+  max-width: 1040px;
+}
+
+.help-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+  margin: 0 0 var(--space-4);
+  color: var(--text);
+}
+
+.help-lead {
+  font-size: var(--text-headline);
+  line-height: 1.6;
+  margin: 0 0 var(--space-5);
+  color: var(--text);
+}
+
+.help-type-tag {
+  font-size: var(--text-micro);
+  color: var(--muted);
+  margin-inline-start: var(--space-2);
+  white-space: nowrap;
+}
+
+/* Index: three cards on a desktop, stacked on a phone */
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-8);
+}
+.help-card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--m-shadow-card);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.help-card-title {
+  font-size: var(--text-headline);
+  margin: 0;
+}
+.help-card-pages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-card-pages li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.help-card-pages a,
+.help-rail a {
+  color: var(--text);
+}
+
+.help-also-in {
+  margin-top: var(--space-8);
+  color: var(--muted);
+}
+
+/* Article: the answer first in the DOM; on a desktop the rail moves to the start column */
+.help-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  align-items: center;
+  font-size: var(--text-label);
+  color: var(--muted);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.help-crumbs li + li::before {
+  content: '›';
+  margin-inline-end: var(--space-1-5);
+}
+.help-crumbs a {
+  color: var(--muted);
+}
+
+.help-article-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 720px);
+  gap: var(--space-12);
+  align-items: start;
+}
+.help-article {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.help-rail {
+  grid-column: 1;
+  grid-row: 1;
+  position: sticky;
+  top: 96px;
+  font-size: var(--text-label);
+}
+.help-rail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-rail li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.help-rail a[aria-current='page'] {
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+.help-rail-title {
+  font-size: var(--text-label);
+  color: var(--muted);
+  margin: 0 0 var(--space-2);
+}
+
+.help-article-head {
+  display: flex;
+  gap: var(--space-6);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.help-article-art {
+  flex: none;
+}
+
+.help-article h2 {
+  font-size: var(--text-headline);
+  margin: var(--space-8) 0 var(--space-3);
+}
+.help-article p,
+.help-list {
+  line-height: var(--leading-relaxed);
+}
+.help-list {
+  padding-inline-start: var(--space-6);
+}
+.help-note {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+}
+
+.help-rule {
+  background: var(--surface-2);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4) var(--space-5);
+  margin: var(--space-5) 0;
+}
+.help-rule p {
+  margin: 0 0 var(--space-2);
+}
+.help-rule-as-of,
+.help-rule-prevails {
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.help-qa-item h2 {
+  scroll-margin-top: 96px;
+}
+
+.help-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-label);
+  color: var(--muted);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-4);
+  margin-top: var(--space-8);
+}
+.help-meta p {
+  margin: 0;
+}
+.help-meta a {
+  color: var(--text-secondary);
+}
+
+.help-support {
+  font-size: var(--text-label);
+  color: var(--muted);
+  margin-top: var(--space-8);
+}
+.help-support a {
+  color: var(--text-secondary);
+}
+
+.help-elsewhere {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding-block: var(--space-8);
+}
+.help-elsewhere-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: center;
+}
+.help-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--m-shadow-card);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: var(--weight-semibold);
+}
+
+.help-page a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .help-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+  }
+  .help-article-grid {
+    display: block;
+  }
+  .help-rail {
+    position: static;
+    margin-top: var(--space-8);
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4);
+    box-shadow: var(--m-shadow-card);
+  }
+  /* The answer first on a phone: the art follows the lead */
+  .help-article-head {
+    flex-direction: column;
+  }
+}
+
+/* 375 px: wordmark in the active language, the switch and the short button; Sign in and Help drop (ux.md 12) */
+@media (max-width: 480px) {
+  .help-signin,
+  .help-header-link {
+    display: none;
+  }
+  .help-cta-label {
+    display: none;
+  }
+  .help-cta-short {
+    display: inline;
+  }
+  .help-title {
+    font-size: var(--text-figure-fluid);
+  }
+  .help-header-actions {
+    gap: var(--space-1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.help-page) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* MUT-678: a how-to page's numbered steps, each with its drawn scene */
+.help-steps {
+  list-style: none;
+  counter-reset: help-step;
+  margin: var(--space-6) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-5);
+}
+.help-step {
+  counter-increment: help-step;
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.help-step::before {
+  content: counter(help-step);
+  flex: none;
+  min-inline-size: 1.5em;
+  font-weight: 700;
+  font-size: var(--text-headline);
+}
+.help-step-art {
+  flex: none;
+}
+.help-step p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .help-step {
+    flex-wrap: wrap;
+  }
+}

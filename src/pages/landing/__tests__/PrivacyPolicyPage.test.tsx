@@ -267,7 +267,7 @@ describe('PrivacyPolicyPage', () => {
 
   it('links the terms of service from the footer (MUT-324)', () => {
     renderPage('en');
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/en/terms');
   });
 });
 

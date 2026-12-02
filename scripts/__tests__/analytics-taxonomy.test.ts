@@ -64,6 +64,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.18.0': '280544c5945db9f0051325f7df98f586ba95395781dc17e3b581b55d515fd2a6',
   // MUT-582, MUT-1019: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred), partner_page_viewed, partner_link_copied (method: copy | share | qr | download, MUT-583).
   '2.19.0': '021b09d95b4cb74d447d6660829ee44e01daab2dd9b03bd03a1f4e89cdaa5eba',
+  // MUT-693: landing_cta_clicked gains the `signup` cta and optional enums from (home, help), help_page, help_cluster.
+  '2.20.0': 'c4a32f233904af3f8c0fd76640204290d1cc69b46b688d8963996272e0f550c8',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

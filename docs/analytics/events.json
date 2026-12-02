@@ -1,5 +1,5 @@
 {
-  "version": "2.19.0",
+  "version": "2.20.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -33,8 +33,23 @@
       "properties": {
         "cta": {
           "type": "enum",
-          "values": ["app_store", "play_store", "open_web_app", "hosted_offer", "malafat"],
-          "description": "Which call to action."
+          "values": ["app_store", "play_store", "open_web_app", "hosted_offer", "malafat", "signup"],
+          "description": "Which call to action. signup: the help centre's Create an account (or Request an account while signup is closed)."
+        },
+        "from": {
+          "type": "enum",
+          "values": ["home", "help"],
+          "description": "Where the call to action was: a landing page (home) or a help page (help). Landing only."
+        },
+        "help_page": {
+          "type": "enum",
+          "values": ["index", "explainer", "howto", "qa", "not_found"],
+          "description": "The type of help page the click was on; only with from=help. No slug or path, so adding a page never needs a contract change."
+        },
+        "help_cluster": {
+          "type": "enum",
+          "values": ["allocation", "documents", "receipts"],
+          "description": "The help topic the click was on; only with from=help on an explainer or Q and A page."
         }
       }
     },

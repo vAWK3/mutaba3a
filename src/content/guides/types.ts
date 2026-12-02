@@ -37,4 +37,9 @@ export interface Guide {
   /** What to do when it goes wrong: one or two lines, shown after the note. */
   ifStuck?: LocalizedText;
   source?: GuideSource;
+  /**
+   * `on-request`: on the website the page says the feature is available on request (invoicing is per-account until
+   * MUT-736). The portal ignores it, it already gates by account. Removed from the file when the feature is for everyone.
+   */
+  availability?: 'on-request';
 }

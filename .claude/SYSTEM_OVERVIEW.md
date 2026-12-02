@@ -270,7 +270,7 @@ ESLint enforces it (MUT-47, ADR-071).
 
 | Target | Mode | Output | What |
 |--------|------|--------|------|
-| Website | `vite --mode web` (the default) | `dist-web/` on Netlify | the landing, `/privacy`, `/terms`; `/app` and `/download` redirect home; `public/sw.js` removes the retired app's service worker (ADR-203) |
+| Website | `vite --mode web` (the default) | `dist-web/` on Netlify | the landing, `/privacy`, `/terms`; `/app` and `/download` redirect home; `public/sw.js` removes the retired app's service worker (ADR-203); since MUT-691 (ADR-377) `build:web` prerenders every page per language (Arabic at `/`, English at `/en/`), emits `robots.txt`, `sitemap.xml` and `404.html`, and unknown paths answer 404 |
 | Hosted portal | `vite --mode hosted` | `dist-hosted/`, served by the API | below |
 
 The desktop builds (Tauri, `dist-desktop`) and the PWA were retired by MUT-445 (ADR-203).

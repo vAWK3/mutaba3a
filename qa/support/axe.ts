@@ -21,6 +21,8 @@ export const KNOWN_AXE_VIOLATIONS = {
   incomeDrawer: [],
   paymentDrawer: [],
   landing: [],
+  // The help centre (MUT-692): index, explainer, Q and A, the not-in-Hebrew page
+  help: [],
   // The bloom loader on a slow route (MUT-206) stands in for the whole page, the TopBar and its
   // h1 included, until the route's code arrives; axe's best-practice heading rule (not WCAG) fires meanwhile
   loader: ['page-has-heading-one'],
