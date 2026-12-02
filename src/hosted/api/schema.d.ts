@@ -37334,6 +37334,13 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
+            categoryId?: {
+                /** Format: uuid */
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {

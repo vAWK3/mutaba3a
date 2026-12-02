@@ -70,9 +70,12 @@ describe('mergeAiRead: fill-absent', () => {
     expect(added).toEqual([]);
   });
 
-  it('a category the AI picked is never merged here (MUT-1010 owns it)', () => {
-    const read = { readerVersion: 'ai-haiku55-1', categoryId: ai('c0ffee00-0000-4000-8000-000000000001') } as unknown as ReceiptSuggestion;
-    expect(mergeAiRead({ readerVersion: 'x' }, read).merged).toEqual({ readerVersion: 'x' });
+  it('MUT-1010: a category the AI picked fills an absent one and never replaces a stored one', () => {
+    const picked = ai('c0ffee00-0000-4000-8000-000000000001');
+    const read = { readerVersion: 'ai-haiku55-1', categoryId: picked } as unknown as ReceiptSuggestion;
+    expect(mergeAiRead({ readerVersion: 'x' }, read).merged).toEqual({ readerVersion: 'ai-haiku55-1', categoryId: picked });
+    const stored = { readerVersion: 'x', categoryId: ai('c0ffee00-0000-4000-8000-000000000002') } as unknown as ReceiptSuggestion;
+    expect(mergeAiRead(stored, read).changed).toBe(false);
   });
 });
 

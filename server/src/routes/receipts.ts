@@ -37,7 +37,7 @@ import {
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
-import { receiptVendorDefaults } from '../vendors/receipt-defaults.js';
+import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 
@@ -230,7 +230,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
       // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
       const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
-      return c.json({ ...serializeExpenseReceipt(receipt), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected }, 200);
+      return c.json({ ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected }, 200);
     },
   );
 

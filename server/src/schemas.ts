@@ -4795,6 +4795,8 @@ export const ReceiptSuggestionSchema = z
     allocationNumber: suggestedField(z.string().regex(/^\d{9}$/)).optional(),
     /** MUT-633: the ISO code of a currency MTB3A doesn't take (GBP, SAR…), set instead of `currency`. Since 1.225.0-mut787. */
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
+    /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
+    categoryId: suggestedField(uuid).optional(),
   })
   .openapi('ReceiptSuggestion');
 

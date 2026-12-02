@@ -1,11 +1,11 @@
-import type { ReceiptSuggestion } from '../../repositories/ports.js';
-import { aiReaderVersion, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
+import type { ReceiptSuggestion, SuggestedField } from '../../repositories/ports.js';
+import { aiReaderVersion, type AiCategoryInput, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
 import type { AiRead } from './schema.js';
 
 /**
  * MUT-1009 (RECEIPT_AI_FAKE, local QA and the dev server only; config refuses it on production and staging): a model
  * that never calls out. Deterministic: it reads every receipt as uploaded that day at "AI Test Vendor" for ILS 42.00
- * (VAT 18%), and picks no category. Release-QA's `portal.receipts.ai-fills-missing` relies on these values.
+ * (VAT 18%), and picks the first category it is given (MUT-1010), none when there is none. Release-QA's `portal.receipts.ai-fills-missing` relies on these values.
  */
 export const FAKE_AI_VENDOR = 'AI Test Vendor';
 export const FAKE_AI_TOTAL_MINOR = '4200';
@@ -28,6 +28,12 @@ export class FakeReceiptAiModel implements ReceiptAiModel {
       vatRateBasisPoints: field(1800),
       vendorName: field(FAKE_AI_VENDOR),
     };
-    return { suggestion };
+    const category = input.categories[0];
+    return { suggestion, ...(category ? { categoryId: field(category.id) } : {}) };
+  }
+
+  async pickCategory(input: AiCategoryInput): Promise<SuggestedField<string> | null> {
+    const category = input.categories[0];
+    return category ? { value: category.id, source: 'ai', confidence: 0.9 } : null;
   }
 }

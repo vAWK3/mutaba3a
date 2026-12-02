@@ -1,4 +1,5 @@
 import type { AiImage } from '../ocr-client.js';
+import type { SuggestedField } from '../../repositories/ports.js';
 import type { AiRead } from './schema.js';
 
 /**
@@ -28,14 +29,25 @@ export interface AiReadInput {
   fallbackCurrency: string | null;
 }
 
+/** MUT-1010: a text-only pick of one category, for a receipt OCR read completely (no image goes anywhere). */
+export interface AiCategoryInput {
+  /** The receipt's text as OCR read it, cut to AI_MAX_RECEIPT_TEXT. */
+  text: string;
+  categories: readonly AiCategory[];
+}
+
 export interface ReceiptAiModel {
   /** The tier's model id and the reader version its fields are stamped with (`ai-haiku55-1`). */
   describe(tier: AiTier): { model: string; readerVersion: string };
   /** The fields read, or null when the model answered without the tool (a refusal). Throws only `AiReadError`. */
   read(input: AiReadInput): Promise<AiRead | null>;
+  /** MUT-1010: the primary model's pick from `categories`, or null when none clearly fits. Throws only `AiReadError`. */
+  pickCategory(input: AiCategoryInput): Promise<SuggestedField<string> | null>;
 }
 
 export const AI_MAX_CATEGORIES = 60;
+/** A receipt's text is cut here before it goes to the model (a receipt's text is far shorter). */
+export const AI_MAX_RECEIPT_TEXT = 20_000;
 /** The prompt's generation: bumped with any change to the prompt or the tool, so edit rates split by it. */
 export const AI_PROMPT_GENERATION = 1;
 

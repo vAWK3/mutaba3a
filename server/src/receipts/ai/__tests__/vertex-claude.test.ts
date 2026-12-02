@@ -85,3 +85,29 @@ describe('aiReaderVersion', () => {
     expect(aiReaderVersion('x'.repeat(100)).length).toBeLessThanOrEqual(40);
   });
 });
+
+describe('VertexClaudeModel.pickCategory (MUT-1010)', () => {
+  const INPUT_TEXT = { text: 'CAFE YAFA 42.00', categories: [{ id: CATEGORY, name: 'Food' }] };
+
+  it('one forced pick_category call on the text alone, 120 tokens, the primary model', async () => {
+    const { c, bodies } = client({ content: [{ type: 'tool_use', name: 'pick_category', input: { categoryId: CATEGORY, confidence: 0.9 } }], stop_reason: 'tool_use' });
+    expect(await model(c).pickCategory(INPUT_TEXT)).toEqual({ value: CATEGORY, source: 'ai', confidence: 0.9 });
+    expect(bodies[0]).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 120, thinking: { type: 'disabled' }, tool_choice: { type: 'tool', name: 'pick_category' } });
+    const content = (bodies[0]!.messages as Array<{ content: Array<Record<string, unknown>> }>)[0]!.content;
+    // Text only: no image block anywhere.
+    expect(content.map((b) => b.type)).toEqual(['text', 'text']);
+    expect(String(content[0]!.text)).toContain('CAFE YAFA 42.00');
+    expect(String(content[1]!.text)).toContain(`${CATEGORY}: Food`);
+  });
+
+  it('a refusal, no tool call or an unlisted id is no pick; an error leaves as a code', async () => {
+    expect(await model(client({ content: [], stop_reason: 'refusal' }).c).pickCategory(INPUT_TEXT)).toBeNull();
+    expect(await model(client({ content: [{ type: 'text' }], stop_reason: 'end_turn' }).c).pickCategory(INPUT_TEXT)).toBeNull();
+    expect(await model(client({ content: [{ type: 'tool_use', name: 'pick_category', input: { categoryId: '00000000-0000-4000-8000-000000000000', confidence: 0.9 } }] }).c).pickCategory(INPUT_TEXT)).toBeNull();
+    const quota = Object.assign(new Error(`quote of ${INPUT_TEXT.text}`), { status: 429 });
+    const failed = await model(client(quota).c).pickCategory(INPUT_TEXT).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(AiReadError);
+    expect((failed as AiReadError).code).toBe('quota');
+    expect((failed as AiReadError).message).not.toContain('CAFE');
+  });
+});

@@ -208,7 +208,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     chars?: number;
   }
 
-  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats }> {
+  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
     const result = await ocr.read({ body, contentType: receipt.mimeType, hint: receipt.captureHint === 'SCANNED' ? 'scanned' : 'photo' });
@@ -216,16 +216,22 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned };
     const reading = await scrubbed('extract_failed', () => readReceipt({ lines: result.lines, pdfText: result.pdfText, qr: result.qr }, options));
     const stats: FileStats = { engine: result.engine, lines: result.lines.length, ...(result.pdfText !== undefined ? { chars: result.pdfText.length } : {}) };
-    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats };
+    // The receipt's text stays in memory for the category pick (MUT-1010); it is never logged or stored.
+    const text = result.pdfText?.trim() ? result.pdfText : result.lines.map((line) => line.text).join('\n');
+    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text };
   }
 
   /**
    * MUT-1009: a read that ended with the receipt saved (read, or nothing left to read) hands over to the AI phase, which
    * asks for its own read only for an opted-in uploader and a receipt still missing a field or with an unsure total.
+   * MUT-1010: a receipt it does not ask for (read completely) gets a text-only category pick from `text`, when this
+   * read has it in hand.
    */
-  async function handOver<T extends Finished>(finished: T): Promise<T & { ai?: boolean }> {
+  async function handOver<T extends Finished>(finished: T, text?: string): Promise<T & { ai?: boolean }> {
     if (!ai || !finished.record || (finished.status !== 'done' && !(finished.status === 'skipped' && finished.code === 'complete'))) return finished;
-    return (await ai.afterOcr(finished.record)) ? { ...finished, ai: true } : finished;
+    if (await ai.afterOcr(finished.record)) return { ...finished, ai: true };
+    if (text) await ai.categoryFromText(finished.record, text);
+    return finished;
   }
 
   /**
@@ -260,8 +266,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     if (receipt.uploadedByUserId === null) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'uploader_gone'));
     if (isCompleteSuggestion(receipt.suggested)) return done(await handOver(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete')));
     try {
-      const { read, identifiers, stats } = await readFile(receipt);
-      const saved = await handOver(await save(receipt, read, identifiers));
+      const { read, identifiers, stats, text } = await readFile(receipt);
+      const saved = await handOver(await save(receipt, read, identifiers), text);
       return done({ ...saved, ...stats });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');

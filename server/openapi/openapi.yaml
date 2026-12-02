@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.235.0-mut1015
+  version: 1.236.0-mut1010
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9702,6 +9702,28 @@ components:
             value:
               type: string
               pattern: ^[A-Z]{3}$
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+        categoryId:
+          type: object
+          properties:
+            value:
+              type: string
+              format: uuid
             source:
               type: string
               enum:

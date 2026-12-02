@@ -71,6 +71,9 @@ class FakeModel implements ReceiptAiModel {
     const answer = this.answers[input.tier];
     return answer ? answer(input) : null;
   }
+  async pickCategory() {
+    return null;
+  }
   tiers() {
     return this.calls.map((c) => c.tier);
   }

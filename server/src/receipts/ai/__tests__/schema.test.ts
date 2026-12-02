@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRecordReceipt, type AiParseContext } from '../schema.js';
+import { parsePickCategory, parseRecordReceipt, type AiParseContext } from '../schema.js';
 
 /** MUT-1009: the record_receipt tool's input, read field by field; anything invalid is dropped on its own. */
 const CATEGORY = '5b3f6c1e-2a4d-4e8f-9a1b-0c2d3e4f5a6b';
@@ -75,5 +75,21 @@ describe('parseRecordReceipt', () => {
 
   it('anything but an object is no answer (the caller\'s `invalid`)', () => {
     for (const raw of [null, 'text', 42, ['a']]) expect(parseRecordReceipt(raw, ctx)).toBeNull();
+  });
+});
+
+describe('parsePickCategory (MUT-1010)', () => {
+  const ids = new Set([CATEGORY]);
+  it('a listed id with a confident answer becomes an ai-sourced field', () => {
+    expect(parsePickCategory({ categoryId: CATEGORY, confidence: 0.876 }, ids)).toEqual(ai(CATEGORY, 0.88));
+  });
+
+  it('an unlisted, malformed or unsure pick, or no answer, is no category', () => {
+    expect(parsePickCategory({ categoryId: '00000000-0000-4000-8000-000000000000', confidence: 0.9 }, ids)).toBeNull();
+    expect(parsePickCategory({ categoryId: 'food', confidence: 0.9 }, ids)).toBeNull();
+    expect(parsePickCategory({ categoryId: CATEGORY, confidence: 0.2 }, ids)).toBeNull();
+    expect(parsePickCategory({ categoryId: CATEGORY }, ids)).toBeNull();
+    expect(parsePickCategory({}, ids)).toBeNull();
+    for (const raw of [null, 'text', ['a']]) expect(parsePickCategory(raw, ids)).toBeNull();
   });
 });
