@@ -40,6 +40,8 @@ Rules
 | חשבונית זיכוי | إشعار دائن | Credit note | Existing. | הודעת זיכוי, תעודת זיכוי |
 | דרישת תשלום | طلب دفع | Payment request | Existing. Never a tax invoice. | בקשת תשלום |
 | מספר הקצאה | رقم التخصيص | Allocation number | Existing; the Tax Authority term. | מספר הקצאת, מספר אישור |
+| חשבוניות ישראל | غير مستخدم | Israel Invoices programme | The Tax Authority's programme name, only as that name in Hebrew body text; never in titles or descriptions, never in Arabic or English copy. | |
+| חשבון עסקה | فاتورة أولية | Transaction account | The pro-forma document (MUT-694). | |
 | טיוטה | مسودة | Draft | Existing. | דראפט |
 | מקור | أصل | Original | Existing; the copy is "העתק". |  |
 | בוטל | ملغى | Cancelled | Existing. |  |
