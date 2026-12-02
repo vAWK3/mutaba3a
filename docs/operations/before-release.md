@@ -384,7 +384,14 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-585: partner terms (API 1.241.0-mut585, with MUT-580)
 - **Migration** `20261202150500_mut585_partner_terms` (additive, `partner_terms_acceptances`); deploys with the API. Dark behind `PARTNER_PROGRAM`.
 - **Web first:** `/partner-terms` lives on the website, which must be live before a partner can accept (the API names the version and its text fingerprints; `scripts/__tests__/partner-terms.test.ts` keeps them in step).
-- **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The text is marked draft on the page.
+- **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The page shows the draft line until the operator marks the terms final (MUT-1065).
+
+## MUT-1065: the operator makes the partner terms final, no deploy (API 1.240.0-partner, with MUT-585)
+- **Migration** `20261202170000_mut1065_partner_terms_status` (additive, `partner_terms_status_changes`; merging it restarts the shared dev API). Deploys with the API.
+- **Web + API together:** the draft line left the hashed texts (new sha256 pins in `server/src/partners/terms.ts`); `/partner-terms` now renders it from the public `GET /v1/partner-terms`. A website without this change still shows the old draft line from its own file, which is safe; a website with it and an older API reads DRAFT (the request fails), also safe.
+- **The program can ship ON:** while the terms are DRAFT, `POST /v1/partner/terms` answers 409 TERMS_NOT_FINAL and the Partner tab shows "Not in force yet" with no Accept, so no one accepts a "not in force" text.
+- **After the adviser approves (Basel, on the spot):** Operator › Partners › "Mark the partner terms final" (passkey). It records who, when, the version and its sha256 per locale (`partner_terms_status_changes` + an audit row on the operator's profile); `/partner-terms` then says "In force from <date>". Back to draft is possible until the first partner accepts. The admin twin is `PUT /admin/v1/partner-terms/status {"state":"FINAL"}`.
+- **If the adviser changes the wording:** that is a normal release, never this switch. Write new files `src/content/legal/partner-terms/<new date>.{ar,en,he}.json`, point `CURRENT_PARTNER_TERMS` at the new version with its new pins (`scripts/__tests__/partner-terms.test.ts` keeps them in step), release web + API; the new version starts as DRAFT and every partner accepts it again once the operator marks it final. A FINAL row only counts for the fingerprints it recorded, so editing a file under the same version reads as DRAFT again.
 
 ## MUT-583: the Partner tab in Client books (API 1.239.0-partner, analytics 2.19.0, with MUT-580..585, 1019, 1020)
 - **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.

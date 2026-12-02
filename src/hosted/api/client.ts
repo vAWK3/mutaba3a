@@ -289,6 +289,9 @@ export type OperatorUsagePeople = Schemas['OperatorUsagePeople'];
 export type OperatorUsagePerson = OperatorUsagePeople['items'][number];
 export type OperatorAccountUsage = Schemas['OperatorAccountUsage'];
 export type OperatorAccountPartner = Schemas['OperatorAccountPartner'];
+/** MUT-1065: the partner terms' status in Operator › Partners (DRAFT or FINAL, acceptances, history). */
+export type OperatorPartnerTerms = Schemas['OperatorPartnerTerms'];
+export type PartnerTermsState = Schemas['PartnerTermsState'];
 export type PartnerReport = Schemas['PartnerReport'];
 export type PartnerFunnelRow = Schemas['PartnerFunnelRow'];
 export type PartnerReferralList = Schemas['PartnerReferralList'];
@@ -793,6 +796,10 @@ export const api = {
   },
   /** MUT-580: a new code for the partner; the old link opens nothing from then on (needs a fresh step-up). */
   operatorRotatePartnerLink: (userId: string) => request<PartnerLink>('POST', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner-link/rotate`),
+  /** MUT-1065: the current partner terms' status. */
+  operatorPartnerTerms: (signal?: AbortSignal) => request<OperatorPartnerTerms>('GET', '/v1/operator/partner-terms', { signal }),
+  /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
+  operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {
@@ -848,7 +855,7 @@ export const api = {
   /** MUT-366/368: always 202 {status:"sent"} for an address, whatever exists; 404 while signup is closed. */
   /** MUT-583: the partner's own Partner tab (404 unless he is an active partner). */
   partner: (signal?: AbortSignal) => request<PartnerView>('GET', '/v1/partner', { signal }),
-  /** MUT-585/583: accept the current partner terms (idempotent; 409 TERMS_VERSION_STALE names the current one). */
+  /** MUT-585/583: accept the current partner terms (idempotent; 409 TERMS_VERSION_STALE names the current one; 409 TERMS_NOT_FINAL while a draft, MUT-1065). */
   acceptPartnerTerms: (body: PartnerTermsAcceptRequest) => request<Schemas['PartnerTermsAccepted']>('POST', '/v1/partner/terms', { body }),
   /** MUT-580: whether a partner's /join code opens a link now (public; never names the partner). */
   joinCode: (code: string, signal?: AbortSignal) => request<Schemas['JoinCodeCheck']>('GET', `/v1/join/${encodeURIComponent(code)}`, { signal }),

@@ -3954,6 +3954,33 @@ export interface PartnerTermsInput {
   textSha256: string;
   clientRelease: string | null;
   at: Date;
+  /** MUT-1065: write only while the version's latest status row is FINAL, checked under the version's lock (the route's own check can race an operator's Back to draft). */
+  requireFinal?: boolean;
+}
+
+/** MUT-1065: whether a partner terms version is in force. No row means DRAFT. */
+export const PARTNER_TERMS_STATES = ['DRAFT', 'FINAL'] as const;
+export type PartnerTermsState = (typeof PARTNER_TERMS_STATES)[number];
+
+/** MUT-1065: one operator change of a terms version's status, append-only; the latest row per version is in force. */
+export interface PartnerTermsStatusRecord {
+  id: string;
+  termsVersion: string;
+  state: PartnerTermsState;
+  /** The fingerprints of the texts the operator made final (or back to draft), per locale. */
+  textSha256: Record<string, string>;
+  /** `operator:<user id>` or the admin token's label. */
+  createdBy: string;
+  createdAt: Date;
+}
+
+export interface PartnerTermsStatusInput {
+  termsVersion: string;
+  state: PartnerTermsState;
+  textSha256: Record<string, string>;
+  createdBy: string;
+  at: Date;
+  audit: AuditEventInput[];
 }
 
 export interface PartnerRepository {
@@ -3994,8 +4021,23 @@ export interface PartnerRepository {
   markPaying(referredUserId: string, at: Date): Promise<boolean>;
   /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
   expireDue(at: Date, limit: number): Promise<number>;
-  /** MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes nothing and says so. */
-  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean }>;
+  /**
+   * MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes
+   * nothing and says so. MUT-1065: with `requireFinal`, writes nothing and answers `notFinal` unless the version's latest
+   * status is FINAL, under the same per-version lock as `setTermsStatus`.
+   */
+  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean; notFinal?: true }>;
+  /** MUT-1065: the version's latest status row (null: never changed, so DRAFT). */
+  termsStatus(termsVersion: string): Promise<PartnerTermsStatusRecord | null>;
+  /** MUT-1065: every status change of the version, oldest first (the operator's history). */
+  termsStatusHistory(termsVersion: string): Promise<PartnerTermsStatusRecord[]>;
+  /**
+   * MUT-1065: one transaction under the version's lock: appends a status row and writes `audit`. Back to DRAFT is
+   * refused (`refused: 'ACCEPTED'`, nothing written) once anyone has accepted that version.
+   */
+  setTermsStatus(input: PartnerTermsStatusInput): Promise<{ status: PartnerTermsStatusRecord } | { refused: 'ACCEPTED' }>;
+  /** MUT-1065: how many people accepted this version. */
+  termsAcceptances(termsVersion: string): Promise<number>;
   /** MUT-585: the person's latest accepted version (string order = release order), or null. */
   latestTerms(userId: string): Promise<PartnerTermsRecord | null>;
   /**

@@ -2673,6 +2673,11 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 
 /* MUT-1020: Operator › Partners. Chips and range on top, one table whose Partner column stays put when it scrolls sideways. */
 .hp-partners-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* MUT-1065: the partner terms' status card above the report, the Partner tab's terms card's look. */
+.hp-partners-terms { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); margin-bottom: var(--space-4); }
+.hp-partners-terms h2 { font-size: var(--text-headline); margin: 0; }
+.hp-partners-terms p { margin: 0; }
+.hp-partners-terms .btn { align-self: flex-start; }
 .hp-partners-range { color: var(--muted); font-size: var(--text-label); }
 .hp-partners-export { margin-inline-start: auto; }
 .hp-partners-sources, .hp-partners-custom { margin-top: var(--space-3); }

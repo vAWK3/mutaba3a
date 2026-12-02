@@ -8,8 +8,9 @@ import { monthYear } from './partnerRules';
  * MUT-583 F1 (with MUT-585): the terms card replaces the tab's content until the partner accepts the current version.
  * `updated` is the new-version state (he accepted an older one): the link card stays hidden until he accepts again,
  * though his link keeps working for clients. One button; a failed save brings it back with a rose banner.
+ * MUT-1065: while the operator hasn't made the terms final, no Accept: the card says they are not in force yet.
  */
-export function PartnerTermsCard({ termsVersion, updated }: { termsVersion: string; updated: boolean }) {
+export function PartnerTermsCard({ termsVersion, updated, final = true }: { termsVersion: string; updated: boolean; final?: boolean }) {
   const { t, language } = useLanguage();
   const accept = useAcceptPartnerTerms();
   const href = partnerTermsHref(language);
@@ -29,9 +30,15 @@ export function PartnerTermsCard({ termsVersion, updated }: { termsVersion: stri
           {t('hosted.partner.error.notSaved')}
         </p>
       )}
-      <Button type="button" onClick={() => accept.mutate(termsVersion)} isLoading={accept.isPending} keepLabelWhileLoading>
-        {t('hosted.partner.terms.accept')}
-      </Button>
+      {final ? (
+        <Button type="button" onClick={() => accept.mutate(termsVersion)} isLoading={accept.isPending} keepLabelWhileLoading>
+          {t('hosted.partner.terms.accept')}
+        </Button>
+      ) : (
+        <p className="hp-muted" data-partner-terms-draft>
+          {t('hosted.partner.terms.notFinal')}
+        </p>
+      )}
     </section>
   );
 }

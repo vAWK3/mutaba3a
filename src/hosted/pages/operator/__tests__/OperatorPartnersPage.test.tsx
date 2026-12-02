@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import type { Me, OperatorAccountPartner, PartnerReferralList, PartnerReport } from '../../../api/client';
-import { me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import type { Me, OperatorAccountPartner, OperatorPartnerTerms, PartnerReferralList, PartnerReport } from '../../../api/client';
+import { fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
@@ -61,12 +61,24 @@ const account: OperatorAccountPartner = {
   partner: { active: true, link: { code: 'ABC', url: 'https://app.example.test/join/ABC' }, counts: { signedUp: 3, paying: 1, expired: 0, void: 1 }, terms: { version: '2026-12-02', acceptedAt: '2026-12-01T10:00:00.000Z', current: true } },
 };
 
+const SHA = { ar: 'a'.repeat(64), en: 'b'.repeat(64), he: 'c'.repeat(64) };
+const draftTerms: OperatorPartnerTerms = { version: '2026-12-02', state: 'DRAFT', finalAt: null, sha256: SHA, acceptances: 0, history: [] };
+const finalTerms = (acceptances = 0): OperatorPartnerTerms => ({
+  version: '2026-12-02',
+  state: 'FINAL',
+  finalAt: '2026-12-02T12:00:00.000Z',
+  sha256: SHA,
+  acceptances,
+  history: [{ state: 'FINAL', sha256: SHA, createdBy: 'operator:me', createdAt: '2026-12-02T12:00:00.000Z' }],
+});
+
 function portal(extra: Record<string, Handler> = {}, who: Me = operator()) {
   const api = stubApi({
     'GET /v1/me': () => ok(who),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
     'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
     'GET /v1/operator/partners': () => ok(report),
+    'GET /v1/operator/partner-terms': () => ok(draftTerms),
     [`GET /v1/operator/partners/${SAMIR}/referrals`]: () => ok(referrals),
     [`GET /v1/operator/accounts/${SAMIR}/partner`]: () => ok(account),
     [`POST /v1/operator/accounts/${SAMIR}/partner-link/rotate`]: () => ok({ code: 'NEW', url: 'https://app.example.test/join/NEW' }),
@@ -223,5 +235,58 @@ describe('the partner drawer', () => {
     await within(dialog).findByText('New link created');
     act(() => void window.dispatchEvent(new Event('pagehide')));
     await waitFor(() => expect(rotations(api)).toBe(1));
+  });
+});
+
+describe('the partner terms’ status (MUT-1065)', () => {
+  it('while a draft: "Draft, not in force"; Mark final confirms, steps up with the passkey, and shows "In force from"', async () => {
+    const { user, api } = portal({ 'PUT /v1/operator/partner-terms/status': () => ok(finalTerms()) });
+    const panel = await screen.findByTestId('partner-terms-status');
+    expect(panel).toHaveTextContent('Version of 2 December 2026');
+    expect(panel).toHaveTextContent('Draft, not in force');
+    await user.click(within(panel).getByRole('button', { name: 'Mark the partner terms final' }));
+    expect(panel).toHaveTextContent('Partners can accept this version from now.');
+    await user.click(within(panel).getByRole('button', { name: 'Mark final with passkey' }));
+    await waitFor(() => expect(panel).toHaveTextContent('In force from 2 December 2026'));
+    expect(panel).toHaveTextContent('Accepted by 0');
+    expect(browser.startAuthentication).toHaveBeenCalledTimes(1);
+    expect(api.calls.find((c) => c.method === 'PUT' && c.url.pathname === '/v1/operator/partner-terms/status')?.body).toEqual({ state: 'FINAL' });
+    expect(within(panel).getByRole('button', { name: 'Back to draft' })).toBeInTheDocument();
+  });
+
+  it('Cancel leaves the terms as they are and sends nothing', async () => {
+    const { user, api } = portal();
+    const panel = await screen.findByTestId('partner-terms-status');
+    await user.click(within(panel).getByRole('button', { name: 'Mark the partner terms final' }));
+    await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
+    expect(panel).toHaveTextContent('Draft, not in force');
+    expect(api.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('once a partner accepted: no Back to draft', async () => {
+    portal({ 'GET /v1/operator/partner-terms': () => ok(finalTerms(2)) });
+    const panel = await screen.findByTestId('partner-terms-status');
+    expect(panel).toHaveTextContent('In force from 2 December 2026');
+    expect(panel).toHaveTextContent('Accepted by 2');
+    expect(within(panel).queryByRole('button', { name: 'Back to draft' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Mark the partner terms final' })).toBeNull();
+  });
+
+  it('Back to draft refused because a partner accepted meanwhile: says so in the row', async () => {
+    const { user } = portal({
+      'GET /v1/operator/partner-terms': () => ok(finalTerms(0)),
+      'PUT /v1/operator/partner-terms/status': () => fail(409, 'CONFLICT', { reason: 'TERMS_ACCEPTED' }),
+    });
+    const panel = await screen.findByTestId('partner-terms-status');
+    await user.click(within(panel).getByRole('button', { name: 'Back to draft' }));
+    await user.click(within(panel).getByRole('button', { name: 'Back to draft with passkey' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('A partner accepted this version. It stays in force.');
+  });
+
+  it('in Arabic: Levantine month names', async () => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    portal({ 'GET /v1/operator/partner-terms': () => ok(finalTerms(0)) }, operator('ar'));
+    const panel = await screen.findByTestId('partner-terms-status');
+    expect(panel).toHaveTextContent('سارية اعتبارًا من 2 كانون الأول 2026');
   });
 });
