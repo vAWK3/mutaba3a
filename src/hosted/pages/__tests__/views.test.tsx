@@ -509,6 +509,42 @@ describe('Income writes on a personal profile (MUT-133)', () => {
   });
 });
 
+describe('Record payment for several entries on Client detail (MUT-1025)', () => {
+  const statement = { customerId: C1, currency: 'ILS', projectId: null, from: null, to: null, asOf: '2026-10-11', openingBalance: '0.00', totals: { debit: '0.00', credit: '0.00' }, closingBalance: '0.00', lines: [], nextCursor: null };
+  const clientRoutes = (outstanding: string) => ({
+    [`GET /v1/customers/${C1}`]: () => ok(CUSTOMERS[0]),
+    [`GET /v1/summaries/customers/${C1}`]: () => ok({ customerId: C1, lastPaymentOn: null, currencies: [{ currency: 'ILS', outstanding }] }),
+    [`GET /v1/customers/${C1}/statement`]: () => ok(statement),
+    'GET /v1/receivables': () => ok(page([OPEN_OWED[0]])),
+  });
+
+  it('sits in the header when something is owed and opens the drawer through the URL', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/clients/${C1}`, clientRoutes('1170.00'), [PERSONAL]);
+    await user.click(await screen.findByTestId('settle-client-open'));
+    await waitFor(() => expect(locationOf(router)).toContain('settleClient=ILS'));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Entries this payment covers')).toBeInTheDocument();
+  });
+
+  it('is hidden when nothing is owed', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}`, clientRoutes('0.00'), [PERSONAL]);
+    await screen.findByRole('button', { name: '+ Add income' });
+    expect(screen.queryByTestId('settle-client-open')).toBeNull();
+  });
+
+  it('is hidden, and its deep link ignored, for someone who cannot record payments here', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}?settleClient=ILS`, clientRoutes('1170.00'), [profile()]);
+    await screen.findByTestId('ledger-card');
+    expect(screen.queryByTestId('settle-client-open')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a deep link with nothing owed says so, with Close', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}?settleClient=ILS`, { ...clientRoutes('0.00'), 'GET /v1/receivables': () => ok(page([])) }, [PERSONAL]);
+    expect(await screen.findByText('Nothing owed by this client')).toBeInTheDocument();
+  });
+});
+
 describe('Income writes stay off everywhere else (MUT-133 regression contract)', () => {
   for (const [label, who] of [
     ['a Malafat-fed profile', profile()],

@@ -43,7 +43,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const summary = useCustomerSummary(profile.id, customerId);
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
   // MUT-1025: the currencies something is owed in; Record payment (several entries) shows only when there is one.
-  const owedCurrencies = (summary.data?.currencies ?? []).filter((b) => !isZeroDecimal(b.outstanding)).map((b) => b.currency as Currency);
+  const owedCurrencies = (summary.data?.currencies ?? []).filter((b) => typeof b.outstanding === 'string' && !isZeroDecimal(b.outstanding)).map((b) => b.currency as Currency);
   // MUT-133: drawer state lives beside the tab's filters, never in them (eng review R1).
   const { filters: withStatement, drawer } = splitIncomeDrawer(search);
   // MUT-9: the statement drawer's key sits beside the filters too.
