@@ -18,6 +18,10 @@ paths:
 # MUT-665 round 2 (Basel, 2026-11-29): the remembered format, the making wait, Undo's drain bar.
   - src/hosted/data/statementFormat.ts
   - src/hosted/components/ledger/useStatementMaking.ts
+# MUT-803 (Basel's pick C + B, 2026-12-02): the drawer's own period, a month grid with Range and From/To days.
+  - src/hosted/components/ledger/StatementPeriod.tsx
+  - src/hosted/data/statementPeriod.ts
+  - src/hosted/data/statementQueries.ts
 features:
   - id: export-csv
     title: A client's statement for the chosen period downloads as one CSV with its movements and billed, received and balance totals
@@ -190,3 +194,26 @@ features:
     expect:
       - '"Link turned off" shows with Undo and a draining bar'
       - The same link is on again
+  - id: month
+    title: A statement for one past month is one tap in the drawer, with both end days in and the day outside left out
+    tier: secondary
+    tickets: [MUT-803]
+    steps:
+      - Open a client with lines the day before last month, on its first day and on its last day
+      - Press Statement and pick Spreadsheet
+      - Pick last month in the month grid, then Download
+    expect:
+      - From and To show the month's first and last day
+      - The file is named for that range and holds the first-day and last-day lines, not the day before
+  - id: range-across-years
+    title: A statement can span years by months or by exact days, and a start after the end is refused
+    tier: secondary
+    tickets: [MUT-803]
+    steps:
+      - Open a client with lines the day before October of last year, on its first day, and today
+      - Press Statement, pick Spreadsheet, turn Range on, pick this month, step back a year and pick October
+      - Download, then reopen, set From to a later day, then to a day after today
+    expect:
+      - From and To span two years, and the file holds the first day and today but not the day before
+      - A later From keeps the statement valid
+      - From after To shows "Start is after end" and Download is disabled
