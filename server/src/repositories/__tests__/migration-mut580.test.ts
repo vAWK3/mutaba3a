@@ -73,8 +73,9 @@ if (!url) {
         db.$executeRawUnsafe(`INSERT INTO partner_links (id, "partnerUserId", code, "createdAt", "rotatedAt") VALUES ('${randomUUID()}', '${partner.userId}', '${code}', now(), ${rotated ? 'now()' : 'NULL'})`);
       await link('AAAAAAAAAA', true);
       await link('BBBBBBBBBB', false);
-      await expect(link('CCCCCCCCCC', false)).rejects.toThrow(/partner_links_one_active/);
-      await expect(link('BBBBBBBBBB', true)).rejects.toThrow(/partner_links_code_key/);
+      // A unique violation (23505) on the one-active index: Postgres names the key, not the index, in the message.
+      await expect(link('CCCCCCCCCC', false)).rejects.toThrow(/23505[\s\S]*partnerUserId/);
+      await expect(link('BBBBBBBBBB', true)).rejects.toThrow(/23505[\s\S]*code/);
 
       const referral = (status: string, voidReason: string | null) =>
         db.$executeRawUnsafe(
@@ -83,7 +84,7 @@ if (!url) {
       await expect(referral('VOID', null)).rejects.toThrow(/referrals_void_reason_check/);
       await expect(referral('SIGNED_UP', 'SELF')).rejects.toThrow(/referrals_void_reason_check/);
       await referral('SIGNED_UP', null);
-      await expect(referral('SIGNED_UP', null)).rejects.toThrow(/referrals_referredUserId_key/);
+      await expect(referral('SIGNED_UP', null)).rejects.toThrow(/23505[\s\S]*referredUserId/);
 
       const rest = dirs.slice(dirs.indexOf(MIGRATION) + 1);
       if (rest.length > 0) execute(dbUrl, inTransactions(rest));
