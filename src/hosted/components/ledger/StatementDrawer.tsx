@@ -9,10 +9,12 @@ import { useProjectDirectory } from '../../data/queries';
 import { fetchFullStatement, StatementTooLargeError } from '../../data/statementExport';
 import { initialStatementFormat, readStatementFormat, rememberStatementFormat, STATEMENT_FORMATS, statementFormatKey, type StatementFormat } from '../../data/statementFormat';
 import type { StatementLanguage } from '../../data/statementLinks';
-import { periodRange, useCustomerBalances, useCustomerStatement } from '../../data/statementQueries';
+import { periodProblem, rangeOf, selectionFromCard, telemetryPeriod, type StatementSelection } from '../../data/statementPeriod';
+import { useCustomerBalances, useCustomerStatement } from '../../data/statementQueries';
 import { formatDay, todayLocalISO } from '../../format/dates';
 import { formatBalance } from '../../format/ledger';
 import { buildStatementCsv, statementFileName, type FullStatement, type StatementCsvLabels } from '../../format/statementCsv';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { useMeOrNull } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { Drawer } from '../Drawer';
@@ -21,6 +23,7 @@ import { RadioCards } from '../RadioCards';
 import { Scene } from '../Scene';
 import { useToast } from '../Toast';
 import { StatementLinkSection } from './StatementLinkSection';
+import { StatementPeriod } from './StatementPeriod';
 import { useStatementMaking, type StatementMakingPhase } from './useStatementMaking';
 
 /**
@@ -40,6 +43,10 @@ import { useStatementMaking, type StatementMakingPhase } from './useStatementMak
  * per person and profile, within what the viewer is offered). A period with no movements still prints when it has an
  * opening balance (the statement is that balance alone). A PDF that takes a while shows the making wait
  * (`useStatementMaking`, motion-statement-making's portal bar).
+ *
+ * MUT-803 (Basel's pick C + B, 2026-12-02): the drawer owns its period (it reverses MUT-9 D2's "no inputs"): it opens on the
+ * card's Period and a month, a run of months, this year, all, or exact From/To days replaces it for the file, without
+ * touching the card's own select. The period is not remembered (it follows the card); the format still is.
  */
 
 const KINDS = ['CHARGE', 'CREDIT', 'PAYMENT', 'PAYMENT_REVERSAL', 'REFUND'] as const;
@@ -87,7 +94,11 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   const [note, setNote] = useState('');
   const pdf = format !== 'CSV';
   // The ledger card has this query in hand already; an empty period has nothing to print.
-  const ledger = useCustomerStatement(profileId, customerId, pdf ? currency : undefined, period);
+  const today = todayLocalISO();
+  const [selection, setSelection] = useState<StatementSelection>(() => selectionFromCard(period, today));
+  const problem = periodProblem(selection);
+  const range = rangeOf(selection);
+  const ledger = useCustomerStatement(profileId, customerId, pdf && !problem ? currency : undefined, range);
   // Nothing to print: no movements and no opening balance. An opening balance alone still prints (Basel, 2026-11-29).
   const empty = pdf && ledger.isSuccess && ledger.data.lines.length === 0 && isZeroAmount(ledger.data.head.openingBalance);
   const [pending, setPending] = useState(false);
@@ -97,7 +108,6 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   // Closing the drawer (or leaving the page) cancels what is in flight, quietly.
   useEffect(() => () => controller.current?.abort(), []);
 
-  const range = periodRange(period);
   const rangeText = range.from && range.to ? t('hosted.ledger.statement.range', { from: formatDay(range.from, language), to: formatDay(range.to, language) }) : t('hosted.ledger.periods.all');
   const balanceOf = (currency: Currency) => balances.data?.get(customerId)?.find((b) => b.currency === currency)?.balance;
 
@@ -126,15 +136,17 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   });
 
   async function makePdf() {
-    if (pending || empty || format === 'CSV') return;
+    if (pending || empty || problem || format === 'CSV') return;
     setFailure(null);
     setPending(true);
     making.start();
     try {
       const trimmed = note.trim();
+      const counted = telemetryPeriod(selection);
       const body = { layout: format, currency, language: statementLanguage, ...range, ...(format === 'CLIENT' && trimmed ? { note: trimmed } : {}) };
       const blob = await api.statementPdf(profileId, customerId, body);
       await making.finish();
+      void trackPortal('statement_made', { period: counted, format: format === 'CLIENT' ? 'client' : 'accountant' });
       if (formatKey) rememberStatementFormat(formatKey, format);
       openPdf(blob, statementFileName(clientName, range.from ?? null, range.to ?? null, todayLocalISO()).replace(/\.csv$/, '.pdf'));
       onClose();
@@ -146,19 +158,19 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   }
 
   async function download() {
-    if (pending) return;
+    if (pending || problem) return;
     const own = new AbortController();
     controller.current = own;
     setFailure(null);
     setPending(true);
     try {
-      const today = todayLocalISO();
       const sections: { currency: Currency; statement: FullStatement }[] = [];
       // One currency after another, so a client in three does not burst the API's rate limit.
       for (const currency of currencies) sections.push({ currency, statement: await fetchFullStatement(profileId, customerId, currency, range, own.signal) });
       const head = sections[0]?.statement;
       const csv = buildStatementCsv({ client: clientName, generatedOn: today, sections, labels: labels(), matterName: (id) => projects.data?.get(id)?.name });
       saveBlobAs(new Blob([csv], { type: 'text/csv;charset=utf-8' }), statementFileName(clientName, head?.from ?? null, head?.to ?? null, today));
+      void trackPortal('statement_made', { period: telemetryPeriod(selection), format: 'csv' });
       if (formatKey) rememberStatementFormat(formatKey, 'CSV');
       showToast(t('hosted.ledger.statement.done'), { tone: 'info' });
       onClose();
@@ -180,7 +192,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={pdf ? empty || pending : projects.isLoading}>
+          <Button type="submit" form={FORM_ID} isLoading={pending} keepLabelWhileLoading disabled={problem !== null || (pdf ? empty || pending : projects.isLoading)}>
             {t(pdf ? 'hosted.ledger.statement.open' : 'hosted.ledger.statement.download')}
           </Button>
         </div>
@@ -222,9 +234,17 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
             />
           </div>
         )}
+        <StatementPeriod
+          value={selection}
+          onChange={(next) => {
+            setSelection(next);
+            setFailure(null);
+          }}
+          today={today}
+        />
         <p className="hp-statement-range">
           <strong>{clientName}</strong>
-          <span>{rangeText}</span>
+          {!problem && <span>{rangeText}</span>}
         </p>
         {pdf ? (
           <>

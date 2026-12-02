@@ -2095,6 +2095,25 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-statement-formats .hp-type-card { flex-direction: column; align-items: flex-start; min-height: 44px; }
 .hp-type-card-art { display: flex; align-items: flex-end; block-size: 40px; }
 .hp-statement-empty { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+/* MUT-803: the drawer's period (chips, year stepper, month grid, From / To). Logical properties, so RTL needs nothing. */
+.hp-statement-period { border: 0; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+.hp-statement-period legend { padding: 0; margin-block-end: var(--space-1-5); font-size: var(--text-body); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.hp-statement-period-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-statement-period-chip, .hp-statement-period-month, .hp-statement-period-step {
+  min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-label); cursor: pointer;
+}
+.hp-statement-period-chip { border-radius: var(--radius-pill); }
+.hp-statement-period [aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--accent-text, var(--text)); font-weight: var(--weight-medium); }
+.hp-statement-period [data-anchor] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hp-statement-period button:disabled { opacity: 0.4; cursor: default; }
+.hp-statement-period button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-statement-period-year { display: flex; align-items: center; justify-content: space-between; }
+.hp-statement-period-step { min-inline-size: 44px; padding: 0; }
+[dir="rtl"] .hp-statement-period-chevron { display: inline-block; transform: scaleX(-1); }
+.hp-statement-period-yearname { font-family: var(--font-mono, inherit); font-weight: var(--weight-medium); }
+.hp-statement-period-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.hp-statement-period-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-statement-period-problem { margin: 0; color: var(--error); font-size: var(--text-label); }
 /* MUT-665 (docs/design/motion/2026-11-29/statement-making, portal): the making wait. Status line and bar fade in
    together (150 ms linear); the 160 × 5 track (--border) carries a 40 % --accent segment that travels from inline-start
    (1400 ms spring, then 200 ms of empty track: a 1600 ms loop). On ready the segment fills from inline-start (120 ms).
