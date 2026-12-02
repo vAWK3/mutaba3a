@@ -3052,7 +3052,7 @@ export interface paths {
         put?: never;
         /**
          * Accept the current partner terms (MUT-585)
-         * @description Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. 404 unless he is an active partner.
+         * @description Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. While the operator has not made the version final, 409 TERMS_NOT_FINAL and nothing is written (MUT-1065). 404 unless he is an active partner.
          */
         post: {
             parameters: {
@@ -3094,7 +3094,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it */
+                /** @description TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it. TERMS_NOT_FINAL: the terms are still a draft */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3105,6 +3105,45 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the current partner terms are in force (public) (MUT-1065)
+         * @description DRAFT until the operator makes the version final in the console; then FINAL with `finalAt`. The text itself is the website’s file for `version`, pinned by sha256.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerTermsStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -30209,6 +30248,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current partner terms: DRAFT or FINAL, the fingerprints, how many partners accepted, every status change (MUT-1065) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The terms’ status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partner-terms/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make the current partner terms final (in force), or back to draft (audited; no deploy) (MUT-1065)
+         * @description FINAL records who, when, the version and its sha256 per locale; from then on partners can accept and /partner-terms shows "In force from". The same state again changes nothing. DRAFT is refused with 409 CONFLICT `details.reason` TERMS_ACCEPTED once any partner accepted the version. A changed wording is a new version in a release, never this switch.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPartnerTermsStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The terms’ status now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason TERMS_ACCEPTED: partners accepted this version, so it stays in force */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/partners": {
         parameters: {
             query?: never;
@@ -30827,6 +31008,127 @@ export interface paths {
                 };
                 /** @description The limits break the rules */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current partner terms’ status (MUT-1065) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/partner-terms/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make the current partner terms final, or back to draft (MUT-1065) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPartnerTermsStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The status now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason TERMS_ACCEPTED: partners accepted this version */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -35253,6 +35555,8 @@ export interface components {
             termsVersion: string;
             /** @description MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state. */
             acceptedTermsVersion: string | null;
+            /** @description MUT-1065: whether `termsVersion` is in force. While false the terms are a draft and POST /v1/partner/terms answers 409 TERMS_NOT_FINAL. */
+            termsFinal: boolean;
             link?: components["schemas"]["PartnerLink"];
             counts?: components["schemas"]["PartnerCounts"];
             named?: components["schemas"]["PartnerNamedClient"][];
@@ -35312,6 +35616,18 @@ export interface components {
              */
             clientRelease?: string;
         };
+        PartnerTermsStatus: {
+            /** @example 2026-12-02 */
+            version: string;
+            state: components["schemas"]["PartnerTermsState"];
+            /**
+             * Format: date-time
+             * @description When the operator made the version final; null while DRAFT.
+             */
+            finalAt: string | null;
+        };
+        /** @enum {string} */
+        PartnerTermsState: "DRAFT" | "FINAL";
         JoinCodeCheck: {
             valid: boolean;
         };
@@ -41387,6 +41703,26 @@ export interface components {
         };
         OperatorRemoveReferralRequest: {
             reason: string;
+        };
+        OperatorPartnerTerms: components["schemas"]["PartnerTermsStatus"] & {
+            /** @description The sha256 of each locale’s text (ar, en, he). */
+            sha256: {
+                [key: string]: string;
+            };
+            /** @description Partners who accepted this version. Above 0, it cannot go back to draft. */
+            acceptances: number;
+            history: {
+                state: components["schemas"]["PartnerTermsState"];
+                sha256: {
+                    [key: string]: string;
+                };
+                createdBy: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        OperatorPartnerTermsStatusRequest: {
+            state: components["schemas"]["PartnerTermsState"];
         };
         PartnerReport: {
             from: string;

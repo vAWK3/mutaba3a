@@ -260,7 +260,9 @@
       }
     },
     "partnerTerms": {
-      "title": "Partner terms"
+      "title": "Partner terms",
+      "draft": "Draft of {date}, for legal review; not in force",
+      "inForce": "In force from {date}"
     },
     "terms": {
       "title": "Terms of service",

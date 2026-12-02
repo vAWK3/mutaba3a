@@ -5,6 +5,7 @@ import { PARTNER_CODE_ALPHABET } from '../partners/codes.js';
 import { draftForSignupLink, linkForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { ADMIN, get, harness, json, operator, PASSWORD, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness } from './helpers/operator-harness.js';
 import { setupTokenOf } from './helpers/provision.js';
+import { makePartnerTermsFinal } from './helpers/partner-terms.js';
 
 /**
  * MUT-580 (epic MUT-579, ADR-374): attribution at sign-up. The partner flag and env switch, one link per partner, one
@@ -25,6 +26,7 @@ async function partner(h: Harness) {
   expect((await h.app.request(`/admin/v1/users/${p.id}/features/partner_program`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const token = await passwordSignIn(h, p.email, p.password);
   // MUT-585: the link is shown after the partner accepts the current partner terms.
+  await makePartnerTermsFinal(h.store);
   expect((await post(h, '/v1/partner/terms', token, { termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'ar' })).status).toBe(200);
   const view = await read(await get(h, '/v1/partner', token));
   return { ...p, token, code: view.link?.code as string };
@@ -72,6 +74,7 @@ describe('MUT-580 partner flag and link (AC1)', () => {
     const again = await read(await get(h, '/v1/partner', p.token));
     expect(again).toEqual({
       termsAccepted: true,
+      termsFinal: true,
       termsVersion: CURRENT_PARTNER_TERMS.version,
       acceptedTermsVersion: CURRENT_PARTNER_TERMS.version,
       link: { code: p.code, url: `http://localhost/join/${p.code}`, qrSvg: expect.stringContaining('<svg') },

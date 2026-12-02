@@ -15,6 +15,8 @@ import { test as base, expect, type BrowserContext, type Page } from '@playwrigh
 import { interceptPosthog, type AnalyticsSpy } from './posthog';
 import { interceptSentry, type CrashReportSpy } from './sentry';
 import { answerSignupDoor, type SignupDoor } from './signupDoor';
+import { answerPartnerTermsStatus, type PartnerTermsStatusStub } from './partnerTermsStatus';
+import { CURRENT_PARTNER_TERMS } from '../../server/src/partners/terms';
 
 export interface Persona {
   email: string;
@@ -186,7 +188,7 @@ function clientIpFor(testId: string, retry: number): string {
   return `10.${(h >>> 16) & 255}.${(h >>> 8) & 255}.${(h & 253) + 1}`;
 }
 
-export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null }>({
+export const test = base.extend<{ persona: string | null; step: Step; analytics: AnalyticsSpy; crashReports: CrashReportSpy; signupDoor: SignupDoor | null; partnerTermsStatus: PartnerTermsStatusStub | null }>({
   persona: [null, { option: true }],
 
   // Every spec: PostHog is answered locally, so no QA run ever sends to it (ADR-090, MUT-154)
@@ -211,6 +213,15 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
     async ({ context }, use, testInfo) => {
       if (appOfProject(testInfo.project.name) !== 'web') return use(null);
       await use(await answerSignupDoor(context, qa.baseURL('web')));
+    },
+    { auto: true },
+  ],
+
+  // MUT-1065: /partner-terms' status (GET /v1/partner-terms) is answered locally too, DRAFT unless a spec says FINAL.
+  partnerTermsStatus: [
+    async ({ context }, use, testInfo) => {
+      if (appOfProject(testInfo.project.name) !== 'web') return use(null);
+      await use(await answerPartnerTermsStatus(context, qa.baseURL('web'), CURRENT_PARTNER_TERMS.version));
     },
     { auto: true },
   ],

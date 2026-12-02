@@ -18,3 +18,10 @@ export function useOperatorPartnerReferrals(partnerId: string, query: PartnerRep
 export function useOperatorAccountPartner(userId: string) {
   return useQuery({ queryKey: operatorAccountPartnerKey(userId), queryFn: ({ signal }) => api.operatorAccountPartner(userId, signal) });
 }
+
+/** MUT-1065: the partner terms' status (DRAFT or FINAL). One key: the console's panel writes the answer of a change into it. */
+export const operatorPartnerTermsKey = ['operator', 'partners', 'terms'] as const;
+
+export function useOperatorPartnerTerms() {
+  return useQuery({ queryKey: operatorPartnerTermsKey, queryFn: ({ signal }) => api.operatorPartnerTerms(signal) });
+}

@@ -174,6 +174,11 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-585: the partner accepts the terms himself; the operator's account view reads the date.
     acceptTerms: 'sessionOnly',
     latestTerms: 'sessionOnly',
+    // MUT-1065: the partner's accept and his page read whether the version is in force; only the operator changes it.
+    termsStatus: 'sessionOnly',
+    termsStatusHistory: 'operator',
+    setTermsStatus: 'operator',
+    termsAcceptances: 'operator',
     reportFacts: 'operator',
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.

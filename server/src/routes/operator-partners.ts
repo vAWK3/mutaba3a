@@ -16,12 +16,16 @@ import {
   ErrorEnvelopeSchema,
   OperatorAccountPartnerSchema,
   OperatorAssignReferralRequestSchema,
+  OperatorPartnerTermsSchema,
+  OperatorPartnerTermsStatusRequestSchema,
   OperatorReferralSchema,
   OperatorRemoveReferralRequestSchema,
   PartnerLinkSchema,
 } from '../schemas.js';
 import { partnerTermsAccepted } from '../partners/terms.js';
 import { referralCountsView } from './partner.js';
+import { partnerTermsActions, type PartnerTermsOperatorView } from '../operator/actions/partnerTerms.js';
+import type { Logger } from '../logger.js';
 
 /**
  * MUT-580 (epic MUT-579, ADR-374): the operator console's side of the partner program. Behind the /v1 authenticate()
@@ -39,6 +43,11 @@ import { referralCountsView } from './partner.js';
  *   GET  /v1/operator/partners?from&to                        per-partner rows, the totals and the organic baseline
  *   GET  /v1/operator/partners/{partnerId}/referrals?from&to  one partner's referrals, clients by anonymous id
  *   GET  /v1/operator/partners/export.csv?from&to             every referral, one row each, no name or address (audited)
+ *
+ * MUT-1065: the partner terms' status, so the operator makes them final after the adviser's approval with no deploy.
+ *
+ *   GET  /v1/operator/partner-terms         the current version, DRAFT or FINAL, its fingerprints, acceptances, history
+ *   PUT  /v1/operator/partner-terms/status  { state: FINAL | DRAFT } (audited); DRAFT refused once anyone accepted
  */
 export const OPERATOR_PARTNER_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/operator/accounts/:userId/partner',
@@ -48,6 +57,8 @@ export const OPERATOR_PARTNER_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/operator/partners',
   'GET /v1/operator/partners/:partnerId/referrals',
   'GET /v1/operator/partners/export.csv',
+  'GET /v1/operator/partner-terms',
+  'PUT /v1/operator/partner-terms/status',
 ]);
 
 const SESSION = [{ session: [] }];
@@ -64,10 +75,24 @@ export interface OperatorPartnerRouteOptions {
   store: LedgerStore;
   settings: Pick<SessionSettings, 'portalOrigin' | 'pepper'>;
   config: PartnerProgramConfig;
+  logger: Logger;
 }
 
-export function operatorPartnerRoutes({ store, settings, config }: OperatorPartnerRouteOptions): OpenAPIHono<AppEnv> {
+/** MUT-1065: the API's view of the terms' status (the operator console and the admin twin). */
+export function partnerTermsOperatorJson(view: PartnerTermsOperatorView): z.infer<typeof OperatorPartnerTermsSchema> {
+  return {
+    version: view.version,
+    state: view.state,
+    finalAt: view.finalAt?.toISOString() ?? null,
+    sha256: { ...view.sha256 },
+    acceptances: view.acceptances,
+    history: view.history.map((row) => ({ state: row.state, sha256: row.textSha256, createdBy: row.createdBy, createdAt: row.createdAt.toISOString() })),
+  };
+}
+
+export function operatorPartnerRoutes({ store, settings, config, logger }: OperatorPartnerRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  const terms = partnerTermsActions({ store, logger });
 
   const mustUser = async (userId: string) => {
     const user = await store.users.getById(userId);
@@ -216,6 +241,42 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
       const saved = await store.partners.override({ referredUserId: user.id, draft: null, at: c.get('now')(), audit: [audit] });
       if (!saved) throw new ApiError('NOT_FOUND', 'The person has no referral', { reason: 'NO_REFERRAL' });
       return c.json((await referralView(saved))!, 200);
+    },
+  );
+
+  // ---- MUT-1065: the partner terms' status ----------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/partner-terms',
+      tags: ['Operator'],
+      summary: 'The current partner terms: DRAFT or FINAL, the fingerprints, how many partners accepted, every status change (MUT-1065)',
+      security: SESSION,
+      responses: { 200: { description: 'The terms’ status', content: { 'application/json': { schema: OperatorPartnerTermsSchema } } }, ...operatorErrors },
+    }),
+    async (c) => c.json(partnerTermsOperatorJson(await terms.view()), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/operator/partner-terms/status',
+      tags: ['Operator'],
+      summary: 'Make the current partner terms final (in force), or back to draft (audited; no deploy) (MUT-1065)',
+      description:
+        'FINAL records who, when, the version and its sha256 per locale; from then on partners can accept and /partner-terms shows "In force from". The same state again changes nothing. DRAFT is refused with 409 CONFLICT `details.reason` TERMS_ACCEPTED once any partner accepted the version. A changed wording is a new version in a release, never this switch.',
+      security: SESSION,
+      request: { body: { required: true, content: { 'application/json': { schema: OperatorPartnerTermsStatusRequestSchema } } } },
+      responses: {
+        200: { description: 'The terms’ status now', content: { 'application/json': { schema: OperatorPartnerTermsSchema } } },
+        409: errorResponse('CONFLICT reason TERMS_ACCEPTED: partners accepted this version, so it stays in force'),
+        ...operatorErrors,
+      },
+    }),
+    async (c) => {
+      const ctx = { actor: { kind: 'operator' as const, userId: c.get('identity').user.id }, at: c.get('now')(), requestId: c.get('requestId'), requestUrl: c.req.url };
+      return c.json(partnerTermsOperatorJson(await terms.setState(ctx, c.req.valid('json').state)), 200);
     },
   );
 
