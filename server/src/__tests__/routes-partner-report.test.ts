@@ -95,7 +95,7 @@ describe('MUT-581 the CSV export (AC7)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/csv');
     const csv = await res.text();
-    const [header, row] = csv.replace(/^﻿/, '').trim().split('\r\n');
+    const [header, row] = csv.replace(/^\uFEFF/, '').trim().split('\r\n');
     expect(header).not.toMatch(/name|email|address/);
     expect(row).toContain(anonymousClientIdOf(PEPPER, client.id));
     expect(csv).not.toContain(client.email);

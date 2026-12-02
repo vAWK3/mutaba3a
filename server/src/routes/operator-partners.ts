@@ -250,7 +250,12 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
         {
           from: range.fromDay,
           to: range.toDay,
-          partners: report.partners.map(({ partnerKey: _key, ...row }) => ({ ...row, partnerEmail: row.partnerUserId ? (emails.get(row.partnerUserId) ?? null) : null })),
+          partners: report.partners.map((row) => {
+            // The key is the report's own grouping; the operator sees the partner by id and address.
+            const { partnerKey, ...shown } = row;
+            void partnerKey;
+            return { ...shown, partnerEmail: shown.partnerUserId ? (emails.get(shown.partnerUserId) ?? null) : null };
+          }),
           totals: report.totals,
           organic: report.organic,
         },

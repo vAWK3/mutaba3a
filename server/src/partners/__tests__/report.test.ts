@@ -98,7 +98,7 @@ describe('MUT-581 the funnel (AC5)', () => {
 describe('MUT-581 the CSV (AC7)', () => {
   it('has no name or address column, an anonymous client id, a BOM and one row per referral', () => {
     const csv = referralsCsv([referral({ userId: '11111111-1111-4111-8111-111111111111', revenue: [{ currency: 'ILS', amount: 3900 }], firstPaidAt: day(1), payments: 1, activeSubscription: true })], day(40), 'pepper');
-    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
     const [header, row] = csv.slice(1).trim().split('\r\n');
     expect(header!.split(',')).toEqual([...REFERRAL_CSV_COLUMNS]);
     for (const column of REFERRAL_CSV_COLUMNS) expect(column).not.toMatch(/name|email|address/);

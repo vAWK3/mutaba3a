@@ -206,5 +206,5 @@ export function referralsCsv(referrals: readonly ReferralFact[], now: Date, pepp
       .map(csvCell)
       .join(',');
   });
-  return `﻿${[REFERRAL_CSV_COLUMNS.join(','), ...lines].join('\r\n')}\r\n`;
+  return `\uFEFF${[REFERRAL_CSV_COLUMNS.join(','), ...lines].join('\r\n')}\r\n`;
 }

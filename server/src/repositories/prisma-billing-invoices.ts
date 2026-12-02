@@ -1,4 +1,4 @@
-import { Prisma, type BillingInvoice, type PrismaClient } from '@prisma/client';
+import type { BillingInvoice, Prisma, PrismaClient } from '@prisma/client';
 import type { BillingInvoiceRecord, BillingInvoiceRepository } from './ports.js';
 
 /** MUT-581 (ADR-375): the paid-invoice mirror on Postgres. One upsert per event; refunds only grow; a dispute keeps its first date. */
