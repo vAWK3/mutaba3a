@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Website prerender and real 404 (MUT-691, 2026-12-02, written, not run)
+
+Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
+- Pure: `scripts/prerender/__tests__/seo.test.mjs` (registry, hreflang per page languages, head, sitemap, robots, 404, plan, serve-dist resolver, netlify.toml has no fallback).
+- Guard: `scripts/__tests__/prerender-guard.test.ts`. Routing and language: `marketingPath.test.ts`, `LandingProviders.test.tsx`.
+- Release-QA app `web-built` (builds, then serves dist-web on :5189): `web-built.seo.{rendered-without-js,english-url,sitemap-and-robots,unknown-404}`, never run.
+
+---
+
 ## Release-QA specs written, not yet run (2026-11-29, web v0.5.0 → main)
 
 Written under the "build only, no tests today" rule; one QA session runs them. Order of risk: the live ones need the
@@ -5487,3 +5496,27 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/components/__tests__/SettleClientDrawerApply.test.tsx`: fixed amount and date, no date/method, oldest first, partial use ("stays unapplied"), Save posts to `/apply` with a key and counts entries only, nothing selected, tax Owed not offered, `issue` and the per-entry toast, 409 re-read, `HAS_DOCUMENT` drops the entry, retry keeps the key; source switch lists this currency's money oldest first, reports the pick, hides with no money, falls back when the source is gone.
 - `src/hosted/pages/__tests__/views.test.tsx`: the pill, "+n", hidden without money or with nothing owed, hidden and the deep link ignored for view-only.
 - QA (written, to record): `portal.income.apply-received`, `portal.income.apply-received-partial`, `portal.local.apply-received`.
+
+## Partner attribution, server (2026-12-02, MUT-580)
+- Route: `routes-partner-attribution.test.ts` (flag and switch 404s, one link, `/v1/join`, both creating paths, first referrer wins, inherited link, existing account, self/colleague VOID, rotation, operator read/assign/remove/rotate audited, pilot PILOT on/off), `routes-partner-provisioned.test.ts` (PROVISIONED on/off).
+- Unit: `partners/__tests__/{codes,attribution,sweep}.test.ts` (fake clock 89/90/91 days), `billing/stripe/__tests__/sync-partner-paying.test.ts` (active → PAYING, trial not).
+- Store contract (memory + Postgres): `store-contract-partners.ts` (links, race, rotation, record, override, counts, PAYING, expiry, redeem and provisioning in-transaction, purge both sides). Migration: `migration-mut580.test.ts`. Pins: `route-security.test.ts`.
+- QA: `portal-selfservice.partners.partner-attribution` (API-level spec on the self-service stack).
+
+## Paid-invoice mirror and partner report, server (2026-12-02, MUT-581)
+- `billing/stripe/__tests__/invoice-mirror.test.ts`: fields, one row per invoice (replay, late event), $0, partial/full refund, refund before invoice, dispute first date, details refused vs transient, PAYING on first paid invoice, backfill dry run/apply/idempotent.
+- `partners/__tests__/report.test.ts`: milestones on a fake clock (first, second, 30/60/90 null before due, churn, refund), net revenue, funnel columns, per-partner rows, organic, CSV columns.
+- `routes-partner-report.test.ts`: report, referrals (anonymous), CSV (no email, audited, step-up), operators only, dark.
+- Store contract (memory + Postgres): `store-contract-billing-invoices.ts` (upsert rules, purge, report facts and the four flags). Migration: `migration-mut581.test.ts`.
+- QA: `portal-live.partners.paid-invoice-mirror` (Stripe sandbox).
+
+## 2026-12-02 — Vocabulary change (MUT-1046/1048/1049/1050/1051, ADR-379)
+- Updated every test asserting a changed string: `LandingPage.test.tsx`, `landingCopy.test.ts`, `landingRefresh.test.tsx`, `StarterPlan`, `ProfilesManageDrawer`, `DeskCustomers`, `OperatorAccountPage`, `views`, `destinations`, and the server's `push`, `routes-push-devices`, `routes-accountant-sweep`, `templates`, `card-failed-mail`.
+- New: `useMetaDescription.test.ts`; landing tests for the bills FAQ, the clients chapter, the meta description and the Malafat mark.
+- QA specs and yaml updated (landing, desk, operator, starter, signup, billing, plans, shell, Owed-list flows); `release-qa lint` clean; no recordings run.
+
+## 2026-12-02 — Date fields and dates in the person's language (portal)
+- Unit: `src/components/ui/__tests__/DateInput.test.tsx` — face via `formatDay` in ar/he/en, empty day, controlled and uncontrolled values, native `type="date"` + `YYYY-MM-DD` value kept, face `aria-hidden`, `showPicker` on click (not when disabled, survives a refusal), ref forwarding, `<Input type="date">` routes to DateInput with its error wiring.
+- Lint: `<input type="date">` outside DateInput fails (`DATE_LOCALE_SYNTAX`); `direction.test.ts` DIR_SITES drop the three date `dir="ltr"` sites.
+- QA: `@portal.direction.date-fields` (expense date in Arabic reads 24/11/2026 with the icon on the left; in English Nov 24, 2026 with the icon on the right; native text never visible).
+

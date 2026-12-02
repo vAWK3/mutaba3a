@@ -231,7 +231,8 @@
       "failed": "Couldn't save. Check your connection and try again.",
       "changed": "The terms changed while this page was open. Read the new version, then agree.",
       "decline": "Don't agree? Email {email}. We'll help you download your records or close your account.",
-      "link": "Terms of service"
+      "link": "Terms of service",
+      "englishOnly": ""
     },
     "shell": {
       "sections": "Sections",
@@ -254,7 +255,7 @@
     "deeper": {
       "label": "More in {destination}",
       "receivables": {
-        "label": "Receivables"
+        "label": "Owed"
       },
       "conversions": {
         "label": "Currency conversions"
@@ -463,7 +464,7 @@
       "needsClient": "Choose a client first to add a matter."
     },
     "receivables": {
-      "title": "Receivables",
+      "title": "Owed",
       "columns": {
         "client": "Client",
         "matter": "Matter",
@@ -1765,6 +1766,10 @@
       "haveAccount": "Already have an account?",
       "signIn": "Sign in"
     },
+    "join": {
+      "invited": "Invited by your accountant",
+      "apps": "Apps"
+    },
     "signup": {
       "title": "Create your account",
       "lead": "Enter your email.",
@@ -2259,7 +2264,8 @@
         "firms": "Firms",
         "firmsCount": "Firms · {count}",
         "you": "Your settings",
-        "usage": "Usage"
+        "usage": "Usage",
+        "partners": "Partners"
       },
       "signups": {
         "listLabel": "Signups waiting for review",
@@ -2452,8 +2458,8 @@
         "dayInvalid": "Choose a day after today, or No end date."
       },
       "provisioning": {
-        "title": "Accountant customers",
-        "approve": "Create customer accounts",
+        "title": "Accountant clients",
+        "approve": "Create client accounts",
         "notApproved": "Not approved",
         "today": "Today · {created} of {createLimit} created · {lookups} of {lookupLimit} looked up",
         "createLimit": "Created per day",
@@ -2463,7 +2469,7 @@
         "save": "Save",
         "hint": "1 to 1000. Blank uses the default.",
         "invalid": "A whole number from 1 to 1000.",
-        "withdrawQ": "Stop {email} creating customer accounts?",
+        "withdrawQ": "Stop {email} creating client accounts?",
         "withdraw": "Withdraw",
         "withdrawWithPasskey": "Withdraw with passkey",
         "tapAgain": "Tap again to confirm with your passkey."
@@ -2474,6 +2480,8 @@
         "turnOffWithPasskey": "Turn off with passkey",
         "confirmOff": "{email} loses {feature}.",
         "pendingRefused": "This signup is waiting for review. Approve it first.",
+        "partnerTermsAccepted": "Partner terms accepted {date}",
+        "partnerTermsNone": "Partner terms not accepted",
         "tapAgain": "Tap again to confirm with your passkey.",
         "agent_access": {
           "label": "Connect Claude",
@@ -2533,6 +2541,87 @@
         "notConfirmed": "Not confirmed",
         "notConfirmedSub": "Changes will ask for your passkey.",
         "yourFeatures": "Your features"
+      },
+      "partners": {
+        "range": {
+          "month": "This month",
+          "quarter": "3 months",
+          "year": "12 months",
+          "custom": "Custom"
+        },
+        "rangeLabel": "Range",
+        "sourceLabel": "Source",
+        "from": "From",
+        "to": "To",
+        "badRange": "Choose a range that ends after it begins",
+        "sources": {
+          "all": "All sources",
+          "PARTNER_LINK": "Link",
+          "PROVISIONED": "Created by accountant",
+          "PILOT": "Pilot",
+          "OPERATOR": "Manual"
+        },
+        "status": {
+          "SIGNED_UP": "Signed up",
+          "PAYING": "Paying",
+          "EXPIRED": "Expired",
+          "VOID": "Void"
+        },
+        "groups": {
+          "funnel": "Funnel",
+          "revenue": "Revenue"
+        },
+        "cols": {
+          "partner": "Partner",
+          "signedUp": "Signed up",
+          "conversionPct": "Paid %",
+          "inTrial": "Trial",
+          "everPaid": "Paid",
+          "paidTwice": "2nd payment",
+          "retained60": "Kept 60 days",
+          "churned": "Stopped",
+          "refunded": "Refunded",
+          "revenue": "Net revenue",
+          "earned": "Earned",
+          "flags": "Flags"
+        },
+        "total": "Total",
+        "organic": "No partner",
+        "removed": "Removed account",
+        "flags": {
+          "sameCard": "Same card",
+          "memberOverlap": "Shared member",
+          "burst": ">10 in a month",
+          "partnerPays": "Partner pays"
+        },
+        "export": "Export CSV",
+        "exportWithPasskey": "Export CSV with passkey",
+        "empty": "No referrals in this period",
+        "terms": {
+          "title": "Partner terms",
+          "version": "Version of {date}",
+          "draft": "Draft, not in force",
+          "inForce": "In force from {date}",
+          "acceptances": "Accepted by {count}",
+          "makeFinal": "Mark the partner terms final",
+          "makeFinalWithPasskey": "Mark final with passkey",
+          "confirmFinal": "Partners can accept this version from now.",
+          "backToDraft": "Back to draft",
+          "backToDraftWithPasskey": "Back to draft with passkey",
+          "confirmDraft": "Partners can't accept a draft.",
+          "accepted": "A partner accepted this version. It stays in force."
+        },
+        "detail": {
+          "terms": "Accepted terms",
+          "source": "Source",
+          "referrals": "Referrals",
+          "joined": "Joined",
+          "firstPayment": "First payment",
+          "newLink": "New link",
+          "created": "New link created",
+          "undo": "Undo",
+          "none": "No referrals in this period"
+        }
       },
       "noPasskey": {
         "banner": "Operator changes need a passkey. Add one in You › Account › Passkeys, then come back.",
@@ -2818,6 +2907,10 @@
         "label": "Show",
         "entries": "Entries",
         "invoices": "Invoices"
+      },
+      "tabs": {
+        "clients": "Clients",
+        "partner": "Partner"
       }
     },
     "shareLink": {
@@ -3822,6 +3915,15 @@
           "ACCOUNTANT": "PDF",
           "CSV": "CSV"
         },
+        "pick": {
+          "range": "Range",
+          "prevYear": "Previous year",
+          "nextYear": "Next year",
+          "months": "Months of {year}",
+          "from": "From",
+          "to": "To",
+          "reversed": "Start is after end"
+        },
         "period": "Period",
         "currency": "Currency",
         "language": "Statement language",
@@ -4018,7 +4120,7 @@
       }
     },
     "desk": {
-      "add": "Add customer",
+      "add": "Add client",
       "filters": {
         "label": "Show",
         "all": "All",
@@ -4035,7 +4137,7 @@
         "ended": "No longer shared"
       },
       "cols": {
-        "customer": "Customer",
+        "customer": "Client",
         "state": "State",
         "receipts": "Receipts",
         "client": "Client",
@@ -4055,8 +4157,8 @@
       "required": "Required",
       "invalidEmail": "Check the email",
       "addDrawer": {
-        "title": "Add customer",
-        "name": "Customer name",
+        "title": "Add client",
+        "name": "Client name",
         "business": "Business name",
         "email": "Email",
         "language": "Language of the mail",
@@ -4070,7 +4172,7 @@
         "done": "Done"
       },
       "customerDrawer": {
-        "title": "Customer",
+        "title": "Client",
         "claimed": "Claimed",
         "changeEmail": "Change email",
         "newEmail": "New email",
@@ -4089,7 +4191,7 @@
         "interval": "Payment",
         "monthly": "Monthly",
         "yearly": "Yearly",
-        "buyer": "Customer type",
+        "buyer": "Client type",
         "company": "Company (tax ID)",
         "person": "Person",
         "country": "Country",
@@ -4103,13 +4205,13 @@
         "inclVat": "Includes VAT {percent}%"
       },
       "errors": {
-        "notApproved": "You can't add customers yet",
+        "notApproved": "You can't add clients yet",
         "claimed": "Claimed",
-        "addressRefused": "Use the customer's own address",
-        "exists": "An account exists. Ask the customer to share with you.",
-        "limitCreate": "Daily limit of {max} customers reached",
+        "addressRefused": "Use the client's own address",
+        "exists": "An account exists. Ask the client to share with you.",
+        "limitCreate": "Daily limit of {max} clients reached",
         "limitLookup": "Daily limit reached",
-        "limitReissue": "Daily limit reached for this customer",
+        "limitReissue": "Daily limit reached for this client",
         "rateLimited": "Try again later",
         "emailTaken": "This email already has an account",
         "alreadyPaid": "Already paid",
@@ -4160,7 +4262,8 @@
         "waiting": "Waiting",
         "sent": "Sent all",
         "filed": "Filed"
-      }
+      },
+      "viaLink": "Via your link"
     },
     "accountantChannel": {
       "code": {
@@ -4437,6 +4540,54 @@
       "invalid": "Check the number",
       "failed": "Couldn't save. Try again.",
       "saved": "Saved"
+    },
+    "partner": {
+      "yourLink": "Your link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyManual": "Press {key}+C",
+      "qr": "QR code",
+      "downloadQr": "Download QR",
+      "copyMessage": "Copy message",
+      "share": "Share",
+      "close": "Close",
+      "counts": {
+        "signedUp": "Signed up",
+        "inTrial": "In trial",
+        "payingNow": "Paying now",
+        "everPaid": "Ever paid",
+        "stopped": "Stopped"
+      },
+      "status": {
+        "signedUp": "Signed up",
+        "inTrial": "In trial",
+        "paying": "Paying",
+        "stopped": "Stopped"
+      },
+      "cols": {
+        "client": "Client",
+        "status": "Status",
+        "joined": "Joined"
+      },
+      "others": {
+        "one": "{count} other",
+        "other": "{count} others"
+      },
+      "empty": "No one has joined through your link yet",
+      "terms": {
+        "title": "Partner terms",
+        "updated": "Updated terms",
+        "version": "Version of {month}",
+        "read": "Read the terms",
+        "accept": "I accept the terms",
+        "notFinal": "Not in force yet"
+      },
+      "error": {
+        "notSaved": "Not saved. Try again.",
+        "load": "Not loaded."
+      },
+      "retry": "Retry",
+      "message": "I recommend MTB3A for recording your business expenses and income.\nSign up here: {link}"
     }
   }
 }

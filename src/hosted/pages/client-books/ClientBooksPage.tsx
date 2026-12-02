@@ -22,7 +22,8 @@ import { PageHeader } from '../views/shared';
 import { AddCustomerDrawer } from './AddCustomerDrawer';
 import { CustomerDrawer } from './CustomerDrawer';
 import { DeskActivating } from './DeskActivating';
-import { DeskBadge } from './DeskBadge';
+import { DeskBadge, ViaLinkBadge } from './DeskBadge';
+import { PartnerTab } from './PartnerTab';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
@@ -102,22 +103,18 @@ export function ClientBooksPage() {
   const customerRow = search.customer ? rows.find((row) => row.customer?.userId === search.customer) : undefined;
   const vatRow = search.vat ? rows.find((row) => row.client?.profileId === search.vat) : undefined;
   const contactRow = search.contact ? rows.find((row) => row.client?.profileId === search.contact && row.state !== 'ended') : undefined;
+  // MUT-583 (design A): a partner gets Clients | Partner tabs; `?view=partner` keeps the tab through back, refresh and
+  // deep links. Anyone else (or the program off) has no tab, and `?view=partner` falls back to Clients.
+  const isPartner = me.user.partner === true;
+  const partnerView = isPartner && search.view === 'partner';
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
     </Button>
   ) : null;
 
-  return (
-    <div className="hp-desk">
-      <PageHeader title={t('hosted.clientBooks.title')}>
-        {rows.length > 0 && (
-          <div className="hp-search">
-            <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
-          </div>
-        )}
-        {addButton}
-      </PageHeader>
+  const clientsView = (
+    <>
       {summary && summary.cap !== null && !planCovers(summary) && (
         <p className="hp-free-books">{t('hosted.clientBooks.free', { readable: Math.min(summary.readable, summary.freeLimit), freeLimit: summary.freeLimit })}</p>
       )}
@@ -180,6 +177,40 @@ export function ClientBooksPage() {
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
       {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
       {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => goTo({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
+    </>
+  );
+
+  return (
+    <div className="hp-desk">
+      <PageHeader title={t('hosted.clientBooks.title')}>
+        {!partnerView && rows.length > 0 && (
+          <div className="hp-search">
+            <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
+          </div>
+        )}
+        {!partnerView && addButton}
+      </PageHeader>
+      {isPartner && <ClientBooksTabs partner={partnerView} clients={books.data ? rows.length : null} onPick={(partner) => goTo(partner ? { view: 'partner' } : {})} />}
+      {partnerView ? <PartnerTab /> : clientsView}
+    </div>
+  );
+}
+
+/**
+ * MUT-583 (design A): Clients · {n} | Partner under the title, for partners only. Tabs that change the URL
+ * (`?view=partner`), 44 px tall, with press feedback; the selected one is `aria-selected`.
+ */
+function ClientBooksTabs({ partner, clients, onPick }: { partner: boolean; clients: number | null; onPick: (partner: boolean) => void }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hp-tabs hp-client-books-tabs" role="tablist" aria-label={t('hosted.clientBooks.title')}>
+      <button type="button" role="tab" className="hp-tab press" aria-selected={!partner} onClick={() => onPick(false)}>
+        {t('hosted.clientBooks.tabs.clients')}
+        {clients !== null && <span className="hp-tab-count"> · {clients}</span>}
+      </button>
+      <button type="button" role="tab" className="hp-tab press" aria-selected={partner} onClick={() => onPick(true)} data-testid="partner-tab-button">
+        {t('hosted.clientBooks.tabs.partner')}
+      </button>
     </div>
   );
 }
@@ -296,6 +327,11 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
             {(row.customer || row.state === 'ended') && (
               <div>
                 <DeskBadge state={row.state} />
+              </div>
+            )}
+            {row.client?.viaPartnerLink && row.state !== 'ended' && (
+              <div>
+                <ViaLinkBadge show />
               </div>
             )}
             {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}

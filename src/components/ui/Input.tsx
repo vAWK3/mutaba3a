@@ -1,4 +1,5 @@
 import { forwardRef, type InputHTMLAttributes } from 'react';
+import { DateInput, type DateInputProps } from './DateInput';
 import './Input.css';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -8,7 +9,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, className = '', id, ...props }, ref) => {
+  ({ label, error, hint, className = '', id, type, ...props }, ref) => {
     const inputId = id || (label ? `input-${label.toLowerCase().replace(/\s+/g, '-')}` : undefined);
     const hasError = Boolean(error);
 
@@ -19,14 +20,27 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <input
-          ref={ref}
-          id={inputId}
-          className={`input ${hasError ? 'input-error' : ''} ${className}`}
-          aria-invalid={hasError}
-          aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-          {...props}
-        />
+        {type === 'date' ? (
+          // A date shows in the person's language, not the browser's (DateInput).
+          <DateInput
+            ref={ref}
+            id={inputId}
+            className={`input ${hasError ? 'input-error' : ''} ${className}`}
+            aria-invalid={hasError}
+            aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
+            {...(props as DateInputProps)}
+          />
+        ) : (
+          <input
+            ref={ref}
+            type={type}
+            id={inputId}
+            className={`input ${hasError ? 'input-error' : ''} ${className}`}
+            aria-invalid={hasError}
+            aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
+            {...props}
+          />
+        )}
         {error && (
           <p id={`${inputId}-error`} className="input-error-message" role="alert">
             {error}

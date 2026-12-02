@@ -11,6 +11,7 @@ Epic: MUT-152. The event list, with each event's emitters and meaning, is
 | Landing pages (`/`, `/hosted`, `/privacy`, `/download`) | None needed: cookieless, nothing stored on the device | MUT-154 |
 | Hosted portal | Off until the signed-in person turns it on | MUT-155 |
 | Portal welcome, before sign-in (`/` and `/welcome`) | None needed: cookieless like the landing, its own SDK instance, nothing stored; only `portal_welcome_choice` | MUT-513 |
+| Partner `/join` page and the sign-up completion (MUT-582) | None needed: the welcome's cookieless instance; only `partner_link_opened` and `partner_signup_attributed` | MUT-582 |
 | Phone app (iOS, Android) | Off until the signed-in person turns it on | MUT-157 |
 | The free local app (`/app` in the browser, desktop) | **Never sends** (ADR-024) | — |
 | Hosted API server | **Never sends** (MUT-156 closed) | — |
@@ -120,6 +121,21 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
       nobody exports person-level rows. Timestamps alone could link a random ID to an account,
       so "not linked to your account" depends on this rule.
     - Only the people Basel grants can open the project (INFRA §1).
+
+## Partner funnel (MUT-582, contract 2.19.0)
+
+Four events, epic MUT-579. PostHog carries the top of the funnel only: the hosted API never sends (ADR-090), so payments and retention live in the partner report (MUT-581).
+
+| Event | Sent by | Properties |
+|---|---|---|
+| `partner_link_opened` | portal `/join`, cookieless | none: never the code or the partner |
+| `partner_signup_attributed` | portal (cookieless, the person is signed out) and phone (usage choice on) | `referred` (boolean) |
+| `partner_page_viewed` | portal, phone | none |
+| `partner_link_copied` | portal, phone | `method`: copy, share, qr, download (2.19.0, MUT-583: Download QR) |
+
+- **`referred` is an event property, not a person property.** Every client runs `person_profiles: never` and never calls `identify()`, so a person property cannot be set (deviation from the MUT-582 plan, decided here). It comes from the sign-up redeem response (`POST /v1/account-setup` answers `referred` only while `PARTNER_PROGRAM` is on); absent means nothing is sent. A VOID referral (self, colleague) reads false.
+- **Helpers (portal):** `trackPartnerLinkOpened()`, `trackPartnerSignupAttributed(referred)`, `trackPartnerPageViewed()`, `trackPartnerLinkCopied(method)` in `src/hosted/analytics/portalAnalytics.ts`. The UI tickets (MUT-1019, MUT-583, MUT-584) only call them; the phone's `guardEvent()` allowlist gains the three phone events with MUT-584.
+- **Dashboard:** "Partner funnel" in PostHog project 304889 (test accounts filtered): link to checkout, sign-up to checkout referred vs organic (breakdown by `referred`, first touch), links opened and sign-ups, Partner area use. The cookieless events do not join a later consented ID, so the link-to-checkout steps only match within PostHog's daily cookieless hash; paid truth is the server report.
 
 ## Opt-in experience (portal and phone)
 

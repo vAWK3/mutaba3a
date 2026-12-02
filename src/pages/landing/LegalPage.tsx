@@ -5,6 +5,7 @@ import { useT, type Language } from '../../lib/i18n';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useLandingAnalytics } from './analytics/landingAnalytics';
 import { LandingHeader, LandingFooter } from './components';
+import { useSitePath } from './useSitePath';
 
 export interface LegalSection {
   title: string;
@@ -31,6 +32,7 @@ interface LegalPageProps {
  */
 export function LegalPage({ title, updated, loading = false, intro, sections, after, textLanguage }: LegalPageProps) {
   const t = useT();
+  const sitePath = useSitePath();
   useDocumentTitle(t('common.pageTitle', { page: title }));
   useLandingAnalytics();
 
@@ -62,7 +64,7 @@ export function LegalPage({ title, updated, loading = false, intro, sections, af
 
             {after}
 
-            <a href="/" className="privacy-policy-back">
+            <a href={sitePath('/')} className="privacy-policy-back">
               {t('landing.privacyPolicy.backLink')}
             </a>
           </div>

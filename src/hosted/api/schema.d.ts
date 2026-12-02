@@ -599,6 +599,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the person's language (MUT-684, D18)
+         * @description The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserLocaleChange"];
+                };
+            };
+            responses: {
+                /** @description The language now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLocaleChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -920,8 +990,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618)
-         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped.
+         * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
+         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.
          */
         post: {
             parameters: {
@@ -932,7 +1002,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CodeSignInRequest"];
+                    "application/json": components["schemas"]["DeviceCodeSignInRequest"];
                 };
             };
             responses: {
@@ -972,7 +1042,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Too many attempts from this address, or the email is locked out for now */
+                /** @description Too many attempts from this address, or the email is locked out for now; or (MUT-1044) this client address created its accounts for the day */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2854,8 +2924,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code.
+         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
          */
         post: {
             parameters: {
@@ -2879,6 +2949,15 @@ export interface paths {
                         "application/json": components["schemas"]["SelfServiceAccepted"];
                     };
                 };
+                /** @description EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Validation failed */
                 422: {
                     headers: {
@@ -2890,6 +2969,288 @@ export interface paths {
                 };
                 /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your partner link, the people it brought, and the ones you may name (MUT-580, MUT-583)
+         * @description Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. Until the current partner terms are accepted only the terms state answers. Then: the link (made on the first read), the counts (signed up, in trial, paying now, ever paid, stopped; every non-VOID referral of any source), `named` (only referees who share a book with you through an active accountant grant: the shared profile’s name, never an email) and `othersCount`. No amounts.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link and the counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerView"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a partner, or the partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the current partner terms (MUT-585)
+         * @description Records the acceptance of the current version (the evidence: version, locale shown, text fingerprint, client release, time). Idempotent. A version other than the current one is refused with TERMS_VERSION_STALE; details.current names it. While the operator has not made the version final, 409 TERMS_NOT_FINAL and nothing is written (MUT-1065). 404 unless he is an active partner.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PartnerTermsAcceptRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerTermsAccepted"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a partner, or the partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TERMS_VERSION_STALE: termsVersion is not the current partner terms; details.current names it. TERMS_NOT_FINAL: the terms are still a draft */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the current partner terms are in force (public) (MUT-1065)
+         * @description DRAFT until the operator makes the version final in the console; then FINAL with `finalAt`. The text itself is the website’s file for `version`, pinned by sha256.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerTermsStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/join/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a partner code opens a link now (public; never names the partner) (MUT-580)
+         * @description The /join page asks before it keeps the code for sign-up. `valid: false` for an unknown, rotated or malformed code, a partner who is no longer one, and while the partner program is off. Budget: the sign-in limiter per client address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Valid or not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JoinCodeCheck"];
+                    };
+                };
+                /** @description RATE_LIMITED: this client asked too often; details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/partners/referral-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: referrals with no first payment 90 days after they began become EXPIRED (Cloud Scheduler) (MUT-580)
+         * @description Bounded batches; a second run the same day moves nothing more. 404 while PARTNER_PROGRAM is off, after the job token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReferralSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3738,7 +4099,7 @@ export interface paths {
         };
         /**
          * Your client books: the profiles shared with you as an accountant, with this month’s activity
-         * @description MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client.
+         * @description MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client. MUT-583: `viaPartnerLink` marks owners who signed up through your partner link (an active partner only).
          */
         get: {
             parameters: {
@@ -17698,7 +18059,7 @@ export interface paths {
                 query: {
                     from: string;
                     to: string;
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                 };
                 header?: never;
                 path?: never;
@@ -19726,7 +20087,7 @@ export interface paths {
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
                     to: string;
                     /** @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent. */
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                     /** @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree. */
                     asOf?: string;
                 };
@@ -29607,6 +29968,661 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/accounts/{userId}/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account in the partner program: who referred them (source, status), and for a partner his link and counts (MUT-580) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The account’s partner facts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorAccountPartner"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/partner-link/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a partner a new code: the old link opens nothing from now on (audited) (MUT-580) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerLink"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/referral": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign the person to a partner, replacing any referral they have (source OPERATOR; audited with the reason) (MUT-580)
+         * @description The 90-day window runs from the account’s creation; a person who already paid stays PAYING. 422 VALIDATION_FAILED (`details.reason` NOT_A_PARTNER) when the named person is not an active partner, or SELF_REFERRAL when they are the same person.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorAssignReferralRequest"];
+                };
+            };
+            responses: {
+                /** @description The referral now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReferral"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed; NOT_A_PARTNER or SELF_REFERRAL */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/referral/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void the person’s referral (reason OPERATOR; audited with the reason). The row stays, so no later link takes them (MUT-580) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorRemoveReferralRequest"];
+                };
+            };
+            responses: {
+                /** @description The referral now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReferral"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current partner terms: DRAFT or FINAL, the fingerprints, how many partners accepted, every status change (MUT-1065) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The terms’ status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partner-terms/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make the current partner terms final (in force), or back to draft (audited; no deploy) (MUT-1065)
+         * @description FINAL records who, when, the version and its sha256 per locale; from then on partners can accept and /partner-terms shows "In force from". The same state again changes nothing. DRAFT is refused with 409 CONFLICT `details.reason` TERMS_ACCEPTED once any partner accepted the version. A changed wording is a new version in a release, never this switch.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPartnerTermsStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The terms’ status now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason TERMS_ACCEPTED: partners accepted this version, so it stays in force */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The partner funnel: one row per partner, the totals and the organic baseline, for people who began in the range (MUT-581)
+         * @description Derived at read time from referrals, paid invoices and subscriptions (billing truth). Revenue is net of tax and refunds, per currency. Every referral counts once (VOID apart). Flags are counted, never acted on. Organic = accounts created in the range with no referral at all.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerReport"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partners/{partnerId}/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One partner’s referrals in the range: source, status, milestones and flags; clients by anonymous id only (MUT-581) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path: {
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The referrals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerReferralList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/partners/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every referral in the range as CSV, one row each: anonymous client id, source, status, milestone dates, revenue, flags; no name or address (audited) (MUT-581) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    source?: components["schemas"]["ReferralSource"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description UTF-8 CSV with a BOM */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: a date that is not YYYY-MM-DD, or `from` after `to` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/usage/prune": {
         parameters: {
             query?: never;
@@ -29992,6 +31008,127 @@ export interface paths {
                 };
                 /** @description The limits break the rules */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current partner terms’ status (MUT-1065) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/partner-terms/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make the current partner terms final, or back to draft (MUT-1065) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPartnerTermsStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The status now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPartnerTerms"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason TERMS_ACCEPTED: partners accepted this version */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -33833,6 +34970,8 @@ export interface components {
                 features: string[];
                 /** @enum {boolean} */
                 operator?: true;
+                /** @enum {boolean} */
+                partner?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
                 roles: components["schemas"]["AccountRoles"];
             };
@@ -33870,7 +35009,7 @@ export interface components {
             receiptAi?: components["schemas"]["ReceiptAi"];
         };
         /** @enum {string} */
-        UserLocale: "en" | "ar";
+        UserLocale: "en" | "ar" | "he";
         MalafatSuggestions: {
             off: boolean;
             dismissed: components["schemas"]["MalafatMoment"][];
@@ -34094,6 +35233,9 @@ export interface components {
             /** @enum {string} */
             action: "welcome-accepted" | "welcome-skipped" | "banner-snoozed";
         };
+        UserLocaleChange: {
+            locale: components["schemas"]["UserLocale"];
+        };
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
             locale: components["schemas"]["UserLocale"];
@@ -34121,6 +35263,11 @@ export interface components {
         NewPassword: string;
         DeviceSession: components["schemas"]["Me"] & {
             token: string;
+            referred?: boolean;
+        };
+        DeviceCodeSignInRequest: components["schemas"]["CodeSignInRequest"] & {
+            defaultCurrency?: components["schemas"]["Currency"];
+            timezone?: string;
         };
         TwoFactorEnrolment: {
             enrolmentToken: string;
@@ -34344,6 +35491,7 @@ export interface components {
             email: string;
             /** @enum {string} */
             status: "ACTIVE" | "PENDING_REVIEW";
+            referred?: boolean;
         };
         SetupLinkRedeemRequest: {
             token: string;
@@ -34381,6 +35529,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"] & unknown;
             turnstileToken: string;
+            partnerCode?: string;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -34398,6 +35547,93 @@ export interface components {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+            partnerCode?: string;
+        };
+        PartnerView: {
+            termsAccepted: boolean;
+            /** @example 2026-12-02 */
+            termsVersion: string;
+            /** @description MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state. */
+            acceptedTermsVersion: string | null;
+            /** @description MUT-1065: whether `termsVersion` is in force. While false the terms are a draft and POST /v1/partner/terms answers 409 TERMS_NOT_FINAL. */
+            termsFinal: boolean;
+            link?: components["schemas"]["PartnerLink"];
+            counts?: components["schemas"]["PartnerCounts"];
+            named?: components["schemas"]["PartnerNamedClient"][];
+            othersCount?: number;
+        };
+        PartnerLink: {
+            /** @example 7K3QW9XH2M */
+            code: string;
+            /**
+             * Format: uri
+             * @example https://app.example.test/join/7K3QW9XH2M
+             */
+            url: string;
+            qrSvg?: string;
+        };
+        PartnerCounts: {
+            /** @description Every non-VOID referral: the "Signed up" chip, which acts as All */
+            signedUp: number;
+            inTrial: number;
+            payingNow: number;
+            everPaid: number;
+            /** @description Paid once, with no subscription active or trialing now */
+            stopped: number;
+        };
+        PartnerNamedClient: {
+            /**
+             * Format: uuid
+             * @description The shared profile: the row opens /client-books/{profileId}
+             */
+            profileId: string;
+            /** @description The shared profile’s own name; never an email */
+            name: string;
+            /** @enum {string} */
+            status: "paying" | "inTrial" | "signedUp" | "stopped";
+            /** @description For the "Ever paid" chip */
+            everPaid: boolean;
+            /**
+             * Format: date-time
+             * @description When the referral began
+             */
+            joinedAt: string;
+        };
+        PartnerTermsAccepted: {
+            termsVersion: string;
+        };
+        PartnerTermsAcceptRequest: {
+            /** @example 2026-12-02 */
+            termsVersion: string;
+            /**
+             * @default ar
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+            /**
+             * @description The client release that showed the terms, e.g. the portal’s `web-v<x>` tag (MUT-354). Stored as sent.
+             * @example web-v0.1.16
+             */
+            clientRelease?: string;
+        };
+        PartnerTermsStatus: {
+            /** @example 2026-12-02 */
+            version: string;
+            state: components["schemas"]["PartnerTermsState"];
+            /**
+             * Format: date-time
+             * @description When the operator made the version final; null while DRAFT.
+             */
+            finalAt: string | null;
+        };
+        /** @enum {string} */
+        PartnerTermsState: "DRAFT" | "FINAL";
+        JoinCodeCheck: {
+            valid: boolean;
+        };
+        ReferralSweepSummary: {
+            expired: number;
+            batches: number;
         };
         MalafatOffice: {
             host: string;
@@ -34440,6 +35676,7 @@ export interface components {
             acceptedTermsVersion?: string;
             defaultCurrency?: components["schemas"]["Currency"];
             timezone?: string;
+            partnerCode?: string;
         };
         AccountantGrant: {
             /** Format: uuid */
@@ -34524,6 +35761,8 @@ export interface components {
             receiptsSince: number | null;
             /** @description MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row. */
             receiptsCantClaim: number | null;
+            /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
+            viaPartnerLink: boolean;
         };
         /** @description MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row. */
         LastFiledPeriod: {
@@ -40418,6 +41657,183 @@ export interface components {
                 flagged: boolean;
             }[];
         };
+        OperatorAccountPartner: {
+            referral: components["schemas"]["OperatorReferral"];
+            partner: {
+                active: boolean;
+                link: components["schemas"]["PartnerLink"] & unknown;
+                counts: components["schemas"]["ReferralCounts"];
+                terms: {
+                    version: string;
+                    /** Format: date-time */
+                    acceptedAt: string;
+                    current: boolean;
+                } | null;
+            };
+        };
+        OperatorReferral: {
+            /** Format: uuid */
+            partnerUserId: string | null;
+            partnerEmail: string | null;
+            source: components["schemas"]["ReferralSource"];
+            status: components["schemas"]["ReferralStatus"];
+            /** @enum {string|null} */
+            voidReason: "SELF" | "COLLEAGUE" | "OPERATOR" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+        } | null;
+        /** @enum {string} */
+        ReferralSource: "PARTNER_LINK" | "PROVISIONED" | "PILOT" | "OPERATOR";
+        /** @enum {string} */
+        ReferralStatus: "SIGNED_UP" | "PAYING" | "EXPIRED" | "VOID";
+        ReferralCounts: {
+            signedUp: number;
+            paying: number;
+            expired: number;
+            void: number;
+        };
+        OperatorAssignReferralRequest: {
+            /** Format: uuid */
+            partnerUserId: string;
+            reason: string;
+        };
+        OperatorRemoveReferralRequest: {
+            reason: string;
+        };
+        OperatorPartnerTerms: components["schemas"]["PartnerTermsStatus"] & {
+            /** @description The sha256 of each locale’s text (ar, en, he). */
+            sha256: {
+                [key: string]: string;
+            };
+            /** @description Partners who accepted this version. Above 0, it cannot go back to draft. */
+            acceptances: number;
+            history: {
+                state: components["schemas"]["PartnerTermsState"];
+                sha256: {
+                    [key: string]: string;
+                };
+                createdBy: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        OperatorPartnerTermsStatusRequest: {
+            state: components["schemas"]["PartnerTermsState"];
+        };
+        PartnerReport: {
+            from: string;
+            to: string;
+            partners: components["schemas"]["PartnerFunnelRow"][];
+            totals: {
+                signedUp: number;
+                starter: number;
+                inTrial: number;
+                payingNow: number;
+                everPaid: number;
+                paidTwice: number;
+                retained30: number;
+                retained60: number;
+                retained90: number;
+                churned: number;
+                refunded: number;
+                revenue: components["schemas"]["CurrencyAmount"][];
+                conversionPct: number | null;
+                earned: number;
+                void: number;
+                expired: number;
+            };
+            organic: {
+                signedUp: number;
+                starter: number;
+                inTrial: number;
+                payingNow: number;
+                everPaid: number;
+                paidTwice: number;
+                retained30: number;
+                retained60: number;
+                retained90: number;
+                churned: number;
+                refunded: number;
+                revenue: components["schemas"]["CurrencyAmount"][];
+                conversionPct: number | null;
+                earned: number;
+            };
+        };
+        PartnerFunnelRow: {
+            /** Format: uuid */
+            partnerUserId: string | null;
+            partnerEmail: string | null;
+            signedUp: number;
+            starter: number;
+            inTrial: number;
+            payingNow: number;
+            everPaid: number;
+            paidTwice: number;
+            retained30: number;
+            retained60: number;
+            retained90: number;
+            churned: number;
+            refunded: number;
+            revenue: components["schemas"]["CurrencyAmount"][];
+            conversionPct: number | null;
+            earned: number;
+            void: number;
+            expired: number;
+            bySource: {
+                PARTNER_LINK: number;
+                PROVISIONED: number;
+                PILOT: number;
+                OPERATOR: number;
+            };
+            flags: components["schemas"]["ReferralFlagCounts"];
+        };
+        CurrencyAmount: {
+            currency: string;
+            amount: number;
+        };
+        ReferralFlagCounts: {
+            sameCard: number;
+            memberOverlap: number;
+            burst: number;
+            partnerPays: number;
+        };
+        PartnerReferralList: {
+            from: string;
+            to: string;
+            /** Format: uuid */
+            partnerUserId: string;
+            referrals: components["schemas"]["PartnerReferralRow"][];
+        };
+        PartnerReferralRow: {
+            clientId: string;
+            source: components["schemas"]["ReferralSource"];
+            status: components["schemas"]["ReferralStatus"];
+            /** @enum {string|null} */
+            voidReason: "SELF" | "COLLEAGUE" | "OPERATOR" | null;
+            /** Format: date-time */
+            signedUpAt: string;
+            /** Format: date-time */
+            firstPaidAt: string | null;
+            /** Format: date-time */
+            secondPaidAt: string | null;
+            retained30: boolean | null;
+            retained60: boolean | null;
+            retained90: boolean | null;
+            /** Format: date-time */
+            churnedAt: string | null;
+            refunded: boolean;
+            revenue: components["schemas"]["CurrencyAmount"][];
+            flags: {
+                sameCard: boolean;
+                memberOverlap: boolean;
+                burst: boolean;
+                partnerPays: boolean;
+            };
+        };
         UsagePruneSummary: {
             deleted: {
                 events: number;
@@ -40731,7 +42147,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @enum {string} */
             stage: "ending-soon" | "ended" | "locking-soon";
             /** @description Whole days to the deadline the mail names, rounded up; null for `ended` */
@@ -40780,7 +42196,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** Format: date-time */
             renewsAt: string;
@@ -40827,7 +42243,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "first" | "reminder" | null;
@@ -40883,7 +42299,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "day-30" | "day-90" | null;
@@ -40934,7 +42350,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @description Panels in the mail */
             profiles: number;
             /** @enum {string} */
@@ -41120,7 +42536,7 @@ export interface components {
              * @default ar
              * @enum {string}
              */
-            lang: "ar" | "en";
+            lang: "ar" | "en" | "he";
         };
         IssuingErased: {
             /** Format: uuid */
@@ -41490,7 +42906,7 @@ export interface components {
              * @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
              * @enum {string}
              */
-            lang?: "ar" | "en";
+            lang?: "ar" | "en" | "he";
             /**
              * Format: date-time
              * @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.

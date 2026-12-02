@@ -7,6 +7,7 @@ import { ApiError, apiErrorReason, api, type ExternalEntryKind, type ExternalInv
 import { isoDateOf, useAttachExternalInvoice, useRemoveExternalInvoice } from '../data/externalInvoiceQueries';
 import type { Currency } from '../api/client';
 import { formatDecimal } from '../format/DecimalAmount';
+import { formatDay } from '../format/dates';
 import { Drawer } from './Drawer';
 import emptyDark from './art/invoicing-empty-attach-dark.svg';
 import emptyDarkRtl from './art/invoicing-empty-attach-dark-rtl.svg';
@@ -142,7 +143,7 @@ export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialF
         <section className="hp-external-card" data-testid="external-attached">
           <p className="hp-external-badge">{t('hosted.external.badge')}</p>
           <h3>{t('hosted.external.invoiceNumber', { number: existing.number })}</h3>
-          <p className="hp-muted">{existing.documentDate}</p>
+          <p className="hp-muted">{formatDay(existing.documentDate, language)}</p>
           <div className="hp-setup-actions">
             <Button onClick={() => void openFile(existing.id)} data-testid="external-open">
               {t('hosted.external.open')}

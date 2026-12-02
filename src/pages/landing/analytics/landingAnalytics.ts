@@ -15,7 +15,22 @@ import { afterLoadIdle } from '../afterLoadIdle';
  * paint carries none of it. Every event leaves through the guard (README rule 1).
  */
 
-export type LandingCta = 'app_store' | 'play_store' | 'open_web_app' | 'hosted_offer' | 'malafat';
+export type LandingCta = 'app_store' | 'play_store' | 'open_web_app' | 'hosted_offer' | 'malafat' | 'signup';
+
+/**
+ * A click on a link marked `data-cta="signup"` (the help centre's Create an account, MUT-693) is a `signup` CTA, and
+ * one inside a `[data-help-page]` page also says it came from help, with that page's type and cluster (enums only,
+ * never a slug or a path). Every other counted click says `from: home`.
+ */
+export function ctaEventProperties(anchor: Element, href: string, origin: string): Record<string, string> | null {
+  const cta: LandingCta | null = anchor.getAttribute('data-cta') === 'signup' ? 'signup' : ctaForHref(href, origin);
+  if (!cta) return null;
+  const help = anchor.closest('[data-help-page]');
+  if (!help) return { cta, from: 'home' };
+  const page = help.getAttribute('data-help-page');
+  const cluster = help.getAttribute('data-help-cluster');
+  return { cta, from: 'help', ...(page ? { help_page: page } : {}), ...(cluster ? { help_cluster: cluster } : {}) };
+}
 
 /** The slice of posthog-js the landing uses, so tests can hand in a fake. */
 export interface PostHogLike {
@@ -66,8 +81,8 @@ let clickListener: ((event: MouseEvent) => void) | null = null;
 function listenForCtas(posthog: PostHogLike) {
   clickListener = (event) => {
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    const cta = anchor ? ctaForHref(anchor.getAttribute('href') ?? '', window.location.origin) : null;
-    if (cta) posthog.capture('landing_cta_clicked', { cta }, { send_instantly: true });
+    const properties = anchor ? ctaEventProperties(anchor, anchor.getAttribute('href') ?? '', window.location.origin) : null;
+    if (properties) posthog.capture('landing_cta_clicked', properties, { send_instantly: true });
   };
   document.addEventListener('click', clickListener, { capture: true });
 }

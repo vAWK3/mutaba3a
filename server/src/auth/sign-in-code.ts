@@ -46,8 +46,51 @@ export function signInCodeDigest(pepper: string, email: string, code: string): s
  * code session there could set its first password with no proof but the mailbox); not closed past its deadline.
  * Everyone else gets a row and no mail.
  */
-export function mailsSignInCode(person: Pick<UserRecord, 'status' | 'passwordHash' | 'passwordChosen' | 'closure'> | null, now: Date): boolean {
-  if (!person || person.passwordHash === null || !person.passwordChosen) return false;
+export function mailsSignInCode(person: Pick<UserRecord, 'status' | 'passwordHash' | 'passwordChosen' | 'signedUpVia' | 'closure'> | null, now: Date): boolean {
+  if (!person || person.passwordHash === null || !codeIsOwnWayIn(person)) return false;
   if (person.status !== 'ACTIVE' && person.status !== 'PENDING_REVIEW') return false;
   return !isAccountGone(person.closure, now);
+}
+
+/**
+ * MUT-1044 (ADR-378): whether the emailed code is one of the person's own ways in. A password they chose (MUT-596), or
+ * an account the phone made from an emailed code: its password is a random one nobody holds and the mailbox was its
+ * only proof from the start, so a code session setting its first password proves nothing less than the signup did.
+ * Not an account Sign in with Malafat made (MUT-596 holds).
+ */
+export function codeIsOwnWayIn(person: Pick<UserRecord, 'passwordChosen' | 'signedUpVia'>): boolean {
+  return person.passwordChosen || person.signedUpVia === 'DEVICE_CODE';
+}
+
+/**
+ * MUT-1044 (ADR-378): the phone's Create an account. Budgets on top of ADR-256's (10/h per client address, 1/min and
+ * 5/day per email address), all in process (TD-017's single instance):
+ *   askIpPerDay      create asks (a `partnerCode` on POST /v1/device-sign-in-codes) per client address per day, 429 at
+ *                    once, before anything depends on the address.
+ *   createIpPerDay   accounts made per client address per day, at the code sign-in.
+ *   mailsPerDay      create-code mails to addresses with no account, server-wide per day; past it nothing is mailed (a
+ *                    circuit breaker under the mailer's 500/day cap, so spraying made-up addresses can't use up the day's
+ *                    mail for everyone else).
+ * And the new account's personal profile when the phone sends no currency or timezone (ILS, Asia/Jerusalem).
+ */
+export const DEVICE_SIGNUP_POLICY = {
+  askIpPerDay: 5,
+  createIpPerDay: 3,
+  mailsPerDay: 200,
+  defaultCurrency: 'ILS',
+  defaultTimezone: 'Asia/Jerusalem',
+} as const;
+
+/**
+ * MUT-1044 (ADR-378): the token of the SIGNUP link a create ask issues, derived from the address and the code under the
+ * pepper. Never sent anywhere: only the code sign-in, holding the same address and code, can find the link again
+ * (`sessionDigest(pepper, token)` is its stored digest), and nobody without the pepper can present it to /v1/account-setup.
+ */
+export function deviceSignupToken(pepper: string, email: string, code: string): string {
+  return sessionDigest(pepper, `device-signup:${email}:${code}`);
+}
+
+/** The stored digest of that link, as every setup link's (`sessionDigest` of its token). */
+export function deviceSignupLinkDigest(pepper: string, email: string, code: string): string {
+  return sessionDigest(pepper, deviceSignupToken(pepper, email, code));
 }

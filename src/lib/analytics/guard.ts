@@ -52,6 +52,9 @@ export const COOKIELESS_PORTAL_EVENTS: ReadonlySet<string> = new Set([
   'sign_in_code_requested',
   'sign_in_code_signed_in',
   'sign_in_code_refused',
+  // MUT-582: a partner's /join page opened, and a sign-up completed (the person is still signed out). `referred` and the enums only.
+  'partner_link_opened',
+  'partner_signup_attributed',
 ]);
 /** What PostHog's cookieless hash reads (README rule 9), and nothing that tells one browser or visit from another. */
 const COOKIELESS_FIELDS = ['$cookieless_mode', '$raw_user_agent', '$host', '$current_url'];

@@ -5,6 +5,7 @@ import { ownedProfilesOf } from '../../personal-profile.js';
 import { ForeignKeyViolation } from '../../repositories/memory.js';
 import type { AuditEventInput, EntitlementGrantRecord, JsonObject, LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, byLabelOf, type ActionContext } from '../actor.js';
+import { draftFor, type PartnerProgramConfig } from '../../partners/program.js';
 
 /**
  * MUT-358 (ADR-160) and MUT-462 (ADR-212 D1, D9): the operator's billing grants — cover a person's own profiles or one
@@ -15,6 +16,11 @@ import { auditActorIdOf, byLabelOf, type ActionContext } from '../actor.js';
  */
 export interface BillingGrantActionOptions {
   store: LedgerStore;
+  /**
+   * MUT-580 (Basel D-1 = A): a pilot grant naming a partner makes the tester his referral (source PILOT) when the tester
+   * has none yet. Absent = never.
+   */
+  partners?: { config: PartnerProgramConfig; pepper: string };
 }
 
 /** The token's `grantedBy`, as MUT-358 always wrote it. */
@@ -61,7 +67,16 @@ export function grantNotFound(): ApiError {
   return new ApiError('NOT_FOUND', 'Grant not found');
 }
 
-export function billingGrantActions({ store }: BillingGrantActionOptions) {
+export function billingGrantActions({ store, partners }: BillingGrantActionOptions) {
+  /** MUT-580: the tester's referral to the partner the pilot grant names; nothing when one exists or he isn't a partner. */
+  async function pilotReferral(testerUserId: string, partnerUserId: string, at: Date): Promise<void> {
+    if (!partners?.config.attributePilot) return;
+    const tester = await store.users.getById(testerUserId);
+    if (!tester) return;
+    const draft = await draftFor(store, partners.config, partners.pepper, { partnerUserId, partnerLinkId: null, source: 'PILOT', newEmail: tester.email, at });
+    if (draft) await store.partners.record({ ...draft, referredUserId: testerUserId, at });
+  }
+
   /** One audit row per profile the grant reaches: the person's own profiles, or the one profile. */
   async function auditOn(target: { userId: string | null; organizationId: string | null }, ctx: ActionContext, action: string, grantId: string, metadata: JsonObject): Promise<AuditEventInput[]> {
     const organizationIds = target.organizationId ? [target.organizationId] : (await ownedProfilesOf(store, target.userId!)).map((o) => o.id);
@@ -98,6 +113,7 @@ export function billingGrantActions({ store }: BillingGrantActionOptions) {
       const grant = await store.billing.createGrant({ id, ...input.target, tier: input.tier, reason: input.reason, expiresAt, cohort: pilot.cohort, referredByUserId: pilot.referredByUserId, grantedBy: byLabelOf(ctx.actor, TOKEN_GRANTED_BY), at: ctx.at, audit });
       // MUT-777 (ADR-333): the tester's yes, given when they joined, recorded on the person (the grant's audit row says so).
       if (pilot.cohort !== null && input.watchConsent === true && input.target.userId) await store.billing.markPilotWatchConsent(input.target.userId, ctx.at);
+      if (pilot.referredByUserId && input.target.userId) await pilotReferral(input.target.userId, pilot.referredByUserId, ctx.at);
       return grant;
     } catch (err) {
       if (err instanceof ForeignKeyViolation) throw new ApiError('NOT_FOUND', 'User or organization not found');

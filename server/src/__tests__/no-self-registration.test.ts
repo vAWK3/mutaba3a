@@ -22,6 +22,12 @@ const FORBIDDEN = /sign-?up|register|invite|forgot|reset/i;
 /**
  * MUT-787: `/v1/me/signup-choice` records business or private on a signed-in account that already exists; it creates nothing.
  */
+/**
+ * MUT-1044 (ADR-378): the phone's Create an account is not a new path. It is the emailed-code pair already listed below
+ * (POST /v1/device-sign-in-codes with a `partnerCode`, then POST /v1/device-sessions/code), behind DEVICE_SIGNUP (off by
+ * default; config refuses it without SELF_SIGNUP_ENABLED and OPEN_SIGNUP). The account exists only once the code mailed
+ * to the address comes back, as a SIGNUP link's redeem (ADR-175 §2). The last test here pins the default: off, it creates nothing.
+ */
 const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set(['/v1/signups', '/oauth/register', '/v1/accountant-invites/check', '/v1/accountant-invites/accept', '/v1/accountant-invites/signup', '/v1/me/signup-choice']);
 /**
  * The operator surface: /admin/ (the token) and, since MUT-459 (ADR-212), /v1/operator/ (a signed-in operator; 404 for
@@ -93,6 +99,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-571 (ADR-264): the Tax Authority sends the browser back here after sign-in; it trusts only its signed state
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
+      'GET /v1/join/{code}',
+      'GET /v1/partner-terms',
       'GET /v1/plans', // MUT-950: the plans' limits, public data
       'GET /v1/public/fx-rates',
       'GET /v1/self-service',
@@ -112,10 +120,13 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/auth/malafat/link',
       'POST /v1/billing/stripe/webhook',
       'POST /v1/device-sessions',
+      // MUT-1044 (ADR-378): with DEVICE_SIGNUP on, a create ask's code creates the account here (the mailbox proved it).
       'POST /v1/device-sessions/code',
       'POST /v1/device-sessions/passkey',
       'POST /v1/device-sessions/two-factor', // MUT-710: the device sign-in's second step
-      // MUT-618 (ADR-256): asking for an emailed sign-in code, portal and phone. Mails only an existing account.
+      // MUT-618 (ADR-256): asking for an emailed sign-in code, portal and phone. Mails only an existing account, except
+      // MUT-1044's create ask from the phone (a `partnerCode`, DEVICE_SIGNUP on), which mails an address with no account
+      // the code that creates it; budgets, the sign-up domain screen and a server-wide mail cap stand in for Turnstile.
       'POST /v1/device-sign-in-codes',
       'POST /v1/email/resend/webhook',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
@@ -164,4 +175,21 @@ describe('no self-registration route exists (MUT-37)', () => {
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('NOT_FOUND');
   });
+
+  /**
+   * MUT-1044 (ADR-378) replaces "the phone's code never creates an account" with: only behind DEVICE_SIGNUP. Off (the
+   * default), a create ask for an unknown address mails nothing and no code creates anyone.
+   */
+  it('the phone creates no account while DEVICE_SIGNUP is off (the default)', async () => {
+    const store = new MemoryLedgerStore();
+    const app = createApp({ store, logger: pino({ level: 'silent' }), rateLimiter: new SlidingWindowRateLimiter(1000), adminToken: 'x'.repeat(32), keyEnvironment: 'test', version: 'test' });
+    const email = 'stranger@studio.example';
+    const asked = await app.request('/v1/device-sign-in-codes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, locale: 'ar', partnerCode: 'ABCDEFGHJK' }) });
+    expect(asked.status).toBe(202);
+    for (const code of ['000000', '123456', '999999']) {
+      const res = await app.request('/v1/device-sessions/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code }) });
+      expect(res.status).toBe(401);
+    }
+    expect(await store.users.findByEmail(email)).toBeNull();
+  }, 10_000); // the default floors: 1.5 s plus the 2 s screen budget on a create ask
 });

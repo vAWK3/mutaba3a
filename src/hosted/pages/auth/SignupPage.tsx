@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
@@ -33,7 +33,18 @@ export function SignupPage() {
   );
 }
 
-function Signup() {
+/**
+ * MUT-1019: `/join/<code>` renders the same flow. `partnerCode` (held in memory only, never stored) goes out with the
+ * account-creating request; `invited` shows the "Invited by your accountant" chip above the title.
+ */
+export interface SignupFlowProps {
+  partnerCode?: string;
+  invited?: boolean;
+  /** Shown under the form (the store badges on a phone browser). */
+  below?: ReactNode;
+}
+
+export function Signup({ partnerCode, invited = false, below }: SignupFlowProps = {}) {
   const t = useT();
   const { language } = useLanguage();
   const doors = useQuery(selfServiceQuery);
@@ -60,7 +71,8 @@ function Signup() {
           lead={t('hosted.signup.lead')}
           submitLabel={t('hosted.signup.submit')}
           initialEmail={phase.email}
-          send={api.signup}
+          eyebrow={invited ? t('hosted.join.invited') : undefined}
+          send={partnerCode ? (body) => api.signup({ ...body, partnerCode }) : api.signup}
           onSent={(email) => setPhase({ kind: 'sent', email, sentAt: Date.now() })}
           onClosed={() => setPhase({ kind: 'closed' })}
         >
@@ -74,6 +86,7 @@ function Signup() {
         </EmailLinkForm>
       )}
       <HaveAnAccount />
+      {below}
     </AuthLayout>
   );
 }

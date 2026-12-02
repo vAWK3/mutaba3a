@@ -321,6 +321,15 @@ function addPhone(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, phone: null }])) } };
 }
 
+/**
+ * MUT-1044 (ADR-378), 27 → 28: a person gains `signedUpVia`, how a self-made account came to be. A device's person has none: null,
+ * so a snapshot from 27 never reads `undefined`.
+ */
+function addSignedUpVia(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'signedUpVia'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, signedUpVia: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -382,6 +391,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 24, to: 25, migrate: addAddressAndRoles },
   { from: 25, to: 26, migrate: addPrivateChosenAt },
   { from: 26, to: 27, migrate: addPhone },
+  { from: 27, to: 28, migrate: addSignedUpVia },
 ];
 
 /**

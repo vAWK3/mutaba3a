@@ -111,6 +111,28 @@ export async function grantFeature(userId: string, feature = 'agent_access'): Pr
   expect(res.status, `grant ${feature} ${await res.clone().text()}`).toBe(200);
 }
 
+/**
+ * MUT-1065: the operator has made the current partner terms final (the admin twin of Operator › Partners' switch), so a
+ * partner can accept them. Idempotent: the same state again writes nothing. The live API is shared by the run, so a
+ * spec that needs the draft state reads /v1/partner-terms rather than assuming it.
+ */
+export async function makePartnerTermsFinal(): Promise<void> {
+  await setPartnerTermsState('FINAL');
+}
+
+/** MUT-1065: the partner terms' status through the admin token; 409 CONFLICT TERMS_ACCEPTED on DRAFT once anyone accepted. */
+export async function setPartnerTermsState(state: 'FINAL' | 'DRAFT'): Promise<void> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms/status`, { method: 'PUT', headers: admin(), body: JSON.stringify({ state }) });
+  expect(res.status, `partner terms ${state} ${await res.clone().text()}`).toBe(200);
+}
+
+/** MUT-1065: the partner terms' status as the operator sees it. */
+export async function partnerTermsAdmin(): Promise<{ version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number };
+}
+
 /** MUT-358: the operator comps a person's own profiles (a pilot grant), so their writes pass the lapse gate (ADR-181). */
 export async function grantCoverage(userId: string): Promise<void> {
   const res = await fetch(`${liveState().origin}/admin/v1/billing/grants`, {
@@ -297,12 +319,13 @@ export function lapsePasskeyPromptHide(email: string): void {
 }
 
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
-export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en'): Promise<void> {
+export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en', partnerCode?: string): Promise<void> {
   const { origin } = liveState();
   const asked = await fetch(`${origin}/v1/signups`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
-    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+    // MUT-580: the /join code rides the request, as the /join page sends it.
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token', ...(partnerCode ? { partnerCode } : {}) }),
   });
   expect(asked.status, `signup ${await asked.clone().text()}`).toBe(202);
 }
@@ -499,4 +522,38 @@ export function seedPlanChanges(userId: string, changes: SeededPlanChange[]): vo
     )
     .join('\n');
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/**
+ * MUT-1020: payment truth for a referred person, in the QA database (no Stripe on this API): one paid invoice and the
+ * referral moved to PAYING, as the webhook's invoice.paid does.
+ */
+export function seedReferralPayment(userId: string, amountNet = 3900): void {
+  const { container, database } = liveState();
+  const sql = `INSERT INTO billing_invoices (id, "providerInvoiceId", "userId", "amountNet", tax, currency, "paidAt", "updatedAt")
+    VALUES (gen_random_uuid(), 'in_qa_${userId}', '${userId}', ${amountNet}, 0, 'ILS', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');
+    UPDATE referrals SET status = 'PAYING', "paidAt" = now() AT TIME ZONE 'UTC' WHERE "referredUserId" = '${userId}';`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1020: a referral the operator voided (the step-up needs a passkey ceremony; the report only reads the row). */
+export function voidReferral(userId: string): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE referrals SET status = 'VOID', "voidReason" = 'OPERATOR' WHERE "referredUserId" = '${userId}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1020: a new person signs up through `code` and finishes the setup link, by the API; returns their user id. */
+export async function signUpReferred(code: string, label = 'referred'): Promise<string> {
+  const { origin, adminToken } = liveState();
+  const email = address(label);
+  await requestSignupLink(email, 'en', code);
+  const token = new URL(setupLinkIn(await mailTo(email, 'finish-signup'))).hash.slice(1);
+  await fetch(`${origin}/v1/account-setup`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
+    body: JSON.stringify({ token, password: 'a referred long passphrase', acceptedTermsVersion: CURRENT_TERMS.version, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }),
+  }).then((res) => expect(res.status, 'finish the sign-up').toBe(200));
+  const found = await fetch(`${origin}/admin/v1/users?email=${encodeURIComponent(email)}`, { headers: { 'x-admin-token': adminToken } });
+  return ((await found.json()) as { users: Array<{ id: string }> }).users[0]!.id;
 }

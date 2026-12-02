@@ -18,6 +18,7 @@ import { todayInZone, todayLocalISO } from '../format/dates';
 import { useAttemptKey } from '../data/attemptKey';
 import { ApiError, type Conversion, type CreateConversionRequest, type UpdateConversionRequest } from '../api/client';
 import { BrandLoader } from '../../components/brand/BrandLoader';
+import { DateInput } from '../../components/ui/DateInput';
 
 /**
  * The hosted portal's conversion drawer (MUT-161): log a conversion, and since
@@ -325,7 +326,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
             <Controller
               name="occurredAt"
               control={control}
-              render={({ field }) => <input id="hosted-conversion-date" type="date" className="input" {...field} />}
+              render={({ field }) => <DateInput id="hosted-conversion-date" className="input" {...field} />}
             />
             {formState.errors.occurredAt && <p className="form-error">{t(formState.errors.occurredAt.message ?? '')}</p>}
           </div>

@@ -176,12 +176,19 @@ export async function signInWithCode(
   presented: { email: string; code: string },
   sessionKind: SessionKind,
   lifetime: SignInLifetime,
+  createAccount?: CreateFromCode,
 ): Promise<SignInResult> {
-  const user = await verifySignInCode(c, deps, presented, sessionKind);
+  const user = await verifySignInCode(c, deps, presented, sessionKind, createAccount);
   return beginOrIssue(c, deps, user, { sessionKind, method: 'email-code' }, lifetime);
 }
 
-export async function verifySignInCode(c: Context<AppEnv>, deps: SignInDeps, presented: { email: string; code: string }, sessionKind: SessionKind): Promise<UserRecord> {
+/**
+ * MUT-1044 (ADR-378): asked when the right code matched a row issued to no account and the address still has none: the
+ * phone's create path makes the account (or answers null: no create link, a lost race), or throws its own refusal.
+ */
+export type CreateFromCode = (email: string) => Promise<UserRecord | null>;
+
+export async function verifySignInCode(c: Context<AppEnv>, deps: SignInDeps, presented: { email: string; code: string }, sessionKind: SessionKind, createAccount?: CreateFromCode): Promise<UserRecord> {
   const { store, throttle, pepper } = deps;
   const now = c.get('now')();
   const key = normalizeEmail(presented.email);
@@ -206,11 +213,13 @@ export async function verifySignInCode(c: Context<AppEnv>, deps: SignInDeps, pre
     case 'matched':
       break;
   }
-  // The code was mailed to this account (D4); anything that changed since is the usual refusal.
-  if (!user || attempt.userId !== user.id) throw invalidCredentials();
-  if (user.status === 'PENDING_REVIEW') throw underReview();
-  if (isAccountGone(user.closure, now) || user.status !== 'ACTIVE') throw invalidCredentials();
-  return user;
+  // MUT-1044: a code issued to no account, for an address that still has none, may be the phone's create ask.
+  const person = !user && attempt.userId === null && createAccount ? await createAccount(key) : user;
+  // The code was mailed to this account (D4), or just created it; anything that changed since is the usual refusal.
+  if (!person || (user !== null && attempt.userId !== user.id)) throw invalidCredentials();
+  if (person.status === 'PENDING_REVIEW') throw underReview();
+  if (isAccountGone(person.closure, now) || person.status !== 'ACTIVE') throw invalidCredentials();
+  return person;
 }
 
 /** 429 while the email key is locked: the stored lockout's end when there is one, else the throttle's lock length. */

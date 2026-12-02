@@ -5,6 +5,7 @@ import { AlertIcon } from '../../components/Icons';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
 import { useTurnstile, type TurnstileAction } from '../../components/turnstile/useTurnstile';
 import { EMAIL_SHAPE, selfServiceFailure, waitFor, type NotAcceptedReason } from './selfService';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * The shared half of /signup and /recover (MUT-368): an email, the bot check, one button. Each answer spends the
@@ -19,13 +20,15 @@ type Phase = 'idle' | 'waiting' | 'sending';
 
 export interface EmailLinkRequest {
   email: string;
-  locale: 'en' | 'ar';
+  locale: Language;
   turnstileToken: string;
 }
 
 interface EmailLinkFormProps {
   action: TurnstileAction;
   title: string;
+  /** A chip above the title (MUT-1019: "Invited by your accountant"). */
+  eyebrow?: string | undefined;
   lead: string;
   submitLabel: string;
   initialEmail: string;
@@ -43,11 +46,11 @@ const NOT_ACCEPTED_KEYS: Record<NotAcceptedReason, string> = {
   other: 'hosted.selfService.refused.other',
 };
 
-export function EmailLinkForm({ action, title, lead, submitLabel, initialEmail, send, onSent, onClosed, children }: EmailLinkFormProps) {
+export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, send, onSent, onClosed, children }: EmailLinkFormProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
-  const locale = language === 'ar' ? 'ar' : 'en';
+  const locale = language;
   const ids = useId();
   const emailRef = useRef<HTMLInputElement>(null);
   const waiting = useRef(false);
@@ -125,6 +128,7 @@ export function EmailLinkForm({ action, title, lead, submitLabel, initialEmail, 
 
   return (
     <form className="hp-card hp-signin-card" noValidate onSubmit={onSubmit}>
+      {eyebrow && <p className="hp-join-chip">{eyebrow}</p>}
       <h1>{title}</h1>
       <p className="hp-setup-lead">{lead}</p>
 

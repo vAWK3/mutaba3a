@@ -11,7 +11,7 @@ test('A Partner adds Owed on a Malafat firm; it must name a matter', { tag: '@po
   const api = new FakeApi({ profiles: [{ ...malafatFirm(), moneyRole: 'PARTNER' }], clients: 1 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
-  await step('Open Receivables as a Partner and choose Add income', async () => {
+  await step('Open the Owed list as a Partner and choose Add income', async () => {
     await api.open(page, `/p/${FIRM}/receivables`);
     await page.locator('[data-income-add]').click();
     await expect(drawer.getByRole('radio', { name: 'Received' })).toBeVisible();
@@ -53,7 +53,7 @@ test('A Bookkeeper records a payment with no client; Owed is not offered', { tag
 
 test('A Submitter sees no income writes and the role note', { tag: '@portal.malafat-money.submitter-none' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [malafatFirm()], clients: 1 });
-  await step('Open Receivables as a Submitter', async () => {
+  await step('Open the Owed list as a Submitter', async () => {
     await api.open(page, `/p/${FIRM}/receivables`);
     await expect(page.getByRole('note').filter({ hasText: "Your role doesn't record income here." })).toBeVisible();
     await expect(page.locator('[data-income-add]')).toHaveCount(0);

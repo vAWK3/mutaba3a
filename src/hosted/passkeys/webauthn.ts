@@ -38,7 +38,15 @@ export function passkeySupport(rpId: string = buildRpId(), hostname: string = wi
 
 /** Conditional mediation (passkeys offered in the email field's autofill), where the browser has it. */
 export function passkeyAutofillSupport(): Promise<boolean> {
+  // MUT-1066: iPadOS Safari reports a Macintosh UA; it has touch points, a real Mac does not. There a modal
+  // credentials.get started while the autofill one is outstanding can stay unsettled with no sheet, so the autofill
+  // wait is not armed at all: the button (the modal ceremony) is the way in on an iPad.
+  if (isIpadOs()) return Promise.resolve(false);
   return browserSupportsWebAuthnAutofill().catch(() => false);
+}
+
+function isIpadOs(): boolean {
+  return typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1;
 }
 
 /**
@@ -61,15 +69,61 @@ export async function createPasskey(optionsJSON: PublicKeyCredentialCreationOpti
   }
 }
 
+/** MUT-1066: how long the modal call waits for a cancelled autofill ceremony to settle before it starts anyway. */
+const AUTOFILL_SETTLE_MS = 1_500;
+/** MUT-1066: the client gives up this long after the options' own timeout (the server asks for 2 minutes). */
+export const CEREMONY_TIMEOUT_GRACE_MS = 10_000;
+const DEFAULT_CEREMONY_TIMEOUT_MS = 2 * 60_000;
+
+/** The autofill ceremony that is outstanding, until it settles. */
+let autofillInFlight: Promise<unknown> | null = null;
+
 /**
  * Sign-in. `autofill` waits on the email field's suggestions (conditional mediation) until the person picks a
  * passkey there; a later call (the button) or `cancelPasskeyCeremony()` aborts it.
+ *
+ * The modal call (the button) first cancels the autofill ceremony and waits for it to settle, then races the ceremony
+ * against a client timeout a little above the options' own: a ceremony that never settles (MUT-1066, iPadOS Safari)
+ * ends as `failed: Timeout`, never as a spinner with no end.
  */
 export async function assertPasskey(optionsJSON: PublicKeyCredentialRequestOptionsJSON, autofill = false): Promise<CeremonyOutcome<AuthenticationResponseJSON>> {
+  if (autofill) {
+    const run = startAuthentication({ optionsJSON, useBrowserAutofill: true });
+    const settled = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    autofillInFlight = settled;
+    void settled.then(() => {
+      if (autofillInFlight === settled) autofillInFlight = null;
+    });
+    try {
+      return { kind: 'ok', response: await run };
+    } catch (error) {
+      return outcomeOf(error);
+    }
+  }
+  cancelPasskeyCeremony();
+  if (autofillInFlight) {
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([autofillInFlight, new Promise((resolve) => (settleTimer = setTimeout(resolve, AUTOFILL_SETTLE_MS)))]);
+    clearTimeout(settleTimer);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), Math.max(1, (optionsJSON.timeout ?? DEFAULT_CEREMONY_TIMEOUT_MS) + CEREMONY_TIMEOUT_GRACE_MS));
+  });
   try {
-    return { kind: 'ok', response: await startAuthentication({ optionsJSON, useBrowserAutofill: autofill }) };
+    const result = await Promise.race([startAuthentication({ optionsJSON }), timedOut]);
+    if (result === 'timeout') {
+      cancelPasskeyCeremony();
+      return { kind: 'failed', error: 'Timeout' };
+    }
+    return { kind: 'ok', response: result };
   } catch (error) {
     return outcomeOf(error);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

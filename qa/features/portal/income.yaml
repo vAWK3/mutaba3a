@@ -34,7 +34,7 @@ features:
       - src/hosted/components/ExpenseDrawer.tsx
       - src/hosted/pages/views/ExpensesList.tsx
     steps:
-      - On your own profile's Receivables, choose + Add income, Owed, and type a client name nobody has ("Ramallah Bakery")
+      - On your own profile's Owed list, choose + Add income, Owed, and type a client name nobody has ("Ramallah Bakery")
       - Choose "Add client: Ramallah Bakery", type 900, and save
       - On a Malafat-fed profile, record an expense and type the same name in Client
     expect:
@@ -49,7 +49,7 @@ features:
       - src/hosted/components/ExpenseDrawer.tsx
       - src/hosted/components/usePendingPicks.ts
     steps:
-      - On your own profile's Receivables, choose + Add income, Owed, open More details and type a matter nobody has ("Lease dispute") with no client chosen
+      - On your own profile's Owed list, choose + Add income, Owed, open More details and type a matter nobody has ("Lease dispute") with no client chosen
       - Pick Client 2, then choose "Add matter: Lease dispute"
       - Type 900 and save
       - On a Malafat-fed profile, record an expense, type "Lease" in Matter, then a name no matter has
@@ -99,7 +99,7 @@ features:
       - src/hosted/format/dates.ts
     steps:
       - Open Payments, choose + Add income (Received), type 1,200, set tomorrow under More details and save
-      - Open Receivables, choose + Add income (Owed)
+      - Open the Owed list, choose + Add income (Owed)
       - Type 750, pick Client 1, set the date 30 days ahead under More details and save
     expect:
       - The date field's max is today for Received and ten years after today for Owed
@@ -111,7 +111,7 @@ features:
     paths:
       - src/hosted/pages/views/ReceivablesList.tsx
     steps:
-      - Open Receivables and choose + Add income
+      - Open the Owed list and choose + Add income
       - Save with nothing filled in, then with $50
       - Fill 750 for Client 1 and save while the server says that client is not on the profile
       - Pick Client 2 and save while the connection drops, then save again
@@ -119,12 +119,12 @@ features:
       - Owed is chosen; empty Save shows "Enter an amount" and "Owed needs a client"; $50 shows "That amount is in USD; this entry is in ILS"
       - The refusal shows "This client isn't on this profile" under Client
       - The dropped save shows "Couldn't connect. Try again." and keeps the values
-      - The retry saves once under the same Idempotency-Key as the dropped try (a different one from the refused body), and the entry is open on Receivables with Record payment
+      - The retry saves once under the same Idempotency-Key as the dropped try (a different one from the refused body), and the entry is open on the Owed list with Record payment
   - id: switch-kind
     title: Add income switched from Owed to Received after opening More details still saves, as Received with its method (MUT-408)
     tier: secondary
     steps:
-      - Open Receivables and choose + Add income
+      - Open the Owed list and choose + Add income
       - Type 500, pick Client 1, and open More details
       - Switch Kind to Received and choose Bank transfer
       - Save income
@@ -139,7 +139,7 @@ features:
       - src/hosted/components/RecordPaymentDrawer.tsx
       - src/hosted/pages/views/ReceivablesList.tsx
     steps:
-      - Open Receivables and choose Record payment on the entry captured in the portal
+      - Open the Owed list and choose Record payment on the entry captured in the portal
       - Type 700, then 200 by bank transfer, and record while the server says less is left now
       - Record again
     expect:
@@ -154,12 +154,12 @@ features:
       - src/hosted/pages/views/ClientDetailPage.tsx
     steps:
       - Open a client and choose + Add income
-      - Type 300 and save, then open the Receivables tab
+      - Type 300 and save, then open the Owed list tab
     expect:
       - Owed is chosen and Client shows the client
-      - The POST names that client, and the entry is on the client's Receivables
+      - The POST names that client, and the entry is on the client's Owed list
   - id: redate-owed
-    title: An Owed entry's date is changed from Receivables; the Date column shows it, its due date stays, and the save carries If-Match (MUT-224)
+    title: An Owed entry's date is changed from the Owed list; the Date column shows it, its due date stays, and the save carries If-Match (MUT-224)
     tier: secondary
     paths:
       - src/hosted/components/RedateDrawer.tsx
@@ -168,7 +168,7 @@ features:
       - src/hosted/data/filters.ts
       - src/hosted/api/client.ts
     steps:
-      - Open Receivables and open the Owed entry from its row
+      - Open the Owed list and open the Owed entry from its row
       - Pick a date last month and save
     expect:
       - The drawer opens at ?income=<id> titled "Change the date", says the due date stays as it is, and nothing but the date is editable
@@ -240,14 +240,14 @@ features:
       - The first save is refused with "This changed elsewhere…" and the date field shows the other device's day
       - The second save goes through with If-Match 2
   - id: currency-jod
-    title: Add income in JOD from Receivables; it saves at 3 decimals, shows JOD, and the currency filter finds it (MUT-388)
+    title: Add income in JOD from the Owed list; it saves at 3 decimals, shows JOD, and the currency filter finds it (MUT-388)
     tier: secondary
     paths:
       - src/hosted/components/FilterControls.tsx
       - src/hosted/format/currencies.ts
       - src/hosted/data/filters.ts
     steps:
-      - Open Receivables and choose + Add income
+      - Open the Owed list and choose + Add income
       - Open More details, check the Currency list, choose JOD, type 1,250.505, and pick Client 1
       - Save income
       - Filter the list by JOD, then by a different currency
@@ -257,12 +257,12 @@ features:
       - The row shows 1,250.505
       - Filtering by JOD keeps the row; filtering by USD hides it
   - id: redate-malafat-readonly
-    title: A Malafat-fed profile offers no date change on Receivables or Payments, even from a deep link (MUT-224)
+    title: A Malafat-fed profile offers no date change on the Owed list or Payments, even from a deep link (MUT-224)
     tier: secondary
     paths:
       - src/hosted/data/incomeAffordances.ts
     steps:
-      - Open the Malafat-fed firm's Receivables at ?income=<id>
+      - Open the Malafat-fed firm's Owed list at ?income=<id>
       - Open its Payments at ?payment=<id>
     expect:
       - No row is clickable and no drawer opens on either list
@@ -317,7 +317,7 @@ features:
       - src/hosted/components/CorrectionPane.tsx
       - src/hosted/pages/views/ReceivablesList.tsx
     steps:
-      - Open an open Owed entry of 500 from Receivables and choose Reduce amount owed
+      - Open an open Owed entry of 500 from the Owed list and choose Reduce amount owed
       - Type 200 and the reason "Agreed a lower fee", then Reduce
     expect:
       - The drawer says "₪300.00 left after this" before saving
@@ -356,7 +356,7 @@ features:
       - src/hosted/data/incomeAffordances.ts
     steps:
       - Open the firm's Payments at ?payment=<id>
-      - Open the firm's Receivables at ?income=<id>
+      - Open the firm's Owed list at ?income=<id>
     expect:
       - No row opens a drawer and no Reverse, Reduce or Cancel is offered
   - id: settle-client-oldest-first

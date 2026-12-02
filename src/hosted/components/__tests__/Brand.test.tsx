@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '../../../lib/theme';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
@@ -65,5 +65,32 @@ describe('PortalTitle (MUT-402 D3)', () => {
     expect(document.title).toBe('MTB3A');
     fireEvent.click(screen.getByRole('button', { name: 'عربي' }));
     expect(document.title).toBe('متابعة');
+  });
+});
+
+describe('LanguageSwitch (MUT-686)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('offers عربي · EN with the Hebrew flag off, in that order', () => {
+    render(
+      <HostedLanguageProvider>
+        <LanguageSwitch />
+      </HostedLanguageProvider>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'EN']);
+  });
+
+  it('offers عربي · עברית · EN with the flag on, each in its own script, and picking Hebrew switches the page to right to left', () => {
+    vi.stubEnv('VITE_HEBREW_UI', 'true');
+    render(
+      <HostedLanguageProvider>
+        <LanguageSwitch />
+      </HostedLanguageProvider>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'עברית', 'EN']);
+    fireEvent.click(screen.getByRole('button', { name: 'עברית' }));
+    expect(screen.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement.lang).toBe('he');
+    expect(document.documentElement.dir).toBe('rtl');
   });
 });

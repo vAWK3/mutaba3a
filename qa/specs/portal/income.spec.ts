@@ -137,7 +137,7 @@ test('Add income, Owed, dated 30 days ahead saves with that date; a Received dat
     expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(0);
   });
 
-  await step('Open Receivables and choose + Add income: Owed is chosen', async () => {
+  await step('Open the Owed list and choose + Add income: Owed is chosen', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await page.locator('[data-income-add]').click();
     await expect(drawer.getByRole('radio', { name: 'Owed' })).toHaveAttribute('aria-checked', 'true');
@@ -159,7 +159,7 @@ test('Add income, Owed: what is missing is said at the field, a refusal or a dro
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
-  await step('Open Receivables and choose + Add income: Owed is chosen', async () => {
+  await step('Open the Owed list and choose + Add income: Owed is chosen', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await page.locator('[data-income-add]').click();
     await expect(drawer.getByRole('radio', { name: 'Owed' })).toHaveAttribute('aria-checked', 'true');
@@ -207,8 +207,8 @@ test('Add income, Owed: what is missing is said at the field, a refusal or a dro
     expect(saved.headers['idempotency-key']).not.toBe(refused.headers['idempotency-key']);
   });
 
-  await step('The new entry is open on Receivables, ready to take a payment', async () => {
-    const row = page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 2/ });
+  await step('The new entry is open on the Owed list, ready to take a payment', async () => {
+    const row = page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 2/ });
     await expect(row).toContainText('750.00');
     await expect(row.getByRole('button', { name: /^Record payment for Client 2/ })).toBeVisible();
   });
@@ -220,12 +220,12 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
     clients: 2,
     receivables: [receivable(1, { customerId: C1, gross: '500.00', dueDate: '2026-10-30' }), receivable(2, { customerId: C2, gross: '900.00', origin: 'INSTALLMENT' })],
   });
-  const table = page.getByRole('table', { name: 'Receivables' });
+  const table = page.getByRole('table', { name: 'Owed' });
   const drawer = page.getByRole('dialog', { name: /Record payment · .*500\.00.* left/ });
   const amount = drawer.getByLabel('Amount (ILS)');
   const record = drawer.getByRole('button', { name: 'Record payment' });
 
-  await step('Open Receivables: only the entry captured here offers Record payment', async () => {
+  await step('Open the Owed list: only the entry captured here offers Record payment', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await expect(table.getByRole('row', { name: /Client 1/ }).getByRole('button', { name: /^Record payment for Client 1, remaining: .*500\.00/ })).toBeVisible();
     await expect(table.getByRole('row', { name: /Client 2/ }).getByRole('button')).toHaveCount(0);
@@ -307,13 +307,13 @@ const owedEntry = () => receivable(31, { customerId: C1, gross: '500.00', dueDat
 const receivedEntry = () => payment(41, { customerId: C1, amount: '300.00', receivedOn: '2026-10-08', mine: true });
 const dayAfter = (iso: string) => daysAfter(iso, 1);
 
-test('An Owed entry’s date is changed from Receivables; the Date column shows it and its due date stays', { tag: '@portal.income.redate-owed' }, async ({ page, step }) => {
+test('An Owed entry’s date is changed from the Owed list; the Date column shows it and its due date stays', { tag: '@portal.income.redate-owed' }, async ({ page, step }) => {
   const owed = owedEntry();
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, receivables: [owed] });
   const drawer = page.getByRole('dialog', { name: 'Change the date' });
-  const row = () => page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ });
+  const row = () => page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ });
 
-  await step('Open Receivables and open the Owed entry from its row', async () => {
+  await step('Open the Owed list and open the Owed entry from its row', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await expect(row()).toContainText('Oct 8, 2026');
     await row().locator('button.row-link').click();
@@ -384,7 +384,7 @@ test('A settled entry lists its payment; changing that payment’s date shows on
 
   await step('Open the settled entry: it lists its payment, received today', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
-    await page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await expect(entry.getByText('Payments on this entry')).toBeVisible();
     await expect(entry.getByRole('button', { name: /500\.00/ })).toBeVisible();
   });
@@ -400,7 +400,7 @@ test('A settled entry lists its payment; changing that payment’s date shows on
   });
 
   await step('Open the entry again: its payment line shows the new date', async () => {
-    await page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await expect(entry.getByRole('button', { name: /Oct 1, 2026/ })).toBeVisible();
   });
 });
@@ -476,14 +476,14 @@ test('A date changed on another device is refused on Save; the drawer refills wi
   });
 });
 
-test('A Malafat-fed profile offers no date change on Receivables or Payments, even from a deep link', { tag: '@portal.income.redate-malafat-readonly' }, async ({ page, step }) => {
+test('A Malafat-fed profile offers no date change on the Owed list or Payments, even from a deep link', { tag: '@portal.income.redate-malafat-readonly' }, async ({ page, step }) => {
   const owed = receivable(51, { customerId: C1, gross: '500.00', origin: 'INSTALLMENT' });
   const paid = payment(52, { customerId: C1, amount: '500.00', allocations: [allocation(53, { receivableId: owed.id, projectId: owed.projectId ?? C1, amount: '500.00', left: '0.00' })] });
   const api = new FakeApi({ profiles: [malafatFirm()], clients: 1, receivables: [owed], payments: [paid] });
 
-  await step('Open the firm’s Receivables at ?income=', async () => {
+  await step('Open the firm’s Owed list at ?income=', async () => {
     await api.open(page, `/p/${FIRM}/receivables?income=${owed.id}`);
-    const table = page.getByRole('table', { name: 'Receivables' });
+    const table = page.getByRole('table', { name: 'Owed' });
     await expect(table).toBeVisible();
     await expect(table.locator('button.row-link')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -498,12 +498,12 @@ test('A Malafat-fed profile offers no date change on Receivables or Payments, ev
   });
 });
 
-test('Add income in JOD from Receivables; it saves at 3 decimals, shows JOD, and the currency filter finds it (MUT-388)', { tag: '@portal.income.currency-jod' }, async ({ page, step }) => {
+test('Add income in JOD from the Owed list; it saves at 3 decimals, shows JOD, and the currency filter finds it (MUT-388)', { tag: '@portal.income.currency-jod' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
-  const table = page.getByRole('table', { name: 'Receivables' });
+  const table = page.getByRole('table', { name: 'Owed' });
 
-  await step('Open Receivables and choose + Add income', async () => {
+  await step('Open the Owed list and choose + Add income', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await page.locator('[data-income-add]').click();
     await expect(drawer).toBeVisible();
@@ -564,7 +564,7 @@ test('Add income for a client that isn\'t there yet, with Add client in the pick
   await step('The income went to the server for the new client, and is listed under it', async () => {
     const income = api.last('POST', /^\/v1\/income$/);
     expect((income?.body as { customerId?: string }).customerId).toBe(customer(1).id);
-    await expect(page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Ramallah Bakery/ })).toContainText('900.00');
+    await expect(page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Ramallah Bakery/ })).toContainText('900.00');
   });
 
   await step('On the Malafat-fed profile, the expense drawer\'s client list offers no Add client', async () => {
@@ -608,7 +608,7 @@ test('Add income on a matter that isn\'t there yet: a hint until a client is cho
     await expect(drawer).toHaveCount(0);
     const income = api.last('POST', /^\/v1\/income$/);
     expect((income?.body as { projectId?: string }).projectId).toBeTruthy();
-    await expect(page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 2/ })).toContainText('Lease dispute');
+    await expect(page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 2/ })).toContainText('Lease dispute');
   });
 
   await step('On the Malafat-fed profile, the expense drawer\'s matter list offers no Add matter', async () => {
@@ -659,7 +659,7 @@ test('Add income switched from Owed to Received after opening More details still
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
-  await step('Open Receivables and choose + Add income: Owed is chosen', async () => {
+  await step('Open the Owed list and choose + Add income: Owed is chosen', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await page.locator('[data-income-add]').click();
     await expect(drawer.getByRole('radio', { name: 'Owed' })).toHaveAttribute('aria-checked', 'true');
@@ -775,9 +775,9 @@ test('Reduce amount owed by part of what is left; the entry shows what stays owe
   const entry = page.getByRole('dialog', { name: 'Change the date' });
   const reduce = page.getByRole('dialog', { name: 'Reduce amount owed' });
 
-  await step('Open the Owed entry from Receivables and choose Reduce amount owed', async () => {
+  await step('Open the Owed entry from the Owed list and choose Reduce amount owed', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await entry.getByRole('button', { name: 'Reduce amount owed' }).click();
     await expect(reduce).toBeVisible();
   });
@@ -794,7 +794,7 @@ test('Reduce amount owed by part of what is left; the entry shows what stays owe
   });
 
   await step('The entry shows 300.00 outstanding and lists the credit', async () => {
-    const row = page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ });
+    const row = page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ });
     await expect(row).toContainText('300.00');
     await row.locator('button.row-link').click();
     await expect(entry.getByText('Credits')).toBeVisible();
@@ -837,7 +837,7 @@ test('Cancel amount owed credits everything left; the entry reads Cancelled', { 
 
   await step('Open the Owed entry and choose Cancel amount owed', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
-    await page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await page.getByRole('dialog', { name: 'Change the date' }).getByRole('button', { name: 'Cancel amount owed' }).click();
     await expect(cancel).toBeVisible();
     await expect(cancel.getByText(/Everything still owed \(.*500\.00.*\) is cancelled/)).toBeVisible();
@@ -853,7 +853,7 @@ test('Cancel amount owed credits everything left; the entry reads Cancelled', { 
 
   await step('Among settled entries it reads Cancelled', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
-    await expect(page.getByRole('table', { name: 'Receivables' }).getByRole('row', { name: /Client 1/ })).toContainText('Cancelled');
+    await expect(page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ })).toContainText('Cancelled');
   });
 });
 
@@ -869,9 +869,9 @@ test('A Malafat-fed profile offers no correction, even from a deep link', { tag:
     await expect(page.getByRole('button', { name: 'Reverse payment' })).toHaveCount(0);
   });
 
-  await step('Open the firm’s Receivables at ?income=', async () => {
+  await step('Open the firm’s Owed list at ?income=', async () => {
     await api.open(page, `/p/${FIRM}/receivables?income=${owed.id}`);
-    await expect(page.getByRole('table', { name: 'Receivables' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Owed' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Reduce amount owed|Cancel amount owed/ })).toHaveCount(0);
   });

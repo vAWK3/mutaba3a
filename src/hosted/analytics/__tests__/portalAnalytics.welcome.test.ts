@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { countWelcomeChoice, resetPortalUsageForTests } from '../portalAnalytics';
+import { countWelcomeChoice, resetPortalUsageForTests, trackPartnerLinkOpened, trackPartnerSignupAttributed } from '../portalAnalytics';
 
 /**
  * The welcome's door count (MUT-513, ADR-230): sent before anyone signs in, so never through the consented instance.
@@ -79,5 +79,36 @@ describe('countWelcomeChoice', () => {
 
     expect(() => countWelcomeChoice('local')).not.toThrow();
     await flush();
+  });
+});
+
+// MUT-582: the partner funnel's two signed-out events take the welcome's cookieless instance.
+describe('partner funnel, signed out', () => {
+  it('partner_link_opened goes through the cookieless instance and writes nothing to the device', async () => {
+    sessionStorage.clear();
+    trackPartnerLinkOpened();
+    await vi.waitFor(() => expect(welcome.capture).toHaveBeenCalledWith('partner_link_opened', {}));
+
+    expect(sdk.capture).not.toHaveBeenCalled();
+    expect(sdk.opt_in_capturing).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    expect(document.cookie).toBe('');
+  });
+
+  it('partner_signup_attributed carries only referred, on the same instance', async () => {
+    trackPartnerSignupAttributed(false);
+    await vi.waitFor(() => expect(welcome.capture).toHaveBeenCalledWith('partner_signup_attributed', { referred: false }));
+    expect(sdk.capture).not.toHaveBeenCalled();
+  });
+
+  it('a build with no key sends neither (debug, dev and QA builds carry no key, ADR-236)', async () => {
+    build.key = '';
+    trackPartnerLinkOpened();
+    trackPartnerSignupAttributed(true);
+    await flush();
+
+    expect(sdk.init).not.toHaveBeenCalled();
+    expect(welcome.capture).not.toHaveBeenCalled();
   });
 });

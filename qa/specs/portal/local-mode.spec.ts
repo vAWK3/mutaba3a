@@ -143,14 +143,14 @@ test('Money received signed out is still there after a reload, and nothing is se
 
 test('Signed out, add a client from the picker, record money owed and part of it paid, reload, and both are there', { tag: '@portal.local.owed-part-paid' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
-  const table = page.getByRole('table', { name: 'Receivables' });
+  const table = page.getByRole('table', { name: 'Owed' });
   const row = () => table.getByRole('row', { name: /Ramallah Bakery/ });
 
-  await step('Open Receivables signed out', async () => {
+  await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
 
   await step('Add 900.00 owed by a client nobody has yet: Add client: Ramallah Bakery', async () => {
@@ -193,14 +193,14 @@ test('Signed out, add a client from the picker, record money owed and part of it
 
 test('Signed out, add a client and a matter from the pickers, record money owed on the matter, reload, and both are there', { tag: '@portal.local.matter-owed' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
-  const table = page.getByRole('table', { name: 'Receivables' });
+  const table = page.getByRole('table', { name: 'Owed' });
   const row = () => table.getByRole('row', { name: /Ramallah Bakery/ });
 
-  await step('Open Receivables signed out', async () => {
+  await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
 
   await step('Add income, Owed, 900.00, Add client: Ramallah Bakery', async () => {
@@ -569,8 +569,8 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
   await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addOwed('900', 'Menu design', true);
     await addOwed('600', 'Shop sign', false);
   });
@@ -622,8 +622,8 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
   await step('Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Receivables/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addIncome('Owed', '900', 'Menu design', true);
   });
 

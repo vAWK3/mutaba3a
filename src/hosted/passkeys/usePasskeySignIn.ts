@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { api, type Me, type Schemas } from '../api/client';
+import { reportBoundaryError } from '../observability/errorReporting';
 import { assertPasskey, cancelPasskeyCeremony, passkeyAutofillSupport, passkeySupport } from './webauthn';
 
 /**
@@ -16,8 +17,9 @@ export const AUTOFILL_REARM_MS = 4.5 * 60_000;
 
 /** The platform refused for a reason other than a cancel (e.g. a security error): shown like a refused passkey. */
 export class PasskeyCeremonyError extends Error {
-  constructor() {
-    super('The passkey ceremony failed');
+  /** `reason` is a browser error name (e.g. SecurityError) or Timeout: no account or credential data. */
+  constructor(reason = 'Error') {
+    super(`The passkey ceremony failed: ${reason}`);
     this.name = 'PasskeyCeremonyError';
   }
 }
@@ -95,7 +97,12 @@ export function usePasskeySignIn({ onSignedIn, onError }: PasskeySignInHandlers)
         await finish(challenge.challengeId, outcome.response as Schemas['PasskeySignInRequest']['response']);
         return;
       }
-      if (outcome.kind === 'failed') handlers.current.onError(new PasskeyCeremonyError());
+      if (outcome.kind === 'failed') {
+        const failure = new PasskeyCeremonyError(outcome.error);
+        // Through the portal's gate: nothing leaves while signed out (ADR-097 §10), which is the case on /sign-in.
+        reportBoundaryError(failure);
+        handlers.current.onError(failure);
+      }
     } catch (error) {
       handlers.current.onError(error);
     } finally {

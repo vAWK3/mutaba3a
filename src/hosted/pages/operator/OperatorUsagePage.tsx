@@ -11,6 +11,7 @@ import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { saveBlobAs } from '../../data/download';
 import { useOperatorUsageOverview, useOperatorUsagePeople, useOperatorUsageRoutes } from '../../data/operatorUsageQueries';
 import { formatMonth } from '../../format/reportFormat';
+import { formatDay } from '../../format/dates';
 import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
 import { usageMonths } from '../../operator/usageMonths';
 
@@ -225,6 +226,7 @@ function PersonRow({ person }: { person: OperatorUsagePerson }) {
 
 function RoutesView() {
   const t = useT();
+  const { language } = useLanguage();
   const query = useOperatorUsageRoutes();
   return (
     <QueryView
@@ -236,7 +238,7 @@ function RoutesView() {
     >
       {(report) => (
         <>
-          <p className="hp-option-sub">{t('hosted.operator.usage.routesRange', { from: report.from, to: report.to })}</p>
+          <p className="hp-option-sub">{t('hosted.operator.usage.routesRange', { from: formatDay(report.from, language), to: formatDay(report.to, language) })}</p>
           <ul className="hp-passkey-list hp-operator-list" aria-label={t('hosted.operator.usage.routesLabel')}>
             {report.routes.map((r) => (
               <li key={r.routeKey} className="hp-passkey-row" aria-label={r.routeKey}>

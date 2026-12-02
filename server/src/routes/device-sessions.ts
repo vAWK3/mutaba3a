@@ -1,6 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
-import { finishTwoFactor, signIn, signInWithCode, signInWithPasskey, warmDummyHash } from '../auth/sign-in.js';
+import { finishTwoFactor, signIn, signInWithCode, signInWithPasskey, warmDummyHash, type CreateFromCode } from '../auth/sign-in.js';
+import { defaultDisplayName, signupAccountOutcome } from '../auth/self-service.js';
+import { DEVICE_SIGNUP_POLICY, deviceSignupLinkDigest } from '../auth/sign-in-code.js';
+import type { Logger } from '../logger.js';
+import { personalProfileFor } from '../personal-profile.js';
+import { draftForSignupLink, type PartnerProgramConfig } from '../partners/program.js';
+import { signupRiskOf } from './account-setup.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
@@ -9,8 +17,8 @@ import type { PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import type { CurrentTerms } from '../legal.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { LedgerStore } from '../repositories/ports.js';
-import { CodeSignInRequestSchema, DeviceSessionSchema, ErrorEnvelopeSchema, PasskeySignInRequestSchema, SignInRequestSchema, TwoFactorFinishRequestSchema } from '../schemas.js';
+import type { LedgerStore, UserRecord } from '../repositories/ports.js';
+import { DeviceCodeSignInRequestSchema, DeviceSessionSchema, ErrorEnvelopeSchema, PasskeySignInRequestSchema, SignInRequestSchema, TwoFactorFinishRequestSchema } from '../schemas.js';
 import { buildMe, passkeysClockOf } from './me.js';
 import { ownedProfileCap } from './profiles.js';
 
@@ -34,7 +42,21 @@ export interface DeviceSessionRouteOptions {
   webauthn?: WebauthnConfig | null;
   /** MUT-710 (ADR-274): the second step every sign-in passes through when the person has it on. */
   twoFactor: TwoFactorFlow;
+  /** MUT-1044 (ADR-378): the phone's Create an account, finished by the code sign-in. Absent or `on: false` = never creates. */
+  deviceSignup?: DeviceSignupOptions;
 }
+
+export interface DeviceSignupOptions {
+  /** `deviceSignupOpen(selfService)`: DEVICE_SIGNUP with signup, OPEN_SIGNUP and mail on. */
+  on: boolean;
+  /** Accounts created per client address per day (DEVICE_SIGNUP_POLICY.createIpPerDay). */
+  createLimiter: RateLimiter;
+  partnerProgram: PartnerProgramConfig;
+  logger: Logger;
+}
+
+/** A password nobody holds (MUT-596's shape): every session rule that binds to a password hash still holds. */
+const randomPassword = () => randomBytes(32).toString('base64url');
 
 /** Acts on the person, not an organization — mirrors ORGANIZATION_INDEPENDENT_ROUTES in routes/sessions.ts. */
 export const DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['DELETE /v1/device-sessions/current']);
@@ -75,7 +97,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
 
       const { email, password } = c.req.valid('json');
       const { user, token } = await signIn(c, signInDeps, { email, password }, 'device', deviceLifetime());
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
       return c.json({ ...me, token }, 201);
     },
   );
@@ -115,7 +137,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         'device',
         deviceLifetime(),
       );
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
       return c.json({ ...me, token }, 201);
     },
   );
@@ -125,32 +147,104 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       method: 'post',
       path: '/v1/device-sessions/code',
       tags: ['Device sessions'],
-      summary: 'Sign in from a native app with an emailed code (returns a bearer token) (MUT-618)',
+      summary: 'Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)',
       description:
-        'Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped.',
+        'Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. ' +
+        'MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.',
       security: [],
-      request: { body: { required: true, content: { 'application/json': { schema: CodeSignInRequestSchema } } } },
+      request: { body: { required: true, content: { 'application/json': { schema: DeviceCodeSignInRequestSchema } } } },
       responses: {
         201: { description: 'Signed in; the token is shown once', content: { 'application/json': { schema: DeviceSessionSchema } } },
         401: errorResponse('SIGN_IN_CODE_WRONG (details.triesLeft), SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES — the same for every address — or INVALID_CREDENTIALS'),
         403: errorResponse('ACCOUNT_UNDER_REVIEW or TWO_FACTOR_REQUIRED (as the password sign-in); TWO_FACTOR_USE_PASSWORD on the code sign-in (MUT-710 D6)'),
         422: errorResponse('Validation failed'),
-        429: errorResponse('Too many attempts from this address, or the email is locked out for now'),
+        429: errorResponse('Too many attempts from this address, or the email is locked out for now; or (MUT-1044) this client address created its accounts for the day'),
       },
     }),
     async (c) => {
       const now = c.get('now')();
-      const ip = await ipLimiter.check(`sign-in:${requestClientIp((name) => c.req.header(name), settings)}`, now);
+      const clientIp = requestClientIp((name) => c.req.header(name), settings);
+      const ip = await ipLimiter.check(`sign-in:${clientIp}`, now);
       if (!ip.allowed) {
         c.header('Retry-After', String(ip.retryAfterSeconds));
         throw new ApiError('RATE_LIMITED', 'Too many sign-in attempts; try again in a few minutes', { retryAfterSeconds: ip.retryAfterSeconds });
       }
-      const { email, code } = c.req.valid('json');
-      const { user, token } = await signInWithCode(c, signInDeps, { email, code }, 'device', deviceLifetime());
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
-      return c.json({ ...me, token }, 201);
+      const body = c.req.valid('json');
+      const created: { referred?: boolean } = {};
+      const createAccount = options.deviceSignup?.on ? createFromCode(c, options.deviceSignup, { ...body, clientIp, now }, created) : undefined;
+      const { user, token } = await signInWithCode(c, signInDeps, { email: body.email, code: body.code }, 'device', deviceLifetime(), createAccount);
+      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
+      return c.json({ ...me, token, ...created }, 201);
     },
   );
+
+  /**
+   * MUT-1044 (ADR-378): the account a create ask's code opens. Only through the SIGNUP link that ask issued (its digest
+   * comes from the address and the code, so nothing else can name it), live, and within this client address's creations
+   * for the day. One transaction, serialised per address, as the web redeem (ADR-175 §2): the user ACTIVE on Starter
+   * (OPEN_SIGNUP), the address verified, a random password nobody holds (`passwordChosen` false, `signedUpVia`
+   * DEVICE_CODE: later codes still reach it, and Change password sets a first one), the personal profile, the partner's
+   * referral (self and colleague VOID). No terms are recorded: the person accepts them on first sign-in. Null when there
+   * is no such link or another path took the address first: the caller's usual refusal.
+   */
+  function createFromCode(
+    c: Context<AppEnv>,
+    signup: DeviceSignupOptions,
+    request: { code: string; defaultCurrency?: string | undefined; timezone?: string | undefined; clientIp: string; now: Date },
+    created: { referred?: boolean },
+  ): CreateFromCode {
+    return async (email: string): Promise<UserRecord | null> => {
+      const { now } = request;
+      const link = await store.accountSetup.findByDigest(deviceSignupLinkDigest(settings.pepper, email, request.code));
+      if (!link || link.purpose !== 'SIGNUP' || link.usedAt !== null || link.cancelledAt !== null || link.expiresAt.getTime() <= now.getTime()) return null;
+      const budget = await signup.createLimiter.check(`device-signup:create:${request.clientIp}`, now);
+      if (!budget.allowed) {
+        c.header('Retry-After', String(budget.retryAfterSeconds));
+        signup.logger.warn({ limit: budget.limit }, 'device_signup.create_limited');
+        throw new ApiError('RATE_LIMITED', 'Too many new accounts from this network today; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+      }
+      // config refuses DEVICE_SIGNUP without OPEN_SIGNUP, so this is always ACTIVE; a review path is never opened here.
+      const outcome = signupAccountOutcome(link, now, { starter: store.billing.starterPlan, openSignup: true });
+      if (outcome.status !== 'ACTIVE') return null;
+      const referral = await draftForSignupLink(store, signup.partnerProgram, settings.pepper, link, now);
+      const requestId = c.get('requestId');
+      const passwordHash = await passwordHasher.hash(randomPassword());
+      const made = await store.accountSetup.redeemSignup({
+        tokenDigest: link.tokenDigest,
+        passwordHash,
+        passwordChosen: false,
+        signedUpVia: 'DEVICE_CODE',
+        at: now,
+        displayName: defaultDisplayName(link.email),
+        personal: personalProfileFor(link.locale, {
+          defaultCurrency: request.defaultCurrency ?? DEVICE_SIGNUP_POLICY.defaultCurrency,
+          timezone: request.timezone ?? DEVICE_SIGNUP_POLICY.defaultTimezone,
+        }),
+        status: outcome.status,
+        review: null,
+        trialStartsAt: outcome.trialStartsAt,
+        auditFor: ({ userId, personalOrganizationId }) => [
+          { organizationId: personalOrganizationId, actorType: 'USER', actorId: userId, action: 'organization.created', entityType: 'organization', entityId: personalOrganizationId, metadata: { personal: true, ownerUserId: userId }, requestId },
+          {
+            organizationId: personalOrganizationId,
+            actorType: 'USER',
+            actorId: userId,
+            action: 'user.signed_up',
+            entityType: 'user',
+            entityId: userId,
+            metadata: { linkId: link.id, locale: link.locale, status: outcome.status, via: 'device-code', ...signupRiskOf(link) },
+            requestId,
+          },
+        ],
+        referral,
+      });
+      if (!made) return null;
+      // MUT-582's rule: only while the program is on, and a VOID referral (self, colleague) is not one.
+      if (signup.partnerProgram.on) created.referred = referral !== null && referral.status !== 'VOID';
+      signup.logger.info({ referred: created.referred ?? null }, 'device_signup.created');
+      return made.user;
+    };
+  }
 
   app.openapi(
     createRoute({
@@ -176,7 +270,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         throw new ApiError('RATE_LIMITED', 'Too many sign-in attempts; try again in a few minutes', { retryAfterSeconds: ip.retryAfterSeconds });
       }
       const { user, token } = await finishTwoFactor(c, signInDeps, c.req.valid('json'), 'device', deviceLifetime());
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
       return c.json({ ...me, token }, 201);
     },
   );

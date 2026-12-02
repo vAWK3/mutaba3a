@@ -1,3 +1,4 @@
+import { codeIsOwnWayIn } from '../auth/sign-in-code.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 import type { DelegatedVia } from '../auth/delegation.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -62,7 +63,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -141,6 +142,7 @@ export async function buildMe(
   invoicingForAll = false,
   soloTrialOfferSince: Date | null = null,
   receiptAiOn = false,
+  partnerProgramOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -182,8 +184,8 @@ export async function buildMe(
     // MUT-559: the profiles shared with the person as an accountant; never part of `profiles`. MUT-575: ended ones too,
     // until removed, so the clients show the tab while any row is left. No stat queries here (GET /v1/clients has them).
     accountantAccess ? clientBooksOf(store, user.id, clientCapOf(plan, accountantPlan)) : null,
-    // MUT-596: only when it decides ownSignIn (a password the person never chose).
-    user.passwordChosen ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
+    // MUT-596: only when it decides ownSignIn (a password the person never chose, on an account the code doesn't open).
+    codeIsOwnWayIn(user) ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
     // MUT-710 (D8): three small reads by the person's id.
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
   ]);
@@ -207,7 +209,8 @@ export async function buildMe(
       locale: user.locale,
       malafatSuggestions: resolveMalafatSuggestions(user.malafatSuggestions),
       // MUT-596: false for an account Sign in with Malafat created, until the person adds a passkey or their own password.
-      ownSignIn: user.passwordChosen || passkeyCount > 0,
+      // MUT-1044 (ADR-378): an account the phone made from an emailed code has that code as its own way in.
+      ownSignIn: codeIsOwnWayIn(user) || passkeyCount > 0,
       ownPassword: user.passwordChosen,
       trialPrompt: resolveTrialPrompt(user.trialPrompt),
       // MUT-370 (D3, D9): the server decides whether to suggest a passkey; null where it offers none.
@@ -220,6 +223,8 @@ export async function buildMe(
       features,
       // MUT-459: only an operator's /v1/me names it; the console's link and pages hang off this.
       ...(user.operatorAt ? { operator: true as const } : {}),
+      // MUT-580: only an active partner's /v1/me names it, while the program is on (the features list above says nothing more).
+      ...(partnerProgramOn && user.status === 'ACTIVE' && features.includes('partner_program') ? { partner: true as const } : {}),
       twoFactor,
       // MUT-787 (ADR-363): the account's roles, stored. `business` is the person's own choice (signup, a business
       // profile or You); `accountant` is the operator's. A client-book grant alone gives neither.

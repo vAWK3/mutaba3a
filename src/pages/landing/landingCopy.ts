@@ -33,6 +33,7 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = [
   { id: 'free', open: true, starter: true },
   { id: 'invoices', starterOnly: true },
   { id: 'receipts' },
+  { id: 'bills' },
   { id: 'accountant' },
   { id: 'businesses', starter: true },
   { id: 'currencies' },

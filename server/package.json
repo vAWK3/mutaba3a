@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -59,6 +59,7 @@
     "billing:link": "tsx src/scripts/users.ts billing-link",
     "billing:unlinked": "tsx src/scripts/users.ts billing-unlinked",
     "billing:reconcile": "tsx src/scripts/users.ts billing-reconcile",
+    "billing:invoices-backfill": "tsx src/scripts/billing-invoices-backfill.ts",
     "billing:status": "tsx src/scripts/users.ts billing-status",
     "billing:uncovered": "tsx src/scripts/users.ts billing-uncovered",
     "billing:trial-mail": "tsx src/scripts/users.ts billing-trial-mail",

@@ -270,7 +270,7 @@ ESLint enforces it (MUT-47, ADR-071).
 
 | Target | Mode | Output | What |
 |--------|------|--------|------|
-| Website | `vite --mode web` (the default) | `dist-web/` on Netlify | the landing, `/privacy`, `/terms`; `/app` and `/download` redirect home; `public/sw.js` removes the retired app's service worker (ADR-203) |
+| Website | `vite --mode web` (the default) | `dist-web/` on Netlify | the landing, `/privacy`, `/terms`; `/app` and `/download` redirect home; `public/sw.js` removes the retired app's service worker (ADR-203); since MUT-691 (ADR-377) `build:web` prerenders every page per language (Arabic at `/`, English at `/en/`), emits `robots.txt`, `sitemap.xml` and `404.html`, and unknown paths answer 404 |
 | Hosted portal | `vite --mode hosted` | `dist-hosted/`, served by the API | below |
 
 The desktop builds (Tauri, `dist-desktop`) and the PWA were retired by MUT-445 (ADR-203).
@@ -499,6 +499,12 @@ A person's profiles are covered by one plan, read from their own profiles' entit
 - Requests per day, route template, plan and status class are aggregated from the access log (`route_usage_daily`, no person).
 - Operator › Usage (portal) reads it all: per plan, the people near or at a cap, one account's six months, the busiest routes, and a CSV export behind the passkey step-up. Server-side PostHog stays off (ADR-090); funnel events come from the portal and the phone with MUT-731's UI.
 - Retention: events 13 months, counters 25 months, route statistics 90 days (daily `/jobs/v1/usage/prune`).
+
+### Accountant partner program: attribution (MUT-580, ADR-374; dark behind `PARTNER_PROGRAM`)
+- A partner (per-user feature `partner_program`) has one active `/join/<code>` link (`partner_links`). Every new account created through it gets one `referrals` row (first referrer wins); so do customers a partner creates (PROVISIONED) and pilot testers a pilot grant names him for (PILOT), each behind its own switch. Self and same-business-domain sign-ups are VOID with the reason.
+- SIGNED_UP → PAYING on the first paid period (MUT-581's invoice mirror; until then the first active subscription), → EXPIRED after 90 days (daily `/jobs/v1/partners/referral-sweep`). The operator rotates codes and assigns or voids referrals, audited.
+- `GET /v1/partner` (counts, no names, no amounts), `GET /v1/join/{code}` (`{valid}` only); `/join/*` is an app-link path.
+- MUT-581 (ADR-375): every paid invoice is mirrored in `billing_invoices` (net, tax, currency, refunds, disputes, card fingerprint) from the Stripe webhook; the operator's Partners report (`/v1/operator/partners`, per-partner referrals, CSV) derives the funnel from it at read time: first/second payment, retained 30/60/90, churn, revenue per currency, earned, flags, against an organic baseline.
 
 ### Invoicing for everyone; the Tax Authority connection on paid plans (MUT-736, ADR-282)
 - **The issuer's country (MUT-740, ADR-287):** `issuer_details.country` (IL by default) decides whose invoicing rules apply; only countries in `INVOICING_JURISDICTIONS` (default `IL`) can save issuer details or issue, the country is locked after the first document, and an Israeli issuer's VAT number must pass its check digit. `GET /v1/issuing/setup` tells the clients `country`, `countryLocked` and `liveJurisdictions`.

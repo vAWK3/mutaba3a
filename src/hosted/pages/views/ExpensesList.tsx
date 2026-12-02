@@ -30,6 +30,7 @@ import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useExpensesTabs } from './ExpenseGroupsList';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * Expenses (MUT-44): the portal's only write. List is read-only presentation
@@ -56,7 +57,7 @@ function shape(
   items: Expense[],
   categories: Map<string, { name: string }>,
   customers: Map<string, Customer>,
-  language: 'en' | 'ar',
+  language: Language,
 ): ExpenseRow[] {
   return items.map((e) => ({
     id: e.id,

@@ -9,6 +9,7 @@ import { ExpenseVatRow } from '../expenseForm/ExpenseVatRow';
 import type { HostedExpenseForm } from '../expenseForm/useHostedExpenseForm';
 import { VendorPicker } from '../VendorPicker';
 import type { BillForm, BillFormValues } from './billForm';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * The bill form's fields (MUT-309, S2/S5/S7): vendor, amount and currency, the VAT row (DR14, firm profiles only, and
@@ -121,7 +122,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
           <Controller
             name="issueDate"
             control={control}
-            render={({ field }) => <input id={id('issueDate')} type="date" className={`input ${errors.issueDate ? 'input-error' : ''}`} disabled={moneyDisabled} aria-describedby={describedBy('issueDate')} {...field} />}
+            render={({ field }) => <DateInput id={id('issueDate')} className={`input ${errors.issueDate ? 'input-error' : ''}`} disabled={moneyDisabled} aria-describedby={describedBy('issueDate')} {...field} />}
           />
           {error('issueDate')}
           {hint('issueDate')}
@@ -134,7 +135,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
             name="dueDate"
             control={control}
             render={({ field }) => (
-              <input id={id('dueDate')} type="date" className={`input ${errors.dueDate ? 'input-error' : ''}`} disabled={disabled} min={issueDate || undefined} aria-invalid={Boolean(errors.dueDate)} aria-describedby={describedBy('dueDate')} {...field} />
+              <DateInput id={id('dueDate')} className={`input ${errors.dueDate ? 'input-error' : ''}`} disabled={disabled} min={issueDate || undefined} aria-invalid={Boolean(errors.dueDate)} aria-describedby={describedBy('dueDate')} {...field} />
             )}
           />
           {error('dueDate')}

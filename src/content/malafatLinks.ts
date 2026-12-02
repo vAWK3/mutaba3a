@@ -9,6 +9,11 @@
 export const MALAFAT_SITE_URL = 'https://malafat.app';
 
 export type MalafatLocale = 'en' | 'ar';
+
+/** malafat.app has Arabic and English pages; a Hebrew reader goes to the English one (MUT-686). */
+export function malafatLocaleOf(language: 'en' | 'ar' | 'he'): MalafatLocale {
+  return language === 'ar' ? 'ar' : 'en';
+}
 export type MalafatMedium = 'web-local' | 'desktop' | 'portal' | 'ios' | 'android' | 'landing';
 export type MalafatContent = 'settings' | 'business-profile' | 'client-threshold' | 'second-business' | 'landing-section';
 

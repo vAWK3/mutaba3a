@@ -1,0 +1,9 @@
+# MUT-693: the queries the monthly Search Console report lists first (MUT-694 keyword plan, cluster A heads).
+# One per line; blank lines and # comments are ignored. Add more as the keyword plan is revisited.
+ما هو رقم التخصيص
+رقم التخصيص للفاتورة الضريبية
+متى يلزم رقم التخصيص
+كيف أحصل على رقم تخصيص
+لماذا لم يصدر رقم التخصيص
+מספר הקצאה
+allocation number

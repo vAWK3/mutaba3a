@@ -29,6 +29,7 @@ import {
 } from '../schemas.js';
 import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
+import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -61,6 +62,8 @@ export interface AccountSetupRouteOptions {
   openSignup?: boolean;
   /** MUT-766 (eng R5): sets the verified address on the Stripe customer an accountant's activation made with none. Null: no Stripe. */
   checkout?: Pick<CheckoutGateway, 'customerIdOf' | 'setCustomerEmail'> | null;
+  /** MUT-580: the partner program's switches (a SIGNUP link's partner link attributes the account). Absent = off. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -281,7 +284,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
 
   type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
-  type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW' };
+  type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW'; referred?: boolean };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');
 
   async function redeemPersonLink(c: Context<AppEnv>, link: PersonSetupLinkRecord, person: UserRecord, body: RedeemBody): Promise<Redeemed> {
@@ -346,6 +349,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const requestId = c.get('requestId');
     const at = c.get('now')();
     const outcome = signupAccountOutcome(link, at, { starter: store.billing.starterPlan, openSignup });
+    // MUT-580 (ADR-374): the partner link the sign-up came through, if it still opens (read now, written with the account).
+    const referral = await draftForSignupLink(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, link, at);
     const created = await store.accountSetup.redeemSignup({
       tokenDigest: link.tokenDigest,
       passwordHash,
@@ -364,10 +369,13 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
         { organizationId: personalOrganizationId, actorType: 'USER', actorId: userId, action: 'user.signed_up', entityType: 'user', entityId: userId, metadata: { linkId: link.id, locale: link.locale, status: outcome.status, ...signupRiskOf(link) }, requestId },
         termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId),
       ],
+      referral,
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
-    return { email: created.user.email, status: redeemedStatus(created.user.status) };
+    // MUT-582: only while the program is on, and a VOID referral (self, colleague) is not one; never the partner or the code.
+    const referredFlag = options.partnerProgram?.on ? { referred: referral !== null && referral.status !== 'VOID' } : {};
+    return { email: created.user.email, status: redeemedStatus(created.user.status), ...referredFlag };
   }
 
   /** After the commit, and never able to change the answer: the person's "we're reviewing" mail, then the digest. */

@@ -81,7 +81,7 @@ describe('the Statement button (MUT-9; one entry point with MUT-665, ADR-355 poi
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
     await spreadsheet(user, dialog);
     expect(locationOf(router)).toContain('statement=true');
-    expect(within(dialog).getByText('All movements')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'All movements' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog).getByText('ILS')).toBeInTheDocument();
     expect(within(dialog).getByText('USD')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -94,7 +94,9 @@ describe('the Statement button (MUT-9; one entry point with MUT-665, ADR-355 poi
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
     await spreadsheet(user, dialog);
     expect(within(dialog).getByText(/\d{4} to .*\d{4}/)).toBeInTheDocument();
-    expect(within(dialog).queryByText('All movements')).toBeNull();
+    // MUT-803: the card's Last 3 months opens as a range, not All
+    expect(within(dialog).getByRole('button', { name: 'All movements' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(dialog).getByRole('button', { name: 'Range' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -201,5 +203,114 @@ describe('downloading the statement (MUT-9)', () => {
     expect(signals.every((s) => s?.aborted)).toBe(true);
     expect(saveBlobAs).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+/** MUT-803 (Basel's pick C + B): the drawer's own period: a month, a run of months across years, exact From/To days. */
+describe('the statement period control (MUT-803)', () => {
+  beforeEach(() => {
+    // Only the clock: timers and promises stay real for the portal.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T12:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const asked = (calls: StubRequest[]) => statementCalls(calls).find((c) => c.url.searchParams.get('order') === 'asc')!;
+
+  it('one tap on a month asks for that month, first day to last, and fills From and To', async () => {
+    const { user, api } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'October' }));
+    expect(within(dialog).getByLabelText('From')).toHaveValue('2026-10-01');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-10-31');
+    await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+    await screen.findByText('Statement downloaded.');
+    expect(asked(api.calls).url.searchParams.get('from')).toBe('2026-10-01');
+    expect(asked(api.calls).url.searchParams.get('to')).toBe('2026-10-31');
+    expect(saved()[1]).toBe('statement-Al-Quds-Bakery-2026-10-01_2026-10-31.csv');
+  });
+
+  it('Range: two taps across years, the second earlier month first or last, both end days included', async () => {
+    const { user, api } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Range' }));
+    await user.click(within(dialog).getByRole('button', { name: 'March' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Previous year' }));
+    await user.click(within(dialog).getByRole('button', { name: 'October' }));
+    expect(within(dialog).getByLabelText('From')).toHaveValue('2025-10-01');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-03-31');
+    await user.click(within(dialog).getByRole('button', { name: 'Download' }));
+    await screen.findByText('Statement downloaded.');
+    expect(asked(api.calls).url.searchParams.get('from')).toBe('2025-10-01');
+    expect(saved()[1]).toBe('statement-Al-Quds-Bakery-2025-10-01_2026-03-31.csv');
+  });
+
+  it('editing From to a later day sets a day-precise range; From after To says so and Download stays off', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'October' }));
+    const from = within(dialog).getByLabelText('From');
+    await user.clear(from);
+    await user.type(from, '2026-10-15');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.clear(from);
+    await user.type(from, '2026-11-05');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Start is after end');
+    expect(within(dialog).getByRole('button', { name: 'Download' })).toBeDisabled();
+  });
+
+  it('a future To is capped at today', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    const to = within(dialog).getByLabelText('To');
+    await user.type(to, '2027-03-01');
+    expect(to).toHaveValue('2026-12-02');
+  });
+
+  it('opens on the card’s period and leaves the card’s own select alone', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/clients/${C1}?period=month&statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    expect(within(dialog).getByLabelText('From')).toHaveValue('2026-12-01');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-12-02');
+    await user.click(within(dialog).getByRole('button', { name: 'All movements' }));
+    expect(locationOf(router)).toContain('period=month');
+  });
+
+  it('months after the current one are not offered, and the year stepper stops at this year', async () => {
+    vi.setSystemTime(new Date('2026-06-15T12:00:00'));
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    expect(within(dialog).getByRole('button', { name: 'June' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'July' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Next year' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Previous year' }));
+    expect(within(dialog).getByRole('button', { name: 'July' })).toBeEnabled();
+  });
+
+  it('arrow keys move through the month grid', async () => {
+    const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Statement' });
+    await spreadsheet(user, dialog);
+    within(dialog).getByRole('button', { name: 'January' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(within(dialog).getByRole('button', { name: 'February' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(within(dialog).getByRole('button', { name: 'May' })).toHaveFocus();
+  });
+
+  it('in Arabic the months are the Levantine names', async () => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'كشف حساب' });
+    for (const name of ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']) {
+      expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(within(dialog).queryByText(/يناير|أكتوبر/)).toBeNull();
   });
 });

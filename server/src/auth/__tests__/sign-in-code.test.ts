@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateSignInCode, isSignInCodeShape, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../sign-in-code.js';
+import { codeIsOwnWayIn, deviceSignupLinkDigest, deviceSignupToken, generateSignInCode, isSignInCodeShape, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../sign-in-code.js';
+import { sessionDigest } from '../sessions.js';
 
 /** MUT-618 (ADR-256): the code's pure rules. */
 describe('sign-in code rules (MUT-618)', () => {
@@ -39,6 +40,35 @@ describe('sign-in code rules (MUT-618)', () => {
       expect(mailsSignInCode({ ...person, passwordChosen: false }, now)).toBe(false);
       const gone = { requestedAt: now, deleteAfter: now, purgeStartedAt: null };
       expect(mailsSignInCode({ ...person, closure: gone as never }, now)).toBe(false);
+    });
+    // MUT-1044 (ADR-378): the phone's code-made account has a random password, but the code is its own way in.
+    it('an account the phone made from a code, though its password was never chosen', () => {
+      const made = { ...person, passwordChosen: false, signedUpVia: 'DEVICE_CODE' as const };
+      expect(mailsSignInCode(made, now)).toBe(true);
+      expect(mailsSignInCode({ ...made, status: 'DISABLED' }, now)).toBe(false);
+      expect(mailsSignInCode({ ...person, passwordChosen: false, signedUpVia: null }, now)).toBe(false);
+    });
+  });
+
+  describe('MUT-1044: the phone\'s create link (ADR-378)', () => {
+    it('the code is its own way in for a chosen password or a code-made account, never for a Malafat-made one', () => {
+      expect(codeIsOwnWayIn({ passwordChosen: true })).toBe(true);
+      expect(codeIsOwnWayIn({ passwordChosen: false, signedUpVia: 'DEVICE_CODE' })).toBe(true);
+      expect(codeIsOwnWayIn({ passwordChosen: false })).toBe(false);
+      expect(codeIsOwnWayIn({ passwordChosen: false, signedUpVia: null })).toBe(false);
+    });
+
+    it('the link token comes from the pepper, the address and the code; the stored digest is the token\'s, as every setup link', () => {
+      const token = deviceSignupToken('pepper-a', 'rana@studio.ps', '123456');
+      expect(token).toMatch(/^[0-9a-f]{64}$/);
+      expect(token).not.toContain('123456');
+      expect(deviceSignupToken('pepper-b', 'rana@studio.ps', '123456')).not.toBe(token);
+      expect(deviceSignupToken('pepper-a', 'omar@studio.ps', '123456')).not.toBe(token);
+      expect(deviceSignupToken('pepper-a', 'rana@studio.ps', '123457')).not.toBe(token);
+      expect(deviceSignupLinkDigest('pepper-a', 'rana@studio.ps', '123456')).toBe(sessionDigest('pepper-a', token));
+      // Neither the code's own digest nor anything a client can send without the pepper.
+      expect(deviceSignupLinkDigest('pepper-a', 'rana@studio.ps', '123456')).not.toBe(signInCodeDigest('pepper-a', 'rana@studio.ps', '123456'));
+      expect(deviceSignupLinkDigest('pepper-a', 'rana@studio.ps', '123456')).not.toBe(sessionDigest('pepper-a', 'device-signup:rana@studio.ps:123456'));
     });
   });
 });

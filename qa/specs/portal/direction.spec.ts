@@ -107,11 +107,13 @@ async function readDrawerFit(page: Page) {
   return { box, sideScroll };
 }
 
-for (const language of ['ar', 'en'] as const) {
-  test(`${language === 'ar' ? 'Arabic' : 'English'} on a phone: a drawer sits wholly on screen, with no sideways scroll`, { tag: `@portal.direction.drawer-phone-${language}` }, async ({ page, step }) => {
+const LANGUAGE_NAME = { ar: 'Arabic', en: 'English', he: 'Hebrew' } as const;
+
+for (const language of ['ar', 'en', 'he'] as const) {
+  test(`${LANGUAGE_NAME[language]} on a phone: a drawer sits wholly on screen, with no sideways scroll`, { tag: `@portal.direction.drawer-phone-${language}` }, async ({ page, step }) => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
-    await step(`Open Change password in ${language === 'ar' ? 'Arabic' : 'English'} on a 375px phone`, async () => {
+    await step(`Open Change password in ${LANGUAGE_NAME[language]} on a 375px phone`, async () => {
       await page.setViewportSize(PHONE);
       await api.open(page, `/p/${OFFICE_A}/expenses?changePassword=true`, language);
     });
@@ -165,6 +167,107 @@ test('Arabic: the receipt review page mirrors, the receipt on the right, and sta
   });
 });
 
+/**
+ * MUT-686: Hebrew, behind VITE_HEBREW_UI (the QA build sets it). The portal is right to left in Hebrew like Arabic, an
+ * email and password still type left to right, and Hebrew letters and ₪ draw in IBM Plex Sans Hebrew, never the system face.
+ * he.json is MUT-1033's; until it lands the portal reads English for Hebrew, so the title is read from whichever exists.
+ */
+const heFile = path.join(portalI18n, 'he.json');
+const heAuthTitle = (JSON.parse(fs.readFileSync(fs.existsSync(heFile) ? heFile : path.join(portalI18n, 'en.json'), 'utf8')) as { hosted: { auth: { title: string } } }).hosted.auth.title;
+
+test('Hebrew: sign-in is right to left, the switch offers all three languages in their own script, email and password type left to right', { tag: '@portal.direction.hebrew-signin' }, async ({ page, step }) => {
+  await step('Open sign-in in Hebrew, signed out', async () => {
+    await page.route('**/v1/**', (route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) }),
+    );
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'he'] as const);
+    await page.goto('/sign-in');
+    await expect(page.getByRole('heading', { level: 1, name: heAuthTitle })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  });
+
+  await step('The switch reads عربي · עברית · EN, with Hebrew pressed', async () => {
+    const buttons = page.getByRole('group').locator('button[lang]');
+    await expect(buttons).toHaveText(['عربي', 'עברית', 'EN']);
+    await expect(page.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Type an email: the fields are left to right and sit on the right', async () => {
+    const email = page.locator('input[type="email"]');
+    await email.fill('nour.haddad@example.com');
+    expect(await readField(email)).toEqual({ direction: 'ltr', dir: 'ltr', side: 'right' });
+    expect(await readField(page.locator('input[autocomplete="current-password"]'))).toEqual({ direction: 'ltr', dir: 'ltr', side: 'right' });
+  });
+
+  await step('The page draws Hebrew and ₪ in IBM Plex Sans Hebrew, and the headings in Frank Ruhl Libre', async () => {
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g, '').trim())).toBe('IBM Plex Sans Hebrew');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontFamily.split(',')[0].replace(/["']/g, '').trim())).toBe('Frank Ruhl Libre');
+    await page.evaluate(() => document.fonts.load('16px "IBM Plex Sans Hebrew"', 'שלום ₪'));
+    expect(await page.evaluate(() => document.fonts.check('16px "IBM Plex Sans Hebrew"', 'שלום ₪'))).toBe(true);
+    await attachScreenshot(page, 'he-portal-signin');
+  });
+});
+
+test('Hebrew: payment and invoice numbers read left to right, and the amount reads in he-IL', { tag: '@portal.direction.hebrew-ledger' }, async ({ page, step }) => {
+  const C1 = customer(0).id;
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    payments: [payment(1, { customerId: C1, amount: '1500.00', number: 'PAY-2026-0001' })],
+    attachments: [attachment(1, { filename: 'invoice-7.pdf', kind: 'INVOICE', customerId: C1, invoiceNumber: 'INV-2026-007' })],
+  });
+
+  await step('Open Payments in Hebrew', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`, 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('table').getByText('PAY-2026-0001')).toBeVisible();
+  });
+
+  await step('The payment number reads PAY-2026-0001 left to right; the amount has Western digits and ₪', async () => {
+    const row = page.getByRole('table').getByRole('row').filter({ hasText: 'PAY-2026-0001' });
+    expect(await readBidi(row.locator('bdi', { hasText: 'PAY-' }))).toMatchObject({ direction: 'ltr', visual: 'PAY-2026-0001' });
+    const amount = await readBidi(row.locator('bdi.hp-amount').first());
+    expect(amount.visual).toMatch(/1,500\.00/);
+    expect(amount.visual).toContain('₪');
+    expect(amount.visual).not.toMatch(/[٠-٩]/);
+    await attachScreenshot(page, 'he-portal-payments');
+  });
+});
+
+test('Hebrew: a Hebrew browser with nothing stored opens in Hebrew, and an Arabic-first browser stays in Arabic', { tag: '@portal.direction.hebrew-default' }, async ({ browser, step }) => {
+  const open = async (locale: string, languages: string[]) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    await page.addInitScript((list) => Object.defineProperty(navigator, 'languages', { get: () => list }), languages);
+    await page.route('**/v1/**', (route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) }),
+    );
+    await page.goto('/sign-in');
+    return { page, context };
+  };
+
+  await step('A browser whose first language is Hebrew: Hebrew, right to left, nothing stored', async () => {
+    const { page, context } = await open('he-IL', ['he-IL', 'en-US']);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(await page.evaluate((key) => localStorage.getItem(key), PORTAL_LANGUAGE_KEY)).toBeNull();
+    await context.close();
+  });
+
+  await step('Hebrew only second: Arabic', async () => {
+    const { page, context } = await open('ar-PS', ['ar-PS', 'he-IL']);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await context.close();
+  });
+
+  await step('English first: Arabic, as before', async () => {
+    const { page, context } = await open('en-US', ['en-US']);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await context.close();
+  });
+});
+
 /** MUT-587: Arabic month names, Levantine (what every Arabic date must use) and Gregorian (what none may). */
 const LEVANTINE_MONTH = /كانون|شباط|آذار|نيسان|أيار|حزيران|تموز|آب|أيلول|تشرين/;
 const GREGORIAN_MONTH = /يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر/;
@@ -207,5 +310,41 @@ test('Arabic: dates name the Levantine months (كانون الثاني, not ين
     await dialog.getByRole('button', { name: 'إغلاق حسابي' }).click();
     await expect(page.getByRole('heading', { name: 'حسابك قيد الإغلاق' })).toBeVisible();
     await expectLevantineDates(page, 'ar-portal-closing-day');
+  });
+});
+
+/** The date field's shown text and where its icon sits, read from the browser (the native text must be invisible). */
+async function readDateField(page: Page, id: string) {
+  return page.locator(`#${id}`).evaluate((input) => {
+    const wrap = input.closest('.date-input')!;
+    const face = wrap.querySelector('.date-input-face')!;
+    const icon = wrap.querySelector('.date-input-icon')!.getBoundingClientRect();
+    const box = input.getBoundingClientRect();
+    return {
+      value: (input as HTMLInputElement).value,
+      face: (face.textContent ?? '').replace(/[‎‏]/g, ''),
+      nativeText: getComputedStyle(input).color,
+      icon: icon.left - box.left < box.right - icon.right ? 'left' : 'right',
+    };
+  });
+}
+
+test('A date field shows its day in the portal’s language, never the browser’s', { tag: '@portal.direction.date-fields' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+
+  await step('Open a new expense in Arabic and set its date to 24 November 2026: it reads 24/11/2026, icon on the left', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'ar');
+    await page.locator('#expense-date').fill('2026-11-24');
+    await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText(/24.?\/11.?\/2026/);
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
+    await attachScreenshot(page, 'ar-portal-date-field');
+  });
+
+  await step('Open a new expense in English and set the same date: it reads Nov 24, 2026, icon on the right', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'en');
+    await page.locator('#expense-date').fill('2026-11-24');
+    await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText('Nov 24, 2026');
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
+    await attachScreenshot(page, 'en-portal-date-field');
   });
 });

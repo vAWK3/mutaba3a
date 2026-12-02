@@ -48,3 +48,45 @@
   font-style: normal;
   font-display: swap;
 }
+
+/* MUT-686 (D5): Hebrew. Thmanyah has no Hebrew letters and no ₪, so these faces sit after it in every stack, in every
+ * language, which also fixes the ₪ that fell back to the system font in Arabic and English. Both families are OFL.
+ * The files are the ones the server bundles for its PDFs (server/assets/fonts/pdf), copied unmodified, so nothing is
+ * downloaded and there is no CDN. unicode-range makes a page fetch a file only when it draws a Hebrew letter, a Hebrew
+ * point or ₪ (U+20AA). The family has a Regular and a SemiBold: Medium reads as Regular, Bold as SemiBold. */
+@font-face {
+  font-family: "IBM Plex Sans Hebrew";
+  src: url("../../assets/fonts/he/IBMPlexSansHebrew-Regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Hebrew";
+  src: url("../../assets/fonts/he/IBMPlexSansHebrew-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+/* The Hebrew heading face (Basel, 2026-12-02: Frank Ruhl Libre). Regular and Bold only; headings are 700. */
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  src: url("../../assets/fonts/he/FrankRuhlLibre-Regular.ttf") format("truetype");
+  font-weight: 300 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  src: url("../../assets/fonts/he/FrankRuhlLibre-Bold.ttf") format("truetype");
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}

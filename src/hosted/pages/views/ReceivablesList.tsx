@@ -22,6 +22,7 @@ import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { NoMatch, PageHeader, ShowMore, StatusBadge, useBackTo } from './shared';
+import type { Language } from '../../../lib/i18n/types';
 
 /**
  * Receivables (hosted-portal.md §7.3): what each client owes. Open by default.
@@ -60,7 +61,7 @@ interface ReceivableRow {
 const takesExternal = (r: ReceivableRow) => !r.issuedHere;
 const grossOf = (r: ReceivableRow) => r.gross;
 
-function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: 'en' | 'ar', profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
+function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
   return items.map((r) => ({
     id: r.id,
     client: customers.get(r.customerId)?.name ?? '—',

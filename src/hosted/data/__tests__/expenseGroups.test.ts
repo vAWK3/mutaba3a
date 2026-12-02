@@ -91,6 +91,9 @@ describe('calendar helpers', () => {
     expect(weekStart('2026-10-07', 'ar')).toBe('2026-10-03');
     expect(weekStart('2026-10-07', 'en')).toBe('2026-10-05');
     expect(weekStart('2026-10-05', 'en')).toBe('2026-10-05');
+    // MUT-686: Hebrew weeks start on Sunday
+    expect(weekStart('2026-10-07', 'he')).toBe('2026-10-04');
+    expect(weekStart('2026-10-04', 'he')).toBe('2026-10-04');
   });
 });
 

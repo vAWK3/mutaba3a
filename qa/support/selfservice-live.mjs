@@ -61,7 +61,7 @@ const OPERATOR_DIGEST_ADDRESS = 'qa-operator-digest@business.example';
 const APP_ASSOCIATION_VARS = ['APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'ANDROID_PACKAGE_NAME', 'ANDROID_SHA256_FINGERPRINTS'];
 /** Anything mail- or signup-shaped in the operator's shell would change what the QA server does. */
 /** MUT-441: the reader is this env's own (an in-process read on the QA sidecar), never a queue or a shell's sidecar. */
-const RECEIPT_READING_VARS = ['RECEIPTS_LIBRARY', 'SERVER_OCR', 'OCR_URL', 'READ_QUEUE', 'API_ORIGIN', 'READ_INVOKER_SA', 'SWEEP_INVOKER_SA', 'READ_OIDC_AUDIENCE', 'QA_READ_DELAY_MS', 'RECEIPT_AI', 'RECEIPT_AI_FAKE', 'RECEIPT_AI_RECHECK_THRESHOLD', 'VERTEX_PROJECT', 'VERTEX_LOCATION', 'RECEIPT_AI_MODEL', 'RECEIPT_AI_ESCALATION_MODEL'];
+const RECEIPT_READING_VARS = ['RECEIPTS_LIBRARY', 'SERVER_OCR', 'OCR_URL', 'READ_QUEUE', 'API_ORIGIN', 'READ_INVOKER_SA', 'SWEEP_INVOKER_SA', 'READ_OIDC_AUDIENCE', 'QA_READ_DELAY_MS', 'RECEIPT_AI', 'RECEIPT_AI_FAKE'];
 const SELF_SERVICE_VARS = ['WEBAUTHN_RP_ID', 'WEBAUTHN_ORIGINS', 'MAILER', 'TURNSTILE_SECRET', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'MAIL_FROM_ADDRESS', 'MAIL_REPLY_TO', 'SELF_SIGNUP_ENABLED', 'EMAIL_DOMAIN_CHECKER', 'OPERATOR_ALERT_EMAIL', 'OAUTH_DERIVE_KEY'];
 const cleanEnv = (env) =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !APP_ASSOCIATION_VARS.includes(name) && !SELF_SERVICE_VARS.includes(name) && !RECEIPT_READING_VARS.includes(name)));
@@ -200,11 +200,14 @@ async function main() {
       PAID_HARD_CAPS: 'true',
       TWO_FACTOR_ISSUING_GATE_ENABLED: 'true',
       ACCOUNTANT_PROVISIONING: 'true',
+      // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).
+      PARTNER_PROGRAM: 'true',
+      DEVICE_SIGNUP: 'true',
       // MUT-1009/1010 (epic MUT-1006): AI receipt reading on the fake model (server/src/receipts/ai/fake-model.ts: never calls
       // out; config refuses it on production and staging). It needs SERVER_OCR, so it is on only with the sidecar. Only a
       // person who turned it on, on Solo, Business or Firm, is read with it (the gate, MUT-1013); for everyone else the
       // reads are the OCR's alone, as before. Anyone on those plans also sees You › App's switch and the review's offer.
-      ...(ocr ? { SERVER_OCR: 'true', OCR_URL, QA_READ_DELAY_MS: String(READ_DELAY_MS), RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' } : {}),
+      ...(ocr ? { SERVER_OCR: 'true', OCR_URL, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true', QA_READ_DELAY_MS: String(READ_DELAY_MS) } : {}),
     },
   });
   const stop = (code = 0) => {
