@@ -36508,6 +36508,8 @@ export interface components {
             reference: string | null;
             receiptNumber: string | null;
             notForInvoice: boolean;
+            /** @description MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.237.0-mut412. */
+            hasDocument?: boolean;
             notes: string | null;
             status: components["schemas"]["PaymentStatus"];
             /** Format: date-time */

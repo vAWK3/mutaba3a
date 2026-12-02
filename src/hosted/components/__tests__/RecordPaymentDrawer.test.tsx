@@ -92,13 +92,13 @@ afterEach(() => {
 describe('RecordPaymentDrawer counts a confirmed payment (MUT-155, ADR-090)', () => {
   beforeEach(() => trackPortal.mockClear());
 
-  it('sends payment_recorded with only the currency, after the server confirms', async () => {
+  it('sends payment_recorded with the currency, one entry and the surface (no amount, no client), after the server confirms (MUT-1025)', async () => {
     stub();
     const { onSettled, user } = renderDrawer();
     await screen.findByLabelText('Amount (ILS)');
     await user.click(save());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('payment_recorded', { currency: 'ILS' });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('payment_recorded', { currency: 'ILS', entries: 1, surface: 'portal' });
   });
 
   it('counts nothing when the settle fails', async () => {

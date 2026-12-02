@@ -443,7 +443,7 @@ export function paymentOriginWire(origin: PaymentOrigin): PaymentOriginWire {
   return origin === 'CAPTURE' ? 'capture' : origin === 'ISSUED_DOCUMENT' ? 'issued_document' : 'integration';
 }
 
-export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType<typeof serializeAllocation>>, replacedByPaymentId: string | null, capturedBy: CapturedBy | null, refundedMinor = 0n) {
+export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType<typeof serializeAllocation>>, replacedByPaymentId: string | null, capturedBy: CapturedBy | null, refundedMinor = 0n, hasDocument?: boolean) {
   return {
     id: p.id,
     number: p.number,
@@ -465,6 +465,8 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     reference: p.reference,
     receiptNumber: p.receiptNumber,
     notForInvoice: p.notForInvoice,
+    // MUT-412: only the payments reads know it (one lookup each); an embedded payment leaves it out.
+    ...(hasDocument === undefined ? {} : { hasDocument }),
     notes: p.notes,
     status: p.status,
     reversedAt: iso(p.reversedAt),

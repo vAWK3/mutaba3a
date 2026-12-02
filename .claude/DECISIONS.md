@@ -3757,6 +3757,12 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **Symbols.** The iOS lane uploads gym's dSYM zip (the extensions' dSYMs) after the existing upload; first exercised on MUT-413's release.
 - **Open.** The widget memory budget (D2: under 20 MB peak with Sentry on, else widgets are excluded) and the forced-crash proof per extension (D6) wait for a simulator session with Basel's taps.
 
+**Amendment 14 (user geography, MUT-1023, 2026-12-02)**: events carried a city and country the contract never asked for.
+- **Cause.** Sentry derives `user.geo` from the connection's IP on its servers, even when the SDK sends no IP and the project's "Prevent Storing of IP Addresses" is on (Sentry docs, Server-Side Scrubbing > Geographic Information). Only an Advanced Data Scrubbing rule removes it.
+- **Rule.** Each `mutaba3a-api`, `-web`, `-landing` and `-flutter` project gets **Remove** · **Anything** · from `$user.geo.**`. It is account configuration, recorded in INFRA §1 and guarded by the daily Sentry settings check (MUT-935); it covers native crashes, which skip our scrubbers.
+- **Code.** The scrubbers already keep only `id` from `user` (`allowedUserKeys`), so `geo` never left the SDKs; fixtures (contract 1.4.0) now carry a `user.geo` on every surface to keep that true.
+- **Privacy text.** No change: it never claimed location.
+
 ## ADR-092: The Phone Sends Its Opt-In Counts Through Its Own Small Dart Client, Not posthog_flutter
 
 **Status**: Accepted (2026-10-17, MUT-157; auto-decided on the recommended option at Basel's request, C1)
