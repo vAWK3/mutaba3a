@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
-import { ApiError } from '../errors.js';
+import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
@@ -1083,7 +1083,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         // Duck-typed: the signer's error class is Node-only and this file also runs in the browser (it has no PDFs there).
         const setup = error instanceof Error && error.name === 'SigningSetupError' ? (error as Error & { reason?: string }).reason : undefined;
         if (setup) throw new ApiError('SIGNING_NOT_CONFIGURED', 'Signed documents are not available on this server until its signing certificate is fixed; nothing was sent', { reason: setup });
-        throw new ApiError('SIGNING_UNAVAILABLE', `The document could not be signed, so nothing was sent. ${retry}`);
+        throw new ApiError('SIGNING_UNAVAILABLE', `The document could not be signed, so nothing was sent. ${retry}`, undefined, { cause: signingFailureCause(error) });
       }
     }
 

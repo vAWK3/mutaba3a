@@ -226,8 +226,8 @@ export class ApiError extends Error {
   readonly status: ContentfulStatusCode;
   readonly details: unknown;
 
-  constructor(code: ErrorCode, message: string, details?: unknown) {
-    super(message);
+  constructor(code: ErrorCode, message: string, details?: unknown, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'ApiError';
     this.code = code;
     this.status = ERROR_CODES[code] as ContentfulStatusCode;
@@ -259,4 +259,34 @@ export function ownedProfileConflict(organization: { personalOwnerUserId: string
 /** MUT-565 (ADR-251): one wording for both places the Accountant plan is needed (accept and selectProfile). */
 export function accountantPlanRequired(details: { profileId: string; freeLimit: number } | { freeLimit: number; active: number; inviteExpiresAt: string }): ApiError {
   return new ApiError('ACCOUNTANT_PLAN_REQUIRED', `You read ${details.freeLimit} client books for free; the Accountant plan opens more`, details);
+}
+
+/** MUT-863: where in the signing path a failure happened. */
+export type SigningStage = 'kms' | 'certificate' | 'chain' | 'timestamp' | 'unknown';
+
+/**
+ * MUT-863: why a SIGNING_UNAVAILABLE happened, as two short labels the report can group on. The provider's own error
+ * (its message can quote the document or a name) never goes in: `stage` and `code` are derived, never copied text.
+ */
+export class SigningFailureCause extends Error {
+  constructor(
+    readonly stage: SigningStage,
+    /** The provider's error code or the error's class name; letters, digits and `_.-` only, at most 40. */
+    readonly code: string,
+  ) {
+    super(`signing ${stage} failed (${code})`);
+    this.name = 'SigningFailureCause';
+  }
+}
+
+const SAFE_CODE = /^[A-Za-z0-9_.-]{1,40}$/;
+
+/** The stage and code of a signer error, from its class, its `code` and the wording of the signer's own messages. */
+export function signingFailureCause(error: unknown): SigningFailureCause {
+  const record = typeof error === 'object' && error !== null ? (error as { name?: unknown; code?: unknown; message?: unknown }) : {};
+  const candidates = [record.code, record.name];
+  const code = candidates.map((value) => (typeof value === 'number' ? String(value) : value)).find((value): value is string => typeof value === 'string' && SAFE_CODE.test(value)) ?? 'unknown';
+  const text = typeof record.message === 'string' ? record.message : '';
+  const stage: SigningStage = /time-?stamp/i.test(text) ? 'timestamp' : /\bKMS\b/.test(text) ? 'kms' : /chain/i.test(text) ? 'chain' : /certificate/i.test(text) ? 'certificate' : 'unknown';
+  return new SigningFailureCause(stage, code);
 }
