@@ -26,6 +26,8 @@ export interface EmailLinkRequest {
 interface EmailLinkFormProps {
   action: TurnstileAction;
   title: string;
+  /** A chip above the title (MUT-1019: "Invited by your accountant"). */
+  eyebrow?: string | undefined;
   lead: string;
   submitLabel: string;
   initialEmail: string;
@@ -43,7 +45,7 @@ const NOT_ACCEPTED_KEYS: Record<NotAcceptedReason, string> = {
   other: 'hosted.selfService.refused.other',
 };
 
-export function EmailLinkForm({ action, title, lead, submitLabel, initialEmail, send, onSent, onClosed, children }: EmailLinkFormProps) {
+export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, send, onSent, onClosed, children }: EmailLinkFormProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -125,6 +127,7 @@ export function EmailLinkForm({ action, title, lead, submitLabel, initialEmail, 
 
   return (
     <form className="hp-card hp-signin-card" noValidate onSubmit={onSubmit}>
+      {eyebrow && <p className="hp-join-chip">{eyebrow}</p>}
       <h1>{title}</h1>
       <p className="hp-setup-lead">{lead}</p>
 

@@ -1765,6 +1765,10 @@
       "haveAccount": "Already have an account?",
       "signIn": "Sign in"
     },
+    "join": {
+      "invited": "Invited by your accountant",
+      "apps": "Apps"
+    },
     "signup": {
       "title": "Create your account",
       "lead": "Enter your email.",

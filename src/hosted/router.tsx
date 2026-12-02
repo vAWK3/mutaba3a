@@ -7,6 +7,7 @@ import { SetupPage } from './pages/auth/SetupPage';
 import { MalafatOfficePage } from './pages/auth/malafat/MalafatOfficePage';
 import { MalafatReturnPage } from './pages/auth/malafat/MalafatReturnPage';
 import { SignupPage } from './pages/auth/SignupPage';
+import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
 import { ReceivePage } from './pages/carry-over/ReceivePage';
@@ -152,6 +153,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   /** MUT-368: the two self-service doors, public like sign-in; each asks GET /v1/self-service whether it is open. */
   const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage });
+  /** MUT-1019: a partner's link; public, signed-out only, the code only in memory. */
+  const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/join/$code', component: JoinPage });
   const recoverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/recover', component: RecoverPage });
 
   /** MUT-291: public like sign-in. The old address's carry-over page, and the new address's receiver. */
@@ -632,6 +635,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     malafatRoute,
     malafatReturnRoute,
     signupRoute,
+    joinRoute,
     recoverRoute,
     carryOverRoute,
     carryOverReceiveRoute,

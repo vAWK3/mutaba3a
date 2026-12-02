@@ -2632,3 +2632,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-category-archived { margin-top: var(--space-6); }
 .hp-category-archived-title { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: 0; }
 .hp-category-row-archived .hp-passkey-name { color: var(--muted); }
+
+/* MUT-1019: /join, the invitation chip above the title and the store links below the form (phone-width only). */
+.hp-join-chip { align-self: flex-start; margin: 0 0 var(--space-2); padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--surface-muted, rgba(0, 0, 0, 0.05)); color: var(--muted); font-size: var(--text-label); }
+.hp-join-badges { display: none; list-style: none; margin: 0; padding: 0; gap: var(--space-3); justify-content: center; flex-wrap: wrap; }
+.hp-join-badges a { min-height: 44px; }
+@media (max-width: 640px) { .hp-join-badges { display: flex; } }
