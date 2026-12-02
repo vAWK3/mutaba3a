@@ -544,7 +544,7 @@ function domainMoveRedirects(): Plugin {
 export function seoFileSources(
   origin: string,
   termsVersions: readonly string[],
-  help: Pick<HelpCatalog, "pages" | "languages"> = { pages: [], languages: [] },
+  help: Pick<HelpCatalog, "pages" | "languages" | "lastReviewed" | "firstReviewed"> = { pages: [], languages: [], lastReviewed: () => null, firstReviewed: () => null },
 ): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
   const pages = sitePages({ termsVersions, help: helpSeoPages(help) });

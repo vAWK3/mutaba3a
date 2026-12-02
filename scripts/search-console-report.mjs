@@ -2,7 +2,7 @@
 // MUT-693: the monthly Search Console report for the website.
 //
 //   node scripts/search-console-report.mjs --month 2026-12 [--dry-run] [--key <service-account.json>]
-//        [--site sc-domain:mtb3a.com] [--targets docs/seo/target-queries.txt] [--out docs/seo/reports]
+//        [--site sc-domain:<apex>] [--targets docs/seo/target-queries.txt] [--out docs/seo/reports]
 //
 // Read only (webmasters.readonly). Writes docs/seo/reports/YYYY-MM.md: pages with impressions, and per language
 // (from the page path: /en/, /he/, else ar) the impressions and clicks per query, the target queries first.
@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_KEY = join(homedir(), 'Work/_keys/barmajiyat/search-console.json');
-const DEFAULT_SITE = 'sc-domain:mtb3a.com';
+// The apex comes from the one hosts file (MUT-326), never written here.
+const DEFAULT_SITE = `sc-domain:${JSON.parse(readFileSync(join(ROOT, 'config/hosts.json'), 'utf8')).production.domain}`;
 const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 const API = 'https://www.googleapis.com/webmasters/v3/sites';
 
@@ -116,9 +117,9 @@ export function renderReport({ month, site, summary, limit = 25, dryRun = false 
 
 /** A built-in sample for `--dry-run`. */
 export const SAMPLE_ROWS = [
-  { keys: ['ما هو رقم التخصيص', 'https://mtb3a.com/help/what-is-an-allocation-number'], clicks: 3, impressions: 120 },
-  { keys: ['מספר הקצאה', 'https://mtb3a.com/he/help/what-is-an-allocation-number'], clicks: 1, impressions: 80 },
-  { keys: ['allocation number', 'https://mtb3a.com/en/help/what-is-an-allocation-number'], clicks: 0, impressions: 15 },
+  { keys: ['ما هو رقم التخصيص', 'https://example.com/help/what-is-an-allocation-number'], clicks: 3, impressions: 120 },
+  { keys: ['מספר הקצאה', 'https://example.com/he/help/what-is-an-allocation-number'], clicks: 1, impressions: 80 },
+  { keys: ['allocation number', 'https://example.com/en/help/what-is-an-allocation-number'], clicks: 0, impressions: 15 },
 ];
 
 const b64url = (input) => Buffer.from(input).toString('base64url');

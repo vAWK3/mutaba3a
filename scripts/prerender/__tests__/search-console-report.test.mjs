@@ -16,10 +16,10 @@ test('monthRange and previousMonth', () => {
 });
 
 test('languageOfPage reads the language from the path', () => {
-  assert.equal(languageOfPage('https://mtb3a.com/help/x'), 'ar');
-  assert.equal(languageOfPage('https://mtb3a.com/en/help/x'), 'en');
-  assert.equal(languageOfPage('https://mtb3a.com/he'), 'he');
-  assert.equal(languageOfPage('https://mtb3a.com/helpful'), 'ar');
+  assert.equal(languageOfPage('https://example.com/help/x'), 'ar');
+  assert.equal(languageOfPage('https://example.com/en/help/x'), 'en');
+  assert.equal(languageOfPage('https://example.com/he'), 'he');
+  assert.equal(languageOfPage('https://example.com/helpful'), 'ar');
 });
 
 test('summarize: per language, targets first, then impressions; targets without impressions listed', () => {

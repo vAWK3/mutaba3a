@@ -288,7 +288,7 @@ describe('vite.config', () => {
         citesRule: false,
         related: [],
       });
-      const help = { pages: [page('with-hebrew', true), page('without-hebrew', false)], languages: ['ar', 'en', 'he'] as const };
+      const help = { pages: [page('with-hebrew', true), page('without-hebrew', false)], languages: ['ar', 'en', 'he'] as const, lastReviewed: () => null, firstReviewed: () => null };
       const files = seoFileSources('https://example.com', [], help as never);
       expect(files['sitemap.xml']).toContain('<loc>https://example.com/he/help/with-hebrew</loc>');
       expect(files['sitemap.xml']).not.toContain('<loc>https://example.com/he/help/without-hebrew</loc>');
