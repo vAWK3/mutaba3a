@@ -2,7 +2,8 @@
   "landing": {
     "skipToContent": "Skip to main content",
     "meta": {
-      "title": "MTB3A — Log it before you forget it"
+      "title": "MTB3A — Log it before you forget it",
+      "description": "Who owes you, who has paid, and your invoices, receipts and expenses, per currency. On your phone and in your portal."
     },
     "header": {
       "signIn": "Sign in",
@@ -25,13 +26,13 @@
       "ctaSignIn": "Sign in",
       "ctaIos": "iPhone, on the App Store",
       "ctaAndroid": "Android, on Google Play",
-      "altNoteStarter": "Starter is free. No card.",
+      "altNoteStarter": "Starter is free.",
       "ctaStarter": "Start free"
     },
     "chapters": {
       "clients": {
         "title": "Every client on one page.",
-        "body": "What you did, what they owe, when they last paid."
+        "body": "What you did, what they owe, when they last paid, and a statement to send."
       },
       "payment": {
         "title": "Paid? Two taps.",
@@ -50,7 +51,7 @@
         "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
       },
       "accountant": {
-        "title": "Your accountant reads. Nothing changes.",
+        "title": "Your accountant reads along.",
         "body": "Invite them read-only or send a PIN link. End access any time."
       }
     },
@@ -66,8 +67,6 @@
       "business3": "Consulting Office",
       "today": "Today",
       "vendor": "Office Supplies Co.",
-      "supplier1": "Light Print House",
-      "supplier2": "Modern Timber Co.",
       "fuel": "Fuel station",
       "hosting": "Hosting plan"
     },
@@ -86,13 +85,12 @@
       "appsLabel": "The app",
       "appsIos": "iPhone, on the App Store",
       "appsAndroid": "Android, on Google Play",
-      "noteStarter": "No card needed.",
       "leadStarter": "Start on Starter, free. Move to Solo, Business or Firm when you need more.",
       "starterCta": "Start free"
     },
     "phone": {
       "title": "Log it on your phone. Follow it in your portal.",
-      "body": "The phone app is for logging: an income or an expense in seconds, even with no signal, or a photo of a receipt that we read for you. The portal, your hosted account in a browser, is where you see it all: every client, what they owe and what they’ve paid, on any computer.",
+      "body": "The phone app is for logging: an income or an expense in seconds, even offline, or a photo of a receipt that we read for you. The portal, your hosted account in a browser, is where you see it all: every client, what they owe and what they’ve paid, on any computer.",
       "hint": "One account for both.",
       "hintLink": "Request an account",
       "hintLinkOpen": "Create an account",
@@ -118,13 +116,13 @@
       "headline": "Questions",
       "free": {
         "q": "Is there a free plan?",
-        "a": "No. Request an account and we'll reply with an offer.",
-        "aOpen": "No. You can create an account with your email address, or request one and we'll reply with an offer for your organization.",
-        "aStarter": "Yes, Starter, with no card: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more."
+        "a": "Plans are by offer: request an account and we'll reply with one.",
+        "aOpen": "Plans are by offer: create an account with your email address, or request one and we'll reply with an offer for your organization.",
+        "aStarter": "Yes, Starter: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more."
       },
       "try": {
         "q": "Can I try it without an account?",
-        "a": "Yes. Open the portal and choose Try it on this device. Your records stay in that browser only and nothing is sent to us, so download a copy from Your data. They don't move into an account later."
+        "a": "Yes. Open the portal and choose Try it on this device. Your records stay in that browser, so download a copy from Your data. They don't move into an account later."
       },
       "invoices": {
         "q": "Can I issue invoices and receipts?",
@@ -132,11 +130,15 @@
       },
       "receipts": {
         "q": "Can it read my receipts?",
-        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal: vendor, date, amount and currency are filled in, and you check them before saving. Your receipts are read on our own servers. If you turn on AI reading, receipts with missing fields are also read by an AI model in the EU."
+        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal: vendor, date, amount and currency are filled in, and you check them before saving. Your receipts are read on our own servers. If you turn it on in Settings, a second reading, in the EU, fills the fields that are still missing."
+      },
+      "bills": {
+        "q": "Can I track what I owe my suppliers?",
+        "a": "Yes. Supplier bills show what is due, and you record each payment."
       },
       "accountant": {
         "q": "Can my accountant see my books?",
-        "a": "Yes, without changing anything. Invite them by email to read a profile, or create a PIN link for the months you choose. End access whenever you like."
+        "a": "Yes. Invite them by email to read a profile, or create a PIN link for the months you choose. End access whenever you like."
       },
       "businesses": {
         "q": "Can I track more than one business?",
@@ -153,11 +155,11 @@
       },
       "backup": {
         "q": "How do I back up, or move to another device?",
-        "a": "With an account, there's nothing to do — your account is the backup. Sign in on a new device and everything you've logged is already there. Without an account, download your records from Your data and restore the file on the other device."
+        "a": "With an account, your account is the backup. Sign in on a new device and everything you've logged is already there. In Try it on this device, download your records from Your data and restore the file on the other device."
       },
       "phone": {
         "q": "Does it work offline, or on my phone?",
-        "a": "The portal works in any browser. The phone app logs with no signal and uploads when the connection is back."
+        "a": "The portal works in any browser. The phone app logs offline and uploads when the connection is back."
       },
       "signin": {
         "q": "How do I protect my account?",
@@ -317,17 +319,9 @@
     "soon": {
       "title": "Soon in MTB3A",
       "tag": "Soon",
-      "bills": {
-        "title": "Supplier bills",
-        "body": "What you owe, what's due, record a payment."
-      },
       "bankStatement": {
         "title": "Bank and card statements",
         "body": "We read the statement into entries."
-      },
-      "clientStatements": {
-        "title": "Client statements",
-        "body": "PDF, CSV, and a live link your client opens."
       }
     },
     "mock": {
@@ -349,20 +343,9 @@
         "vat": "VAT",
         "total": "Total"
       },
-      "bills": {
-        "title": "We owe",
-        "late": "10 days late",
-        "dueSoon": "Due in 5 days"
-      },
       "import": {
         "title": "Card statement · {from}–{to}",
         "add": "Add 3 entries"
-      },
-      "clientStatement": {
-        "title": "Statement · {client}",
-        "pdf": "PDF",
-        "csv": "CSV",
-        "link": "Live link"
       }
     }
   }

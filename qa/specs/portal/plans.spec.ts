@@ -15,7 +15,7 @@ const CHECKOUT = /^\/v1\/billing\/checkout-session$/;
 async function seePlans(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   await openYou(page, 'account');
   await youRow(page, language === 'ar' ? 'الاشتراك' : 'Billing').click();
-  await page.getByRole('button', { name: language === 'ar' ? 'اطّلع على الخطط' : 'See plans' }).click();
+  await page.getByRole('button', { name: language === 'ar' ? 'اطّلع على برامج الاشتراك' : 'See plans' }).click();
   return page.getByRole('dialog', { name: language === 'ar' ? 'اشترك' : 'Subscribe' });
 }
 

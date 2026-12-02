@@ -113,11 +113,11 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
   const api = seed(true);
   const other = await page.context().newPage();
 
-  await step('Open Payments in this tab and Receivables in another', async () => {
+  await step('Open Payments in this tab and the Owed list in another', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await expect(page.getByRole('table', { name: 'Payments' })).toContainText('PAY-0001');
     await api.open(other, `/p/${OFFICE_A}/receivables?status=SETTLED`);
-    await expect(other.getByRole('table', { name: 'Receivables' })).toBeVisible();
+    await expect(other.getByRole('table', { name: 'Owed' })).toBeVisible();
   });
 
   await step('Sign out in the other tab', async () => {
@@ -139,9 +139,9 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
 test('A session that expires mid-use goes to sign-in and returns to the same view', { tag: '@portal.session.expired' }, async ({ page, step }) => {
   const api = seed(true);
 
-  await step('Open Receivables signed in', async () => {
+  await step('Open the Owed list signed in', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Receivables' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
 
   await step('The session expires on the server; choose Settled', async () => {
@@ -160,6 +160,6 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
   await step('Sign in: back on settled receivables', async () => {
     await signIn(page);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/receivables\\?status=SETTLED$`));
-    await expect(page.getByRole('table', { name: 'Receivables' })).toContainText('Paid');
+    await expect(page.getByRole('table', { name: 'Owed' })).toContainText('Paid');
   });
 });

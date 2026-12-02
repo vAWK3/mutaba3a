@@ -111,7 +111,7 @@ export const REFUND_NOTE = { en: 'Refund with a credit note', ar: 'مبلغ مُ
 
 export const SOURCE_LABELS = {
   CAPTURE: { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' },
-  INTEGRATION: { en: 'Malafat', ar: 'ملفات', he: 'Malafat' },
+  INTEGRATION: { en: 'Malafat', ar: 'Malafat', he: 'Malafat' },
   ISSUED_DOCUMENT: { en: 'Issued document', ar: 'مستند صادر', he: 'מסמך שהופק' },
 } as const satisfies Record<string, Words>;
 

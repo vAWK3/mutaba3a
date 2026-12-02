@@ -147,7 +147,7 @@ describe('the unclaimed sweep’s phone push (MUT-780, ADR-352)', () => {
     expect(await read(await sweep(h))).toMatchObject({ reminded: 1, digests: 1, pushed: 1, failed: 0 });
     expect(sender.deliveries).toHaveLength(1);
     const [sent] = sender.deliveries;
-    expect(sent).toMatchObject({ platform: 'ios', token: 'fcm-token-1', title: 'MTB3A', body: '1 customer hasn’t claimed their account', data: { kind: 'unclaimed_digest', customerUserId: customerId } });
+    expect(sent).toMatchObject({ platform: 'ios', token: 'fcm-token-1', title: 'MTB3A', body: '1 client hasn’t claimed their account', data: { kind: 'unclaimed_digest', customerUserId: customerId } });
     expect(JSON.stringify(sent)).not.toMatch(/Samer|Caf|@cafe-nour/);
 
     expect(await read(await sweep(h))).toMatchObject({ reminded: 0, digests: 0, pushed: 0 });
@@ -162,7 +162,7 @@ describe('the unclaimed sweep’s phone push (MUT-780, ADR-352)', () => {
     await addCustomer(h, accountant);
     h.setNow(new Date(t0 + 3 * DAY + 60_000));
     await sweep(h);
-    expect(sender.deliveries[0]).toMatchObject({ platform: 'android', title: 'متابعة', body: 'زبون واحد لم يستلم حسابه' });
+    expect(sender.deliveries[0]).toMatchObject({ platform: 'android', title: 'متابعة', body: 'عميل واحد لم يستلم حسابه' });
   });
 
   it('sends nothing when push is dark or the accountant has no device, and counts a refusing platform as failed work, not a failed run', async () => {

@@ -35,10 +35,10 @@ describe('faqFor', () => {
 
   it('asks in the page order, and no longer asks about trying it or backing up', () => {
     expect(ids({ signupOpen: true, starter: true })).toEqual([
-      'free', 'invoices', 'receipts', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
+      'free', 'invoices', 'receipts', 'bills', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
     ]);
     expect(ids({ signupOpen: true, starter: false })).toEqual([
-      'free', 'receipts', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
+      'free', 'receipts', 'bills', 'accountant', 'businesses', 'currencies', 'signin', 'data', 'phone',
     ]);
   });
 

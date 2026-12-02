@@ -1,6 +1,6 @@
 app: portal
 area: ledger
-title: Receivables, payments and documents
+title: The Owed list, payments and documents
 tier: secondary
 # The portal's read lists (hosted-portal.md §7.3): filters in the URL, the shared table.
 paths:
@@ -13,12 +13,12 @@ paths:
   - src/hosted/pages/views/shared.tsx
 features:
   - id: receivables
-    title: Receivables opens on what is still open; Settled, All, client, matter and currency filters narrow it in the URL, and Clear filters undoes them
+    title: The Owed list opens on what is still open; Settled, All, client, matter and currency filters narrow it in the URL, and Clear filters undoes them
     tier: secondary
     paths:
       - src/hosted/pages/views/ReceivablesList.tsx
     steps:
-      - Open Receivables
+      - Open the Owed list
       - Choose Settled, then All
       - Pick a client, then the currency USD
       - Clear filters
@@ -56,14 +56,14 @@ features:
       - Download hands the signed storage URL to the browser as a download and the page stays
       - The Type filter sends kind=RECEIPT
   - id: read-only
-    title: On a Malafat-fed profile, Receivables and Payments say Malafat records income there and offer no Add income or Record payment, even from a link
+    title: On a Malafat-fed profile, the Owed list and Payments say Malafat records income there and offer no Add income or Record payment, even from a link
     tier: secondary
     paths:
       - src/hosted/components/ReadOnlyNotice.tsx
       - src/hosted/data/incomeAffordances.ts
       - src/hosted/components/IncomeDrawerHost.tsx
     steps:
-      - Open Receivables on a Malafat-fed firm, then Payments
+      - Open the Owed list on a Malafat-fed firm, then Payments
       - Open Payments with ?newIncome=received
       - Open Payments on an owned profile
     expect:

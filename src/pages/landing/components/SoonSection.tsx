@@ -1,17 +1,16 @@
 import type { ReactNode } from 'react';
 import { useT } from '../../../lib/i18n';
 import { LandingScene } from './LandingScene';
-import { BillsMock, ClientStatementMock, StatementImportMock } from './mocks';
+import { StatementImportMock } from './mocks';
 
 const SOON_ITEMS: readonly { id: string; visual: ReactNode }[] = [
-  { id: 'bills', visual: <BillsMock /> },
   { id: 'bankStatement', visual: <StatementImportMock /> },
-  { id: 'clientStatements', visual: <ClientStatementMock /> },
 ];
 
 /**
- * What is coming (2026-11 refresh): three things that are built but not released, each tagged Soon so none reads as
- * live. The three items are listed here, in page order, and nowhere else; a released one moves to a chapter.
+ * What is coming: bank and card statements, built but not released, tagged Soon so it never reads as live. Supplier
+ * bills and client statements went live in web 0.6.0 and moved to the chapters and the FAQ (MUT-1046). The items are
+ * listed here, in page order, and nowhere else; a released one moves to a chapter.
  */
 export function SoonSection() {
   const t = useT();

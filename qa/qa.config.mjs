@@ -116,6 +116,7 @@ export default {
         '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries}.ts',
         // MUT-1019: /join needs the live API's code check and sign-up: portal-selfservice's.
         '!src/hosted/pages/join/**',
+        '!src/hosted/data/partnerQueries.ts',
         // MUT-596: Sign in with Malafat and its account screens need the live API and the Malafat stub: portal-selfservice's.
         '!src/hosted/pages/auth/malafat/**', '!src/hosted/components/{ConnectedAppsDrawer,MalafatMembersSection,MalafatMark,SecondWayIn}.tsx',
         // MUT-710: the two-step drawer, its code fields and the sign-in's second step need the live API: portal-selfservice's.
@@ -290,6 +291,7 @@ export default {
         'src/hosted/data/operatorQueries.ts',
         'src/hosted/data/operatorPartnerQueries.ts',
         'src/hosted/pages/join/**',
+        'src/hosted/data/partnerQueries.ts',
         // MUT-759: the pilot (Welcome, Pilot panel, milestones) on a real pilot grant.
         'src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx',
         'src/hosted/data/{pilot,pilotQueries,usageLines}.ts',

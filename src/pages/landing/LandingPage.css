@@ -1280,6 +1280,21 @@ a.landing-get-it-option--primary:hover {
 /* ============================================
    Malafat (MUT-174): a band in the privacy band's look, with one link out
    ============================================ */
+/* Malafat's own mark (MUT-1050), above the title; decorative, the title names Malafat. The band is the page's inverse
+   (ink on a light page, paper on a dark one), so the files swap the other way round from the portal's mark. */
+.landing-malafat-mark {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto var(--space-4);
+}
+
+.landing-malafat-mark .landing-malafat-mark-on-ink { display: block; }
+.landing-malafat-mark .landing-malafat-mark-on-paper { display: none; }
+@media (prefers-color-scheme: dark) {
+  .landing-malafat-mark .landing-malafat-mark-on-ink { display: none; }
+  .landing-malafat-mark .landing-malafat-mark-on-paper { display: block; }
+}
+
 /* Its title is longer than the privacy band's four words */
 .landing-malafat .landing-privacy-title {
   max-width: 28ch;

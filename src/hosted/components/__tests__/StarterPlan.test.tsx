@@ -99,10 +99,10 @@ describe('Billing on Starter (wireframe 1)', () => {
     expect(within(drawer).getByText('Carried')).toBeInTheDocument();
   });
 
-  it('reads in Arabic: «أنت على خطة البداية المجانية»', async () => {
+  it('reads in Arabic: «أنت على برنامج البداية المجاني»', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_B}?billing=true`, { locale: 'ar', billing: overview([1, 'near'], [7, 'ok']) });
-    expect(await screen.findByText('أنت على خطة البداية المجانية')).toBeInTheDocument();
+    expect(await screen.findByText('أنت على برنامج البداية المجاني')).toBeInTheDocument();
     expect(within(screen.getByTestId('usage-documents')).getByText('1 من 3')).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import './LandingRefresh.css';
 import { useLanguage, useT } from '../../lib/i18n';
 import { useInView } from '../../hooks/useInView';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useMetaDescription } from '../../hooks/useMetaDescription';
 import { useLandingAnalytics } from './analytics/landingAnalytics';
 import { useLandingDoors } from './signupDoor';
 import {
@@ -48,6 +49,7 @@ export function LandingPage() {
   // Unknown (no report yet, or no IntersectionObserver) reads as "on screen": the hero's button is the way in.
   const heroCtaGone = useInView(heroCtaRef, { rootMargin: HERO_CTA_ROOT_MARGIN }) === false;
   useDocumentTitle(t('landing.meta.title'));
+  useMetaDescription(t('landing.meta.description'));
   useLandingAnalytics();
   // MUT-369: null (today's page) until the portal says signup is open; then every way in leads to /signup.
   // MUT-731: `starter` once the portal also says the free Starter plan is on.

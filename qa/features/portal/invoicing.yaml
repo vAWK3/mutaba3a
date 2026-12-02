@@ -153,7 +153,7 @@ features:
       - With the setting off the toast offers nothing
       - Without invoicing the toast has no action and nothing asks for the setup
   - id: setup-hint
-    title: Saving a shekel income while the setup can't issue says "Finish setting up invoicing", once a day, with Set up at the first missing step; Receivables says "Finish setup to issue" (MUT-722)
+    title: Saving a shekel income while the setup can't issue says "Finish setting up invoicing", once a day, with Set up at the first missing step; the Owed list says "Finish setup to issue" (MUT-722)
     tier: secondary
     tickets: [MUT-722]
     paths:

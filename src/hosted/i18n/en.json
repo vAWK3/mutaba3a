@@ -255,7 +255,7 @@
     "deeper": {
       "label": "More in {destination}",
       "receivables": {
-        "label": "Receivables"
+        "label": "Owed"
       },
       "conversions": {
         "label": "Currency conversions"
@@ -464,7 +464,7 @@
       "needsClient": "Choose a client first to add a matter."
     },
     "receivables": {
-      "title": "Receivables",
+      "title": "Owed",
       "columns": {
         "client": "Client",
         "matter": "Matter",
@@ -2458,8 +2458,8 @@
         "dayInvalid": "Choose a day after today, or No end date."
       },
       "provisioning": {
-        "title": "Accountant customers",
-        "approve": "Create customer accounts",
+        "title": "Accountant clients",
+        "approve": "Create client accounts",
         "notApproved": "Not approved",
         "today": "Today · {created} of {createLimit} created · {lookups} of {lookupLimit} looked up",
         "createLimit": "Created per day",
@@ -2469,7 +2469,7 @@
         "save": "Save",
         "hint": "1 to 1000. Blank uses the default.",
         "invalid": "A whole number from 1 to 1000.",
-        "withdrawQ": "Stop {email} creating customer accounts?",
+        "withdrawQ": "Stop {email} creating client accounts?",
         "withdraw": "Withdraw",
         "withdrawWithPasskey": "Withdraw with passkey",
         "tapAgain": "Tap again to confirm with your passkey."
@@ -4106,7 +4106,7 @@
       }
     },
     "desk": {
-      "add": "Add customer",
+      "add": "Add client",
       "filters": {
         "label": "Show",
         "all": "All",
@@ -4123,7 +4123,7 @@
         "ended": "No longer shared"
       },
       "cols": {
-        "customer": "Customer",
+        "customer": "Client",
         "state": "State",
         "receipts": "Receipts",
         "client": "Client",
@@ -4143,8 +4143,8 @@
       "required": "Required",
       "invalidEmail": "Check the email",
       "addDrawer": {
-        "title": "Add customer",
-        "name": "Customer name",
+        "title": "Add client",
+        "name": "Client name",
         "business": "Business name",
         "email": "Email",
         "language": "Language of the mail",
@@ -4158,7 +4158,7 @@
         "done": "Done"
       },
       "customerDrawer": {
-        "title": "Customer",
+        "title": "Client",
         "claimed": "Claimed",
         "changeEmail": "Change email",
         "newEmail": "New email",
@@ -4177,7 +4177,7 @@
         "interval": "Payment",
         "monthly": "Monthly",
         "yearly": "Yearly",
-        "buyer": "Customer type",
+        "buyer": "Client type",
         "company": "Company (tax ID)",
         "person": "Person",
         "country": "Country",
@@ -4191,13 +4191,13 @@
         "inclVat": "Includes VAT {percent}%"
       },
       "errors": {
-        "notApproved": "You can't add customers yet",
+        "notApproved": "You can't add clients yet",
         "claimed": "Claimed",
-        "addressRefused": "Use the customer's own address",
-        "exists": "An account exists. Ask the customer to share with you.",
-        "limitCreate": "Daily limit of {max} customers reached",
+        "addressRefused": "Use the client's own address",
+        "exists": "An account exists. Ask the client to share with you.",
+        "limitCreate": "Daily limit of {max} clients reached",
         "limitLookup": "Daily limit reached",
-        "limitReissue": "Daily limit reached for this customer",
+        "limitReissue": "Daily limit reached for this client",
         "rateLimited": "Try again later",
         "emailTaken": "This email already has an account",
         "alreadyPaid": "Already paid",

@@ -63,10 +63,12 @@ Rules
 
 | he | ar | en | Usage note | Ruled out |
 |---|---|---|---|---|
-| פרופיל | ملف | Profile | A set of books (personal or firm). | תיק, חשבון משתמש |
+| פרופיל | ملف | Profile | A set of books (personal or firm). In Arabic «ملف» and «الملفات» mean profiles only; Malafat is never typed «ملفات» (see Malafat). | תיק, חשבון משתמש |
 | קבוצה | مجموعة | Group | Expense group. | אשכול, גוש |
 | קטגוריה | فئة | Category |  | סיווג, תיוג |
-| מסלול | باقة | Plan | Subscription plan; limits stay data. | תוכנית, חבילה |
+| מסלול | برنامج الاشتراك | Plan | Subscription plan; limits stay data. Arabic (Basel, 2026-12-02, ADR-379): «برنامج الاشتراك» where there is room (headings, labels, sentences where «برنامج» alone could read as the app), «برنامج» in compact UI (chips, badges, tight rows), never «خطة» or «باقة»; the plan names stay «البداية، مستقل، تجاري، مؤسسة» («برنامج البداية»). The partner programme stays «برنامج الشركاء». Plan names (Starter, Solo, Business, Firm) stay Latin inside Hebrew text. | תוכנית, חבילה |
+| עניין | الملف | Matter | The matter a client's work or money belongs to, as the phone app ships it (MUT-1051). Never law-specific; in Arabic never «القضية» or «ملف قضائي». | תיק |
+| Malafat | Malafat | Malafat | The sister product. Arabic copy never types «ملفات» for it: where the surface renders images (portal, landing, email body) show Malafat's own mark or lockup (`public/brand/malafat-mark*.svg`), and in plain text (a string inside a sentence, a store text, a push, an email subject, a document) write "Malafat" in Latin (MUT-1050). | |
 | חשבון | حساب | Account | The sign-in account only. A bank account is "חשבון בנק". |  |
 | הערות | ملاحظات | Notes | Existing. | הארות |
 

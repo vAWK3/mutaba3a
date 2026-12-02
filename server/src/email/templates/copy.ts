@@ -409,7 +409,7 @@ const trialEndingSoon: Copy<'trial-ending-soon'> = {
       preheader: 'أضف بطاقة كي لا يتوقف شيء.',
       headline: `تنتهي تجربتك المجانية خلال ${arDays(daysLeft)}`,
       intro: [
-        [starterAfter ? 'بعدها تنتقل إلى خطة البداية المجانية.' : 'بعدها يصبح حسابك للقراءة فقط إلى أن تشترك.'],
+        [starterAfter ? 'بعدها تنتقل إلى برنامج البداية المجاني.' : 'بعدها يصبح حسابك للقراءة فقط إلى أن تشترك.'],
         ['أضف بطاقة الآن كي لا يتوقف شيء.'],
       ],
       action: { label: 'أضف بطاقة', href: subscribeLink },
@@ -455,11 +455,11 @@ const trialEnded: Copy<'trial-ended'> = {
   ar: ({ subscribeLink, exportLink, offer, starterAfter }) =>
     withOffer(starterAfter ? {
       subject: 'انتهت تجربتك في متابعة',
-      preheader: 'أنت الآن على خطة البداية المجانية.',
-      headline: 'أنت على خطة البداية المجانية',
+      preheader: 'أنت الآن على برنامج البداية المجاني.',
+      headline: 'أنت على برنامج البداية المجاني',
       intro: [
-        ['انتهت تجربتك المجانية، وأصبح حسابك على خطة البداية المجانية.'],
-        ['اشترك لتستعيد خطتك الكاملة.'],
+        ['انتهت تجربتك المجانية، وأصبح حسابك على برنامج البداية المجاني.'],
+        ['اشترك لتستعيد برنامج اشتراكك الكامل.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
       outro: [[NOTHING_DELETED.ar]],
@@ -812,7 +812,7 @@ const offerRenewingSoon: Copy<'offer-renewing-soon'> = {
       headline: `تنتهي سنتك الأولى يوم ${day}`,
       intro: [['تنتهي قريبًا سنة عرض الإطلاق، ثم يتجدد اشتراكك بالسعر السنوي المعتاد.']],
       details: [
-        { label: 'الخطة', value: `${planName}، سنويًا` },
+        { label: 'برنامج الاشتراك', value: `${planName}، سنويًا` },
         { label: 'يتجدد في', value: day },
         { label: 'السعر الجديد', value: `${list} سنويًا، وتُضاف ضريبة القيمة المضافة حيث تنطبق` },
       ],
@@ -867,7 +867,7 @@ const cardFailed: Copy<'card-failed'> = {
     headline: 'لم نتمكن من تحصيل دفعتك',
     intro: accountantFreeClients
       ? [
-          ['رفض البنك دفعة خطة المحاسب في متابعة.'],
+          ['رفض البنك دفعة اشتراك المحاسب في متابعة.'],
           ['تبقى كل دفاتر عملائك مفتوحة بينما نحاول مجددًا خلال الأيام القادمة.'],
         ]
       : [
@@ -924,9 +924,9 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
       ['حاولنا مجددًا، وما زال البنك يرفض الدفعة.'],
       [
         accountantFreeClients
-          ? `إن لم تُحدَّث، تنتهي خطة المحاسب خلال ${arDays(daysLeft)} على الأكثر. تبقى أقدم ${accountantFreeClients} دفاتر عملاء مفتوحة، وتُقفل البقية حتى تشترك مجددًا. لا تتأثر سجلاتك أنت.`
+          ? `إن لم تُحدَّث، ينتهي برنامج المحاسب خلال ${arDays(daysLeft)} على الأكثر. تبقى أقدم ${accountantFreeClients} دفاتر عملاء مفتوحة، وتُقفل البقية حتى تشترك مجددًا. لا تتأثر سجلاتك أنت.`
           : starterAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى خطة البداية المجانية. تبقى سجلاتك.`
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
           : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
@@ -1005,7 +1005,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
-        ...(named ? [{ label: 'الخطة', value: `«${named}»` }] : []),
+        ...(named ? [{ label: 'برنامج الاشتراك', value: `«${named}»` }] : []),
         { label: 'الشهر الأول عند العودة', value: first },
         { label: 'بعد ذلك', value: `${month} شهريًا، وتُضاف ضريبة القيمة المضافة حيث تنطبق` },
       ],
@@ -1264,10 +1264,10 @@ const planChangeScheduled: Copy<'plan-change-scheduled'> = {
   ar: ({ plan, changesOn, manageLink }) => {
     const day = mailDay(changesOn, 'ar');
     return {
-      subject: `تتغيّر خطتك في متابعة إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}`,
+      subject: `يتغيّر برنامج اشتراكك في متابعة إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}`,
       preheader: `«${PLAN_NAMES_AR[plan]}» ابتداءً من ${day}.`,
       headline: `«${PLAN_NAMES_AR[plan]}» ابتداءً من ${day}`,
-      intro: [[`تتغيّر خطتك إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}.`]],
+      intro: [[`يتغيّر برنامج اشتراكك إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}.`]],
       action: { label: 'إدارة الاشتراك', href: manageLink },
     };
   },
@@ -1351,24 +1351,24 @@ const customerSetupCancelled: Copy<'customer-setup-cancelled'> = {
   }),
 };
 
-/** MUT-767 (ADR-300): the accountant's daily digest of customers who have not claimed. Counts only. */
+/** MUT-767 (ADR-300): the accountant's daily digest of clients who have not claimed. Counts only. */
 const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
   en: ({ waiting, removingSoon, deskLink }) => ({
-    subject: waiting === 1 ? '1 customer hasn’t claimed their MTB3A account' : `${waiting} customers haven’t claimed their MTB3A accounts`,
+    subject: waiting === 1 ? '1 client hasn’t claimed their MTB3A account' : `${waiting} clients haven’t claimed their MTB3A accounts`,
     preheader: removingSoon > 0 ? `${removingSoon} removed within a week unless they claim or pay.` : 'Send them a new link from your desk.',
-    headline: 'Customers waiting to claim',
+    headline: 'Clients waiting to claim',
     intro: [
-      [waiting === 1 ? '1 customer you set up hasn’t claimed the account yet.' : `${waiting} customers you set up haven’t claimed their accounts yet.`],
+      [waiting === 1 ? '1 client you set up hasn’t claimed the account yet.' : `${waiting} clients you set up haven’t claimed their accounts yet.`],
       ...(removingSoon > 0 ? [[removingSoon === 1 ? '1 of them hasn’t paid and is removed within a week.' : `${removingSoon} of them haven’t paid and are removed within a week.`]] : []),
     ],
     action: { label: 'Open my desk', href: deskLink },
   }),
   ar: ({ waiting, removingSoon, deskLink }) => ({
-    subject: waiting === 1 ? 'زبون واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من زبائنك لم يستلموا حساباتهم في متابعة بعد`,
+    subject: waiting === 1 ? 'عميل واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من عملائك لم يستلموا حساباتهم في متابعة بعد`,
     preheader: removingSoon > 0 ? `${removingSoon} منها تُحذف خلال أسبوع ما لم يُستلم أو يُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
-    headline: 'زبائن بانتظار استلام حساباتهم',
+    headline: 'عملاء بانتظار استلام حساباتهم',
     intro: [
-      [waiting === 1 ? 'زبون واحد أعددت حسابه لم يستلمه بعد.' : `${waiting} من الزبائن الذين أعددت حساباتهم لم يستلموها بعد.`],
+      [waiting === 1 ? 'عميل واحد أعددت حسابه لم يستلمه بعد.' : `${waiting} من العملاء الذين أعددت حساباتهم لم يستلموها بعد.`],
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'واحد منها غير مدفوع ويُحذف خلال أسبوع.' : `${removingSoon} منها غير مدفوعة وتُحذف خلال أسبوع.`]] : []),
     ],
     action: { label: 'فتح مكتبي', href: deskLink },
