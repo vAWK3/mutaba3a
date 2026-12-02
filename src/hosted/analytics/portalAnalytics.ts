@@ -22,7 +22,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'bill_payment_recorded' | 'report_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -50,6 +50,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-582 (contract 2.18.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
+export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 
@@ -151,7 +153,10 @@ export type PublicPageEvent =
   // MUT-618 (contract 2.10.0): "Email me a sign-in code" on /sign-in, before anyone is signed in
   | { event: 'sign_in_code_requested'; properties: { resend: boolean } }
   | { event: 'sign_in_code_signed_in'; properties: Record<string, never> }
-  | { event: 'sign_in_code_refused'; properties: { reason: 'wrong' | 'expired' | 'too_many_tries' | 'rate_limited' | 'under_review' } };
+  | { event: 'sign_in_code_refused'; properties: { reason: 'wrong' | 'expired' | 'too_many_tries' | 'rate_limited' | 'under_review' } }
+  // MUT-582 (contract 2.18.0): a partner's /join page, and a sign-up completed through it or not. Never the code or the partner.
+  | { event: 'partner_link_opened'; properties: Record<string, never> }
+  | { event: 'partner_signup_attributed'; properties: { referred: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;
@@ -162,6 +167,26 @@ export function countPublicPage({ event, properties }: PublicPageEvent): void {
       // Counting must never break the page
     }
   });
+}
+
+/** MUT-582: the /join page was opened. Cookieless and consent-free (nothing stored); never carries the code. */
+export function trackPartnerLinkOpened(): void {
+  countPublicPage({ event: 'partner_link_opened', properties: {} });
+}
+
+/** MUT-582: a sign-up completed; `referred` is the sign-up response's flag. Call only when the response carries it (program off: nothing to count). */
+export function trackPartnerSignupAttributed(referred: boolean): void {
+  countPublicPage({ event: 'partner_signup_attributed', properties: { referred } });
+}
+
+/** MUT-582: the Partner area opened (anonymous, opt-in). Once per page view is the caller's. */
+export function trackPartnerPageViewed(): void {
+  void trackPortal('partner_page_viewed', {});
+}
+
+/** MUT-582: the partner took his link by `method` (anonymous, opt-in). */
+export function trackPartnerLinkCopied(method: 'copy' | 'share' | 'qr'): void {
+  void trackPortal('partner_link_copied', { method });
 }
 
 function readRecord(): { owner: string; choice: UsageChoice } | null {

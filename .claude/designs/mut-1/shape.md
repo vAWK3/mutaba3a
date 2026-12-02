@@ -27,11 +27,11 @@
 **Risks.** Money correctness across N allocations (all or nothing, 409 on a race, idempotent retry: MUT-709's rule). Tax-invoice Owed (origin ISSUED_DOCUMENT) can only be paid by a receipt (ADR-280.4), so a lump sum cannot simply include them. Q3=C means a payment can carry one money document per allocation, widening today's one-document-per-payment invariant (MUT-85, opus). Stale MUT-85 plan (written 2026-10-23, before MUT-661/664a): its "Receivables tab" flash target no longer exists. MUT-665 is being built now; MUT-802 lands on its sheet afterwards.
 
 **Open product questions (recommendation, pending Basel).**
-- Q1 (pick): the "settle several entries" design on portal and phone, shared by MUT-85, MUT-411 and MUT-412: three alternatives: [wireframes](https://claude.ai/artifact/VjM6inUFmQm5AGUyruRJwb). Recommended A (amount first, entries follow; money received earlier is a source in the same drawer). *Pending Basel.*
-- Q2 (pick): the statement period control (MUT-803): is "Last month" enough, or a range, or a month picker. Three alternatives: [wireframes](https://claude.ai/artifact/HFfFYzpNsiCrNmkZu79Wfp). Recommended C (month picker with Levantine names + Range). *Pending Basel.*
+- Q1 (pick): the "settle several entries" design on portal and phone, shared by MUT-85, MUT-411 and MUT-412: three alternatives: [wireframes](https://claude.ai/artifact/VjM6inUFmQm5AGUyruRJwb). **Answered by Basel 2026-12-02: A.** Portal drawer = MUT-1025 (split from MUT-85).
+- Q2 (pick): the statement period control (MUT-803): is "Last month" enough, or a range, or a month picker. Three alternatives: [wireframes](https://claude.ai/artifact/HFfFYzpNsiCrNmkZu79Wfp). **Answered by Basel 2026-12-02: C + B** (month grid + From/To, ranges across years), portal MUT-803 and phone MUT-1026.
 - Q3 (decision, **answered by Basel 2026-12-02: C**): when one transfer pays several entries, one document is issued per entry in the same step (MUT-661's control, on by default; money first, a refused document waits in To issue). Tax-invoice Owed stay out of the lump sum with their own receipt. Applied money that already has its document issues nothing new.
 - Q4 (decided here, technical): MUT-411's optional AC2 is in: the phone client screen gets the lump sum (it replaces today's "which entry first" picker).
 
-**Build order.** MUT-85 (server half now, drawer after the pick; opus) → MUT-1015 (opus) → MUT-412 + MUT-411 → MUT-1016. MUT-802 after MUT-665 lands. MUT-803 after its pick and MUT-665.
+**Build order.** MUT-85 + MUT-1015 server halves merged. Then MUT-1025 (opus) ∥ MUT-411 → MUT-412 ∥ MUT-1016. MUT-802 and MUT-803 after MUT-665; MUT-1026 after MUT-802.
 
 **Plan docs.** mini-crm branch `plan/mut-1`, `.claude/designs/mut-1/` (research.md, ux.md, both wireframe pages, plan files).

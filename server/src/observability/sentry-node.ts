@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as Sentry from '@sentry/node-core/light';
 import { SENTRY_EU_DSN } from '../config.js';
+import { ApiError, SigningFailureCause } from '../errors.js';
 import { NOOP_REPORTER, type ErrorReporter } from './reporter.js';
 import { SENTRY_RULES } from './sentry-rules.js';
 import { scrubEvent } from './sentry-scrub.js';
@@ -92,7 +93,9 @@ export function createSentryReporter(options: SentryReporterOptions): ErrorRepor
         ...(context.requestId ? { request_id: context.requestId } : {}),
         ...(context.route ? { route: context.route } : {}),
       };
-      Sentry.captureException(error, { tags });
+      // MUT-863: a signing failure groups by where it failed (KMS, time-stamp, certificate), not by the one 503 message.
+      const cause = error instanceof ApiError && error.cause instanceof SigningFailureCause ? error.cause : undefined;
+      Sentry.captureException(error, { tags, ...(cause && error instanceof ApiError ? { fingerprint: [error.code, cause.stage, cause.code] } : {}) });
     },
     captureMessage: (level, message, tags = {}) => {
       Sentry.captureMessage(message, { level, tags });

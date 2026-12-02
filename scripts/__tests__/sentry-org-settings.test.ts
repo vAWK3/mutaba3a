@@ -5,8 +5,10 @@ import { resolve } from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import {
   desiredOrgSettings,
+  expectedProjectSelectors,
   expectedRegionUrl,
   orgSettingsDrift,
+  projectRuleDrift,
   parseOrgSettingsArgs,
   syncOrgSettings,
   type OrgSettings,
@@ -21,6 +23,7 @@ const rules = JSON.parse(readFileSync('docs/observability/sentry-rules.json', 'u
   region: string;
   orgSensitiveFields: string[];
   orgSettings: Record<string, boolean>;
+  projectRules: { projects: string[]; removeFromAll: string[]; removeFrom: Record<string, string[]> };
 };
 const TOKEN = 'sntryu_secret-admin-token';
 const ENV = { SENTRY_ADMIN_TOKEN: TOKEN, SENTRY_ORG: 'mutaba3a' };
@@ -286,4 +289,90 @@ describe('sentry-org-settings CLI', () => {
     expect(result.stderr).not.toContain('ENOENT');
     expect(result.stderr).toContain('SENTRY_BASE_URL');
   }, 30_000);
+});
+
+/** MUT-935: what the Sentry UI stores for one Remove · Anything rule over several selectors. */
+const piiConfig = (selectors: string[], method: Record<string, unknown> = { method: 'replace', text: '' }) =>
+  JSON.stringify({ rules: { '0': { type: 'anything', redaction: method } }, applications: { [`  ${selectors.join(' || ')}`]: ['0'] } });
+
+describe('project scrubbing rules (MUT-935)', () => {
+  const selectors = expectedProjectSelectors(rules.projectRules);
+  const flutter = selectors.get('mutaba3a-flutter') ?? [];
+
+  it('expects the geo rule on every project and the phone project\'s own four besides', () => {
+    expect([...selectors.keys()]).toEqual(['mutaba3a-api', 'mutaba3a-web', 'mutaba3a-landing', 'mutaba3a-flutter']);
+    expect(selectors.get('mutaba3a-api')).toEqual(['$user.geo.**']);
+    expect(flutter).toEqual(['$user.geo.**', 'contexts.device.name', '$user.email', '$user.username', '$user.ip_address']);
+  });
+
+  it('finds no drift when every selector has a remove rule, however the UI stored it', () => {
+    expect(projectRuleDrift('mutaba3a-flutter', { relayPiiConfig: piiConfig(flutter) }, flutter)).toEqual([]);
+    expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: piiConfig(['$user.geo.**'], { method: 'remove' }) }, ['$user.geo.**'])).toEqual([]);
+    const builtIn = JSON.stringify({ rules: {}, applications: { '$user.geo.**': ['@anything:remove'] } });
+    expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: builtIn }, ['$user.geo.**'])).toEqual([]);
+  });
+
+  it('flags a missing rule, a project with none, and a rule that masks instead of removing', () => {
+    const geo = ['$user.geo.**'];
+    expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: null }, geo)).toEqual([{ field: 'mutaba3a-api scrubbing rule', expected: 'Remove · Anything · from $user.geo.**', actual: 'missing' }]);
+    expect(projectRuleDrift('mutaba3a-flutter', { relayPiiConfig: piiConfig(flutter.slice(1)) }, flutter).map((d) => d.expected)).toEqual(['Remove · Anything · from $user.geo.**']);
+    expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: piiConfig(geo, { method: 'mask', maskChar: '*' }) }, geo)).toHaveLength(1);
+    expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: 'not json' }, geo)).toHaveLength(1);
+  });
+
+  describe('--check reads every project', () => {
+    const args = { org: 'mutaba3a', baseUrl: EU, token: TOKEN, mode: 'check' as const };
+    const answers = (flutterConfig: string | null) => (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith('/organizations/mutaba3a/')) return Promise.resolve(okResponse(euOrg(desired)));
+      if (url.endsWith('/organizations/mutaba3a/projects/')) return Promise.resolve(okResponse([...selectors.keys()].map((slug) => ({ slug }))));
+      const slug = /\/projects\/mutaba3a\/([^/]+)\/$/.exec(url)?.[1];
+      if (slug === 'mutaba3a-flutter') return Promise.resolve(okResponse({ relayPiiConfig: flutterConfig }));
+      return Promise.resolve(okResponse({ relayPiiConfig: piiConfig(['$user.geo.**']) }));
+    };
+
+    it('is clean when org and projects match', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(answers(piiConfig(flutter)) as typeof globalThis.fetch);
+      expect(await syncOrgSettings(args, desired, EU, fetch, selectors)).toEqual([]);
+      expect(fetch.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
+    });
+
+    it('does not stop on other products\' projects in the org: it only reads (the guard stays for --apply)', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
+        if (String(input).endsWith('/organizations/mutaba3a/projects/')) return Promise.resolve(okResponse([{ slug: 'malafat-app' }]));
+        return (answers(piiConfig(flutter)) as typeof globalThis.fetch)(input, init);
+      });
+      expect(await syncOrgSettings(args, desired, EU, fetch, selectors)).toEqual([]);
+      await expect(syncOrgSettings(args, desired, EU, fetch)).rejects.toThrow('malafat-app');
+    });
+
+    it('names each drifted setting: the org switch and the phone rule', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
+        if (String(input).endsWith('/organizations/mutaba3a/')) return Promise.resolve(okResponse(euOrg({ ...desired, scrubIPAddresses: false })));
+        return (answers(piiConfig(flutter.slice(0, 2))) as typeof globalThis.fetch)(input, init);
+      });
+      const drift = await syncOrgSettings(args, desired, EU, fetch, selectors);
+      expect(drift.map((d) => d.field)).toEqual(['scrubIPAddresses', 'mutaba3a-flutter scrubbing rule', 'mutaba3a-flutter scrubbing rule', 'mutaba3a-flutter scrubbing rule']);
+    });
+  });
+
+  describe('CLI exit codes', () => {
+    const run = (env: Record<string, string>) =>
+      spawnSync(process.execPath, ['--import', 'tsx', resolve(__dirname, '../sentry-org-settings.ts'), '--check'], {
+        env: { PATH: process.env.PATH, SENTRY_ORG: 'mutaba3a', ...env },
+        encoding: 'utf8',
+      });
+
+    it('exits 2 and says it cannot check when there is no token', () => {
+      const result = run({});
+      expect(result.status).toBe(2);
+      expect(result.stdout.trim().split('\n').at(-1)).toBe('sentry privacy settings: cannot check');
+    });
+
+    it('exits 1 and says drifted on an error it cannot get past', () => {
+      const result = run({ SENTRY_ADMIN_TOKEN: 'synthetic', SENTRY_BASE_URL: 'https://de.sentry.io.invalid' });
+      expect(result.status).toBe(1);
+      expect(result.stdout.trim().split('\n').at(-1)).toBe('sentry privacy settings: drifted');
+    });
+  });
 });

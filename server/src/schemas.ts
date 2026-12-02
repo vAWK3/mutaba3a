@@ -1693,7 +1693,7 @@ export const MeSchema = z
       operator: z.literal(true).optional(),
       /**
        * MUT-580 (ADR-374): present, and true, only for an active partner while the partner program is on (the portal's
-       * Partner entry hangs off it); absent for everyone else. Additive since 1.237.0-mut580.
+       * Partner entry hangs off it); absent for everyone else. Additive since 1.238.0-mut580.
        */
       partner: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
@@ -2232,6 +2232,11 @@ export const SetupLinkRedeemResponseSchema = z
      * Additive since 1.57.0-mut367.
      */
     status: z.enum(['ACTIVE', 'PENDING_REVIEW']),
+    /**
+     * MUT-582 (epic MUT-579): on a sign-up redeem while the partner program is on, whether the new account is a partner's
+     * referral (a VOID self or colleague referral is not). Absent otherwise; never the partner or the code. Additive since 1.240.0-mut582.
+     */
+    referred: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemResponse');
 
@@ -2257,7 +2262,7 @@ export const SignupRequestSchema = z
     /**
      * MUT-580 (ADR-374): the code of the /join/<code> link the person came through. Kept on the link the mail carries;
      * the account it creates is the partner's referral. An unknown, rotated or malformed code is ignored (the answer is
-     * the same either way). Additive since 1.237.0-mut580.
+     * the same either way). Additive since 1.238.0-mut580.
      */
     partnerCode: z.string().max(32).optional(),
   })
@@ -4163,6 +4168,7 @@ export const PaymentSchema = z
     receiptNumber: z.string().nullable(),
     /** MUT-660: marked "not for invoice" (due no document; outside Invoice income). */
     notForInvoice: z.boolean(),
+    hasDocument: z.boolean().optional().openapi({ description: 'MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.237.0-mut412.' }),
     notes: z.string().nullable(),
     status: PaymentStatusSchema,
     reversedAt: z.string().datetime().nullable(),

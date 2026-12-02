@@ -12,8 +12,9 @@ import { create } from 'zustand';
  */
 
 export interface SavedFlash {
-  /** `expense` and `conversion` come from the hosted portal (MUT-91); the app marks only income and payments. */
-  kind: 'income' | 'payment' | 'expense' | 'conversion';
+  /** `expense` and `conversion` come from the hosted portal (MUT-91); the app marks only income and payments.
+   *  `owed` (MUT-1025): a payment recorded for several Owed entries; its ledger-card line claims it. */
+  kind: 'income' | 'payment' | 'expense' | 'conversion' | 'owed';
   /** Every id that represents this save. A payment carries [paymentRecordId,
    *  transactionId], so the entry row and the payment row can both claim it. */
   ids: string[];

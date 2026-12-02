@@ -29,14 +29,34 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: 'b9bac2c54eb724756f3f0adbfa324a7baa2518e405b9e049ae93a30abc97da3f',
     fixtures: '14ead75e5e9fdf91d2627edbad24f4a8b42f70036b634cadc102109de9b9c9e9',
   },
+  // MUT-830: serverIgnoredCodes (configuration-state ApiErrors are logged, never reported).
+  '1.2.0': {
+    rules: 'fca25269a5b7f2c9c81c1652293cbfbf1180d536c5000e519a8ec7109ce39e11',
+    fixtures: '978903fe12c9cf2582793bdb3346e9096b178bc2e13a6cbdeeaf7b18ece3bebb',
+  },
+  // MUT-1022: "Script error." is ignored on the portal and the landing.
+  '1.3.0': {
+    rules: 'ca92b0909ec4d1738127b418ce694cdfdeea72522085883957b8ef221efd6acc',
+    fixtures: '6a5263e3c40095a704871069f9ea29512dac42b66426258b6ee4483fbfec918b',
+  },
+  // MUT-1023: fixtures carry `user.geo` (Sentry derives it from the connection IP); the scrubbers keep only `id`.
+  '1.4.0': {
+    rules: 'd7f8ef90322bb9398cb95be59bcbac712ce813359d4e0e0100591a83160d1b0b',
+    fixtures: 'a78d6fac78264dc4b95bbf81f189813391076f3a314a08d4c0b422e3b09ce38c',
+  },
+  // MUT-935: `projectRules`, the per-project scrubbing rules the daily Sentry settings check reads.
+  '1.5.0': {
+    rules: '4507d19b2a3268f7d33c22f717c796841293bd732261416bbb4e6f451c3a5741',
+    fixtures: '569146a28df32f98aea3f8f5b977adcf86b98baa8156741dcd4e2d506259d86b',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];
 const FORBIDDEN_SURFACES = ['web', 'desktop', 'app', 'local'];
 const RULES_KEYS = [
-  'version', 'region', 'surfaces', 'sdk', 'serverReportsStatusAtLeast', 'serverPrismaErrorFormat', 'denyHeaders',
+  'version', 'region', 'surfaces', 'sdk', 'serverReportsStatusAtLeast', 'serverIgnoredCodes', 'serverPrismaErrorFormat', 'denyHeaders',
   'denyKeyTokens', 'requestDropFields', 'messageDropFields', 'urlFields', 'maxMessageLength', 'urlInTextPattern', 'labelledValuePattern', 'firstLineOnlyExceptionTypes', 'allowedTags', 'allowedUserKeys',
-  'safeContextKeys', 'alwaysDropContextKeys', 'ignoredErrors', 'orgSettings', 'orgSensitiveFields',
+  'safeContextKeys', 'alwaysDropContextKeys', 'ignoredErrors', 'orgSettings', 'projectRules', 'orgSensitiveFields',
 ];
 /** ADR-091 rule 2 (D3): every URL-bearing field keeps the path only; no query, no fragment. */
 const URL_FIELDS = ['request.url', 'breadcrumb.data.url', 'breadcrumb.data.from', 'breadcrumb.data.to'];
@@ -169,6 +189,7 @@ type Rules = {
   surfaces?: unknown;
   sdk?: Record<string, unknown>;
   serverReportsStatusAtLeast?: unknown;
+  serverIgnoredCodes?: unknown;
   denyHeaders?: string[];
   denyKeyTokens?: string[];
   allowedTags?: string[];
@@ -178,6 +199,7 @@ type Rules = {
   ignoredErrors?: Record<string, IgnoredError[]>;
   orgSettings?: Record<string, unknown>;
   orgSensitiveFields?: string[];
+  projectRules?: unknown;
   requestDropFields?: string[];
   messageDropFields?: string[];
   urlFields?: string[];
@@ -471,6 +493,7 @@ describe('Sentry scrub contract (ADR-091)', () => {
   it('requires the SDK options that keep reports content-free, frame locals included (D10)', () => {
     expect(rules.sdk).toEqual(REQUIRED_SDK);
     expect(rules.serverReportsStatusAtLeast).toBe(500);
+    expect(rules.serverIgnoredCodes).toEqual(['ATTACHMENTS_NOT_CONFIGURED', 'BILLING_NOT_CONFIGURED', 'MAILER_NOT_CONFIGURED', 'JOBS_NOT_CONFIGURED', 'OAUTH_NOT_CONFIGURED', 'SIGNING_NOT_CONFIGURED', 'FX_RATES_UNAVAILABLE']);
     expect(rules.serverPrismaErrorFormat).toBe('minimal');
   });
 

@@ -60,6 +60,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
   // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
+  // MUT-582: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred),
+  // partner_page_viewed, partner_link_copied (method: copy | share | qr).
+  '2.18.0': '6ebf4bac8270477f563dc42dd4b6bcc45f74f284840e844e04ea17504665f840',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -295,6 +298,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
       guide_opened: ['portal'],
       guide_finished: ['portal'],
+      // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
+      partner_link_opened: ['portal'],
+      partner_signup_attributed: ['portal', 'ios', 'android'],
+      partner_page_viewed: ['portal', 'ios', 'android'],
+      partner_link_copied: ['portal', 'ios', 'android'],
     });
   });
 

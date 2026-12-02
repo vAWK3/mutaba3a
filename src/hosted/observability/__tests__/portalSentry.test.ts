@@ -26,8 +26,12 @@ function recordingTransport() {
   };
 }
 
-function start() {
-  reporter = startPortalSentry({ currentRouteId: () => routeId }, { dsn: DSN, release: 'mutaba3a-portal@1.0.0+abc1234', environment: 'test', transport: recordingTransport });
+/** `allowUrls: ['']` takes every frame (the test files' paths aren't this origin); `own` uses the production default. */
+function start(own = false) {
+  reporter = startPortalSentry(
+    { currentRouteId: () => routeId },
+    { dsn: DSN, release: 'mutaba3a-portal@1.0.0+abc1234', environment: 'test', transport: recordingTransport, ...(own ? {} : { allowUrls: [''] }) },
+  );
   return reporter;
 }
 
@@ -48,6 +52,17 @@ afterEach(async () => {
 });
 
 describe('portalSentry (MUT-149 D2, D4, D5)', () => {
+  it('reports an error from its own origin and drops one whose frames are all from another origin (MUT-1022)', async () => {
+    const own = new Error('own');
+    own.stack = `Error: own\n    at f (${window.location.origin}/assets/app.js:1:1)`;
+    const foreign = new Error('foreign');
+    foreign.stack = 'Error: foreign\n    at g (https://cdn.other.test/lib.js:1:1)';
+    const r = start(true);
+    r.reportGlobal(foreign);
+    r.reportGlobal(own);
+    expect((await delivered()).map((event) => event.exception?.values?.[0]?.value)).toEqual(['own']);
+  });
+
   it('reports an uncaught error with the portal surface, the release and the environment', async () => {
     start().reportGlobal(new Error('boom'));
     const [event] = await delivered();
