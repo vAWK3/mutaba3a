@@ -301,6 +301,10 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const body = c.req.valid('json');
       const now = c.get('now')();
       const prepared = await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body);
+      // MUT-1059: approving copies the time the reader found beside the same date, unless the person sent one (or the date was changed).
+      const stored = prepared.occurredTime === undefined ? await store.expenseReceipts.getById(organization.id, receiptId) : null;
+      const read = stored?.suggested ?? body.suggested;
+      if (prepared.occurredTime === undefined && read?.time && read.date?.value === prepared.occurredOn) prepared.occurredTime = read.time.value;
       // MUT-254: before the receipt lock, after every body check. A replay or an already-filed receipt finds (never
       // duplicates) the vendor; only a filing that succeeded touches it.
       const expense = await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now);

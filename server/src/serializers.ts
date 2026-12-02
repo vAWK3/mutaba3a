@@ -644,6 +644,7 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
   return {
     id: e.id,
     occurredOn: e.occurredOn,
+    occurredTime: e.occurredTime ?? null,
     amount: formatMoney({ minor: e.amountMinor, currency: e.currency as Currency }),
     currency: e.currency as Currency,
     title: e.title,

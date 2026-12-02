@@ -130,6 +130,7 @@ describe('POST /v1/expenses', () => {
     expect(await read(res)).toEqual({
       id: expect.any(String),
       occurredOn: '2026-10-05',
+      occurredTime: null, // MUT-1059: none sent, none kept
       amount: '120.50',
       currency: 'ILS',
       title: 'Court fee',

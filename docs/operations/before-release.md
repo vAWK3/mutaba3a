@@ -411,3 +411,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
 - **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
 - **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
+
+## MUT-1059: the reader reads the printed time and the document number (API 1.244.0-mut1059, epic MUT-1055)
+- **Migration** `20261203101000_mut1059_expense_occurred_time` (additive: nullable `expenses.occurredTime` VARCHAR(5) and a shape CHECK, `HH:MM` 24h or NULL). Deploys with the API; an old revision neither reads nor writes it.
+- **Reader:** `ReceiptSuggestion` gains `time` and `documentNumber` (fill-absent, like every field); the OCR extractor and the AI fallback both fill them. Receipts read before the deploy keep none: they are not re-read automatically. A re-read of a chosen set is `npm --prefix server run receipts:reread` (it only fills absent fields).
+- **Approve** copies the read time into `expense.occurredTime` when the body sends none and the suggestion's date is the expense's date; changing an expense's date without a new time clears it.
+- **Exports:** the period pack's Expenses sheet gains a `Receipt time` column before `Id`.
+- **Clients:** `Expense.occurredTime` (nullable, always present) and `occurredTime` on create, update and approve; the phone model is MUT-1063.
