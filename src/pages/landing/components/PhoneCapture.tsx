@@ -1,4 +1,5 @@
 import { useLanguage } from '../../../lib/i18n';
+import { landingLanguageOf } from '../../../lib/i18n/languages';
 import { LANDING_CAPTURES, type CaptureId } from '../captures';
 
 /**
@@ -8,7 +9,7 @@ import { LANDING_CAPTURES, type CaptureId } from '../captures';
  */
 export function PhoneCapture({ id }: { id: CaptureId }) {
   const { language } = useLanguage();
-  const capture = LANDING_CAPTURES[id]?.[language];
+  const capture = LANDING_CAPTURES[id]?.[landingLanguageOf(language)];
   if (!capture) return null;
   return (
     <span className="landing-phone-capture">

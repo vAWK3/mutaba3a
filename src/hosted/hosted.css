@@ -59,6 +59,7 @@
   cursor: pointer;
 }
 .hp-lang button[lang="ar"] { font-family: var(--font-ar); }
+.hp-lang button[lang="he"] { font-family: var(--font-he); }
 .hp-lang .hp-lang-on { background: var(--surface-3); color: var(--text); font-weight: var(--weight-medium); }
 .hp-lang button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
@@ -460,6 +461,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-4); }
 .hp-page-header h1 { font-family: var(--font-en); font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; flex-basis: 100%; }
 [dir="rtl"] .hp-page-header h1 { font-family: var(--font-ar); }
+:lang(he) .hp-page-header h1 { font-family: var(--font-he); }
 .hp-page-header:has(.hp-search) h1 { flex-basis: auto; }
 .hp-back { font-size: var(--text-label); color: var(--muted); flex-basis: 100%; }
 /* MUT-424: the destination page's one-level-in rows (drawn as You rows), quiet below the page's own content */
