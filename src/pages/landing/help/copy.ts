@@ -35,6 +35,8 @@ export interface HelpCopy {
   contact: string;
   notFound: string;
   toHelp: string;
+  /** The how-to page's line for a feature that is per-account for now (MUT-678). */
+  onRequest: string;
   types: Readonly<Record<HelpPageType, string>>;
   clusters: Readonly<Record<HelpCluster, string>>;
   questions: string;
@@ -67,7 +69,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     contact: 'للتواصل:',
     notFound: 'الصفحة غير موجودة',
     toHelp: 'إلى مركز المساعدة',
-    types: { explainer: 'شرح', qa: 'أسئلة' },
+    onRequest: 'متاحة عند الطلب',
+    types: { explainer: 'شرح', qa: 'أسئلة', howto: 'خطوات' },
     clusters: { allocation: 'رقم التخصيص وسلطة الضرائب', documents: 'المستندات التي تُصدرها', receipts: 'إيصالات المصاريف' },
     questions: 'الأسئلة',
     footer: { home: 'متابعة', privacy: 'الخصوصية', terms: 'الشروط' },
@@ -94,7 +97,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     contact: 'Contact:',
     notFound: 'Page not found',
     toHelp: 'Go to Help',
-    types: { explainer: 'Explainer', qa: 'Questions' },
+    onRequest: 'Available on request',
+    types: { explainer: 'Explainer', qa: 'Questions', howto: 'Steps' },
     clusters: { allocation: 'Allocation numbers and the Tax Authority', documents: 'Documents you issue', receipts: 'Expense receipts' },
     questions: 'Questions',
     footer: { home: 'MTB3A', privacy: 'Privacy', terms: 'Terms' },
@@ -121,7 +125,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     contact: 'לפניות:',
     notFound: 'הדף לא נמצא',
     toHelp: 'למרכז העזרה',
-    types: { explainer: 'הסבר', qa: 'שאלות' },
+    onRequest: 'זמין לפי בקשה',
+    types: { explainer: 'הסבר', qa: 'שאלות', howto: 'שלבים' },
     clusters: { allocation: 'מספר הקצאה ורשות המסים', documents: 'מסמכים שמפיקים ללקוחות', receipts: 'קבלות על הוצאות' },
     questions: 'שאלות',
     footer: { home: 'MTB3A', privacy: 'פרטיות', terms: 'תנאים' },

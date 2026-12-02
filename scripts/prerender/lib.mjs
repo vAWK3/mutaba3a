@@ -56,9 +56,17 @@ export function readHelpCatalog(contentDir, env = process.env) {
         .sort()
         .map((name) => ({ name, json: JSON.parse(readFileSync(join(pagesDir, name), 'utf8')) }))
     : [];
+  // MUT-678: the web guides are how-to pages; they live beside the help content, in src/content/guides
+  const guidesDir = join(contentDir, '..', 'guides');
+  const guides = existsSync(guidesDir)
+    ? readdirSync(guidesDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(guidesDir, name), 'utf8')) }))
+    : [];
   const reviewsFile = join(contentDir, 'reviews.json');
   const reviews = existsSync(reviewsFile) ? JSON.parse(readFileSync(reviewsFile, 'utf8')) : [];
-  const catalog = helpCatalog({ files, reviews, includeDrafts: env[HELP_DRAFTS_ENV] === '1' });
+  const catalog = helpCatalog({ files, guides, reviews, includeDrafts: env[HELP_DRAFTS_ENV] === '1' });
   const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
   if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join('\n  - ')}`);
   return catalog;

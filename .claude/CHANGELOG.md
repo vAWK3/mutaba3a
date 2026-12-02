@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-02 — How-to pages from the in-app guides (MUT-678, epic MUT-690)
+Website only. Stacked on MUT-693 (`feature/mut-693-help-measure`) on MUT-692's shell; not merged, not pushed.
+- **One source.** `src/content/guides/*.json` with `"web"` in `surfaces` become help pages of type `howto` (`src/content/help/guidePages.ts`, pure): slug = guide id, `steps` with their scene, note, `ifStuck`, source. The catalog takes `guides` beside the page files (client: eager glob in `content/help/index.ts`; Vite config and prerender read the folder); the portal's lazy glob is untouched. A web guide needs a topic in `GUIDE_CLUSTERS` (tax-authority: allocation, issue-first-invoice: documents, accountant-access: receipts) or the build reports it. Sitemap, hreflang, head, JSON-LD (Article + BreadcrumbList) and the signup count (`help_page: howto`) come with the registry.
+- **Guide format** `availability?: "on-request"` (the website shows «متاحة عند الطلب»; the portal ignores it). A guide with any Hebrew has it on every text (schema rule). `tax-authority` gains Hebrew (from the MUT-695..697 draft, glossary terms, plural/impersonal forms); `tax-authority` and `issue-first-invoice` carry `availability: "on-request"` until MUT-736 (INVOICING_FOR_ALL), then the field is removed from those two files.
+- **Template** `HowTo` in `HelpArticlePage.tsx` (hero art, numbered steps with art, note, if-stuck), `GuideScene.tsx` (the guides' art imported by name; nothing from `src/hosted`), `help.css`, `copy.ts` (`onRequest`, `types.howto` in ar, en, he).
+- Left draft: `scan-a-receipt` and `log-expense-from-bank-text` (no guide file yet; they stay in `content/help/` on `feature/mut-695-697-help-drafts`). The draft slug `connect-tax-authority` is `tax-authority` here (the plan: slug = guide id); the keyword plan's slug should follow, or the guide id is renamed in a later ticket.
+- The how-tos are `published` (guides ship in the app already): the help centre goes live with these three pages while the explainer fixtures stay draft.
+**Tests.** `npm run seo:test` (60, node): `howto.test.mjs`. QA `web-built.help.guide-page` (written, not recorded).
+
 ## 2026-12-02 — Help pages: structured data, counted signup clicks, monthly Search Console report (MUT-693, epic MUT-690)
 Website only. Stacked on MUT-692's branch (help shell); not merged, not pushed.
 - **JSON-LD** `src/pages/landing/seo/jsonLd.ts` (pure): Organization + WebSite on the home page, BreadcrumbList on every help page (Home › Help centre › page; a Hebrew trail starts at the help centre, the landing has no Hebrew; no cluster item, a cluster has no page), Article on explainers and Q and A pages (`datePublished` = first recorded review, `dateModified` = last review, only for a page that cites a rule). Never FAQPage, HowTo or SoftwareApplication. The registry's `SeoPage.structured` carries it; `prerenderPlan` fills the head's `jsonLd` slot; noindex pages carry none. Guard: `structuredDataProblems` in `scripts/bundle-rules.ts` (parses, schema.org, forbidden types, one Article and one BreadcrumbList per indexable help page).

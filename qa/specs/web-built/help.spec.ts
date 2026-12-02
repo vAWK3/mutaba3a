@@ -171,3 +171,41 @@ test('an unknown help address answers 404 in the language of its path', { tag: '
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HELP_COPY.he.helpCentre);
   });
 });
+
+test.describe('guide pages (MUT-678)', () => {
+  const GUIDES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/content/guides');
+  const guide = (id: string) => JSON.parse(fs.readFileSync(path.join(GUIDES, `${id}.json`), 'utf8'));
+
+  test.use({ javaScriptEnabled: false });
+
+  test('a guide is a how-to page: steps, availability, structured data and Hebrew', { tag: '@web-built.help.guide-page' }, async ({ page, step }) => {
+    const tax = guide('tax-authority');
+    await step('Open /help/tax-authority with JavaScript off: title, lead, one list item per step, the on-request line, the source', async () => {
+      const response = await page.goto('/help/tax-authority');
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('#root h1')).toHaveText(tax.title.ar);
+      await expect(page.locator('.help-lead')).toHaveText(tax.lead.ar);
+      await expect(page.locator('.help-step')).toHaveCount(tax.steps.length);
+      await expect(page.locator('[data-part="help-on-request"]')).toHaveText(HELP_COPY.ar.onRequest);
+      await expect(page.locator('[data-part="help-if-stuck"]')).toHaveText(tax.ifStuck.ar);
+      await expect(page.locator('[data-part="help-sources"] a')).toHaveAttribute('href', tax.source.url);
+      await attachScreenshot(page, 'no-js /help/tax-authority');
+    });
+    await step('The head carries one Article and one BreadcrumbList, never FAQPage or HowTo', async () => {
+      const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent ?? '{}')['@type']));
+      expect(blocks.sort()).toEqual(['Article', 'BreadcrumbList']);
+    });
+    await step('Accountant access does not say on request; /he/help/tax-authority is right to left Hebrew', async () => {
+      await page.goto('/help/accountant-access');
+      await expect(page.locator('[data-part="help-on-request"]')).toHaveCount(0);
+      await page.goto('/he/help/tax-authority');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('#root h1')).toHaveText(tax.title.he);
+    });
+    await step('/he/help/issue-first-invoice stays noindex and offers Arabic and English', async () => {
+      await page.goto('/he/help/issue-first-invoice');
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+      await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
+    });
+  });
+});

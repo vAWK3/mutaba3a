@@ -5,6 +5,7 @@ tier: secondary
 paths:
   - src/pages/landing/help/**
   - src/content/help/**
+  - src/content/guides/**
   - src/pages/landing/seo/pages.ts
   - src/pages/landing/seo/seoFiles.ts
   - netlify.toml
@@ -46,3 +47,17 @@ features:
     expect:
       - Each answers 404 with its heading in Arabic, English and Hebrew respectively, and the support address
       - The Hebrew link opens the Hebrew help index
+  - id: guide-page
+    title: A guide is a how-to page on the website, in ordered steps, tagged available on request while invoicing is per-account (MUT-678)
+    tier: secondary
+    tickets: [MUT-678]
+    steps:
+      - With JavaScript off, open /help/tax-authority and /en/help/tax-authority
+      - Open /he/help/tax-authority and /help/issue-first-invoice
+      - Click Create an account in the header
+    expect:
+      - The page shows its title, the one-sentence lead, the numbered steps with their art, the note, what to do when stuck and the Tax Authority source, before any script runs
+      - The tax authority page and the invoice page say they are available on request; the accountant access page does not
+      - Hebrew opens /he/help/tax-authority right to left; the invoice page's /he address stays noindex and offers Arabic and English
+      - The page's head carries one Article and one BreadcrumbList as JSON-LD and no FAQ or HowTo markup
+      - The Create an account click is counted once as landing_cta_clicked with from help and help_page howto (no slug)

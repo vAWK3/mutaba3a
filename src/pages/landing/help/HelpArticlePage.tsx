@@ -1,11 +1,12 @@
 import { HELP } from '../../../content/help';
-import type { HelpBlock, HelpLanguage, HelpPage, HelpSource, HelpText } from '../../../content/help/types.ts';
+import type { HelpBlock, HelpHowTo, HelpLanguage, HelpPage, HelpSource, HelpText } from '../../../content/help/types.ts';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useLandingAnalytics } from '../analytics/landingAnalytics';
 import { SITE_NAME } from '../seo/head';
 import { HELP_COPY, LANGUAGE_NAMES, fill, formatHelpDate } from './copy';
 import { HelpLayout, helpHref } from './HelpLayout';
 import { HelpScene } from './HelpScene';
+import { GuideScene } from './GuideScene';
 import { useHelpCopy, useHelpLanguage } from './HelpShell';
 
 /**
@@ -50,8 +51,11 @@ function Article({ page, language }: { page: HelpPage; language: HelpLanguage })
               </h1>
               <p className="help-lead">{t(page.lead, language)}</p>
             </div>
+            {page.howto && <GuideScene name={page.howto.hero} size={160} className="help-article-art" />}
             {page.type === 'explainer' && <HelpScene scene={{ kind: 'explainer', cluster: page.cluster }} size={160} className="help-article-art" />}
           </header>
+
+          {page.howto && <HowTo howto={page.howto} />}
 
           {page.blocks.map((block, i) => (
             <Block key={i} block={block} sources={page.sources} />
@@ -110,6 +114,31 @@ function Article({ page, language }: { page: HelpPage; language: HelpLanguage })
         )}
       </div>
     </HelpLayout>
+  );
+}
+
+/** MUT-678: a guide's ordered steps with their art, the note, and what to do when stuck. */
+function HowTo({ howto }: { howto: HelpHowTo }) {
+  const language = useHelpLanguage();
+  const copy = useHelpCopy();
+  return (
+    <div className="help-howto" data-part="help-howto">
+      {howto.availability === 'on-request' && (
+        <p className="help-note" role="note" data-part="help-on-request">
+          {copy.onRequest}
+        </p>
+      )}
+      <ol className="help-steps">
+        {howto.steps.map((step, i) => (
+          <li key={i} className="help-step">
+            <GuideScene name={step.scene} size={96} className="help-step-art" />
+            <p>{t(step.text, language)}</p>
+          </li>
+        ))}
+      </ol>
+      {howto.note && <p className="help-note" role="note">{t(howto.note, language)}</p>}
+      {howto.ifStuck && <p data-part="help-if-stuck">{t(howto.ifStuck, language)}</p>}
+    </div>
   );
 }
 

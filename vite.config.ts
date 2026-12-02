@@ -594,8 +594,13 @@ function readHelpContent(): HelpCatalog {
         .sort()
         .map((name) => ({ name, json: JSON.parse(readFileSync(`${pagesDir}${name}`, "utf8")) as unknown }))
     : [];
+  const guidesDir = fileURLToPath(new URL("./src/content/guides/", import.meta.url));
+  const guides = readdirSync(guidesDir)
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => ({ name, json: JSON.parse(readFileSync(`${guidesDir}${name}`, "utf8")) as unknown }));
   const reviews = existsSync(`${dir}reviews.json`) ? (JSON.parse(readFileSync(`${dir}reviews.json`, "utf8")) as HelpReview[]) : [];
-  const catalog = helpCatalog({ files, reviews, includeDrafts: process.env[HELP_DRAFTS_ENV] === "1" });
+  const catalog = helpCatalog({ files, guides, reviews, includeDrafts: process.env[HELP_DRAFTS_ENV] === "1" });
   const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
   if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join("\n  - ")}`);
   return catalog;

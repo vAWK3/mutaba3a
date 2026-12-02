@@ -342,3 +342,37 @@
     scroll-behavior: smooth;
   }
 }
+
+/* MUT-678: a how-to page's numbered steps, each with its drawn scene */
+.help-steps {
+  list-style: none;
+  counter-reset: help-step;
+  margin: var(--space-6) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-5);
+}
+.help-step {
+  counter-increment: help-step;
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.help-step::before {
+  content: counter(help-step);
+  flex: none;
+  min-inline-size: 1.5em;
+  font-weight: 700;
+  font-size: var(--text-headline);
+}
+.help-step-art {
+  flex: none;
+}
+.help-step p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .help-step {
+    flex-wrap: wrap;
+  }
+}

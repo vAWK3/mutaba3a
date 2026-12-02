@@ -1,3 +1,4 @@
+import { guideToHelpPage } from './guidePages.ts';
 import { parseHelpPage } from './helpPageSchema.ts';
 import type { HelpCluster, HelpLanguage, HelpPage, HelpReview } from './types.ts';
 
@@ -24,6 +25,8 @@ export interface HelpFile {
 
 export interface HelpCatalogInput {
   files: readonly HelpFile[];
+  /** The guide files (`src/content/guides/<id>.json`): those for the website become how-to pages (MUT-678). */
+  guides?: readonly HelpFile[];
   reviews: readonly HelpReview[];
   includeDrafts?: boolean;
 }
@@ -53,9 +56,11 @@ export interface HelpCatalog {
   firstReviewed(page: HelpPage): string | null;
 }
 
-/** Explainers first, then questions; then by slug, so the order never depends on the file system. */
+const TYPE_RANK: Readonly<Record<HelpPage['type'], number>> = { explainer: 0, howto: 1, qa: 2 };
+
+/** Explainers first, then how-tos, then questions; then by slug, so the order never depends on the file system. */
 function indexOrder(a: HelpPage, b: HelpPage): number {
-  if (a.type !== b.type) return a.type === 'explainer' ? -1 : 1;
+  if (a.type !== b.type) return TYPE_RANK[a.type] - TYPE_RANK[b.type];
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
@@ -86,7 +91,7 @@ export function firstReviewedOf(slug: string, reviews: readonly HelpReview[]): s
   return first;
 }
 
-export function helpCatalog({ files, reviews, includeDrafts = false }: HelpCatalogInput): HelpCatalog {
+export function helpCatalog({ files, guides = [], reviews, includeDrafts = false }: HelpCatalogInput): HelpCatalog {
   const problems: Record<string, string[]> = {};
   const parsed: HelpPage[] = [];
   for (const { name, json } of files) {
@@ -95,6 +100,14 @@ export function helpCatalog({ files, reviews, includeDrafts = false }: HelpCatal
     if (result.ok) parsed.push(result.page);
     else problems[name] = result.problems;
   }
+  for (const { name, json } of guides) {
+    if (!name.endsWith('.json')) continue;
+    const result = guideToHelpPage(json, name.slice(0, -'.json'.length));
+    if (!result.ok) problems[`guides/${name}`] = result.problems;
+    else if (result.page) parsed.push(result.page);
+  }
+  const clash = parsed.map((page) => page.slug).filter((slug, i, all) => all.indexOf(slug) !== i);
+  for (const slug of new Set(clash)) problems[`${slug}.json`] = [...(problems[`${slug}.json`] ?? []), `the slug "${slug}" is both a help page and a guide`];
   const pages = parsed.filter((page) => includeDrafts || page.status === 'published').sort(indexOrder);
   const bySlug = new Map(pages.map((page) => [page.slug, page]));
   const has = (page: HelpPage, language: HelpLanguage) => page.languages.includes(language);

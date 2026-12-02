@@ -14,7 +14,8 @@ export interface HelpText {
   he?: string;
 }
 
-export type HelpPageType = 'explainer' | 'qa';
+/** `howto`: a guide file from `src/content/guides` (MUT-678), not a page file. */
+export type HelpPageType = 'explainer' | 'qa' | 'howto';
 export type HelpCluster = 'allocation' | 'documents' | 'receipts';
 export type HelpStatus = 'draft' | 'published';
 
@@ -47,6 +48,17 @@ export interface HelpSource {
   authority: 'tax-authority' | 'other';
 }
 
+/** What a how-to page adds: the guide's hero and ordered steps, its note and what to do when stuck (MUT-678). */
+export interface HelpHowTo {
+  /** Guide scene names (`guide-tax-hero`, `guide-tax-1`): decoration, drawn per direction. */
+  hero: string;
+  steps: Array<{ text: HelpText; scene: string }>;
+  note?: HelpText;
+  ifStuck?: HelpText;
+  /** `on-request`: the page says the feature is available on request (invoicing is per-account until MUT-736). */
+  availability?: 'on-request';
+}
+
 export interface HelpPage {
   slug: string;
   type: HelpPageType;
@@ -66,6 +78,8 @@ export interface HelpPage {
   citesRule: boolean;
   /** Other help pages, by slug; a slug not published in the page's language is left out of the rail. */
   related: string[];
+  /** How-to pages only (type `howto`): built from the guide file, `blocks` is empty. */
+  howto?: HelpHowTo;
 }
 
 /** One recorded review (MUT-698, `src/content/help/reviews.json`, append-only). */
