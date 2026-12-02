@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-02 — Profile logos sit on a paper plate in light and dark
+A profile's issuer logo (MUT-646) is made for print and is often a PNG with a clear ground, so dark ink vanished on the dark theme. `.hp-profile-logo` is now a 28px circle on `--hp-logo-plate` (white to a faint lavender in light; a softer cream in dark, so it doesn't glare), inset 4px so a square logo keeps its corners, with a hairline edge in light only. Same plate on the phone (`MLogoPlate`, Flutter `fix/profile-logo-backdrop`).
+- **Files.** `src/hosted/hosted.css`, `DESIGN.md`.
+- **Tests.** `src/hosted/components/__tests__/ProfileLogoPlate.test.ts` (circle, plate, inset; the plate is set for light, OS dark and forced dark).
+
 ## 2026-12-02 — Portal dates in the person's language: date fields and the last raw dates
 **Why:** in an Arabic portal, drawer date fields showed "2026 Nov 24": a native `<input type="date">` writes its text in the browser's language, whatever the page says. A few dates were also shown as raw `YYYY-MM-DD`.
 - **`DateInput`** (`src/components/ui/DateInput.tsx/.css`): the native control stays (value, calendar, keyboard, labels, react-hook-form), its text is hidden, and a face shows `formatDay(value, language)`. Chrome lays the control out in its own direction, so its calendar icon is stretched invisibly over the field and our `CalendarIcon` sits at the inline end. `<Input type="date">` renders it.
