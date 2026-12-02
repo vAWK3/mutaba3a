@@ -14,7 +14,8 @@ describe('hosted i18n', () => {
   // key present, the same {var} names, no empty string except hosted.terms.englishOnly, and no value equal to en's
   // except the allow-list (brand names, units, currency codes).
   it.skip('has he/en parity across the whole portal dictionary (TODO MUT-1033)', async () => {
-    const he = (await import('../he.json')).default;
+    const heFile = "../he.json";
+    const he = (await import(/* @vite-ignore */ heFile)).default;
     expect(parityProblems(en, he)).toEqual([]);
   });
 

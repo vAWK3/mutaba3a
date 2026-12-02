@@ -44,10 +44,10 @@ describe('TermsEnglishNote', () => {
 
 describe('the terms link and the acceptance language for Hebrew', () => {
   it('opens the English terms, and the acceptance records en', () => {
-    (globalThis as { __TERMS_URL__?: string }).__TERMS_URL__ = 'https://mtb3a.com/terms';
-    expect(termsHref('he')).toBe('https://mtb3a.com/terms?lang=en');
-    expect(termsHref('he', '2026-11-01')).toBe('https://mtb3a.com/terms/2026-11-01?lang=en');
-    expect(termsHref('ar')).toBe('https://mtb3a.com/terms?lang=ar');
+    (globalThis as { __TERMS_URL__?: string }).__TERMS_URL__ = 'https://example.test/terms';
+    expect(termsHref('he')).toBe('https://example.test/terms?lang=en');
+    expect(termsHref('he', '2026-11-01')).toBe('https://example.test/terms/2026-11-01?lang=en');
+    expect(termsHref('ar')).toBe('https://example.test/terms?lang=ar');
     expect(termsLanguageOf('he')).toBe('en');
     expect(termsLanguageOf('ar')).toBe('ar');
     expect(termsLanguageOf('en')).toBe('en');
