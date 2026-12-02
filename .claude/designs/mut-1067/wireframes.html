@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipts by Email</title>
 <style>
-/* Tokens: MColors / MColorsDark (lib/presentation/theme/mutaba3a_theme.dart) */
+/* Tokens: MColors / MColorsDark (lib/presentation/theme/mutaba3a_theme.dart). Motion: MMotion (same file). */
 :root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;
---lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--butter:#F6E8B3;--butterInk:#67450A;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--scrim:rgba(34,27,45,.35)}
+--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--butter:#F6E8B3;--butterInk:#67450A;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--scrim:rgba(34,27,45,.35);
+--spring:cubic-bezier(.32,.72,0,1);--overshoot:cubic-bezier(.34,1.56,.64,1);--press:120ms;--toggle:350ms;--nav:420ms;--rmFade:200ms}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
 --lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--butter:#57451E;--butterInk:#F0DE99;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.5)}}
 :root[data-theme="dark"]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
@@ -15,397 +16,520 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
 button{font:inherit;cursor:pointer;color:inherit}
-.mono,.addr{font-family:ui-monospace,Menlo,monospace}
+.addr{font-family:ui-monospace,Menlo,monospace}
 .ltr{direction:ltr;unicode-bidi:isolate}
-.bar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;background:transparent;padding:6px 12px;min-height:36px}
+.amt{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+/* page chrome */
+.bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 11px;min-height:36px;font-size:14px}
 .seg button[aria-pressed="true"]{background:var(--primary);color:var(--onPrimary)}
-.steps{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px}
-.steps button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px}
-.steps button[aria-pressed="true"]{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
-.meta{margin:0 16px 8px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink2);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 18px}
-.meta b{color:var(--ink)}
-.meta .th{grid-column:1/-1;font-size:14px;color:var(--ink)}
-.rec{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--mint);color:var(--mintInk);margin-inline-start:6px;vertical-align:middle}
-.stage{display:flex;flex-wrap:wrap;gap:24px;padding:8px 16px 24px;align-items:flex-start}
-.cap{font-size:12px;color:var(--ink2);margin:0 0 6px}
-.note{margin:0 16px 40px;font-size:12px;color:var(--ink2);max-width:1460px}
-/* generic */
-.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--primary);color:var(--onPrimary);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.groups{padding:8px 16px 0;display:grid;gap:6px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp b{font-size:12px;color:var(--ink2);min-width:150px}
+.grp button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:13px;min-height:30px}
+.grp button[aria-pressed="true"]{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
+.info{margin:10px 16px 0;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink2);max-width:1280px}
+.info b{color:var(--ink)}
+.stagewrap{padding:14px 16px 20px;overflow:hidden}
+.scaler{transform-origin:top left;position:relative}
+[dir="rtl"] .scaler{transform-origin:top right}
+.notpicked{margin:0 16px 40px;max-width:1280px;font-size:13px;color:var(--ink2)}
+.notpicked summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+/* device frames */
+.dev{position:relative;overflow:hidden;background:var(--canvas)}
+.dev.phone{border:10px solid #1d1726;border-radius:48px}
+.dev.small{border:10px solid #1d1726;border-radius:30px}
+.dev.pad{border:14px solid #1d1726;border-radius:36px}
+.dev.web{border:1px solid var(--line);border-radius:12px}
+/* generic UI */
+.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--primary);color:var(--onPrimary);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform var(--press) ease-out}
+.btn:active{transform:scale(.97)}
+.btn.sm{min-height:44px;padding:0 12px;font-size:14px}
+.btn.web{min-height:36px}
 .btn.ghost{background:transparent;color:var(--primary)}
 .btn.soft{background:var(--lavender);color:var(--lavenderInk)}
+.btn.block{width:100%}
 .btn[disabled]{opacity:.45;cursor:default}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
-.h{font-size:13px;color:var(--ink2);margin:14px 2px 6px;font-weight:600}
+.h{font-size:13px;color:var(--ink2);margin:16px 2px 6px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .rows{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
-.row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;min-height:52px;border-top:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;min-height:52px;border-top:1px solid var(--line);position:relative}
 .row:first-child{border-top:0}
 .row .m{min-width:0;flex:1}
 .row .t{overflow-wrap:anywhere}
-.row .s{font-size:13px;color:var(--ink2);margin-top:2px}
+.row .s{font-size:13px;color:var(--ink2);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.chev::after{content:"›"}
+[dir="rtl"] .chev::after{content:"‹"}
+.chev{color:var(--ink2);font-size:18px}
 .chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--fieldBg);color:var(--ink2)}
 .chip.ok{background:var(--mint);color:var(--mintInk)}
 .chip.wait{background:var(--butter);color:var(--butterInk)}
 .chip.bad{background:var(--rose);color:var(--roseInk)}
 .chip.src{background:var(--lavender);color:var(--lavenderInk)}
-.addrbox{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--fieldBg);border-radius:12px;padding:8px 8px 8px 12px;min-height:52px}
-[dir="rtl"] .addrbox{padding:8px 12px 8px 8px}
-.addrbox .addr{font-size:16px;direction:ltr;overflow-wrap:anywhere}
+.addrbox{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--fieldBg);border-radius:12px;padding-block:6px;padding-inline:12px 6px;min-height:56px;flex-wrap:wrap}
+.addrbox .addr{font-size:16px;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 .count{font-size:13px;color:var(--ink2);margin-top:8px}
-.count.warn{color:var(--butterInk)}
-.count.full{color:var(--roseInk);font-weight:600}
+.count.warn{color:var(--butterInk);font-weight:600}
+.capblk{margin-top:10px;background:var(--butter);color:var(--butterInk);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .banner.lav{background:var(--lavender);color:var(--lavenderInk)}
-.banner.but{background:var(--butter);color:var(--butterInk)}
-.banner.mint{background:var(--mint);color:var(--mintInk)}
 .banner.gray{background:var(--fieldBg);color:var(--ink2)}
-.ph{border:1px dashed var(--ink2);border-radius:12px;background:var(--fieldBg);color:var(--ink2);display:flex;align-items:center;justify-content:center;text-align:center;font:11px/1.4 ui-monospace,Menlo,monospace;padding:8px;direction:ltr}
-.toast{position:absolute;inset-inline:16px;bottom:24px;background:var(--ink);color:var(--canvas);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;z-index:9}
-.toast button{background:transparent;border:0;color:var(--primary);font-weight:700;filter:brightness(1.4)}
-.field{min-height:44px;border-radius:10px;background:var(--fieldBg);border:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.field.err{border-color:var(--roseInk)}
-.lbl{font-size:13px;color:var(--ink2);margin:10px 0 4px;display:block}
+.ph{border:1px dashed var(--ink2);border-radius:12px;background:var(--fieldBg);color:var(--ink2);display:flex;align-items:center;justify-content:center;text-align:center;font:11px/1.4 ui-monospace,Menlo,monospace;padding:6px;direction:ltr;flex-direction:column}
+.ico{width:24px;height:24px;border:1px dashed currentColor;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:8px ui-monospace,Menlo,monospace;opacity:.8;flex:none;direction:ltr}
+.toast{position:absolute;inset-inline:12px;bottom:28px;background:var(--ink);color:var(--canvas);border-radius:12px;padding-block:6px;padding-inline:14px 6px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;z-index:30;animation:toastIn var(--toggle) var(--spring)}
+.toast button{background:transparent;border:0;color:var(--lavender);font-weight:700;min-height:44px;padding:0 12px}
+.field{min-height:48px;border-radius:10px;background:var(--fieldBg);border:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field.err{border-color:var(--roseInk);border-width:2px}
+.lbl{font-size:13px;color:var(--ink2);margin:12px 0 4px;display:block}
 .hint{font-size:13px;margin-top:4px;color:var(--roseInk)}
-.out{font-size:13px}
-.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:currentColor;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spin{animation:none;border-color:var(--primary)}}
-/* Portal */
-.portal{width:1100px;max-width:100%;height:700px;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;background:var(--canvas);position:relative}
-.side{width:196px;background:var(--surface);border-inline-end:1px solid var(--line);padding:16px 10px;flex:none}
+.sk{background:var(--fieldBg);border-radius:8px;height:14px;margin:6px 0}
+.offl{background:var(--fieldBg);color:var(--ink2);font-size:13px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
+/* strip */
+.strip{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:48px;margin-bottom:12px;cursor:pointer;transition:background var(--toggle) var(--spring),transform var(--press) ease-out}
+.strip:active{transform:scale(.98)}
+.strip .tx{font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;min-width:0}
+.strip.lav{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}.strip.lav .tx{color:var(--lavenderInk)}
+.strip.but{background:var(--butter);color:var(--butterInk);border-color:transparent}.strip.but .tx{color:var(--butterInk)}
+.strip.mint{background:var(--mint);color:var(--mintInk);border-color:transparent}.strip.mint .tx{color:var(--mintInk)}
+.strip .warn{color:var(--butterInk);font-weight:600}
+.firstcard{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;position:relative}
+.firstcard .x{position:absolute;inset-inline-end:4px;top:4px;width:44px;height:44px;border:0;background:transparent;color:var(--ink2);font-size:18px;z-index:2}
+.firstcard.wide{flex-direction:row;align-items:stretch}
+/* screens */
+.ps{position:absolute;inset:0;display:flex;flex-direction:column}
+.pt{display:flex;justify-content:space-between;align-items:center;padding:4px 16px 10px;gap:8px}
+.pt h2{margin:0;font-size:24px}
+.bk{color:var(--primary);font-size:15px;background:none;border:0;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;gap:4px}
+.pb{flex:1;overflow:auto;padding:0 16px 24px;position:relative}
+.segp{display:flex;background:var(--fieldBg);border-radius:10px;padding:3px;margin-bottom:12px}
+.segp span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:14px}
+.segp span.cur{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.sel{background:var(--lavender)!important}
+.dim{position:absolute;inset:0;background:var(--scrim);z-index:10;animation:fade var(--toggle) ease}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--canvas);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:11;animation:sheetUp var(--nav) var(--spring)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px;flex:none}
+.shh{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.shh h3{margin:0;font-size:18px;flex:1}
+.xbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--fieldBg);color:var(--ink2);font-size:16px;flex:none}
+.pfoot{padding:12px 16px 30px;border-top:1px solid var(--line);background:var(--surface)}
+.formsheet{position:absolute;left:50%;top:7%;width:540px;height:80%;transform:translateX(-50%);background:var(--canvas);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;z-index:11;animation:fsIn var(--nav) var(--spring);overflow:hidden}
+.panel{background:var(--canvas);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-width:0;animation:panelIn var(--nav) var(--spring);position:relative}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:560px;background:var(--canvas);border-inline-start:1px solid var(--line);box-shadow:0 0 32px rgba(0,0,0,.14);display:flex;flex-direction:column;z-index:12;animation:panelIn var(--nav) var(--spring)}
+.drawer.wide{width:880px}
+[dir="rtl"] .panel,[dir="rtl"] .drawer{animation-name:panelInR}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);gap:10px;min-height:60px}
+.dh h3{font-size:18px;margin:0;flex:1}
+.db{flex:1;overflow:auto;padding:14px 18px 24px;position:relative}
+/* portal */
+.side{width:200px;background:var(--surface);border-inline-end:1px solid var(--line);padding:16px 10px;flex:none}
 .side .wm{font-weight:700;color:var(--primary);padding:0 8px 14px}
 .side a{display:block;padding:8px 10px;border-radius:8px;text-decoration:none;font-size:14px;color:var(--ink)}
 .side a.cur{background:var(--lavender);color:var(--lavenderInk)}
 .main{flex:1;padding:22px 26px;overflow:auto;position:relative;min-width:0}
-.main h1{font-size:22px;margin:0 0 12px}
-.subnav{display:flex;gap:6px;margin-bottom:16px}
-.subnav span{padding:6px 12px;border-radius:999px;font-size:14px;border:1px solid var(--line);background:var(--surface)}
-.subnav span.cur{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start}
+.main h1{font-size:24px;margin:0 0 12px}
 .tabs2{display:flex;gap:6px;margin:4px 0 12px}
 .tabs2 span{padding:5px 12px;border-radius:999px;font-size:13px;background:var(--surface);border:1px solid var(--line)}
 .tabs2 span.cur{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
-.glist .row{min-height:58px}
-.amt{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
-.strip{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:12px;cursor:pointer;flex-wrap:wrap}
-.strip.lav{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
-.strip.but{background:var(--butter);color:var(--butterInk);border-color:transparent}
-.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:560px;max-width:100%;background:var(--canvas);border-inline-start:1px solid var(--line);box-shadow:0 0 32px rgba(0,0,0,.14);display:flex;flex-direction:column;z-index:4}
-.drawer.wide{width:860px}
-.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--surface);gap:10px}
-.dh h2{font-size:18px;margin:0}
-.db{flex:1;overflow:auto;padding:16px 20px}
-.split{display:flex;gap:18px;height:100%}
-.prev{flex:none;width:330px;border-radius:12px;border:1px solid var(--line);background:#fff;color:#222;padding:14px;font:12px/1.6 ui-monospace,Menlo,monospace;direction:ltr;text-align:start;overflow:auto}
-:root[data-theme="dark"] .prev{background:#f3f0ea}
-.prev .lbl2{font:11px system-ui;color:#666;margin-top:10px;text-align:center}
-.form{flex:1;min-width:0}
+.split{display:flex;gap:18px;align-items:flex-start}
+.prev{flex:none;border-radius:12px;border:1px solid var(--line);background:#fff;color:#222;padding:14px;font:12px/1.6 ui-monospace,Menlo,monospace;overflow:hidden}
+.prev .meta{font-family:system-ui;color:#555;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:8px}
+.from{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding-block:6px;padding-inline:12px 6px;margin-bottom:12px;font-size:13px}
 .fl{margin-bottom:10px}
 .fl label{display:block;font-size:13px;color:var(--ink2);margin-bottom:3px}
-.ok{color:var(--mintInk)}
-.need{color:var(--roseInk)}
-.from{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:13px}
-.modal{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:6}
-.dlg{background:var(--canvas);border-radius:18px;padding:22px;width:900px;max-width:94%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
-.dlg.narrow{width:460px}
-.wz{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
-.wz .card{min-height:250px}
-.num{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--lavender);color:var(--lavenderInk);align-items:center;justify-content:center;font-size:13px;font-weight:700;margin-inline-end:6px}
-.num.done{background:var(--mint);color:var(--mintInk)}
-/* Phone 390x844 */
-.phone{width:390px;height:844px;border:10px solid #1d1726;border-radius:48px;overflow:hidden;background:var(--canvas);position:relative;flex:none}
-.ps{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:50px}
-.pt{display:flex;justify-content:space-between;align-items:center;padding:4px 16px 10px;gap:8px}
-.pt h2{margin:0;font-size:22px}
-.pt .bk{color:var(--primary);font-size:15px;background:none;border:0;padding:0;min-height:44px}
-.pb{flex:1;overflow:auto;padding:0 16px 24px}
-.icon{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2)}
-.segp{display:flex;background:var(--fieldBg);border-radius:10px;padding:3px;margin-bottom:12px}
-.segp span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:14px}
-.segp span.cur{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.sheet{position:absolute;inset-inline:0;bottom:0;top:64px;background:var(--canvas);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:5}
-.sheet.half{top:auto;max-height:70%}
-.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px}
-.pfoot{padding:12px 16px 30px;border-top:1px solid var(--line);background:var(--surface)}
-.pfoot .btn{width:100%}
-.dim{position:absolute;inset:0;background:var(--scrim);z-index:4}
-.offl{background:var(--fieldBg);color:var(--ink2);font-size:13px;text-align:center;padding:6px;margin:0 -16px 10px}
-.menu{position:absolute;inset-inline:12px;bottom:34px;background:var(--surface);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:6;overflow:hidden}
-.menu .row{min-height:56px}
-.capt{position:absolute;inset-inline:0;bottom:0;padding:16px;background:var(--surface);border-top:1px solid var(--line)}
+.okc{color:var(--mintInk)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);margin:6px 0 10px}
+.pager button{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--surface)}
+.menu{position:absolute;inset-inline:12px;bottom:34px;background:var(--surface);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:12;overflow:hidden;animation:menuIn var(--toggle) var(--spring)}
+.menu .row{min-height:56px;cursor:pointer}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.keys span{background:var(--fieldBg);border-radius:12px;text-align:center;padding:12px 0;font-size:20px}
+.keys span{background:var(--fieldBg);border-radius:12px;text-align:center;padding:14px 0;font-size:22px}
+.switch{width:51px;height:31px;border-radius:16px;background:var(--mintInk);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:27px;height:27px;border-radius:50%;background:#fff}
+.swipe{position:absolute;inset-block:0;inset-inline-end:0;width:96px;background:var(--roseInk);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.browser{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.browser .url{flex:1;background:var(--fieldBg);border-radius:8px;padding:6px 10px;direction:ltr;text-align:center}
+.land{max-width:440px;margin:0 auto;padding:40px 20px;text-align:center}
+.land h2{font-size:22px;margin:16px 0 6px}
+.flip{animation:flip var(--toggle) var(--spring) both}
+@keyframes fade{from{opacity:0}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes fsIn{from{transform:translate(-50%,8%);opacity:0}}
+@keyframes panelIn{from{transform:translateX(100%)}}
+@keyframes panelInR{from{transform:translateX(-100%)}}
+@keyframes toastIn{from{transform:translateY(140%)}}
+@keyframes menuIn{from{transform:translateY(20px);opacity:0}}
+@keyframes flip{0%{opacity:.2;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.pop{display:inline-block;animation:pop var(--toggle) var(--overshoot)}
+/* reduced motion: cross-fades, no movement (MMotion.reduceMotionFade) */
+.rm *, .rm *::before, .rm *::after{animation-name:fade!important;animation-duration:var(--rmFade)!important;animation-timing-function:ease!important;transition-property:opacity,background-color!important}
+.rm .spin{animation:none!important;border-color:currentColor}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-name:fade!important;animation-duration:200ms!important}.spin{animation:none!important}}
+/* Largest text demo */
+.ax .dev{font-size:21px}.ax .strip .tx,.ax .count,.ax .row .s{font-size:18px}.ax .addrbox{flex-direction:column;align-items:stretch}.ax .addrbox .btn{width:100%}.ax .h{font-size:17px}
 </style>
 </head>
 <body>
 <div class="bar">
-  <strong>MUT-1067 · <span id="ttl"></span></strong>
-  <span class="seg" id="alt"><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button></span>
+  <strong>MUT-1067 · <span id="ttl"></span> · B (picked 2026-12-02, refined)</strong>
   <span class="seg" id="lang"><button data-v="ar">عربي</button><button data-v="en">English</button><button data-v="he">עברית</button></span>
   <span class="seg" id="theme"><button data-v="light">☀︎</button><button data-v="dark">☾</button></span>
+  <span class="seg" id="device"><button data-v="phone">Phone 390×844</button><button data-v="small">Small 375×667</button><button data-v="ipadP">iPad portrait</button><button data-v="ipadL">iPad landscape</button><button data-v="portal">Portal</button></span>
+  <span class="seg" id="motion"><button data-v="full">Motion</button><button data-v="reduce">Reduce motion</button></span>
+  <span class="seg" id="text"><button data-v="std">Aa</button><button data-v="ax">Aa+ largest</button></span>
 </div>
-<div class="steps" id="steps"></div>
-<div class="meta" id="meta"></div>
-<div class="stage">
-  <div><p class="cap" id="capP"></p><div class="portal" id="portal"></div></div>
-  <div><p class="cap" id="capF"></p><div class="phone" id="phone"></div></div>
-</div>
-<p class="note" id="foot"></p>
+<div class="groups" id="groups"></div>
+<div class="info" id="info"></div>
+<div class="stagewrap" id="stagewrap"><div class="scaler" id="scaler"><div class="dev" id="dev"></div></div></div>
+<details class="notpicked"><summary>Not picked (Basel, 2026-12-02): A and C</summary>
+<p><b>A · Quiet setting</b>: a page under You › Account / Settings › Account; receipts only gained a label and an empty-state line. Not picked.</p>
+<p><b>C · Guided first forward</b>: a one-time guided sheet after upgrade (Copy → forward one now → auto-forward). Not picked; nothing of it is carried into B.</p>
+</details>
 <script>
-const S={alt:'B',lang:'ar',theme:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light',step:'first',copied:false,toast:null,gmailDone:false,arrived:false,removed:false};
+const S={lang:'ar',theme:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light',device:'phone',motion:'full',text:'std',state:'first',copied:false,toast:null,removed:false,gmailDone:false,attN:1};
 const ADDR='receipts@mtb3a.com';
 const MON={ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
 en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
 he:['בינו׳','בפבר׳','במרץ','באפר׳','במאי','ביוני','ביולי','באוג׳','בספט׳','באוק׳','בנוב׳','בדצמ׳']};
-const dt=(d,m,t)=>{const L=S.lang;const s=L==='en'?`${d} ${MON.en[m]}`:L==='he'?`${d} ${MON.he[m]}`:`${d} ${MON.ar[m]}`;return t?`${s} · <span class="ltr">${t}</span>`:s};
+const dt=(d,m,t)=>{const s=`${d} ${MON[S.lang][m]}`;return t?`${s} · <span class="ltr">${t}</span>`:s};
+/* ---------- strings (keys in copy-deck.md) ---------- */
 const T={
-ar:{ttl:'الإيصالات بالبريد',steps:{first:'1 · أول مرة',capture:'1b · قائمة الإضافة',setup:'2 · العنوان وعناوينك',add:'3 · أضف عنوانًا',pending:'4 · بانتظار / انتهى',review:'5 · للمراجعة',original:'6 · الرسالة الأصلية',history:'7 · آخر الرسائل',cap:'8 · الحدّ الشهري',gmail:'9 · تأكيد Gmail',starter:'10 · خطة البداية',offline:'11 · بلا اتصال'},
-nav:['الرئيسية','المستحق','العملاء','المصاريف','الإيصالات','أنت'],you:'أنت',youParts:['الملفات','الحساب','التطبيق','ابدأ'],settings:'الإعدادات',account:'الحساب',back:'رجوع',
-title:'الإيصالات بالبريد',line:'أعِد توجيهها، والباقي علينا.',addrLabel:'عنوان الإيصالات',copy:'نسخ',copied:'نُسخ',saveContact:'احفظه في جهات الاتصال',landsIn:'يصل إلى «للمراجعة».',
-count:(u,c)=>`${u} من ${c} هذا الشهر`,atCap:d=>`اكتمل حدّ هذا الشهر · يتجدّد ${d}`,seePlans:'اطّلع على برامج الاشتراك',lastRec:t=>`آخر رسالة ${t}`,fromEmail:'من البريد',paidOnly:'في الخطط المدفوعة',
-senders:'عناوينك',accountEmail:'بريد الحساب',verified:'موثَّق',pending:'بانتظار التأكيد',expired:'انتهت صلاحية الرابط',paused:'متوقّف',addedBy:n=>`أضافه ${n}`,resend:'أعِد إرسال الرابط',remove:'إزالة',removed:e=>`أُزيل ${e}`,undo:'تراجع',chooseProfile:'اختر ملفًا',profile:'الملف',
-add:'أضف عنوانًا',emailField:'البريد الإلكتروني',sendLink:'أرسِل الرابط',linkSent:e=>`أُرسل الرابط إلى ${e}`,invalid:'تحقّق من العنوان.',
-recent:'آخر الرسائل',recentEmpty:'لا رسائل بعد.',updated:t=>`آخر تحديث ${t}`,
-o:{toReview:'للمراجعة',duplicate:'موجود مسبقًا',overCap:'تجاوز حدّ الشهر',notReceipt:r=>`ليس إيصالًا · ${r}`,shipping:'تحديث شحن',refund:'استرداد',cancel:'إلغاء',pend:e=>`لم يُسجَّل · أكِّد ${e} أولًا`},open:'فتح',
-fromLine:(s,d)=>`من البريد · ${s} · ${d}`,original:'الرسالة الأصلية',attOf:(n,t)=>`${n} من ${t} من هذه الرسالة`,backToReceipt:'رجوع إلى الإيصال',
-receipts:'الإيصالات',all:'الكل',toReviewN:n=>`للمراجعة · ${n}`,nothing:'لا شيء للمراجعة.',emptyLine:'أعِد توجيه الإيصالات إلى',
-setUp:'إعداد',later:'لاحقًا',step1:'انسخ العنوان',step2:'أعِد توجيه رسالة واحدة الآن',step3:'إعادة توجيه تلقائية',waiting:'بانتظار أول رسالة…',arrived:'وصلت',done:'تمّ',
-auto:'إعادة توجيه تلقائية',gmailAsk:e=>`يطلب Gmail تأكيد إعادة التوجيه من ${e}`,gmailConfirm:'أكِّد في Gmail',gmailConfirmed:'تمّ تأكيد إعادة التوجيه',
-offline:'أنت غير متصل.',vendor:'المورّد',date:'التاريخ',total:'المبلغ',cur:'العملة',cat:'الفئة',pickCat:'اختر فئة',need:'مطلوب',approve:'وافق وأدرِج',review:'مراجعة الإيصال',
-prof:{personal:'شخصي',nour:'استوديو نور'},addMenu:['امسح إيصالًا','اختر صورة','من البريد'],capture:'مصروف',
-capP:'البوابة · سطح المكتب',capF:'الهاتف · 390×844 نقطة',
-foot:'الأرقام (38 من 100) مكان حدود الخطة كبيانات (MUT-949). المربعات المنقّطة أماكن رسومات Claude Design (D1–D6 في claude-design-brief.md). لا مبالغ على الرئيسية.'},
-en:{ttl:'Receipts by email',steps:{first:'1 · First time',capture:'1b · Capture add menu',setup:'2 · Address & your addresses',add:'3 · Add address',pending:'4 · Waiting / expired',review:'5 · To review',original:'6 · Original email',history:'7 · Recent emails',cap:'8 · Monthly limit',gmail:'9 · Gmail confirmation',starter:'10 · Starter plan',offline:'11 · Offline'},
-nav:['Home','Owed','Clients','Expenses','Receipts','You'],you:'You',youParts:['Profiles','Account','App','Get started'],settings:'Settings',account:'Account',back:'Back',
-title:'Receipts by email',line:'Just forward.',addrLabel:'Receipts address',copy:'Copy',copied:'Copied',saveContact:'Save as contact',landsIn:'Lands in To review.',
-count:(u,c)=>`${u} of ${c} this month`,atCap:d=>`This month's limit is reached · Resets ${d}`,seePlans:'See plans',lastRec:t=>`Last received ${t}`,fromEmail:'From email',paidOnly:'On paid plans',
-senders:'Your addresses',accountEmail:'Account email',verified:'Verified',pending:'Waiting for confirmation',expired:'Link expired',paused:'Paused',addedBy:n=>`Added by ${n}`,resend:'Resend link',remove:'Remove',removed:e=>`${e} removed`,undo:'Undo',chooseProfile:'Choose a profile',profile:'Profile',
-add:'Add address',emailField:'Email',sendLink:'Send link',linkSent:e=>`Link sent to ${e}`,invalid:'Check the address.',
-recent:'Recent emails',recentEmpty:'No emails yet.',updated:t=>`Updated ${t}`,
-o:{toReview:'To review',duplicate:'Already here',overCap:"Over this month's limit",notReceipt:r=>`Not a receipt · ${r}`,shipping:'Shipping update',refund:'Refund',cancel:'Cancellation',pend:e=>`Not filed · Confirm ${e} first`},open:'Open',
-fromLine:(s,d)=>`From email · ${s} · ${d}`,original:'Original email',attOf:(n,t)=>`${n} of ${t} from this email`,backToReceipt:'Back to the receipt',
-receipts:'Receipts',all:'All',toReviewN:n=>`To review · ${n}`,nothing:'Nothing to review.',emptyLine:'Forward receipts to',
-setUp:'Set up',later:'Later',step1:'Copy the address',step2:'Forward one email now',step3:'Forward automatically',waiting:'Waiting for your first email…',arrived:'Arrived',done:'Done',
-auto:'Forward automatically',gmailAsk:e=>`Gmail asks to confirm forwarding from ${e}`,gmailConfirm:'Confirm in Gmail',gmailConfirmed:'Forwarding confirmed',
-offline:"You're offline.",vendor:'Vendor',date:'Date',total:'Total',cur:'Currency',cat:'Category',pickCat:'Pick a category',need:'Needed',approve:'Approve and file',review:'Review receipt',
-prof:{personal:'Personal',nour:'استوديو نور'},addMenu:['Scan a receipt','Choose photo','From email'],capture:'Expense',
-capP:'Portal · desktop',capF:'Phone · 390×844 pt',
-foot:'38 of 100 stands in for plan-limit data (MUT-949). Dashed boxes are Claude Design placeholders (D1–D6 in claude-design-brief.md). No money on home.'},
-he:{ttl:'קבלות במייל',steps:{first:'1 · פעם ראשונה',capture:'1b · תפריט ההוספה',setup:'2 · הכתובת והכתובות שלכם',add:'3 · הוספת כתובת',pending:'4 · ממתינה / פג תוקף',review:'5 · לבדיקה',original:'6 · המייל המקורי',history:'7 · מיילים אחרונים',cap:'8 · מכסה חודשית',gmail:'9 · אישור Gmail',starter:'10 · תוכנית Starter',offline:'11 · ללא חיבור'},
-nav:['בית','לגבייה','לקוחות','הוצאות','קבלות','אני'],you:'אני',youParts:['פרופילים','חשבון','אפליקציה','תחילת עבודה'],settings:'הגדרות',account:'חשבון',back:'חזרה',
-title:'קבלות במייל',line:'פשוט מעבירים.',addrLabel:'הכתובת לקבלות',copy:'העתקה',copied:'הועתק',saveContact:'שמירה באנשי הקשר',landsIn:'מגיע ל«לבדיקה».',
-count:(u,c)=>`${u} מתוך ${c} החודש`,atCap:d=>`המכסה החודשית נוצלה · מתאפסת ב-${d}`,seePlans:'לתוכניות',lastRec:t=>`התקבל לאחרונה ${t}`,fromEmail:'מהמייל',paidOnly:'בתוכניות בתשלום',
-senders:'הכתובות שלכם',accountEmail:'המייל של החשבון',verified:'מאומתת',pending:'ממתינה לאישור',expired:'פג תוקף הקישור',paused:'מושהית',addedBy:n=>`נוספה על ידי ${n}`,resend:'שליחה חוזרת של הקישור',remove:'הסרה',removed:e=>`${e} הוסרה`,undo:'ביטול',chooseProfile:'בחירת פרופיל',profile:'פרופיל',
-add:'הוספת כתובת',emailField:'מייל',sendLink:'שליחת קישור',linkSent:e=>`הקישור נשלח אל ${e}`,invalid:'יש לבדוק את הכתובת.',
-recent:'מיילים אחרונים',recentEmpty:'עדיין לא התקבלו מיילים.',updated:t=>`עודכן ${t}`,
-o:{toReview:'לבדיקה',duplicate:'כבר קיימת',overCap:'מעבר למכסה החודשית',notReceipt:r=>`לא קבלה · ${r}`,shipping:'עדכון משלוח',refund:'החזר כספי',cancel:'ביטול הזמנה',pend:e=>`לא נשמר · יש לאשר קודם את ${e}`},open:'פתיחה',
-fromLine:(s,d)=>`מהמייל · ${s} · ${d}`,original:'המייל המקורי',attOf:(n,t)=>`${n} מתוך ${t} מהמייל הזה`,backToReceipt:'חזרה לקבלה',
-receipts:'קבלות',all:'הכול',toReviewN:n=>`לבדיקה · ${n}`,nothing:'אין מה לבדוק.',emptyLine:'אפשר להעביר קבלות אל',
-setUp:'הגדרה',later:'אחר כך',step1:'העתקת הכתובת',step2:'העברת מייל אחד עכשיו',step3:'העברה אוטומטית',waiting:'ממתינים למייל הראשון…',arrived:'התקבל',done:'סיום',
-auto:'העברה אוטומטית',gmailAsk:e=>`Gmail מבקש לאשר העברה מ-${e}`,gmailConfirm:'אישור ב-Gmail',gmailConfirmed:'ההעברה אושרה',
-offline:'אין חיבור לאינטרנט.',vendor:'ספק',date:'תאריך',total:'סכום',cur:'מטבע',cat:'קטגוריה',pickCat:'בחירת קטגוריה',need:'חובה',approve:'אישור ותיוק',review:'בדיקת קבלה',
-prof:{personal:'אישי',nour:'استوديو نور'},addMenu:['סריקת קבלה','בחירת תמונה','מהמייל'],capture:'הוצאה',
-capP:'פורטל · מחשב',capF:'טלפון · 390×844 נק׳',
-foot:'38 מתוך 100 מייצג נתוני מגבלות תוכנית (MUT-949). תיבות מקווקוות הן מקום לאיורים של Claude Design (D1–D6). בלי סכומים בבית.'}};
-const META={
-A:{en:{th:'A · Quiet setting. Email-in is a setting: a page under You › Account (portal) and Settings › Account (phone). Receipts only gain the «From email» label and one empty-state line.',best:'Calm; nothing new on daily screens; cheapest to build.',cost:'Discovery: people who never open settings never learn the address; "did it arrive?" is two levels away.',learn:'Ramp, Expensify, Concur (settings › email receipts).'},
-ar:{th:'أ · إعداد هادئ. الميزة إعداد: صفحة في «أنت › الحساب» (البوابة) و«الإعدادات › الحساب» (الهاتف). الإيصالات تكسب فقط وسم «من البريد» وسطرًا في الحالة الفارغة.',best:'الهدوء؛ لا جديد في الشاشات اليومية؛ الأرخص بناءً.',cost:'الاكتشاف: من لا يفتح الإعدادات لا يعرف العنوان؛ سؤال «هل وصلت؟» على بُعد مستويين.',learn:'Ramp وExpensify وConcur.'}},
-B:{en:{th:'B · Where receipts land. The address and its history live on the Receipts screen: a card until the first email, then one quiet line (last received · count) that opens one sheet/drawer: Address · Your addresses · Recent emails. Capture\'s add menu gets «From email».',best:'Starts where they already are; "did it arrive?" is answered next to To review; cap and Gmail states have a natural home.',cost:'One permanent line on Receipts; two doors (strip + settings row) to the same sheet.',learn:'Morning (Expenses › + › «מהמייל» › copy), Wafeq (smart address beside the inbox), Dext submission history.'},
-ar:{th:'ب · حيث تصل الإيصالات. العنوان وسجلّه في شاشة الإيصالات: بطاقة حتى أول رسالة، ثم سطر هادئ (آخر رسالة · العدد) يفتح ورقة واحدة: العنوان · عناوينك · آخر الرسائل. قائمة الإضافة في الالتقاط تكسب «من البريد».',best:'يبدأ حيث هم؛ جواب «هل وصلت؟» بجانب «للمراجعة»؛ للحدّ وطلب Gmail مكان طبيعي.',cost:'سطر دائم في الإيصالات؛ بابان (الشريط والإعدادات) إلى الورقة نفسها.',learn:'Morning وWafeq وسجلّ Dext.'}},
-C:{en:{th:'C · Guided first forward. A one-time proactive moment after upgrade: Copy → forward one email now and watch it arrive → optionally set up auto-forward, with Gmail\'s confirmation handled inline. Afterward it lives in settings like A.',best:'Activation: proves it works in the first minute; best home for auto-forward and the Gmail confirmation.',cost:'Another moment right after upgrade; live waiting needs push/polling; afterwards A\'s discovery cost; once skipped, gone.',learn:'Dext / Hubdoc onboarding; the Gmail-confirmation gap SUMIT, QuickBooks and Concur leave.'},
-ar:{th:'ج · أول إعادة توجيه بإرشاد. لحظة استباقية مرة واحدة بعد الترقية: انسخ ← أعِد توجيه رسالة الآن وشاهدها تصل ← إعادة توجيه تلقائية اختيارية مع تأكيد Gmail في مكانه. بعدها تعيش في الإعدادات مثل أ.',best:'التفعيل: يُثبت أنها تعمل في الدقيقة الأولى؛ أفضل مكان لإعادة التوجيه التلقائية وتأكيد Gmail.',cost:'لحظة إضافية بعد الترقية؛ الانتظار الحيّ يحتاج إشعارًا؛ بعدها كلفة الاكتشاف في أ؛ إذا تُخطّيت ضاعت.',learn:'تهيئة Dext وHubdoc؛ فجوة تأكيد Gmail عند SUMIT وQuickBooks وConcur.'}}};
-const ORDER=['first','capture','setup','add','pending','review','original','history','cap','gmail','starter','offline'];
-const t=()=>T[S.lang];
-const P=k=>t().prof[k];
-/* seeded data */
-function senders(step){const L=t();const rows=[
- {e:'basel.sader@gmail.com',p:'personal',st:'ok',acct:true},
+ar:{ttl:'الإيصالات بالبريد',title:'الإيصالات بالبريد',line:'أعِد توجيهها، والباقي علينا.',addrLabel:'عنوان الإيصالات',copy:'نسخ',copied:'نُسخ',saveContact:'احفظه في جهات الاتصال',landsIn:'يصل إلى «للمراجعة».',
+count:(u,c)=>`${u} من ${c} هذا الشهر`,atCap:'اكتمل حدّ هذا الشهر',held:(n,d)=>`${n} بالانتظار حتى ${d}`,heldRow:d=>`بالانتظار حتى ${d}`,heldEnded:'لم يُضَف · انتهت مدة الانتظار',filedStrip:n=>`وصلت الرسائل المنتظرة إلى «للمراجعة» · ${n}`,
+seePlans:'اطّلع على برامج الاشتراك',lastRec:d=>`آخر رسالة ${d}`,fromEmail:'من البريد',paidOnly:'في برامج الاشتراك المدفوعة',
+senders:'عناوينك',sendersFor:p=>`عناوين «${p}»`,accountEmail:'بريد الحساب',verified:'موثَّق',pending:'بانتظار التأكيد',expired:'انتهت صلاحية الرابط',paused:'متوقّف',pausedRO:p=>`«${p}» للقراءة فقط`,chooseProfile:'اختر ملفًا',
+addedBy:n=>`أضافه ${n}`,resend:'أعِد إرسال الرابط',resendLimited:'حاول بعد قليل',remove:'إزالة',removed:e=>`أُزيل ${e}`,undo:'تراجع',profile:'الملف',
+add:'أضف عنوانًا',emailField:'البريد الإلكتروني',sendLink:'أرسِل الرابط',sending:'جارٍ الإرسال…',linkSent:e=>`أُرسل الرابط إلى ${e}`,invalid:'تحقّق من العنوان.',dupe:'موجود في قائمتك.',sendFailed:'تعذّر الإرسال.',max:n=>`${n} عناوين كحدّ أقصى`,
+offline:'أنت غير متصل.',updated:t=>`آخر تحديث ${t}`,loadFailed:'تعذّر التحميل.',retry:'حاول مجددًا',
+recent:'آخر الرسائل',recentEmpty:'لا رسائل بعد.',autoTag:'تلقائي',
+o:{toReview:'للمراجعة',duplicate:'موجود مسبقًا',notReceipt:r=>`ليس إيصالًا · ${r}`,shipping:'تحديث شحن',refund:'استرداد',cancel:'إلغاء',noReceipt:'لا إيصال فيها',pend:e=>`لم يُضَف · أكِّد ${e} أولًا`,ro:'لم يُضَف · الملف للقراءة فقط',partial:(n,t,o)=>`${n} من ${t} · ${o}`},
+auto:'إعادة توجيه تلقائية',gmailAsk:e=>`يطلب Gmail تأكيد إعادة التوجيه من ${e}`,gmailConfirm:'أكِّد في Gmail',
+fromLine:(s,d)=>`من البريد · ${s} · ${d}`,original:'الرسالة الأصلية',attOf:(n,t)=>`${n} من ${t} من هذه الرسالة`,back:'رجوع',
+receipts:'الإيصالات',all:'الكل',toReviewN:n=>`للمراجعة · ${n}`,nothing:'لا شيء للمراجعة.',pickOne:'اختر إيصالًا',
+vendor:'المورّد',date:'التاريخ',total:'المبلغ',cur:'العملة',cat:'الفئة',pickCat:'اختر فئة',need:'مطلوب',approve:'وافق وأدرِج',review:'مراجعة الإيصال',
+prof:{personal:'شخصي',nour:'استوديو نور'},addMenu:['امسح إيصالًا','اختر صورة','من البريد'],expense:'مصروف',
+settings:'الإعدادات',account:'الحساب',you:'أنت',youParts:['الملفات','الحساب','التطبيق','ابدأ'],nav:['الرئيسية','المستحق','العملاء','المصاريف','الإيصالات','دفاتر العملاء','أنت'],
+land:{confirming:'جارٍ التوثيق…',confirmed:'تمّ التوثيق',expired:'انتهت صلاحية الرابط. اطلب رابطًا جديدًا من التطبيق.',already:'هذا العنوان موثَّق.',invalid:'هذا الرابط لم يعد فعّالًا',failed:'تعذّر التوثيق.',open:'فتح متابعة'},
+clientBooks:'دفاتر العملاء',samer:'سامر'},
+en:{ttl:'Receipts by email',title:'Receipts by email',line:'Just forward.',addrLabel:'Receipts address',copy:'Copy',copied:'Copied',saveContact:'Save as contact',landsIn:'Lands in To review.',
+count:(u,c)=>`${u} of ${c} this month`,atCap:"This month's limit is reached",held:(n,d)=>`${n} held until ${d}`,heldRow:d=>`Held until ${d}`,heldEnded:'Not added · Hold ended',filedStrip:n=>`Held emails are in To review · ${n}`,
+seePlans:'See plans',lastRec:d=>`Last received ${d}`,fromEmail:'From email',paidOnly:'On paid plans',
+senders:'Your addresses',sendersFor:p=>`Addresses for ${p}`,accountEmail:'Account email',verified:'Verified',pending:'Waiting for confirmation',expired:'Link expired',paused:'Paused',pausedRO:p=>`${p} is read-only`,chooseProfile:'Choose a profile',
+addedBy:n=>`Added by ${n}`,resend:'Resend link',resendLimited:'Try again shortly',remove:'Remove',removed:e=>`${e} removed`,undo:'Undo',profile:'Profile',
+add:'Add address',emailField:'Email',sendLink:'Send link',sending:'Sending…',linkSent:e=>`Link sent to ${e}`,invalid:'Check the address.',dupe:'Already on your list.',sendFailed:"Couldn't send.",max:n=>`Up to ${n} addresses`,
+offline:"You're offline.",updated:t=>`Updated ${t}`,loadFailed:"Couldn't load.",retry:'Try again',
+recent:'Recent emails',recentEmpty:'No emails yet.',autoTag:'Automatic',
+o:{toReview:'To review',duplicate:'Already here',notReceipt:r=>`Not a receipt · ${r}`,shipping:'Shipping update',refund:'Refund',cancel:'Cancellation',noReceipt:'No receipt in it',pend:e=>`Not added · Confirm ${e} first`,ro:'Not added · The profile is read-only',partial:(n,t,o)=>`${n} of ${t} · ${o}`},
+auto:'Forward automatically',gmailAsk:e=>`Gmail asks to confirm forwarding from ${e}`,gmailConfirm:'Confirm in Gmail',
+fromLine:(s,d)=>`From email · ${s} · ${d}`,original:'Original email',attOf:(n,t)=>`${n} of ${t} from this email`,back:'Back',
+receipts:'Receipts',all:'All',toReviewN:n=>`To review · ${n}`,nothing:'Nothing to review.',pickOne:'Select a receipt',
+vendor:'Vendor',date:'Date',total:'Total',cur:'Currency',cat:'Category',pickCat:'Pick a category',need:'Needed',approve:'Approve and file',review:'Review receipt',
+prof:{personal:'Personal',nour:'استوديو نور'},addMenu:['Scan a receipt','Choose photo','From email'],expense:'Expense',
+settings:'Settings',account:'Account',you:'You',youParts:['Profiles','Account','App','Get started'],nav:['Home','Owed','Clients','Expenses','Receipts','Client books','You'],
+land:{confirming:'Confirming…',confirmed:'Confirmed',expired:'This link has expired. Ask for a new one in the app.',already:'This address is already confirmed.',invalid:'This link is no longer active',failed:"Couldn't confirm.",open:'Open MTB3A'},
+clientBooks:'Client books',samer:'Samer'},
+he:{ttl:'קבלות במייל',title:'קבלות במייל',line:'פשוט מעבירים.',addrLabel:'הכתובת לקבלות',copy:'העתקה',copied:'הועתק',saveContact:'שמירה באנשי הקשר',landsIn:'מגיע ל«לבדיקה».',
+count:(u,c)=>`${u} מתוך ${c} החודש`,atCap:'המכסה החודשית נוצלה',held:(n,d)=>`${n} ממתינים עד ${d}`,heldRow:d=>`ממתין עד ${d}`,heldEnded:'לא נוסף · תקופת ההמתנה הסתיימה',filedStrip:n=>`המיילים שהמתינו נמצאים ב«לבדיקה» · ${n}`,
+seePlans:'צפייה במסלולים',lastRec:d=>`התקבל לאחרונה ${d}`,fromEmail:'מהמייל',paidOnly:'במסלולים בתשלום',
+senders:'הכתובות שלכם',sendersFor:p=>`כתובות עבור «${p}»`,accountEmail:'המייל של החשבון',verified:'מאומתת',pending:'ממתינה לאישור',expired:'פג תוקף הקישור',paused:'מושהית',pausedRO:p=>`«${p}» לקריאה בלבד`,chooseProfile:'בחירת פרופיל',
+addedBy:n=>`נוספה על ידי ${n}`,resend:'שליחה חוזרת של הקישור',resendLimited:'נסו שוב בעוד רגע',remove:'הסרה',removed:e=>`${e} הוסרה`,undo:'ביטול פעולה',profile:'פרופיל',
+add:'הוספת כתובת',emailField:'מייל',sendLink:'שליחת קישור',sending:'בשליחה…',linkSent:e=>`הקישור נשלח אל ${e}`,invalid:'יש לבדוק את הכתובת.',dupe:'כבר ברשימה.',sendFailed:'השליחה נכשלה.',max:n=>`עד ${n} כתובות`,
+offline:'אין חיבור לאינטרנט.',updated:t=>`עודכן ${t}`,loadFailed:'הטעינה נכשלה.',retry:'נסו שוב',
+recent:'מיילים אחרונים',recentEmpty:'עדיין לא התקבלו מיילים.',autoTag:'אוטומטי',
+o:{toReview:'לבדיקה',duplicate:'כבר קיימת',notReceipt:r=>`לא קבלה · ${r}`,shipping:'עדכון משלוח',refund:'החזר',cancel:'ביטול הזמנה',noReceipt:'לא נמצאה קבלה',pend:e=>`לא נוסף · יש לאשר קודם את ${e}`,ro:'לא נוסף · הפרופיל לקריאה בלבד',partial:(n,t,o)=>`${n} מתוך ${t} · ${o}`},
+auto:'העברה אוטומטית',gmailAsk:e=>`Gmail מבקש לאשר העברה מ-${e}`,gmailConfirm:'אישור ב-Gmail',
+fromLine:(s,d)=>`מהמייל · ${s} · ${d}`,original:'המייל המקורי',attOf:(n,t)=>`${n} מתוך ${t} מהמייל הזה`,back:'חזרה',
+receipts:'קבלות',all:'הכול',toReviewN:n=>`לבדיקה · ${n}`,nothing:'אין מה לבדוק.',pickOne:'בחירת קבלה',
+vendor:'ספק',date:'תאריך',total:'סה״כ',cur:'מטבע',cat:'קטגוריה',pickCat:'בחירת קטגוריה',need:'חובה',approve:'אישור ותיוק',review:'בדיקת קבלה',
+prof:{personal:'אישי',nour:'استوديو نور'},addMenu:['סריקת קבלה','בחירת תמונה','מהמייל'],expense:'הוצאה',
+settings:'הגדרות',account:'חשבון',you:'אני',youParts:['פרופילים','חשבון','אפליקציה','תחילת עבודה'],nav:['בית','חובות פתוחים','לקוחות','הוצאות','קבלות','ספרי לקוחות','אני'],
+land:{confirming:'מאמתים…',confirmed:'אומתה',expired:'פג תוקף הקישור. אפשר לבקש קישור חדש באפליקציה.',already:'הכתובת כבר אומתה.',invalid:'הקישור הזה כבר לא פעיל',failed:'האימות נכשל.',open:'פתיחת MTB3A'},
+clientBooks:'ספרי לקוחות',samer:'סאמר'}};
+const L=()=>T[S.lang];const P=k=>L().prof[k];
+/* ---------- states ---------- */
+const G=[
+['Receipts screen',[['first','First run: card'],['line','After first email: line'],['loading','Loading'],['failed','Load failed'],['offline','Offline'],['gmail','Gmail asks (lavender)'],['near','Near cap ≥80%'],['cap','At cap · held'],['filed','After upgrade: held filed'],['rstarter','Starter: unchanged']]],
+['Sheet / panel / drawer',[['sh','Loaded'],['shEmpty','No emails yet'],['shLoading','Loading'],['shFailed','Load failed'],['shOffline','Offline'],['shGmail','Gmail request'],['shNear','Near cap'],['shCap','At cap · held · hold ended'],['shFiled','Held → To review']]],
+['Your addresses',[['addEmpty','Add: empty'],['addInvalid','Add: invalid'],['addDupe','Add: already listed'],['addSending','Add: sending'],['addSent','Add: sent'],['addFailed','Add: failed'],['addMax','At most addresses'],['sndPending','Waiting · expired · resend limited'],['sndPaused','Paused (read-only profile)'],['sndRemove','Remove + Undo'],['acct','Accountant on a client (Q-B2 pending)']]],
+['Receipt',[['rvList','Row «من البريد»'],['rvReview','Review: From line'],['rvOriginal','Original email'],['rvMulti','3 attachments: n of total']]],
+['Doors',[['capture','Capture add menu'],['setPaid','Settings › Account (paid)'],['setStarter','Settings › Account (Starter)']]],
+['Verify landing page',[['lConfirming','Confirming'],['lConfirmed','Confirmed'],['lExpired','Expired'],['lAlready','Already confirmed'],['lInvalid','Link not active'],['lFailed','Failed']]]];
+const NOTES={
+first:'Until the first email arrives (server lastReceivedAt = null) the strip is a card: D1 art, the feature line, the address with Copy, «Lands in To review», and which address feeds which profile. × collapses it to the line early (server receiptEmailIntroSeenAt, once across devices). The account email points to the profile open when the feature is first seen (Q-B3, pending Basel; technical default).',
+line:'After the first email: one quiet line, last received · count. The whole line is one 48pt target and one VoiceOver element. Counts are example data against Business (plan-limit data, never literals in copy).',
+loading:'The address is a constant, so it never waits: the line shows the address with Copy while the rest loads (no skeleton, no jump).',
+failed:'As loading: address + Copy stay usable; the counts are simply absent. The sheet carries the error and Try again.',
+offline:'The screen\'s existing offline banner; the line shows cached values. Copy works offline.',
+gmail:'Gmail sent its confirmation for a verified sender: the strip turns lavender and carries the one action. Strip priority: Gmail > at cap > held filed > near cap > normal. One push to each phone of the account.',
+near:'≥80% of the cap: same words, butter ink. No new copy.',
+cap:'At cap (seeded 30 كانون الأول, Business, at its cap): later emails are held up to 31 days and file themselves on the 1st or right after an upgrade. Strip: butter, held count until the 1st, See plans.',
+filed:'Right after an upgrade the held emails file at once (within the new cap). The strip turns mint until To review is opened or 24 h pass, then it is the line again.',
+rstarter:'Starter: Receipts and Capture are unchanged. No strip, no menu item, no empty-state line. The only door is Settings › Account (see Doors).',
+sh:'Phone: sheet with medium and large detents; its header repeats the strip (D7 icon + title), so the strip visibly becomes the sheet and goes back into it. iPad portrait: centred form sheet. iPad landscape: the detail column becomes the panel. Portal: drawer from the reading-end edge, no scrim, the gallery stays usable.',
+shEmpty:'Opened before the first email (from the card or Settings): Recent emails says «لا رسائل بعد.».',
+shLoading:'Address block renders at once; addresses and Recent emails show skeleton rows.',
+shFailed:'Address + Copy still work; the rest shows the existing «تعذّر التحميل» with Try again.',
+shOffline:'Cached state with «آخر تحديث». Copy and Save as contact work; Add, Resend, Remove and the profile picker are disabled, not hidden.',
+shGmail:'Gmail card on top, only for the verified sender who asked. After the tap it goes away: we never claim "confirmed" (we can\'t see it). Auto-forwarded emails then carry «تلقائي» in Recent emails.',
+shNear:'Count line in butter ink at ≥80%.',
+shCap:'Cap block: limit reached, n held until the 1st, See plans. Held rows say «بالانتظار حتى 1 كانون الثاني». An email still without room after 31 days: «لم يُضَف · انتهت مدة الانتظار». One cap email a month (copy deck §8.4).',
+shFiled:'Opened after an upgrade (example: Business → Firm): held rows flip to «للمراجعة» one after another (350 ms, 50 ms stagger, at most 5 animated; reduced motion = cross-fade).',
+addEmpty:'Add is pushed inside the same sheet/panel/drawer; Back returns. While the field has text the sheet can\'t be swiped away (MUT-342 form rule). Profile defaults to the profile in use.',
+addInvalid:'Inline, when the field loses focus or typing pauses; never only on submit.',
+addDupe:'Inline. An address on another account is never revealed here: it goes to waiting and the verification email tells the mailbox owner (copy §8.2).',
+addSending:'Button busy, field locked. Idempotency-Key on the request.',
+addSent:'Back to the list; the new row is waiting; toast. Link valid 72 h (plan MUT-1072).',
+addFailed:'Back on the form with what was typed; toast with Try again.',
+addMax:'At the per-account limit (data constant, 10 today): Add disabled with the limit as {max}.',
+sndPending:'Waiting → Resend. Expired → Resend. Resend rate-limited → disabled «حاول بعد قليل». Mail from a waiting address shows in Recent emails as not added.',
+sndPaused:'The profile went read-only (plan lapsed, removed from it, grant ended): row paused with Choose a profile. Mail meanwhile: «لم يُضَف · الملف للقراءة فقط».',
+sndRemove:'No confirm dialog: swipe (phone/iPad) or Remove; the row leaves, toast with Undo for 5 s (kept while touched or VoiceOver-focused). The account email has a switch and is never removed.',
+acct:'Pending Basel Q-B2 (recommended: allow). Accountant in Client books › استوديو نور › Receipts: the strip and sheet list only that client\'s addresses; Add has the profile fixed. The owner sees «أضافه سامر». The cap is the client\'s plan. Grant ends → their rows pause.',
+rvList:'Receipt rows gain «من البريد» as text (lavender chip on portal), not colour alone; VoiceOver reads it.',
+rvReview:'From line above the fields: sender + date, and Original email.',
+rvOriginal:'Phone: pushed full-screen viewer, Back returns to the review sheet. iPad + portal: the original replaces the preview in place, Back returns (same place, same path).',
+rvMulti:'One email with 3 PDFs = 3 receipts; each review shows «1 من 3 من هذه الرسالة» with previous/next (44 pt) and swipe on the preview.',
+capture:'Capture\'s add menu gains «من البريد» (paid only). It opens the same sheet at the medium detent, rising from the menu. Portal has no Capture menu.',
+setPaid:'Settings › Account row opens the same sheet (iPad: form sheet; portal: the You › Account row opens the same drawer).',
+setStarter:'Starter: this row with See plans, nothing else anywhere.',
+lConfirming:'Opened from the email link, signed out is fine (the token is the proof); the page confirms on load.',
+lConfirmed:'One line: address ← profile, and Open.',lExpired:'Ask for a new link in the app.',lAlready:'Second click on the same link.',lInvalid:'Used, cancelled or tampered link (existing wording).',lFailed:'Network or server error: Try again.'};
+/* ---------- seeded data ---------- */
+const HELD=5;
+const CAPMODE=()=>['shCap','shFiled'].includes(S.state);
+function sendersData(){const R=[
+ {e:'rana.haddad@gmail.com',p:'personal',st:'ok',acct:true},
  {e:'office@nour-studio.co.il',p:'nour',st:'ok'},
- {e:'samer@cpa-office.co.il',p:'nour',st:'ok',by:S.lang==='en'?'Samer':S.lang==='he'?'סאמר':'سامر'}];
- if(step!=='first'&&step!=='starter')rows.push({e:'billing@nour-studio.co.il',p:'nour',st:'wait'});
- if(step==='pending')rows.push({e:'basel@old-agency.com',p:'personal',st:'exp'});
- if(step==='pending'&&S.removed)rows.splice(2,1);
- return rows;}
-function history(step){const L=t();const o=L.o;let h=[
- [dt(2,11,'09:14'),'office@nour-studio.co.il','AWS Invoice · November 2026',o.toReview,'ok',true],
- [dt(1,11,'18:02'),'office@nour-studio.co.il','חשבונית בזק · PDF',o.toReview,'ok',true],
- [dt(30,10,'11:40'),'basel.sader@gmail.com','Your Amazon.com order has shipped',o.notReceipt(o.shipping),'',false],
- [dt(28,10,'21:07'),'basel.sader@gmail.com','AliExpress: Order confirmed',o.duplicate,'',true],
- [dt(28,10,'21:05'),'basel.sader@gmail.com','AliExpress: Order confirmed',o.toReview,'ok',true],
- [dt(27,10,'15:22'),'basel.sader@gmail.com','Your Amazon.com order #114-3349',o.toReview,'ok',true],
+ {e:'samer@cpa-office.co.il',p:'nour',st:'ok',by:true}];
+ const st=S.state;
+ if(st==='addSent'||st==='sndPending')R.push({e:'billing@nour-studio.co.il',p:'nour',st:'wait'});
+ if(st==='sndPending'){R.push({e:'rana@old-agency.com',p:'personal',st:'exp'});R.push({e:'invoices@nour-studio.co.il',p:'nour',st:'wait',limited:true});}
+ if(st==='sndPaused'){R[1].st='paused';R[2].st='paused';}
+ if(st==='sndRemove'&&S.removed)R.splice(2,1);
+ if(st==='addMax'){for(const e of ['billing@nour-studio.co.il','hr@nour-studio.co.il','studio.nour@outlook.com','rana.h@icloud.com','pay@nour-studio.co.il','orders@nour-studio.co.il','design@nour-studio.co.il'])R.push({e,p:'nour',st:'ok'});}
+ if(st==='acct')return R.filter(r=>r.p==='nour');
+ return R;}
+function hist(){const o=L().o,st=S.state;
+ if(CAPMODE()){const f=st==='shFiled';const h=L().heldRow(dt(1,0));
+  return[
+  [dt(30,11,'16:20'),'office@nour-studio.co.il','Google Workspace invoice',f?o.toReview:h,f?'ok':'wait',true,true],
+  [dt(30,11,'09:02'),'rana.haddad@gmail.com','SHEIN: Order confirmed',f?o.toReview:h,f?'ok':'wait',f],
+  [dt(29,11,'18:41'),'office@nour-studio.co.il','חשבוניות ספקים · 3 PDF',f?o.toReview:o.partial(2,3,h),f?'ok':'wait',true],
+  [dt(29,11,'11:05'),'rana.haddad@gmail.com','Your Amazon.com order #114-9921',f?o.toReview:h,f?'ok':'wait',f],
+  [dt(28,11,'08:30'),'office@nour-studio.co.il','AWS Invoice · December 2026',o.toReview,'ok',true,true],
+  [dt(29,10,'14:12'),'rana.haddad@gmail.com','ASOS: Thanks for your order',L().heldEnded,'bad',false]];}
+ if(st==='shEmpty')return[];
+ const H=[
+ [dt(2,11,'09:14'),'office@nour-studio.co.il','AWS Invoice · November 2026',o.toReview,'ok',true,true],
+ [dt(1,11,'18:02'),'office@nour-studio.co.il','חשבונית בזק · נובמבר 2026',o.toReview,'ok',true],
+ [dt(30,10,'11:40'),'rana.haddad@gmail.com','Your Amazon.com order has shipped',o.notReceipt(o.shipping),'',true],
+ [dt(28,10,'21:07'),'rana.haddad@gmail.com','AliExpress: Order confirmed',o.duplicate,'',true],
+ [dt(28,10,'21:05'),'rana.haddad@gmail.com','AliExpress: Order confirmed',o.toReview,'ok',true],
+ [dt(27,10,'15:22'),'rana.haddad@gmail.com','Your Amazon.com order #114-3349',o.toReview,'ok',true],
  [dt(26,10,'10:03'),'billing@nour-studio.co.il','Netlify invoice',o.pend('billing@…'),'wait',false],
- [dt(25,10,'08:31'),'basel.sader@gmail.com','Refund issued · Amazon.com',o.notReceipt(o.refund),'',false]];
- if(step==='cap')h=[[dt(29,11,'16:20'),'office@nour-studio.co.il','Google Workspace invoice',o.overCap,'bad',false],[dt(28,11,'09:02'),'basel.sader@gmail.com','SHEIN order confirmed',o.overCap,'bad',false],...h.slice(0,4)];
- return h;}
-const RECEIPTS=()=>[['AliExpress','US$23.40',dt(28,10),true],['Amazon','US$61.18',dt(27,10),true],['שופרסל','₪184.90',dt(26,10),false],['Bolt','€14.20',dt(24,10),false]];
-/* components */
-function addrBlock(o={}){const L=t();
- return`<div class="addrbox"><span class="addr">${ADDR}</span><span style="display:flex;gap:6px;flex:none"><button class="btn sm" data-act="copy">${S.copied?L.copied:L.copy}</button></span></div>
- ${o.phone?`<button class="btn ghost sm" style="padding:0;margin-top:4px">${L.saveContact}</button>`:''}
- ${o.lands?`<div class="count">${L.landsIn}</div>`:''}
- ${o.count===false?'':countLine()}`}
-function countLine(){const L=t();
- if(S.step==='cap')return`<div class="count full">${L.atCap(dt(1,0))}</div><button class="btn soft sm" style="margin-top:8px">${L.seePlans}</button>`;
- return`<div class="count">${L.count(38,100)}</div>`}
-function gmailCard(){const L=t();
- if(S.gmailDone)return`<div class="banner mint"><span>${L.gmailConfirmed}</span></div>`;
- return`<div class="banner lav"><span>${L.gmailAsk('<span class="ltr">office@nour-studio.co.il</span>')}</span><button class="btn sm" data-act="gmail">${L.gmailConfirm} ↗</button></div>`}
-function senderRows(step,opts={}){const L=t();
- const rows=senders(step).map(r=>{
-  const chip=r.st==='ok'?`<span class="chip ok">${L.verified}</span>`:r.st==='wait'?`<span class="chip wait">${L.pending}</span>`:`<span class="chip bad">${L.expired}</span>`;
-  const sub=[r.acct?L.accountEmail:'',`${L.profile}: ${P(r.p)} ▾`,r.by?L.addedBy(r.by):''].filter(Boolean).join(' · ');
-  const act=r.acct?`<span class="chip">●  ${S.lang==='ar'?'مُفعَّل':S.lang==='he'?'פעיל':'On'}</span>`:(r.st!=='ok'?`<button class="btn soft sm" data-act="resend">${L.resend}</button>`:`<button class="btn ghost sm" data-act="remove">${L.remove}</button>`);
-  return`<div class="row"><div class="m"><div class="t ltr" style="text-align:start">${r.e}</div><div class="s">${chip} ${sub}</div></div>${opts.offline?'':act}</div>`}).join('');
- return`<div class="rows">${rows}</div><div style="margin-top:8px"><button class="btn ghost sm" data-act="add" ${opts.offline?'disabled':''}>+ ${L.add}</button></div>`}
-function historyRows(step,limit){const L=t();const h=history(step).slice(0,limit||99);
- return`<div class="rows">${h.map(r=>`<div class="row"><div class="m"><div class="t ltr" style="text-align:start;font-size:14px">${r[2]}</div><div class="s">${r[0]} · <span class="ltr">${r[1]}</span></div></div><span class="out"><span class="chip ${r[4]}">${r[3]}</span>${r[5]?` <a style="color:var(--primary);font-size:13px">${L.open}</a>`:''}</span></div>`).join('')}</div>`}
-function addForm(){const L=t();
- return`<div class="card"><label class="lbl">${L.emailField}</label><div class="field"><span class="ltr">billing@nour-studio.co.il</span></div>
- <label class="lbl">${L.profile}</label><div class="field"><span>${P('nour')}</span><span>▾</span></div>
- <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost sm" data-step="setup">${L.back}</button><button class="btn" data-act="send">${L.sendLink}</button></div></div>`}
-function emailHomeStack(step,o={}){const L=t();
- return`${step==='gmail'?gmailCard():''}${o.offline?`<div class="offl">${L.offline}</div>`:''}
- <div class="h">${L.addrLabel}</div><div class="card">${addrBlock({phone:o.phone})}</div>
- <div class="h">${L.senders}</div>${senderRows(step,o)}
- <div class="h">${L.recent}${o.offline?` · <span style="font-weight:400">${L.updated('09:20')}</span>`:''}</div>${historyRows(step,o.limit)}
- <div class="h">${L.auto}</div><div class="rows"><div class="row"><span>Gmail</span><span>›</span></div><div class="row"><span>Outlook</span><span>›</span></div></div>`}
-function emailHomeCols(step){const L=t();
- return`${step==='gmail'?gmailCard():''}<div class="cols"><div><div class="h" style="margin-top:0">${L.addrLabel}</div><div class="card">${addrBlock()}</div>
- <div class="h">${L.senders}</div>${step==='add'?addForm():senderRows(step)}
- <div class="h">${L.auto}</div><div class="rows"><div class="row"><span>Gmail</span><span>↗</span></div><div class="row"><span>Outlook</span><span>↗</span></div></div></div>
- <div><div class="h" style="margin-top:0">${L.recent}</div>${historyRows(step)}</div></div>`}
+ [dt(25,10,'08:31'),'rana.haddad@gmail.com','Refund issued · Amazon.com',o.notReceipt(o.refund),'',true]];
+ if(st==='sndPaused')H.unshift([dt(2,11,'11:30'),'office@nour-studio.co.il','Wix invoice #88213',o.ro,'bad',false]);
+ if(st==='acct')return H.filter(r=>r[1].startsWith('office'));
+ return H;}
+const RECEIPTS=()=>[['AliExpress','US$23.40',dt(28,10),true],['Amazon','US$61.18',dt(27,10),true],['AWS','US$38.12',dt(2,11),true],['בזק','₪129.90',dt(1,11),true],['שופרסל','₪184.90',dt(26,10),false],['Bolt','€14.20',dt(24,10),false]];
+const isPhone=()=>S.device==='phone'||S.device==='small',isPad=()=>S.device==='ipadP'||S.device==='ipadL',isWeb=()=>S.device==='portal';
+const bsz=()=>isWeb()?'btn sm web':'btn sm';
+const CAP=200;const USED=()=>({near:164,shNear:164,cap:200,shCap:200}[S.state]||118);
+const SHEETS=['sh','shEmpty','shLoading','shFailed','shOffline','shGmail','shNear','shCap','shFiled','addEmpty','addInvalid','addDupe','addSending','addSent','addFailed','addMax','sndPending','sndPaused','sndRemove','acct'];
+/* ---------- components ---------- */
+function addrBlock(o={}){const l=L();
+ return`<div class="addrbox"><span class="addr">${ADDR}</span><button class="${bsz()}" data-act="copy" aria-label="${l.copy} ${ADDR}">${S.copied?`<span class="pop">✓</span> ${l.copied}`:l.copy}</button></div>
+ ${o.contact&&!isWeb()?`<button class="btn ghost sm" style="padding:0 4px">${l.saveContact}</button>`:''}${o.lands?`<div class="count">${l.landsIn}</div>`:''}`}
+function countBlock(){const l=L(),st=S.state;
+ if(st==='shCap')return`<div class="capblk"><span><b>${l.atCap}</b><br>${l.held(HELD,dt(1,0))}</span><button class="${bsz()}" data-act="upgrade" style="background:var(--butterInk);color:var(--butter)">${l.seePlans}</button></div>`;
+ if(st==='shFiled')return`<div class="count">${l.count(205,1000)} <span class="chip">example · Firm</span></div>`;
+ if(st==='shEmpty')return`<div class="count">${l.count(0,CAP)} <span class="chip">example</span></div>`;
+ return`<div class="count ${USED()>=160?'warn':''}">${l.count(USED(),CAP)} <span class="chip">example</span></div>`}
+function gmailCard(){const l=L();if(S.gmailDone)return'';
+ return`<div class="banner lav"><span>${l.gmailAsk('<span class="ltr">office@nour-studio.co.il</span>')}</span><button class="${bsz()}" data-act="gmail">${l.gmailConfirm} ↗</button></div>`}
+function senderRows(o={}){const l=L();const off=o.offline;const R=sendersData();
+ const rows=R.map((r,i)=>{
+  const chip={ok:`<span class="chip ok">${l.verified}</span>`,wait:`<span class="chip wait">${l.pending}</span>`,exp:`<span class="chip bad">${l.expired}</span>`,paused:`<span class="chip bad">${l.paused}</span>`}[r.st];
+  const sub=[chip,r.acct?l.accountEmail:'',r.st==='paused'?l.pausedRO(P(r.p)):`${l.profile}: <span dir="auto">${P(r.p)}</span>`,r.by?l.addedBy(l.samer):''].filter(Boolean).join(' · ');
+  let act;
+  if(r.acct)act=`<span class="switch" role="switch" aria-checked="true" aria-label="${r.e}"></span>`;
+  else if(r.st==='paused')act=`<button class="${bsz()} soft" ${off?'disabled':''}>${l.chooseProfile}</button>`;
+  else if(r.st==='wait'||r.st==='exp')act=r.limited?`<button class="${bsz()} soft" disabled>${l.resendLimited}</button>`:`<button class="${bsz()} soft" data-act="resend" ${off?'disabled':''}>${l.resend}</button>`;
+  else act=`<button class="${bsz()} ghost" data-act="remove" ${off?'disabled':''}>${l.remove}</button>`;
+  const swipe=S.state==='sndRemove'&&!S.removed&&i===2&&!isWeb()?`<div class="swipe" data-act="remove">${l.remove}</div>`:'';
+  return`<div class="row"><div class="m"><div class="t ltr" style="text-align:start">${r.e}</div><div class="s">${sub}</div></div>${act}${swipe}</div>`}).join('');
+ const max=S.state==='addMax';
+ return`<div class="rows">${rows}</div><div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="add" ${off||max?'disabled':''}>+ ${l.add}</button>${max?`<span class="count" style="margin:0">${l.max(10)}</span>`:''}</div>`}
+function historyRows(limit){const l=L();const h=hist().slice(0,limit||99);
+ if(!h.length)return`<div class="rows"><div class="row" style="justify-content:center;color:var(--ink2)">${l.recentEmpty}</div></div>`;
+ return`<div class="rows">${h.map((r,i)=>`<div class="row" ${r[5]?'style="cursor:pointer"':''}><div class="m"><div class="t" dir="auto" style="text-align:start;font-size:14px">${r[2]}</div><div class="s">${r[0]} · <span class="ltr">${r[1]}</span>${r[6]?` · ${l.autoTag}`:''}</div></div><span style="display:flex;align-items:center;gap:6px"><span class="chip ${r[4]} ${S.state==='shFiled'&&i<4?'flip':''}" style="${S.state==='shFiled'&&i<4?`animation-delay:${i*50}ms`:''}">${r[3]}</span>${r[5]?'<span class="chev"></span>':''}</span></div>`).join('')}</div>`}
+function skRows(n){return`<div class="rows">${Array.from({length:n},()=>`<div class="row"><div class="m"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%"></div></div></div>`).join('')}</div>`}
+const isAdd=()=>['addEmpty','addInvalid','addDupe','addSending','addFailed'].includes(S.state);
+function emailPanelBody(){const l=L(),st=S.state;
+ if(isAdd())return addForm();
+ const off=st==='shOffline';
+ let b='';
+ if(st==='shGmail')b+=gmailCard();
+ if(off)b+=`<div class="offl">${l.offline}</div>`;
+ b+=`<div class="h" style="margin-top:0">${l.addrLabel}</div><div class="card">${addrBlock({contact:true})}${st==='shLoading'||st==='shFailed'?'':countBlock()}</div>`;
+ if(st==='shLoading')return b+`<div class="h">${l.senders}</div>${skRows(3)}<div class="h">${l.recent}</div>${skRows(4)}`;
+ if(st==='shFailed')return b+`<div class="banner gray" style="margin-top:14px"><span>${l.loadFailed}</span><button class="${bsz()} soft">${l.retry}</button></div>`;
+ b+=`<div class="h">${st==='acct'?l.sendersFor(P('nour')):l.senders}</div>${senderRows({offline:off})}`;
+ b+=`<div class="h"><span>${l.recent}</span>${off?`<span style="font-weight:400">${l.updated('09:20')}</span>`:''}</div>${historyRows(isPhone()?5:8)}`;
+ if(st!=='acct')b+=`<div class="h">${l.auto}</div><div class="rows"><div class="row" style="cursor:pointer"><span>Gmail</span><span class="chev"></span></div><div class="row" style="cursor:pointer"><span>Outlook</span><span class="chev"></span></div></div>`;
+ return b}
+function addForm(){const l=L(),st=S.state;
+ const val={addEmpty:'',addInvalid:'billing@nour-studio',addDupe:'office@nour-studio.co.il'}[st]??'billing@nour-studio.co.il';
+ const err=st==='addInvalid'?l.invalid:st==='addDupe'?l.dupe:'';
+ const busy=st==='addSending';
+ return`<div class="card"><label class="lbl" style="margin-top:0">${l.emailField}</label><div class="field ${err?'err':''}"><span class="ltr" style="${val?'':'color:var(--ink2)'}">${val||'name@example.com'}</span>${val&&!err?'<span class="okc">✓</span>':''}</div>${err?`<div class="hint" role="alert">${err}</div>`:''}
+ <label class="lbl">${l.profile}</label><div class="field"><span dir="auto">${P('nour')}</span><span class="chev" style="transform:rotate(90deg)"></span></div>
+ <div style="margin-top:14px"><button class="btn block" data-act="send" ${!val||err||busy?'disabled':''}>${busy?`<span class="spin"></span> ${l.sending}`:l.sendLink}</button></div></div>${toastHTML()}`}
+function panelHeader(){const l=L();
+ if(isAdd())return`<button class="bk" data-go="sh"><span class="chev"></span> ${l.back}</button><h3 style="text-align:center">${l.add}</h3><button class="xbtn" data-go="line" aria-label="close">✕</button>`;
+ return`<span class="ico">D7</span><h3>${S.state==='acct'?`${l.title} · <span dir="auto">${P('nour')}</span>`:l.title}</h3><button class="xbtn" data-go="line" aria-label="close">✕</button>`}
+/* strip */
+function stripKind(){const st=S.state;
+ if(st==='first'||st==='shEmpty')return'card';if(st==='loading'||st==='failed')return'addr';if(st==='gmail'&&!S.gmailDone)return'gmail';if(st==='cap')return'cap';if(st==='filed')return'filed';if(st==='near'||st==='shNear')return'near';if(st==='rstarter')return'none';return'line'}
+function strip(){const l=L(),k=stripKind();
+ if(k==='none')return'';
+ if(k==='card')return firstCard();
+ if(k==='addr')return`<div class="strip"><span class="tx"><span class="ico">D7</span><span class="addr ltr" style="color:var(--ink)">${ADDR}</span></span><button class="${bsz()} soft" data-act="copy">${S.copied?'✓ '+l.copied:l.copy}</button></div>`;
+ if(k==='gmail')return`<div class="strip lav" data-go="shGmail" role="button"><span class="tx"><span class="ico">D7</span>${l.gmailAsk('<span class="ltr">office@…</span>')}</span><button class="${bsz()}" data-act="gmail">${l.gmailConfirm}</button></div>`;
+ if(k==='cap')return`<div class="strip but" data-go="shCap" role="button"><span class="tx"><span class="ico">D7</span><b>${l.atCap}</b> · ${l.held(HELD,dt(1,0))}</span><button class="${bsz()}" data-act="upgrade" style="background:var(--butterInk);color:var(--butter)">${l.seePlans}</button></div>`;
+ if(k==='filed')return`<div class="strip mint" data-go="shFiled" role="button"><span class="tx"><span class="ico">D7</span>${l.filedStrip(HELD)}</span><span class="chev" style="color:inherit"></span></div>`;
+ const warn=k==='near';
+ return`<div class="strip" data-go="${warn?'shNear':S.state==='offline'?'shOffline':'sh'}" role="button" aria-label="${l.title}"><span class="tx"><span class="ico">D7</span><span>${l.lastRec(dt(2,11))}</span><span>·</span><span class="${warn?'warn':''}">${l.count(USED(),CAP)}</span></span><span class="chev"></span></div>`}
+function firstCard(){const l=L();const wide=isWeb()||isPad();
+ const art=isWeb()?'width:160px;height:140px;flex:none':isPad()?'width:200px;height:120px;flex:none':`height:${S.device==='small'?115:120}px`;
+ const lab=isWeb()?'portal 160×140':isPad()?'iPad 200×120':S.device==='small'?'343×115 (scaled 358×120)':'phone 358×120';
+ return`<div class="card firstcard ${wide?'wide':''}"><button class="x" data-go="line" aria-label="close">✕</button><div class="ph" style="${art}">D1 · first-run art<br>${lab}</div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;margin:0 0 8px;padding-inline-end:40px">${l.line}</div>${addrBlock({lands:true})}<div class="s" style="font-size:13px;color:var(--ink2);margin-top:6px;display:flex;align-items:center;gap:4px;flex-wrap:wrap"><span class="ltr">rana.haddad@gmail.com</span><span>${S.lang==='en'?'→':'←'}</span><span>${P('personal')}</span><button class="btn ghost sm" data-go="shEmpty" style="padding:0 6px">${l.senders} <span class="chev" style="color:inherit"></span></button></div></div></div>`}
+/* lists */
+function receiptRows(o={}){const l=L();const rs=RECEIPTS();
+ return`<div class="rows">${rs.map((r,i)=>`<div class="row ${o.sel===i?'sel':''}" ${r[3]?'data-go="rvReview"':''} style="cursor:pointer"><div class="m"><div dir="auto"><b>${r[0]}</b></div><div class="s">${r[2]}${r[3]?(isWeb()?` <span class="chip src">${l.fromEmail}</span>`:` · ${l.fromEmail}`):''}</div></div><span class="amt">${r[1]}</span></div>`).join('')}</div>`}
+function listArea(o={}){const l=L();const empty=S.state==='first'||S.state==='shEmpty';
+ const seg=isWeb()?`<div class="tabs2"><span>${l.all}</span><span class="cur">${l.toReviewN(empty?0:6)}</span></div>`:`<div class="segp"><span>${l.all}</span><span class="cur">${l.toReviewN(empty?0:6)}</span></div>`;
+ if(empty)return seg+`<p style="color:var(--ink2);text-align:center;margin:24px 0">${l.nothing}</p>`;
+ if(S.state==='loading')return seg+skRows(5);
+ return seg+receiptRows(o)}
+/* ---------- device renderers ---------- */
+const SIZE={phone:[390,844],small:[375,667],ipadP:[820,1180],ipadL:[1180,820],portal:[1280,800]};
+const statusPad=()=>S.device==='small'?20:S.device==='phone'?50:24;
+const offlineState=()=>S.state==='offline'||S.state==='shOffline';
+function phoneReceipts(o={}){const l=L();
+ return`<div class="ps" style="padding-top:${statusPad()}px"><div class="pt"><h2>${l.receipts}</h2><span class="chip" style="min-height:32px;display:inline-flex;align-items:center" dir="auto">${S.state==='acct'?`${l.clientBooks} › ${P('nour')}`:P('nour')} ▾</span></div><div class="pb">${offlineState()?`<div class="offl">${l.offline}</div>`:''}${strip()}${listArea(o)}</div></div>`}
+function sheetWrap(inner,o={}){const top=o.medium?(S.device==='small'?'36%':'42%'):(S.device==='small'?'36px':'60px');
+ return`${o.medium?'':'<div class="dim" data-go="line"></div>'}<div class="sheet" style="top:${top}"><div class="grab"></div><div class="shh">${panelHeader()}</div><div class="pb">${inner}</div>${isAdd()?'':toastHTML()}</div>`}
+function phoneView(){const l=L(),st=S.state;
+ if(/^l[A-Z]/.test(st))return landing();
+ if(st==='capture')return captureScreen();
+ if(st==='setPaid'||st==='setStarter')return settingsPhone();
+ if(st==='rvReview'||st==='rvMulti')return phoneReceipts({sel:0})+`<div class="dim"></div><div class="sheet" style="top:${S.device==='small'?'30px':'60px'}"><div class="grab"></div><div class="shh"><h3>${l.review}</h3><button class="xbtn" data-go="rvList">✕</button></div><div class="pb">${reviewBody()}</div><div class="pfoot"><button class="btn block">${l.approve}</button></div></div>`;
+ if(st==='rvOriginal')return originalPhone();
+ if(SHEETS.includes(st))return phoneReceipts()+sheetWrap(emailPanelBody());
+ return phoneReceipts()+toastHTML()}
+function captureScreen(){const l=L();
+ const keys=['1','2','3','4','5','6','7','8','9','.','0','⌫'];const pad=isPad()||isWeb();
+ const menu=`<div class="rows" style="border:0">${l.addMenu.map((x,i)=>`<div class="row" ${i===2?'data-go="sh" style="background:var(--lavender);color:var(--lavenderInk);cursor:pointer"':''}><span>${x}</span><span class="ico">${i===2?'D7':i?'img':'scan'}</span></div>`).join('')}</div>`;
+ return`<div class="ps" style="padding-top:${statusPad()}px"><div class="pt"><span class="chip" dir="auto">${P('nour')} ▾</span><span class="chip">☰</span></div><div class="pb" style="text-align:center;${pad?'max-width:420px;margin:0 auto;width:100%':''}"><div style="color:var(--ink2);margin-top:${S.device==='small'?6:30}px">${l.expense}</div><div class="amt" style="font-size:44px;margin:4px 0 8px">0</div><div class="keys">${keys.map(k=>`<span>${k}</span>`).join('')}</div><div style="margin-top:12px"><button class="btn soft" aria-label="add">＋</button></div></div></div><div class="dim"></div>${pad?`<div class="menu" style="inset-inline:auto;width:320px;left:50%;margin-left:-160px;bottom:140px">${menu}</div>`:`<div class="menu">${menu}</div>`}`}
+function settingsRows(){const l=L(),starter=S.state==='setStarter';
+ return`<div class="h">${l.account}</div><div class="rows"><div class="row"><span class="ltr">rana.haddad@gmail.com</span></div>${starter?`<div class="row"><div class="m"><div>${l.title}</div><div class="s">${l.paidOnly}</div></div><button class="${bsz()} soft">${l.seePlans}</button></div>`:`<div class="row" data-go="sh" style="cursor:pointer"><span class="ico">D7</span><div class="m"><div>${l.title}</div><div class="s">${l.count(118,CAP)}</div></div><span class="chev"></span></div>`}</div>`}
+function settingsPhone(){const l=L();
+ return`<div class="ps" style="padding-top:${statusPad()}px"><div class="pt"><h2>${l.settings}</h2><span></span></div><div class="pb">${settingsRows()}</div></div>`}
+function prevContent(){const multi=S.state==='rvMulti';const n=S.attN;
+ return multi?`<div dir="rtl" style="font-family:system-ui"><b>מילניום ספקים בע״מ</b><br>חשבונית מס 4410${n}<br>${['₪1,240.00','₪318.50','₪96.00'][n-1]}</div>[PDF ${n}/3]`:`<b>AliExpress</b><br>Order confirmed<br>Order 8199 2231 4470 5521<br><b>Total US$23.40</b><br>[email body → PDF]`}
+function reviewBody(noPreview){const l=L();const multi=S.state==='rvMulti';const n=S.attN;
+ return`${multi?`<div class="pager"><button data-act="prev" aria-label="previous">${S.lang==='en'?'‹':'›'}</button><span>${l.attOf(n,3)}</span><button data-act="next" aria-label="next">${S.lang==='en'?'›':'‹'}</button></div>`:''}
+ ${noPreview?'':`<div class="prev" style="height:${S.device==='small'?90:130}px;margin-bottom:10px;direction:ltr;text-align:left">${prevContent()}</div>`}
+ <div class="from"><span>${l.fromLine(`<span class="ltr">${multi?'office@nour-studio.co.il':'rana.haddad@gmail.com'}</span>`,dt(28,10))}</span><button class="${bsz()} soft" data-go="rvOriginal">${l.original}</button></div>
+ ${fields()}`}
+function fields(){const l=L();const multi=S.state==='rvMulti';
+ return[[l.vendor,multi?'מילניום ספקים':'AliExpress',1],[l.date,dt(28,10)+' 2026',1],[l.total,`<span class="amt">${multi?['1,240.00','318.50','96.00'][S.attN-1]:'23.40'}</span>`,1],[l.cur,multi?'₪':'US$',1],[l.cat,'',0]].map(f=>`<div class="fl"><label>${f[0]}</label><div class="field"><span dir="auto">${f[1]||`<span style="color:var(--ink2)">${l.pickCat}</span>`}</span>${f[2]?'<span class="okc">✓</span>':`<span class="chip bad">${l.need}</span>`}</div></div>`).join('')}
+function originalDoc(){return`<div class="meta">From: AliExpress &lt;transaction@notice.aliexpress.com&gt;<br>Forwarded by: rana.haddad@gmail.com<br>Subject: Order confirmed<br>Date: 28 Nov 2026 21:03</div><b>AliExpress</b><br>Hi Rana, your order is confirmed.<br><br>Order 8199 2231 4470 5521<br>Seller: UGREEN Official Store<br>1 × USB-C cable 2m ..... US$6.90<br>1 × Phone stand ........ US$16.50<br>Shipping ............... US$0.00<br><b>Total .................. US$23.40</b><br>Paid with Visa ••• 4410<br>Ship to: Rana H., Haifa<br>…(full length, rendered PDF)…`}
+const slideIn=()=>`animation:panelIn${S.lang==='en'?'':'R'} var(--nav) var(--spring)`;
+function originalPhone(){const l=L();
+ return`<div class="ps" style="padding-top:${statusPad()}px;${slideIn()}"><div class="pt"><button class="bk" data-go="rvReview"><span class="chev"></span> ${l.review}</button><span class="chip">⤴︎</span></div><div class="pb"><div class="prev" style="direction:ltr;text-align:left">${originalDoc()}</div></div></div>`}
+function landing(){const ll=L().land,st=S.state;
+ const k={lConfirming:['spin',ll.confirming,''],lConfirmed:['link-ready',ll.confirmed,`<span class="ltr">office@nour-studio.co.il</span> ${S.lang==='en'?'→':'←'} <span dir="auto">${P('nour')}</span>`],lExpired:['link-expired',ll.expired,''],lAlready:['link-ready',ll.already,''],lInvalid:['link-closed',ll.invalid,''],lFailed:['',ll.failed,'']}[st];
+ const art=k[0]==='spin'?'<span class="spin" style="width:28px;height:28px;color:var(--primary)"></span>':k[0]?`<div class="ph" style="width:200px;height:120px;margin:0 auto">existing art<br>${k[0]}.svg</div>`:'';
+ const btn=st==='lConfirming'?'':st==='lFailed'?`<button class="btn">${L().retry}</button>`:`<button class="btn">${ll.open}</button>`;
+ return`<div class="ps"><div class="browser" style="padding-top:${isPhone()?statusPad():8}px"><span class="url">app.mtb3a.com/verify-sender#t=…</span></div><div style="padding:12px 16px;font-weight:700;color:var(--primary)">MTB3A</div><div class="land">${art}<h2>${k[1]}</h2>${k[2]?`<p style="color:var(--ink2)">${k[2]}</p>`:''}${btn}</div></div>`}
+/* iPad */
+function padSplit(detail,o={}){const l=L();const listW=S.device==='ipadL'?380:300;
+ return`<div class="ps" style="padding-top:${statusPad()}px"><div class="pt"><h2>${l.receipts}</h2><span class="chip" dir="auto">${S.state==='acct'?`${l.clientBooks} › ${P('nour')}`:P('nour')} ▾</span></div>
+ <div style="padding:0 16px">${offlineState()?`<div class="offl">${l.offline}</div>`:''}${strip()}</div>
+ <div style="flex:1;display:flex;min-height:0;border-top:1px solid var(--line)"><div style="width:${listW}px;flex:none;overflow:auto;padding:12px 12px 24px">${listArea(o)}</div>${detail}</div></div>`}
+function padView(){const l=L(),st=S.state;
+ if(/^l[A-Z]/.test(st))return landing();
+ if(st==='capture')return captureScreen();
+ if(st==='setPaid'||st==='setStarter')return`<div class="ps" style="padding-top:${statusPad()}px;flex-direction:row"><div style="width:320px;border-inline-end:1px solid var(--line);padding:16px"><h2 style="margin:0 0 10px">${l.settings}</h2><div class="rows"><div class="row sel">${l.account}</div><div class="row">${l.you}</div></div></div><div style="flex:1;padding:16px">${settingsRows()}</div></div>`;
+ const empty=`<div class="panel" style="flex:1;align-items:center;justify-content:center;color:var(--ink2);animation:none">${l.pickOne}</div>`;
+ if(st==='rvReview'||st==='rvMulti'||st==='rvOriginal'){const orig=st==='rvOriginal';
+  const det=`<div class="panel" style="flex:1;animation:none"><div class="dh">${orig?`<button class="bk" data-go="rvReview"><span class="chev"></span> ${l.back}</button><h3>${l.original}</h3>`:`<h3>${l.review}</h3>`}</div><div class="db">${orig?`<div class="prev" style="direction:ltr;text-align:left;${slideIn()}">${originalDoc()}</div>`:reviewBody()+`<button class="btn block" style="margin-top:8px">${l.approve}</button>`}</div></div>`;
+  return padSplit(det,{sel:0})}
+ if(SHEETS.includes(st)){
+  const body=`<div class="dh">${panelHeader()}</div><div class="db">${emailPanelBody()}</div>${isAdd()?'':toastHTML()}`;
+  if(S.device==='ipadL')return padSplit(`<div class="panel" style="flex:1">${body}</div>`);
+  return padSplit(empty)+`<div class="dim" data-go="line"></div><div class="formsheet">${body}</div>`}
+ return padSplit(empty)+toastHTML()}
 /* portal */
-function side(cur){return`<nav class="side"><div class="wm">MTB3A</div>${t().nav.map((n,i)=>`<a class="${i===cur?'cur':''}">${n}</a>`).join('')}</nav>`}
-function youHeader(){const L=t();return`<h1>${L.you}</h1><div class="subnav">${L.youParts.map((p,i)=>`<span class="${i===1?'cur':''}">${p}</span>`).join('')}</div>`}
-function galleryList(o={}){const L=t();const rs=RECEIPTS();
- if(o.empty)return`<div class="tabs2"><span>${L.all}</span><span class="cur">${L.toReviewN(0)}</span></div><p style="color:var(--ink2)">${L.nothing}</p>`;
- return`<div class="tabs2"><span>${L.all}</span><span class="cur">${L.toReviewN(rs.length)}</span></div><div class="rows glist" style="max-width:620px">${rs.map((r,i)=>`<div class="row" style="${o.sel===i?'background:var(--lavender)':''}"><div class="m"><div class="t" dir="auto"><b>${r[0]}</b></div><div class="s">${r[2]}${r[3]?` · <span class="chip src">${L.fromEmail}</span>`:''}</div></div><span class="amt">${r[1]}</span></div>`).join('')}</div>`}
-function strip(){const L=t();const st=S.step;
- if(st==='gmail'&&!S.gmailDone)return`<div class="strip lav" data-step="setup"><span>✉︎ ${L.gmailAsk('<span class="ltr">office@…</span>')}</span><button class="btn sm" data-act="gmail">${L.gmailConfirm} ↗</button></div>`;
- if(st==='cap')return`<div class="strip but" data-step="setup"><span>✉︎ ${L.atCap(dt(1,0))}</span><button class="btn soft sm">${L.seePlans}</button></div>`;
- return`<div class="strip" data-step="setup"><span>✉︎ <span class="addr ltr">${ADDR}</span> · <span style="color:var(--ink2)">${L.lastRec(dt(2,11,'09:14'))} · ${L.count(38,100)}</span></span><span style="display:flex;gap:6px"><button class="btn soft sm" data-act="copy">${S.copied?L.copied:L.copy}</button><span class="chip">›</span></span></div>`}
-function firstCard(phone){const L=t();
- return`<div class="card" style="margin-bottom:12px;display:flex;gap:14px;${phone?'flex-direction:column':''}"><div class="ph" style="${phone?'height:120px':'width:150px;height:130px;flex:none'}">[Claude Design · D1 onboarding illustration · forward → To review]</div><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:700;margin-bottom:8px">${L.line}</div>${addrBlock({phone,lands:true,count:false})}<div class="s" style="font-size:13px;color:var(--ink2);margin-top:6px">${L.senders}: <span class="ltr">basel.sader@gmail.com</span> → ${P('personal')} <a style="color:var(--primary)" data-step="setup">›</a></div></div></div>`}
-function reviewDrawer(original){const L=t();
- const prev=original?`<div style="font-family:system-ui;font-size:12px;color:#555;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:8px">From: AliExpress &lt;transaction@notice.aliexpress.com&gt;<br>Fwd by: basel.sader@gmail.com<br>Subject: Order confirmed<br>Date: 28 Nov 2026 21:03</div><b>AliExpress</b><br>Hi Basel, your order is confirmed.<br><br>Order 8199 2231 4470 5521<br>Seller: UGREEN Official Store<br>1 × USB-C cable 2m ..... US$6.90<br>1 × Phone stand ........ US$16.50<br>Shipping ............... US$0.00<br><b>Total .................. US$23.40</b><br>Paid with Visa ••• 4410<br><br>Ship to: Basel S., Haifa<br>…(full length)…<div class="lbl2">[${L.original} · rendered PDF · seeded]</div>`
- :`<b>AliExpress</b><br>Order confirmed<br>Order 8199 2231 4470 5521<br>————————<br>USB-C cable 2m  US$6.90<br>Phone stand     US$16.50<br><b>Total US$23.40</b><br>28 Nov 2026<div class="lbl2">[receipt = email body rendered to PDF]</div>`;
- const head=original?`<button class="btn ghost sm" data-step="review">‹ ${L.backToReceipt}</button>`:`<h2>${L.review}</h2>`;
- return`<div class="drawer wide"><div class="dh">${head}<span>✕</span></div><div class="db"><div class="split"><div class="prev">${prev}</div><div class="form">
- <div class="from"><span>${L.fromLine('<span class="ltr">basel.sader@gmail.com</span>',dt(28,10))}</span><button class="btn soft sm" data-step="${original?'review':'original'}">${L.original}</button></div>
- ${[[L.vendor,'AliExpress','ok'],[L.date,dt(28,10)+' 2026','ok'],[L.total,'<span class="amt">23.40</span>','ok'],[L.cur,'US$ ▾','ok'],[L.cat,'','need']].map(f=>`<div class="fl"><label>${f[0]}</label><div class="field">${f[1]||`<span style="color:var(--ink2)">${L.pickCat}</span>`}<span class="${f[2]}">${f[2]==='ok'?'✓':L.need}</span></div></div>`).join('')}
- <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn">${L.approve}</button></div></div></div></div></div>`}
-function wizard(phone){const L=t();const st=S.step;
- const s2=S.arrived?`<div class="banner mint" style="margin:8px 0 0"><span>${L.arrived} · AliExpress · <span class="amt">US$23.40</span></span><a style="font-weight:600" data-step="review">${L.open}</a></div>`:`<div class="banner gray" style="margin:8px 0 0"><span><span class="spin"></span> ${L.waiting}</span></div>`;
- const s3=`${st==='gmail'?gmailCard():''}<div class="rows"><div class="row"><span>Gmail</span><span>↗</span></div><div class="row"><span>Outlook</span><span>↗</span></div></div>`;
- const steps=[[L.step1,addrBlock({phone,lands:true,count:false}),true],[L.step2,`<div class="s" style="font-size:13px;color:var(--ink2)">${L.senders}: <span class="ltr">basel.sader@gmail.com</span></div>${s2}`,S.arrived],[L.step3,s3,st==='gmail'&&S.gmailDone]];
- if(phone)return steps.map((s,i)=>`<div class="card" style="margin-bottom:10px"><div style="font-weight:600;margin-bottom:8px"><span class="num ${s[2]?'done':''}">${s[2]?'✓':i+1}</span>${s[0]}</div>${s[1]}</div>`).join('');
- return`<div class="wz">${steps.map((s,i)=>`<div class="card"><div style="font-weight:600;margin-bottom:10px"><span class="num ${s[2]?'done':''}">${s[2]?'✓':i+1}</span>${s[0]}</div>${s[1]}</div>`).join('')}</div>`}
-function toastHTML(){return S.toast?`<div class="toast"><span>${S.toast[0]}</span>${S.toast[1]?`<button data-act="undo">${S.toast[1]}</button>`:''}</div>`:''}
-function portalView(){const L=t();const st=S.step,A=S.alt;
- // review & original shared
- if(st==='capture')return side(4)+`<div class="main"><h1>${L.receipts}</h1>${A==='B'?strip():''}${galleryList({})}<p class="cap" style="margin-top:14px">${A==='A'?(S.lang==='ar'?'أ: لا تغيير في البوابة.':'A: no portal change.'):(S.lang==='ar'?'البوابة بلا قائمة التقاط؛ الباب هو الشريط (ب) أو الإرشاد (ج).':'The portal has no Capture menu; the door is the strip (B) or the guided setup (C).')}</p></div>`;
- if(st==='review'||st==='original')return side(4)+`<div class="main"><h1>${L.receipts}</h1>${A==='B'?strip():''}${galleryList({sel:0})}${reviewDrawer(st==='original')}</div>`;
- if(st==='starter')return side(5)+`<div class="main">${youHeader()}<div class="rows" style="max-width:560px"><div class="row"><span>${L.account}: basel.sader@gmail.com</span></div><div class="row"><div class="m"><div>${L.title}</div><div class="s">${L.paidOnly}</div></div><button class="btn soft sm">${L.seePlans}</button></div></div></div>`;
- if(st==='first'){
-  if(A==='A')return side(4)+`<div class="main"><h1>${L.receipts}</h1>${galleryList({empty:true})}<div class="card" style="max-width:560px;margin-top:8px"><div style="font-size:14px;margin-bottom:8px">${L.emptyLine}</div>${addrBlock({count:false})}</div></div>`;
-  if(A==='B')return side(4)+`<div class="main"><h1>${L.receipts}</h1>${firstCard(false)}${galleryList({empty:true})}</div>`;
-  return side(4)+`<div class="main"><h1>${L.receipts}</h1>${galleryList({empty:true})}<div class="modal"><div class="dlg narrow" style="text-align:center"><div class="ph" style="height:180px;margin-bottom:14px">[Claude Design · D1 onboarding illustration (large) + D5 motion loop]</div><div style="font-size:22px;font-weight:700">${L.line}</div><div class="count" style="margin-bottom:16px">${L.landsIn}</div><div style="display:flex;gap:8px;justify-content:center"><button class="btn ghost" data-step="first">${L.later}</button><button class="btn" data-act="setupC">${L.setUp}</button></div></div></div></div>`;}
- if(A==='B'){
-  let body;
-  if(st==='add')body=`<div class="h" style="margin-top:0">${L.add}</div>${addForm()}`;
-  else body=emailHomeStack(st,{offline:false});
-  return side(4)+`<div class="main"><h1>${L.receipts}</h1>${strip()}${galleryList({})}<div class="drawer"><div class="dh"><h2>${L.title}</h2><span>✕</span></div><div class="db">${body}</div>${toastHTML()}</div></div>`;}
- if(A==='C'&&(st==='setup'||st==='gmail'))return side(4)+`<div class="main"><h1>${L.receipts}</h1>${galleryList({empty:!S.arrived})}<div class="modal"><div class="dlg"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:20px;font-weight:700">${L.title}</div><span>✕</span></div>${wizard(false)}<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn ghost">${L.later}</button><button class="btn" data-step="history">${L.done}</button></div></div></div></div>`;
- // A pages, C after setup
- const lastLine=A==='C'?`<div class="banner gray"><span>${L.lastRec(dt(2,11,'09:14'))} · AWS · <span class="amt">US$38.12</span></span><span class="chip ok">${L.o.toReview}</span></div>`:'';
- return side(5)+`<div class="main">${youHeader()}<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="color:var(--ink2)">${L.account} ›</span><b style="font-size:18px">${L.title}</b></div>${lastLine}${emailHomeCols(st)}${toastHTML()}</div>`}
-/* phone */
-function phoneReceipts(o={}){const L=t();const A=S.alt;const rs=RECEIPTS();
- const hdr=`<h2>${L.receipts}</h2><span style="display:flex;gap:8px;align-items:center"><span class="chip">${P('personal')} ▾</span>${A==='B'&&S.step!=='starter'?`<span class="icon" data-step="setup">✉︎</span>`:''}</span>`;
- let body='';
- if(A==='B'&&S.step!=='starter'&&!o.empty)body+=stripPhone();
- if(o.empty){
-  if(A==='B'&&S.step!=='starter')body+=firstCard(true);
-  body+=`<div class="segp"><span>${L.all}</span><span class="cur">${L.toReviewN(0)}</span></div><p style="color:var(--ink2);text-align:center;margin:24px 0 12px">${L.nothing}</p>`;
-  if(A==='A')body+=`<div class="card"><div style="font-size:14px;margin-bottom:8px">${L.emptyLine}</div>${addrBlock({phone:true,count:false})}</div>`;
-  if(A==='C')body+=`<div class="ph" style="height:150px;margin-bottom:10px">[Claude Design · D2 empty state]</div><button class="btn" style="width:100%" data-act="setupC">${L.setUp}</button>`;
- }else{
-  body+=`<div class="segp"><span>${L.all}</span><span class="cur">${L.toReviewN(rs.length)}</span></div><div class="rows">${rs.map(r=>`<div class="row"><div class="m"><div dir="auto"><b>${r[0]}</b></div><div class="s">${r[2]}${r[3]?` · ${L.fromEmail}`:''}</div></div><span class="amt">${r[1]}</span></div>`).join('')}</div>`;}
- return`<div class="ps"><div class="pt">${hdr}</div><div class="pb">${body}</div></div>`}
-function stripPhone(){const L=t();const st=S.step;
- if(st==='gmail'&&!S.gmailDone)return`<div class="strip lav" data-step="setup"><span style="font-size:14px">${L.gmailAsk('<span class="ltr">office@…</span>')}</span><button class="btn sm" data-act="gmail">${L.gmailConfirm}</button></div>`;
- if(st==='cap')return`<div class="strip but" data-step="setup"><span style="font-size:14px">${L.atCap(dt(1,0))}</span></div>`;
- return`<div class="strip" data-step="setup"><span style="font-size:13px;color:var(--ink2)">✉︎ ${L.lastRec(dt(2,11,'09:14'))} · ${L.count(38,100)}</span><span>›</span></div>`}
-function phoneSettingsScreen(inner){const L=t();
- return`<div class="ps"><div class="pt"><button class="bk">‹ ${L.settings}</button><span></span></div><div class="pb"><h2 style="margin:0 0 6px;font-size:24px">${L.title}</h2>${inner}</div>${toastHTML()}</div>`}
-function phoneReview(original){const L=t();
- if(original)return`<div class="ps" style="background:#fff;color:#222"><div class="pt" style="color:#222"><button class="bk" data-step="review">‹ ${L.backToReceipt}</button><span>⤴︎</span></div><div class="pb" style="font:12px/1.6 ui-monospace,Menlo,monospace;direction:ltr;text-align:left"><div style="font-family:system-ui;color:#555;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:8px">From: AliExpress<br>Fwd by: basel.sader@gmail.com<br>Subject: Order confirmed<br>28 Nov 2026 21:03</div><b>AliExpress</b><br>Hi Basel, your order is confirmed.<br><br>Order 8199 2231 4470 5521<br>Seller: UGREEN Official Store<br>1 × USB-C cable 2m … US$6.90<br>1 × Phone stand … US$16.50<br><b>Total US$23.40</b><br>Paid with Visa ••• 4410<br>…(full length, pinch to zoom)…<div class="ph" style="margin-top:12px;font-size:10px">[${L.original} · rendered PDF]</div></div></div>`;
- return phoneReceipts()+`<div class="dim"></div><div class="sheet"><div class="grab"></div><div class="pt" style="padding-top:0"><h2 style="font-size:18px">${L.review}</h2><span>✕</span></div><div class="pb">
- <div class="ph" style="height:110px;margin-bottom:8px">AliExpress · Order confirmed · Total US$23.40 · [email body as PDF]</div>
- <div class="from"><span>${L.fromLine('<span class="ltr">basel.sader@…</span>',dt(28,10))}</span><button class="btn soft sm" data-step="original">${L.original}</button></div>
- ${[[L.vendor,'AliExpress','✓'],[L.date,dt(28,10)+' 2026','✓'],[L.total,'<span class="amt">23.40</span>','✓'],[L.cur,'US$','✓'],[L.cat,'—',L.need]].map(f=>`<div class="row" style="padding:8px 0;min-height:50px"><div><div class="s" style="margin:0">${f[0]}</div><div>${f[1]}</div></div><span class="${f[2]==='✓'?'ok':'chip bad'}">${f[2]}</span></div>`).join('')}
- </div><div class="pfoot"><button class="btn">${L.approve}</button></div></div>`}
-function phoneView(){const L=t();const st=S.step,A=S.alt;
- if(st==='capture'){const items=L.addMenu.slice(0,A==='A'?2:3);
-  return`<div class="ps"><div class="pt"><span class="chip">${P('personal')} ▾</span><span class="icon">☰</span></div><div class="pb" style="text-align:center"><div style="color:var(--ink2);margin-top:30px">${L.capture}</div><div class="amt" style="font-size:44px;margin:6px 0 10px">0</div><div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>`<span>${k}</span>`).join('')}</div></div></div><div class="dim"></div><div class="menu"><div class="rows" style="border:0">${items.map((x,i)=>`<div class="row" ${i===2?'data-step="'+(A==='B'?'setup':'setup')+'" style="cursor:pointer;background:var(--lavender);color:var(--lavenderInk)"':''}><span>${x}</span><span>${i===2?'✉︎':i===0?'⌗':'▢'}</span></div>`).join('')}</div></div>`;}
- if(st==='review')return phoneReview(false);
- if(st==='original')return phoneReview(true);
- if(st==='starter')return`<div class="ps"><div class="pt"><h2>${L.settings}</h2><span></span></div><div class="pb"><div class="h">${L.account}</div><div class="rows"><div class="row"><span class="ltr">basel.sader@gmail.com</span></div><div class="row"><div class="m"><div>${L.title}</div><div class="s">${L.paidOnly}</div></div><button class="btn soft sm">${L.seePlans}</button></div></div><div class="h">${L.receipts}</div><div class="s" style="color:var(--ink2);font-size:13px">${S.lang==='ar'?'شاشة الإيصالات والقائمة بلا تغيير.':S.lang==='he'?'מסך הקבלות ותפריט ההוספה ללא שינוי.':'Receipts screen and add menu unchanged.'}</div></div></div>`;
- if(st==='first'){
-  if(A==='C')return phoneReceipts({empty:true})+`<div class="dim"></div><div class="sheet half" style="padding:0 16px 30px;text-align:center"><div class="grab"></div><div class="ph" style="height:170px;margin:10px 0">[Claude Design · D1 onboarding illustration + D5 motion loop]</div><div style="font-size:22px;font-weight:700">${L.line}</div><div class="count" style="margin-bottom:14px">${L.landsIn}</div><button class="btn" style="width:100%" data-act="setupC">${L.setUp}</button><button class="btn ghost" style="width:100%">${L.later}</button></div>`;
-  return phoneReceipts({empty:true});}
- const offline=st==='offline';
- if(A==='B'){
-  let inner;
-  if(st==='add')inner=`<div class="h" style="margin-top:0">${L.add}</div>${addForm()}`;
-  else inner=emailHomeStack(st,{phone:true,offline,limit:4});
-  return phoneReceipts()+`<div class="dim"></div><div class="sheet"><div class="grab"></div><div class="pt" style="padding-top:0"><h2 style="font-size:18px">${L.title}</h2><span>✕</span></div><div class="pb">${inner}</div>${toastHTML()}</div>`;}
- if(A==='C'&&(st==='setup'||st==='gmail'))return`<div class="ps"><div class="pt"><span></span><button class="btn ghost sm">${L.later}</button></div><div class="pb"><h2 style="margin:0 0 10px;font-size:24px">${L.line}</h2>${wizard(true)}</div><div class="pfoot"><button class="btn" data-step="history">${L.done}</button></div></div>`;
- // A, and C after setup
- let inner;
- if(st==='add')inner=`<div class="h">${L.add}</div>${addForm()}`;
- else inner=(A==='C'?`<div class="banner gray" style="margin-top:8px"><span>${L.lastRec(dt(2,11,'09:14'))}</span><span class="chip ok">${L.o.toReview}</span></div>`:'')+emailHomeStack(st,{phone:true,offline,limit:A==='C'?5:4});
- return phoneSettingsScreen(inner)}
-/* Capture add-menu peek for B and C (shown under step 'setup' caption) */
-function render(){const L=t();
- document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='en'?'ltr':'rtl';document.documentElement.dataset.theme=S.theme;
- for(const id of['alt','lang','theme'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
- document.getElementById('ttl').textContent=L.ttl;
- document.getElementById('steps').innerHTML=ORDER.map(s=>`<button data-step="${s}" aria-pressed="${s===S.step}">${L.steps[s]}</button>`).join('');
- const m=META[S.alt][S.lang==='ar'?'ar':'en'];const lab=S.lang==='ar'?['الأفضل في','الكلفة','يتعلّم من','موصى به']:['Best at','Costs','Learns from','Recommended'];
- document.getElementById('meta').innerHTML=`<div class="th"><b>${m.th}</b>${S.alt==='B'?`<span class="rec">${lab[3]}</span>`:''}</div><div><b>${lab[0]}:</b> ${m.best}</div><div><b>${lab[1]}:</b> ${m.cost}</div><div><b>${lab[2]}:</b> ${m.learn}</div>`;
- const where={A:S.lang==='ar'?'أنت › الحساب':'You › Account',B:S.lang==='ar'?'الإيصالات (شريط + درج)':'Receipts (strip + drawer)',C:S.lang==='ar'?'إرشاد ثم أنت › الحساب':'Guided, then You › Account'}[S.alt];
- document.getElementById('capP').textContent=`${L.capP} · ${where}`;
- document.getElementById('capF').textContent=`${L.capF}${S.step==='offline'?'':''}`;
- let foot=L.foot;
- if(S.alt!=='A')foot+=' '+(S.lang==='ar'?'قائمة الإضافة في الالتقاط: «امسح إيصالًا · اختر صورة · من البريد» (الخطوة 1ب).':'Capture add menu gains «From email» in B and C (step 1b).');
- document.getElementById('foot').textContent=foot;
- document.getElementById('portal').innerHTML=portalView();
- let ph=phoneView();
- document.getElementById('phone').innerHTML=ph;
+function side(cur){return`<nav class="side"><div class="wm">MTB3A</div>${L().nav.map((n,i)=>`<a class="${i===cur?'cur':''}">${n}</a>`).join('')}</nav>`}
+function portalView(){const l=L(),st=S.state;
+ const wrap=(cur,main)=>`<div class="ps" style="flex-direction:row">${side(cur)}<div class="main">${main}</div></div>`;
+ if(/^l[A-Z]/.test(st))return landing();
+ if(st==='capture')return wrap(4,`<h1>${l.receipts}</h1>${strip()}<div style="max-width:640px">${listArea()}</div><div class="banner gray" style="margin-top:16px;max-width:640px"><span>Portal has no Capture add menu. Doors here: the strip on Receipts, and You › Account.</span></div>`);
+ if(st==='setPaid'||st==='setStarter')return wrap(6,`<h1>${l.you}</h1><div class="tabs2">${l.youParts.map((p,i)=>`<span class="${i===1?'cur':''}">${p}</span>`).join('')}</div><div style="max-width:600px">${settingsRows()}</div>`);
+ const head=`<h1>${st==='acct'?`${l.clientBooks} › <span dir="auto">${P('nour')}</span> › ${l.receipts}`:l.receipts}</h1>`;
+ const gallery=o=>`<div style="max-width:640px">${listArea(o)}</div>`;
+ if(st==='rvReview'||st==='rvMulti'||st==='rvOriginal'){const orig=st==='rvOriginal';
+  return wrap(4,head+strip()+gallery({sel:0})+`<div class="drawer wide"><div class="dh">${orig?`<button class="bk" data-go="rvReview"><span class="chev"></span> ${l.back}</button><h3>${l.original}</h3>`:`<h3>${l.review}</h3>`}<button class="xbtn" data-go="rvList">✕</button></div><div class="db"><div class="split"><div class="prev" style="width:${orig?'100%':'340px'};min-height:420px;direction:ltr;text-align:left;${orig?slideIn():''}">${orig?originalDoc():prevContent()}</div>${orig?'':`<div style="flex:1;min-width:0">${reviewBody(true)}<div style="display:flex;justify-content:flex-end"><button class="btn web">${l.approve}</button></div></div>`}</div></div></div>`)}
+ if(SHEETS.includes(st))return wrap(st==='acct'?5:4,head+strip()+gallery({})+`<div class="drawer"><div class="dh">${panelHeader()}</div><div class="db">${emailPanelBody()}</div>${isAdd()?'':toastHTML()}</div>`);
+ return wrap(4,head+(st==='offline'?`<div class="offl" style="max-width:640px">${l.offline}</div>`:'')+strip()+gallery({})+toastHTML())}
+function toastHTML(){return S.toast?`<div class="toast" role="status"><span>${S.toast[0]}</span>${S.toast[1]?`<button data-act="undo">${S.toast[1]}</button>`:''}</div>`:''}
+/* ---------- render ---------- */
+function render(){const l=L();
+ const de=document.documentElement;de.lang=S.lang;de.dir=S.lang==='en'?'ltr':'rtl';de.dataset.theme=S.theme;
+ document.body.classList.toggle('rm',S.motion==='reduce');document.body.classList.toggle('ax',S.text==='ax');
+ for(const id of['lang','theme','device','motion','text'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
+ document.getElementById('ttl').textContent=l.ttl;
+ document.getElementById('groups').innerHTML=G.map(g=>`<div class="grp"><b>${g[0]}</b>${g[1].map(s=>`<button data-state="${s[0]}" aria-pressed="${s[0]===S.state}">${s[1]}</button>`).join('')}</div>`).join('');
+ const devName={phone:'Phone 390×844 pt',small:'Small phone 375×667 pt (QA iPhone Small)',ipadP:'iPad Air 11" portrait 820×1180 pt',ipadL:'iPad Air 11" landscape 1180×820 pt',portal:'Portal desktop 1280×800'}[S.device];
+ document.getElementById('info').innerHTML=`<b>${devName}</b> · ${NOTES[S.state]||''}<br><span>Dashed boxes = Claude Design items (D1 card art, D7 email-in icon; landing uses existing link-*.svg art). Counts are example values (Business cap 200, Firm 1000); caps are plan-limit data and never literals in copy.</span>`;
+ const [w,h]=SIZE[S.device];const dev=document.getElementById('dev');
+ dev.className='dev '+(S.device==='phone'?'phone':S.device==='small'?'small':isPad()?'pad':'web');
+ const bw=isPad()?28:isWeb()?2:20;dev.style.width=(w+bw)+'px';dev.style.height=(h+bw)+'px';
+ dev.innerHTML=isPhone()?phoneView():isPad()?padView():portalView();
+ const avail=Math.max(300,document.getElementById('stagewrap').clientWidth-32);const k=Math.min(1,avail/(w+bw));
+ const sc=document.getElementById('scaler');sc.style.transform=`scale(${k})`;sc.style.width=(w+bw)+'px';sc.style.height=((h+bw)*k)+'px';
 }
-function setStep(s){S.step=s;S.toast=null;S.copied=false;if(s!=='gmail')S.gmailDone=false;if(s!=='pending')S.removed=false;
- if(S.alt==='C'&&(s==='setup'||s==='gmail')){S.arrived=s==='gmail';if(s==='setup')setTimeout(()=>{if(S.step==='setup'&&S.alt==='C'){S.arrived=true;render();}},2500);}
- render();}
-document.addEventListener('click',e=>{const b=e.target.closest('button,[data-step],[data-act]');if(!b)return;
+function go(s){S.state=s;S.toast=null;S.copied=false;S.removed=false;S.gmailDone=false;S.attN=1;
+ if(s==='addSent')S.toast=[L().linkSent('billing@nour-studio.co.il')];
+ if(s==='addFailed')S.toast=[L().sendFailed,L().retry];
+ render()}
+window.addEventListener('resize',render);
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-go],[data-act],[data-state]');if(!b)return;
  const p=b.parentElement&&b.parentElement.id;
- if(['alt','lang','theme'].includes(p)){S[p]=b.dataset.v;if(p==='alt')setStep(S.step);else render();return;}
- const a=b.dataset.act;
- if(a){e.stopPropagation();const L=t();
+ if(['lang','theme','device','motion','text'].includes(p)){S[p]=b.dataset.v;render();return;}
+ if(b.dataset.state){go(b.dataset.state);return;}
+ const a=b.dataset.act;const l=L();
+ if(a){e.stopPropagation();
   if(a==='copy'){S.copied=true;render();setTimeout(()=>{S.copied=false;render();},2000);}
-  else if(a==='add')setStep('add');
-  else if(a==='send'){setStep('pending');S.toast=[L.linkSent('billing@…')];render();}
-  else if(a==='resend'){S.toast=[L.linkSent('basel@old-agency.com')];render();}
-  else if(a==='remove'){if(S.step!=='pending'){S.step='pending';}S.removed=true;S.toast=[L.removed('samer@…'),L.undo];render();}
+  else if(a==='add')go('addEmpty');
+  else if(a==='send'){go('addSending');setTimeout(()=>{if(S.state==='addSending')go('addSent');},1200);}
+  else if(a==='resend'){S.toast=[l.linkSent('rana@old-agency.com')];render();}
+  else if(a==='remove'){S.state='sndRemove';S.removed=true;S.toast=[l.removed('samer@cpa-office.co.il'),l.undo];render();}
   else if(a==='undo'){S.removed=false;S.toast=null;render();}
-  else if(a==='gmail'){S.gmailDone=true;render();}
-  else if(a==='setupC')setStep('setup');
+  else if(a==='gmail'){S.gmailDone=true;if(S.state==='gmail')S.state='line';render();}
+  else if(a==='upgrade'){go(S.state==='cap'?'filed':'shFiled');}
+  else if(a==='next'){S.attN=Math.min(3,S.attN+1);render();}
+  else if(a==='prev'){S.attN=Math.max(1,S.attN-1);render();}
   return;}
- if(b.dataset.step)setStep(b.dataset.step);
+ if(b.dataset.go)go(b.dataset.go);
 });
-setStep('first');
+go('first');
 </script>
 </body>
 </html>

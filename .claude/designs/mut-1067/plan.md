@@ -42,17 +42,17 @@ Technical choices are the planner's (RULES §3). Product questions are marked *p
     - the attachment, which is the receipt file;
     - the rendered body PDF, which is the receipt file for body-only mail;
     - an "original email" PDF rendered from the body for receipts that came from attachments.
-  - Retention: the .eml lives as long as any receipt that points to it. Outcome-only rows keep no .eml after 30 days.
+  - Retention: the .eml lives as long as any receipt that points to it. Outcome-only rows keep no .eml after 30 days; HELD (over-cap) rows keep theirs until filed or EXPIRED at 31 days.
 - **D6 · Shared intake**
   - `server/src/receipts/intake.ts`: `intakeDocument({profileId, userId, bytes, mimeType, filename, source, inboundEmailId, requestId})`.
   - It does the storage write, a READY TO_REVIEW receipt, usage, and the read enqueue, in one place.
   - The upload `/complete` path is refactored onto it. MUT-1084 (WhatsApp) calls it.
-- **D7 · Meter**
-  - New usage kind `EMAIL_RECEIPT` and meter `EMAIL_RECEIPTS`, with a plan-limit field `emailReceiptsPerMonth`.
-  - Starter is 0. The paid defaults are *pending Basel*; recommended Solo 100, Business 500, Firm 2000.
-  - Emailed receipts don't also count as SCAN (*pending Basel*, recommended).
+- **D7 · Meter (Basel, 2026-12-02)**
+  - New usage kind `EMAIL_RECEIPT` and meter `EMAIL_RECEIPTS`, with a plan-limit field `emailReceiptsPerMonth`: **Starter 0 · Solo 50 · Business 200 · Firm 1000**. Plan-limit data through the MUT-950 resolver and the operator console (MUT-949), so he changes them without code; these are the code defaults.
+  - Emailed receipts do **not** count as SCAN. An AI read of an emailed receipt (MUT-1006 reader, MUT-1074 body read) **does** count on the shared `aiReadsPerMonth`; at the AI cap the AI step is skipped and the rules/OCR result stands.
   - The cap is hard and the over-cap gift doesn't lift it. That matches AI_READS: it is a cost line.
-  - Over cap: the InboundEmail is kept with outcome OVER_CAP and can be filed later with one action once there is room. The account email gets one notice per month.
+  - **Over cap (Basel: hold and file later):** the InboundEmail is kept as HELD (outcome OVER_CAP, .eml kept) up to 31 days. `releaseHeldEmails(payerUserId)` files held emails oldest first, cap-checked per item, on the 1st of the month (Cloud Scheduler → internal task route) and right after an upgrade (Stripe plan-change path). HELD → FILED under a row lock, idempotent. After 31 days: EXPIRED, .eml deleted. The account email gets one notice per month.
+  - **Starter:** one settings row with See plans; mail from a Starter sender → NO_PLAN, nothing stored, one notice a month.
 - **D7b · Who pays and who reads**
   - The plan, the Starter gate and the meter belong to the payer of the target profile. Usage rows already use the payer.
   - `uploadedByUserId` is the sender row's userId. For an accountant-added sender, that is the accountant.
@@ -84,15 +84,15 @@ Technical choices are the planner's (RULES §3). Product questions are marked *p
 | 1068 | Spike: inbound route, provider, auth, auto-forward attribution | mini-crm | S | opus (security; no precedent) | none | Planned |
 | 1072 | Senders API | mini-crm | M | opus (auth/permissions) | 1068 (ADR only) | Planned |
 | 1073 | Intake pipeline | mini-crm | M | opus (security + cross-repo contract + metering) | 1068, 1072 | Planned |
-| NEW | Automatic forwards + Gmail forwarding confirmation | mini-crm | M | opus (security) | 1073 | Planned |
+| 1088 | Automatic forwards + Gmail forwarding confirmation | mini-crm | M | opus (security) | 1073 | Planned |
 | 1074 | Body-only order emails (classifier, shop rules, HTML→PDF, AI) | mini-crm (API + OCR sidecar) | M | sonnet | 1073 | Planned |
 | 1078 | Fingerprints | mini-crm | M | sonnet | 1073 | Planned |
 | 1069 | Copy deck | mini-crm docs | S | sonnet | 1070 pick | Planned (deck drafted; native check + sign-off left) |
-| 1070 | Three wireframe alternatives | docs | S | n/a | none | Backlog: waiting for Basel's pick |
-| 1071 | Claude Design brief | docs | S | n/a | 1070 | Backlog: waits for the pick |
-| 1075 | Portal | mini-crm | M | sonnet | 1072, 1073, 1069, 1070 | Backlog: waits for the pick |
-| 1076 | Phone | flutter | M | sonnet | 1072, 1073, 1069, 1070 | Backlog: waits for the pick |
-| 1077 | Onboarding | both | M | sonnet | 1075, 1076, 1071 | Backlog: waits for the pick |
+| 1070 | Wireframes: B picked, refined + /apple-design pass | docs | S | n/a | none | Planned (docs done on plan branch) |
+| 1071 | Claude Design brief (final, queued) | docs | S | n/a | 1070 | Planned (brief queued; assets from Claude Design) |
+| 1075 | Portal | mini-crm | M | sonnet | 1072, 1073, 1069, 1070 | Planned |
+| 1076 | Phone | flutter | M | sonnet | 1072, 1073, 1069, 1070 | Planned |
+| 1077 | Onboarding | both | M | sonnet | 1075, 1076, 1071 | Planned |
 | 1079 | Privacy + help | mini-crm | S | sonnet | 1073 | Planned |
 | 1080 | Launch | both | L | sonnet | all | Planned |
 
@@ -180,7 +180,7 @@ Plus an OpenAPI snapshot.
   - For body-only mail, (shop, order ref hash) is checked in 1074.
 - **Gates:**
   - no plan or Starter → outcome NO_PLAN, one notice per month;
-  - cap → outcome OVER_CAP, InboundEmail and .eml kept, one notice per month, `POST /v1/receipt-email/arrivals/{id}/file` files it when there is room.
+  - cap → outcome OVER_CAP (HELD), InboundEmail and .eml kept up to 31 days, one notice per month; `releaseHeldEmails` files held mail oldest first on the 1st and right after an upgrade (D7), then EXPIRED after 31 days.
 - **Intake:** `receipts/intake.ts` (D6). Sets `uploadedByUserId` to the sender's owner, `source=EMAIL`, `inboundEmailId`, `receivedOn` from the original Date in the profile's timezone, and enqueues the read.
 - **Arrivals:** `GET /v1/receipt-email/arrivals?limit=20` → `[{id, receivedAt, subject (original, truncated 80), outcome, receiptIds[], profileId}]`.
   - Verified senders only. Kept for 30 days for outcome-only rows.
@@ -202,9 +202,11 @@ Plus an OpenAPI snapshot.
 - a signature failure writes nothing;
 - a provider retry and a duplicate forward each file once;
 - a cap race (two emails at cap-1: exactly one files);
+- release on the 1st and on upgrade: oldest first, stops at the cap, runs twice without filing twice; expiry at 31 days deletes the .eml;
+- an AI read of an emailed receipt counts on AI_READS, not SCAN; at the AI cap the AI step is skipped;
 - unwrap fixtures in ar, he and en.
 
-## NEW · Server: automatic forwards and Gmail's forwarding confirmation
+## MUT-1088 · Server: automatic forwards and Gmail's forwarding confirmation
 
 **Goal.** Supplier emails forwarded by a mail rule file like manual ones, and Gmail's confirmation step is surfaced to the person.
 
@@ -279,38 +281,64 @@ The ux-architect's `copy-deck.md` drafts every UI string in ar, en and he.
 
 The deck file goes on the plan branch at `.claude/designs/mut-1067/copy-deck.md`.
 
-## MUT-1070 · Wireframes
+## MUT-1070 · Wireframes (B picked)
 
-Three alternatives published. **Waiting for Basel's pick (inbox).** The ux-architect refines the pick and runs the /apple-design pass.
+Basel picked **B "Where receipts land"** (2026-12-02). The ux-architect refined B only (every state, ar/en/he, RTL, light/dark, phone 390×844, small phone 375×667, iPad portrait and landscape, portal) and ran the /apple-design pass. Files: `wireframes.html` (B only, state switcher), `ux.md` (IA, flows, state inventory, Apple-design pass and motion table, QA scenarios, "what the refinement changed"). No code: this ticket is done when the docs are on the plan branch.
 
 ## MUT-1071 · Claude Design brief
 
-The draft asset list is in `claude-design-brief.md`. After the pick: start a Design artifact in Brand v2 with the brief, plus the zip (brief, tokens, MUT-626 export, picked wireframes, current screenshots).
+Final brief `claude-design-brief.md` (assets for B, paste-ready prompts, the reference files to zip). Queued for the autopilot as `kind: design-brief`; it starts the Design artifact in Brand v2 and gives Basel the link. Agents never draw these. 1077 waits for the delivered D1 art and the D7 icon; 1075/1076 use the existing envelope/inbox glyph placeholder until D7 lands and swap it in a one-line follow-up inside 1077.
 
-## MUT-1075 / 1076 / 1077 · Portal, phone, onboarding
+## Common to MUT-1075 / 1076 (layout B)
 
-These are planned against the IA in ux.md. Layout details wait for the pick. Common technical plan:
+- **Anchors.** The Receipts screen strip (card until the first email arrives, then one line «آخر رسالة {time} · {used} من {cap} هذا الشهر») opens one surface: drawer (portal) / sheet (phone; form sheet on iPad) with three sections: **Address** (receipts@mtb3a.com, Copy, phone: Save as contact) · **Your addresses** (account email switch + added addresses, add form, resend, profile picker, remove with Undo) · **Recent emails** (outcome per email). Same surface from Settings/You › Account row and, on the phone, Capture's add-menu item «من البريد». No envelope button in the phone Receipts header (one door per screen). Default profile for the account email = the profile the person is in when they first open it (Q-B3, planner's call). Verification links last 72 h.
+- **Starter.** Only the Account row with «في الخطط المدفوعة» + See plans. No strip, no menu item, no empty-state line.
+- **Cap line.** `{used} من {cap} هذا الشهر` from `GET /v1/receipt-email` `month`; ≥80% butter; at cap «اكتمل حدّ هذا الشهر · يتجدّد 1 {month}» + See plans. Numbers come from the API (Solo 50 / Business 200 / Firm 1000 today, plan-limit data); nothing hard-coded.
+- **Held mail.** Recent emails row «بالانتظار حتى 1 {month}» (strip butter with the held count + See plans); after an upgrade (strip mint) or on the 1st it becomes To review; past 31 days «لم يُضَف · انتهت مدة الانتظار». "Not filed" is «لم يُضَف» everywhere («مُسجَّل» means approved).
+- **Gmail confirmation.** The strip turns lavender with the request; the sheet/drawer shows the card on top with Confirm in Gmail (external link). No "confirmed" state (we can't see Google's side); auto-forwarded receipts carry an «تلقائي» tag in Recent emails.
+- **Receipt source.** «من البريد» on rows; in review a From line (sender · date) and Original email (portal: replaces the preview pane, Back returns; phone: pushed viewer, closes back to the sheet). Several attachments: «{n} من {total} من هذه الرسالة».
+- **Accountant client view** (*pending Basel*, inbox mut-1075-1202221502, built as recommended): portal Client books › client gets the same drawer, profile fixed, add limited to the accountant's own addresses; owner sees «أضافه {name}». Behind the server's permission check, so a "no" from Basel is a server flag flip plus hiding one button.
+- **Copy** from `copy-deck.md` (ar/en/he); offline and load-failed use the existing patterns.
+- **Events** (events.json, PostHog project 304889): `receipt_email_sender_added {verified, surface}`, `receipt_email_address_copied {surface}`, `receipt_email_sheet_opened {surface, from: strip|menu|settings}`; approval events gain `source`.
 
-**Portal (`src/hosted`)**
-- Data hooks `data/receiptEmailQueries.ts`.
-- Settings page as a profile child route `/p/:id/you/receipts-email`, linked from You.
-- "From email" chip in `ReceiptCard.tsx` and `ReceiptReview.tsx`.
-- Original-email viewer (signed GET of the rendered PDF).
-- Arrivals list; cap line from `/v1/receipt-email`.
-- QA in `qa/features/portal/receipts-email.yaml`.
+## MUT-1075 · Portal (mini-crm `src/hosted`)
 
-**Phone**
-- `lib/presentation/screens/settings/receipts_email/` (tile modelled on `receipt_ai_tile.dart`).
-- Source chip in `receipt_row.dart` and `receipt_review_sheet.dart`.
-- Original email in `receipt_viewer_screen.dart`.
-- Repository `receipt_email_repository.dart`; strings in `app_{ar,en,he}.arb`.
-- QA `qa/features/ios/receipts-email.yaml` with flows: add sender → verify (dev outbox link) → emailed receipt in To review with source.
-- QA drives inbound through a dev-only `POST /admin/v1/dev-inbound` that feeds a fixture .eml into the pipeline. It is non-production only, like dev-outbox.
+**Build: sonnet.** Size M. Depends on 1072, 1073, 1069, 1070. Flag: `/v1/me` feature `email_receipts` + self-service door `emailReceipts`.
 
-**Onboarding**
-- A one-time card. State is kept server-side on the user (`receiptEmailIntroSeenAt`) so it shows once across devices.
-- Empty state; one line in the welcome and upgrade emails.
-- Reuses MUT-626's confirm moment on the first approved emailed receipt.
+- `src/hosted/data/receiptEmailQueries.ts`: `useReceiptEmail()` (GET /v1/receipt-email), `useReceiptEmailArrivals()`, mutations add/resend/patch/delete with Idempotency-Key, optimistic remove + Undo (re-POST is not used: delete is deferred until the toast times out, the pattern from InPlaceConfirm).
+- `src/hosted/components/ReceiptEmailStrip.tsx` (card / line / lavender Gmail / cap states) mounted in `ReceiptsGallery` header; `ReceiptEmailDrawer.tsx` on the shared `Drawer.tsx` with `ReceiptEmailAddress`, `ReceiptEmailSenders`, `ReceiptEmailArrivals` sections.
+- You › Account row (`/p/:id/you/account`) opening the same drawer (query param `?drawer=email-receipts` so it deep-links); Starter variant with See plans → existing plans route.
+- `ReceiptCard.tsx`: «من البريد» chip (text, not colour only). `ReceiptReview.tsx` + `ReceiptPreview.tsx`: From line, Original email (signed GET of the rendered PDF) swapping the preview pane with Back; attachment pager.
+- Verification landing `/verify-sender` (signed-out route, token from `#t=`; states confirmed / expired / already confirmed / in use).
+- Client books: section in `ClientBooksPage.tsx` reusing the drawer with `profileId` fixed.
+- i18n keys in `ar.json`/`en.json`/`he.json`.
+- **Tests (vitest, --maxWorkers=3):** strip state machine (card → line, Gmail, near cap, at cap, Starter hidden); drawer sections (empty, pending, expired, resend-limited, paused, remove + Undo restores); review source + original swap; verify page states; RTL snapshot of the strip.
+- **QA:** `qa/features/portal/email-receipts.yaml` (new feature `portal.email-receipts.drawer`: copy, add + confirm in second tab, in-use, paused, held over-cap rows, Starter row), extend `receipts.yaml` (`From email` chip, original swap, n of total), `paid-caps.yaml` (cap line at cap, one cap email). Inbound is seeded with the dev-only `POST /admin/v1/dev-inbound` from 1073.
+
+## MUT-1076 · Phone (mutaba3a-flutter)
+
+**Build: sonnet.** Size M. Depends on 1072, 1073, 1069, 1070. Flag: `features.email_receipts` from `/me` (auth.dart) and the self-service door.
+
+- `lib/data/repositories/receipt_email_repository.dart` (+ cached last state in the existing local cache so the sheet renders offline with «أنت غير متصل.» and write actions disabled).
+- `lib/presentation/screens/receipts/email/`: `receipt_email_strip.dart` (mounted in `receipts_tab.dart` above the list), `receipt_email_sheet.dart` (sections; iPad: form sheet, `MediaQuery` width ≥ 600), `add_sender_sheet.dart`, `arrival_row.dart`. Copy = `Clipboard` + light haptic on the same frame as «نُسخ»; Save as contact = vCard via the share sheet.
+- Capture add menu item «من البريد» (paid only) → the sheet. Settings › Account tile modelled on `receipt_ai_tile.dart` (paid: opens the sheet; Starter: See plans).
+- `receipt_row.dart` source text; `receipt_review_sheet.dart` From line + Original email → `receipt_viewer_screen.dart` (rendered PDF), attachment pager.
+- Gmail confirmation: the strip's lavender state + card; push handled by the existing push router (payload `receipt_email_gmail_confirmation`), deep link opens the sheet.
+- Strings in `app_{ar,en,he}.arb`; motion per ux.md's table (spring curves from the theme, reduced-motion cross-fade).
+- **Tests (`flutter test --concurrency=2`):** strip states, sheet states (offline disables writes, remove + Undo, resend limited, paused), Starter shows only the settings tile, review source, RTL golden on QA iPhone Small sizes.
+- **QA:** `qa/features/ios/receipts.yaml` new feature `ios.receipts.email-in` (flow file `integration_test/qa/receipts_email_in_test.dart`, scenarios: copy, forwarded order in To review with source, original email, add address, expired + resend, remove + Undo, recent-email outcomes incl. held, Gmail card, cap reached, offline, Arabic + largest text on QA iPhone Small); `settings.yaml` Starter row. Inbound seeded with the dev-inbound endpoint against the local API (:8787). Must pass once on the simulator (`release-qa release --only ios.receipts.email-in --wait`). iPad layout checked on QA iPad (portrait + landscape).
+
+## MUT-1077 · Onboarding (both repos)
+
+**Build: sonnet.** Size M. Depends on 1075, 1076, 1071 (D1 art, D7 icon). Two branches: `feature/mut-1077-onboarding` in mini-crm (server field, emails, portal) and in flutter (phone).
+
+- Server: `User.receiptEmailIntroSeenAt` (migration, nullable) + `POST /v1/receipt-email/intro-seen`; `/v1/receipt-email` returns `introSeen`. The B strip's **card** form is the onboarding: shown while `!introSeen && no email received yet`; dismiss (×) or the first received email collapses it to the line on every device.
+- D1 art in the card (phone 358×120 pt, portal size per brief, iPad); D5 motion only if the brief delivers it for the card, else the still; reduced motion = still.
+- Receipts empty state on paid plans: the address + Copy under «لا شيء للمراجعة.» (Starter unchanged).
+- Welcome email (paid trial) and upgrade-confirmed email: one line + the address (`email/copy.ts`, en/ar/he; D3 header if delivered).
+- First approved emailed receipt: the MUT-626 save confirmation moment, once (`firstEmailReceiptApprovedAt` on the same user row).
+- Events `receipt_email_onboarding_seen {surface}` / `receipt_email_onboarding_dismissed {surface}`.
+- Tests: card once across devices (server state), dismiss, collapse on first email, reduced motion still, email templates snapshot in 3 languages. QA: extend `ios.receipts.email-in` (card → dismiss; empty state copy) and `portal.email-receipts.drawer`; welcome email captured in the dev outbox.
 
 ## MUT-1079 · Privacy and help
 

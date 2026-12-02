@@ -55,7 +55,7 @@ Research: `research.md` (plan branch `plan/mut-1067`, mini-crm `.claude/designs/
 - Auto-saving.
 - Per-profile addresses.
 - Mailbox OAuth.
-- Starter plan.
+- Starter plan (beyond one settings row with See plans).
 - WhatsApp (MUT-1081).
 - Bank statements.
 - Any claim that a forwarded email is a valid tax document.
@@ -75,9 +75,10 @@ Research: `research.md` (plan branch `plan/mut-1067`, mini-crm `.claude/designs/
 6. **Dependencies.** MUT-950 (plan limits as data) must be live before the cap; MUT-1006 (AI reader) is optional, rules work without it.
 
 **Product questions.** These are Basel's, *pending Basel*, and nothing is blocked on them:
-- Q1: the three wireframe alternatives (`pick` in his inbox).
-- Q2: default monthly email-receipt caps. Recommended: Solo 100, Business 500, Firm 2000, mirroring scans. Plan-limit data, so he can change them any time.
-- Q3: whether an emailed receipt also counts toward the scan meter. Recommended: no, only the email meter.
+- Q1: layout. **Answered (Basel, 2026-12-02): B "Where receipts land".**
+- Q2: monthly email-receipt caps. **Answered (Basel): Solo 50 · Business 200 · Firm 1000, Starter none; plan-limit data.** Over cap: **held and filed on the 1st or after an upgrade**; Starter: one settings row with See plans.
+- Q3: **Answered (Basel): a separate meter, not the scan meter; AI reads of emailed receipts still count on the shared AI-read cap.**
+- Q-B2: accountants add their own addresses for a client profile. *Pending Basel* (inbox mut-1075-1202221502), built as recommended (allow, own addresses, that client only).
 
 **Build order.**
 1. 1068 spike.
