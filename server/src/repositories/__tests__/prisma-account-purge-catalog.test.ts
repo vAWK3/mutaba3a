@@ -51,6 +51,8 @@ if (!url) {
     'plan_limit_changes',
     // MUT-580: a person's referral and partner links go with them; referrals they brought keep only a key (PURGE_USER_COLUMNS).
     'partner_links', 'referrals',
+    // MUT-585: a partner's terms acceptances go with him (PURGE_USER_COLUMNS).
+    'partner_terms_acceptances',
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
     'billing_invoices']);
 

@@ -368,7 +368,7 @@ describe('abuse controls (MUT-1044)', () => {
     const wrong = code === '000000' ? '111111' : '000000';
     for (let i = 0; i < 4; i++) expect((await read(await signInApp(h, email, wrong))).error.code).toBe('SIGN_IN_CODE_WRONG');
     expect((await read(await signInApp(h, email, wrong))).error.code).toBe('SIGN_IN_CODE_TOO_MANY_TRIES');
-    expect((await signInApp(h, email, code)).status).toBe(401);
+    expect([401, 429]).toContain((await signInApp(h, email, code)).status); // dead code: refused (401), or held by the per-address limiter (429)
     expect(await h.store.users.findByEmail(email)).toBeNull();
   });
 
