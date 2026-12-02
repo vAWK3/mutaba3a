@@ -16,7 +16,7 @@ let n = 0;
 async function harness() {
   const store = new MemoryLedgerStore();
   const stripe = new FakeStripeGateway(() => NOW);
-  stripe.products.set('prod_SOLO', stripeObjects.product('prod_SOLO', 'solo'));
+  stripe.products.set('prod_SOLO', stripeObjects.product('prod_SOLO', 'freelancer'));
   const sync = createStripeSync({ store, webhookGateway: stripe, reconcileGateway: stripe, logger: pino({ level: 'silent' }), now: () => NOW });
   const person = async () => {
     const input: CreateUserInput = { email: `pay${++n}@shop.example`, displayName: 'P', passwordHash: 'h', locale: 'en', personal: { name: 'P', slug: `p-pay-${n}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: NOW };
