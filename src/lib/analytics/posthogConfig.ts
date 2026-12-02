@@ -12,7 +12,8 @@ export const POSTHOG_HOST = 'https://eu.i.posthog.com';
 
 /** The interface language as the page shows it (`<html lang>`, set by the language providers). */
 export function documentLocale(): AnalyticsLocale {
-  return typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar';
+  const lang = typeof document !== 'undefined' ? document.documentElement.lang : '';
+  return lang === 'en' || lang === 'he' ? lang : 'ar';
 }
 
 /** Everything README rule 7 turns off, the same on every surface. */

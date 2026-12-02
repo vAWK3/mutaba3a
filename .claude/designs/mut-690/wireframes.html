@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help Centre Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=Noto+Naskh+Arabic:wght@700&family=Noto+Serif+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+/* MUT-690 help centre wireframes (epic-ops ux-architect, 2026-12-02).
+   Tokens copied from mini-crm src/styles/brand/mutaba3a-theme.css (Brand v2 primitives) and the semantic map in
+   src/styles/theme.css. Thmanyah Sans / Serif Display are used when installed locally (licence: never from a CDN);
+   otherwise IBM Plex Sans Arabic / Noto Naskh Arabic stand in. Hebrew uses IBM Plex Sans Hebrew (plans T8). */
+:root{
+  --m-canvas:oklch(0.975 0.014 80);--m-surface:oklch(0.993 0.008 80);--m-line:oklch(0.92 0.015 300);--m-field-bg:oklch(0.965 0.012 300);
+  --m-ink:oklch(0.33 0.05 300);--m-ink2:oklch(0.442 0.043 298.7);--m-primary:oklch(0.55 0.14 295);--m-primary-hover:oklch(0.46 0.142 293.8);
+  --m-on-primary:oklch(0.98 0.012 80);--m-focus:oklch(0.6 0.13 295);--m-lavender:oklch(0.9 0.06 295);--m-lavender-ink:oklch(0.401 0.114 294.5);
+  --m-butter:oklch(0.93 0.07 95);--m-butter-ink:oklch(0.419 0.083 74.8);--m-mint:oklch(0.9 0.06 165);--m-mint-ink:oklch(0.387 0.076 170.2);
+  --m-shadow-tint:oklch(0.45 0.08 300);
+  --m-shadow-card:0 1px 2px color-mix(in oklch,var(--m-shadow-tint) 6%,transparent),0 12px 40px color-mix(in oklch,var(--m-shadow-tint) 7%,transparent);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --m-canvas:oklch(0.24 0.035 300);--m-surface:oklch(0.29 0.04 300);--m-line:oklch(0.4 0.04 300);--m-field-bg:oklch(0.34 0.045 300);
+    --m-ink:oklch(0.95 0.015 80);--m-ink2:oklch(0.78 0.03 300);--m-primary:oklch(0.78 0.11 295);--m-primary-hover:oklch(0.82 0.1 295);
+    --m-on-primary:oklch(0.27 0.06 300);--m-focus:oklch(0.75 0.12 295);--m-lavender:oklch(0.38 0.07 295);--m-lavender-ink:oklch(0.88 0.08 295);
+    --m-butter:oklch(0.4 0.06 85);--m-butter-ink:oklch(0.9 0.09 95);--m-mint:oklch(0.38 0.07 165);--m-mint-ink:oklch(0.88 0.08 165);
+    --m-shadow-tint:oklch(0.15 0.03 300);
+    --m-shadow-card:0 1px 2px color-mix(in oklch,var(--m-shadow-tint) 40%,transparent),0 12px 40px color-mix(in oklch,var(--m-shadow-tint) 35%,transparent);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --m-canvas:oklch(0.24 0.035 300);--m-surface:oklch(0.29 0.04 300);--m-line:oklch(0.4 0.04 300);--m-field-bg:oklch(0.34 0.045 300);
+  --m-ink:oklch(0.95 0.015 80);--m-ink2:oklch(0.78 0.03 300);--m-primary:oklch(0.78 0.11 295);--m-primary-hover:oklch(0.82 0.1 295);
+  --m-on-primary:oklch(0.27 0.06 300);--m-focus:oklch(0.75 0.12 295);--m-lavender:oklch(0.38 0.07 295);--m-lavender-ink:oklch(0.88 0.08 295);
+  --m-butter:oklch(0.4 0.06 85);--m-butter-ink:oklch(0.9 0.09 95);--m-mint:oklch(0.38 0.07 165);--m-mint-ink:oklch(0.88 0.08 165);
+  --m-shadow-tint:oklch(0.15 0.03 300);
+  --m-shadow-card:0 1px 2px color-mix(in oklch,var(--m-shadow-tint) 40%,transparent),0 12px 40px color-mix(in oklch,var(--m-shadow-tint) 35%,transparent);
+  color-scheme:dark;
+}
+:root{
+  --bg:var(--m-canvas);--bg-subtle:color-mix(in oklab,var(--m-line) 20%,var(--m-canvas));--surface:var(--m-surface);--surface-2:var(--m-field-bg);
+  --text:var(--m-ink);--muted:var(--m-ink2);--border:var(--m-line);--border-subtle:color-mix(in oklab,var(--m-line) 60%,transparent);
+  --accent:var(--m-primary);--accent-text:var(--m-primary-hover);--accent-subtle:var(--m-lavender);--on-accent-subtle:var(--m-lavender-ink);
+  --accent-solid:var(--m-primary-hover);--on-accent:var(--m-on-primary);--focus-ring:inset 0 0 0 2px var(--m-focus),0 0 0 5px oklch(0.6 0.13 295 / .14);
+  --font-body:"Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --font-heading:"Thmanyah Serif Display","Noto Naskh Arabic","Noto Serif Display",serif;
+  --font-num:"IBM Plex Mono","Thmanyah Sans",ui-monospace,monospace;
+  --text-micro:.6875rem;--text-label:.8125rem;--text-body:1rem;--text-headline:1.25rem;--text-title:2rem;--text-figure:2.5rem;
+  --radius-sm:12px;--radius-md:14px;--radius-lg:18px;--radius-card:24px;--radius-pill:999px;
+  --ease-spring:cubic-bezier(.32,.72,0,1);--dur-press:120ms;
+  /* tool chrome (not part of the design) */
+  --tool-bg:color-mix(in oklab,var(--m-line) 35%,var(--m-canvas));
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--tool-bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+button{font:inherit;color:inherit}
+a{color:inherit}
+
+/* ---------- tool bar ---------- */
+.tb{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tb b{font-weight:600;margin-inline-end:8px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 10px;cursor:pointer;min-height:32px}
+.seg button+button{border-inline-start:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.seg .rec{font-size:10px;margin-inline-start:4px;padding:1px 5px;border-radius:6px;background:var(--m-mint);color:var(--m-mint-ink)}
+.tbl{color:var(--muted);font-size:12px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px;background:var(--bg-subtle);border-bottom:1px solid var(--border)}
+.flow button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12px}
+.flow button[aria-current="true"]{border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.flow .sep{color:var(--muted)}
+.thesis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 20px;padding:10px 16px;font-size:12.5px;line-height:1.45;background:var(--bg-subtle);border-bottom:1px solid var(--border)}
+.thesis div b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
+.thesis .first{grid-column:1/-1;font-size:14px}
+@media (max-width:900px){.thesis{grid-template-columns:1fr}}
+.stage{padding:16px;display:flex;justify-content:center;overflow:auto}
+.device{background:var(--bg);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.18);overflow:hidden;display:flex;flex-direction:column;flex:none}
+.device.desktop{width:1280px;height:820px}
+.device.phone{width:375px;height:760px;border-radius:36px;border:10px solid #1d1726}
+.addr{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface-2);border-bottom:1px solid var(--border);font-family:var(--font-num);font-size:12px;color:var(--muted);direction:ltr}
+.addr .dots{display:flex;gap:5px}.addr .dots i{width:10px;height:10px;border-radius:50%;background:var(--border);display:block}
+.addr .url{flex:1;background:var(--surface);border-radius:8px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.device.phone .addr .dots{display:none}
+.viewport{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.viewport{scroll-behavior:auto}}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d1726;color:#f4eee4;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:90vw}
+.toast.on{opacity:1}
+.notes{max-width:1280px;margin:0 auto 32px;padding:0 16px;color:var(--muted);font-size:12.5px;line-height:1.5}
+
+/* ---------- the website (container = the device viewport) ---------- */
+.site{container:site/inline-size;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:var(--text-body);line-height:1.5;min-height:100%;display:flex;flex-direction:column}
+.site[lang="he"]{--font-body:"IBM Plex Sans Hebrew","Thmanyah Sans",system-ui,sans-serif;--font-heading:"IBM Plex Sans Hebrew",system-ui,sans-serif}
+.site[lang="en"]{--font-body:"Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif}
+.site a{color:var(--accent-text);text-decoration:none}
+.site a:hover{text-decoration:underline}
+.site :focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:8px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px;width:100%}
+.skip{position:absolute;inset-inline-start:-9999px}
+.sh{position:sticky;top:0;z-index:5;background:color-mix(in oklab,var(--bg) 85%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border-subtle)}
+.sh .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:var(--text)!important;font-weight:700}
+.brand .other{color:var(--muted);font-weight:500}
+.brand .sepbar{width:3px;height:16px;background:var(--border);border-radius:2px}
+.hlink{color:var(--muted)!important;font-size:var(--text-label);font-weight:500}
+.hlink[aria-current="page"]{color:var(--text)!important}
+.sh .sp{flex:1}
+.signin{font-size:var(--text-label);color:var(--muted)!important;font-weight:500}
+.lang{display:inline-flex;align-items:center;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);font-size:var(--text-label)}
+.lang a{padding:4px 8px;border-radius:10px;color:var(--muted)!important;min-width:28px;text-align:center}
+.lang a[aria-current="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle)!important;font-weight:600}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 16px;border-radius:var(--radius-md);background:var(--text);color:var(--bg)!important;font-size:var(--text-label);font-weight:700;white-space:nowrap;min-height:40px;transition:transform var(--dur-press) var(--ease-spring)}
+.cta:active{transform:scale(.96)}
+.cta .short{display:none}
+.cta.big{background:var(--accent-solid);color:var(--on-accent)!important;font-size:var(--text-body);padding:12px 22px;min-height:48px}
+.main{flex:1;padding:48px 0 64px}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--text-label);color:var(--muted);margin:0 0 16px;padding:0;list-style:none}
+.crumbs a{color:var(--muted)!important}
+.crumbs .s{opacity:.6}
+h1.t{font-family:var(--font-heading);font-size:var(--text-figure);font-weight:700;line-height:1.15;letter-spacing:-.02em;margin:0 0 16px}
+.site[lang="ar"] h1.t,.site[lang="he"] h1.t{letter-spacing:0;line-height:1.35}
+.site[lang="he"] h1.t{font-weight:700}
+h2.h{font-size:var(--text-headline);font-weight:700;margin:40px 0 12px;line-height:1.35}
+h3.h{font-size:var(--text-body);font-weight:700;margin:24px 0 6px}
+.lead{font-size:var(--text-headline);line-height:1.6;margin:0 0 20px;color:var(--text)}
+.prose p{margin:0 0 14px;line-height:1.7;color:var(--text)}
+.muted{color:var(--muted)}
+.eyebrow{font-size:var(--text-label);font-weight:600;color:var(--accent-text);margin:0 0 6px}
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px dashed color-mix(in oklab,var(--accent) 55%,var(--border));border-radius:12px;background:color-mix(in oklab,var(--accent-subtle) 25%,transparent);color:var(--accent-text);font-family:var(--font-num);font-size:10px;text-align:center;padding:4px;flex:none;direction:ltr;line-height:1.3}
+.ph small{color:var(--muted);font-size:9.5px}
+.rule{background:var(--surface-2);border-inline-start:4px solid var(--accent);border-radius:var(--radius-sm);padding:16px 18px;margin:20px 0}
+.rule p{margin:0 0 6px;line-height:1.65}
+.rule .asof{font-weight:700}
+.rule .small{font-size:var(--text-label);color:var(--muted);margin:8px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:var(--text-label);color:var(--muted);border-top:1px solid var(--border-subtle);padding-top:16px;margin-top:32px}
+.meta .d{font-family:inherit}
+.note{background:var(--accent-subtle);color:var(--on-accent-subtle);border-radius:var(--radius-sm);padding:12px 16px;margin:20px 0;font-weight:500}
+.bridge{display:flex;gap:16px;align-items:center;background:var(--surface);box-shadow:var(--m-shadow-card);border-radius:var(--radius-card);padding:20px 22px;margin:28px 0;color:var(--text)!important}
+.bridge:hover{text-decoration:none!important}
+.bridge .bt{font-weight:700;font-size:var(--text-headline)}
+.bridge .bl{color:var(--muted);margin-top:2px}
+.bridge .go{margin-inline-start:auto;font-size:24px;color:var(--accent-text)}
+.steps{list-style:none;margin:24px 0;padding:0;display:flex;flex-direction:column;gap:16px}
+.steps li{display:grid;grid-template-columns:36px 1fr 160px;gap:16px;align-items:center;background:var(--surface);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--m-shadow-card)}
+.steps .n{width:32px;height:32px;border-radius:50%;background:var(--accent-subtle);color:var(--on-accent-subtle);display:grid;place-items:center;font-family:var(--font-num);font-weight:500}
+.steps .tx{font-size:var(--text-body);line-height:1.6}
+.ctaband{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:36px 0 0}
+.support{font-size:var(--text-label);color:var(--muted);margin-top:28px}
+.support a{direction:ltr;unicode-bidi:isolate}
+.sf{border-top:1px solid var(--border-subtle);padding:28px 0}
+.sf .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:var(--text-label);color:var(--muted)}
+.sf nav{display:flex;gap:24px}.sf nav a{color:var(--muted)!important}
+.center{text-align:center;display:flex;flex-direction:column;align-items:center}
+.qa{margin:0;padding:0;list-style:none}
+.qa>li{border-top:1px solid var(--border-subtle);padding:20px 0}
+.qa h2{font-size:var(--text-headline);margin:0 0 8px;font-weight:700;line-height:1.4}
+.qa ul{margin:6px 0 0;padding-inline-start:20px}.qa ul li{margin:4px 0;line-height:1.6}
+.tag{display:inline-block;font-size:var(--text-micro);font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);vertical-align:middle;margin-inline-start:6px}
+
+/* A: library + rail */
+.a-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:32px}
+.card{background:var(--surface);border-radius:var(--radius-card);box-shadow:var(--m-shadow-card);padding:24px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:var(--text-headline);margin:4px 0 0;line-height:1.35}
+.card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.card li a{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border-subtle);color:var(--text)!important;min-height:44px;align-items:center}
+.card li a .k{font-size:var(--text-micro);color:var(--muted);white-space:nowrap}
+.alsoin{margin-top:24px;font-size:var(--text-label);color:var(--muted)}
+.a-art{display:grid;grid-template-columns:260px minmax(0,720px);gap:56px;align-items:start}
+.rail{position:sticky;top:96px;font-size:var(--text-label)}
+.rail .rt{font-weight:700;color:var(--text);margin:0 0 10px;font-size:var(--text-label)}
+.rail ul{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--border)}
+.rail li a{display:block;padding:8px 14px;color:var(--muted)!important;margin-inline-start:-2px;border-inline-start:2px solid transparent;min-height:36px}
+.rail li a[aria-current="page"]{color:var(--text)!important;font-weight:700;border-inline-start-color:var(--accent)}
+.rail .tp{display:block;font-size:var(--text-micro);opacity:.8}
+.rail-bottom{display:none}
+.ex-head{display:flex;gap:24px;align-items:flex-start}
+.ex-head .txt{flex:1;min-width:0}
+
+/* B: one topic, one scroll */
+.b-rows{display:flex;flex-direction:column;gap:16px;margin-top:32px}
+.b-row{display:grid;grid-template-columns:120px 1fr auto;gap:24px;align-items:center;background:var(--surface);border-radius:var(--radius-card);box-shadow:var(--m-shadow-card);padding:20px 24px;color:var(--text)!important}
+.b-row:hover{text-decoration:none!important}
+.b-row h2{margin:0 0 4px;font-size:var(--text-headline)}
+.b-row p{margin:0 0 10px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:var(--text-label);padding:4px 10px;border-radius:999px;background:var(--surface-2);color:var(--text)!important;min-height:30px;display:inline-flex;align-items:center}
+.chip[aria-current="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle)!important;font-weight:600}
+.b-art{display:grid;grid-template-columns:220px minmax(0,760px);gap:56px;align-items:start}
+.toc{position:sticky;top:96px;font-size:var(--text-label)}
+.toc .rt{font-weight:700;margin:0 0 10px}
+.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.toc a{display:block;padding:7px 12px;border-radius:10px;color:var(--muted)!important}
+.toc a[aria-current="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle)!important;font-weight:600}
+.chipbar{display:none}
+.sec{scroll-margin-top:84px}
+.sec+.sec{margin-top:8px}
+
+/* C: questions first */
+.c-col{max-width:760px;margin:0 auto}
+.c-group{margin-top:36px}
+.c-gh{display:flex;align-items:center;gap:14px;margin:0 0 8px}
+.c-gh h2{font-size:var(--text-headline);margin:0}
+.c-list{list-style:none;margin:0;padding:0}
+.c-list li a{display:block;padding:14px 0;border-top:1px solid var(--border-subtle);color:var(--text)!important;min-height:44px}
+.c-list li a:hover{text-decoration:none!important}
+.c-list .q{font-weight:700;font-size:1.0625rem;line-height:1.45}
+.c-list li a:hover .q{text-decoration:underline}
+.c-list .x{display:block;color:var(--muted);font-size:.9375rem;margin-top:2px;line-height:1.55}
+.answer{background:var(--surface);box-shadow:var(--m-shadow-card);border-radius:var(--radius-card);padding:24px 26px;margin:8px 0 20px}
+.answer .lead{margin:0}
+.answer .asofline{margin:14px 0 0;font-size:.9375rem;color:var(--muted);line-height:1.6}
+.answer .asofline b{color:var(--text)}
+details.more{border-top:1px solid var(--border-subtle);border-bottom:1px solid var(--border-subtle);padding:4px 0;margin:24px 0}
+details.more summary{cursor:pointer;padding:12px 0;font-weight:700;min-height:44px;list-style-position:inside}
+details.more .prose{padding:4px 0 12px}
+.strip{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:16px;margin:16px 0 8px;list-style:none;padding:0}
+.strip li{display:flex;flex-direction:column;gap:10px;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--m-shadow-card);padding:14px}
+.strip .n{font-family:var(--font-num);color:var(--accent-text);font-weight:500}
+.nextq{list-style:none;margin:8px 0 0;padding:0}
+.nextq a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--border-subtle);color:var(--text)!important;font-weight:500;min-height:44px;align-items:center}
+
+/* ---------- phone (the site's container at 640 and below) ---------- */
+@container site (max-width:640px){
+  .wrap{padding:0 16px}
+  .sh .wrap{height:56px;gap:10px}
+  .brand .other,.brand .sepbar,.hlink,.signin{display:none}
+  .sh .cta .full{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .sh .cta .short{display:inline}
+  .main{padding:28px 0 40px}
+  h1.t{font-size:1.875rem}
+  .lead{font-size:1.125rem}
+  .a-grid{grid-template-columns:1fr;gap:16px;margin-top:20px}
+  .a-art{display:block}
+  .rail{display:none}
+  .rail-bottom{display:block;margin-top:32px;background:var(--surface);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--m-shadow-card)}
+  .rail-bottom .rt{font-weight:700;margin:0 0 6px;font-size:var(--text-label)}
+  .rail-bottom ul{list-style:none;margin:0;padding:0}
+  .rail-bottom li a{display:block;padding:10px 0;border-top:1px solid var(--border-subtle);color:var(--text)!important;min-height:44px}
+  .rail-bottom li a[aria-current="page"]{color:var(--muted)!important}
+  .ex-head{flex-direction:column;gap:12px}
+  .steps li{grid-template-columns:32px 1fr;grid-template-areas:"n t" "s s"}
+  .steps li .n{grid-area:n}.steps li .tx{grid-area:t}.steps li .ph{grid-area:s;justify-self:center}
+  .b-row{grid-template-columns:1fr;gap:10px;padding:18px}
+  .b-row .ph{display:none}
+  .b-art{display:block}
+  .toc{display:none}
+  .chipbar{display:flex;gap:6px;overflow-x:auto;position:sticky;top:56px;z-index:4;background:color-mix(in oklab,var(--bg) 92%,transparent);backdrop-filter:blur(12px);padding:8px 16px;margin:0 -16px 12px;border-bottom:1px solid var(--border-subtle);scrollbar-width:none}
+  .chipbar .chip{flex:none}
+  .sec{scroll-margin-top:110px}
+  .c-gh .ph{display:none}
+  .strip{grid-template-columns:1fr}
+  .strip li{flex-direction:row;align-items:center}
+  .sf .wrap{flex-direction:column;align-items:flex-start}
+  .ctaband .cta.big{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="tb" role="toolbar" aria-label="Wireframe controls">
+  <b>MUT-690 help centre — pick A, B or C</b>
+  <span class="seg" id="tAlt"><button data-v="A">A <span class="rec">recommended</span></button><button data-v="B">B</button><button data-v="C">C</button></span>
+  <span class="seg" id="tLang"><button data-v="ar">العربية</button><button data-v="en">English</button><button data-v="he">עברית</button></span>
+  <span class="seg" id="tTheme"><button data-v="light">Light</button><button data-v="dark">Dark</button></span>
+  <span class="seg" id="tVp"><button data-v="desktop">Desktop 1280</button><button data-v="phone">Phone 375</button></span>
+</div>
+<div class="thesis" id="thesis"></div>
+<div class="flow" id="flow"></div>
+<div class="stage" id="stage">
+  <div class="device desktop" id="device">
+    <div class="addr"><span class="dots"><i></i><i></i><i></i></span><span class="url" id="url"></span></div>
+    <div class="viewport" id="vp"><div class="site" id="site"></div></div>
+  </div>
+</div>
+<div class="notes" id="notes">
+  Dashed boxes are delivered art named by file (<code>-rtl</code> where an RTL file exists) or a slot that needs a Claude Design asset; nothing is drawn here.
+  Pages not in the click-through (grey in lists) show a note instead of opening. Copy is a draft for MUT-694/695/697 and the MUT-683 Hebrew glossary; the Arabic needs a native read.
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ======================= content ======================= */
+const DATE={ar:'15 تشرين الثاني 2026',en:'15 November 2026',he:'15 בנובמבר 2026'};
+const MAIL='info@mtb3a.com';
+const RTL_ART=new Set(['help-cluster-allocation','help-cluster-receipts','help-explainer-allocation','help-explainer-receipts','help-not-found','guide-tax-hero','guide-tax-1','guide-tax-2','guide-tax-3','guide-tax-4','guide-scan-hero','guide-scan-1','guide-scan-2','guide-scan-3']);
+
+const T={
+ar:{signupShort:'أنشئ حسابًا',brand:'متابعة',other:'MTB3A',help:'مساعدة',helpCentre:'مركز المساعدة',signIn:'سجّل الدخول',signup:'أنشئ حسابًا',langLabel:'تغيير اللغة',skip:'تخطَّ إلى المحتوى الرئيسي',
+ crumbs:'مسار التنقل',newTab:'(يُفتح في علامة تبويب جديدة)',inTopic:'في هذا الموضوع',reviewed:'آخر مراجعة:',source:'صفحة سلطة الضرائب',
+ asOf:'كما في {d}، وفق سلطة الضرائب:',prevails:'النص الرسمي لسلطة الضرائب هو المرجع.',inApp:'في «متابعة»',ifStuck:'إن لم ينجح',
+ contact:'للتواصل:',notFound:'الصفحة غير موجودة',toHelp:'إلى مركز المساعدة',onPage:'في هذه الصفحة',
+ secAnswer:'الجواب',secRule:'القاعدة',secSteps:'الخطوات',secQs:'أسئلة',details:'التفاصيل',nextQs:'أسئلة أخرى',
+ privacy:'الخصوصية',terms:'الشروط',tExplainer:'شرح',tHowto:'خطوات',tQa:'أسئلة',arOnly:'العربية والإنجليزية'},
+en:{signupShort:'Sign up',brand:'MTB3A',other:'متابعة',help:'Help',helpCentre:'Help centre',signIn:'Sign in',signup:'Create an account',langLabel:'Switch language',skip:'Skip to main content',
+ crumbs:'Breadcrumb',newTab:'(opens in a new tab)',inTopic:'In this topic',reviewed:'Last reviewed:',source:"The Tax Authority's page",
+ asOf:'As of {d}, per the Tax Authority:',prevails:"The Tax Authority's own text prevails.",inApp:'In MTB3A',ifStuck:"If it doesn't work",
+ contact:'Contact:',notFound:'Page not found',toHelp:'Go to Help',onPage:'On this page',
+ secAnswer:'Answer',secRule:'The rule',secSteps:'Steps',secQs:'Questions',details:'Details',nextQs:'Other questions',
+ privacy:'Privacy',terms:'Terms',tExplainer:'Explainer',tHowto:'Steps',tQa:'Questions',arOnly:'Arabic and English'},
+he:{signupShort:'הרשמה',brand:'MTB3A',other:'متابعة',help:'עזרה',helpCentre:'מרכז העזרה',signIn:'כניסה',signup:'פתיחת חשבון',langLabel:'החלפת שפה',skip:'דילוג לתוכן הראשי',
+ crumbs:'נתיב ניווט',newTab:'(נפתח בכרטיסייה חדשה)',inTopic:'בנושא הזה',reviewed:'נבדק לאחרונה:',source:'אתר רשות המסים',
+ asOf:'נכון ל-{d}, לפי רשות המסים:',prevails:'הנוסח של רשות המסים הוא הקובע.',inApp:'ב-MTB3A',ifStuck:'אם זה לא עובד',
+ contact:'לפניות:',notFound:'הדף לא נמצא',toHelp:'למרכז העזרה',onPage:'בדף הזה',
+ secAnswer:'התשובה',secRule:'הכלל',secSteps:'השלבים',secQs:'שאלות',details:'פרטים',nextQs:'שאלות נוספות',
+ privacy:'פרטיות',terms:'תנאים',tExplainer:'הסבר',tHowto:'שלבים',tQa:'שאלות',
+ alsoIn:'נושאים נוספים בערבית ובאנגלית:',noHe:'הדף הזה קיים בערבית ובאנגלית'}
+};
+
+const CL={
+ allocation:{langs:['ar','en','he'],art:'help-cluster-allocation',hero:'help-explainer-allocation',topic:'allocation-number',
+  name:{ar:'رقم التخصيص وسلطة الضرائب',en:'Allocation numbers and the Tax Authority',he:'מספר הקצאה ורשות המסים'},
+  short:{ar:'رقم التخصيص',en:'Allocation number',he:'מספר הקצאה'},
+  pages:['allocation-number','connect-tax-authority','allocation-number-questions']},
+ documents:{langs:['ar','en','he'],art:'help-cluster-documents',hero:'help-explainer-documents',topic:'invoice-documents',
+  name:{ar:'المستندات التي تُصدرها',en:'Documents you issue',he:'מסמכים שמפיקים ללקוחות'},
+  short:{ar:'المستندات',en:'Documents',he:'מסמכים'},
+  pages:['tax-invoice-or-receipt','credit-note','issue-first-invoice']},
+ receipts:{langs:['ar','en'],art:'help-cluster-receipts',hero:'help-explainer-receipts',topic:'expense-receipts',
+  name:{ar:'إيصالات المصاريف',en:'Expense receipts'},short:{ar:'إيصالات المصاريف',en:'Expense receipts'},
+  pages:['scan-receipt','share-bank-text','invite-accountant']}
+};
+
+const PG={
+ 'allocation-number':{type:'explainer',cluster:'allocation',seeded:1,
+  title:{ar:'ما هو رقم التخصيص؟',en:'What is an allocation number?',he:'מהו מספר הקצאה?'},
+  x:{ar:'رقم من تسع خانات تمنحه سلطة الضرائب للفاتورة الضريبية، ويحتاجه المشتري ليخصم ضريبة المدخلات.',en:'A nine-digit number the Tax Authority gives a tax invoice. The buyer needs it to deduct input VAT.',he:'מספר בן תשע ספרות שרשות המסים נותנת לחשבונית מס. הקונה זקוק לו כדי לנכות מס תשומות.'}},
+ 'connect-tax-authority':{type:'howto',cluster:'allocation',seeded:1,guide:'tax',
+  title:{ar:'الربط بسلطة الضرائب',en:'Connect to the Tax Authority',he:'חיבור לרשות המסים'},
+  q:{ar:'كيف أربط «متابعة» بسلطة الضرائب؟',en:'How do I connect MTB3A to the Tax Authority?',he:'איך מחברים את MTB3A לרשות המסים?'},
+  x:{ar:'اربط مرة واحدة وتحصل «متابعة» على رقم التخصيص عند الإصدار.',en:'Connect once and MTB3A gets the allocation number when you issue.',he:'מתחברים פעם אחת, ו-MTB3A מבקשת את מספר ההקצאה בעת ההפקה.'}},
+ 'allocation-number-questions':{type:'qa',cluster:'allocation',seeded:1,slugC:'why-no-allocation-number',
+  title:{ar:'أسئلة عن رقم التخصيص',en:'Allocation number questions',he:'שאלות על מספר הקצאה'},
+  q:{ar:'لماذا لم يصدر رقم تخصيص للفاتورة؟',en:'Why was no allocation number issued?',he:'למה לא הונפק מספר הקצאה לחשבונית?'},
+  x:{ar:'المبلغ دون الحد، أو رقم المشتري ناقص، أو المستند ليس فاتورة ضريبية، أو انتهى الربط.',en:"The amount is under the threshold, the buyer's number is missing, it isn't a tax invoice, or the connection ended.",he:'הסכום מתחת לסף, חסר מספר הקונה, המסמך אינו חשבונית מס, או שהחיבור הסתיים.'}},
+ 'tax-invoice-or-receipt':{type:'explainer',cluster:'documents',
+  title:{ar:'فاتورة ضريبية أم إيصال أم فاتورة ضريبية/إيصال؟',en:'Tax invoice, receipt or invoice-receipt?',he:'חשבונית מס, קבלה או חשבונית מס קבלה?'},
+  x:{ar:'الفاتورة الضريبية تُثبت الصفقة، والإيصال يُثبت الدفع، والفاتورة الضريبية/الإيصال تجمعهما.',en:'A tax invoice records the sale, a receipt records the payment, an invoice-receipt does both.',he:'חשבונית מס מתעדת את העסקה, קבלה מתעדת את התשלום, וחשבונית מס קבלה את שניהם.'}},
+ 'credit-note':{type:'explainer',cluster:'documents',
+  title:{ar:'ما هو إشعار الدائن؟',en:'What is a credit note?',he:'מהי חשבונית זיכוי?'},
+  x:{ar:'مستند يصحّح فاتورة ضريبية أو يلغيها كليًا أو جزئيًا.',en:'A document that corrects or cancels a tax invoice, in full or in part.',he:'מסמך שמתקן או מבטל חשבונית מס, במלואה או בחלקה.'}},
+ 'issue-first-invoice':{type:'howto',cluster:'documents',
+  title:{ar:'إصدار أول فاتورة',en:'Issue your first invoice',he:'הפקת החשבונית הראשונה'},
+  q:{ar:'كيف أُصدر فاتورة في «متابعة»؟',en:'How do I issue an invoice in MTB3A?',he:'איך מפיקים חשבונית ב-MTB3A?'},
+  x:{ar:'أصدِر فاتورة ضريبية أو إيصالًا أو إشعار دائن من «متابعة».',en:'Issue a tax invoice, receipt or credit note from MTB3A.',he:'הפקת חשבונית מס, קבלה או חשבונית זיכוי מ-MTB3A.'}},
+ 'scan-receipt':{type:'howto',cluster:'receipts',seeded:1,guide:'scan',
+  title:{ar:'مسح إيصال',en:'Scan a receipt'},q:{ar:'كيف أمسح إيصال مصروف؟',en:'How do I scan an expense receipt?'},
+  x:{ar:'صوّر إيصال المصروف بهاتفك فتُقرأ حقوله.',en:'Photograph an expense receipt with your phone and its fields are read.'}},
+ 'share-bank-text':{type:'howto',cluster:'receipts',
+  title:{ar:'مشاركة رسالة البنك',en:'Share a bank text'},q:{ar:'كيف أسجّل مصروفًا من رسالة البنك؟',en:'How do I log an expense from a bank text?'},
+  x:{ar:'شارك رسالة البنك مع «متابعة» فيُجهَّز المصروف.',en:"Share the bank's message to MTB3A and the expense is prepared."}},
+ 'invite-accountant':{type:'howto',cluster:'receipts',
+  title:{ar:'دعوة المحاسب',en:'Invite your accountant'},q:{ar:'كيف يطّلع محاسبي على مصاريفي؟',en:'How does my accountant see my expenses?'},
+  x:{ar:'يقرأ محاسبك ملفك ولا يغيّر شيئًا.',en:"Your accountant reads your profile and can't change anything."}}
+};
+
+/* The explainer (MUT-695 draft). Numbers with a currency sign only inside the dated rule (plans T2). */
+const EX={
+ lead:PG['allocation-number'].x,
+ lead2:{ar:'رقم التخصيص رقم من تسع خانات تمنحه سلطة الضرائب للفاتورة الضريبية، ويحتاجه المشتري ليخصم ضريبة المدخلات.',
+  en:'An allocation number is a nine-digit number the Tax Authority gives a tax invoice. The buyer needs it to deduct input VAT.',
+  he:'מספר הקצאה הוא מספר בן תשע ספרות שרשות המסים נותנת לחשבונית מס. הקונה זקוק לו כדי לנכות מס תשומות.'},
+ who:{ar:'من يحتاجه: المشتغل المرخّص الذي يُصدر فاتورة ضريبية لمشترٍ يخصم ضريبة المدخلات.',en:'Who needs it: a licensed dealer issuing a tax invoice to a buyer who deducts input VAT.',he:'מי צריך אותו: עוסק מורשה שמפיק חשבונית מס לקונה שמנכה מס תשומות.'},
+ how:{ar:'يطلب المُصدِر الرقم عند إصدار الفاتورة، من المنطقة الشخصية في موقع سلطة الضرائب أو من برنامج فوترة مرتبط بها.',en:"The issuer requests the number when issuing the invoice, in the Tax Authority's personal area or through invoicing software connected to it.",he:'המנפיק מבקש את המספר בעת הפקת החשבונית, באזור האישי באתר רשות המסים או דרך תוכנת חשבוניות המחוברת אליה.'},
+ rule:{ar:'منذ 1 حزيران 2026 تحتاج كل فاتورة ضريبية تزيد على 5,000 ₪ قبل ضريبة القيمة المضافة إلى رقم تخصيص.',en:'Since 1 June 2026, every tax invoice above 5,000 ₪ before VAT needs an allocation number.',he:'מאז 1 ביוני 2026, כל חשבונית מס מעל 5,000 ₪ לפני מע״מ צריכה מספר הקצאה.'}
+};
+
+/* The Tax Authority guide: src/content/guides/tax-authority.json (ar/en as shipped). Hebrew is a draft: the guide has no
+   Hebrew today, and MUT-695 needs it (terms from MUT-683's glossary). */
+const G={
+ tax:{hero:'guide-tax-hero',title:PG['connect-tax-authority'].title,
+  lead:{ar:'تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط مرة واحدة وتحصل «متابعة» عليه لك.',en:'Some invoices need an allocation number from the Tax Authority. Connect once and MTB3A gets it for you.',he:'חלק מהחשבוניות צריכות מספר הקצאה מרשות המסים. מתחברים פעם אחת, ו-MTB3A מבקשת אותו עבורכם.'},
+  steps:[
+   {s:'guide-tax-1',ar:'افتح «الفوترة» في ملفك واضغط «الربط بسلطة الضرائب».',en:'Open Invoicing on your profile and press Connect to the Tax Authority.',he:'יש לפתוח את «חשבוניות» בפרופיל וללחוץ «חיבור לרשות המסים».'},
+   {s:'guide-tax-2',ar:'سجّل الدخول إلى المنطقة الشخصية في سلطة الضرائب بحسابك أنت.',en:'Sign in to the Tax Authority personal area with your own account.',he:'יש להיכנס לאזור האישי באתר רשות המסים עם החשבון האישי.'},
+   {s:'guide-tax-3',ar:'وافق على وصول «متابعة».',en:"Approve MTB3A's access.",he:'יש לאשר את הגישה של MTB3A.'},
+   {s:'guide-tax-4',ar:'عند عودتك إلى «متابعة» تظهر في «الفوترة» عبارة «مرتبط بسلطة الضرائب حتى» مع تاريخ.',en:'Back in MTB3A, Invoicing shows “Connected to the Tax Authority until” and a date.',he:'בחזרה ב-MTB3A, במסך «חשבוניות» מופיע «מחובר לרשות המסים עד» ותאריך.'}],
+  note:{ar:'أعد الربط كل 90 يومًا.',en:'Reconnect every 90 days.',he:'יש להתחבר מחדש כל 90 יום.'},
+  stuck:{ar:'إن انتهى الربط أو لم تتم الموافقة، اضغط «إعادة الربط». ويمكنك دائمًا طلب الرقم من موقع سلطة الضرائب وإدخاله في الفاتورة.',en:"If the connection ends or isn't approved, press Connect again. You can also request the number on the Tax Authority's site and enter it on the invoice.",he:'אם החיבור הסתיים או לא אושר, יש ללחוץ שוב «חיבור». אפשר גם לבקש את המספר באתר רשות המסים ולהזין אותו בחשבונית.'},
+  source:true},
+ scan:{hero:'guide-scan-hero',title:PG['scan-receipt'].title,lead:PG['scan-receipt'].x,
+  steps:[
+   {s:'guide-scan-1',ar:'افتح «مسح» من «إضافة».',en:'Open Scan from Add.'},
+   {s:'guide-scan-2',ar:'وجّه الكاميرا إلى الإيصال فيُقرأ.',en:'Point the camera at the receipt. It is read.'},
+   {s:'guide-scan-3',ar:'راجع الحقول ثم احفظ المصروف.',en:'Check the fields and save the expense.'}],
+  note:null,stuck:null,source:false}
+};
+
+const QA=[
+ {q:PG['allocation-number-questions'].q,cites:1,
+  a:{ar:['المبلغ لا يتجاوز الحد الذي تحدده سلطة الضرائب.','رقم المشتغل أو الشركة للمشتري غير مُدخل.','المستند ليس فاتورة ضريبية، مثل الإيصال أو طلب الدفع.','انتهى ربط «متابعة» بسلطة الضرائب. {connect}'],
+     en:["The amount doesn't exceed the Tax Authority's threshold.","The buyer's dealer or company number is missing.","The document isn't a tax invoice, for example a receipt or a payment request.",'MTB3A\'s connection to the Tax Authority ended. {connect}'],
+     he:['הסכום אינו עולה על הסף שקבעה רשות המסים.','חסר מספר העוסק או החברה של הקונה.','המסמך אינו חשבונית מס, למשל קבלה או דרישת תשלום.','החיבור של MTB3A לרשות המסים הסתיים. {connect}']}},
+ {q:{ar:'هل يحتاج الإيصال إلى رقم تخصيص؟',en:'Does a receipt need an allocation number?',he:'האם קבלה צריכה מספר הקצאה?'},cites:1,
+  a:{ar:'لا. وفق سلطة الضرائب، يُطلب الرقم للفاتورة الضريبية وللفاتورة الضريبية/الإيصال.',en:'No. Per the Tax Authority, the number is for tax invoices and tax invoice-receipts.',he:'לא. לפי רשות המסים, המספר נדרש לחשבונית מס ולחשבונית מס קבלה.'}},
+ {q:{ar:'كم يدوم ربط «متابعة» بسلطة الضرائب؟',en:"How long does MTB3A's connection to the Tax Authority last?",he:'כמה זמן נמשך החיבור של MTB3A לרשות המסים?'},cites:0,
+  a:{ar:'90 يومًا، ثم اضغط «إعادة الربط».',en:'90 days. Then press Connect again.',he:'90 יום. לאחר מכן יש ללחוץ שוב «חיבור».'}}
+];
+
+const ALTS={
+ A:{name:'A · Library with a topic rail',
+  thesis:'Every search lands on one page that does one job (explain, show the steps, or answer questions); a rail beside it lists the rest of the topic.',
+  best:'One intent per URL, so each target query has its own page; MUT-692’s three templates and MUT-678’s per-guide URL map 1:1 (plans T1–T4 unchanged); every delivered asset used at its drawn size.',
+  cost:'Reading “what” then “how” is two pages; on a phone the rail drops below the article; the most pages to write and review.',
+  learns:'Morning / Green Invoice help centre (cluster cards, flat slugs, related guides); Zendesk centres (language in the path).'},
+ B:{name:'B · One topic, one scroll',
+  thesis:'A search lands on the topic’s single page and gets the answer, the dated rule, the steps in MTB3A and the questions without leaving it.',
+  best:'The phone searcher between jobs: one load answers everything, readable offline once open; an accountant sends one link (with #steps); one review per topic.',
+  cost:'One URL competes for several queries; MUT-678’s guide URL becomes an anchor (or a redirect), T2 becomes page-per-topic; long page; Hebrew is all-or-nothing per topic.',
+  learns:'Kol Zchut (one section per document, “notable points”, dated); gov.il service pages.'},
+ C:{name:'C · Questions first',
+  thesis:'The help centre is the list of questions people type; each page opens with the one-sentence answer, then the steps, and the details fold away.',
+  best:'Matching search wording (title = query); the answer above the fold on a phone; troubleshooting (“why no number?”) as first-class pages.',
+  cost:'Index is a list, so the cluster art shrinks to group marks and help-explainer-* goes unused; explainer and Q and A merge into one template; folded details; many small pages risk being thin.',
+  learns:'Stripe support (question titles, popular articles with excerpts); Midrag Q and A pages; Morning’s “why no number” troubleshooting list.'}
+};
+
+/* ======================= state ======================= */
+const S={alt:'A',lang:'ar',vp:'desktop',theme:null,page:'index',hash:''};
+const $=s=>document.querySelector(s);
+const t=k=>(T[S.lang][k]!==undefined?T[S.lang][k]:T.en[k]);
+const L=o=>o?(o[S.lang]!==undefined?o[S.lang]:o.en):'';
+const rtl=()=>S.lang!=='en';
+const fwd=()=>'›'; // U+203A is bidi-mirrored: it points left in RTL by itself
+const ext=()=>rtl()?'↖':'↗';
+const langsOf=id=>{ if(id==='index'||id==='404') return ['ar','en','he'];
+  if(PG[id]) return CL[PG[id].cluster].langs;
+  const c=Object.values(CL).find(c=>c.topic===id); return c?c.langs:['ar','en','he']; };
+const slugOf=id=>(S.alt==='C'&&PG[id]&&PG[id].slugC)||id;
+const esc=s=>String(s);
+
+function ph(name,w,h,note){
+  const n=(rtl()&&RTL_ART.has(name))?name+'-rtl':name;
+  return `<div class="ph" style="width:${w}px;height:${h}px" role="img" aria-label="${n}"><span>${n}</span><small>${w}×${h}${note?' · '+note:''}</small></div>`;
+}
+function link(id,label,extra=''){
+  const seeded=id==='index'||id==='404'||(PG[id]&&PG[id].seeded)||id==='allocation-number'||id==='expense-receipts';
+  if(!seeded) return `<a href="#" data-unseeded="1" ${extra}>${label}</a>`;
+  return `<a href="#" data-go="${id}" ${extra}>${label}</a>`;
+}
+function titleOf(id){ const p=PG[id]; return S.alt==='C'&&p.q?L(p.q):L(p.title); }
+function typeLabel(id){ return {explainer:t('tExplainer'),howto:t('tHowto'),qa:t('tQa')}[PG[id].type]; }
+
+/* ======================= chrome ======================= */
+function header(page){
+  const langs=langsOf(page);
+  const sw=['ar','en','he'].filter(l=>langs.includes(l)).map(l=>`<a href="#" data-lang="${l}" lang="${l}" aria-current="${l===S.lang}">${{ar:'ع',en:'EN',he:'עב'}[l]}</a>`).join('');
+  return `<a class="skip" href="#main">${t('skip')}</a>
+  <header class="sh"><div class="wrap">
+    <a href="#" class="brand" data-toast="${S.lang==='he'?'Wordmark → /he/help (no Hebrew landing until MUT-689)':'Wordmark → '+(S.lang==='en'?'/en/':'/')+' (the landing)'}">${ph('mark',28,28)}<span>${t('brand')}</span><span class="sepbar" aria-hidden="true"></span><span class="other">${t('other')}</span></a>
+    <a href="#" class="hlink" data-go="index" ${page==='index'?'aria-current="page"':''}>${t('help')}</a>
+    <span class="sp"></span>
+    <a href="#" class="signin" data-toast="Sign in → portal (new tab)">${t('signIn')}</a>
+    <nav class="lang" aria-label="${t('langLabel')}">${sw}</nav>
+    <a href="#" class="cta" data-toast="Create an account → portal signup in a new tab · counts landing_cta_clicked {from: help, help_page, help_cluster}"><span class="full">${t('signup')}</span><span class="short" aria-hidden="true">${t('signupShort')}</span></a>
+  </div></header>`;
+}
+function footer(){
+  return `<footer class="sf"><div class="wrap"><span>${t('brand')}</span><nav><a href="#" data-go="index">${t('help')}</a><a href="#" data-toast="/privacy">${t('privacy')}</a><a href="#" data-toast="/terms">${t('terms')}</a></nav></div></footer>`;
+}
+function support(){ return `<p class="support">${t('contact')} <a href="#" data-toast="mailto:${MAIL} (pending Basel)">${MAIL}</a></p>`; }
+function crumbs(items){
+  return `<nav aria-label="${t('crumbs')}"><ol class="crumbs">${items.map((it,i)=>i<items.length-1?`<li>${it.go?link(it.go,it.label):it.label}</li><li class="s" aria-hidden="true">${fwd()}</li>`:`<li aria-current="page">${it.label}</li>`).join('')}</ol></nav>`;
+}
+function sourceLink(){ return `<a href="#" data-toast="Opens the Tax Authority's own page in a new tab (URL from the content file)">${t('source')} ${ext()}<span class="skip"> ${t('newTab')}</span></a>`; }
+function meta(reviewed){ return `<div class="meta">${reviewed?`<span>${t('reviewed')} <span class="d">${DATE[S.lang]}</span></span>`:''}${sourceLink()}</div>`; }
+function ruleBlock(){
+  return `<div class="rule" role="note"><p><span class="asof">${t('asOf').replace('{d}',DATE[S.lang])}</span> ${L(EX.rule)}</p><p class="small">${t('prevails')} ${sourceLink()}</p></div>`;
+}
+function ctaBand(){ return `<div class="ctaband"><a href="#" class="cta big" data-toast="Create an account → portal signup (new tab), from=help">${t('signup')}</a></div>`; }
+function stepsList(g){
+  return `<ol class="steps">${g.steps.map((s,i)=>`<li><span class="n">${i+1}</span><span class="tx">${s[S.lang]||s.en}</span>${ph(s.s,160,160)}</li>`).join('')}</ol>`;
+}
+function qaAnswer(item){
+  const a=L(item.a);
+  const conn=link('connect-tax-authority',L(PG['connect-tax-authority'].title)+' '+fwd());
+  if(Array.isArray(a)) return `<ul>${a.map(x=>`<li>${x.replace('{connect}',conn)}</li>`).join('')}</ul>`;
+  return `<p style="margin:0;line-height:1.7">${a}</p>`;
+}
+function shell(page,inner){
+  return header(page)+`<main id="main" class="main"><div class="wrap">${inner}</div></main>`+footer();
+}
+
+/* ======================= shared pages ======================= */
+function pNotFound(){
+  return shell('404',`<div class="center" style="padding:40px 0">${ph('help-not-found',160,160)}<h1 class="t" style="margin-top:24px">${t('notFound')}</h1>
+   <a href="#" class="cta big" data-go="index">${t('toHelp')}</a>${support()}</div>`);
+}
+function pNoHebrew(id){
+  // Served only at /he/help/<slug> for a page without Hebrew: noindex, not in the sitemap, no he hreflang.
+  return header('index')+`<main id="main" class="main"><div class="wrap"><div class="center" style="padding:48px 0">
+   <h1 class="t" style="font-size:1.75rem">${T.he.noHe}</h1>
+   <p class="lead" style="margin:4px 0 24px"><bdi lang="ar">${(S.alt==='C'?PG[id]&&PG[id].q:PG[id]&&PG[id].title)?.ar||CL.receipts.name.ar}</bdi></p>
+   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+     <a href="#" class="cta big" lang="ar" data-lang="ar">العربية</a><a href="#" class="cta" style="min-height:48px;padding:12px 22px;font-size:1rem" lang="en" data-lang="en">English</a></div>
+   ${support()}</div></div></main>`+footer();
+}
+
+/* ======================= A: library + rail ======================= */
+function A_index(){
+  const cls=Object.entries(CL).filter(([k,c])=>c.langs.includes(S.lang));
+  const cards=cls.map(([k,c])=>`<section class="card">${ph(c.art,120,96)}<h2>${L(c.name)}</h2><ul>${c.pages.map(id=>`<li>${link(id,`<span>${titleOf(id)}</span><span class="k">${typeLabel(id)}</span>`)}</li>`).join('')}</ul></section>`).join('');
+  const also=S.lang==='he'?`<p class="alsoin">${T.he.alsoIn} <a href="#" lang="ar" data-lang="ar" data-go="index">العربية</a> · <a href="#" lang="en" data-lang="en" data-go="index">English</a></p>`:'';
+  return shell('index',`<h1 class="t">${t('helpCentre')}</h1><div class="a-grid">${cards}</div>${also}${support()}`);
+}
+function A_rail(id){
+  const c=CL[PG[id].cluster];
+  const items=c.pages.map(p=>`<li>${link(p,`${titleOf(p)}<span class="tp">${typeLabel(p)}</span>`,p===id?'aria-current="page"':'')}</li>`).join('');
+  return {side:`<aside class="rail" aria-label="${t('inTopic')}"><p class="rt">${L(c.name)}</p><ul>${items}</ul></aside>`,
+          bottom:`<nav class="rail-bottom" aria-label="${t('inTopic')}"><p class="rt">${t('inTopic')}</p><ul>${c.pages.filter(p=>p!==id).map(p=>`<li>${link(p,titleOf(p))}</li>`).join('')}</ul></nav>`};
+}
+function A_article(id){
+  const p=PG[id],c=CL[p.cluster],r=A_rail(id);
+  const cr=crumbs([{label:t('help'),go:'index'},{label:L(c.short)},{label:titleOf(id)}]);
+  let body='';
+  if(p.type==='explainer'){
+    body=`${cr}<div class="ex-head"><div class="txt"><h1 class="t">${titleOf(id)}</h1><p class="lead">${L(EX.lead2)}</p></div>${ph(c.hero,160,160)}</div>
+     ${ruleBlock()}
+     <div class="prose"><p>${L(EX.who)}</p><p>${L(EX.how)}</p></div>
+     <a href="#" class="bridge" data-go="connect-tax-authority"><div><div class="eyebrow">${t('inApp')}</div><div class="bt">${L(G.tax.title)}</div><div class="bl">${L(PG['connect-tax-authority'].x)}</div></div><span class="go" aria-hidden="true">${fwd()}</span></a>
+     ${meta(true)}`;
+  } else if(p.type==='howto'){
+    const g=G[p.guide];
+    body=`${cr}<p class="eyebrow">${t('inApp')}</p><h1 class="t">${titleOf(id)}</h1><p class="lead">${L(g.lead)}</p>
+     ${stepsList(g)}
+     ${g.note?`<p class="note" role="note">${L(g.note)}</p>`:''}
+     ${g.stuck?`<h2 class="h">${t('ifStuck')}</h2><div class="prose"><p>${L(g.stuck)}</p></div>`:''}
+     ${ctaBand()}
+     ${g.source?meta(false):''}`;
+  } else {
+    body=`${cr}<h1 class="t">${titleOf(id)}</h1>
+     <ul class="qa">${QA.map((q,i)=>`<li id="q${i+1}"><h2>${L(q.q)}</h2>${qaAnswer(q)}</li>`).join('')}</ul>
+     ${meta(true)}`;
+  }
+  return shell(id,`<div class="a-art">${r.side}<article>${body}${r.bottom}${support()}</article></div>`);
+}
+
+/* ======================= B: one topic, one scroll ======================= */
+const B_SECS=[['answer','secAnswer'],['rule','secRule'],['steps','secSteps'],['questions','secQs']];
+function B_index(){
+  const rows=Object.entries(CL).filter(([k,c])=>c.langs.includes(S.lang)).map(([k,c])=>{
+    const first=PG[c.pages[0]];
+    return `<a href="#" class="b-row" ${k==='documents'?'data-unseeded="1"':`data-go="${c.topic}"`}>${ph(c.art,120,96)}<div><h2>${L(c.short)}</h2><p>${L(first.x)}</p>
+      <div class="chips">${(k==='receipts'?[['answer','secAnswer'],['steps','secSteps']]:B_SECS).map(([h,lab])=>`<span class="chip">${t(lab)}</span>`).join('')}</div></div><span style="font-size:24px;color:var(--accent-text)" aria-hidden="true">${fwd()}</span></a>`;}).join('');
+  const also=S.lang==='he'?`<p class="alsoin">${T.he.alsoIn} <a href="#" lang="ar" data-lang="ar" data-go="index">العربية</a> · <a href="#" lang="en" data-lang="en" data-go="index">English</a></p>`:'';
+  return shell('index',`<h1 class="t">${t('helpCentre')}</h1><div class="b-rows">${rows}</div>${also}${support()}`);
+}
+function B_topic(topic){
+  const key=Object.keys(CL).find(k=>CL[k].topic===topic), c=CL[key];
+  const secs= key==='receipts'?[['answer','secAnswer'],['steps','secSteps']]:B_SECS;
+  const toc=`<nav class="toc" aria-label="${t('onPage')}"><p class="rt">${t('onPage')}</p><ol>${secs.map(([h,l])=>`<li><a href="#" data-anchor="${h}" aria-current="${S.hash===h}">${t(l)}</a></li>`).join('')}</ol></nav>`;
+  const chipbar=`<nav class="chipbar" aria-label="${t('onPage')}">${secs.map(([h,l])=>`<a href="#" class="chip" data-anchor="${h}" aria-current="${S.hash===h}">${t(l)}</a>`).join('')}</nav>`;
+  let body;
+  if(key==='allocation'){
+    body=`<section class="sec" id="sec-answer"><div class="ex-head"><div class="txt"><h1 class="t">${L(c.short)}</h1><p class="lead">${L(EX.lead2)}</p></div>${ph(c.hero,160,160)}</div>
+       <div class="prose"><p>${L(EX.who)}</p><p>${L(EX.how)}</p></div></section>
+     <section class="sec" id="sec-rule"><h2 class="h">${t('secRule')}</h2>${ruleBlock()}</section>
+     <section class="sec" id="sec-steps"><p class="eyebrow" style="margin-top:40px">${t('inApp')}</p><h2 class="h" style="margin-top:0">${L(G.tax.title)}</h2><p>${L(G.tax.lead)}</p>${stepsList(G.tax)}
+       <p class="note" role="note">${L(G.tax.note)}</p><h3 class="h">${t('ifStuck')}</h3><div class="prose"><p>${L(G.tax.stuck)}</p></div>${ctaBand()}</section>
+     <section class="sec" id="sec-questions"><h2 class="h">${t('secQs')}</h2><ul class="qa">${QA.map((q,i)=>`<li id="q${i+1}"><h2 style="font-size:1.0625rem">${L(q.q)}</h2>${qaAnswer(q).replace(/data-go="connect-tax-authority"/g,'data-anchor="steps"')}</li>`).join('')}</ul></section>
+     ${meta(true)}`;
+  } else {
+    body=`<section class="sec" id="sec-answer"><div class="ex-head"><div class="txt"><h1 class="t">${L(c.short)}</h1><p class="lead">${L(PG['scan-receipt'].x)}</p></div>${ph(c.hero,160,160)}</div></section>
+     <section class="sec" id="sec-steps"><p class="eyebrow" style="margin-top:32px">${t('inApp')}</p><h2 class="h" style="margin-top:0">${L(G.scan.title)}</h2>${stepsList(G.scan)}${ctaBand()}
+       <h2 class="h">${L(PG['share-bank-text'].title)}</h2><p class="muted">${L(PG['share-bank-text'].x)}</p>
+       <h2 class="h">${L(PG['invite-accountant'].title)}</h2><p class="muted">${L(PG['invite-accountant'].x)}</p></section>`;
+  }
+  const cr=crumbs([{label:t('help'),go:'index'},{label:L(c.short)}]);
+  return shell(topic,`<div class="b-art">${toc}<article>${chipbar}${cr}${body}${support()}</article></div>`);
+}
+
+/* ======================= C: questions first ======================= */
+function C_index(){
+  const groups=Object.entries(CL).filter(([k,c])=>c.langs.includes(S.lang)).map(([k,c])=>`<section class="c-group"><div class="c-gh">${ph(c.art,120,96,'group mark')}<h2>${L(c.name)}</h2></div>
+    <ul class="c-list">${c.pages.map(id=>`<li>${link(id,`<span class="q">${titleOf(id)}</span><span class="x">${L(PG[id].x)}</span>`)}</li>`).join('')}</ul></section>`).join('');
+  const also=S.lang==='he'?`<p class="alsoin">${T.he.alsoIn} <a href="#" lang="ar" data-lang="ar" data-go="index">العربية</a> · <a href="#" lang="en" data-lang="en" data-go="index">English</a></p>`:'';
+  return shell('index',`<div class="c-col"><h1 class="t">${t('helpCentre')}</h1>${groups}${also}${support()}</div>`);
+}
+function C_next(id){
+  const c=CL[PG[id].cluster];
+  const others=c.pages.filter(p=>p!==id);
+  if(id==='allocation-number-questions') others.unshift('__q2','__q3');
+  return `<h2 class="h">${t('nextQs')}</h2><ul class="nextq">${others.map(p=>p.startsWith('__')?`<li><a href="#" data-unseeded="1"><span>${L(QA[p==='__q2'?1:2].q)}</span><span aria-hidden="true">${fwd()}</span></a></li>`:`<li>${link(p,`<span>${titleOf(p)}</span><span aria-hidden="true">${fwd()}</span>`)}</li>`).join('')}</ul>`;
+}
+function C_article(id){
+  const p=PG[id],c=CL[p.cluster];
+  const cr=crumbs([{label:t('help'),go:'index'},{label:L(c.short)}]);
+  let body;
+  if(p.type==='explainer'){
+    body=`<h1 class="t">${titleOf(id)}</h1>
+     <div class="answer"><p class="lead">${L(EX.lead2)}</p><p class="asofline"><b>${t('asOf').replace('{d}',DATE[S.lang])}</b> ${L(EX.rule)}</p></div>
+     <a href="#" class="bridge" data-go="connect-tax-authority"><div><div class="eyebrow">${t('inApp')}</div><div class="bt">${L(PG['connect-tax-authority'].q)}</div></div><span class="go" aria-hidden="true">${fwd()}</span></a>
+     <details class="more"><summary>${t('details')}</summary><div class="prose"><p>${L(EX.who)}</p><p>${L(EX.how)}</p><p class="muted">${t('prevails')}</p></div></details>
+     ${meta(true)}${C_next(id)}`;
+  } else if(p.type==='howto'){
+    const g=G[p.guide];
+    body=`<h1 class="t">${titleOf(id)}</h1>
+     <div class="answer"><p class="lead">${L(g.lead)}</p></div>
+     <ol class="strip" style="--n:${g.steps.length}">${g.steps.map((s,i)=>`<li>${ph(s.s,120,96,'centre crop')}<div><span class="n">${i+1}</span> ${s[S.lang]||s.en}</div></li>`).join('')}</ol>
+     ${g.note?`<p class="note" role="note">${L(g.note)}</p>`:''}
+     ${ctaBand()}
+     ${g.stuck?`<details class="more"><summary>${t('ifStuck')}</summary><div class="prose"><p>${L(g.stuck)}</p></div></details>`:''}
+     ${g.source?meta(false):''}${C_next(id)}`;
+  } else {
+    const q=QA[0];
+    body=`<h1 class="t">${L(q.q)}</h1><div class="answer">${qaAnswer(q)}</div>${meta(true)}${C_next(id)}`;
+  }
+  return shell(id,`<div class="c-col">${cr}${body}${support()}</div>`);
+}
+
+/* ======================= routing ======================= */
+function flowFor(){
+  if(S.alt==='A') return [['index','Index'],['allocation-number','Explainer'],['connect-tax-authority','How-to'],['allocation-number-questions','Q and A'],['404','404'],['scan-receipt','Receipts how-to (ar/en only)']];
+  if(S.alt==='B') return [['index','Index'],['allocation-number','Topic page'],['allocation-number#steps','#steps'],['allocation-number#questions','#questions'],['404','404'],['expense-receipts','Receipts topic (ar/en only)']];
+  return [['index','Question list'],['allocation-number','Question: what is it?'],['connect-tax-authority','Question: how in MTB3A'],['allocation-number-questions','Question: why no number?'],['404','404'],['scan-receipt','Scan question (ar/en only)']];
+}
+function pathFor(){
+  const pre=S.lang==='ar'?'':'/'+S.lang;
+  let slug='';
+  if(S.page==='404') slug='/allocation-numbr';
+  else if(S.page!=='index') slug='/'+slugOf(S.page);
+  return 'mtb3a.com'+pre+'/help'+slug+(S.hash?'#'+S.hash:'');
+}
+function render(){
+  // B has no separate how-to / Q and A pages: map them onto the topic page
+  if(S.alt==='B'){
+    if(S.page==='connect-tax-authority'){S.page='allocation-number';S.hash='steps';}
+    if(S.page==='allocation-number-questions'){S.page='allocation-number';S.hash='questions';}
+    if(S.page==='scan-receipt'){S.page='expense-receipts';}
+  } else if(S.page==='expense-receipts'){S.page='scan-receipt';}
+  const site=$('#site');
+  site.lang=S.lang; site.dir=rtl()?'rtl':'ltr';
+  const langs=langsOf(S.page);
+  let html;
+  if(!langs.includes(S.lang)) html=pNoHebrew(S.page);
+  else if(S.page==='404') html=pNotFound();
+  else if(S.page==='index') html=S.alt==='A'?A_index():S.alt==='B'?B_index():C_index();
+  else if(S.alt==='B') html=B_topic(S.page);
+  else html=S.alt==='A'?A_article(S.page):C_article(S.page);
+  site.innerHTML=html;
+  $('#url').textContent=pathFor()+(!langs.includes(S.lang)?'   (noindex · not in sitemap)':S.page==='404'?'   (HTTP 404)':'');
+  // tool bar state
+  for(const [id,key] of [['#tAlt','alt'],['#tLang','lang'],['#tVp','vp']]) document.querySelectorAll(id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
+  const th=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  document.querySelectorAll('#tTheme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===th));
+  const a=ALTS[S.alt];
+  $('#thesis').innerHTML=`<div class="first"><b>${a.name}${S.alt==='A'?' — recommended':''}</b>${a.thesis}</div><div><b>Best at</b>${a.best}</div><div><b>Costs</b>${a.cost}</div><div><b>Learns from</b>${a.learns}</div><div><b>Art</b>${S.alt==='A'?'All delivered: help-cluster-* 120×96 (cards), help-explainer-* 160×160 (explainer), guide-* 160×160 (steps), help-not-found 160×160. No new asset.':S.alt==='B'?'All delivered: help-cluster-* 120×96 (rows), help-explainer-* 160×160 (topic head), guide-* 160×160, help-not-found. No new asset.':'Delivered: help-cluster-* 120×96 as group marks (desktop only), guide-* shown at the central 120×96, help-not-found. help-explainer-* unused. No new asset.'}</div>`;
+  const cur=S.page+(S.hash?'#'+S.hash:'');
+  $('#flow').innerHTML='<span class="tbl">Click through:</span> '+flowFor().map(([k,l],i)=>`${i?'<span class="sep">→</span>':''}<button data-flow="${k}" aria-current="${k===cur||(k===S.page&&!S.hash)}">${l}</button>`).join(' ')+
+   ` <span class="sep">·</span> <button data-flow="he-missing">Hebrew on a page with no Hebrew</button>`;
+  const dev=$('#device'); dev.className='device '+S.vp; fit();
+  if(S.hash){ const el=site.querySelector('#sec-'+S.hash); if(el) requestAnimationFrame(()=>el.scrollIntoView({block:'start'})); }
+  else $('#vp').scrollTop=0;
+  if(S.alt==='B') setupSpy();
+}
+function go(page,hash=''){ S.page=page; S.hash=hash; render(); }
+function fit(){
+  const dev=$('#device');
+  if(S.vp==='desktop'){ const w=$('#stage').clientWidth-32; dev.style.zoom=Math.min(1,w/1280); } else dev.style.zoom=1;
+}
+let spyObs=null;
+function setupSpy(){
+  if(spyObs) spyObs.disconnect();
+  const secs=[...document.querySelectorAll('#site .sec')]; if(!secs.length) return;
+  spyObs=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ const h=e.target.id.slice(4);
+    document.querySelectorAll('#site [data-anchor]').forEach(a=>a.setAttribute('aria-current',a.dataset.anchor===h)); } }); },{root:$('#vp'),rootMargin:'-20% 0px -70% 0px'});
+  secs.forEach(s=>spyObs.observe(s));
+}
+let tt;
+function toast(m){ const el=$('#toast'); el.textContent=m; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),2600); }
+
+document.addEventListener('click',e=>{
+  const tb=e.target.closest('.tb button');
+  if(tb){ const g=tb.parentElement.id, v=tb.dataset.v;
+    if(g==='tAlt'){ S.alt=v; S.hash=''; if(v==='B'&&S.page==='scan-receipt') S.page='expense-receipts'; }
+    if(g==='tLang') S.lang=v;
+    if(g==='tVp') S.vp=v;
+    if(g==='tTheme') document.documentElement.dataset.theme=v;
+    render(); return; }
+  const fl=e.target.closest('[data-flow]');
+  if(fl){ const k=fl.dataset.flow;
+    if(k==='he-missing'){ S.lang='he'; go(S.alt==='B'?'expense-receipts':'scan-receipt'); return; }
+    const [p,h]=k.split('#'); go(p,h||''); return; }
+  const a=e.target.closest('#site a');
+  if(!a) return;
+  e.preventDefault();
+  if(a.dataset.unseeded){ toast('Not seeded in this wireframe (content comes with MUT-695/696/697).'); return; }
+  if(a.dataset.toast){ toast(a.dataset.toast); return; }
+  if(a.dataset.anchor){ S.hash=a.dataset.anchor; const el=document.querySelector('#site #sec-'+S.hash); if(el) el.scrollIntoView({block:'start'}); $('#url').textContent=pathFor(); return; }
+  if(a.dataset.lang){ S.lang=a.dataset.lang; if(a.dataset.go) S.page=a.dataset.go; render(); return; }
+  if(a.dataset.go){ go(a.dataset.go); return; }
+  if(a.classList.contains('skip')) return;
+});
+addEventListener('resize',fit);
+render();
+</script>
+</body>
+</html>

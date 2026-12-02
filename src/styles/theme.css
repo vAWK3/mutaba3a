@@ -29,6 +29,10 @@
   --font-heading: var(--m-font-display);
   --font-heading-ar: var(--m-font-display);
   --font-mono: var(--m-font-num);
+  /* MUT-686: Hebrew pages. Body is IBM Plex Sans Hebrew (Arabic or Latin inside still falls back to Thmanyah); headings are
+     Frank Ruhl Libre (Basel, 2026-12-02), then Plex Sans Hebrew. */
+  --font-he: "IBM Plex Sans Hebrew", var(--m-font-body);
+  --font-heading-he: "Frank Ruhl Libre", "IBM Plex Sans Hebrew", var(--m-font-display);
 
   /* Brand type scale (micro 11, label 13, body 16, headline 20, title 32, figure 40, display 56).
      micro is MUT-103's extension for counters and step dots; it is not body copy. */
@@ -364,6 +368,10 @@ html:lang(en) {
   font-family: var(--font-en);
 }
 
+html:lang(he) {
+  font-family: var(--font-he);
+}
+
 /* No direction rule here: <html dir> (I18nProvider) sets it and every element inherits it, so a
    dir attribute works in both languages (MUT-109, TD-048 direction half). A :lang() rule would
    match every element and beat the attribute. */
@@ -392,12 +400,23 @@ h6, .h6 { font-size: var(--text-body); }
   font-family: var(--font-heading-ar);
 }
 
+:lang(he) h1, :lang(he) h2, :lang(he) h3,
+:lang(he) h4, :lang(he) h5, :lang(he) h6,
+:lang(he) .h1, :lang(he) .h2, :lang(he) .h3,
+:lang(he) .h4, :lang(he) .h5, :lang(he) .h6 {
+  font-family: var(--font-heading-he);
+}
+
 /* Arabic doesn't use tight tracking. Keyed on the heading's own language, so an English heading inside an
    Arabic page (a /terms?lang=en text, MUT-324) keeps its tracking. */
 h1:lang(ar), h2:lang(ar), h3:lang(ar),
 h4:lang(ar), h5:lang(ar), h6:lang(ar),
 .h1:lang(ar), .h2:lang(ar), .h3:lang(ar),
-.h4:lang(ar), .h5:lang(ar), .h6:lang(ar) {
+.h4:lang(ar), .h5:lang(ar), .h6:lang(ar),
+h1:lang(he), h2:lang(he), h3:lang(he),
+h4:lang(he), h5:lang(he), h6:lang(he),
+.h1:lang(he), .h2:lang(he), .h3:lang(he),
+.h4:lang(he), .h5:lang(he), .h6:lang(he) {
   letter-spacing: 0;
 }
 

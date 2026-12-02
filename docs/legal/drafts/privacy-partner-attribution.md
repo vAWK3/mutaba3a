@@ -20,4 +20,4 @@ If you open an account through a link from an MTB3A partner (an accountant or bo
 
 - Table `referrals` (MUT-580): referred account, partner account (cleared on the partner's deletion, his key kept), source, status, dates. Deleted with the referred account (purge).
 - The partner's report shows counts by status only (MUT-581), no names and no amounts.
-- PostHog gets `partner_signup_attributed` with `referred` true or false, never the partner or the code (contract 2.18.0, MUT-582).
+- PostHog gets `partner_signup_attributed` with `referred` true or false, never the partner or the code (contract 2.19.0, MUT-582).

@@ -1,5 +1,5 @@
 {
-  "version": "2.18.0",
+  "version": "2.19.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -13,7 +13,7 @@
     },
     "locale": {
       "type": "enum",
-      "values": ["ar", "en"],
+      "values": ["ar", "en", "he"],
       "description": "The interface language when the event was sent. Sent on every event."
     },
     "environment": {

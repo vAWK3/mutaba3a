@@ -563,6 +563,10 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { offerMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
+    setLocale: async (id, locale, at) => {
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data: { locale, updatedAt: at } });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
     updateTrialPrompt: async (id, action, at) =>
       this.prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Array<{ trialPrompt: unknown }>>`SELECT "trialPrompt" FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;

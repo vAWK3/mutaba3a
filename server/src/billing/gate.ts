@@ -36,6 +36,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/me': 'open',
   'PATCH /v1/me/malafat-suggestions': 'open',
   'PATCH /v1/me/trial-prompt': 'open',
+  'PATCH /v1/me/locale': 'open',
   'POST /v1/me/terms-acceptance': 'open',
   // MUT-787: the signup choice is a preference on the person (like the trial prompt), open while locked.
   'POST /v1/me/signup-choice': 'open',

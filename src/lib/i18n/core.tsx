@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import type { Language, Direction, LanguageContextValue } from './types';
+import { isRtlLanguage } from './languages';
 
 /**
  * The i18n machinery without any translation files (MUT-43). The app's
@@ -56,7 +57,7 @@ export function createTranslator(dict: Dictionary, language: Language): Translat
 }
 
 export function getDirection(lang: Language): Direction {
-  return lang === 'ar' ? 'rtl' : 'ltr';
+  return isRtlLanguage(lang) ? 'rtl' : 'ltr';
 }
 
 /**
@@ -66,10 +67,20 @@ export function getDirection(lang: Language): Direction {
  */
 export const ARABIC_LOCALE = 'ar-PS-u-nu-latn';
 
-/** The locale string for Intl APIs. Never append `-u-nu-…` to it: the tag already carries one, and a second throws. */
-export function getLocale(lang: Language): string {
-  return lang === 'ar' ? ARABIC_LOCALE : 'en-US';
+/** MUT-686 (D6): Hebrew formats as he-IL, which uses Western digits and puts the week's first day on Sunday. */
+export const HEBREW_LOCALE = 'he-IL';
+
+/**
+ * The locale string for Intl APIs, one rule for every language: ar is `ar-PS-u-nu-latn` with Levantine months, he is
+ * `he-IL`, en is `en-US`. Never append `-u-nu-…` to it: the Arabic tag already carries one, and a second throws.
+ */
+export function intlLocaleFor(lang: Language): string {
+  if (lang === 'ar') return ARABIC_LOCALE;
+  return lang === 'he' ? HEBREW_LOCALE : 'en-US';
 }
+
+/** The same function under its older name, which most call sites use. */
+export const getLocale = intlLocaleFor;
 
 /**
  * The language every surface opens in until a person chooses one (MUT-202, MUT-209,
@@ -77,8 +88,8 @@ export function getLocale(lang: Language): string {
  */
 export const DEFAULT_LANGUAGE: Language = 'ar';
 
-/** Browser language, reduced to the two the app supports. No surface uses it since MUT-209; kept for a provider without a default. */
-export function detectSystemLanguage(): Language {
+/** Browser language, reduced to the two the website supports. No surface uses it since MUT-209; kept for a provider without a default. */
+export function detectSystemLanguage(): 'ar' | 'en' {
   const browserLang = navigator.language.split('-')[0].toLowerCase();
   return browserLang === 'ar' ? 'ar' : 'en';
 }
@@ -86,7 +97,8 @@ export function detectSystemLanguage(): Language {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 interface I18nProviderProps {
-  translations: Record<Language, Dictionary>;
+  /** A language without a dictionary here reads the English one (the website carries no Hebrew, MUT-689). */
+  translations: Partial<Record<Language, Dictionary>>;
   language: Language;
   setLanguage: (lang: Language) => void;
   children: ReactNode;
@@ -105,7 +117,7 @@ export function I18nProvider({ translations, language, setLanguage, children }: 
   }, [language, direction]);
 
   const value = useMemo<LanguageContextValue>(
-    () => ({ language, direction, setLanguage, t: createTranslator(translations[language], language) }),
+    () => ({ language, direction, setLanguage, t: createTranslator(translations[language] ?? translations.en ?? {}, language) }),
     [translations, language, direction, setLanguage],
   );
 

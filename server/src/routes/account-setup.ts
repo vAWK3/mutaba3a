@@ -282,7 +282,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return grant ? [grantAudit(grant, 'accountant.customer_claimed', person.id, c.get('requestId'))] : [];
   }
 
-  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
+  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
   type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW'; referred?: boolean };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');

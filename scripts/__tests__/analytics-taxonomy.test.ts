@@ -60,9 +60,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
   // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
-  // MUT-582: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred),
-  // partner_page_viewed, partner_link_copied (method: copy | share | qr).
-  '2.18.0': '6ebf4bac8270477f563dc42dd4b6bcc45f74f284840e844e04ea17504665f840',
+  // MUT-686: the shared `locale` property accepts he.
+  '2.18.0': '280544c5945db9f0051325f7df98f586ba95395781dc17e3b581b55d515fd2a6',
+  // MUT-582, MUT-1019: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred), partner_page_viewed, partner_link_copied (method: copy | share | qr).
+  '2.19.0': '31e763c18c2a43d2f4d9830482dd96749d365e95d3f3ed69968b4f3d2d48973b',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

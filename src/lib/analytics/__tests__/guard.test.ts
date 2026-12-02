@@ -224,7 +224,7 @@ describe('the guide events (MUT-674)', () => {
   });
 });
 
-// MUT-582 (contract 2.18.0): the partner funnel. An unlisted property is dropped on every surface, the two signed-out
+// MUT-582 (contract 2.19.0): the partner funnel. An unlisted property is dropped on every surface, the two signed-out
 // events pass the cookieless instance, and the code, the partner and the address never get through.
 describe('guardEvent: the partner funnel (MUT-582)', () => {
   const WELCOME: GuardContext = { ...PORTAL, cookieless: true };

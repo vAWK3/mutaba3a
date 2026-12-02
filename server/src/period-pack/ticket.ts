@@ -23,7 +23,7 @@ const ClaimsSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   asOf: z.string().datetime(),
-  lang: z.enum(['ar', 'en']),
+  lang: z.enum(['ar', 'en', 'he']),
   /** The session that minted a member's or accountant's ticket (its id: no credential); null for a link. */
   sid: z.string().uuid().nullable(),
   /** MUT-593: the delegated grant that minted a member's ticket in place of a session (Malafat acting as the person). */

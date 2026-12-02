@@ -44,7 +44,7 @@ export function UniformFileExport({ profile }: { profile: HostedProfile }) {
     setBusy(true);
     setOutcome(null);
     try {
-      const file = await api.uniformFile(profile.id, { ...range, lang: language === 'ar' ? 'ar' : 'en' });
+      const file = await api.uniformFile(profile.id, { ...range, lang: language });
       saveBlobAs(file.blob, file.filename);
       setOutcome({ kind: 'done', filename: file.filename, documents: file.documents, records: file.records });
     } catch {

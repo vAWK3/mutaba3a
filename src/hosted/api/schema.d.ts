@@ -599,6 +599,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the person's language (MUT-684, D18)
+         * @description The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserLocaleChange"];
+                };
+            };
+            responses: {
+                /** @description The language now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLocaleChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -920,8 +990,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618)
-         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped.
+         * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
+         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.
          */
         post: {
             parameters: {
@@ -932,7 +1002,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CodeSignInRequest"];
+                    "application/json": components["schemas"]["DeviceCodeSignInRequest"];
                 };
             };
             responses: {
@@ -972,7 +1042,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Too many attempts from this address, or the email is locked out for now */
+                /** @description Too many attempts from this address, or the email is locked out for now; or (MUT-1044) this client address created its accounts for the day */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2854,8 +2924,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code.
+         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
          */
         post: {
             parameters: {
@@ -2877,6 +2947,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SelfServiceAccepted"];
+                    };
+                };
+                /** @description EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
                 /** @description Validation failed */
@@ -17941,7 +18020,7 @@ export interface paths {
                 query: {
                     from: string;
                     to: string;
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                 };
                 header?: never;
                 path?: never;
@@ -19969,7 +20048,7 @@ export interface paths {
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
                     to: string;
                     /** @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent. */
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                     /** @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree. */
                     asOf?: string;
                 };
@@ -34628,7 +34707,7 @@ export interface components {
             receiptAi?: components["schemas"]["ReceiptAi"];
         };
         /** @enum {string} */
-        UserLocale: "en" | "ar";
+        UserLocale: "en" | "ar" | "he";
         MalafatSuggestions: {
             off: boolean;
             dismissed: components["schemas"]["MalafatMoment"][];
@@ -34852,6 +34931,9 @@ export interface components {
             /** @enum {string} */
             action: "welcome-accepted" | "welcome-skipped" | "banner-snoozed";
         };
+        UserLocaleChange: {
+            locale: components["schemas"]["UserLocale"];
+        };
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
             locale: components["schemas"]["UserLocale"];
@@ -34879,6 +34961,11 @@ export interface components {
         NewPassword: string;
         DeviceSession: components["schemas"]["Me"] & {
             token: string;
+            referred?: boolean;
+        };
+        DeviceCodeSignInRequest: components["schemas"]["CodeSignInRequest"] & {
+            defaultCurrency?: components["schemas"]["Currency"];
+            timezone?: string;
         };
         TwoFactorEnrolment: {
             enrolmentToken: string;
@@ -35158,6 +35245,7 @@ export interface components {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+            partnerCode?: string;
         };
         PartnerView: {
             termsAccepted: boolean;
@@ -41689,7 +41777,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @enum {string} */
             stage: "ending-soon" | "ended" | "locking-soon";
             /** @description Whole days to the deadline the mail names, rounded up; null for `ended` */
@@ -41738,7 +41826,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** Format: date-time */
             renewsAt: string;
@@ -41785,7 +41873,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "first" | "reminder" | null;
@@ -41841,7 +41929,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "day-30" | "day-90" | null;
@@ -41892,7 +41980,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @description Panels in the mail */
             profiles: number;
             /** @enum {string} */
@@ -42078,7 +42166,7 @@ export interface components {
              * @default ar
              * @enum {string}
              */
-            lang: "ar" | "en";
+            lang: "ar" | "en" | "he";
         };
         IssuingErased: {
             /** Format: uuid */
@@ -42448,7 +42536,7 @@ export interface components {
              * @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
              * @enum {string}
              */
-            lang?: "ar" | "en";
+            lang?: "ar" | "en" | "he";
             /**
              * Format: date-time
              * @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.

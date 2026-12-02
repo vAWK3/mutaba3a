@@ -2,6 +2,7 @@ import type { components, paths } from './schema';
 import type { LocalBackend } from '../session/localBackendContract';
 import type { ServerErrorCode } from './serverErrorCodes';
 import { currentMode, setMode, setUnhintedMode } from '../session/mode';
+import type { Language } from '../../lib/i18n/types';
 
 /**
  * The portal's only door to data (hosted-portal.md §7.1): same-origin `fetch`
@@ -394,9 +395,9 @@ export function retryMinutes(error: ApiError): number {
  * MUT-464: the language the portal shows, sent as `Accept-Language` on every call so the server names seeded expense
  * categories in it (local mode too: the local backend runs the same routes). Set by HostedLanguageProvider.
  */
-let requestLanguage: 'en' | 'ar' | null = null;
+let requestLanguage: Language | null = null;
 
-export function setRequestLanguage(language: 'en' | 'ar' | null): void {
+export function setRequestLanguage(language: Language | null): void {
   requestLanguage = language;
 }
 
@@ -869,6 +870,8 @@ export const api = {
   /** MUT-710 (D8): 409 TWO_FACTOR_REQUIRED_FOR_ISSUING while a profile the person owns issues or is connected to the Tax Authority. */
   turnOffTwoFactor: (body: Schemas['TwoFactorManageRequest']) => request<void>('DELETE', '/v1/me/two-factor', { body }),
   /** MUT-191: off replaces; dismissals are added to what the account holds. */
+  /** MUT-684 (D18): the signed-in person's language, which emails and pushes follow. */
+  changeLocale: (locale: 'en' | 'ar' | 'he') => request<{ locale: 'en' | 'ar' | 'he' }>('PATCH', '/v1/me/locale', { body: { locale } }),
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
@@ -1008,7 +1011,7 @@ export const api = {
    * MUT-569: the uniform file (מבנה אחיד 1.31) for the documents dated `from`…`to`, as the OPENFRMT zip, with its counts
    * and file name from the response headers.
    */
-  uniformFile: async (profileId: string, query: { from: string; to: string; lang: 'ar' | 'en' }) => {
+  uniformFile: async (profileId: string, query: { from: string; to: string; lang: Language }) => {
     const response = await send('GET', '/v1/issuing/uniform-file', { profileId, query, accept: 'application/zip' });
     const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? `OPENFRMT-${query.from}_${query.to}.zip`;
     return {
@@ -1297,9 +1300,9 @@ export const api = {
     ),
   // MUT-314 (ADR-248): a period download's ticket for a profile (the owner's, MUT-561; a client's, MUT-562); the form
   // POST to the stream is data/periodDownload.ts's.
-  periodDownloadTicket: (profileId: string, query: { type: PeriodDownloadType; from: string; to: string; lang?: 'ar' | 'en'; asOf?: string }) =>
+  periodDownloadTicket: (profileId: string, query: { type: PeriodDownloadType; from: string; to: string; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('GET', '/v1/period-downloads/ticket', { profileId, query }),
-  shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: 'ar' | 'en'; asOf?: string }) =>
+  shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('POST', '/v1/share-links/download-ticket', { body }),
   // MUT-562 (MUT-565, ADR-251): the Accountant plan's Checkout; `plan` is MUT-565's additive field (not generated here yet).
   startAccountantCheckout: (body: { country: string; buyer: 'person' | 'business'; returnPath: string }) =>

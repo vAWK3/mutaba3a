@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-02 — Create an account from the phone, carrying the partner code (MUT-1044, epic MUT-579, API 1.244.0-mut1044, ADR-378)
+## 2026-12-02 — Create an account from the phone, carrying the partner code (MUT-1044, epic MUT-579, API 1.239.0-partner, ADR-378)
 Stacked on MUT-1019/1020 (580+581+582+585), dark behind `DEVICE_SIGNUP` (refused without `SELF_SIGNUP_ENABLED` and `OPEN_SIGNUP`). **Migration `20261202160000_mut1044_device_signup`** (additive: `users.signedUpVia`). Phone side: Flutter `feature/mut-584-join-link` 20fd8c17. Written, not yet run (code-only pass).
 - **API:** `POST /v1/device-sign-in-codes` takes `partnerCode` (a create ask): 5 a day per client address, the domain screen (400 EMAIL_NOT_ACCEPTED), floor + screen budget; an unknown address gets a SIGNUP link derived from address + code (never sent) and the code by mail, under a 200/day server-wide create-mail cap. `POST /v1/device-sessions/code` takes optional `defaultCurrency`/`timezone`; a create code makes the account (ACTIVE on Starter, verified, random password, `signedUpVia` DEVICE_CODE, referral per ADR-374), 3 a day per client address, and answers `referred` (program on). No terms recorded: Me reports them due. Later codes reach the account; Me `ownSignIn` true, `ownPassword` false.
 - **Config/infra:** `DEVICE_SIGNUP`, Terraform `device_signup` (validation: needs `self_signup_enabled` and `open_signup`), `.env.example`.
@@ -22,7 +22,7 @@ Stacked on MUT-585 and MUT-581 (581 was not an ancestor of 585: merged in here),
 - **Tests.** `JoinPage.test.tsx`, `OperatorPartnersPage.test.tsx`, `partnerRange.test.ts`, `report.test.ts`, `routes-partner-report.test.ts`; QA flows `portal-selfservice.partners.join-link`, `join-link-rotated`, `portal-selfservice.operator.partners-report`.
 
 ## 2026-12-02 — Partner terms and acceptance (MUT-585, epic MUT-579, API 1.241.0-mut585)
-Stacked on MUT-582 (itself on MUT-580), dark behind `PARTNER_PROGRAM`. **Migration `20261202150000_mut585_partner_terms`** (additive: `partner_terms_acceptances`, unique (userId, termsVersion)). DRAFT text for legal review.
+Stacked on MUT-582 (itself on MUT-580), dark behind `PARTNER_PROGRAM`. **Migration `20261202150500_mut585_partner_terms`** (additive: `partner_terms_acceptances`, unique (userId, termsVersion)). DRAFT text for legal review.
 - **API:** `POST /v1/partner/terms` (idempotent; records version, locale shown, text sha256, client release; a stale version answers TERMS_VERSION_STALE). `GET /v1/partner` now answers `termsAccepted` and `termsVersion`; **the link is absent (and not made) until the current terms are accepted**, and a new version hides it again. The operator's `GET …/partner` adds `terms` (version, date, current).
 - **Terms:** `server/src/partners/terms.ts` (`CURRENT_PARTNER_TERMS`, version `2026-12-02`, sha256 per ar, en, he). Texts are the website's frozen JSON under `src/content/legal/partner-terms/` (the terms-of-service shape; deviates from the plan's `docs/legal/*.md`, which no page reads), pinned by `scripts/__tests__/partner-terms.test.ts`. Public page `/partner-terms` (Arabic first; en, `?lang`), a website route.
 - **Operator:** one line in an account's Features, "Partner terms accepted <date>" or "not accepted", for a partner.
@@ -31,15 +31,15 @@ Stacked on MUT-582 (itself on MUT-580), dark behind `PARTNER_PROGRAM`. **Migrati
 - **Files.** `prisma/schema.prisma` + migration, `repositories/{ports,memory-partners,prisma-partners,prisma-purge-tables}.ts`, `auth/store-guard.ts`, `routes/{partner,operator-partners}.ts`, `schemas.ts`, `src/content/legal/{partnerTerms.ts,partner-terms/*}`, `pages/landing/PartnerTermsPage.tsx`, `main.tsx`, `marketingPath.ts`, `OperatorFeaturesSection.tsx`, i18n.
 - **Tests.** `routes-partner-terms.test.ts`, `store-contract-partners.ts` (memory and Postgres), `partner-terms.test.ts`, `PartnerTermsPage.test.tsx`, `OperatorAccountPage.test.tsx`, `route-security.test.ts`; MUT-580's attribution test and MUT-582's referred-flag test accept the terms before reading the link.
 
-## 2026-12-02 — Partner funnel analytics (MUT-582, epic MUT-579, contract 2.18.0, API 1.240.0-mut582)
+## 2026-12-02 — Partner funnel analytics (MUT-582, epic MUT-579, contract 2.19.0, API 1.240.0-mut582)
 Stacked on MUT-580. Release-only telemetry (ADR-236); nothing sends from debug, dev or QA.
-- **Contract 2.18.0:** `partner_link_opened` (portal, cookieless), `partner_signup_attributed` (`referred`), `partner_page_viewed`, `partner_link_copied` (`method` copy | share | qr). `referred` is an event property: no client keeps person profiles (deviation from the plan, recorded in `docs/analytics/README.md`).
+- **Contract 2.19.0:** `partner_link_opened` (portal, cookieless), `partner_signup_attributed` (`referred`), `partner_page_viewed`, `partner_link_copied` (`method` copy | share | qr). `referred` is an event property: no client keeps person profiles (deviation from the plan, recorded in `docs/analytics/README.md`).
 - **Guard:** the two signed-out events join `COOKIELESS_PORTAL_EVENTS`; portal helpers `trackPartnerLinkOpened`, `trackPartnerSignupAttributed`, `trackPartnerPageViewed`, `trackPartnerLinkCopied`.
 - **API:** `POST /v1/account-setup` (SIGNUP) answers `referred: boolean` while `PARTNER_PROGRAM` is on (absent off; VOID reads false).
 - **PostHog:** dashboard "Partner funnel" (project 304889, test accounts filtered).
 - **Phone:** the Flutter allowlist entries ship on MUT-584's branch.
 - **Files.** `docs/analytics/{events.json,README.md}`, `src/lib/analytics/guard.ts`, `src/hosted/analytics/portalAnalytics.ts`, `server/src/routes/account-setup.ts`, `schemas.ts`, `openapi.yaml`.
-- **Tests.** `guard.test.ts`, `portalAnalytics.welcome.test.ts`, `analytics-taxonomy.test.ts` (2.18.0 pinned), `routes-partner-referred-flag.test.ts`.
+- **Tests.** `guard.test.ts`, `portalAnalytics.welcome.test.ts`, `analytics-taxonomy.test.ts` (2.19.0 pinned), `routes-partner-referred-flag.test.ts`.
 
 ## 2026-12-02 — Paid-invoice mirror and the partner report, server (MUT-581, epic MUT-579, API 1.239.0-mut581, ADR-375)
 Stacked on MUT-580. **Migration `20261202150000_mut581_billing_invoices`** (additive: one table). **Stripe: the webhook endpoint must also send `charge.refunded` and `charge.dispute.created`** (runbook §1.7 step 4). The report routes are dark with `PARTNER_PROGRAM`; the mirror runs for everyone.
@@ -60,6 +60,14 @@ Server only, dark behind `PARTNER_PROGRAM` (default off). **Migration `202612021
 - `/join/*` in the iOS association paths (MUT-584 consumes it; Android's paths come from the app's intent filter).
 - **Files.** `server/src/partners/{codes,attribution,program,sweep}.ts`, `routes/{partner,operator-partners}.ts`, `repositories/{memory,prisma}-partners.ts`, `ports.ts`, `memory.ts`, `prisma.ts`, `prisma-purge-tables.ts`, `auth/store-guard.ts`, `routes/{self-service,account-setup,malafat-sign-in,accountant-customers,operator,admin-billing,me,well-known}.ts`, `operator/actions/billingGrants.ts`, `billing/stripe/sync.ts`, `config.ts`, `app.ts`, `app-shell.ts`, schema + migration, Terraform.
 - **Tests.** `routes-partner-attribution.test.ts`, `routes-partner-provisioned.test.ts`, `partners/__tests__/{codes,attribution,sweep}.test.ts`, `sync-partner-paying.test.ts`, `store-contract-partners.ts` (memory + Postgres), `migration-mut580.test.ts`, route-security pins.
+## 2026-12-02 — Portal Hebrew plumbing behind VITE_HEBREW_UI (MUT-686, epic MUT-682) — untested
+Portal and shared i18n only; `VITE_HEBREW_UI` (default off; the QA portal build sets it) hides Hebrew until MUT-1033 lands `he.json`.
+- **Type and flag:** `Language = 'en' | 'ar' | 'he'`; `src/lib/i18n/languages.ts` holds `PORTAL_LANGUAGES` (ar, he, en with the flag, ar, en without), `LANDING_LANGUAGES = ['ar','en']` (the website shows no Hebrew), `LANGUAGE_NAMES` / `LANGUAGE_SHORT_NAMES`, `browserPrefersHebrew`, `resolvePortalLanguage`, `isRtlLanguage`. The website's provider and `linkedLanguageOf` default narrow to ar/en.
+- **Rule:** link, then this browser's choice, then the account's locale / last account's hint, then a browser whose first language is he/iw, then Arabic. With the flag off a Hebrew link, choice, account or browser counts as absent. A signed-in pick calls `PATCH /v1/me/locale` (MUT-684, D18); `AuthGate` tells the provider whether an account is signed in.
+- **Format and direction:** `intlLocaleFor` (alias `getLocale`): ar `ar-PS-u-nu-latn`, he `he-IL`, en `en-US`; rtl for ar and he; weeks start Sunday in he; `he` in the analytics contract (2.18.0, the phone's fixture copy must follow). The switch reads عربي · עברית · EN.
+- **Fonts:** IBM Plex Sans Hebrew (400/500 = Regular, 600/700 = SemiBold) and Frank Ruhl Libre (headings, Basel's pick) are the server's PDF TTFs copied to `src/assets/fonts/he/` (no download, no `@fontsource` install), loaded by `unicode-range` for Hebrew and ₪, and follow Thmanyah in every stack, so ₪ no longer falls back to the system font in ar and en.
+- **Terms:** a Hebrew reader opens the English terms (`termsLanguageOf`), the acceptance records `en` (D14), and `TermsEnglishNote` shows the one Hebrew line (`hosted.terms.englishOnly`, empty in ar and en, excluded from parity by name).
+- **he.json** is MUT-1033's: the provider imports it with `import.meta.glob` and reads en until it exists.
 
 ## 2026-12-02 — Apply money received earlier, portal (MUT-412, epic MUT-1, design A, MUT-1015 = B)
 Portal only (`src/hosted`), stacked on MUT-1025's branch (main merged in for MUT-1015's route). Money logged as Received and not tied to an entry is a **source in the Record payment drawer**, not a second drawer.

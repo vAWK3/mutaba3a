@@ -231,7 +231,8 @@
       "failed": "Couldn't save. Check your connection and try again.",
       "changed": "The terms changed while this page was open. Read the new version, then agree.",
       "decline": "Don't agree? Email {email}. We'll help you download your records or close your account.",
-      "link": "Terms of service"
+      "link": "Terms of service",
+      "englishOnly": ""
     },
     "shell": {
       "sections": "Sections",
@@ -3895,6 +3896,15 @@
           "CLIENT": "PDF",
           "ACCOUNTANT": "PDF",
           "CSV": "CSV"
+        },
+        "pick": {
+          "range": "Range",
+          "prevYear": "Previous year",
+          "nextYear": "Next year",
+          "months": "Months of {year}",
+          "from": "From",
+          "to": "To",
+          "reversed": "Start is after end"
         },
         "period": "Period",
         "currency": "Currency",

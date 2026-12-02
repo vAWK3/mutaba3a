@@ -40,6 +40,14 @@ describe('uniformFileReport', () => {
     expect(html).toContain('22/11/2026 18:30');
   });
 
+  it('reads right to left in Hebrew, with the Hebrew labels and document titles (MUT-684)', () => {
+    const html = uniformFileReport(file, meta, 'he');
+    expect(html).toContain('lang="he" dir="rtl"');
+    expect(html).toContain('הקובץ במבנה אחיד הופק בהצלחה.');
+    expect(html).toContain('חשבונית מס');
+    expect(html).toContain('1,234.56');
+  });
+
   it('escapes the business name and reads left to right in English', () => {
     const html = uniformFileReport(file, meta, 'en');
     expect(html).toContain('dir="ltr"');

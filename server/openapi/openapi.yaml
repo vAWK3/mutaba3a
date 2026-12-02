@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.244.0-mut1044
+  version: 1.239.0-partner
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -430,6 +430,7 @@ components:
       enum:
         - en
         - ar
+        - he
     MalafatSuggestions:
       type: object
       properties:
@@ -1157,6 +1158,14 @@ components:
       required:
         - action
       additionalProperties: false
+    UserLocaleChange:
+      type: object
+      properties:
+        locale:
+          $ref: "#/components/schemas/UserLocale"
+      required:
+        - locale
+      additionalProperties: false
     TermsAcceptanceRequest:
       type: object
       properties:
@@ -1211,8 +1220,20 @@ components:
           properties:
             token:
               type: string
+            referred:
+              type: boolean
           required:
             - token
+    DeviceCodeSignInRequest:
+      allOf:
+        - $ref: "#/components/schemas/CodeSignInRequest"
+        - type: object
+          properties:
+            defaultCurrency:
+              $ref: "#/components/schemas/Currency"
+            timezone:
+              type: string
+              minLength: 1
     TwoFactorEnrolment:
       type: object
       properties:
@@ -1911,6 +1932,10 @@ components:
           description: Normalised (trim, NFKC, lower-case) before use.
         locale:
           $ref: "#/components/schemas/UserLocale"
+        partnerCode:
+          type: string
+          minLength: 1
+          maxLength: 32
       required:
         - email
     PartnerView:
@@ -19102,6 +19127,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stage:
           type: string
           enum:
@@ -19235,6 +19261,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         renewsAt:
@@ -19358,6 +19385,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -19512,6 +19540,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -19655,6 +19684,7 @@ components:
           enum:
             - en
             - ar
+            - he
         profiles:
           type: integer
           description: Panels in the mail
@@ -20143,6 +20173,7 @@ components:
           enum:
             - ar
             - en
+            - he
           default: ar
           description: The uniform file report’s language
       required:
@@ -20994,6 +21025,7 @@ components:
           enum:
             - ar
             - en
+            - he
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
         asOf:
           type: string
@@ -21318,6 +21350,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/locale:
+    patch:
+      tags:
+        - Sessions
+      summary: Set the person's language (MUT-684, D18)
+      description: "The language a signed-in pick on the portal or the phone keeps on the account, so mails and pushes follow it. `en`, `ar` or `he`. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Mail is English for `he` until Hebrew mail ships (MUT-685)."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserLocaleChange"
+      responses:
+        "200":
+          description: The language now stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserLocaleChange"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/me/terms-acceptance:
     post:
       tags:
@@ -21497,15 +21569,15 @@ paths:
     post:
       tags:
         - Device sessions
-      summary: Sign in from a native app with an emailed code (returns a bearer token) (MUT-618)
-      description: Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped.
+      summary: Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
+      description: "Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on."
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CodeSignInRequest"
+              $ref: "#/components/schemas/DeviceCodeSignInRequest"
       responses:
         "201":
           description: Signed in; the token is shown once
@@ -21532,7 +21604,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
-          description: Too many attempts from this address, or the email is locked out for now
+          description: Too many attempts from this address, or the email is locked out for now; or (MUT-1044) this client address created its accounts for the day
           content:
             application/json:
               schema:
@@ -22618,8 +22690,8 @@ paths:
     post:
       tags:
         - Device sessions
-      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618)
-      description: As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code.
+      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with."
       security: []
       requestBody:
         required: true
@@ -22634,6 +22706,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SelfServiceAccepted"
+        "400":
+          description: "EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
           content:
@@ -33392,6 +33470,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             default: ar
           required: false
           name: lang
@@ -34746,6 +34825,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
           required: false
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLanguage, useT } from '../../lib/i18n';
+import { landingLanguageOf, useLanguage, useT } from '../../lib/i18n';
 import { LATEST_TERMS_VERSION, TERMS_VERSIONS, loadTerms, termsVersionOf, type TermsText } from '../../content/legal/terms';
 import { legalLanguageOf } from '../../content/legal/language';
 import { LegalPage } from './LegalPage';
@@ -17,7 +17,7 @@ export function TermsPage({ path, search = '' }: { path: string; search?: string
   const t = useT();
   const { language } = useLanguage();
   const linked = legalLanguageOf(search);
-  const textLanguage = linked ?? language;
+  const textLanguage = linked ?? landingLanguageOf(language);
   const withLang = (href: string) => (linked ? `${href}?lang=${linked}` : href);
   const version = termsVersionOf(path);
   const [shown, setShown] = useState<{ key: string; value: Shown }>({ key: '', value: { status: 'loading' } });

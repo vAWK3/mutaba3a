@@ -45,7 +45,7 @@ export function SignInCodeStep({ email, onSignedIn, onUnderReview, onUsePassword
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
-  const locale = language === 'ar' ? 'ar' : 'en';
+  const locale = language;
   const ids = useId();
   const codeRef = useRef<HTMLInputElement>(null);
   /** The first ask goes out as soon as the check passes: the person already pressed the link. */

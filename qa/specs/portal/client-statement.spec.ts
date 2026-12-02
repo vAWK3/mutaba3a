@@ -546,3 +546,102 @@ test('Turning the link off offers Undo with a draining bar, and Undo brings the 
     expect(api.statementLinks[0]!.revokedAt).toBeNull();
   });
 });
+
+// ---- MUT-803 (Basel's pick C + B, 2026-12-02): the drawer's own period -------------------------------------------------
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const lastDayOfMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+test('A past month: one tap in the drawer, both end days in the file and the day outside it left out', { tag: '@portal.client-statement.month' }, async ({ page, step }) => {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  const last = m === 1 ? { year: y - 1, month: 12 } : { year: y, month: m - 1 };
+  const first = `${last.year}-${pad2(last.month)}-01`;
+  const end = `${last.year}-${pad2(last.month)}-${pad2(lastDayOfMonth(last.year, last.month))}`;
+  const before = daysAfter(first, -1);
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    receivables: [
+      receivable(1, { customerId: C1, gross: '100.00', postingDate: before, title: 'Before the month' }),
+      receivable(2, { customerId: C1, gross: '200.00', postingDate: first, title: 'First day' }),
+      receivable(3, { customerId: C1, gross: '300.00', postingDate: end, title: 'Last day' }),
+    ],
+  });
+
+  await step('Open the client, press Statement and pick Spreadsheet', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await pickSpreadsheet(page);
+  });
+
+  await step('Pick last month in the grid: From and To are its first and last day', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    if (last.year !== y) await drawer.getByRole('button', { name: 'Previous year' }).click();
+    await drawer.getByRole('button', { name: MONTH_NAMES[last.month - 1]!, exact: true }).click();
+    await expect(drawer.getByLabel('From')).toHaveValue(first);
+    await expect(drawer.getByLabel('To')).toHaveValue(end);
+  });
+
+  await step('Download: the first and the last day are in the file, the day before is not', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    expect(download.suggestedFilename()).toBe(`statement-Client-1-${first}_${end}.csv`);
+    const { text } = await readDownload(download);
+    expect(text).toContain(`${first},`);
+    expect(text).toContain(`${end},`);
+    expect(text).not.toContain(`${before},`);
+  });
+});
+
+test('A range across years, edited to exact days, and a start after the end is refused', { tag: '@portal.client-statement.range-across-years' }, async ({ page, step }) => {
+  const [y] = today.split('-').map(Number) as [number];
+  const start = `${y - 1}-10-01`;
+  const outside = `${y - 1}-09-30`;
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    customerSummaries: [summaryFor(['ILS'])],
+    receivables: [
+      receivable(1, { customerId: C1, gross: '100.00', postingDate: outside, title: 'Before the range' }),
+      receivable(2, { customerId: C1, gross: '200.00', postingDate: start, title: 'First day' }),
+      receivable(3, { customerId: C1, gross: '300.00', postingDate: today, title: 'Today' }),
+    ],
+  });
+
+  await step('Open the client, press Statement, pick Spreadsheet and turn Range on', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await pickSpreadsheet(page);
+    await page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Range' }).click();
+  });
+
+  await step('Pick this month, step back a year and pick October: From and To span two years', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await drawer.getByRole('button', { name: MONTH_NAMES[Number(today.slice(5, 7)) - 1]!, exact: true }).click();
+    await drawer.getByRole('button', { name: 'Previous year' }).click();
+    await drawer.getByRole('button', { name: 'October', exact: true }).click();
+    await expect(drawer.getByLabel('From')).toHaveValue(start);
+    await expect(drawer.getByLabel('To')).toHaveValue(today);
+  });
+
+  await step('Download: both end days are in the file, the day before the range is not', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Statement' }).getByRole('button', { name: 'Download' }).click()]);
+    expect(download.suggestedFilename()).toBe(`statement-Client-1-${start}_${today}.csv`);
+    const { text } = await readDownload(download);
+    expect(text).toContain(`${start},`);
+    expect(text).toContain(`${today},`);
+    expect(text).not.toContain(`${outside},`);
+  });
+
+  await step('Edit From to a later day: the range follows it; From after To shows the error and Download is off', async () => {
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await pickSpreadsheet(page);
+    const drawer = page.getByRole('dialog', { name: 'Statement' });
+    await drawer.getByLabel('From').fill(`${y - 1}-10-15`);
+    await expect(drawer.getByRole('alert')).toHaveCount(0);
+    await drawer.getByLabel('From').fill(daysAfter(today, 1));
+    await expect(drawer.getByRole('alert')).toHaveText('Start is after end');
+    await expect(drawer.getByRole('button', { name: 'Download' })).toBeDisabled();
+  });
+});

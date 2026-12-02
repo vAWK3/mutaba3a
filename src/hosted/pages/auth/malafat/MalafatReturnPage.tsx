@@ -16,6 +16,7 @@ import { firstRunPath } from '../../../session/firstRun';
 import { ME_KEY } from '../../../session/me';
 import { setMode } from '../../../session/mode';
 import { termsHref } from '../../../terms';
+import { TermsEnglishNote } from '../../../components/TermsEnglishNote';
 import { AuthLayout } from '../AuthLayout';
 import { CheckingSession } from '../BootScreens';
 import { malafatReturnOf, type MalafatReturnError } from './malafatSignIn';
@@ -330,6 +331,7 @@ function MalafatConsent({ state, onDone, onFailed }: StepProps & { onDone: (stat
                 ) : (
                   t('hosted.setup.terms.link')
                 )}
+                <TermsEnglishNote />
               </span>
             </label>
             {termsProblem && (

@@ -82,6 +82,8 @@ export const STORE_ACCESS: StoreAccess = {
     updateMalafatSuggestions: { write: 'identity' },
     // MUT-418: the person's answers to the trial's card prompt, the same identity-row write.
     updateTrialPrompt: { write: 'identity' },
+    // MUT-684 (D18): the person's own language pick, the same identity-row write.
+    setLocale: { write: 'identity' },
     // MUT-535: the person's monthly summary choice from You › Account (identity row); the signed opt-out link writes
     // through the unguarded store, its token standing in for the session.
     setMonthlySummaryMail: { write: 'identity' },

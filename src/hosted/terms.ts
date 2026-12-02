@@ -12,7 +12,15 @@ import type { Language } from '../lib/i18n/types';
 export function termsHref(language: Language, version?: string): string {
   const base = typeof __TERMS_URL__ !== 'undefined' ? __TERMS_URL__ : '';
   if (!base) return '';
-  return `${version ? `${base}/${version}` : base}?lang=${language}`;
+  return `${version ? `${base}/${version}` : base}?lang=${termsLanguageOf(language)}`;
+}
+
+/**
+ * MUT-686 (D10, D14): the terms exist in Arabic and English. A Hebrew reader opens the English text, and an acceptance
+ * records `en`, the text that was read, not the interface language.
+ */
+export function termsLanguageOf(language: Language): 'ar' | 'en' {
+  return language === 'ar' ? 'ar' : 'en';
 }
 
 /**

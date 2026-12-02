@@ -16,6 +16,14 @@ import type { SessionKind } from './auth/sessions.js';
 export const TERMS_LOCALES = ['en', 'ar'] as const;
 export type TermsLocale = (typeof TERMS_LOCALES)[number];
 
+/**
+ * MUT-684 (D10, D14): the terms text a person of `locale` reads. Hebrew has no terms version until a lawyer reviews
+ * one (MUT-689), so a `he` person reads, and an acceptance records, the English text.
+ */
+export function termsLocaleFor(locale: 'en' | 'ar' | 'he'): TermsLocale {
+  return locale === 'he' ? 'en' : locale;
+}
+
 export interface CurrentTerms {
   version: string;
   sha256: Readonly<Record<TermsLocale, string>>;

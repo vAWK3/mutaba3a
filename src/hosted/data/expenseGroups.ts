@@ -31,8 +31,8 @@ const DAILY_MAX_DAYS = 31;
 /** On a phone, daily bars keep a 6 px minimum, so they turn weekly sooner (19A). */
 const DAILY_MAX_DAYS_NARROW = 21;
 const PERCENT = 100;
-/** Week starts: Saturday for Arabic, Monday for English (UTC weekday numbers). */
-const WEEK_START: Record<Language, number> = { ar: 6, en: 1 };
+/** Week starts: Saturday for Arabic, Sunday for Hebrew, Monday for English (UTC weekday numbers). */
+const WEEK_START: Record<Language, number> = { ar: 6, he: 0, en: 1 };
 
 const toMs = (day: Day) => Date.parse(`${day}T00:00:00Z`);
 const fromMs = (ms: number): Day => new Date(ms).toISOString().slice(0, 10);

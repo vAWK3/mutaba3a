@@ -389,6 +389,7 @@ const SESSION_OPERATIONS = [
   'POST /v1/me/terms-acceptance',
   // MUT-418: the person's answers to the trial's card prompt (organization-independent, like GET /v1/me)
   'PATCH /v1/me/trial-prompt',
+  'PATCH /v1/me/locale',
   // MUT-333: a person closes their account, or keeps it (organization-independent, like GET /v1/me)
   'POST /v1/me/closure',
   'DELETE /v1/me/closure',

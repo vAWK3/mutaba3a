@@ -20,6 +20,14 @@ describe('renderPush (MUT-780)', () => {
   });
 });
 
+describe('renderPush in Hebrew (MUT-684)', () => {
+  it('words the digest in Hebrew with one, two and other counts', () => {
+    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'he')).toEqual({ title: 'MTB3A', body: 'לקוח אחד עדיין לא קיבל את החשבון שלו' });
+    expect(renderPush('unclaimed_digest', { waiting: 2, removingSoon: 0 }, 'he').body).toBe('שני לקוחות עדיין לא קיבלו את החשבון שלהם');
+    expect(renderPush('unclaimed_digest', { waiting: 5, removingSoon: 1 }, 'he').body).toBe('5 לקוחות עדיין לא קיבלו את החשבון שלהם · 1 יוסרו בתוך שבוע');
+  });
+});
+
 describe('createPushService (MUT-780)', () => {
   async function seeded() {
     const store = new MemoryLedgerStore();

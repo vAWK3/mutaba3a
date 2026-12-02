@@ -122,7 +122,7 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
       so "not linked to your account" depends on this rule.
     - Only the people Basel grants can open the project (INFRA §1).
 
-## Partner funnel (MUT-582, contract 2.18.0)
+## Partner funnel (MUT-582, contract 2.19.0)
 
 Four events, epic MUT-579. PostHog carries the top of the funnel only: the hosted API never sends (ADR-090), so payments and retention live in the partner report (MUT-581).
 

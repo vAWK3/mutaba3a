@@ -845,7 +845,7 @@ export type SetupLinkState = 'valid' | 'expired' | 'used' | 'superseded' | 'inva
 export interface StubSetupLink {
   state: SetupLinkState;
   email?: string;
-  locale?: 'en' | 'ar';
+  locale?: 'en' | 'ar' | 'he';
   purpose?: 'SETUP' | 'RESET';
   /**
    * MUT-769: an account an accountant created (MUT-764/765): the check names him and the business, the code is checked
@@ -1223,7 +1223,7 @@ export class FakeApi {
     this.termsAccepted = false;
   }
 
-  me(language: 'en' | 'ar' = 'en') {
+  me(language: 'en' | 'ar' | 'he' = 'en') {
     const body = meBody(
       this.profiles.map((p) => p.stub),
       language,
@@ -1492,7 +1492,7 @@ export class FakeApi {
   }
 
   /** Sign in with every /v1 call answered by this API (and openSignedInPortal's defaults behind it). */
-  async open(page: Page, path: string, language: 'en' | 'ar' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null } = {}) {
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
       profiles: this.profiles.map((p) => p.stub),
@@ -1533,7 +1533,7 @@ export class FakeApi {
     return entry;
   }
 
-  private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar'): Promise<boolean> {
+  private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar' | 'he'): Promise<boolean> {
     const entry = this.record(request, url);
     const held = this.holds.findIndex((h) => h.method === entry.method && h.path.test(entry.path));
     if (held >= 0) await this.holds.splice(held, 1)[0]!.until;
@@ -1559,7 +1559,7 @@ export class FakeApi {
     return true;
   }
 
-  private answer(e: Logged, language: 'en' | 'ar') {
+  private answer(e: Logged, language: 'en' | 'ar' | 'he') {
     const { method, path, query } = e;
     const seg = path.split('/').filter(Boolean); // ['v1', resource, id?, sub?, subId?, action?]
     const [, resource, id, sub, subId, action] = seg;
@@ -1705,7 +1705,7 @@ export class FakeApi {
     }
     if (resource === 'expense-categories' && method === 'GET') {
       const asked = e.headers['accept-language'];
-      const lang = asked === 'en' || asked === 'ar' ? asked : language;
+      const lang = asked === 'en' || asked === 'ar' || asked === 'he' ? asked : language;
       const withArchived = q('includeArchived') === 'true';
       const live = (c: ReturnType<typeof category>) => this.expenses.filter((x) => x.categoryId === c.id).length;
       return json({ items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, ...c }: ReturnType<typeof category> & { nameAr?: string }) => ({ ...(nameAr && lang === 'ar' ? { ...c, name: nameAr } : c), expenseCount: live(c) })) });

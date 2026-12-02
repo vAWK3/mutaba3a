@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { ApiError } from '../api/client';
-import { useAdoptAccountLocale } from '../i18n/HostedLanguageProvider';
+import { setPortalSignedIn, useAdoptAccountLocale } from '../i18n/HostedLanguageProvider';
 import { BootUnreachable, CheckingSession, LocalUnavailable, ReloadToContinue } from '../pages/auth/BootScreens';
 import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePage';
 import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
@@ -51,6 +51,13 @@ export function AuthGate() {
   useLayoutEffect(() => {
     if (locale) adoptAccountLocale(locale);
   }, [locale, adoptAccountLocale]);
+
+  // MUT-686 D18: the language picker updates the account's language only while an account is signed in (not on this device's own data)
+  const signedInAccount = !local && !!me.data;
+  useEffect(() => {
+    setPortalSignedIn(signedInAccount);
+    return () => setPortalSignedIn(false);
+  }, [signedInAccount]);
 
   // Whom the portal has been shown to since /v1/me last had an answer (adjusted during render, not in an effect,
   // react-hooks v7). A session that starts over (the cache cleared by another tab's sign-in) starts it over too.

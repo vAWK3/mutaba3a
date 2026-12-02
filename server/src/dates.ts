@@ -16,6 +16,9 @@ export type PaymentTerms = (typeof PAYMENT_TERMS)[number];
  */
 export const ARABIC_LOCALE = 'ar-PS-u-nu-latn';
 
+/** MUT-684: Hebrew dates and numbers, Western digits (he-IL's default). */
+export const HEBREW_LOCALE = 'he-IL';
+
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 

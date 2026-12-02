@@ -22,6 +22,7 @@ const ON_LINK = '#FFFFFF';
 /** The brand's amber dot beside the wordmark and in the footer divider; decoration, never text. */
 const NUQTA = '#E89960';
 const FONTS: Record<UserLocale, string> = {
+  he: "'IBM Plex Sans Hebrew', Arial, 'Arial Hebrew', sans-serif",
   ar: "-apple-system, 'Segoe UI', Tahoma, 'Geeza Pro', 'Noto Naskh Arabic', Arial, sans-serif",
   en: "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 };
@@ -50,7 +51,7 @@ export const TEXT_PAIRS: ReadonlyArray<{ fg: string; bg: string; where: string }
 ];
 
 /** MUT-400: the product's name in each language. */
-export const BRAND_NAME: Record<UserLocale, string> = { en: 'MTB3A', ar: 'متابعة' };
+export const BRAND_NAME: Record<UserLocale, string> = { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' };
 
 /** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command). */
 export type Inline = string | { ltr: string } | { mailto: string };
@@ -104,26 +105,31 @@ export interface MailFrame {
 const COPY_HINT: Record<UserLocale, string> = {
   en: "If the button doesn't work, copy this link into your browser:",
   ar: 'إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:',
+  he: 'אם הכפתור לא עובד, יש להעתיק את הקישור הזה לדפדפן:',
 };
 const FOOTER: Record<UserLocale, string> = {
   en: 'You received this email because of an action on your MTB3A account. MTB3A never asks for your password by email.',
   ar: 'وصلتك هذه الرسالة بسبب إجراء على حسابك في متابعة. لن تطلب منك متابعة كلمة المرور عبر البريد الإلكتروني أبدًا.',
+  he: 'הודעה זו נשלחה בעקבות פעולה בחשבון MTB3A שלכם. MTB3A לעולם לא מבקשת סיסמה בדוא״ל.',
 };
 const SAFE: Record<UserLocale, string> = {
   en: 'MTB3A never asks for your password by email.',
   ar: 'لن تطلب منك متابعة كلمة المرور عبر البريد الإلكتروني أبدًا.',
+  he: 'MTB3A לעולם לא מבקשת סיסמה בדוא״ל.',
 };
 const SERVICE: Record<UserLocale, string> = {
   en: 'This is a service email about your MTB3A account',
   ar: 'هذه رسالة خدمة تخص حسابك في متابعة',
+  he: 'זוהי הודעת שירות על חשבון MTB3A שלכם',
 };
 /** Communications Law s.30A: an advertisement (one that names its sender) calls itself promotional, never a service email. */
 const PROMOTIONAL: Record<UserLocale, string> = {
   en: 'This is a promotional email from MTB3A',
   ar: 'هذه رسالة إعلانية من متابعة',
+  he: 'זוהי הודעה שיווקית מ-MTB3A',
 };
-const SENT_TO: Record<UserLocale, string> = { en: ', sent to ', ar: '، أُرسلت إلى ' };
-const PRIVACY: Record<UserLocale, string> = { en: 'Privacy', ar: 'الخصوصية' };
+const SENT_TO: Record<UserLocale, string> = { en: ', sent to ', ar: '، أُرسلت إلى ', he: ', נשלחה אל ' };
+const PRIVACY: Record<UserLocale, string> = { en: 'Privacy', ar: 'الخصوصية', he: 'פרטיות' };
 
 export function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -239,9 +245,11 @@ function footer(locale: UserLocale, frame: MailFrame, optOut?: MailBody['optOut'
   ].join('\n');
 }
 
-export function renderLayout(locale: UserLocale, body: MailBody, look?: Look, frame: MailFrame = {}): RenderedMail {
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
-  const align = locale === 'ar' ? 'right' : 'left';
+export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look, frame: MailFrame = {}): RenderedMail {
+  const locale = userLocale;
+  const rtl = locale === 'ar' || locale === 'he';
+  const dir = rtl ? 'rtl' : 'ltr';
+  const align = rtl ? 'right' : 'left';
   const action = body.action ? { label: body.action.label, href: checkedHref(body.action.href) } : null;
   const secondary = body.secondary ? { label: body.secondary.label, href: checkedHref(body.secondary.href) } : null;
   const artOrigin = frame.artOrigin ? originOf(frame.artOrigin) : undefined;
