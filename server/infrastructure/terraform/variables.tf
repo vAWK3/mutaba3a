@@ -392,7 +392,7 @@ variable "android_sha256_fingerprints" {
 variable "server_ocr_enabled" {
   description = "MUT-441: the receipt-ocr service, its locked network, the receipt-reads queue, the 5-minute sweep and their service accounts, and SERVER_OCR=true plus OCR_URL, READ_QUEUE, API_ORIGIN, READ_INVOKER_SA and SWEEP_INVOKER_SA on the API. false (default) = none of it exists and the API gets SERVER_OCR=false. Even on, a receipt reads only for an uploader granted receipt_reading in the operator console. First apply after MUT-487's project move (docs/operations/before-release.md)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # MUT-791: bank statements (bank_statements.tf).
@@ -406,7 +406,7 @@ variable "bank_statements_enabled" {
 variable "receipt_ai_enabled" {
   description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "receipt_ai_model" {

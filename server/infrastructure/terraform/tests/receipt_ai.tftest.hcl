@@ -31,16 +31,21 @@ variables {
   hosts_file = "../../../config/fixtures/hosts.no-domain.json"
 }
 
-run "off_by_default_adds_nothing" {
+run "on_by_default" {
+  command = plan
+
+  assert {
+    condition     = var.receipt_ai_enabled == true && var.server_ocr_enabled == true
+    error_message = "receipt_ai_enabled and server_ocr_enabled default to true (Basel, 2026-12-02), so the release carries them."
+  }
+}
+
+run "off_adds_nothing" {
   command = plan
 
   variables {
     server_ocr_enabled = true
-  }
-
-  assert {
-    condition     = var.receipt_ai_enabled == false
-    error_message = "receipt_ai_enabled must default to false, so merging MUT-1014 changes nothing in production."
+    receipt_ai_enabled = false
   }
 
   assert {
@@ -65,6 +70,7 @@ run "needs_server_ocr" {
   command = plan
 
   variables {
+    server_ocr_enabled = false
     receipt_ai_enabled = true
   }
 
