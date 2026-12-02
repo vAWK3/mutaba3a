@@ -34,6 +34,11 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: 'fca25269a5b7f2c9c81c1652293cbfbf1180d536c5000e519a8ec7109ce39e11',
     fixtures: '978903fe12c9cf2582793bdb3346e9096b178bc2e13a6cbdeeaf7b18ece3bebb',
   },
+  // MUT-1022: "Script error." is ignored on the portal and the landing.
+  '1.3.0': {
+    rules: 'ca92b0909ec4d1738127b418ce694cdfdeea72522085883957b8ef221efd6acc',
+    fixtures: '6a5263e3c40095a704871069f9ea29512dac42b66426258b6ee4483fbfec918b',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];

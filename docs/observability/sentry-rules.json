@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "region": "de.sentry.io",
   "surfaces": ["api", "portal", "landing", "capture-app"],
   "sdk": {
@@ -162,6 +162,7 @@
       { "pattern": "^AbortError", "reason": "The client closed the request; nothing failed on the server." }
     ],
     "portal": [
+      { "pattern": "^(Error: )?Script error\\.?$", "reason": "A script from another origin; the browser hides its message and stack." },
       {
         "pattern": "^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource\\.|Load failed)$",
         "reason": "The browser is offline or the request never reached the server."
@@ -173,6 +174,7 @@
       }
     ],
     "landing": [
+      { "pattern": "^(Error: )?Script error\\.?$", "reason": "A script from another origin; the browser hides its message and stack." },
       {
         "pattern": "^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource\\.|Load failed)$",
         "reason": "The browser is offline or the request never reached the server."
