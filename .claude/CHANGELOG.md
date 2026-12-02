@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
+The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
+- Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.
+- `reader-qr-privacy.test.ts`: a read with a QR logs none of the payload, seller, VAT number or amounts.
+- `bench/run.py` reports the e-invoice QR hit rate apart from "carried any QR".
+- Open: a two-decimal SAR total or VAT is still not read (the API takes no SAR since MUT-388); the real-receipt fixtures wait for samples.
+
 ## 2026-12-02 — Pilot panel: final prices from the plan catalog (MUT-761, epic MUT-751, API 1.231.1-mut761)
 Plan `.claude/designs/mut-751/plan.md`; amends ADR-330. MUT-750 is done and Barmajiyat sells every subscription on Stripe (Basel, 2026-11-26), so the pilot's prices no longer need the "Expected" mark.
 - **Server.** `pilotPricesFromCatalogs` / `pilotPricesOf` (`server/src/billing/pilot.ts`): with plans on sale, `pilot.plans[].expectedMonthly` is the catalog's monthly list price per currency and `pricesExpected` is false; with plans not on sale or the catalog unreadable or empty, the file's prices, still Expected. GET /v1/billing passes the plan catalogs it already read, so there is no extra provider call. Field names unchanged for older clients; descriptions and the prices file's note updated.
