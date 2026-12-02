@@ -1,3 +1,4 @@
+import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -1919,6 +1920,20 @@ export interface UserRepository {
   setMonthlySummaryMail(id: string, choice: MonthlySummaryChoice | null, at: Date): Promise<UserRecord | null>;
   /** MUT-762: stores the person's own phone (null clears it). Null for an unknown user. */
   setPhone(id: string, phone: string | null, at: Date): Promise<UserRecord | null>;
+  /** MUT-1013: the person's AI receipt reading choice (receipts/ai/consent.ts). Null for an unknown user. */
+  receiptAiOf(id: string): Promise<ReceiptAiState | null>;
+  /**
+   * MUT-1013: on (`consent` given: the time is `at`, the version stored) or off (null: time and version cleared), with
+   * the audit rows (`user.receipt_ai_changed`) in the same transaction. Null for an unknown user.
+   */
+  setReceiptAi(id: string, consent: { version: string } | null, at: Date, audit: readonly AuditEventInput[]): Promise<ReceiptAiState | null>;
+  /** MUT-1013 (AC12): the review offer answered "Not now" under `version`. Idempotent. Null for an unknown user. */
+  dismissReceiptAiOffer(id: string, version: string, at: Date): Promise<ReceiptAiState | null>;
+  /**
+   * MUT-1013 (AC10): takes the one-time 30-day backfill: true only for the call that stamps `receiptAiBackfilledAt`
+   * (a conditional write), so turning it off and on again, or two devices at once, never run it twice.
+   */
+  claimReceiptAiBackfill(id: string, at: Date): Promise<boolean>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
   setOfferMail(id: string, choice: OfferMailChoice | null, at: Date): Promise<UserRecord | null>;
   /** MUT-418: applies one trial-prompt action under a row lock (billing/trial-prompt.ts). Null for an unknown user. */
@@ -4835,6 +4850,14 @@ export interface ExpenseReceiptRepository {
    * (NONE) become PENDING, requested `now`. Idempotent: a second call finds them PENDING already. Returns the ids it moved.
    */
   markBacklogPending(scope: { userId?: string; organizationId?: string }, now: Date): Promise<string[]>;
+  /** MUT-1013: a live receipt this person uploaded, on any profile (the review offer's `readFirst`); null otherwise. */
+  getUploadedBy(userId: string, id: string): Promise<ExpenseReceiptRecord | null>;
+  /**
+   * MUT-1013 (AC10): the AI backfill's candidates: READY, live, To-review, unapproved receipts this person uploaded on
+   * or after `since` (any profile) that no read is running for (not PENDING: an OCR read still running hands over to
+   * the AI itself). Newest first. The caller keeps those still missing date, total or vendor.
+   */
+  listAiBackfillCandidates(userId: string, since: Date): Promise<ExpenseReceiptRecord[]>;
   /**
    * MUT-514 (the re-read command): READY, live, To-review, unapproved receipts not being read now (not PENDING) whose
    * suggestion a server reader stamped (`server-ocr-…`), any profile, oldest first. The caller picks the generations.

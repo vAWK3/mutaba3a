@@ -1,3 +1,4 @@
+import type { ReceiptAiRequester } from '../../receipts/ai/opt-in.js';
 import pino from 'pino';
 import { expect } from 'vitest';
 import { createApp } from '../../app.js';
@@ -30,7 +31,7 @@ export const json = (body: unknown, headers: Record<string, string> = {}, method
 export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loose>;
 let seq = 0;
 
-export function harness(options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean } = {}) {
+export function harness(options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester } = {}) {
   const store = new MemoryLedgerStore();
   const logger = pino({ level: 'silent' });
   const clock = { now: new Date('2026-10-27T09:00:00Z') };
@@ -53,6 +54,9 @@ export function harness(options: { billingGate?: boolean; webauthn?: boolean; ma
     signupReview: { digest: createReviewDigest({ store, mailer, logger, now, to: 'ops@studio.example' }), supportAddress: 'help@studio.example' },
     billingGate: options.billingGate ?? false,
     ...(options.malafatDelegation ? { malafatDelegation: true } : {}),
+    // MUT-1013: AI receipt reading and the reader's door.
+    ...(options.receiptAi ? { receiptAi: true } : {}),
+    ...(options.receiptAiRequester ? { receiptAiRequester: options.receiptAiRequester } : {}),
   });
   return { app, store, clock, outbox };
 }
