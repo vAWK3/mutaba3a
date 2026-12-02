@@ -138,4 +138,18 @@ describe('passkey sign-in (MUT-115)', () => {
     expect(browser.cancel).toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(/didn’t match|do not match|match/i);
   });
+
+  it('MUT-1066: a ceremony that never settles ends in the password fallback and the spinner clears', async () => {
+    browser.startAuthentication.mockImplementation(() => new Promise(() => {}));
+    // The client gives up 10 s after the options' timeout; -9_990 makes that 10 ms.
+    const api = { 'POST /v1/passkey-challenges': () => ok({ ...CHALLENGE, publicKey: { ...CHALLENGE.publicKey, timeout: -9_990 } }, 201) };
+    const { user, api: calls } = signInPage(api);
+    const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That passkey didn’t work. Try again, or sign in with your password.');
+    expect(button).toHaveAttribute('aria-busy', 'false');
+    expect(button).toBeEnabled();
+    expect(browser.cancel).toHaveBeenCalled();
+    expect(calls.count('POST /v1/sessions/passkey')).toBe(0);
+  });
 });
