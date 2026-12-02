@@ -94,9 +94,9 @@ export function notFoundHtml(texts: readonly NotFoundText[], siteName: string): 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>${escapeHtml(`${first.title} · ${siteName}`)}</title>
     <style>
-      :root { color-scheme: light dark; --bg: #FCF6ED; --fg: #221B2D; --link: #5E439E; }
-      @media (prefers-color-scheme: dark) { :root { --bg: #221B2D; --fg: #FCF6ED; --link: #C8B7FF; } }
-      body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 2rem; padding: 2rem 1rem; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; text-align: center; }
+      :root { color-scheme: light dark; color: #221B2D; --bg: #FCF6ED; --link: #5E439E; }
+      @media (prefers-color-scheme: dark) { :root { color: #FCF6ED; --bg: #221B2D; --link: #C8B7FF; } }
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 2rem; padding: 2rem 1rem; background: var(--bg); font-family: system-ui, sans-serif; text-align: center; }
       h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
       a { color: var(--link); }
     </style>

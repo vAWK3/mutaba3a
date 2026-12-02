@@ -58,10 +58,10 @@ test('languages: Arabic at the root, others prefixed; the prefix splits back off
 
 test('registry: landing and legal pages in ar and en; terms versions prerendered but not in the sitemap', () => {
   const pages = sitePages({ termsVersions: ['2026-10-26', '2026-10-19'] });
-  assert.deepEqual(pages.map((p) => p.path), ['/', '/privacy', '/terms', '/terms/2026-10-26', '/terms/2026-10-19']);
+  assert.deepEqual(pages.map((p) => p.path), ['/', '/privacy', '/terms', '/partner-terms', '/terms/2026-10-26', '/terms/2026-10-19']);
   for (const p of pages) assert.deepEqual([...p.languages], [...LANDING_LANGUAGES]);
   assert.deepEqual(pages.filter((p) => p.inSitemap).map((p) => p.path), ['/', '/privacy', '/terms']);
-  assert.deepEqual(pages[3].vars, { version: '2026-10-26' });
+  assert.deepEqual(pages[4].vars, { version: '2026-10-26' });
   assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
 });
 
@@ -163,10 +163,10 @@ test('dictionaries: every landing page has a title and description in each of it
   const dir = join(ROOT, 'src/lib/i18n/translations');
   const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
   const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries });
-  assert.equal(plan.length, 8);
+  assert.equal(plan.length, 10);
   const files = plan.map((p) => p.file);
   assert.deepEqual(files, [
-    'index.html', 'en/index.html', 'privacy.html', 'en/privacy.html', 'terms.html', 'en/terms.html', 'terms/2026-10-26.html', 'en/terms/2026-10-26.html',
+    'index.html', 'en/index.html', 'privacy.html', 'en/privacy.html', 'terms.html', 'en/terms.html', 'partner-terms.html', 'en/partner-terms.html', 'terms/2026-10-26.html', 'en/terms/2026-10-26.html',
   ]);
   const version = plan.find((p) => p.urlPath === '/en/terms/2026-10-26');
   assert.match(version.head.title, /2026-10-26/);
