@@ -50,6 +50,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-582 (contract 2.18.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
+export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 

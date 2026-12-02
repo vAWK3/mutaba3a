@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 — Partner funnel analytics (MUT-582, epic MUT-579, contract 2.18.0, API patch)
+Stacked on MUT-580. Release-only telemetry (ADR-236); nothing sends from debug, dev or QA.
+- **Contract 2.18.0:** `partner_link_opened` (portal, cookieless), `partner_signup_attributed` (`referred`), `partner_page_viewed`, `partner_link_copied` (`method` copy | share | qr). `referred` is an event property: no client keeps person profiles (deviation from the plan, recorded in `docs/analytics/README.md`).
+- **Guard:** the two signed-out events join `COOKIELESS_PORTAL_EVENTS`; portal helpers `trackPartnerLinkOpened`, `trackPartnerSignupAttributed`, `trackPartnerPageViewed`, `trackPartnerLinkCopied`.
+- **API:** `POST /v1/account-setup` (SIGNUP) answers `referred: boolean` while `PARTNER_PROGRAM` is on (absent off; VOID reads false).
+- **PostHog:** dashboard "Partner funnel" (project 304889, test accounts filtered).
+- **Phone:** the Flutter allowlist entries ship on MUT-584's branch.
+- **Files.** `docs/analytics/{events.json,README.md}`, `src/lib/analytics/guard.ts`, `src/hosted/analytics/portalAnalytics.ts`, `server/src/routes/account-setup.ts`, `schemas.ts`, `openapi.yaml`.
+- **Tests.** `guard.test.ts`, `portalAnalytics.welcome.test.ts`, `analytics-taxonomy.test.ts` (2.18.0 pinned), `routes-partner-referred-flag.test.ts`.
+
 ## 2026-12-02 — Partner attribution, server (MUT-580, epic MUT-579, API 1.237.0-mut580, ADR-374)
 Server only, dark behind `PARTNER_PROGRAM` (default off). **Migration `20261202140000_mut580_partner_referrals`** (additive: `partner_links`, `referrals`, `account_setup_tokens.partnerLinkId`). Plan `.claude/designs/mut-579/plan.md` and the MUT-580 ticket.
 - **Partner flag** `partner_program` (features.ts) + env `PARTNER_PROGRAM`. `/v1/me.user.partner: true` for an active partner while it is on.
