@@ -105,7 +105,7 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     help: 'עזרה',
     helpCentre: 'מרכז העזרה',
     indexDescription: 'מספר הקצאה ורשות המסים, והמסמכים שמפיקים ללקוחות.',
-    signIn: 'כניסה',
+    signIn: 'התחברות',
     signup: 'פתיחת חשבון',
     signupShort: 'הרשמה',
     request: 'בקשת חשבון',

@@ -271,6 +271,33 @@ describe('vite.config', () => {
       expect(files['404.html']).toContain(ar.landing.seo.notFound.title);
       expect(() => seoFileSources('http://example.com', [])).toThrow(/MUTABA3A_PUBLIC_ORIGIN/);
     });
+
+    it('MUT-692: lists the help pages in their own languages and writes a 404 per language prefix', () => {
+      const t = (base: string, he: boolean) => ({ ar: `${base} ع`, en: `${base} en`, ...(he ? { he: `${base} עב` } : {}) });
+      const page = (slug: string, he: boolean) => ({
+        slug,
+        type: 'explainer' as const,
+        cluster: 'allocation' as const,
+        status: 'published' as const,
+        languages: he ? (['ar', 'en', 'he'] as const) : (['ar', 'en'] as const),
+        title: t('T', he),
+        description: t('D', he),
+        lead: t('L', he),
+        blocks: [],
+        sources: [],
+        citesRule: false,
+        related: [],
+      });
+      const help = { pages: [page('with-hebrew', true), page('without-hebrew', false)], languages: ['ar', 'en', 'he'] as const };
+      const files = seoFileSources('https://example.com', [], help as never);
+      expect(files['sitemap.xml']).toContain('<loc>https://example.com/he/help/with-hebrew</loc>');
+      expect(files['sitemap.xml']).not.toContain('<loc>https://example.com/he/help/without-hebrew</loc>');
+      expect(files['en/404.html']).toContain('href="/en/help"');
+      expect(files['he/404.html']).toContain('lang="he"');
+      expect(files['he/404.html']).toContain('href="/he/help"');
+      expect(files['404.html']).toContain('info@mtb3a.com');
+      expect(seoFileSources('https://example.com', [])['he/404.html']).toContain('href="/"');
+    });
   });
 
   describe('social preview (MUT-104)', () => {

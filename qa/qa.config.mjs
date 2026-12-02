@@ -66,6 +66,9 @@ export default {
         '!public/brand/malafat-mark*.svg',
         // MUT-674: the guide files are the portal's until MUT-678 builds the website's help pages from them.
         '!src/content/guides/**',
+        // MUT-692: the help centre is recorded on the built website (web-built.help), where its pages are prerendered
+        '!src/content/help/**',
+        '!src/pages/landing/help/**',
         '!src/**/__tests__/**',
         '!src/**/*.test.{ts,tsx}',
       ],
