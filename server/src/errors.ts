@@ -161,11 +161,17 @@ export const ERROR_CODES = {
   LINK_ORIGIN_LOOPBACK: 409,
   /** MUT-324: the terms version the client accepted (or none) is not the current one; `details.current` names it. */
   TERMS_VERSION_STALE: 409,
+  /** MUT-1072: the address sends receipts to another account already (VERIFIED there). Never says which account. */
+  SENDER_TAKEN: 409,
   /** MUT-1065: the partner terms are still a draft (the operator hasn't made them final); nobody can accept them yet. */
   TERMS_NOT_FINAL: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   VALIDATION_FAILED: 422,
+  /** MUT-1072: a disposable, relay or MTB3A address can't be a receipts sender. */
+  SENDER_ADDRESS_REFUSED: 422,
+  /** MUT-1072: the account already has SENDERS_PER_ACCOUNT_MAX live senders; `details.max`. */
+  SENDER_LIMIT: 422,
   IDEMPOTENCY_KEY_REUSED: 422,
   IDEMPOTENCY_KEY_REQUIRED: 422,
   /** MUT-360: a Stripe webhook body over 256 KB. */

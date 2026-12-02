@@ -19,6 +19,7 @@ import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
+import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -3311,6 +3312,11 @@ export interface LedgerStore {
   partners: PartnerRepository;
   /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
   billingInvoices: BillingInvoiceRepository;
+  /**
+   * MUT-1072 (epic MUT-1067): receipts-by-email senders, each an address a person verified, pointing to one profile. The
+   * person's own (sessionOnly); the intake (MUT-1073) matches a forward's sender beneath the guard.
+   */
+  receiptEmailSenders: ReceiptEmailSenderRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -6636,4 +6642,96 @@ export interface PlanLimitsRepository {
   /** The instant the person last saw plan-limit changes, or null (never). */
   seenAtOf(userId: string): Promise<Date | null>;
   markSeen(userId: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-1072 (epic MUT-1067): receipts-by-email senders -------------------
+
+/** One sender (receipt-email/senders.ts holds the rules). The address's key is unique among VERIFIED rows. */
+export interface ReceiptEmailSenderRecord {
+  id: string;
+  /** The account the address belongs to: its owner, or the accountant who added it for a client's profile. */
+  userId: string;
+  /** The profile its forwards file into. */
+  organizationId: string;
+  /** As typed, tidied (`displaySenderEmail`). */
+  email: string;
+  /** `senderEmailKey`: Gmail's dots, `+tags` and googlemail.com folded. */
+  emailKey: string;
+  status: SenderStatus;
+  disabledReason: SenderDisabledReason | null;
+  /**
+   * HMAC of the latest verification token (auth/sessions.ts sessionDigest); kept after verifying so a second open of the
+   * link answers "already confirmed" (it can't verify twice: only a PENDING row verifies). Null for the account email.
+   */
+  tokenDigest: string | null;
+  tokenExpiresAt: Date | null;
+  verifiedAt: Date | null;
+  /** The account's own sign-in email: added by the server, never deleted, only re-pointed. */
+  isAccountEmail: boolean;
+  /** The verification mail's language. */
+  locale: UserLocale;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewReceiptEmailSender {
+  userId: string;
+  organizationId: string;
+  email: string;
+  emailKey: string;
+  locale: UserLocale;
+  /** PENDING with a token, or VERIFIED (the account email) with none. */
+  verified: boolean;
+  tokenDigest: string | null;
+  tokenExpiresAt: Date | null;
+  isAccountEmail: boolean;
+  at: Date;
+  /** Live senders the account may hold (SENDERS_PER_ACCOUNT_MAX). */
+  max: number;
+}
+
+export type AddReceiptEmailSenderResult =
+  | { kind: 'created'; sender: ReceiptEmailSenderRecord }
+  /** The account already has a live sender with this key. */
+  | { kind: 'exists'; sender: ReceiptEmailSenderRecord }
+  /** Another account holds the key VERIFIED. */
+  | { kind: 'taken' }
+  | { kind: 'limit'; count: number };
+
+export type VerifyReceiptEmailSenderResult =
+  | { kind: 'verified'; sender: ReceiptEmailSenderRecord }
+  /** No sender with this token (unknown, replaced by a resend, removed), or one that is paused. */
+  | { kind: 'not_found' }
+  /** The link was used already: the sender is VERIFIED. */
+  | { kind: 'already'; sender: ReceiptEmailSenderRecord }
+  | { kind: 'expired'; sender: ReceiptEmailSenderRecord }
+  /** Another account verified the key first. */
+  | { kind: 'taken'; sender: ReceiptEmailSenderRecord };
+
+export interface ReceiptEmailSenderRepository {
+  /** The account's senders, every status, oldest first. */
+  listForUser(userId: string): Promise<ReceiptEmailSenderRecord[]>;
+  /** Live senders of other accounts pointing to these profiles (an accountant's, on a client's books), oldest first. */
+  listOthersForOrganizations(userId: string, organizationIds: readonly string[]): Promise<ReceiptEmailSenderRecord[]>;
+  getById(id: string): Promise<ReceiptEmailSenderRecord | null>;
+  findByTokenDigest(tokenDigest: string): Promise<ReceiptEmailSenderRecord | null>;
+  /** The VERIFIED sender with this key, whichever account holds it (the intake's match, MUT-1073). */
+  findVerifiedByKey(emailKey: string): Promise<ReceiptEmailSenderRecord | null>;
+  /**
+   * One transaction, under a lock on the account: refuses a key another account holds VERIFIED (`taken`), returns the
+   * account's own live sender with the key (`exists`), refuses past `max` live senders (`limit`), else inserts.
+   */
+  add(input: NewReceiptEmailSender): Promise<AddReceiptEmailSenderResult>;
+  /** A fresh token for a PENDING sender (resend); null when it isn't PENDING any more. */
+  reissue(input: { id: string; tokenDigest: string; tokenExpiresAt: Date; at: Date }): Promise<ReceiptEmailSenderRecord | null>;
+  /** PENDING with an unexpired token → VERIFIED (single use: a VERIFIED row answers `already`), in one transaction. */
+  verify(input: { tokenDigest: string; at: Date }): Promise<VerifyReceiptEmailSenderResult>;
+  /** Points the sender at another profile; a sender paused for access comes back as it was (VERIFIED or PENDING). */
+  setProfile(input: { id: string; organizationId: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
+  /** Pauses a live sender (access lost); null when there was none. */
+  disable(input: { id: string; reason: SenderDisabledReason; at: Date }): Promise<ReceiptEmailSenderRecord | null>;
+  /** Un-pauses a sender paused for access that had been verified; `taken` when another account verified the key meanwhile. */
+  restore(input: { id: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
+  /** Deletes the sender (never the account email: the route refuses it). */
+  remove(id: string): Promise<boolean>;
 }

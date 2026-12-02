@@ -254,6 +254,8 @@ model Organization {
   vatPeriodRecords VatPeriodRecord[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
+  /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
+  receiptEmailSenders ReceiptEmailSender[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills            Bill[]
   billPayments     BillPayment[]
@@ -438,6 +440,8 @@ model User {
   /// MUT-308: bills and bill payments this person entered (SET NULL when the account is deleted).
   bills               Bill[]
   billPayments        BillPayment[]
+  /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
+  receiptEmailSenders ReceiptEmailSender[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
   inboxEntries        InboxEntry[]
   /// MUT-131: this person's idempotency claims for organization-independent writes.
@@ -3242,4 +3246,39 @@ model PlanLimitChange {
 
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
+}
+
+/// MUT-1072 (epic MUT-1067): a receipts-by-email sender, an address a person verified by a mailed link, pointing to one
+/// profile its forwards file into (server/src/receipt-email/senders.ts). Two partial unique indexes live in the
+/// migration only (Prisma can't express them): a key is VERIFIED on at most one row ("one address belongs to one
+/// account"), and an account holds a key at most once among its live (not DISABLED) rows.
+model ReceiptEmailSender {
+  id              String       @id @default(uuid()) @db.Uuid
+  /// The account the address belongs to: its owner, or the accountant who added it for a client's profile.
+  userId          String       @db.Uuid
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// As typed, tidied (NFKC, trimmed, lower-case).
+  email           String       @db.VarChar(320)
+  /// The match key: Gmail's dots, +tags and googlemail.com folded (receipt-email/senders.ts senderEmailKey).
+  emailKey        String       @db.VarChar(320)
+  /// PENDING | VERIFIED | DISABLED (closed in code).
+  status          String       @db.VarChar(10)
+  /// NO_ACCESS | READ_ONLY while DISABLED; else NULL.
+  disabledReason  String?      @db.VarChar(16)
+  /// HMAC of the latest verification token with the session pepper (kept once verified, so a second open answers
+  /// "already confirmed"; only PENDING verifies); NULL for the account email.
+  tokenDigest     String?      @unique @db.VarChar(64)
+  tokenExpiresAt  DateTime?
+  verifiedAt      DateTime?
+  isAccountEmail  Boolean      @default(false)
+  locale          String       @db.VarChar(5)
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([emailKey])
+  @@map("receipt_email_senders")
 }

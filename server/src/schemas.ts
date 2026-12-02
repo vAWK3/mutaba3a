@@ -655,15 +655,18 @@ const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ des
 /** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
 const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
 
+/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.245.0-mut1072. */
+const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.245.0-mut1072.' });
+
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -749,7 +752,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema }),
       }),
     ),
   })
@@ -2408,6 +2411,8 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.245.0-mut1072. */
+    emailReceipts: z.boolean().optional(),
   })
   .openapi('SelfServiceDoors');
 
@@ -6491,8 +6496,8 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). */
-    meter: z.enum(['documents', 'scans', 'ai_reads']),
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.245.0-mut1072). */
+    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
     level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
@@ -7078,3 +7083,76 @@ export const PartnerReportQuerySchema = z.object({
   /** MUT-1020: only referrals of this source (the organic baseline is unaffected). Additive since 1.242.0-mut1019. */
   source: ReferralSourceSchema.optional(),
 });
+
+// ---- MUT-1072 (epic MUT-1067): receipts by email, the senders ----------------------------------------------------
+
+export const ReceiptEmailSenderSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** As typed, tidied. */
+    email: z.string(),
+    /** The profile this address's forwards file into. */
+    profileId: z.string().uuid(),
+    /**
+     * pending: waiting for the link (72 h); expired: the link ran out (Resend); verified: files; paused: the profile is
+     * no longer writable for its owner (`pausedReason`), so nothing files until it is re-pointed or access comes back.
+     */
+    status: z.enum(['pending', 'expired', 'verified', 'paused']),
+    pausedReason: z.enum(['no_access', 'read_only']).nullable(),
+    verifiedAt: z.string().datetime().nullable(),
+    /** The account's sign-in email: can't be removed, only re-pointed. */
+    isAccountEmail: z.boolean(),
+    /** False for an address another account added for one of your profiles (your accountant's); you may remove it, not change it. */
+    mine: z.boolean(),
+    /** Who added it, when it isn't yours; null on your own. */
+    addedBy: z.object({ name: z.string() }).nullable(),
+  })
+  .openapi('ReceiptEmailSender');
+
+export const ReceiptEmailSchema = z
+  .object({
+    /** Where to forward: receipts@mtb3a.com. */
+    address: z.string(),
+    /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
+    senders: z.array(ReceiptEmailSenderSchema),
+    /** Live senders an account may hold. */
+    maxSenders: z.number().int(),
+    /** Whether the plan of the profile shown includes receipts by email (Solo, Business, Firm). False: show See plans. */
+    available: z.boolean(),
+    /** Emailed receipts this Asia/Jerusalem month for the payer of the profile shown, against their plan's cap (0 on Starter). */
+    month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
+    /** When the last email was received; null until MUT-1073 files one. */
+    lastReceivedAt: z.string().datetime().nullable(),
+    /** Gmail's forwarding confirmations waiting for you (MUT-1088); empty until then. */
+    gmailConfirmations: z.array(z.object({ email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
+  })
+  .openapi('ReceiptEmail');
+
+export const ReceiptEmailQuerySchema = z.object({
+  /** One profile's view: yours, or a client's you hold an active accountant grant on (only your own addresses for it). Absent: your account's default. */
+  profileId: z.string().uuid().optional().openapi({ param: { name: 'profileId', in: 'query' } }),
+});
+
+export const AddReceiptEmailSenderRequestSchema = z
+  .object({
+    email: z.string().trim().max(254).email(),
+    profileId: z.string().uuid(),
+    /** The verification mail's language; yours when omitted. */
+    locale: UserLocaleSchema.optional(),
+  })
+  .openapi('AddReceiptEmailSenderRequest');
+
+export const PatchReceiptEmailSenderRequestSchema = z.object({ profileId: z.string().uuid() }).openapi('PatchReceiptEmailSenderRequest');
+
+export const ReceiptEmailSenderParamSchema = z.object({ senderId: z.string().uuid().openapi({ param: { name: 'senderId', in: 'path' } }) });
+
+export const VerifyReceiptEmailSenderRequestSchema = z.object({ token: z.string().min(16).max(128) }).openapi('VerifyReceiptEmailSenderRequest');
+
+export const VerifyReceiptEmailSenderResponseSchema = z
+  .object({
+    /** confirmed: it files from now; already: it was confirmed before; expired: ask for a new link in the app; in_use: another account confirmed this address first. */
+    state: z.enum(['confirmed', 'already', 'expired', 'in_use']),
+    email: z.string().nullable(),
+    profileName: z.string().nullable(),
+  })
+  .openapi('VerifyReceiptEmailSenderResponse');

@@ -112,6 +112,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-782: a VAT period that ended on a day; the existing calendar art only (no new header drawn).
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).
+  'receipt-sender-verify': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

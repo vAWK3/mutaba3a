@@ -8125,3 +8125,19 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 **Consequences:** Chromium is part of the local release build (about 30–60 s). The legacy Netlify host still serves the same pages; canonical tags point at the apex (tech debt until the `redirect` stage). The gate's `locales: ['ar','en']` must accept a locale only some pages have before MUT-692 ships Hebrew pages. Search Console verification and sitemap submission are an operator step (before-release.md).
 
 **Alternatives considered:** Vite SSR with `hydrateRoot` (every landing component SSR-safe first; real regression risk on the signup pages); static HTML for help pages only (leaves the Arabic home unrendered).
+
+
+## ADR-380: Receipts-by-Email Senders: Verified Addresses, One Account per Address, and the Accountant's One Write (MUT-1072, epic MUT-1067)
+
+**Date:** 2026-12-03
+**Status:** Accepted (planner's plan MUT-1067 D4, D7, D8; Basel's caps and accountant pick of 2026-12-02). The inbound provider and the D3 sender rules are the spike's ADR draft (spike-1068.md §8), to be recorded with MUT-1073.
+
+**Decisions:**
+1. **Sender = a verified address pointing to one profile** (`receipt_email_senders`). A link mailed to the address (token in the `#fragment`, HMAC-digested with the session pepper, 72 h, single use) confirms it; nothing it forwards files before. The account's own sign-in email is an implicit VERIFIED sender, made on the first read once that email is verified; it can be re-pointed, never removed.
+2. **One address, one account**, on a key that folds Gmail's dots, `+tags` and googlemail.com (spike §9): a partial unique index allows one VERIFIED row per key. PENDING rows hold nothing, so nobody can squat an address by adding it and never confirming; the second confirm of the same key answers `in_use`. 409 `SENDER_TAKEN` never names the other account.
+3. **Accountant write exception (amends ADR-245 D2 narrowly).** An accountant with an ACTIVE grant on a client's profile may add their own addresses pointing to it, and nothing else: the receipts land in the owner's To review, the plan and meter are the client payer's, and the owner sees "Added by" and may remove them. The rows are the accountant's (sessionOnly on their own session), so the read-only store guard on the client's profile is untouched.
+4. **Losing access pauses, lazily.** A sender whose owner can no longer write to its profile (membership gone, grant ended, read-only role) is set DISABLED (`NO_ACCESS` / `READ_ONLY`) when the senders are next read and before every filing (`receipt-email/access.ts liveSenderFor`, MUT-1073), and comes back when access does. No hooks in every membership, grant and role path: one check every path meets. A deleted profile or account takes its senders (ON DELETE CASCADE; the purge catalog lists the table).
+5. **Meter as data.** Usage kind `EMAIL_RECEIPT`, meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (Starter 0, Solo 50, Business 200, Firm 1000; MUT-950 data). Always a hard cap, never gifted; Starter must stay 0. Only Solo, Business and Firm payers may add senders (403 `PLAN_REQUIRED`), as for AI reads (legacy Freelancer included in "no").
+6. **Flags.** `EMAIL_RECEIPTS` (dark-launch 404), per-account feature `email_receipts` (stage 2), `EMAIL_RECEIPTS_ALL_PAID` (stage 3, also the self-service door `emailReceipts`).
+
+**Alternatives considered:** a unique index on every live row (lets a stranger block an address with an unconfirmed add); hooks in each access path (misses operator and future paths); a separate accountant guard class for sender writes (the rows are the accountant's own, so `sessionOnly` already fits).

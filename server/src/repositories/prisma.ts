@@ -8,6 +8,7 @@ import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
+import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
@@ -4592,6 +4593,8 @@ export class PrismaLedgerStore implements LedgerStore {
 
   // ---- MUT-580 (ADR-374): partner links and referrals ----
   readonly partners = prismaPartners(() => this.prisma);
+  // MUT-1072 (epic MUT-1067): receipts-by-email senders.
+  readonly receiptEmailSenders = prismaReceiptEmailSenders(() => this.prisma);
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);

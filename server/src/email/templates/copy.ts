@@ -1449,6 +1449,40 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
   }),
 };
 
+/**
+ * MUT-1072 (epic MUT-1067): confirm an address for receipts by email (copy deck §9.1). Who added it, the profile its
+ * forwards file into, how long the link works.
+ */
+const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
+  ar: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `أكِّد ${email} لإيصالات متابعة`,
+    preheader: `الرابط صالح ${hours} ساعة.`,
+    headline: 'أكِّد هذا العنوان',
+    intro: [[`أضاف ${ownerName} هذا العنوان لإرسال الإيصالات إلى «${profileName}».`]],
+    details: [{ label: 'الملف', value: profileName }],
+    action: { label: 'أكِّد العنوان', href: link },
+    outro: [[`الرابط صالح ${hours} ساعة. إن لم يكن هذا طلبك، تجاهل هذه الرسالة.`]],
+  }),
+  en: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `Confirm ${email} for MTB3A receipts`,
+    preheader: `The link works for ${hours} hours.`,
+    headline: 'Confirm this address',
+    intro: [[`${ownerName} added this address to send receipts to ${profileName}.`]],
+    details: [{ label: 'Profile', value: profileName }],
+    action: { label: 'Confirm address', href: link },
+    outro: [[`The link works for ${hours} hours. Not you? Ignore this email.`]],
+  }),
+  he: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `אישור ${email} לקבלות ב-MTB3A`,
+    preheader: `הקישור בתוקף ${hours} שעות.`,
+    headline: 'אישור הכתובת',
+    intro: [[`${ownerName} הוסיפו את הכתובת הזו לשליחת קבלות אל «${profileName}».`]],
+    details: [{ label: 'פרופיל', value: profileName }],
+    action: { label: 'אישור הכתובת', href: link },
+    outro: [[`הקישור בתוקף ${hours} שעות. לא ביקשתם? אפשר להתעלם מהמייל.`]],
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1480,4 +1514,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
+  'receipt-sender-verify': receiptSenderVerify,
 };
