@@ -197,11 +197,43 @@ features:
       - The amount's note reads "The receipt says GBP 0.18. Pick its currency."
       - Approve is refused with "Pick the currency of this receipt"; nothing is sent
       - After the pick, POST /v1/receipts/{id}/approve carries the chosen currency
+  - id: ai-opt-in-fills
+    title: A paid person whose receipt OCR left half empty presses Read in the review, and the vendor, amount, currency and category fill, marked to check (MUT-1011)
+    tier: secondary
+    tickets: [MUT-1011]
+    paths:
+      - src/hosted/components/ReceiptAiOffer.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/lib/receiptSuggestion.ts
+      - src/hosted/data/receiptAi.ts
+    steps:
+      - Open a receipt the OCR read only a date from, as a person on Solo
+      - See the "Fill the gaps with AI" offer, press Read
+      - Check the filled fields, then Approve and file
+    expect:
+      - PUT /v1/me/receipt-ai carries on:true and the receipt's id as readFirst
+      - Vendor, amount and currency fill and say "From the receipt — check it"; the category is picked; the offer is gone
+      - Approve sends the vendor, amount and category the person saw
+  - id: ai-switch
+    title: Not now hides the offer for good, and You › App has the "Read receipts with AI" switch with the month's count (MUT-1011)
+    tier: secondary
+    tickets: [MUT-1011]
+    paths:
+      - src/hosted/components/ReceiptAiSwitchRow.tsx
+      - src/hosted/components/ReceiptAiOffer.tsx
+      - src/hosted/pages/you/YouApp.tsx
+    steps:
+      - Open the half-empty receipt as a person on Solo and press Not now
+      - Open You › App and see the switch off
+      - Turn it on
+    expect:
+      - POST /v1/me/receipt-ai/offer-dismissed is sent once; no read is made
+      - The switch turns on (PUT /v1/me/receipt-ai {on:true}) and the row says "3 of 100 this month"
   - id: ai-fills-missing
     title: For a person who turned AI reading on, a receipt OCR left without a vendor and a date comes back with both filled from the receipt, marked to check (MUT-1009)
     tier: secondary
     tickets: [MUT-1009]
-    # The portal's review treatment and the toggle are MUT-1011's, which writes the spec; manual until then.
+    # Needs the local QA API with RECEIPT_AI and RECEIPT_AI_FAKE (not in the QA config); the portal side is ai-opt-in-fills.
     manual: true
     paths:
       - server/src/receipts/ai/**

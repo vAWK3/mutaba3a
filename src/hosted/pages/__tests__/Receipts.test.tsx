@@ -760,3 +760,112 @@ describe('a known vendor’s currency and VAT on review (MUT-303)', () => {
     expect(seen.body).not.toHaveProperty('vat');
   });
 });
+
+/** MUT-1011 (epic MUT-1006): AI reading in the review, on the offer, the fields it fills, its category and a replaced total. */
+describe('AI reading in the review (MUT-1011)', () => {
+  const OFFER = 'Fill the gaps with AI';
+  const ai = <T,>(value: T, confidence = 0.9) => ({ value, source: 'ai' as const, confidence });
+  const ocr = <T,>(value: T, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
+  const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
+  const aiMe = (receiptAi: unknown) => () =>
+    ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), ...(receiptAi ? { receiptAi } : {}) });
+  /** OCR found a total and a date but no vendor. */
+  const gap = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), totalMinor: ocr('8420'), currency: ocr('ILS') };
+
+  it('offers the read on a gap, and Read turns AI on for this receipt, collapses the offer and asks the receipt again', async () => {
+    let body: unknown = null;
+    let reads = 0;
+    const { api } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested: gap })],
+      routes: {
+        'GET /v1/me': aiMe(aiState()),
+        [`GET /v1/receipts/${R1}`]: () => {
+          reads += 1;
+          return ok(plain(receipt(R1, { suggested: gap, reading: reads > 1 ? 'pending' : null })));
+        },
+        'PUT /v1/me/receipt-ai': ({ body: sent }) => {
+          body = sent;
+          return ok(aiState({ on: true, offer: false }));
+        },
+      },
+    });
+    const offer = await screen.findByRole('group', { name: OFFER });
+    expect(within(offer).getByText('Receipts with missing fields go to Google Cloud Vertex AI (EU).')).toBeInTheDocument();
+    fireEvent.click(within(offer).getByRole('button', { name: 'Read' }));
+    await waitFor(() => expect(body).toEqual({ on: true, readFirst: R1 }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
+    expect(await screen.findByText('Reading the receipt…')).toBeInTheDocument();
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(1);
+  });
+
+  it('Not now answers once and hides the offer', async () => {
+    const { api } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested: gap })],
+      routes: { 'GET /v1/me': aiMe(aiState()), 'POST /v1/me/receipt-ai/offer-dismissed': () => ok(aiState({ offer: false })) },
+    });
+    const offer = await screen.findByRole('group', { name: OFFER });
+    fireEvent.click(within(offer).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
+    expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(1);
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
+  });
+
+  it.each([
+    ['the server says no offer (answered, on, at the cap)', aiState({ offer: false }), gap],
+    ['Starter: AI is not available', aiState({ available: false, offer: false }), gap],
+    ['no receiptAi in /v1/me', null, gap],
+    ['OCR read everything with a confident total', aiState(), { ...gap, vendorName: ocr('Cafe') }],
+  ])('no offer when %s', async (_label, receiptAi, suggestion) => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: suggestion })], routes: { 'GET /v1/me': aiMe(receiptAi) } });
+    await screen.findByLabelText(/Amount/);
+    expect(screen.queryByRole('group', { name: OFFER })).toBeNull();
+  });
+
+  it('no offer while the receipt is still being read', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'pending' })], routes: { 'GET /v1/me': aiMe(aiState()) } });
+    await screen.findByText('Reading the receipt…');
+    expect(screen.queryByRole('group', { name: OFFER })).toBeNull();
+  });
+
+  it('a field the AI read is prefilled, editable, and says to check it; its category is prefilled with the autofill underline', async () => {
+    const aiRead = { readerVersion: 'ai-haiku55-1', date: ai('2026-10-24'), totalMinor: ai('8420'), currency: ai('ILS'), vendorName: ai('Cafe Yafa'), categoryId: ai(GROCERIES, 0.8) };
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: aiRead })] });
+    const amount = await screen.findByLabelText(/Amount/);
+    expect(amount).toHaveValue('84.20');
+    expect(screen.getByLabelText('Vendor')).toHaveValue('Cafe Yafa');
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt — check it');
+    expect(document.querySelector('[data-hint-for="vendor"]')).toHaveTextContent('From the receipt — check it');
+    expect(screen.getByLabelText(/Category/)).toHaveValue(GROCERIES);
+    expect(document.querySelector('[data-hint-for="category"]')).toHaveTextContent(/^From the receipt$/);
+    expect(document.querySelector('[data-autofill="category"]')).not.toBeNull();
+    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: 'My cafe' } });
+    expect(screen.getByLabelText('Vendor')).toHaveValue('My cafe');
+  });
+
+  it('a late AI total replaces the unsure OCR one while untouched, and says to check it; a touched amount is kept', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const net = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), vendorName: ocr('Cafe'), totalMinor: ocr('15670', 0.7), currency: ocr('ILS', 0.8) };
+    const replaced = { ...net, readerVersion: 'ai-haiku55-1', totalMinor: ai('18490', 0.95) };
+    const state = { current: receipt(R1, { reading: 'pending', suggested: net }) };
+    portal(`${BASE}/${R1}`, { receipts: [state.current], routes: { 'GET /v1/me': aiMe(aiState({ on: true, offer: false })), [`GET /v1/receipts/${R1}`]: () => ok(plain(state.current)) } });
+    expect(await screen.findByLabelText(/Amount/)).toHaveValue('156.70');
+    state.current = receipt(R1, { reading: 'done', suggested: replaced });
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue('184.90'));
+    expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt — check it');
+  });
+
+  it('a late AI total never replaces an amount the person typed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const net = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), vendorName: ocr('Cafe'), totalMinor: ocr('15670', 0.7), currency: ocr('ILS', 0.8) };
+    const state = { current: receipt(R1, { reading: 'pending', suggested: net }) };
+    portal(`${BASE}/${R1}`, { receipts: [state.current], routes: { 'GET /v1/me': aiMe(aiState({ on: true, offer: false })), [`GET /v1/receipts/${R1}`]: () => ok(plain(state.current)) } });
+    const amount = await screen.findByLabelText(/Amount/);
+    fireEvent.change(amount, { target: { value: '150.00' } });
+    state.current = receipt(R1, { reading: 'done', suggested: { ...net, totalMinor: ai('18490', 0.95) } });
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await waitFor(() => expect(screen.queryByText('Reading the receipt…')).toBeNull());
+    expect(screen.getByLabelText(/Amount/)).toHaveValue('150.00');
+  });
+});
+
