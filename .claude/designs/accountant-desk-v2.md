@@ -59,12 +59,24 @@ A place to set a phone number, in two spots:
 
 Personal data: not logged, not in analytics, erased with the account, included in the owner's records export. API: additive `phone` on `/v1/me` user and `PATCH /v1/me`, `contactPhone` on the client row and `PATCH /v1/clients/{profileId}`; contract bump. Phone app gets the same field.
 
+## Part E: the phone app and iPad (Flutter; **variation 1, Master and detail**, chosen by Basel 2026-12-02)
+
+Wireframes: Flutter repo `docs/spikes/accountant-desk-ipad-phone-wireframes.html`. Same rules as the portal (urgency order, three statuses, filing and status chips, counts since last filed, Contact, no totals). This overrides the 2026-11-29 decision that accountant iPad work waits for demand (MUT-976): accountants are in scope for iPad now, as a two-pane layout of the same screens.
+
+- **Phone, two screens.** *List*: the one-line triage rows (edge, name, "N invoices · N receipts (· N can't claim)", the urgent pill) under the filing and status chips. *Client page* (push): contact with Email and Call (Add phone when none; the accountant's note via `PATCH /v1/clients/{profileId}`), the status line with the existing period action (Ask for more / Confirm filed through the VAT review route), three count tiles, and Entries | Invoices tabs (Invoices read-only, hidden when the owner lacks invoicing).
+- **iPad landscape (width >= 700pt).** List left (about 290pt), the client page right, selection kept across filter changes; the first urgent client is selected on open.
+- **iPad portrait.** The list full width; a client slides over from the trailing edge (about 62% width) with a scrim; closing returns to the list.
+- **Right to left.** Every edge, slide-over and chevron follows the reading direction.
+- **Data.** The same `GET /v1/clients` desk fields (API 1.231.0-mut762) and `GET /v1/clients/vat-periods`; no new API.
+- **Scope.** Edit, issue and any write for a client stay Part C.
+
 ## QA scenarios (Phase 5, for A, B and D)
 
 - *Desk is ordered by urgency*: with clients in all three states, the late or waiting ones come first and clear ones fade.
 - *Filter by filing period*: Monthly keeps only monthly clients; combined with a status chip it narrows further.
 - *Counts*: a client with invoices and receipts since the last filed period shows both counts; filing the period resets them.
 - *Contact*: email shows; a phone set by the client shows; with none, the accountant adds one and the desk shows it.
+- *Phone and iPad (iOS)*: the desk lists clients by urgency; a tap opens the client page with Call and Email and the counts; on iPad landscape the client opens beside the list and on portrait slides over it; Invoices is read-only.
 - *Invoices in the book*: open a client's Invoices, see the issued documents, open one; there is no issue or cancel control.
 
 ## Impact
