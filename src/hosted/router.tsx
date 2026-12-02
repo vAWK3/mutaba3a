@@ -7,6 +7,7 @@ import { SetupPage } from './pages/auth/SetupPage';
 import { MalafatOfficePage } from './pages/auth/malafat/MalafatOfficePage';
 import { MalafatReturnPage } from './pages/auth/malafat/MalafatReturnPage';
 import { SignupPage } from './pages/auth/SignupPage';
+import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
 import { ReceivePage } from './pages/carry-over/ReceivePage';
@@ -67,6 +68,7 @@ import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
 import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
+import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -152,6 +154,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   /** MUT-368: the two self-service doors, public like sign-in; each asks GET /v1/self-service whether it is open. */
   const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage });
+  /** MUT-1019: a partner's link; public, signed-out only, the code only in memory. */
+  const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/join/$code', component: JoinPage });
   const recoverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/recover', component: RecoverPage });
 
   /** MUT-291: public like sign-in. The old address's carry-over page, and the new address's receiver. */
@@ -626,12 +630,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorUsagePage />}</OperatorPage>,
   });
 
+  /** MUT-1020 (epic MUT-579): the partner funnel, after Usage; the server answers 404 while PARTNER_PROGRAM is off. */
+  const operatorPartnersRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/partners',
+    component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
     malafatRoute,
     malafatReturnRoute,
     signupRoute,
+    joinRoute,
     recoverRoute,
     carryOverRoute,
     carryOverReceiveRoute,
@@ -649,6 +662,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBookRoute,
       operatorRoute,
       operatorUsageRoute,
+      operatorPartnersRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

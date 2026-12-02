@@ -392,7 +392,7 @@ variable "android_sha256_fingerprints" {
 variable "server_ocr_enabled" {
   description = "MUT-441: the receipt-ocr service, its locked network, the receipt-reads queue, the 5-minute sweep and their service accounts, and SERVER_OCR=true plus OCR_URL, READ_QUEUE, API_ORIGIN, READ_INVOKER_SA and SWEEP_INVOKER_SA on the API. false (default) = none of it exists and the API gets SERVER_OCR=false. Even on, a receipt reads only for an uploader granted receipt_reading in the operator console. First apply after MUT-487's project move (docs/operations/before-release.md)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # MUT-791: bank statements (bank_statements.tf).
@@ -406,7 +406,7 @@ variable "bank_statements_enabled" {
 variable "receipt_ai_enabled" {
   description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "receipt_ai_model" {
@@ -610,6 +610,17 @@ variable "open_signup" {
   }
 }
 
+variable "device_signup" {
+  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.device_signup || (var.self_signup_enabled && var.open_signup)
+    error_message = "device_signup needs self_signup_enabled and open_signup: the server refuses DEVICE_SIGNUP without SELF_SIGNUP_ENABLED and OPEN_SIGNUP."
+  }
+}
+
 variable "plan_checkout" {
   description = "MUT-702 Part B (ADR-288): sets PLAN_CHECKOUT=true: Solo, Business and Firm are on sale through Stripe Checkout (GET /v1/billing plans), and Starter's limit refusals offer the upgrade. false (default) = only the legacy Freelancer Checkout. Turn on with MUT-703, after the live catalog run (npm run billing:plans -- --apply --live)."
   type        = bool
@@ -618,6 +629,12 @@ variable "plan_checkout" {
 
 variable "accountant_provisioning" {
   description = "MUT-764..767 (ADR-292, 294, 295, 300): sets ACCOUNTANT_PROVISIONING=true: an operator-approved accountant creates a customer's account (POST /v1/accountant/customers), with the claim code, fresh links, the activation Checkout (also needs plan_checkout) and the daily unclaimed-sweep job (reminders, removal at 60 days). false (default) = those routes answer 404 and no sweep job exists; the operator can still approve an accountant ahead. Turn on only after the portal desk and claim page are live, TD-361 is settled in Stripe test mode and the restricted key allows Customers search (docs/operations/before-release.md, Switch rollout stage 5)."
+  type        = bool
+  default     = false
+}
+
+variable "partner_program" {
+  description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool
   default     = false
 }

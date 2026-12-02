@@ -1,0 +1,122 @@
+app: portal-selfservice
+area: partners
+title: The accountant partner program on the live API (links, attribution, the operator's view)
+tier: secondary
+# MUT-580 (epic MUT-579, ADR-374, plan .claude/designs/mut-579/plan.md): a partner's /join link and the referral every
+# new account made through it gets. The /join page (MUT-1019) and the Partner tab in Client books (MUT-583) are below,
+# the operator's Partners page (MUT-1020) is in operator.yaml.
+paths:
+  - src/hosted/pages/join/**
+  - src/hosted/pages/auth/SignupPage.tsx
+  - src/hosted/pages/auth/EmailLinkForm.tsx
+  - server/src/partners/attribution.ts
+  - server/src/partners/codes.ts
+  - server/src/partners/program.ts
+  - server/src/partners/sweep.ts
+  - server/src/routes/partner.ts
+  - server/src/routes/operator-partners.ts
+  - server/src/repositories/memory-partners.ts
+  - server/src/repositories/prisma-partners.ts
+  - server/src/email/domains/shared-domain.ts
+  - server/src/partners/view.ts
+  - src/hosted/pages/client-books/Partner*.tsx
+  - src/hosted/pages/client-books/partnerRules.ts
+  - src/hosted/data/partnerQueries.ts
+features:
+  - id: partner-attribution
+    title: The operator makes an accountant a partner; a new person signs up through his /join link; the operator sees the referral and its source
+    tier: secondary
+    tickets: [MUT-580]
+    paths:
+      - server/src/partners/program.ts
+      - server/src/routes/partner.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/routes/self-service.ts
+      - server/src/routes/account-setup.ts
+    steps:
+      - The operator turns the partner program on for an accountant
+      - The accountant reads his partner link
+      - A new person signs up through /join/<code> and finishes the setup link
+      - The operator opens the new account's partner facts
+    expect:
+      - The accountant's link is /join/<code>, the code opens ({valid:true}), his counts are all 0
+      - The person's account is created as usual
+      - Referral source PARTNER_LINK, status SIGNED_UP, the accountant named; the accountant's counts show 1 signed up
+  - id: join-link
+    title: A client opens a partner's /join link, signs up, and the operator sees the referral
+    tier: secondary
+    tickets: [MUT-1019]
+    paths:
+      - src/hosted/pages/join/JoinPage.tsx
+      - src/hosted/pages/auth/SignupPage.tsx
+      - src/hosted/pages/auth/EmailLinkForm.tsx
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/session/SessionBridge.tsx
+    steps:
+      - Open /join/<code> signed out on a 375 px phone
+      - Complete the sign-up
+      - The operator opens the new account's partner facts
+    expect:
+      - Create your account with "Invited by your accountant" above the title, the email focused, the store links below the form, no cookie or storage written, no horizontal scroll
+      - The account is created as usual
+      - Referral source PARTNER_LINK, status SIGNED_UP, the partner named
+  - id: join-link-rotated
+    title: A rotated link opens the plain sign-up, nobody attributed
+    tier: secondary
+    tickets: [MUT-1019, MUT-1020]
+    paths:
+      - src/hosted/pages/join/JoinPage.tsx
+      - src/hosted/pages/operator/OperatorPartnerDrawer.tsx
+    steps:
+      - The operator presses New link in the partner's drawer and waits out the Undo
+      - Open the old /join link signed out and sign up
+    expect:
+      - The rotation is sent after the Undo window and answers 200
+      - The page shows Create your account with no invitation and no error; the partner's counts stay at the one referral he had before
+  - id: partner-area
+    title: A partner opens the Partner tab, accepts the terms, copies his link; a client signs up through it and the counts show 1
+    tier: secondary
+    tickets: [MUT-583, MUT-585]
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+      - src/hosted/pages/client-books/PartnerTab.tsx
+      - src/hosted/pages/client-books/PartnerLinkBar.tsx
+      - src/hosted/pages/client-books/PartnerQrOverlay.tsx
+      - src/hosted/pages/client-books/PartnerTermsCard.tsx
+      - src/hosted/pages/client-books/partnerRules.ts
+      - src/hosted/pages/client-books/DeskBadge.tsx
+      - src/hosted/data/partnerQueries.ts
+      - server/src/partners/view.ts
+      - server/src/routes/partner.ts
+      - server/src/routes/accountants.ts
+    steps:
+      - The operator turns the partner program on for an accountant
+      - He opens Client books › Partner
+      - He accepts the terms
+      - He copies the link
+      - He opens the QR code full screen and downloads it
+      - A client signs up through the link
+      - He reloads the tab
+      - At 375 px
+    expect:
+      - A Partner tab beside Clients; the URL keeps ?view=partner; the terms card with Read the terms, no link
+      - The link card (link, Copy link, QR code, Copy message) and the empty state's one line
+      - The button itself says ✓ Copied; the clipboard holds the /join link
+      - The QR grows full screen; Download QR saves mtb3a-<code>.png; Esc closes it
+      - The account is created as usual
+      - Signed up 1 is selected; "1 other" (the client shares no book, so no name); no amounts anywhere
+      - One column, no horizontal scroll, Share or Copy message, axe clean
+  - id: partner-area-hidden
+    title: A non-partner accountant sees no Partner tab, and the partner API answers 404
+    tier: secondary
+    tickets: [MUT-583]
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+      - src/hosted/data/filters.ts
+      - server/src/routes/partner.ts
+    steps:
+      - He opens Client books and then ?view=partner
+      - No Partner tab, the Clients view, and GET /v1/partner is 404
+    expect:
+      - Client books opens both times, with no tabs
+      - No tab and no Partner content; the API answers 404

@@ -113,7 +113,9 @@ export default {
         // MUT-434: connecting an agent needs the live API's OAuth server and /mcp: the portal-selfservice app's.
         '!src/hosted/pages/connect/**', '!src/hosted/components/{ConnectClaudeDrawer,CopyField}.tsx', '!src/hosted/data/oauthQueries.ts', '!src/hosted/session/features.ts',
         // MUT-460: the operator console needs the live API's operator gate and a real passkey step-up.
-        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews}.ts',
+        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries}.ts',
+        // MUT-1019: /join needs the live API's code check and sign-up: portal-selfservice's.
+        '!src/hosted/pages/join/**',
         // MUT-596: Sign in with Malafat and its account screens need the live API and the Malafat stub: portal-selfservice's.
         '!src/hosted/pages/auth/malafat/**', '!src/hosted/components/{ConnectedAppsDrawer,MalafatMembersSection,MalafatMark,SecondWayIn}.tsx',
         // MUT-710: the two-step drawer, its code fields and the sign-in's second step need the live API: portal-selfservice's.
@@ -286,6 +288,8 @@ export default {
         'src/hosted/pages/operator/**',
         'src/hosted/operator/**',
         'src/hosted/data/operatorQueries.ts',
+        'src/hosted/data/operatorPartnerQueries.ts',
+        'src/hosted/pages/join/**',
         // MUT-759: the pilot (Welcome, Pilot panel, milestones) on a real pilot grant.
         'src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx',
         'src/hosted/data/{pilot,pilotQueries,usageLines}.ts',

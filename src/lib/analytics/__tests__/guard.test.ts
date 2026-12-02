@@ -223,3 +223,48 @@ describe('the guide events (MUT-674)', () => {
     expect(guardEvent(capture('guide_opened', { guide: 'tax_authority' }), LANDING)).toBeNull();
   });
 });
+
+// MUT-582 (contract 2.19.0): the partner funnel. An unlisted property is dropped on every surface, the two signed-out
+// events pass the cookieless instance, and the code, the partner and the address never get through.
+describe('guardEvent: the partner funnel (MUT-582)', () => {
+  const WELCOME: GuardContext = { ...PORTAL, cookieless: true };
+  const IOS: GuardContext = { ...PORTAL, surface: 'ios' };
+  const ANDROID: GuardContext = { ...PORTAL, surface: 'android' };
+  const LEAK = { code: 'ABCDEFGHJK', partner_id: 'p-1', email: 'a@b.example', partnerCode: 'ABCDEFGHJK' };
+
+  it('partner_link_opened passes the cookieless instance on the portal with no event properties', () => {
+    const guarded = guardEvent(capture('partner_link_opened', { ...LEAK, $current_url: 'https://portal.example/join/ABCDEFGHJK?x=1' }), WELCOME);
+    expect(guarded?.properties).toMatchObject({ surface: 'portal', $host: 'portal.example', $current_url: 'https://portal.example/join/ABCDEFGHJK' });
+    for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
+  });
+
+  it('partner_link_opened is a portal event only', () => {
+    expect(guardEvent(capture('partner_link_opened'), IOS)).toBeNull();
+    expect(guardEvent(capture('partner_link_opened'), ANDROID)).toBeNull();
+    expect(guardEvent(capture('partner_link_opened'), LANDING)).toBeNull();
+  });
+
+  it('partner_signup_attributed keeps a boolean referred and drops everything else, on all three surfaces', () => {
+    for (const ctx of [WELCOME, PORTAL, IOS, ANDROID]) {
+      const guarded = guardEvent(capture('partner_signup_attributed', { referred: true, ...LEAK }), ctx);
+      expect(guarded?.properties.referred).toBe(true);
+      for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
+    }
+    expect(guardEvent(capture('partner_signup_attributed', { referred: 'yes' }), PORTAL)?.properties).not.toHaveProperty('referred');
+    expect(guardEvent(capture('partner_signup_attributed', { referred: false }), PORTAL)?.properties.referred).toBe(false);
+  });
+
+  it('partner_link_copied keeps method copy | share | qr | download (2.19.0, MUT-583) and nothing else; signed in only', () => {
+    for (const method of ['copy', 'share', 'qr', 'download']) expect(guardEvent(capture('partner_link_copied', { method, ...LEAK }), IOS)?.properties.method).toBe(method);
+    const guarded = guardEvent(capture('partner_link_copied', { method: 'email', ...LEAK }), PORTAL);
+    expect(guarded?.properties).not.toHaveProperty('method');
+    for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
+    expect(guardEvent(capture('partner_link_copied', { method: 'copy' }), WELCOME)).toBeNull();
+  });
+
+  it('partner_page_viewed carries no event properties and is signed in only', () => {
+    const guarded = guardEvent(capture('partner_page_viewed', LEAK), ANDROID);
+    for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
+    expect(guardEvent(capture('partner_page_viewed'), WELCOME)).toBeNull();
+  });
+});

@@ -71,6 +71,11 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: issued documents. The allocation number (B); client names, in any script (D)
   'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 1, auto: 3 }, // MUT-662: + the cancel reason (D)
   'src/hosted/pages/statement-link/StatementLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-665: the live statement reads in the link's language, whatever the portal's
+  'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
+  'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
+  'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
+  'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 6 }, // MUT-1020: codes, links and amounts read left to right
+  'src/hosted/pages/operator/partnerLabels.tsx': { ltr: 2 }, // MUT-1020: money and codes read left to right
   'src/hosted/components/ledger/StatementPeriod.tsx': { ltr: 1 }, // MUT-803: the From and To day inputs read left to right in any language
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating

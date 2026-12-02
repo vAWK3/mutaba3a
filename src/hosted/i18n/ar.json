@@ -1890,6 +1890,10 @@
       "haveAccount": "لديك حساب؟",
       "signIn": "سجّل الدخول"
     },
+    "join": {
+      "invited": "بدعوة من محاسبك",
+      "apps": "التطبيق"
+    },
     "signup": {
       "title": "أنشئ حسابك",
       "lead": "أدخل بريدك الإلكتروني.",
@@ -2408,7 +2412,8 @@
         "firms": "المكاتب",
         "firmsCount": "المكاتب · {count}",
         "you": "إعداداتك",
-        "usage": "الاستخدام"
+        "usage": "الاستخدام",
+        "partners": "الشركاء"
       },
       "signups": {
         "listLabel": "طلبات تسجيل بانتظار المراجعة",
@@ -2635,6 +2640,8 @@
         "turnOffWithPasskey": "إيقاف بمفتاح المرور",
         "confirmOff": "سيفقد {email} ميزة {feature}.",
         "pendingRefused": "هذا التسجيل بانتظار المراجعة. وافق عليه أولًا.",
+        "partnerTermsAccepted": "قبل شروط الشركاء بتاريخ {date}",
+        "partnerTermsNone": "لم يقبل شروط الشركاء بعد",
         "tapAgain": "اضغط مرة أخرى للتأكيد بمفتاح المرور.",
         "agent_access": {
           "label": "ربط Claude",
@@ -2698,6 +2705,73 @@
         "notConfirmed": "غير مؤكَّد",
         "notConfirmedSub": "ستطلب التغييرات مفتاح المرور.",
         "yourFeatures": "ميزاتك"
+      },
+      "partners": {
+        "range": {
+          "month": "هذا الشهر",
+          "quarter": "3 أشهر",
+          "year": "12 شهرًا",
+          "custom": "مخصص"
+        },
+        "rangeLabel": "الفترة",
+        "sourceLabel": "المصدر",
+        "from": "من",
+        "to": "إلى",
+        "badRange": "اختر فترة تنتهي بعد بدايتها",
+        "sources": {
+          "all": "كل المصادر",
+          "PARTNER_LINK": "الرابط",
+          "PROVISIONED": "أنشأه المحاسب",
+          "PILOT": "التجربة المبكرة",
+          "OPERATOR": "يدوي"
+        },
+        "status": {
+          "SIGNED_UP": "مسجَّل",
+          "PAYING": "يدفع",
+          "EXPIRED": "منتهٍ",
+          "VOID": "ملغى"
+        },
+        "groups": {
+          "funnel": "المسار",
+          "revenue": "الإيراد"
+        },
+        "cols": {
+          "partner": "الشريك",
+          "signedUp": "سجّلوا",
+          "conversionPct": "نسبة الدفع",
+          "inTrial": "تجربة",
+          "everPaid": "دفعوا",
+          "paidTwice": "دفعة ثانية",
+          "retained60": "بقوا 60 يومًا",
+          "churned": "توقّفوا",
+          "refunded": "مسترد",
+          "revenue": "صافي الإيراد",
+          "earned": "مستحق",
+          "flags": "تنبيهات"
+        },
+        "total": "المجموع",
+        "organic": "بدون شريك",
+        "removed": "حساب محذوف",
+        "flags": {
+          "sameCard": "البطاقة نفسها",
+          "memberOverlap": "عضو مشترك",
+          "burst": "أكثر من 10 في شهر",
+          "partnerPays": "الشريك هو الدافع"
+        },
+        "export": "تصدير CSV",
+        "exportWithPasskey": "تصدير CSV بمفتاح المرور",
+        "empty": "لا إحالات في هذه الفترة",
+        "detail": {
+          "terms": "وافق على الشروط",
+          "source": "المصدر",
+          "referrals": "الإحالات",
+          "joined": "انضم في",
+          "firstPayment": "أول دفعة",
+          "newLink": "رابط جديد",
+          "created": "أُنشئ رابط جديد",
+          "undo": "تراجع",
+          "none": "لا إحالات في هذه الفترة"
+        }
       },
       "noPasskey": {
         "banner": "تغييرات المشغّل تحتاج مفتاح مرور. أضف واحدًا من أنت › الحساب › مفاتيح المرور، ثم عد إلى هنا.",
@@ -2999,6 +3073,10 @@
         "label": "اعرض",
         "entries": "القيود",
         "invoices": "الفواتير"
+      },
+      "tabs": {
+        "clients": "العملاء",
+        "partner": "الشراكة"
       }
     },
     "shareLink": {
@@ -4459,7 +4537,8 @@
         "waiting": "بالانتظار",
         "sent": "أرسل كل شي",
         "filed": "مقدَّم"
-      }
+      },
+      "viaLink": "عبر رابطك"
     },
     "accountantChannel": {
       "code": {
@@ -4756,6 +4835,57 @@
       "invalid": "تأكد من الرقم",
       "failed": "تعذّر الحفظ. جرّب مرة ثانية.",
       "saved": "تم الحفظ"
+    },
+    "partner": {
+      "yourLink": "رابطك",
+      "copy": "نسخ الرابط",
+      "copied": "نُسخ",
+      "copyManual": "اضغط {key}+C",
+      "qr": "رمز QR",
+      "downloadQr": "تنزيل الرمز",
+      "copyMessage": "نسخ الرسالة",
+      "share": "مشاركة",
+      "close": "إغلاق",
+      "counts": {
+        "signedUp": "سجّلوا",
+        "inTrial": "في التجربة",
+        "payingNow": "يدفعون الآن",
+        "everPaid": "سبق أن دفعوا",
+        "stopped": "توقّفوا"
+      },
+      "status": {
+        "signedUp": "مسجَّل",
+        "inTrial": "في التجربة",
+        "paying": "يدفع",
+        "stopped": "توقّف"
+      },
+      "cols": {
+        "client": "العميل",
+        "status": "الحالة",
+        "joined": "انضم في"
+      },
+      "others": {
+        "zero": "لا عملاء آخرين",
+        "one": "عميل آخر",
+        "two": "عميلان آخران",
+        "few": "{count} عملاء آخرون",
+        "many": "{count} عميلًا آخر",
+        "other": "{count} عميل آخر"
+      },
+      "empty": "لم ينضم أحد عبر رابطك بعد",
+      "terms": {
+        "title": "شروط الشراكة",
+        "updated": "شروط محدَّثة",
+        "version": "إصدار {month}",
+        "read": "قراءة الشروط",
+        "accept": "أوافق على الشروط"
+      },
+      "error": {
+        "notSaved": "لم يُحفظ. حاول مجددًا.",
+        "load": "تعذّر التحميل."
+      },
+      "retry": "إعادة المحاولة",
+      "message": "أنصحك باستخدام متابعة لتسجيل مصروفات عملك وإيراداته.\nللتسجيل: {link}"
     }
   }
 }

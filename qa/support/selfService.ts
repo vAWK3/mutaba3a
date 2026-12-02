@@ -295,12 +295,13 @@ export function lapsePasskeyPromptHide(email: string): void {
 }
 
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
-export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en'): Promise<void> {
+export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en', partnerCode?: string): Promise<void> {
   const { origin } = liveState();
   const asked = await fetch(`${origin}/v1/signups`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
-    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+    // MUT-580: the /join code rides the request, as the /join page sends it.
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token', ...(partnerCode ? { partnerCode } : {}) }),
   });
   expect(asked.status, `signup ${await asked.clone().text()}`).toBe(202);
 }
@@ -469,4 +470,38 @@ export function seedUsage(userId: string, plan: 'solo' | 'business' | 'firm', co
          ON CONFLICT ("subjectKey", month, meter) DO UPDATE SET count = usage_counters.count + EXCLUDED.count, plan = EXCLUDED.plan;`;
   const sql = [events('DOCUMENT_ISSUED', 'TAX_INVOICE', counts.documents), counter('DOCUMENTS', counts.documents), events('SCAN', 'LIBRARY', counts.scans), counter('SCANS', counts.scans)].join('\n');
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/**
+ * MUT-1020: payment truth for a referred person, in the QA database (no Stripe on this API): one paid invoice and the
+ * referral moved to PAYING, as the webhook's invoice.paid does.
+ */
+export function seedReferralPayment(userId: string, amountNet = 3900): void {
+  const { container, database } = liveState();
+  const sql = `INSERT INTO billing_invoices (id, "providerInvoiceId", "userId", "amountNet", tax, currency, "paidAt", "updatedAt")
+    VALUES (gen_random_uuid(), 'in_qa_${userId}', '${userId}', ${amountNet}, 0, 'ILS', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');
+    UPDATE referrals SET status = 'PAYING', "paidAt" = now() AT TIME ZONE 'UTC' WHERE "referredUserId" = '${userId}';`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1020: a referral the operator voided (the step-up needs a passkey ceremony; the report only reads the row). */
+export function voidReferral(userId: string): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE referrals SET status = 'VOID', "voidReason" = 'OPERATOR' WHERE "referredUserId" = '${userId}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1020: a new person signs up through `code` and finishes the setup link, by the API; returns their user id. */
+export async function signUpReferred(code: string, label = 'referred'): Promise<string> {
+  const { origin, adminToken } = liveState();
+  const email = address(label);
+  await requestSignupLink(email, 'en', code);
+  const token = new URL(setupLinkIn(await mailTo(email, 'finish-signup'))).hash.slice(1);
+  await fetch(`${origin}/v1/account-setup`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
+    body: JSON.stringify({ token, password: 'a referred long passphrase', acceptedTermsVersion: CURRENT_TERMS.version, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }),
+  }).then((res) => expect(res.status, 'finish the sign-up').toBe(200));
+  const found = await fetch(`${origin}/admin/v1/users?email=${encodeURIComponent(email)}`, { headers: { 'x-admin-token': adminToken } });
+  return ((await found.json()) as { users: Array<{ id: string }> }).users[0]!.id;
 }

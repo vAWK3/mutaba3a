@@ -24,6 +24,10 @@ import {
   SIGNUP_PASSWORD,
   grantPlan,
   seedUsage,
+  grantFeature,
+  seedReferralPayment,
+  signUpReferred,
+  voidReferral,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, youRow } from '../../support/you';
@@ -954,5 +958,68 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
     await expect(row).toContainText(`near a cap: ${solo[3]}`);
     await expect(row).toContainText(`at a cap: ${solo[4]}`);
     await expect(row).toContainText(`Documents ${solo[7]}`);
+  });
+});
+
+/** MUT-1020: a partner with three referrals (one paying, one Starter, one void) and the people who came on their own. */
+test('The operator opens Partners: the figures match the seeded partner, the drawer lists his referrals, the CSV downloads', { tag: '@portal-selfservice.operator.partners-report' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  const partnerEmail = address('report-partner', 'saleh-cpa.example');
+  const { id: partnerId } = await operatorAccount(partnerEmail, 'en', PASSWORD);
+  await grantFeature(partnerId, 'partner_program');
+  const cookie = await liveSession(partnerEmail, PASSWORD);
+  const origin = liveState().origin;
+  const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
+  const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+  expect(accepted.status).toBe(200);
+  const { link } = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string } };
+
+  await step('A partner with three referrals: one pays, one stays on Starter, one is void; and someone signs up on their own', async () => {
+    const paying = await signUpReferred(link.code, 'paying');
+    await signUpReferred(link.code, 'starter');
+    const voided = await signUpReferred(link.code, 'void');
+    seedReferralPayment(paying);
+    voidReferral(voided);
+    await operatorAccount(address('organic'), 'en', PASSWORD);
+  });
+
+  await step('Open Operator › Partners', async () => {
+    await operator(page);
+    await page.goto('/operator/partners');
+    await expect(page.getByRole('link', { name: 'Partners' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Partners at 1280 px');
+  });
+
+  await step('The partner’s row: 2 signed up (the void one is not counted), 1 paid, 50%, ₪39, in one currency line', async () => {
+    const row = page.locator('[data-partner-row]', { hasText: partnerEmail });
+    await expect(row).toContainText('2');
+    await expect(row).toContainText('50%');
+    await expect(row).toContainText('₪39');
+    await expect(page.locator('[data-partner-row="total"]')).toBeVisible();
+    await expect(page.locator('[data-partner-row="organic"]')).toContainText('No partner');
+  });
+
+  await step('Filter by source: Pilot has no partners; Link brings him back', async () => {
+    await page.getByRole('radio', { name: 'Pilot' }).click();
+    await expect(page.locator('[data-partner-row]', { hasText: partnerEmail })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Link' }).click();
+    await expect(page.locator('[data-partner-row]', { hasText: partnerEmail })).toHaveCount(1);
+  });
+
+  await step('Open the partner: three referrals by anonymous id, with source and status', async () => {
+    await page.getByRole('button', { name: partnerEmail }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.locator('[data-client]')).toHaveCount(3);
+    await expect(drawer).toContainText('Paying');
+    await expect(drawer).toContainText('Void');
+    await expect(drawer).not.toContainText('@business.example');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('Export CSV with the passkey', async () => {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV with passkey' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^partners-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 });

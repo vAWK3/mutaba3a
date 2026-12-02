@@ -160,6 +160,13 @@ const envSchema = z.object({
    */
   OPEN_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
+   * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
+   * with no Turnstile (the per-address, per-client-address and server-wide budgets, the domain screen and the mailbox
+   * proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
+   */
+  DEVICE_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial (card up front) in web onboarding. Accounts created at or
    * after this instant are offered it once; earlier accounts never are. Unset = the step is off (TODO MUT-702 Part B:
    * set it at release, once Solo can be bought through Checkout with `trial: true`).
@@ -315,6 +322,15 @@ const envSchema = z.object({
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */
   ACCOUNTANT_PROVISIONING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-580 (epic MUT-579, ADR-374): the accountant partner program. Off, every partner route answers 404, GET
+   * /v1/join/{code} answers {valid:false} and nothing is attributed (the server deploys dark). Only "true" turns it on.
+   */
+  PARTNER_PROGRAM: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-580 (Basel D-1 = A, 2026-12-02): a customer a partner creates (MUT-762) is his referral. Only "false" turns it off. */
+  PARTNER_ATTRIBUTE_PROVISIONED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** MUT-580 (D-1 = A): a pilot tester whose grant names a partner (MUT-751) is his referral. Only "false" turns it off. */
+  PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -605,6 +621,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.OPEN_SIGNUP && !config.STARTER_PLAN) {
     throw new ConfigError('Invalid configuration:\n  OPEN_SIGNUP: needs STARTER_PLAN, or every webmail address would open with a free 14-day trial');
+  }
+  if (config.DEVICE_SIGNUP && !(config.SELF_SIGNUP_ENABLED && config.OPEN_SIGNUP)) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP, so every account the phone makes opens at once on Starter');
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);

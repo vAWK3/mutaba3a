@@ -1,0 +1,32 @@
+app: portal-live
+area: partners
+title: The partner program's payment truth against Stripe's sandbox
+tier: secondary
+# MUT-581 (epic MUT-579, ADR-375): the paid-invoice mirror fed by Stripe's real webhook (qa/support/billing-live.mjs,
+# sandbox key, `stripe listen`). API-level: the operator's Partners page is MUT-1020.
+paths:
+  - server/src/billing/stripe/invoice-mirror.ts
+  - server/src/repositories/memory-billing-invoices.ts
+  - server/src/repositories/prisma-billing-invoices.ts
+  - server/src/partners/report.ts
+  - server/src/partners/facts.ts
+  - server/src/scripts/billing-invoices-backfill.ts
+features:
+  - id: paid-invoice-mirror
+    title: A person referred through a partner's link pays with a test card; the referral becomes Paying
+    tier: secondary
+    tickets: [MUT-581]
+    paths:
+      - server/src/billing/stripe/invoice-mirror.ts
+      - server/src/billing/stripe/sync.ts
+      - server/src/billing/stripe/gateway.ts
+    steps:
+      - The operator makes an accountant a partner; he reads his link
+      - A new person signs up through it and finishes the account
+      - The person subscribes and pays with a test card
+      - The partner reads his counts
+    expect:
+      - The link opens; his counts are all 0
+      - One referral, Signed up
+      - Stripe's invoice.paid reaches the API through the webhook
+      - Paying 1, Signed up 0

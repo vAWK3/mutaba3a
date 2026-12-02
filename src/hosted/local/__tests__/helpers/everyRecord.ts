@@ -287,7 +287,7 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   // MUT-788: and a person who chose "For a business" at signup (businessAt)
   const signupLink = await store.accountSetup.issueSignup({ email: 'dana@firm.ps', locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: 'd'.repeat(64), at: AT, expiresAt: LATER });
   await store.accountSetup.redeemSignup({
-    tokenDigest: signupLink.tokenDigest, passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at: AT, displayName: 'Dana', status: 'ACTIVE', review: null, trialStartsAt: null, businessAt: AT,
+    tokenDigest: signupLink.tokenDigest, passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at: AT, displayName: 'Dana', status: 'ACTIVE', review: null, trialStartsAt: null, businessAt: AT, signedUpVia: 'DEVICE_CODE',
     personal: { name: 'Personal', slug: 'personal-dana', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     terms: { version: '2026-10-19', locale: 'ar', textSha256: 'e'.repeat(64), surface: 'portal', clientRelease: null }, auditFor: () => [],
   });

@@ -110,6 +110,8 @@ export type AppEnv = {
     soloTrialOfferSince: Date | null;
     /** MUT-1013 (RECEIPT_AI): AI receipt reading runs on this server; /v1/me's `receiptAi` and its switch read it. */
     receiptAi: boolean;
+    /** MUT-580 (PARTNER_PROGRAM): the partner program runs on this server; /v1/me's `partner` reads it. */
+    partnerProgram: boolean;
     /** MUT-370 (D9): whether this server offers passkeys (app-shell.ts, from WEBAUTHN_RP_ID); /v1/me's suggestion reads it. */
     passkeys: boolean;
     /** MUT-474: a dev server's owned-profile cap (app-shell.ts, from QA_MAX_OWNED_PROFILES); unset = the product limit. */

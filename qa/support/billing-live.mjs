@@ -125,6 +125,9 @@ const EVENTS = [
   'invoice.paid',
   'invoice.payment_failed',
   'customer.updated',
+  // MUT-581: refunds and disputes on the paid-invoice mirror.
+  'charge.refunded',
+  'charge.dispute.created',
 ];
 
 export function sandboxKey() {
@@ -294,6 +297,8 @@ async function main() {
       // fixture domain checker (business.example opens at once) and the always-pass Turnstile test secret
       // (config.ts's development default). Each spec sends its own X-Forwarded-For, so the per-IP budget never adds up.
       MAILER: 'memory',
+      // MUT-581: the partner program, so a referral's first paid invoice can be followed to PAYING.
+      PARTNER_PROGRAM: 'true',
       SELF_SIGNUP_ENABLED: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       TRUSTED_PROXY_HOPS: '1',

@@ -610,3 +610,6 @@ textarea::placeholder {
   white-space: nowrap;
   border-width: 0;
 }
+
+/* MUT-583: the partner QR sits on a white plate in both themes (a QR needs the quiet zone; apple-design #13). */
+:root { --qr-plate: var(--m-paper-white); }

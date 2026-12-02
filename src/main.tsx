@@ -18,6 +18,7 @@ import "./components/ui/ErrorBoundary.css";
 
 const LandingPage = lazy(() => import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage })));
 const PrivacyPolicyPage = lazy(() => import("./pages/landing/PrivacyPolicyPage").then((m) => ({ default: m.PrivacyPolicyPage })));
+const PartnerTermsPage = lazy(() => import("./pages/landing/PartnerTermsPage").then((m) => ({ default: m.PartnerTermsPage })));
 const TermsPage = lazy(() => import("./pages/landing/TermsPage").then((m) => ({ default: m.TermsPage })));
 
 // The website's error reports (MUT-150, ADR-091), started before React renders
@@ -45,6 +46,9 @@ function App() {
   if (route === "/terms" || route === "/terms/:version") {
     return <LandingShell><TermsPage path={path} search={window.location.search} /></LandingShell>;
   }
+
+  // MUT-585: the partner program's terms
+  if (route === "/partner-terms") return <LandingShell><PartnerTermsPage search={window.location.search} /></LandingShell>;
 
   window.location.replace("/");
   return null;

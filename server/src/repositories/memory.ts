@@ -6,6 +6,9 @@ import { hardCapOf } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
+import { MemoryPartners } from './memory-partners.js';
+import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
@@ -29,6 +32,8 @@ import { isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate } from '../accounts/purge-plan.js';
 import { isLiveGrant } from '../accountants/grants.js';
 import type {
+  PaymentFacts,
+  ReferralFact,
   ClientDeskCounts,
   ClientDeskWindow,
   FeedPageRequest,
@@ -325,7 +330,7 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 27;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 28;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -1284,6 +1289,8 @@ export class MemoryLedgerStore implements LedgerStore {
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
+      // MUT-580 (D-1): the customer's referral to this accountant, with the account.
+      if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: owned.organization.id, grant: { ...grant } }), input.at);
       return { kind: 'created', user, personalOrganization, organization: owned.organization, grant: { ...grant } };
     },
@@ -2858,6 +2865,7 @@ export class MemoryLedgerStore implements LedgerStore {
       lockedUntil: null,
       passwordChangedAt: input.at,
       passwordChosen: input.passwordChosen ?? true,
+      signedUpVia: input.signedUpVia ?? null,
       lastSignInAt: null,
       emailVerifiedAt: input.emailVerifiedAt,
       malafatSuggestions: null,
@@ -2949,8 +2957,13 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     issueSignup: async (input) => {
       this.assertSetupDigestFree(input.tokenDigest);
-      for (const link of this.setupLinks.values()) {
-        if (link.purpose === 'SIGNUP' && link.email === input.email && link.usedAt === null && link.cancelledAt === null) link.cancelledAt = input.at;
+      // MUT-580: a new link asked without the code keeps the partner link of the newest open one it replaces.
+      let partnerLinkId = input.partnerLinkId ?? null;
+      for (const link of [...this.setupLinks.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())) {
+        if (link.purpose === 'SIGNUP' && link.email === input.email && link.usedAt === null && link.cancelledAt === null) {
+          partnerLinkId ??= link.partnerLinkId;
+          link.cancelledAt = input.at;
+        }
       }
       const record: SignupLinkRecord = {
         id: randomUUID(),
@@ -2966,6 +2979,7 @@ export class MemoryLedgerStore implements LedgerStore {
         cancelledAt: null,
         domainClass: input.domainClass,
         domainReasons: [...input.domainReasons],
+        partnerLinkId,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };
@@ -2986,6 +3000,9 @@ export class MemoryLedgerStore implements LedgerStore {
         emailVerifiedAt: input.at,
         businessAt: input.businessAt ?? null,
         privateChosenAt: input.privateChosenAt ?? null,
+        // MUT-1044: the phone's code-made account holds a random password nobody chose.
+        passwordChosen: input.passwordChosen ?? true,
+        signedUpVia: input.signedUpVia ?? null,
       });
       link.usedAt = input.at;
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
@@ -2994,7 +3011,10 @@ export class MemoryLedgerStore implements LedgerStore {
         const review: SignupReviewRecord = { id: randomUUID(), userId: user.id, ...input.review, reasons: [...input.review.reasons], createdAt: input.at, notifiedAt: null, decidedAt: null, decision: null, decidedBy: null };
         this.reviews.set(review.id, review);
       }
-      this.recordTermsAcceptance(user.id, input.terms, input.at);
+      // MUT-1044: the phone's code-made account accepts the terms on first sign-in instead.
+      if (input.terms) this.recordTermsAcceptance(user.id, input.terms, input.at);
+      // MUT-580: the account's referral, with the account.
+      if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       for (const event of input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id })) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       return { user, personalOrganization };
     },
@@ -5221,6 +5241,64 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-735 (ADR-281): usage metering ----
   readonly usage = new MemoryUsage(() => limitsOf(this, new Date()));
 
+  // ---- MUT-580 (ADR-374): partner links and referrals ----
+  readonly partners: MemoryPartners = new MemoryPartners(
+    (userId) => this.people.has(userId),
+    (audit, at) => this.pushEvents(audit, at),
+    async (range) => this.partnerReportFacts(range),
+  );
+
+  // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
+  readonly billingInvoices = new MemoryBillingInvoices();
+
+  /** MUT-581: the report's facts, from the same maps the Postgres query joins (contract-tested together). */
+  private partnerReportFacts(range: { from: Date; to: Date }): { referrals: ReferralFact[]; organic: PaymentFacts[] } {
+    const inRange = (at: Date) => at >= range.from && at < range.to;
+    const invoices = this.billingInvoices.all();
+    const subsOf = (userId: string) => {
+      const accountIds = new Set([...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.id));
+      return [...this.billingSubs.values()].filter((s) => accountIds.has(s.billingAccountId));
+    };
+    const factsOf = (userId: string, startedAt: Date) => paymentFactsOf(userId, startedAt, invoices.filter((i) => i.userId === userId), subsOf(userId));
+    const all = this.partners.allReferrals();
+    const ownedBy = (orgId: string, userId: string) => {
+      const org = this.orgs.get(orgId);
+      return org !== undefined && (org.ownerUserId === userId || org.personalOwnerUserId === userId);
+    };
+    const monthOf = (at: Date) => `${at.getUTCFullYear()}-${at.getUTCMonth()}`;
+    const referrals = all
+      .filter((r) => inRange(r.createdAt))
+      .map((r): ReferralFact => {
+        const partner = r.partnerUserId;
+        const cards = (userId: string) => new Set(invoices.filter((i) => i.userId === userId && i.cardFingerprint).map((i) => i.cardFingerprint!));
+        const partnerCards = partner ? cards(partner) : new Set<string>();
+        const subOrgs = new Map([...this.billingSubs.values()].map((s) => [s.stripeSubscriptionId, s.organizationId]));
+        return {
+          ...factsOf(r.referredUserId, r.createdAt),
+          referralId: r.id,
+          partnerUserId: partner,
+          partnerKey: r.partnerKey,
+          source: r.source,
+          status: r.status,
+          voidReason: r.voidReason,
+          flags: {
+            sameCard: partner !== null && [...cards(r.referredUserId)].some((c) => partnerCards.has(c)),
+            memberOverlap: partner !== null && [...this.members.values()].some((m) => m.userId === r.referredUserId && ownedBy(m.organizationId, partner)),
+            burst: all.filter((o) => o.partnerKey === r.partnerKey && monthOf(o.createdAt) === monthOf(r.createdAt)).length > 10,
+            partnerPays:
+              partner !== null &&
+              invoices.some((i) => {
+                const orgId = i.userId === partner && i.subscriptionId ? subOrgs.get(i.subscriptionId) : null;
+                return orgId ? this.orgs.get(orgId)?.ownerUserId === r.referredUserId : false;
+              }),
+          },
+        };
+      });
+    const referred = new Set(all.map((r) => r.referredUserId));
+    const organic = [...this.people.values()].filter((u) => !referred.has(u.id) && inRange(u.createdAt)).map((u) => factsOf(u.id, u.createdAt));
+    return { referrals, organic };
+  }
+
   // ---- MUT-780 (ADR-351): phone push tokens, by session id; outside the snapshot like sessions ----
   private readonly pushDeviceBySession = new Map<string, PushDeviceRecord>();
 
@@ -5420,6 +5498,11 @@ export class MemoryLedgerStore implements LedgerStore {
       const auditRowsScrubbed = this.anonymize(userId);
       // MUT-735 (ADR-281): the person's usage as the payer, the deleted profiles' events, and their name as an actor.
       this.usage.forgetPerson(userId, deleted);
+      // MUT-580: their referral goes; the ones they made keep their key; their links go (setup links lose them).
+      this.partners.forgetPerson(userId);
+      // MUT-581: their paid invoices stay as payment truth, naming no one.
+      this.billingInvoices.forgetPerson(userId);
+      for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
       return { ...decision, auditRowsScrubbed };

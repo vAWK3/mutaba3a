@@ -5,6 +5,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
 import { api, ApiError, retryMinutes, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
+import { trackPartnerSignupAttributed } from '../../analytics/portalAnalytics';
 import { AlertIcon } from '../../components/Icons';
 import { DEFAULT_HOSTED_CURRENCY } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
@@ -445,6 +446,8 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
       );
       // MUT-367: an account waiting for review can't sign in yet; say so without trying
       if (redeemed.status === 'PENDING_REVIEW') return onOutcome({ kind: 'underReview' });
+      // MUT-1019 (contract 2.19.0): a sign-up through a partner's link says whether it counted; absent with the program off.
+      if (typeof redeemed.referred === 'boolean') trackPartnerSignupAttributed(redeemed.referred);
       await signIn(redeemed.email, { kind: 'saved' });
     } catch (error) {
       if (refuseSecondStep(error)) return setPhase('idle');

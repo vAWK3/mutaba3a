@@ -5487,3 +5487,17 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `src/hosted/components/__tests__/SettleClientDrawerApply.test.tsx`: fixed amount and date, no date/method, oldest first, partial use ("stays unapplied"), Save posts to `/apply` with a key and counts entries only, nothing selected, tax Owed not offered, `issue` and the per-entry toast, 409 re-read, `HAS_DOCUMENT` drops the entry, retry keeps the key; source switch lists this currency's money oldest first, reports the pick, hides with no money, falls back when the source is gone.
 - `src/hosted/pages/__tests__/views.test.tsx`: the pill, "+n", hidden without money or with nothing owed, hidden and the deep link ignored for view-only.
 - QA (written, to record): `portal.income.apply-received`, `portal.income.apply-received-partial`, `portal.local.apply-received`.
+
+## Partner attribution, server (2026-12-02, MUT-580)
+- Route: `routes-partner-attribution.test.ts` (flag and switch 404s, one link, `/v1/join`, both creating paths, first referrer wins, inherited link, existing account, self/colleague VOID, rotation, operator read/assign/remove/rotate audited, pilot PILOT on/off), `routes-partner-provisioned.test.ts` (PROVISIONED on/off).
+- Unit: `partners/__tests__/{codes,attribution,sweep}.test.ts` (fake clock 89/90/91 days), `billing/stripe/__tests__/sync-partner-paying.test.ts` (active → PAYING, trial not).
+- Store contract (memory + Postgres): `store-contract-partners.ts` (links, race, rotation, record, override, counts, PAYING, expiry, redeem and provisioning in-transaction, purge both sides). Migration: `migration-mut580.test.ts`. Pins: `route-security.test.ts`.
+- QA: `portal-selfservice.partners.partner-attribution` (API-level spec on the self-service stack).
+
+## Paid-invoice mirror and partner report, server (2026-12-02, MUT-581)
+- `billing/stripe/__tests__/invoice-mirror.test.ts`: fields, one row per invoice (replay, late event), $0, partial/full refund, refund before invoice, dispute first date, details refused vs transient, PAYING on first paid invoice, backfill dry run/apply/idempotent.
+- `partners/__tests__/report.test.ts`: milestones on a fake clock (first, second, 30/60/90 null before due, churn, refund), net revenue, funnel columns, per-partner rows, organic, CSV columns.
+- `routes-partner-report.test.ts`: report, referrals (anonymous), CSV (no email, audited, step-up), operators only, dark.
+- Store contract (memory + Postgres): `store-contract-billing-invoices.ts` (upsert rules, purge, report facts and the four flags). Migration: `migration-mut581.test.ts`.
+- QA: `portal-live.partners.paid-invoice-mirror` (Stripe sandbox).
+

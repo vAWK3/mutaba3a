@@ -59,6 +59,7 @@
     "billing:link": "tsx src/scripts/users.ts billing-link",
     "billing:unlinked": "tsx src/scripts/users.ts billing-unlinked",
     "billing:reconcile": "tsx src/scripts/users.ts billing-reconcile",
+    "billing:invoices-backfill": "tsx src/scripts/billing-invoices-backfill.ts",
     "billing:status": "tsx src/scripts/users.ts billing-status",
     "billing:uncovered": "tsx src/scripts/users.ts billing-uncovered",
     "billing:trial-mail": "tsx src/scripts/users.ts billing-trial-mail",

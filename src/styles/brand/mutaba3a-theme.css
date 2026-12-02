@@ -41,6 +41,7 @@
   --m-ring4: oklch(0.566 0.134 49.6); /* #B35A1F */
   --m-ring5: oklch(0.542 0.107 86.7); /* #8A6A0E */
   --m-ring6: oklch(0.551 0.143 260.6); /* #3E6FC4 */
+  --m-paper-white: oklch(1 0 0); /* MUT-583: the partner QR plate, white in both themes */
 
   --m-font-display: "Thmanyah Serif Display", "IBM Plex Sans Hebrew", serif; /* MUT-686: Hebrew and ₪ after Thmanyah, which draws neither */
   --m-font-body: "Thmanyah Sans", "IBM Plex Sans Hebrew", system-ui, sans-serif;
@@ -155,6 +156,7 @@
   --m-ring4: oklch(0.78 0.11 54.9); /* #EEA471 */
   --m-ring5: oklch(0.834 0.121 93.5); /* #E3C766 */
   --m-ring6: oklch(0.758 0.107 263.4); /* #8DB0F5 */
+  --m-paper-white: oklch(1 0 0); /* MUT-583: the partner QR plate, white in both themes */
   --m-shadow-tint: oklch(0.15 0.03 300);
   --m-shadow-card: 0 1px 2px color-mix(in oklch, var(--m-shadow-tint) 40%, transparent), 0 12px 40px color-mix(in oklch, var(--m-shadow-tint) 35%, transparent);
   --m-shadow-primary: none;

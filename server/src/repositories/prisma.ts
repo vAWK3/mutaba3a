@@ -7,6 +7,8 @@ import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
+import { insertReferralTx, prismaPartners } from './prisma-partners.js';
+import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
@@ -1131,6 +1133,8 @@ export class PrismaLedgerStore implements LedgerStore {
               ...ownedProfileCreatedAudit(organization, { actorId: input.accountantUserId, requestId: null }),
               ...input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: organization.id, grant }),
             ];
+            // MUT-580 (D-1): the customer's referral to this accountant, with the account.
+            if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
             await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { kind: 'created', user, personalOrganization, organization, grant };
           }),
@@ -2430,6 +2434,10 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockSignupAddress(tx, input.email);
+          // MUT-580: a new link asked without the code keeps the partner link of the newest open one it replaces.
+          const inherited = input.partnerLinkId
+            ? null
+            : await tx.accountSetupToken.findFirst({ where: { purpose: 'SIGNUP', email: input.email, usedAt: null, cancelledAt: null, partnerLinkId: { not: null } }, orderBy: { createdAt: 'desc' }, select: { partnerLinkId: true } });
           await tx.accountSetupToken.updateMany({ where: { purpose: 'SIGNUP', email: input.email, usedAt: null, cancelledAt: null }, data: { cancelledAt: input.at } });
           const row = await tx.accountSetupToken.create({
             data: {
@@ -2442,6 +2450,7 @@ export class PrismaLedgerStore implements LedgerStore {
               expiresAt: input.expiresAt,
               domainClass: input.domainClass,
               domainReasons: input.domainReasons,
+              partnerLinkId: input.partnerLinkId ?? inherited?.partnerLinkId ?? null,
             },
           });
           return toSignupLink(row);
@@ -2473,12 +2482,18 @@ export class PrismaLedgerStore implements LedgerStore {
               trialStartedAt: input.trialStartsAt,
               businessAt: input.businessAt ?? null,
               privateChosenAt: input.privateChosenAt ?? null,
+              // MUT-1044: the phone's code-made account holds a random password nobody chose.
+              passwordChosen: input.passwordChosen ?? true,
+              signedUpVia: input.signedUpVia ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
               await tx.signupReview.create({ data: { userId: user.id, domain: input.review.domain, classification: input.review.classification, reasons: input.review.reasons, createdAt: input.at } });
             }
-            await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            // MUT-1044: the phone's code-made account accepts the terms on first sign-in instead.
+            if (input.terms) await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            // MUT-580: the account's referral, with the account.
+            if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id });
             if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { user, personalOrganization };
@@ -4575,6 +4590,12 @@ export class PrismaLedgerStore implements LedgerStore {
   // ---- MUT-735 (ADR-281): usage metering ----
   readonly usage = prismaUsage(() => this.prisma, () => limitsOf(this, new Date()));
 
+  // ---- MUT-580 (ADR-374): partner links and referrals ----
+  readonly partners = prismaPartners(() => this.prisma);
+
+  // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
+  readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
+
   // ---- MUT-780 (ADR-351): phone push tokens ----
   readonly pushDevices: PushDeviceRepository = {
     register: async ({ userId, sessionId, platform, token, environment, at }) => {
@@ -5126,6 +5147,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         // D7: on every profile that survives, the person's records lose their name (SET NULL would do most of it; done
         // explicitly so the memory store and Postgres agree, and so the unkeyed receivables column is covered).
+        // MUT-581: their paid invoices stay as payment truth, naming no one (no card, no payer; userId is nulled below).
+        await tx.$executeRaw`UPDATE "billing_invoices" SET "cardFingerprint" = NULL, "payerCustomerId" = NULL WHERE "userId" = ${userId}::uuid`;
         for (const column of [...Object.entries(PURGE_USER_COLUMNS).filter(([, rule]) => rule === 'anonymize').map(([c]) => c), ...PURGE_UNKEYED_USER_COLUMNS]) {
           const [table, field] = column.split('.') as [string, string];
           await tx.$executeRawUnsafe(`UPDATE "${table}" SET "${field}" = NULL WHERE "${field}" = $1::uuid`, userId);
@@ -5161,6 +5184,9 @@ export class PrismaLedgerStore implements LedgerStore {
         // profiles took theirs with them above; invites they sent on surviving profiles were anonymized).
         // Only invites still PENDING to the address: a grant a colleague accepted from it is theirs (review C).
         await tx.accountantGrant.deleteMany({ where: { OR: [{ accountantUserId: userId }, { inviteEmail: locked.email, status: 'PENDING' }] } });
+        // MUT-580: their own referral, and their partner links (the referrals they made were anonymized above, keeping partnerKey).
+        await tx.referral.deleteMany({ where: { referredUserId: userId } });
+        await tx.partnerLink.deleteMany({ where: { partnerUserId: userId } });
         await tx.user.delete({ where: { id: userId } });
         return { ...decision, auditRowsScrubbed };
       }, PURGE_TX_OPTIONS),
@@ -5826,7 +5852,7 @@ function toPlanChange(row: { id: string; userId: string; stripeSubscriptionId: s
   return { ...row, kind: row.kind as BillingPlanChangeKindRecord, state: row.state as BillingPlanChangeStateRecord };
 }
 
-function auditRows(events: AuditEventInput[], at: Date): Prisma.AuditEventCreateManyInput[] {
+export function auditRows(events: AuditEventInput[], at: Date): Prisma.AuditEventCreateManyInput[] {
   return events.map((event, i) => ({
     ...event,
     metadata: event.metadata === undefined ? Prisma.JsonNull : (event.metadata as Prisma.InputJsonValue),
@@ -6593,6 +6619,7 @@ async function insertPerson(
       status: input.status,
       passwordChangedAt: input.at,
       passwordChosen: input.passwordChosen ?? true,
+      signedUpVia: input.signedUpVia ?? null,
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
       businessAt: input.businessAt ?? null,
@@ -6676,6 +6703,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     lockedUntil: row.lockedUntil,
     passwordChangedAt: row.passwordChangedAt,
     passwordChosen: row.passwordChosen,
+    signedUpVia: row.signedUpVia === 'DEVICE_CODE' ? 'DEVICE_CODE' : null,
     lastSignInAt: row.lastSignInAt,
     emailVerifiedAt: row.emailVerifiedAt,
     malafatSuggestions: row.malafatSuggestions === null ? null : resolveMalafatSuggestions(row.malafatSuggestions),
@@ -6727,7 +6755,7 @@ function toPersonSetupLink(row: Prisma.AccountSetupTokenGetPayload<object>): Per
 
 function toSignupLink(row: Prisma.AccountSetupTokenGetPayload<object>): SignupLinkRecord {
   if (row.purpose !== 'SIGNUP' || row.email === null || row.locale === null) throw new Error(`account_setup_tokens ${row.id} is not a signup link`);
-  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [] };
+  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId };
 }
 
 function toSignupReview(row: Prisma.SignupReviewGetPayload<object>): SignupReviewRecord {
@@ -7275,7 +7303,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   return { kind: 'issued', document: issuedRecord(row, lines), created: true };
 }
 
-async function translate<T>(op: () => Promise<T>): Promise<T> {
+export async function translate<T>(op: () => Promise<T>): Promise<T> {
   try {
     return await op();
   } catch (err) {

@@ -25,6 +25,7 @@ import {
   RevokeEntitlementGrantResponseSchema,
 } from '../schemas.js';
 import { serializeBillingAccount, serializeGrant } from '../serializers.js';
+import type { PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * MUT-358 (ADR-160, brief §2.6): the operator's billing levers. Grants cover a person's own profiles or one profile
@@ -40,12 +41,14 @@ export interface AdminBillingOptions {
   /** MUT-362 (eng review D9): asked for each linked customer's tax IDs in the status check; null = not configured. */
   checkout: CheckoutGateway | null;
   countries: BillingCountries;
+  /** MUT-580: a pilot grant naming a partner makes the tester his referral (operator/actions/billingGrants.ts). Absent = never. */
+  partners?: { config: PartnerProgramConfig; pepper: string };
 }
 
 export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-462 (ADR-212 D1): grants live in operator/actions/billingGrants.ts, shared with /v1/operator/accounts.
-  const grants = billingGrantActions({ store });
+  const grants = billingGrantActions({ store, ...(options.partners ? { partners: options.partners } : {}) });
   /** The admin token's request facts: no identity, so the audit rows keep actorId null and grantedBy 'admin'. */
   const ctxOf = (c: Context<AppEnv>): ActionContext => ({ actor: TOKEN_ACTOR, at: c.get('now')(), requestId: c.get('requestId'), requestUrl: c.req.url });
 
