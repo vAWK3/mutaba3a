@@ -1889,6 +1889,10 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/incomeApiErrors.ts` `mapIncomeError`, `mapSettleError` | Server reasons → inline field errors or a toast (+ re-read hint for settle). |
 | `components/IncomeCaptureDrawer.tsx` | Add income (fast path + More details, SegmentedControl kinds/method, Saved status). |
 | `components/RecordPaymentDrawer.tsx` | Record payment (title with what's left, live line, honest note, skeleton, race handling). |
+| `components/SettleClientDrawer.tsx` `SettleClientDrawer` (MUT-1025) | Record payment for several of a client's Owed entries in one currency: amount first, oldest first, per-row outcome, excess blocked, 409 re-read, per-entry document toast. Mode `record`; MUT-412 adds `apply`. |
+| `components/SettleFields.tsx` `SettleFields`, `SettleFooter` (MUT-1025) | Paid on, Method and the one document control, and the Cancel / Save footer, shared by both Record payment drawers. |
+| `data/lumpSumAllocation.ts` `orderForSettle`, `allocateLumpSum`, `rowOutcome`, `isFutureEntry` (MUT-1025) | Pure split of one payment across entries, minor units; `allowRemainder` for applying received money. The phone (MUT-411) mirrors its golden table. |
+| `data/incomeQueries.ts` `useOpenEntriesFor`, `useSettleBatch`, `SETTLE_CLIENT_LIMIT` (MUT-1025) | A client's open entries in one currency of one origin (200 max), and the lump-sum write. |
 | `components/IncomeDrawerHost.tsx` `IncomeDrawerHost`, `focusAfterSettle`, `SETTLE_BUTTON_ATTR` | The drawers a page mounts; focus rule after a full payment. |
 | `components/Toast.tsx` `show(message, { tone: 'info' })` | Info tone in a persistent polite live region; message-only calls keep the error alert. MUT-91 extends the same options object. |
 | `components/HostedTable.tsx` `Column.stickyEnd` | Pins a column to the inline end (row actions on narrow windows). |
