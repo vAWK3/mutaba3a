@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.237.0-mut412
+  version: 1.238.0-mut684
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -426,6 +426,7 @@ components:
       enum:
         - en
         - ar
+        - he
     MalafatSuggestions:
       type: object
       properties:
@@ -7466,7 +7467,7 @@ components:
           type: boolean
         hasDocument:
           type: boolean
-          description: "MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.237.0-mut412."
+          description: "MUT-412: an issued receipt or invoice-receipt stands on this money (an apply then issues nothing new for it). Sent by the /v1/payments routes; absent where a payment is embedded in another answer. Since 1.238.0-mut684."
         notes:
           type: string
           nullable: true
@@ -18550,6 +18551,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stage:
           type: string
           enum:
@@ -18683,6 +18685,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         renewsAt:
@@ -18806,6 +18809,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -18960,6 +18964,7 @@ components:
           enum:
             - en
             - ar
+            - he
         stripeSubscriptionId:
           type: string
         stage:
@@ -19103,6 +19108,7 @@ components:
           enum:
             - en
             - ar
+            - he
         profiles:
           type: integer
           description: Panels in the mail
@@ -19591,6 +19597,7 @@ components:
           enum:
             - ar
             - en
+            - he
           default: ar
           description: The uniform file report’s language
       required:
@@ -20442,6 +20449,7 @@ components:
           enum:
             - ar
             - en
+            - he
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
         asOf:
           type: string
@@ -32711,6 +32719,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             default: ar
           required: false
           name: lang
@@ -34065,6 +34074,7 @@ paths:
             enum:
               - ar
               - en
+              - he
             description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
           required: false
           description: Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.

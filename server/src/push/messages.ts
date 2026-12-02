@@ -2,7 +2,7 @@ import type { UserLocale } from '../repositories/ports.js';
 import type { PushKind } from './ports.js';
 
 /**
- * MUT-780 (ADR-352): the words of each push, Arabic and English, minimal. Counts only: a lock screen must not show a
+ * MUT-780 (ADR-352): the words of each push, Arabic, English and Hebrew, minimal. Counts only: a lock screen must not show a
  * customer's name or address (ADR-300 d3).
  */
 export interface PushCopy {
@@ -14,6 +14,7 @@ type Vars = Readonly<Record<string, number>>;
 
 const EN_TITLE = 'MTB3A';
 const AR_TITLE = 'متابعة';
+const HE_TITLE = 'MTB3A';
 
 /** Arabic counted noun: 1, 2, 3 to 10, 11 and over. */
 function arCustomers(n: number): string {
@@ -23,7 +24,14 @@ function arCustomers(n: number): string {
   return `${n} زبونًا لم يستلموا حساباتهم`;
 }
 
-const COPY: Record<PushKind, { en: (v: Vars) => PushCopy; ar: (v: Vars) => PushCopy }> = {
+/** Hebrew counted noun (D9): one, two, and everything else (ICU `one`, `two`, `other`); gender-neutral (D15). */
+function heCustomers(n: number): string {
+  if (n === 1) return 'לקוח אחד עדיין לא קיבל את החשבון שלו';
+  if (n === 2) return 'שני לקוחות עדיין לא קיבלו את החשבון שלהם';
+  return `${n} לקוחות עדיין לא קיבלו את החשבון שלהם`;
+}
+
+const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   unclaimed_digest: {
     en: ({ waiting = 0, removingSoon = 0 }) => ({
       title: EN_TITLE,
@@ -33,11 +41,14 @@ const COPY: Record<PushKind, { en: (v: Vars) => PushCopy; ar: (v: Vars) => PushC
       title: AR_TITLE,
       body: `${arCustomers(waiting)}${removingSoon > 0 ? ` · ${removingSoon} تُحذف خلال أسبوع` : ''}`,
     }),
+    he: ({ waiting = 0, removingSoon = 0 }) => ({
+      title: HE_TITLE,
+      body: `${heCustomers(waiting)}${removingSoon > 0 ? ` · ${removingSoon} יוסרו בתוך שבוע` : ''}`,
+    }),
   },
 };
 
 export function renderPush(kind: PushKind, vars: Vars, locale: UserLocale): PushCopy {
   const copy = COPY[kind];
-  // The portal and phone are Arabic and English only (ADR: portal ar+en); any other stored locale reads English.
-  return locale === 'ar' ? copy.ar(vars) : copy.en(vars);
+  return copy[locale](vars);
 }

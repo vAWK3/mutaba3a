@@ -6,9 +6,9 @@ import type { RecordCode } from './layout.js';
 /**
  * MUT-569: what the software prints after producing the file (spec §2.6 b and appendix 4): the business, the folder, the
  * dates, the records written per type, and the documents report (count and shekel total per document type). A
- * self-contained HTML page in the person's language (ar | en), put in the download next to the files.
+ * self-contained HTML page in the person's language (ar | en | he), put in the download next to the files.
  */
-export type ReportLanguage = 'ar' | 'en';
+export type ReportLanguage = 'ar' | 'en' | 'he';
 
 export interface ReportMeta {
   businessName: string;
@@ -63,6 +63,28 @@ const LABELS = {
     none: 'No documents in these dates.',
     recordNames: { A100: 'Opening record', C100: 'Document header', D110: 'Document line', D120: 'Payment details', Z900: 'Closing record' },
   },
+  he: {
+    title: 'הפקת הקובץ במבנה אחיד (מבנה אחיד 1.31)',
+    done: 'הקובץ במבנה אחיד הופק בהצלחה.',
+    vatId: 'מספר עוסק',
+    business: 'שם העסק',
+    folder: 'הקבצים נשמרו ב',
+    range: 'תקופה',
+    produced: 'תאריך ההפקה',
+    software: 'תוכנה',
+    registration: 'מספר תעודת רישום',
+    records: 'רשומות ב-BKMVDATA.TXT',
+    code: 'קוד',
+    description: 'תיאור',
+    count: 'מספר',
+    total: 'סה״כ',
+    documents: 'דוח מסמכים',
+    docNumber: 'סוג',
+    docType: 'מסמך',
+    amount: 'סה״כ (₪)',
+    none: 'אין מסמכים בתאריכים אלה.',
+    recordNames: { A100: 'רשומת פתיחה', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', Z900: 'רשומת סגירה' },
+  },
 } as const;
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -86,7 +108,7 @@ export function uniformFileReport(file: UniformFile, meta: ReportMeta, language:
     .map((t) => `<tr><td>${DOC_TYPE_CODES[t.docType]}</td><td>${escape(DOC_TYPE_TITLES[language][t.docType])}</td><td class="n">${t.count}</td><td class="n">${shekels(t.grossMinor)}</td></tr>`)
     .join('');
   return `<!doctype html>
-<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${l.title}</title>
+<html lang="${language}" dir="${language === 'en' ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><title>${l.title}</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:32px;color:#392F4B}h1{font-size:20px}h2{font-size:16px;margin-top:24px}
 table{border-collapse:collapse;margin-top:8px}th,td{border:1px solid #E6E2ED;padding:6px 10px;text-align:start}.n{text-align:end;font-variant-numeric:tabular-nums}</style>
 </head><body>

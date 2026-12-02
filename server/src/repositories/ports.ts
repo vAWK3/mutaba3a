@@ -1744,7 +1744,7 @@ export type UserStatus = 'ACTIVE' | 'DISABLED' | 'PENDING_REVIEW';
 
 /** MUT-367: what the signup screen made of an address's domain (server/src/email/domains). */
 export type EmailDomainClass = 'BUSINESS' | 'BUSINESS_UNVERIFIED' | 'WEBMAIL';
-export type UserLocale = 'en' | 'ar';
+export type UserLocale = 'en' | 'ar' | 'he';
 
 /**
  * A person who may sign in to the hosted portal. Not organization-scoped: one

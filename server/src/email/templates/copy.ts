@@ -1,4 +1,5 @@
 import type { UserLocale } from '../../repositories/ports.js';
+import { mailLocale, type MailLocale } from './mail-locale.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
@@ -15,7 +16,7 @@ import type { CustomerTemplateId } from './look.js';
  * MUT-468 (plan §4): each customer mail also has a headline and an inbox preview line, in the approved mail kit's
  * shape, with the kit's sample facts corrected. Subjects are unchanged.
  */
-type Copy<T extends MailTemplateId> = Record<UserLocale, (vars: TemplateVars[T]) => T extends CustomerTemplateId ? CustomerMailBody : MailBody>;
+type Copy<T extends MailTemplateId> = Record<MailLocale, (vars: TemplateVars[T]) => T extends CustomerTemplateId ? CustomerMailBody : MailBody>;
 
 /** "1 hour", "24 hours". */
 function enHours(n: number): string {
@@ -56,7 +57,7 @@ function arDays(n: number): string {
   return `${n} يومًا`;
 }
 
-const IGNORE: Record<UserLocale, string> = {
+const IGNORE: Record<MailLocale, string> = {
   en: "Didn't ask for this? Ignore this email.",
   ar: 'لم تطلب ذلك؟ تجاهل هذه الرسالة.',
 };
@@ -261,7 +262,7 @@ const reviewDigest: Copy<'review-digest'> = {
  * "read-only", "Subscribe", "Download my records" (hosted.billing.gate.*). No amount, price or date (ADR-159 §5); the
  * count of days is a count, always "within" so it never promises more time than there is (D2).
  */
-const NOTHING_DELETED: Record<UserLocale, string> = {
+const NOTHING_DELETED: Record<MailLocale, string> = {
   en: 'Nothing is deleted.',
   ar: 'لا يُحذف أي شيء.',
 };
@@ -270,7 +271,7 @@ const NOTHING_DELETED: Record<UserLocale, string> = {
  * MUT-525 (DD12d): while the launch offer runs, it is the last intro line, right above the action, and the action asks
  * for it (still to Subscribe). Subject and preview line never change. With no offer the mail is exactly as before.
  */
-function withOffer<B extends { intro: Inline[][]; action?: { label: string; href: string } }>(body: B, offer: MailOffer | null | undefined, locale: UserLocale): B {
+function withOffer<B extends { intro: Inline[][]; action?: { label: string; href: string } }>(body: B, offer: MailOffer | null | undefined, locale: MailLocale): B {
   if (!offer || !body.action) return body;
   const day = mailDay(offer.endsOn, locale);
   const line =
@@ -388,7 +389,8 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
  * MUT-333: the deletion day in the mail's language, as the portal writes dates (format/dates.ts getLocale): a long
  * calendar date, read in UTC so no zone moves it to another day.
  */
-export function mailDay(day: CalendarDay, locale: UserLocale): string {
+export function mailDay(day: CalendarDay, userLocale: UserLocale): string {
+  const locale = mailLocale(userLocale);
   return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : 'en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(day.year, day.month - 1, day.day)));
 }
 
@@ -755,7 +757,7 @@ function summaryMoney(m: MailMoney): string {
 const isolate = (text: string) => `⁨${text}⁩`;
 
 /** The month's name (Levantine in Arabic, ADR-253), with the year when asked. */
-function monthName(month: { year: number; month: number }, locale: UserLocale, withYear: boolean): string {
+function monthName(month: { year: number; month: number }, locale: MailLocale, withYear: boolean): string {
   return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : 'en-US', { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(month.year, month.month - 1, 1)));
 }
 
@@ -993,7 +995,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
 };
 
 /** MUT-782: the period in words: a month, two months, or the year (Levantine month names in Arabic, ADR-253). */
-function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], locale: UserLocale): string {
+function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], locale: MailLocale): string {
   if (period.kind === 'YEARLY') return String(period.year);
   if (period.kind === 'MONTHLY') return monthName({ year: period.year, month: period.firstMonth }, locale, true);
   return `${monthName({ year: period.year, month: period.firstMonth }, locale, false)} – ${monthName({ year: period.year, month: period.lastMonth }, locale, true)}`;

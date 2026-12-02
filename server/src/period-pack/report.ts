@@ -22,7 +22,7 @@ function tableSheet(name: string, rows: PeriodRows, columns: readonly Column[], 
   const shown = columns.filter((c) => !(rows.forLink && HIDDEN_FROM_LINKS.has(c.key)) && (c.key !== 'invoiceStatus' || rows.invoicing));
   return {
     name,
-    rtl: rows.lang === 'ar',
+    rtl: rows.lang !== 'en',
     table: true,
     widths: shown.map((c) => c.width),
     rows: [headersOf(shown, rows.lang), ...body.map((cells) => shown.map((c) => cells[c.key] ?? null))],
@@ -145,7 +145,7 @@ function summarySheet(rows: PeriodRows, profileName: string): Sheet {
     { n: String(t.income), fmt: 'int' },
     money(t.incomeTotal, currency),
   ]);
-  return { name: SHEET_NAMES.summary[lang], rtl: lang === 'ar', table: false, widths: SUMMARY_COLUMNS.map((c) => c.width), rows: [...meta, headersOf(SUMMARY_COLUMNS, lang), ...table] };
+  return { name: SHEET_NAMES.summary[lang], rtl: lang !== 'en', table: false, widths: SUMMARY_COLUMNS.map((c) => c.width), rows: [...meta, headersOf(SUMMARY_COLUMNS, lang), ...table] };
 }
 
 export function buildReport(rows: PeriodRows): Uint8Array {

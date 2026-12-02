@@ -1,4 +1,5 @@
 import type { UserLocale } from '../../repositories/ports.js';
+import { mailLocale, type MailLocale } from './mail-locale.js';
 import type { MailTemplateId } from '../ports.js';
 
 /**
@@ -18,7 +19,7 @@ export const MOODS: Record<Mood, { band: string; panel: string }> = {
   goodbye: { band: '#ECE7E1', panel: '#F5F1EC' },
 };
 
-type Words = Record<UserLocale, string>;
+type Words = Record<MailLocale, string>;
 type Header =
   | 'spot-email'
   | 'empty-state'
@@ -137,7 +138,8 @@ export interface Picture {
 }
 
 /** The two pictures of a look, in a language: Arabic takes the mirrored file of art with a direction. */
-export function artFor(look: Look, locale: UserLocale): { header: Picture; chip: Picture } {
+export function artFor(look: Look, userLocale: UserLocale): { header: Picture; chip: Picture } {
+  const locale = mailLocale(userLocale);
   const header = HEADERS[look.header];
   return {
     header: { file: headerFile(look.mood, look.header, locale === 'ar' && header.rtl), alt: header.alt[locale] },
