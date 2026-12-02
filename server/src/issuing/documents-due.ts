@@ -53,8 +53,13 @@ export interface DuePaymentInput {
   notForInvoice: boolean;
   /** MUT-481: a receipt issued elsewhere; it settles a receipt only. */
   receiptNumber: string | null;
-  /** A document is linked to it, or to the payment it corrected (`IssuedDocument.paymentId`). */
+  /**
+   * A document for the whole payment is linked to it, or to the payment it corrected (`IssuedDocument.paymentId` with no
+   * `shareReceivableId`).
+   */
   documented: boolean;
+  /** MUT-85 (ADR-372): the Owed whose share of this lump sum already has its own document (`shareReceivableId`). */
+  documentedShares?: readonly string[];
   /** A live invoice issued elsewhere is attached to it (MUT-647, RECEIVED). */
   externalInvoice: boolean;
   /** Live allocations only (`releasedAt` null). */
@@ -83,6 +88,8 @@ export interface DueItem {
   appliesToDocumentId?: string;
   /** Issue it linked to the entry with no posting: the entry's money stays as recorded. */
   linkOnly: boolean;
+  /** MUT-85 (ADR-372): a lump sum's per-entry document: the Owed whose share of the Received this item is. */
+  shareOf?: string;
 }
 
 /** The input plus the issuer's pack (MUT-741): only the currencies it issues in are asked. */
@@ -101,9 +108,29 @@ export function documentsDue(base: DocumentsDueInput, pack: Pick<JurisdictionPac
   const exempt = input.dealerType === 'EXEMPT';
   const items = [
     ...(exempt ? [] : input.receivables.flatMap((r) => receivableDue(input, r))),
-    ...input.payments.flatMap((p) => (exempt ? exemptPaymentDue(input, p, byId) : paymentDue(input, p, byId))),
+    ...input.payments.flatMap((p) => byEntry(p).flatMap(({ part, shareOf }) => (exempt ? exemptPaymentDue(input, part, byId) : paymentDue(input, part, byId)).map((item) => (shareOf ? { ...item, shareOf } : item)))),
   ];
   return items.sort(byClientThenDate);
+}
+
+/**
+ * MUT-85 (ADR-372): a lump sum — a person's captured Received paying two or more Owed entries with all of its money —
+ * is due one document per entry, each for that entry's share. Anything else is due documents as one payment.
+ */
+export function splitsByEntry(p: { origin: string; amountMinor: bigint; allocations: ReadonlyArray<{ amountMinor: bigint }> }): boolean {
+  return p.origin === 'CAPTURE' && p.allocations.length >= 2 && p.allocations.reduce((sum, a) => sum + a.amountMinor, 0n) === p.amountMinor;
+}
+
+/**
+ * The payment as one, or (a lump sum) each share not yet documented as a payment of its own with that one allocation.
+ * Once a share has its document the payment stays in shares, even if an allocation is later released (MUT-444), so it
+ * is never also due a document for the whole.
+ */
+function byEntry(p: DuePaymentInput): Array<{ part: DuePaymentInput; shareOf: string | null }> {
+  if (!splitsByEntry(p) && !p.documentedShares?.length) return [{ part: p, shareOf: null }];
+  return p.allocations
+    .filter((a) => !(p.documentedShares ?? []).includes(a.receivableId))
+    .map((a) => ({ part: { ...p, amountMinor: a.amountMinor, allocations: [a], documentedShares: [] }, shareOf: a.receivableId }));
 }
 
 /** Items dated before today minus `months` (0 = no filter). A month end clamps (31 May − 3 months = 28 Feb). */
@@ -249,5 +276,5 @@ function byClientThenDate(a: DueItem, b: DueItem): number {
     if (b.customerId === null) return -1;
     return a.customerId.localeCompare(b.customerId);
   }
-  return a.date.localeCompare(b.date) || a.entry.id.localeCompare(b.entry.id);
+  return a.date.localeCompare(b.date) || a.entry.id.localeCompare(b.entry.id);  // a lump sum's shares keep their allocation order (a stable sort)
 }

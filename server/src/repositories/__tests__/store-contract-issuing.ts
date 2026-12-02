@@ -602,10 +602,51 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(ctx.defaultPreference).toBe('ON_PAYMENT');
       expect(ctx.preferences.get(w.customer.id)).toBe('NO_DOCUMENT');
       expect(ctx.receivables.get(owed.id)).toEqual({ customerId: w.customer.id, notForInvoice: false });
-      expect(ctx.payments.get(loose.id)).toEqual({ documented: false, externalInvoice: false, allocations: [] });
-      expect(ctx.payments.get(allocated.id)).toEqual({ documented: false, externalInvoice: false, allocations: [{ receivableId: owed.id, amountMinor: shekels(500) }] });
+      expect(ctx.payments.get(loose.id)).toEqual({ documented: false, externalInvoice: false, allocations: [], documentedShares: [] });
+      expect(ctx.payments.get(allocated.id)).toEqual({ documented: false, externalInvoice: false, allocations: [{ receivableId: owed.id, amountMinor: shekels(500) }], documentedShares: [] });
       expect(ctx.payments.get(invoiced.id)?.documented).toBe(true);
       expect((await store.issuing.incomeContext(w.b.id, [loose.id])).payments.size).toBe(0);
+    });
+
+    it('MUT-85 (ADR-372): a lump sum takes one linked document per share, and stays due for the shares without one', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const first = await recorded(store, w, 1_180);
+      const second = await recorded(store, w, 2_360);
+      const { payment } = await store.payments.create(
+        { organizationId: w.a.id, customerId: w.customer.id, projectId: null, currency: 'ILS', amountMinor: shekels(3_540), receivedOn: '2026-11-21', method: 'BANK', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: w.user.id, origin: 'CAPTURE', captureSource: null, allocations: [{ receivableId: first.id, amountMinor: shekels(1_180) }, { receivableId: second.id, amountMinor: shekels(2_360) }] },
+        at(0),
+      );
+      const share = (receivableId: string, amount: number, requestKey = `key-${Math.random()}`) =>
+        w.issue({ docType: 'TAX_INVOICE_RECEIPT', amount, requestKey, fromEntry: { kind: 'payment', id: payment.id, shareOf: receivableId } });
+      // The whole transfer's amount is not a share's.
+      expect(await store.issuing.issue(share(first.id, 3_000), at(1))).toMatchObject({ kind: 'entry_mismatch', field: 'amount' });
+      // An Owed the payment doesn't pay is no share of it.
+      const stranger = await recorded(store, w, 1_180);
+      expect(await store.issuing.issue(share(stranger.id, 1_000), at(1))).toEqual({ kind: 'entry_not_found' });
+
+      const doc = await w.issued(store, share(first.id, 1_000), 2);
+      expect(doc).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', grossMinor: shekels(1_180), paymentId: payment.id, shareReceivableId: first.id, receivableId: null });
+      expect(await store.issuing.getById(w.a.id, doc.id)).toMatchObject({ shareReceivableId: first.id });
+      // Linked only: the payment and both Owed keep their money.
+      expect(await store.payments.getById(w.a.id, payment.id)).toMatchObject({ origin: 'CAPTURE', allocatedMinor: shekels(3_540) });
+      expect(await store.receivables.getById(w.a.id, first.id)).toMatchObject({ origin: 'ADJUSTMENT', status: 'SETTLED' });
+      // The same share takes no second document; the other share still can.
+      expect(await store.issuing.issue(share(first.id, 1_000), at(3))).toEqual({ kind: 'entry_not_found' });
+      expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id, first.id)).toMatchObject({ id: doc.id });
+      expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id, second.id)).toBeNull();
+      expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id)).toMatchObject({ id: doc.id });
+
+      const inputs = await store.issuing.dueInputs(w.a.id);
+      expect(inputs.payments.find((p) => p.id === payment.id)).toMatchObject({ documented: false, documentedShares: [first.id] });
+      const ctx = await store.issuing.incomeContext(w.a.id, [payment.id]);
+      expect(ctx.payments.get(payment.id)).toMatchObject({ documented: false, documentedShares: [first.id] });
+
+      const last = await w.issued(store, share(second.id, 2_000), 4);
+      expect(last).toMatchObject({ shareReceivableId: second.id, grossMinor: shekels(2_360) });
+      expect((await store.issuing.dueInputs(w.a.id)).payments.find((p) => p.id === payment.id)?.documentedShares).toEqual(expect.arrayContaining([first.id, second.id]));
+      // No document for the whole transfer once its shares have theirs.
+      expect(await store.issuing.issue(w.issue({ docType: 'TAX_INVOICE_RECEIPT', amount: 3_000, fromEntry: { kind: 'payment', id: payment.id } }), at(5))).toEqual({ kind: 'entry_not_found' });
     });
 
     it('MUT-646: keeps every logo; clearing only drops the current one', async () => {

@@ -5443,3 +5443,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `store-contract-expenses.ts`: `countsByCategory`.
 - `src/hosted/components/__tests__/CategoriesDrawer.test.tsx`: list, empty, create, name taken, archive in place.
 - QA: `qa/specs/portal/categories.spec.ts` (editor, name-taken, firm-roles, made-in).
+
+## Lump sum, server (2026-12-02, MUT-85)
+- `server/src/__tests__/receivables-settle-batch.test.ts`: one payment with three allocations (two paid, one partial), summary drop, USER audits; the matter rule; 404 for another client's or a missing entry and for a tax invoice's Owed (nothing written); 422 over outstanding (receivableId, outstanding), duplicate, currency, future date; a stale entry; 409 on a lost race (stubbed InsufficientCapacity); same-key replay; a retry after a 5xx returns the recorded payment; a future-dated Owed; the feed's `settlesOwedIds`; `origin` filter. Documents: one invoice-receipt per share (shareReceivableId), replay issues nothing new, `issue: false` then To issue lists each share and Issue all takes them one by one, a refused share waits alone, No document client, unfinished setup, one entry = the whole payment's document, the money-document guard on undo.
+- `issuing/__tests__/documents-due.test.ts`: per-share items (invoice-receipt, receipt on a tax invoice, payment request, not for invoice, Tax invoice first, a documented share), and the one-item rule kept for a partly allocated capture and for Malafat's split.
+- `store-contract-issuing.ts` (memory; Postgres in CI): a share document's amount, link, uniqueness, `moneyDocumentOn` with and without a share, `dueInputs`/`incomeContext` `documentedShares`. `store-contract-entries.ts`: `settledOwedIds` lists a lump sum's Owed.
+

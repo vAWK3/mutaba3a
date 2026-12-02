@@ -67,6 +67,12 @@ function oldestFirst(a: AllocatableReceivable, b: AllocatableReceivable): number
   return compareIsoDates(a.dueDate, b.dueDate) || compareIsoDates(a.postingDate, b.postingDate) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+/**
+ * What validation reads of a receivable. MUT-85 (D5): no matter and no dates, so a person's Owed with no matter is
+ * checked by the same rules as Malafat's.
+ */
+export type AllocationTarget = Pick<AllocatableReceivable, 'id' | 'customerId' | 'currency' | 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'status'>;
+
 export interface ValidateInput {
   customerId: string;
   currency: string;
@@ -74,7 +80,7 @@ export interface ValidateInput {
   amountMinor: bigint;
   allocations: readonly AllocationRequest[];
   /** Every receivable the allocations name (loaded by id), plus whatever else the caller has. */
-  receivables: readonly AllocatableReceivable[];
+  receivables: readonly AllocationTarget[];
 }
 
 /** Explicit allocations are checked, never adjusted (brief decision 1). */

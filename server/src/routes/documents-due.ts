@@ -29,8 +29,11 @@ import {
   SetNotForInvoiceRequestSchema,
   SettleAndIssueRequestSchema,
   SettleAndIssueResponseSchema,
+  SettleBatchRequestSchema,
+  SettleBatchResponseSchema,
 } from '../schemas.js';
-import { settleOwed } from './receivables.js';
+import { settleOwed, settleOwedBatch } from './receivables.js';
+import { hasScope } from '../auth/scopes.js';
 import { sessionAuth } from '../auth/middleware.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 
@@ -85,6 +88,7 @@ function serializeItem(i: ViewItem) {
     issuable: i.issuable,
     reason: i.reason ?? null,
     appliesToDocumentId: i.appliesToDocumentId ?? null,
+    shareOf: i.shareOf ?? null,
   };
 }
 
@@ -100,9 +104,9 @@ function countsOf(items: readonly ViewItem[]) {
   return { total: items.length, byKind };
 }
 
-/** Each item's own idempotency key, so a retried batch never issues an item twice. */
-function itemKey(batchKey: string, entryId: string): string {
-  return `due:${createHash('sha256').update(`${batchKey}\u0000${entryId}`).digest('hex').slice(0, 64)}`;
+/** Each item's own idempotency key, so a retried batch never issues an item twice (MUT-85: a share is its own item). */
+function itemKey(batchKey: string, entryId: string, shareOf?: string): string {
+  return `due:${createHash('sha256').update(`${batchKey}\u0000${entryId}${shareOf ? `\u0000${shareOf}` : ''}`).digest('hex').slice(0, 64)}`;
 }
 
 function languageOf(value: string): DocumentLanguage {
@@ -118,7 +122,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     const base = (await issuerPackOf(store, organization.id)).currency.base as Currency;
     const language = languageOf(issuer?.defaultLanguage ?? 'he');
     const owed = item.entry.kind === 'receivable' ? await store.receivables.getById(organization.id, item.entry.id) : null;
-    const description = owed?.title?.trim() || DEFAULT_LINE_DESCRIPTION[language];
+    // MUT-85: a lump sum's per-entry document is described by the entry it pays.
+    const share = item.shareOf ? await store.receivables.getById(organization.id, item.shareOf) : null;
+    const description = (owed ?? share)?.title?.trim() || DEFAULT_LINE_DESCRIPTION[language];
     return {
       docType: item.kind as IssueRequest['docType'],
       documentDate: today,
@@ -127,7 +133,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       customerId: item.customerId,
       ...(owed && owed.dueDate >= today ? { dueDate: owed.dueDate } : {}),
       ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
-      fromEntry: { kind: apiKind(item.entry.kind), id: item.entry.id },
+      fromEntry: { kind: apiKind(item.entry.kind), id: item.entry.id, ...(item.shareOf ? { shareOf: item.shareOf } : {}) },
       pricesIncludeVat: true,
       lines: [{ description, kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: item.amountMinor, currency: base }), pricesIncludeVat: true }],
     } as IssueRequest;
@@ -194,8 +200,11 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const results = [];
       // MUT-731 (ADR-284, eng review #15): the plan's monthly documents ran out partway; the rest are refused, not tried.
       let limit: PlanLimitDetails | null = null;
+      // MUT-85: a lump sum has an item per share; a ref without shareOf takes the first share this call hasn't taken.
+      const taken = new Set<DueItem>();
       for (const ref of body.items) {
-        const item = due.find((d) => d.entry.id === ref.id && apiKind(d.entry.kind) === ref.kind);
+        const item = due.find((d) => d.entry.id === ref.id && apiKind(d.entry.kind) === ref.kind && (ref.shareOf ? d.shareOf === ref.shareOf : !taken.has(d)));
+        if (item) taken.add(item);
         const refused = (reason: string) => ({ entry: ref, status: 'refused' as const, reason, document: null });
         if (limit) results.push(refused('PLAN_LIMIT'));
         else if (!item) results.push(refused('NOT_DUE'));
@@ -203,7 +212,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         else if (!item.issuable) results.push(refused(item.reason ?? 'NOT_ISSUABLE'));
         else {
           try {
-            const { document } = await issueOne(c, organization, await requestFor(organization, item, today), itemKey(batchKey, ref.id));
+            const { document } = await issueOne(c, organization, await requestFor(organization, item, today), itemKey(batchKey, ref.id, item.shareOf));
             results.push({ entry: ref, status: 'issued' as const, reason: null, document: serializeIssuedDocument(document) });
           } catch (err) {
             if (!(err instanceof ApiError)) throw err;
@@ -305,6 +314,98 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         const reason = String((err.details as { reason?: unknown } | undefined)?.reason ?? err.code);
         return done(reason === 'ALLOCATION_HELD' ? 'held' : 'failed', reason, null);
       }
+    },
+  );
+
+  /** The key a lump sum's per-entry document is issued under: the request's key, the payment and the entry. */
+  const shareDocumentKey = (key: string, paymentId: string, receivableId: string) => `share:${createHash('sha256').update(`${key}\u0000${paymentId}\u0000${receivableId}`).digest('hex').slice(0, 64)}`;
+
+  /**
+   * MUT-85 (ADR-372): who may issue here, without refusing the money already recorded: null where invoicing is off for
+   * the profile (nothing is due), else the profile or why its documents can't be issued now (they wait in To issue).
+   */
+  async function issuingFor(c: Context<AppEnv>): Promise<{ organization: Organization } | { refused: string } | null> {
+    const auth = c.get('auth');
+    try {
+      const organization = await issuingProfile(c, true);
+      if (auth.kind !== 'apiKey' && !hasScope(auth.scopes, 'issuing:write')) return { refused: 'INSUFFICIENT_SCOPE' };
+      return { organization };
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      if (err.code === 'NOT_FOUND') return null;
+      return { refused: String((err.details as { reason?: unknown } | undefined)?.reason ?? err.code) };
+    }
+  }
+
+  /**
+   * MUT-85 (ADR-372, Basel's option C): after the lump sum is recorded, each entry's document, in the request's order.
+   * Money first: a refused or held document is that entry's answer, never a rollback, and it waits in To issue. A retry
+   * answers with the document issued before (keys derived from the request's key, the payment and the entry).
+   */
+  async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string) {
+    const today = todayFor(organization, c.get('now')());
+    const whole = receivableIds.length === 1;
+    const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
+    const results = [];
+    let limited = false;
+    for (const receivableId of receivableIds) {
+      const answer = (status: 'issued' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null) => ({ receivableId, status, reason, document: document ? serializeIssuedDocument(document) : null });
+      // One entry: the payment is not split, and its one document is the whole payment's.
+      const existing = await store.issuing.moneyDocumentOn(organization.id, paymentId, whole ? undefined : receivableId);
+      const earlier = existing ? await store.issuing.getById(organization.id, existing.id) : null;
+      if (earlier) {
+        results.push(answer('issued', null, earlier));
+        continue;
+      }
+      const item = due.find((d) => (whole ? !d.shareOf : d.shareOf === receivableId));
+      if (!item) results.push(answer('not_due', 'NOT_DUE', null));
+      else if (!item.issuable) results.push(answer('failed', item.reason ?? 'NOT_ISSUABLE', null));
+      else if (limited) results.push(answer('failed', 'PLAN_LIMIT', null));
+      else {
+        try {
+          const { document } = await issueOne(c, organization, await requestFor(organization, item, today), shareDocumentKey(key, paymentId, receivableId));
+          results.push(answer('issued', null, document));
+        } catch (err) {
+          if (!(err instanceof ApiError)) throw err;
+          const reason = err.code === 'PLAN_LIMIT' ? 'PLAN_LIMIT' : String((err.details as { reason?: unknown } | undefined)?.reason ?? err.code);
+          // MUT-731: the plan's documents ran out; the rest aren't tried.
+          if (reason === 'PLAN_LIMIT') limited = true;
+          results.push(answer(reason === 'ALLOCATION_HELD' ? 'held' : 'failed', reason, null));
+        }
+      }
+    }
+    return results;
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receivables/settle',
+      tags: ['Receivables'],
+      summary: 'Record one payment that pays several Owed entries of a client, and issue each entry’s document in the same step',
+      description:
+        'MUT-85 (ADR-372): one transfer, one payment, one allocation per entry, written in one transaction (all or nothing). The request names every allocation; the payment’s amount is their sum. Each entry is an Owed a person recorded (origin ADJUSTMENT) of `customerId`; any other (a tax invoice’s Owed is paid by its receipt, ADR-280.4), another client’s or a missing one answers 404 and nothing is written. 422 with the allocation reasons (CURRENCY_MISMATCH, RECEIVABLE_NOT_OPEN, ALLOCATION_EXCEEDS_OUTSTANDING with receivableId and outstanding, ALLOCATION_DUPLICATE), and for paidAt as the single settle. 409 VERSION_MISMATCH when another settle changed an entry meanwhile. An entry dated after today may be paid (MUT-392 D2). Then, unless issue is false, and only where invoicing is on for the profile, each entry gets its own document (Basel’s option C): the one that entry’s share is due (MUT-660), linked to the payment and that entry. Money first: a refused or held document is that entry’s answer in `issues` and waits in To issue; the payment stands. The Idempotency-Key covers both: a retry returns the payment and documents recorded before (MUT-709), never a second of either.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      middleware: [requireScope('payments:write'), idempotent(store, 'receivables.settle_batch')] as const,
+      request: { headers: IdempotencyHeaderSchema, body: jsonBody(SettleBatchRequestSchema) },
+      responses: { 201: json('Recorded, and issued where it could be', SettleBatchResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      const { issue, ...money } = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const today = todayFor(organization, c.get('now')());
+      const settled = await settleOwedBatch(store, c, money);
+      const ids = settled.receivables.map((r) => r.id);
+      const issuing = await issuingFor(c);
+      const issues = !issuing
+        ? []
+        : issue === false
+          ? ids.map((receivableId) => ({ receivableId, status: 'not_requested' as const, reason: null, document: null }))
+          : 'refused' in issuing
+            ? ids.map((receivableId) => ({ receivableId, status: 'failed' as const, reason: issuing.refused, document: null }))
+            : await issueShares(c, issuing.organization, settled.payment.id, ids, key);
+      return c.json({ payment: settled.payment, receivables: settled.receivables.map((r) => serializeReceivable(r, today)), issues }, 201);
     },
   );
 

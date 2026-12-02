@@ -215,22 +215,72 @@ describe('documentsDue: payments (Received)', () => {
     expect(kinds(input({ payments: [paid({ customerId: 'nour', origin: 'ISSUED_DOCUMENT' })] }))).toEqual([]);
   });
 
-  it('a payment split across Owed entries, all without documents, is one invoice-receipt issued linked only', () => {
+  // MUT-85 (ADR-372, Basel's option C, amends ADR-280): a lump sum is due one document per entry.
+  it('a lump sum across Owed entries without documents is due an invoice-receipt per entry, each for its share, linked only', () => {
     const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
-    const [item] = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
-    expect(item).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', amountMinor: ils(1000), linkOnly: true, issuable: true });
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([
+      { kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'payment', id: 'p1' }, shareOf: 'r1', amountMinor: ils(400), linkOnly: true, issuable: true },
+      { kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'payment', id: 'p1' }, shareOf: 'r2', amountMinor: ils(600), linkOnly: true, issuable: true },
+    ]);
   });
 
-  it('a payment split between an invoiced and an uninvoiced Owed is listed, not issuable', () => {
+  it('a lump sum share whose document is issued is no longer due; the other share still is', () => {
+    const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', documentedShares: ['r1'], allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([{ shareOf: 'r2', amountMinor: ils(600) }]);
+    expect(items).toHaveLength(1);
+  });
+
+  it('a lump sum with a documented share stays in shares after an allocation is released (never also a whole document)', () => {
+    const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', documentedShares: ['r1'], allocations: [{ receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([{ shareOf: 'r2', amountMinor: ils(600) }]);
+    expect(items).toHaveLength(1);
+  });
+
+  it('a lump sum share of an invoiced Owed is due a receipt on its invoice; the uninvoiced share an invoice-receipt', () => {
     const rs = [owed({ customerId: 'nour', documented: true, taxInvoiceId: 'd305' }), owed({ id: 'r2', customerId: 'nour' })];
-    const [item] = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
-    expect(item).toMatchObject({ issuable: false, reason: 'MIXED_ALLOCATION' });
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([
+      { kind: 'RECEIPT', shareOf: 'r1', amountMinor: ils(400), appliesToDocumentId: 'd305', issuable: true },
+      { kind: 'TAX_INVOICE_RECEIPT', shareOf: 'r2', amountMinor: ils(600), issuable: true },
+    ]);
   });
 
-  it('a payment split between a not-for-invoice Owed and another is listed for its counted share, not issuable', () => {
+  it('a lump sum share on a not-for-invoice Owed is due nothing; the other share its own document', () => {
     const rs = [owed({ customerId: 'nour', notForInvoice: true }), owed({ id: 'r2', customerId: 'nour' })];
-    const [item] = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
-    expect(item).toMatchObject({ amountMinor: ils(600), issuable: false, reason: 'MIXED_ALLOCATION' });
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([{ kind: 'TAX_INVOICE_RECEIPT', shareOf: 'r2', amountMinor: ils(600), issuable: true }]);
+    expect(items).toHaveLength(1);
+  });
+
+  it('a lump sum share on a payment request is due the invoice-receipt that refers to it', () => {
+    const rs = [owed({ customerId: 'nour', paymentRequestId: 'd300' }), owed({ id: 'r2', customerId: 'nour' })];
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([
+      { kind: 'TAX_INVOICE_RECEIPT', shareOf: 'r1', amountMinor: ils(400), appliesToDocumentId: 'd300' },
+      { kind: 'TAX_INVOICE_RECEIPT', shareOf: 'r2', amountMinor: ils(600) },
+    ]);
+  });
+
+  it('a lump sum on Tax invoice first is due nothing per share until each Owed has its tax invoice', () => {
+    const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
+    const items = documentsDue(input({ preferences: new Map([['nour', 'TAX_INVOICE_FIRST']]), receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items.filter((i) => i.entry.kind === 'payment')).toEqual([]);
+  });
+
+  it('a payment that is not all allocated across its Owed stays one item (the rule before MUT-85)', () => {
+    const rs = [owed({ customerId: 'nour', documented: true, taxInvoiceId: 'd305' }), owed({ id: 'r2', customerId: 'nour' })];
+    const [item] = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(500) }] })] }), IL_PACK);
+    expect(item).toMatchObject({ issuable: false, reason: 'MIXED_ALLOCATION' });
+    expect(item!.shareOf).toBeUndefined();
+  });
+
+  it('a split recorded through a connected app stays one item', () => {
+    const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
+    const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', origin: 'INTEGRATION', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
+    expect(items).toMatchObject([{ amountMinor: ils(1000), issuable: false, reason: 'RECORDED_ELSEWHERE' }]);
   });
 
   it('a payment recorded through the API or a connected app is listed, not issuable here', () => {
