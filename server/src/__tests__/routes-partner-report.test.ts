@@ -78,8 +78,9 @@ describe('MUT-581 one partner’s referrals (AC6)', () => {
     const res = await get(h, `/v1/operator/partners/${p.id}/referrals?from=${day(h.clock.now)}&to=${day(h.clock.now)}`, op.token);
     expect(res.status).toBe(200);
     const body = await read(res);
+    // One payment and no subscription: churned when paid (a one-off), so never retained.
     expect(body.referrals).toEqual([
-      expect.objectContaining({ clientId: anonymousClientIdOf(PEPPER, client.id), source: 'PARTNER_LINK', status: 'SIGNED_UP', firstPaidAt: h.clock.now.toISOString(), retained30: null, refunded: false, flags: { sameCard: false, memberOverlap: false, burst: false, partnerPays: false } }),
+      expect.objectContaining({ clientId: anonymousClientIdOf(PEPPER, client.id), source: 'PARTNER_LINK', status: 'SIGNED_UP', firstPaidAt: h.clock.now.toISOString(), retained30: false, churnedAt: h.clock.now.toISOString(), refunded: false, revenue: [{ currency: 'ILS', amount: 3900 }], flags: { sameCard: false, memberOverlap: false, burst: false, partnerPays: false } }),
     ]);
     const text = JSON.stringify(body);
     expect(text).not.toContain(client.email);
