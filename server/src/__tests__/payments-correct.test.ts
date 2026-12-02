@@ -335,9 +335,9 @@ describe('POST /v1/payments/{id}/correct', () => {
 
   it('AC7: the contract version is bumped and both routes are published', async () => {
     const h = harness();
-    expect(API_VERSION).toBe('1.234.0-mut85');
+    expect(API_VERSION).toBe('1.235.0-mut1015');
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(doc.info.version).toBe('1.234.0-mut85');
+    expect(doc.info.version).toBe('1.235.0-mut1015');
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/v1/payments/{paymentId}/correct', '/v1/payments/{paymentId}/correct/preview']));
   });
 

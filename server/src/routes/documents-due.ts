@@ -31,8 +31,10 @@ import {
   SettleAndIssueResponseSchema,
   SettleBatchRequestSchema,
   SettleBatchResponseSchema,
+  ApplyPaymentRequestSchema,
+  ApplyPaymentResponseSchema,
 } from '../schemas.js';
-import { settleOwed, settleOwedBatch } from './receivables.js';
+import { applyReceived, settleOwed, settleOwedBatch } from './receivables.js';
 import { hasScope } from '../auth/scopes.js';
 import { sessionAuth } from '../auth/middleware.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
@@ -338,19 +340,20 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   }
 
   /**
-   * MUT-85 (ADR-372, Basel's option C): after the lump sum is recorded, each entry's document, in the request's order.
-   * Money first: a refused or held document is that entry's answer, never a rollback, and it waits in To issue. A retry
-   * answers with the document issued before (keys derived from the request's key, the payment and the entry).
+   * MUT-85 (ADR-372, Basel's option C): after the money is recorded (a lump sum) or applied (MUT-1015), each entry's
+   * document, in the request's order. Money first: a refused or held document is that entry's answer, never a rollback,
+   * and it waits in To issue. A retry answers with the document issued before (keys derived from the request's key, the
+   * payment and the entry). `whole`: the payment isn't in shares (one entry, or money left unapplied), so its one
+   * document is the whole payment's, and every entry answers with it.
    */
-  async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string) {
+  async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string, whole: boolean) {
     const today = todayFor(organization, c.get('now')());
-    const whole = receivableIds.length === 1;
     const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
-    const results = [];
+    const results: Array<{ receivableId: string; status: 'issued' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null }> = [];
     let limited = false;
     for (const receivableId of receivableIds) {
       const answer = (status: 'issued' | 'not_due' | 'held' | 'failed', reason: string | null, document: IssuedDocumentRecord | null) => ({ receivableId, status, reason, document: document ? serializeIssuedDocument(document) : null });
-      // One entry: the payment is not split, and its one document is the whole payment's.
+      // Issued before (a retry): the share's own document, or the whole payment's.
       const existing = await store.issuing.moneyDocumentOn(organization.id, paymentId, whole ? undefined : receivableId);
       const earlier = existing ? await store.issuing.getById(organization.id, existing.id) : null;
       if (earlier) {
@@ -358,12 +361,15 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         continue;
       }
       const item = due.find((d) => (whole ? !d.shareOf : d.shareOf === receivableId));
-      if (!item) results.push(answer('not_due', 'NOT_DUE', null));
+      // The whole payment's one document, issued for the first entry: the others answer with it.
+      const first = whole ? results[0] : undefined;
+      if (first) results.push({ ...first, receivableId });
+      else if (!item) results.push(answer('not_due', 'NOT_DUE', null));
       else if (!item.issuable) results.push(answer('failed', item.reason ?? 'NOT_ISSUABLE', null));
       else if (limited) results.push(answer('failed', 'PLAN_LIMIT', null));
       else {
         try {
-          const { document } = await issueOne(c, organization, await requestFor(organization, item, today), shareDocumentKey(key, paymentId, receivableId));
+          const { document } = await issueOne(c, organization, await requestFor(organization, item, today), shareDocumentKey(key, paymentId, whole ? 'whole' : receivableId));
           results.push(answer('issued', null, document));
         } catch (err) {
           if (!(err instanceof ApiError)) throw err;
@@ -404,8 +410,43 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
           ? ids.map((receivableId) => ({ receivableId, status: 'not_requested' as const, reason: null, document: null }))
           : 'refused' in issuing
             ? ids.map((receivableId) => ({ receivableId, status: 'failed' as const, reason: issuing.refused, document: null }))
-            : await issueShares(c, issuing.organization, settled.payment.id, ids, key);
+            : await issueShares(c, issuing.organization, settled.payment.id, ids, key, ids.length === 1);
       return c.json({ payment: settled.payment, receivables: settled.receivables.map((r) => serializeReceivable(r, today)), issues }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/payments/{paymentId}/apply',
+      tags: ['Payments'],
+      summary: 'Apply money you logged as Received to your client’s Owed entries, and issue each entry’s document',
+      description:
+        'MUT-1015 (ADR-373): an allocation of that same payment, never a second payment, in one transaction (all or nothing). Only a POSTED Received this person captured, on a profile they own and not a Malafat firm (any other payment is 404). The payment needs a client (422 CUSTOMER_REQUIRED; link it first with PUT /v1/payments/{id}/client). Each entry is an Owed a person recorded (origin ADJUSTMENT) of that client, in the payment’s currency (404 otherwise, as POST /v1/receivables/settle). The sum may be less than what is unallocated (the rest stays unallocated); more than that, or more than an entry owes, is 422 with the allocation reasons. paidAt of each entry is the payment’s receivedOn. Money that already has its own document may be applied and nothing new is issued for it (issues: not_due, HAS_DOCUMENT), except to an entry with an issued payment request: 409 HAS_DOCUMENT. Otherwise, unless issue is false and only where invoicing is on, each entry gets its document in the same step as the lump sum does (ADR-372); when money stays unapplied the payment keeps one document for the whole. A race with another settle or apply is 409 VERSION_MISMATCH. A retry with the same Idempotency-Key, after a 5xx too, answers with what the first attempt applied.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      middleware: [requireScope('payments:write'), idempotent(store, 'payments.apply')] as const,
+      request: { params: PaymentParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ApplyPaymentRequestSchema) },
+      responses: { 200: json('Applied, and issued where it could be', ApplyPaymentResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      const { issue, ...money } = c.req.valid('json');
+      const key = c.req.valid('header')['idempotency-key'];
+      const today = todayFor(organization, c.get('now')());
+      const paymentId = c.req.valid('param').paymentId;
+      const applied = await applyReceived(store, c, paymentId, money);
+      const ids = applied.receivables.map((r) => r.id);
+      const issuing = await issuingFor(c);
+      const issues = !issuing
+        ? []
+        : issue === false
+          ? ids.map((receivableId) => ({ receivableId, status: 'not_requested' as const, reason: null, document: null }))
+          : applied.documented
+            ? ids.map((receivableId) => ({ receivableId, status: 'not_due' as const, reason: 'HAS_DOCUMENT', document: null }))
+            : 'refused' in issuing
+              ? ids.map((receivableId) => ({ receivableId, status: 'failed' as const, reason: issuing.refused, document: null }))
+              : await issueShares(c, issuing.organization, paymentId, ids, key, !applied.inShares);
+      return c.json({ payment: applied.payment, receivables: applied.receivables.map((r) => serializeReceivable(r, today)), issues }, 200);
     },
   );
 

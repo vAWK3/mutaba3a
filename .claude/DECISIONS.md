@@ -7968,6 +7968,16 @@ Date: 2026-12-02. Status: accepted (Basel, 2026-12-02 via the Epic Inbox: docume
 5. **The feed.** `settlesOwedIds` lists every Owed a payment paid toward; `settlesOwedId` stays the single settle's one id (null for a lump sum).
 6. The portal drawer and the phone screen follow Basel's pick of the "settle several entries" wireframes (MUT-85 drawer, MUT-411); this ADR fixes the contract they use.
 
+## ADR-373: Applying Received Money Allocates That Payment, Never a Second One (MUT-1015; builds on ADR-372)
+
+Date: 2026-12-02. Status: accepted (MUT-1 plan and its eng-review amendment; Basel 2026-12-02: documents = option C).
+
+1. `POST /v1/payments/{paymentId}/apply` allocates a person's own POSTED capture (on a profile they own; never a Malafat firm's, which keeps the preview and allocate flow) to their client's recorded Owed entries (origin ADJUSTMENT), in one transaction with the rows locked. Never a second payment: paidAt of each entry is the payment's receivedOn (ADR-038/039).
+2. Partial use is allowed: what isn't applied stays unallocated. More than is unallocated, or more than an entry owes, is 422 with the allocation reasons. A payment with no client is 422 `CUSTOMER_REQUIRED` (link it first). Any other payment or entry is 404.
+3. Documents. Money that already has its own document may be applied and nothing new is issued (documents-due already asks nothing of documented money); only an entry with an issued payment request then refuses it (409 `HAS_DOCUMENT`: that request's invoice-receipt would document the same money twice). Money without one gets its documents in the same step as ADR-372: one per entry when all of it is applied to two or more entries (a lump sum), else one for the whole payment, so no money is documented twice and none is left out.
+4. Retries. An apply's allocation rows carry its request key (`payment_allocations.clientRequestKey`, Postgres; the memory store keeps it beside the rows): a retry with the same Idempotency-Key, after a 5xx too, answers with what the first attempt applied and never applies the money twice (MUT-709's rule for allocations).
+5. The income route's "allocatedMinor cannot change under us" no longer holds: every allocation moves the payment's version, a re-date is conditional on the version read, and an undo on allocatedMinor 0 in its own write, so either racing an apply answers 409.
+
 
 ## ADR-371: An Opted-In Person's Receipts May Be Read by Claude on Vertex AI (EU) When OCR Leaves Date, Total or Vendor Empty, or Reads the Total Unsure (Amends ADR-199, ADR-220; Epic MUT-1006)
 **Date:** 2026-12-02

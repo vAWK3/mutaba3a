@@ -1540,6 +1540,8 @@ export interface AllocationRecord {
    * counts live rows only (`releasedAt` null). Server-only: absent on rows a device makes (R14).
    */
   releasedAt?: Date | null;
+  /** MUT-1015 (ADR-373): the apply request that wrote it; Postgres only (the memory store keeps it beside the rows). */
+  clientRequestKey?: string | null;
 }
 
 export interface AllocationInput {
@@ -1677,8 +1679,13 @@ export interface PaymentRepository {
   listAllocationsFor(organizationId: string, paymentIds: readonly string[]): Promise<AllocationRecord[]>;
   /** MUT-444: the live allocation rows of POSTED payments on these receivables, with their payments' fields, in one read. */
   listLiveAllocationsOn(organizationId: string, receivableIds: readonly string[]): Promise<LiveAllocationOn[]>;
-  /** Appends allocations to a POSTED payment within its unallocated funds; same guarantees as create. Null when no such payment. */
-  allocate(organizationId: string, paymentId: string, allocations: AllocationInput[], at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
+  /**
+   * Appends allocations to a POSTED payment within its unallocated funds; same guarantees as create. Null when no such
+   * payment. MUT-1015: `clientRequestKey` marks the rows a person's apply wrote (`allocationsByRequestKey`).
+   */
+  allocate(organizationId: string, paymentId: string, allocations: AllocationInput[], at: Date, clientRequestKey?: string | null): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
+  /** MUT-1015 (ADR-373): the rows an earlier attempt of the same apply wrote (its `clientRequestKey`), oldest first. */
+  allocationsByRequestKey(organizationId: string, clientRequestKey: string): Promise<AllocationRecord[]>;
   /** Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was. */
   reverse(organizationId: string, paymentId: string, reason: string, at: Date): Promise<{ payment: PaymentRecord; changed: boolean } | null>;
   /**
@@ -5133,7 +5140,7 @@ export interface ProfileExportRecords {
   versions: RetainerVersionRecord;
   pays: PaymentRecord;
   /** MUT-444 (R14, TD-287): live rows only, without the server-only `releasedAt`. */
-  allocs: Omit<AllocationRecord, 'releasedAt'>;
+  allocs: Omit<AllocationRecord, 'releasedAt' | 'clientRequestKey'>;
   credits: CreditRecord;
   /** The last payment number used in a year; keyed `${organizationId}:${year}`. */
   counters: number;

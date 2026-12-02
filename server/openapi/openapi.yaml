@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.234.0-mut85
+  version: 1.235.0-mut1015
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12322,6 +12322,41 @@ components:
       required:
         - customerId
         - currency
+        - allocations
+      additionalProperties: false
+    ApplyPaymentResponse:
+      type: object
+      properties:
+        payment:
+          $ref: "#/components/schemas/Payment"
+        receivables:
+          type: array
+          items:
+            $ref: "#/components/schemas/Receivable"
+          description: The entries it was applied to, as they read after it, in the order of the request
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettleBatchIssue"
+          description: One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile.
+      required:
+        - payment
+        - receivables
+        - issues
+    ApplyPaymentRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocationRequest"
+          minItems: 1
+          maxItems: 200
+          description: The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.
+        issue:
+          type: boolean
+          description: Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).
+      required:
         - allocations
       additionalProperties: false
     NotForInvoiceResult:
@@ -33015,6 +33050,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SettleBatchResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/payments/{paymentId}/apply:
+    post:
+      tags:
+        - Payments
+      summary: Apply money you logged as Received to your client’s Owed entries, and issue each entry’s document
+      description: "MUT-1015 (ADR-373): an allocation of that same payment, never a second payment, in one transaction (all or nothing). Only a POSTED Received this person captured, on a profile they own and not a Malafat firm (any other payment is 404). The payment needs a client (422 CUSTOMER_REQUIRED; link it first with PUT /v1/payments/{id}/client). Each entry is an Owed a person recorded (origin ADJUSTMENT) of that client, in the payment’s currency (404 otherwise, as POST /v1/receivables/settle). The sum may be less than what is unallocated (the rest stays unallocated); more than that, or more than an entry owes, is 422 with the allocation reasons. paidAt of each entry is the payment’s receivedOn. Money that already has its own document may be applied and nothing new is issued for it (issues: not_due, HAS_DOCUMENT), except to an entry with an issued payment request: 409 HAS_DOCUMENT. Otherwise, unless issue is false and only where invoicing is on, each entry gets its document in the same step as the lump sum does (ADR-372); when money stays unapplied the payment keeps one document for the whole. A race with another settle or apply is 409 VERSION_MISMATCH. A retry with the same Idempotency-Key, after a 5xx too, answers with what the first attempt applied."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyPaymentRequest"
+      responses:
+        "200":
+          description: Applied, and issued where it could be
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyPaymentResponse"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

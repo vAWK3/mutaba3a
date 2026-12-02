@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 — Apply received money to Owed entries, server (MUT-1015, API 1.235.0-mut1015, ADR-373)
+Stacked on MUT-85 (ADR-372). **Migration `20261202130000_mut1015_apply_request_key` (one nullable column and an index on `payment_allocations`) must be applied before this API is released**, after MUT-85's.
+- **`POST /v1/payments/{paymentId}/apply`** (session, device session; `payments:write`; idempotent `payments.apply`): `{ allocations[{receivableId, amount}] 1..200, issue? }` → 200 `{ payment, receivables, issues[] }`. A person's own POSTED capture on a profile they own (else 404); client required (422 `CUSTOMER_REQUIRED`); recorded Owed of that client only (404); partial use leaves the rest unallocated; 422 allocation reasons; 409 `VERSION_MISMATCH` on a race; 409 `HAS_DOCUMENT` for documented money on an entry with a payment request. Documents as the lump sum (one per entry when all of it is applied to two or more entries, else one for the whole; `not_due` `HAS_DOCUMENT` when the money already had one).
+- **Retry after a 5xx.** `payments.allocate(…, clientRequestKey)` keeps the apply's key on its rows; `payments.allocationsByRequestKey` finds them (`applyRequestKey`).
+- **Shared code.** `recordedOwedOf` and `auditSettled` serve the lump sum and the apply; `issueShares` takes `whole`. `routes/income.ts`'s re-date comment now names the version check that holds.
+- **Portal client.** `schema.d.ts` regenerated; `client.applyPayment`. No UI (MUT-412).
+**Files.** `server/prisma/{schema.prisma,migrations/20261202130000_mut1015_apply_request_key}`, `src/routes/{receivables,documents-due,income}.ts`, `src/idempotency.ts`, `src/repositories/{ports,memory,prisma,prisma-records-export}.ts`, `src/auth/store-guard.ts`, `src/schemas.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/{schema.d.ts,client.ts}`.
+**Tests.** New `payments-apply.test.ts` (18); `store-contract-capture.ts` (version moves, request key); route-security lists; version pins.
+**Not run.** `test:db` (no Postgres here).
+
 ## 2026-12-02 — Lump sum, server: one payment over several Owed entries, one document per entry (MUT-85, API 1.234.0-mut85, ADR-372)
 Server half of MUT-85 (the portal drawer waits on Basel's pick of the "settle several entries" wireframes). **Migration `20261202123000_mut85_share_documents` (one nullable column and a partial unique index on `issued_documents`) must be applied before this API is released.**
 - **`POST /v1/receivables/settle`** (session, device session; `payments:write`; idempotent `receivables.settle_batch`): `{ customerId, currency, allocations[{receivableId, amount}] 1..200, paidAt?, method?, captureSource?, issue? }` → 201 `{ payment, receivables, issues[] }`. One payment, one allocation each, one transaction; 404 for an entry that is missing, another client's, Malafat's or a tax invoice's; 422 with the allocation reasons; 409 `VERSION_MISMATCH` on a lost race; a retry after a 5xx answers with the payment recorded (MUT-709). Then each entry's document (Basel's option C), money first.

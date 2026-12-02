@@ -3569,7 +3569,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map(({ payment, ...allocation }) => ({ allocation, payment }));
     },
-    allocate: async (organizationId, paymentId, requested, at) => {
+    allocate: async (organizationId, paymentId, requested, at, clientRequestKey) => {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true } });
       if (!exists) return null;
       return this.prisma.$transaction(async (tx) => {
@@ -3578,7 +3578,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const total = requested.reduce((s, a) => s + a.amountMinor, 0n);
         if (total > payment.amountMinor - payment.allocatedMinor) throw new InsufficientCapacity(paymentId);
         const full = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-        const allocations = await applyAllocations(tx, full, requested, at);
+        const allocations = await applyAllocations(tx, full, requested, at, false, clientRequestKey ?? null);
         return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), allocations };
       }).catch((err: unknown) => {
         throw asLockConflict(err);
@@ -3627,6 +3627,8 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     findByClientRequestKey: (organizationId, clientRequestKey) => this.prisma.payment.findFirst({ where: { organizationId, clientRequestKey } }),
+    allocationsByRequestKey: (organizationId, clientRequestKey) =>
+      this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findReplacedBy: (organizationId, paymentId) => this.prisma.payment.findFirst({ where: { organizationId, replacesPaymentId: paymentId, status: 'POSTED' } }),
     capture: (input, at) =>
       this.paymentWrite(() =>
@@ -6303,7 +6305,7 @@ async function createAdjustmentTx(tx: Tx, input: CreateAdjustmentReceivableInput
 }
 
 /** Allocation rows + receivable sums + payment allocated total, all inside the caller's transaction; capacity checked under row locks. */
-async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: readonly AllocationInput[], at: Date, allowDocumentOwned = false): Promise<AllocationRecord[]> {
+async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: readonly AllocationInput[], at: Date, allowDocumentOwned = false, clientRequestKey: string | null = null): Promise<AllocationRecord[]> {
   const created: AllocationRecord[] = [];
   let total = 0n;
   await lockReceivablesInIdOrder(tx, requested.map((a) => a.receivableId));
@@ -6313,7 +6315,7 @@ async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: reado
     if (owned > 0) throw new ForeignKeyViolation('payment_allocations.receivableId');
   }
   for (const a of requested) {
-    created.push(await allocateRowTx(tx, { organizationId: payment.organizationId, paymentId: payment.id, ...a }, at));
+    created.push(await allocateRowTx(tx, { organizationId: payment.organizationId, paymentId: payment.id, ...a, ...(clientRequestKey ? { clientRequestKey } : {}) }, at));
     total += a.amountMinor;
   }
   if (created.length > 0) await tx.payment.update({ where: { id: payment.id }, data: { allocatedMinor: { increment: total }, version: { increment: 1 }, updatedAt: at } });
@@ -6324,7 +6326,7 @@ async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: reado
  * One allocation row and its receivable's sums (`applyAllocations` and MUT-444's placements). Already held, or locked
  * here: the re-read sees the sums an earlier row in the same write moved, and the capacity is checked against them.
  */
-async function allocateRowTx(tx: Tx, row: { organizationId: string; paymentId: string; receivableId: string; amountMinor: bigint }, at: Date): Promise<AllocationRecord> {
+async function allocateRowTx(tx: Tx, row: { organizationId: string; paymentId: string; receivableId: string; amountMinor: bigint; clientRequestKey?: string }, at: Date): Promise<AllocationRecord> {
   const r = await lockReceivable(tx, row.receivableId);
   if (r.status !== 'OPEN' || row.amountMinor <= 0n || row.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(row.receivableId);
   const created = await tx.paymentAllocation.create({ data: { ...row, createdAt: at } });

@@ -18310,6 +18310,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/{paymentId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply money you logged as Received to your client’s Owed entries, and issue each entry’s document
+         * @description MUT-1015 (ADR-373): an allocation of that same payment, never a second payment, in one transaction (all or nothing). Only a POSTED Received this person captured, on a profile they own and not a Malafat firm (any other payment is 404). The payment needs a client (422 CUSTOMER_REQUIRED; link it first with PUT /v1/payments/{id}/client). Each entry is an Owed a person recorded (origin ADJUSTMENT) of that client, in the payment’s currency (404 otherwise, as POST /v1/receivables/settle). The sum may be less than what is unallocated (the rest stays unallocated); more than that, or more than an entry owes, is 422 with the allocation reasons. paidAt of each entry is the payment’s receivedOn. Money that already has its own document may be applied and nothing new is issued for it (issues: not_due, HAS_DOCUMENT), except to an entry with an issued payment request: 409 HAS_DOCUMENT. Otherwise, unless issue is false and only where invoicing is on, each entry gets its document in the same step as the lump sum does (ADR-372); when money stays unapplied the payment keeps one document for the whole. A race with another settle or apply is 409 VERSION_MISMATCH. A retry with the same Idempotency-Key, after a 5xx too, answers with what the first attempt applied.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Applied, and issued where it could be */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApplyPaymentResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/documents-due/not-for-invoice": {
         parameters: {
             query?: never;
@@ -38297,6 +38399,19 @@ export interface components {
             method?: components["schemas"]["PaymentMethod"];
             captureSource?: components["schemas"]["CaptureSource"];
             /** @description Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue. */
+            issue?: boolean;
+        };
+        ApplyPaymentResponse: {
+            payment: components["schemas"]["Payment"];
+            /** @description The entries it was applied to, as they read after it, in the order of the request */
+            receivables: components["schemas"]["Receivable"][];
+            /** @description One per entry, in the same order; not_due with reason HAS_DOCUMENT when the money already had its document. Empty when invoicing is off for the profile. */
+            issues: components["schemas"]["SettleBatchIssue"][];
+        };
+        ApplyPaymentRequest: {
+            /** @description The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice. */
+            allocations: components["schemas"]["AllocationRequest"][];
+            /** @description Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet). */
             issue?: boolean;
         };
         NotForInvoiceResult: {

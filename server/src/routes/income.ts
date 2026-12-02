@@ -217,9 +217,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
       await assertNoMoneyDocument(store, organization.id, payment.id);
       const occurredOn = redateTo(raw, 'received', organization, now, 'occurredOn');
-      // Checked on this read, not in the write (eng review D3): on an owned profile only settle allocates, and only to the
-      // payment it creates, because POST /v1/payments/{id}/allocations is API-key only (routes/payments.ts) and API keys
-      // are refused on owned profiles (auth/middleware.ts ownedProfileConflict). So allocatedMinor cannot change under us.
+      // Checked on this read. MUT-1015 (ADR-373): a person may now apply this payment (POST /v1/payments/{id}/apply), so
+      // allocatedMinor can change after the read; the write is what holds: the re-date is conditional on the version read
+      // (If-Match), and every allocation moves the payment's version, so a re-date racing an apply answers 409. Undo is
+      // conditional on allocatedMinor 0 in its own write (payments.undoCapture).
       if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry; change its date through PATCH /v1/payments/{id}', { reason: 'ALREADY_ALLOCATED' });
       return c.json(serializeIncomeEntry({ kind: 'received', payment: await redateOwnCapture(store, c, payment, occurredOn, notFound) }), 200);
     },

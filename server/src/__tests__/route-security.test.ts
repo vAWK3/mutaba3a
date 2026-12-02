@@ -150,6 +150,8 @@ const ISSUING_OPERATIONS = [
   'POST /v1/receivables/{receivableId}/settle-and-issue',
   // MUT-85 (ADR-372): the lump sum, beside settle-and-issue (it issues each entry's document in the same step).
   'POST /v1/receivables/settle',
+  // MUT-1015 (ADR-373): apply a Received to Owed entries, and issue each entry's document.
+  'POST /v1/payments/{paymentId}/apply',
   'PUT /v1/receivables/{receivableId}/not-for-invoice',
   'PUT /v1/payments/{paymentId}/not-for-invoice',
 ];
