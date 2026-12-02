@@ -37,3 +37,14 @@ describe('index.ts and OPEN_SIGNUP (MUT-737)', () => {
     expect(source).toMatch(/openSignup: config\.OPEN_SIGNUP,/);
   });
 });
+
+describe('index.ts and DEVICE_SIGNUP (MUT-1044)', () => {
+  const source = readFileSync(fileURLToPath(new URL('../index.ts', import.meta.url)), 'utf8');
+
+  it('hands DEVICE_SIGNUP and its per-day limiters to the self-service options, and prunes the limiters', () => {
+    expect(source).toMatch(/deviceSignup: config\.DEVICE_SIGNUP,/);
+    expect(source).toMatch(/\.\.\.deviceSignupLimiters\(\),/);
+    const timer = /const pruneTimer = setInterval\(\(\) => \{([\s\S]*?)\}, 60_000\);/.exec(source)?.[1] ?? '';
+    for (const name of ['deviceSignupAskLimiter', 'deviceSignupMailLimiter', 'deviceSignupCreateLimiter']) expect(timer).toContain(`selfService.${name}.prune(now)`);
+  });
+});

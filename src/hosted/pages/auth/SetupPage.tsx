@@ -5,6 +5,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
 import { api, ApiError, retryMinutes, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
+import { trackPartnerSignupAttributed } from '../../analytics/portalAnalytics';
 import { AlertIcon } from '../../components/Icons';
 import { DEFAULT_HOSTED_CURRENCY } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
@@ -15,7 +16,8 @@ import { CLOSED_DOORS, selfServiceQuery } from '../../session/selfServiceDoors';
 import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, ME_TIMEOUT_MS } from '../../session/me';
 import { setMode } from '../../session/mode';
-import { TERMS_CLIENT_RELEASE, termsHref } from '../../terms';
+import { TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
+import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AuthLayout } from './AuthLayout';
 import { CheckingSession } from './BootScreens';
 import { UnderReviewNotice } from './UnderReviewNotice';
@@ -437,13 +439,15 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     setSecondStepFailure(null);
     setPhase('saving');
     try {
-      const termsLocale = language === 'ar' ? 'ar' : 'en';
+      const termsLocale = termsLanguageOf(language);
       const redeemed = await api.redeemSetupLink(
         { token, password, acceptedTermsVersion: termsVersion, termsLocale, clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}) },
         requestTimeout(),
       );
       // MUT-367: an account waiting for review can't sign in yet; say so without trying
       if (redeemed.status === 'PENDING_REVIEW') return onOutcome({ kind: 'underReview' });
+      // MUT-1019 (contract 2.19.0): a sign-up through a partner's link says whether it counted; absent with the program off.
+      if (typeof redeemed.referred === 'boolean') trackPartnerSignupAttributed(redeemed.referred);
       await signIn(redeemed.email, { kind: 'saved' });
     } catch (error) {
       if (refuseSecondStep(error)) return setPhase('idle');
@@ -659,6 +663,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
               ) : (
                 t('hosted.setup.terms.link')
               )}
+              <TermsEnglishNote />
             </span>
           </label>
           {termsProblem && (

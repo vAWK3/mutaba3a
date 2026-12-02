@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
-import { malafatUrl, type MalafatContent } from '../../content/malafatLinks';
+import { malafatLocaleOf, malafatUrl, type MalafatContent } from '../../content/malafatLinks';
 import { pickClientsMoment } from '../../lib/malafatSuggestions';
 import { MalafatSuggestionCard } from '../../components/malafat/MalafatSuggestionCard';
 import type { Customer, HostedProfile } from '../api/client';
@@ -24,7 +24,7 @@ const TEXT: Record<MalafatMoment, string> = {
 
 function useMalafatLink() {
   const { language } = useLanguage();
-  return (content: MalafatContent) => malafatUrl({ locale: language, medium: 'portal', content, contact: true });
+  return (content: MalafatContent) => malafatUrl({ locale: malafatLocaleOf(language), medium: 'portal', content, contact: true });
 }
 
 /**

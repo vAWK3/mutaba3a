@@ -15,8 +15,8 @@ export interface AppAssociationConfig {
  * /v1/* and /assets/* — those must keep opening in Safari/Chrome, not the app.
  */
 // MUT-575: the accountant invite link opens in the app. Never /share* or /client-books*: link visitors and the desk
-// stay on the web.
-const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*'];
+// stay on the web. MUT-580: a partner's /join/<code> link opens Create an account in the app (MUT-584 consumes it).
+export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*'];
 
 /**
  * iOS/Android app-association files (MUT-111, hosted-portal.md §9-adjacent):

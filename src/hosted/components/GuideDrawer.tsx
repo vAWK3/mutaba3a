@@ -21,7 +21,7 @@ import { SCENE_NAMES, Scene, type SceneName } from './Scene';
  */
 
 /** A guide's scene name is checked against the drawn art in CI (guides.test.ts); `Scene` shows its placeholder otherwise. */
-const asScene = (name: string): SceneName => (SCENE_NAMES.includes(name as SceneName) ? (name as SceneName) : 'empty-state');
+const asScene = (name: string): SceneName => (SCENE_NAMES.includes(name as (typeof SCENE_NAMES)[number]) ? (name as SceneName) : 'empty-state');
 
 export function GuideDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const known = isGuideId(id);

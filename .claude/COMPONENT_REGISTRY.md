@@ -228,6 +228,11 @@ Tests: `src/hooks/__tests__/useInView.test.ts`. For tests, use `installFakeInter
 **Purpose**: Keeps `document.title` in step with a translated string, so the tab follows the language (MUT-77: `/`, `/privacy`, `/download`). `index.html`'s `متابعة` stays as the no-JS default.
 Tests: `src/hooks/__tests__/useDocumentTitle.test.ts`.
 
+### useMetaDescription
+**Location**: `src/hooks/useMetaDescription.ts`
+**Purpose**: Keeps `<meta name="description">` in step with a translated string, so the website's description follows the language (MUT-1050: `landing.meta.description`). `index.html` carries the Arabic default for crawlers that run no script.
+Tests: `src/hooks/__tests__/useMetaDescription.test.ts`.
+
 ### useHeroCta
 **Location**: `src/pages/landing/useHeroCta.ts`
 **Purpose**: The landing page's one device-matched button (L4): `{ href, Icon, label, hint, shortLabel, alternative }`. Each `shortLabel` must be part of its `label`, because the bar's button uses the label as its accessible name (WCAG 2.5.3, tested). It is shared by `HeroSection` and `LandingHeader`, so both always go to the same place. Both read the release through `useLatestRelease`, which shares one GitHub call.
@@ -887,18 +892,16 @@ Takes `<option>` children (same as a native select), not an `options` array. Use
 
 ---
 
-### DatePicker
-**Location**: `src/components/ui/DatePicker.tsx`
-**Purpose**: Date input with native picker.
+### DateInput
+**Location**: `src/components/ui/DateInput.tsx` (+ `DateInput.css`). Replaces the never-built `DatePicker` entry.
+**Purpose**: The portal's one date field. A native `<input type="date">` writes its text in the browser's language ("2026 Nov 24" in Arabic), so DateInput keeps the native control (value `YYYY-MM-DD`, calendar, keyboard, labels, react-hook-form `{...field}` / ref) with its text hidden, and shows a face with `formatDay(value, language)` (24/11/2026 in Arabic, 24 בנוב׳ 2026 in Hebrew, Nov 24, 2026 in English). Chrome places its own calendar icon by the browser's direction whatever the CSS says, so that icon is stretched invisibly over the field (a click anywhere opens the calendar, plus `showPicker()`) and a `CalendarIcon` sits at the inline end. Controlled or uncontrolled. No `dir` prop.
 
 ```tsx
-<DatePicker
-  label="Due Date"
-  value={dueDate}
-  onChange={setDueDate}
-  minDate={today}
-/>
+<DateInput id="hosted-income-date" className="input" max={today} {...field} />
+<Input type="date" label={t('hosted.issue.date')} value={day} onChange={…} />   // Input renders a DateInput for type="date"
 ```
+
+**Guard**: ESLint (`DATE_LOCALE_SYNTAX`) refuses `<input type="date">` / `datetime-local` anywhere else. Tests: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
 
 ---
 

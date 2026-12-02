@@ -108,23 +108,23 @@ describe('the desk with customers', () => {
   it('is the plain client books for a person the operator has not approved: no chips, no Add customer', async () => {
     desk('/client-books', {}, null);
     expect(await screen.findByRole('table', { name: 'Client books' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add customer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add client' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
   });
 
   it('answers an empty desk with Add customer and the other way in', async () => {
     desk('/client-books', {}, [], []);
     expect(await screen.findByRole('heading', { name: 'No clients yet' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Add customer' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Add client' }).length).toBeGreaterThan(0);
     expect(screen.getByText('or ask a client to share')).toBeInTheDocument();
   });
 });
 
 describe('Add customer', () => {
   async function fill(user: ReturnType<typeof desk>['user'], email = 'Samer@CafeNour.ps') {
-    await user.click((await screen.findAllByRole('button', { name: 'Add customer' }))[0]!);
-    const dialog = await screen.findByRole('dialog', { name: 'Add customer' });
-    await user.type(within(dialog).getByLabelText('Customer name'), 'Samer Haddad');
+    await user.click((await screen.findAllByRole('button', { name: 'Add client' }))[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Add client' });
+    await user.type(within(dialog).getByLabelText('Client name'), 'Samer Haddad');
     await user.type(within(dialog).getByLabelText('Business name'), 'Café Nour');
     await user.type(within(dialog).getByLabelText('Email'), email);
     return dialog;
@@ -189,14 +189,14 @@ describe('Add customer', () => {
     const { user } = desk('/client-books', { 'POST /v1/accountant/customers': () => ok({ status: 'exists' }) });
     const dialog = await fill(user);
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('An account exists. Ask the customer to share with you.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('An account exists. Ask the client to share with you.');
     expect(within(dialog).queryByTestId('claim-code')).toBeNull();
   });
 
   it.each([
-    [fail(429, 'RATE_LIMITED', { limit: 'CREATE_PER_DAY', max: 50 }), 'Daily limit of 50 customers reached'],
-    [fail(403, 'ACCOUNTANT_NOT_APPROVED'), "You can't add customers yet"],
-    [fail(422, 'VALIDATION_FAILED', { reason: 'ADDRESS_REFUSED' }), "Use the customer's own address"],
+    [fail(429, 'RATE_LIMITED', { limit: 'CREATE_PER_DAY', max: 50 }), 'Daily limit of 50 clients reached'],
+    [fail(403, 'ACCOUNTANT_NOT_APPROVED'), "You can't add clients yet"],
+    [fail(422, 'VALIDATION_FAILED', { reason: 'ADDRESS_REFUSED' }), "Use the client's own address"],
   ])('shows the refusal in a banner at the top of the drawer', async (response, text) => {
     const { user } = desk('/client-books', { 'POST /v1/accountant/customers': () => response });
     const dialog = await fill(user);
@@ -225,20 +225,20 @@ describe('the Customer drawer', () => {
     const { user, router } = desk();
     const table = await screen.findByRole('table', { name: 'Client books' });
     await user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Bakery'))!).getByRole('button', { name: /Resend link/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     expect(locationOf(router)).toContain(`customer=${U_BAKERY}`);
     for (const name of ['Resend link', 'New code', 'Change email', 'Take card']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
   });
 
   it('offers no Take card once the customer has claimed', async () => {
     desk(`/client-books?customer=${U_STUDIO}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     expect(within(dialog).queryByRole('button', { name: 'Take card' })).toBeNull();
   });
 
   it('makes a new code, and shows it once', async () => {
     const { user } = desk(`/client-books?customer=${U_CAFE}`, { [`POST /v1/accountant/customers/${U_CAFE}/link`]: () => ok(link('246810')) });
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     await user.click(within(dialog).getByRole('button', { name: 'New code' }));
     expect(await within(dialog).findByTestId('claim-code')).toHaveAccessibleName('2 4 6 8 1 0');
   });
@@ -246,7 +246,7 @@ describe('the Customer drawer', () => {
   it('changes the email after naming what stops working', async () => {
     const puts: unknown[] = [];
     const { user } = desk(`/client-books?customer=${U_CAFE}`, { [`PUT /v1/accountant/customers/${U_CAFE}/email`]: (req) => (puts.push(req.body), ok(link('987654'))) });
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     await user.click(within(dialog).getByRole('button', { name: 'Change email' }));
     expect(within(dialog).getByText('Old link and code stop working.')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('New email'), 'New@Cafe.ps');
@@ -257,12 +257,12 @@ describe('the Customer drawer', () => {
 
   it('shows the Claimed spot once per client: the first time the drawer opens, not again', async () => {
     desk(`/client-books?customer=${U_STUDIO}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     expect(dialog.querySelector('[data-scene-art="claimed-spot"]')).not.toBeNull();
     cleanup();
 
     desk(`/client-books?customer=${U_STUDIO}`);
-    const again = await screen.findByRole('dialog', { name: 'Customer' });
+    const again = await screen.findByRole('dialog', { name: 'Client' });
     expect(again.querySelector('[data-scene-art]')).toBeNull();
   });
 
@@ -272,7 +272,7 @@ describe('the Customer drawer', () => {
       'GET /v1/accountant/customers': () => ok({ items: [customer(U_CAFE, CAFE, 'Café Nour', { state: claimed ? 'claimed' : 'awaiting_claim' })], nextBefore: null }),
       [`POST /v1/accountant/customers/${U_CAFE}/link`]: () => ((claimed = true), fail(403, 'CUSTOMER_CLAIMED')),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Customer' });
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
     await user.click(within(dialog).getByRole('button', { name: 'New code' }));
     expect(await within(dialog).findByText('Claimed')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'New code' })).toBeNull());
@@ -286,7 +286,7 @@ describe('Take card', () => {
     const harness = desk('/client-books', routes);
     const table = await screen.findByRole('table', { name: 'Client books' });
     await harness.user.click(within(within(table).getAllByRole('row').find((r) => r.textContent?.includes('Café Nour'))!).getByRole('button', { name: /Take card/ }));
-    return { ...harness, dialog: await screen.findByRole('dialog', { name: 'Customer' }) };
+    return { ...harness, dialog: await screen.findByRole('dialog', { name: 'Client' }) };
   };
 
   it('opens its pane straight from the row, asks plan, payment, customer type, country and address, and leaves for Stripe', async () => {
@@ -296,7 +296,7 @@ describe('Take card', () => {
       [`POST /v1/accountant/customers/${U_CAFE}/checkout-session`]: (req) => (bodies.push(req.body), ok({ url: 'https://checkout.stripe.com/c/pay/abc' })),
     });
     expect(locationOf(router)).toContain('pane=card');
-    for (const label of ['Plan', 'Payment', 'Customer type', 'Country', 'Address', 'City', 'Postal code']) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
+    for (const label of ['Plan', 'Payment', 'Client type', 'Country', 'Address', 'City', 'Postal code']) expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText('Plan'), 'business');
     await user.selectOptions(within(dialog).getByLabelText('Payment'), 'year');
     await user.selectOptions(within(dialog).getByLabelText('Country'), 'PS');

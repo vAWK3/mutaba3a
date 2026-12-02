@@ -30,6 +30,7 @@ import {
 } from '../schemas.js';
 import { isRefusedInviteDomain } from './accountants.js';
 import { PERSON } from './security.js';
+import { draftFor, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * MUT-764 (accountant channel, epic MUT-762; eng T3, CEO ACCT-2 and ACCT-7, R2 and R3): an operator-approved
@@ -82,6 +83,8 @@ export interface AccountantCustomerRouteOptions {
   settings: SessionSettings;
   mailer: Mailer;
   logger: Logger;
+  /** MUT-580 (D-1): a partner's customers are his referrals (source PROVISIONED) while the switch allows. Absent = off. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -193,6 +196,11 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         const token = generateSetupToken();
         const code = generateClaimCode();
         const expiresAt = new Date(now.getTime() + PROVISION_LINK_TTL_MS);
+        // MUT-580 (Basel D-1 = A): a partner's new customer is his referral (self and colleague rules as everywhere).
+        const partnerProgram = options.partnerProgram ?? PARTNER_PROGRAM_OFF;
+        const referral = partnerProgram.attributeProvisioned
+          ? await draftFor(store, partnerProgram, settings.pepper, { partnerUserId: user.id, partnerLinkId: null, source: 'PROVISIONED', newEmail: email, at: now })
+          : null;
         const result = await store.provision.create({
           accountantUserId: user.id,
           email,
@@ -203,6 +211,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
           setupLink: { tokenDigest: sessionDigest(settings.pepper, token), expiresAt },
           claimCodeDigest: claimCodeDigest(settings.pepper, email, code),
           at: now,
+          referral,
           auditFor: ({ grant }) => [grantAudit(grant, 'accountant.customer_created', user.id, requestId)],
         });
         if (result.kind === 'not_approved') throw new ApiError('ACCOUNTANT_NOT_APPROVED', 'The operator has not approved you to create customers');

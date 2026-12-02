@@ -2,6 +2,7 @@ import type { components, paths } from './schema';
 import type { LocalBackend } from '../session/localBackendContract';
 import type { ServerErrorCode } from './serverErrorCodes';
 import { currentMode, setMode, setUnhintedMode } from '../session/mode';
+import type { Language } from '../../lib/i18n/types';
 
 /**
  * The portal's only door to data (hosted-portal.md §7.1): same-origin `fetch`
@@ -287,6 +288,26 @@ export type OperatorUsageOverview = Schemas['OperatorUsageOverview'];
 export type OperatorUsagePeople = Schemas['OperatorUsagePeople'];
 export type OperatorUsagePerson = OperatorUsagePeople['items'][number];
 export type OperatorAccountUsage = Schemas['OperatorAccountUsage'];
+export type OperatorAccountPartner = Schemas['OperatorAccountPartner'];
+/** MUT-1065: the partner terms' status in Operator › Partners (DRAFT or FINAL, acceptances, history). */
+export type OperatorPartnerTerms = Schemas['OperatorPartnerTerms'];
+export type PartnerTermsState = Schemas['PartnerTermsState'];
+export type PartnerReport = Schemas['PartnerReport'];
+export type PartnerFunnelRow = Schemas['PartnerFunnelRow'];
+export type PartnerReferralList = Schemas['PartnerReferralList'];
+export type PartnerReferralRow = Schemas['PartnerReferralRow'];
+export type PartnerLink = Schemas['PartnerLink'];
+/** MUT-583: the Partner tab's read (terms state; then link, counts, named clients, others). */
+export type PartnerView = Schemas['PartnerView'];
+export type PartnerCounts = Schemas['PartnerCounts'];
+export type PartnerNamedClient = Schemas['PartnerNamedClient'];
+export type PartnerTermsAcceptRequest = Schemas['PartnerTermsAcceptRequest'];
+export type ReferralSource = Schemas['ReferralSource'];
+export interface PartnerReportQuery {
+  from: string;
+  to: string;
+  source: ReferralSource | undefined;
+}
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
 export type UsageMeterView = Schemas['UsageMeterView'];
 export type UsagePlan = OperatorUsagePerson['plan'];
@@ -382,9 +403,9 @@ export function retryMinutes(error: ApiError): number {
  * MUT-464: the language the portal shows, sent as `Accept-Language` on every call so the server names seeded expense
  * categories in it (local mode too: the local backend runs the same routes). Set by HostedLanguageProvider.
  */
-let requestLanguage: 'en' | 'ar' | null = null;
+let requestLanguage: Language | null = null;
 
-export function setRequestLanguage(language: 'en' | 'ar' | null): void {
+export function setRequestLanguage(language: Language | null): void {
   requestLanguage = language;
 }
 
@@ -470,7 +491,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|share-links|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -761,6 +782,24 @@ export const api = {
   operatorUsagePeople: (page: { month: string | undefined; filter: UsagePeopleFilter | undefined; cursor: string | null }, signal?: AbortSignal) =>
     request<OperatorUsagePeople>('GET', '/v1/operator/usage/people', { query: { month: page.month, filter: page.filter, cursor: page.cursor, limit: OPERATOR_ACCOUNTS_PAGE }, signal }),
   operatorAccountUsage: (userId: string, signal?: AbortSignal) => request<OperatorAccountUsage>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/usage`, { signal }),
+  /** MUT-585: the account's partner facts (his accepted partner terms, for the features section); 404 while the program is off. */
+  operatorAccountPartner: (userId: string, signal?: AbortSignal) => request<OperatorAccountPartner>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner`, { signal }),
+  /** MUT-581 + MUT-1020: the partner funnel for a range, optionally one source (the organic baseline is never filtered). */
+  operatorPartners: (query: PartnerReportQuery, signal?: AbortSignal) => request<PartnerReport>('GET', '/v1/operator/partners', { query: { ...query }, signal }),
+  operatorPartnerReferrals: (partnerId: string, query: PartnerReportQuery, signal?: AbortSignal) =>
+    request<PartnerReferralList>('GET', `/v1/operator/partners/${encodeURIComponent(partnerId)}/referrals`, { query: { ...query }, signal }),
+  /** The export (needs a fresh step-up): the file and its name. */
+  operatorPartnersCsv: async (query: PartnerReportQuery) => {
+    const response = await send('GET', '/v1/operator/partners/export.csv', { query: { ...query }, accept: 'text/csv' });
+    const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'partners.csv';
+    return { blob: await response.blob(), filename };
+  },
+  /** MUT-580: a new code for the partner; the old link opens nothing from then on (needs a fresh step-up). */
+  operatorRotatePartnerLink: (userId: string) => request<PartnerLink>('POST', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner-link/rotate`),
+  /** MUT-1065: the current partner terms' status. */
+  operatorPartnerTerms: (signal?: AbortSignal) => request<OperatorPartnerTerms>('GET', '/v1/operator/partner-terms', { signal }),
+  /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
+  operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {
@@ -814,6 +853,12 @@ export const api = {
   /** MUT-368: which self-service doors this server opens (public; says nothing about any account). */
   selfService: (signal?: AbortSignal) => request<SelfServiceDoors>('GET', '/v1/self-service', { signal }),
   /** MUT-366/368: always 202 {status:"sent"} for an address, whatever exists; 404 while signup is closed. */
+  /** MUT-583: the partner's own Partner tab (404 unless he is an active partner). */
+  partner: (signal?: AbortSignal) => request<PartnerView>('GET', '/v1/partner', { signal }),
+  /** MUT-585/583: accept the current partner terms (idempotent; 409 TERMS_VERSION_STALE names the current one; 409 TERMS_NOT_FINAL while a draft, MUT-1065). */
+  acceptPartnerTerms: (body: PartnerTermsAcceptRequest) => request<Schemas['PartnerTermsAccepted']>('POST', '/v1/partner/terms', { body }),
+  /** MUT-580: whether a partner's /join code opens a link now (public; never names the partner). */
+  joinCode: (code: string, signal?: AbortSignal) => request<Schemas['JoinCodeCheck']>('GET', `/v1/join/${encodeURIComponent(code)}`, { signal }),
   signup: (body: SignupRequest, signal?: AbortSignal) => request<Schemas['SelfServiceAccepted']>('POST', '/v1/signups', { body, signal }),
   /** MUT-366/368: always 202 {status:"sent"}; mails a link only to an account that can use one. */
   recoverAccount: (body: AccountRecoveryRequest, signal?: AbortSignal) =>
@@ -841,6 +886,8 @@ export const api = {
   /** MUT-710 (D8): 409 TWO_FACTOR_REQUIRED_FOR_ISSUING while a profile the person owns issues or is connected to the Tax Authority. */
   turnOffTwoFactor: (body: Schemas['TwoFactorManageRequest']) => request<void>('DELETE', '/v1/me/two-factor', { body }),
   /** MUT-191: off replaces; dismissals are added to what the account holds. */
+  /** MUT-684 (D18): the signed-in person's language, which emails and pushes follow. */
+  changeLocale: (locale: 'en' | 'ar' | 'he') => request<{ locale: 'en' | 'ar' | 'he' }>('PATCH', '/v1/me/locale', { body: { locale } }),
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
@@ -980,7 +1027,7 @@ export const api = {
    * MUT-569: the uniform file (מבנה אחיד 1.31) for the documents dated `from`…`to`, as the OPENFRMT zip, with its counts
    * and file name from the response headers.
    */
-  uniformFile: async (profileId: string, query: { from: string; to: string; lang: 'ar' | 'en' }) => {
+  uniformFile: async (profileId: string, query: { from: string; to: string; lang: Language }) => {
     const response = await send('GET', '/v1/issuing/uniform-file', { profileId, query, accept: 'application/zip' });
     const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? `OPENFRMT-${query.from}_${query.to}.zip`;
     return {
@@ -1269,9 +1316,9 @@ export const api = {
     ),
   // MUT-314 (ADR-248): a period download's ticket for a profile (the owner's, MUT-561; a client's, MUT-562); the form
   // POST to the stream is data/periodDownload.ts's.
-  periodDownloadTicket: (profileId: string, query: { type: PeriodDownloadType; from: string; to: string; lang?: 'ar' | 'en'; asOf?: string }) =>
+  periodDownloadTicket: (profileId: string, query: { type: PeriodDownloadType; from: string; to: string; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('GET', '/v1/period-downloads/ticket', { profileId, query }),
-  shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: 'ar' | 'en'; asOf?: string }) =>
+  shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('POST', '/v1/share-links/download-ticket', { body }),
   // MUT-562 (MUT-565, ADR-251): the Accountant plan's Checkout; `plan` is MUT-565's additive field (not generated here yet).
   startAccountantCheckout: (body: { country: string; buyer: 'person' | 'business'; returnPath: string }) =>

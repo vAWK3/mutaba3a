@@ -288,7 +288,7 @@ describe('the shell signed out', () => {
     const page = await openAccount(user);
     await user.click(within(page).getByRole('link', { name: 'App' }));
     await within(page).findByRole('group', { name: 'Language' });
-    expect(youRows(page)).toEqual(['LanguageENعربي', expect.stringMatching(/^Terms of service/)]);
+    expect(youRows(page)).toEqual(['LanguageعربيEN', expect.stringMatching(/^Terms of service/)]);
     expect(within(page).queryByRole('switch')).toBeNull();
   });
 

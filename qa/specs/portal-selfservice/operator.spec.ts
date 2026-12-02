@@ -24,6 +24,13 @@ import {
   SIGNUP_PASSWORD,
   grantPlan,
   seedUsage,
+  grantFeature,
+  seedReferralPayment,
+  signUpReferred,
+  voidReferral,
+  makePartnerTermsFinal,
+  partnerTermsAdmin,
+  setPartnerTermsState,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, youRow } from '../../support/you';
@@ -512,14 +519,14 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
   });
 });
 
-test('Approve a person to create customer accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
+test('Approve a person to create client accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('approval');
-  const group = () => page.getByRole('region', { name: 'Accountant customers' });
-  const flag = () => group().getByRole('switch', { name: /Create customer accounts/ });
-  await step('Open their account: Accountant customers shows Create customer accounts, off', async () => {
+  const group = () => page.getByRole('region', { name: 'Accountant clients' });
+  const flag = () => group().getByRole('switch', { name: /Create client accounts/ });
+  await step('Open their account: Accountant clients shows Create client accounts, off', async () => {
     await openAccount(page, person.email);
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
@@ -542,7 +549,7 @@ test('Approve a person to create customer accounts, set a daily limit, then with
   });
   await step('Turn it off: it asks first; confirm, and it reads off, also after a reload', async () => {
     await flag().click();
-    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating customer accounts?`);
+    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating client accounts?`);
     await expectNoHorizontalOverflow(page, 'the withdraw confirm at 375 px');
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
@@ -555,8 +562,8 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
   await chooseLanguage(page, 'en');
   await operator(page);
   const person = await targetWithId('role');
-  const group = () => page.getByRole('region', { name: 'Accountant customers' });
-  const flag = () => group().getByRole('switch', { name: /Create customer accounts/ });
+  const group = () => page.getByRole('region', { name: 'Accountant clients' });
+  const flag = () => group().getByRole('switch', { name: /Create client accounts/ });
   /** The person's own /v1/me, from a session of theirs (MUT-787: `user.roles`). */
   const rolesOf = async () => {
     const { origin } = liveState();
@@ -570,7 +577,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
     expect(roles.accountant).toBe(false);
     business = roles.business;
   });
-  await step('Open their account and turn Create customer accounts on with the passkey', async () => {
+  await step('Open their account and turn Create client accounts on with the passkey', async () => {
     await openAccount(page, person.email);
     await flag().click();
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
@@ -580,7 +587,7 @@ test('Approving a person gives them the accountant role on /v1/me; withdrawing t
   });
   await step('Turn it off and confirm the withdrawal', async () => {
     await flag().click();
-    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating customer accounts?`);
+    await expect.poll(() => confirmText(page)).toContain(`Stop ${person.email} creating client accounts?`);
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await expect(flag()).toHaveAttribute('aria-checked', 'false');
   });
@@ -954,5 +961,118 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
     await expect(row).toContainText(`near a cap: ${solo[3]}`);
     await expect(row).toContainText(`at a cap: ${solo[4]}`);
     await expect(row).toContainText(`Documents ${solo[7]}`);
+  });
+});
+
+/** MUT-1020: a partner with three referrals (one paying, one Starter, one void) and the people who came on their own. */
+test('The operator opens Partners: the figures match the seeded partner, the drawer lists his referrals, the CSV downloads', { tag: '@portal-selfservice.operator.partners-report' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  const partnerEmail = address('report-partner', 'saleh-cpa.example');
+  const { id: partnerId } = await operatorAccount(partnerEmail, 'en', PASSWORD);
+  await grantFeature(partnerId, 'partner_program');
+  const cookie = await liveSession(partnerEmail, PASSWORD);
+  const origin = liveState().origin;
+  const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
+  await makePartnerTermsFinal();
+  const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+  expect(accepted.status).toBe(200);
+  const { link } = (await (await fetch(`${liveState().origin}/v1/partner`, { headers: { cookie } })).json()) as { link: { code: string } };
+
+  await step('A partner with three referrals: one pays, one stays on Starter, one is void; and someone signs up on their own', async () => {
+    const paying = await signUpReferred(link.code, 'paying');
+    await signUpReferred(link.code, 'starter');
+    const voided = await signUpReferred(link.code, 'void');
+    seedReferralPayment(paying);
+    voidReferral(voided);
+    await operatorAccount(address('organic'), 'en', PASSWORD);
+  });
+
+  await step('Open Operator › Partners', async () => {
+    await operator(page);
+    await page.goto('/operator/partners');
+    await expect(page.getByRole('link', { name: 'Partners' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Partners at 1280 px');
+  });
+
+  await step('The partner’s row: 2 signed up (the void one is not counted), 1 paid, 50%, ₪39, in one currency line', async () => {
+    const row = page.locator('[data-partner-row]', { hasText: partnerEmail });
+    await expect(row).toContainText('2');
+    await expect(row).toContainText('50%');
+    await expect(row).toContainText('₪39');
+    await expect(page.locator('[data-partner-row="total"]')).toBeVisible();
+    await expect(page.locator('[data-partner-row="organic"]')).toContainText('No partner');
+  });
+
+  await step('Filter by source: Pilot has no partners; Link brings him back', async () => {
+    await page.getByRole('radio', { name: 'Pilot' }).click();
+    await expect(page.locator('[data-partner-row]', { hasText: partnerEmail })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Link' }).click();
+    await expect(page.locator('[data-partner-row]', { hasText: partnerEmail })).toHaveCount(1);
+  });
+
+  await step('Open the partner: three referrals by anonymous id, with source and status', async () => {
+    await page.getByRole('button', { name: partnerEmail }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.locator('[data-client]')).toHaveCount(3);
+    await expect(drawer).toContainText('Paying');
+    await expect(drawer).toContainText('Void');
+    await expect(drawer).not.toContainText('@business.example');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('Export CSV with the passkey', async () => {
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CSV with passkey' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^partners-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+});
+
+/**
+ * MUT-1065: after the adviser approves, the operator makes the partner terms final in the console, with no deploy. The
+ * live API is shared by the run: a draft is set back first when nobody has accepted yet; once a partner has, the draft
+ * state can't come back and the flow is recorded alone (`--only portal-selfservice.operator.partner-terms-final`).
+ */
+test('The operator marks the partner terms final; a partner accepts; Back to draft is gone', { tag: '@portal-selfservice.operator.partner-terms-final' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  const before = await partnerTermsAdmin();
+  test.skip(before.acceptances > 0, 'A partner already accepted these terms in this run; record this flow alone.');
+  if (before.state === 'FINAL') await setPartnerTermsState('DRAFT');
+  const origin = liveState().origin;
+  const panel = page.getByTestId('partner-terms-status');
+
+  await step('Open Operator › Partners while the terms are a draft: "Draft, not in force" and one action', async () => {
+    await operator(page);
+    await page.goto('/operator/partners');
+    await expect(panel).toContainText('Draft, not in force');
+    await expect(panel.getByRole('button', { name: 'Mark the partner terms final' })).toBeVisible();
+    expect(await (await fetch(`${origin}/v1/partner-terms`)).json()).toMatchObject({ state: 'DRAFT', finalAt: null });
+  });
+
+  await step('Press Mark the partner terms final, then Mark final with passkey: the passkey sheet, then "In force from" today', async () => {
+    await panel.getByRole('button', { name: 'Mark the partner terms final' }).click();
+    await expect(panel).toContainText('Partners can accept this version from now.');
+    await panel.getByRole('button', { name: 'Mark final with passkey' }).click();
+    await expect(panel).toContainText('In force from');
+    await expect(panel).toContainText('Accepted by 0');
+    await expect(panel.getByRole('button', { name: 'Back to draft' })).toBeVisible();
+    const status = (await (await fetch(`${origin}/v1/partner-terms`)).json()) as { state: string; finalAt: string };
+    expect(status.state).toBe('FINAL');
+    expect(Date.now() - Date.parse(status.finalAt)).toBeLessThan(10 * 60_000);
+  });
+
+  await step('A partner accepts the terms; reload: "Accepted by 1" and no Back to draft', async () => {
+    const partnerEmail = address('terms-partner', 'saleh-cpa.example');
+    const { id } = await operatorAccount(partnerEmail, 'en', PASSWORD);
+    await grantFeature(id, 'partner_program');
+    const cookie = await liveSession(partnerEmail, PASSWORD);
+    const { termsVersion, termsFinal } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string; termsFinal: boolean };
+    expect(termsFinal).toBe(true);
+    const accepted = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
+    expect(accepted.status).toBe(200);
+    await page.reload();
+    await expect(panel).toContainText('Accepted by 1');
+    await expect(panel.getByRole('button', { name: 'Back to draft' })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, 'the partner terms panel');
   });
 });

@@ -92,7 +92,7 @@ describe('destination pages', () => {
   });
 
   it.each([
-    ['/owed', 'More in Owed', 'Receivables', '/receivables'],
+    ['/owed', 'More in Owed', 'Owed', '/receivables'],
     ['/payments', 'More in Paid', 'Currency conversions', '/conversions'],
     ['/clients', 'More in Clients', 'Documents', '/documents'],
   ])('/p/:id%s links one level in', async (suffix, navName, row, target) => {
@@ -111,7 +111,7 @@ describe('destination pages', () => {
 
 describe('one level in, and back', () => {
   it.each([
-    ['/receivables', 'Receivables', 'Owed', '/owed'],
+    ['/receivables', 'Owed', 'Owed', '/owed'],
     ['/conversions', 'Conversions', 'Paid', '/payments'],
     ['/documents', 'Documents', 'Clients', '/clients'],
   ])('%s keeps its own name and links back to its destination', async (suffix, title, back, target) => {

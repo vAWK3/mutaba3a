@@ -239,6 +239,15 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, PAID_BUSINESS_CAPS: 'yes' })).toThrow(/PAID_BUSINESS_CAPS/);
   });
 
+  it('DEVICE_SIGNUP (MUT-1044): off unless exactly "true"; refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP', () => {
+    expect(loadConfig(base).DEVICE_SIGNUP).toBe(false);
+    expect(() => loadConfig({ ...base, DEVICE_SIGNUP: 'yes' })).toThrow(/DEVICE_SIGNUP/);
+    expect(() => loadConfig({ ...base, DEVICE_SIGNUP: 'true' })).toThrow(/DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP/);
+    expect(() => loadConfig({ ...base, DEVICE_SIGNUP: 'true', OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' })).toThrow(/DEVICE_SIGNUP/);
+    expect(() => loadConfig({ ...base, DEVICE_SIGNUP: 'true', SELF_SIGNUP_ENABLED: 'true', MAILER: 'log' })).toThrow(/DEVICE_SIGNUP/);
+    expect(loadConfig({ ...base, DEVICE_SIGNUP: 'true', SELF_SIGNUP_ENABLED: 'true', MAILER: 'log', OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' }).DEVICE_SIGNUP).toBe(true);
+  });
+
   it('OPEN_SIGNUP (MUT-737): off unless exactly "true"; refused without STARTER_PLAN', () => {
     expect(loadConfig(base).OPEN_SIGNUP).toBe(false);
     expect(loadConfig({ ...base, OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' }).OPEN_SIGNUP).toBe(true);

@@ -4,6 +4,7 @@ import { cn, currencyExponent } from '../../lib/utils';
 import { Select } from '../ui/Input';
 import type { Currency } from '../../lib/utils';
 import type { ExpenseFormFieldsValues } from './expenseFormSchema';
+import { DateInput } from '../ui/DateInput';
 
 /**
  * The amount input's step, in the currency's own minor unit (0.01 for a
@@ -206,9 +207,8 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
             name={'occurredAt' as never}
             control={control}
             render={({ field }) => (
-              <input
+              <DateInput
                 id="expense-date"
-                type="date"
                 className={cn('input', errors.occurredAt && 'input-error')}
                 disabled={disabled}
                 max={dateMax}

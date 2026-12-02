@@ -1,4 +1,5 @@
 import { useLanguage, useT } from '../../../lib/i18n/core';
+import { isRtlLanguage } from '../../../lib/i18n/languages';
 import { Button } from '../../../components/ui/Button';
 import { SignupScan1Scene } from '../../../components/illustrations/generated/SignupScan1Scene';
 import { SignupScan2Scene } from '../../../components/illustrations/generated/SignupScan2Scene';
@@ -9,11 +10,11 @@ import { SCAN_STAGES, sceneVariantOf, type PathStage } from './signupPath';
 
 type ScanStage = Extract<PathStage, `scan${number}`>;
 
-/** MUT-788, screens 6–8: the private path's receipt tour. Scene 2 and 3 take the `-rtl` drawing in Arabic. */
+/** MUT-788, screens 6–8: the private path's receipt tour. Scene 2 and 3 take the `-rtl` drawing in Arabic and Hebrew. */
 export function SignupScanTour({ stage, onNext, onScan }: { stage: ScanStage; onNext: () => void; onScan: () => void }) {
   const t = useT();
   const { language } = useLanguage();
-  const { scene, rtl } = sceneVariantOf(stage, language === 'ar');
+  const { scene, rtl } = sceneVariantOf(stage, isRtlLanguage(language));
   const last = stage === 'scan3';
   return (
     <section className="hp-card hp-signin-card hp-signup-scan" aria-labelledby="signup-scan-title">

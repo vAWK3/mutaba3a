@@ -13,7 +13,7 @@ const config: AppAssociationConfig = {
 };
 
 // MUT-575: the accountant invite opens in the app; existing paths unchanged, in order.
-const ALLOWED_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*'];
+const ALLOWED_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*'];
 
 describe('wellKnownRoutes (MUT-111)', () => {
   const app = wellKnownRoutes(config);
@@ -26,7 +26,7 @@ describe('wellKnownRoutes (MUT-111)', () => {
       expect(res.headers.get('location')).toBeNull();
     });
 
-    it('carries the app ID and exactly the four allowed paths — no /sign-in, /clients*, /documents*, /receivables*, /v1/* or /assets/*', async () => {
+    it('carries the app ID and exactly the allowed paths — no /sign-in, /clients*, /documents*, /receivables*, /v1/* or /assets/*', async () => {
       const body = await read(await app.request('/.well-known/apple-app-site-association'));
       expect(body.applinks.details).toEqual([{ appID: '4LCWA596X7.com.barmajiyat.mutaba3a', paths: ALLOWED_PATHS }]);
       expect(body.webcredentials).toEqual({ apps: ['4LCWA596X7.com.barmajiyat.mutaba3a'] });
@@ -46,8 +46,11 @@ describe('wellKnownRoutes (MUT-111)', () => {
       const paths: string[] = body.applinks.details[0].paths;
       const literal = (part: string) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
       const claims = (pattern: string, path: string) => new RegExp(`^${pattern.split('*').map(literal).join('.*')}$`).test(path);
-      expect(paths).toEqual(['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*']);
+      expect(paths).toEqual(['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*']);
       expect(paths.filter((pattern) => claims(pattern, '/accountant-invite'))).toEqual(['/accountant-invite*']);
+      // MUT-580: a partner's /join/<code> link opens Create an account in the app; a bare /join does not.
+      expect(paths.filter((pattern) => claims(pattern, '/join/7K3QW9XH2M'))).toEqual(['/join/*']);
+      expect(paths.filter((pattern) => claims(pattern, '/join'))).toEqual([]);
       for (const path of ['/share', '/share/x', '/client-books', '/client-books/x', '/setup', '/sign-in']) expect(paths.filter((pattern) => claims(pattern, path)), path).toEqual([]);
     });
   });

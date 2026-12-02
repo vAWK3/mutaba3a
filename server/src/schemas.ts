@@ -985,7 +985,7 @@ export const TrialMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stage: z.enum(['ending-soon', 'ended', 'locking-soon']),
     daysLeft: z.number().int().nullable().openapi({ description: 'Whole days to the deadline the mail names, rounded up; null for `ended`' }),
     action: z.enum(['send', 'skip']),
@@ -1023,7 +1023,7 @@ export const RenewalMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     renewsAt: z.string().datetime(),
     action: z.enum(['send', 'skip']),
@@ -1059,7 +1059,7 @@ export const CardFailedMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     stage: z.enum(['first', 'reminder']).nullable(),
     action: z.enum(['send', 'skip']),
@@ -1102,7 +1102,7 @@ export const ComebackMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     stripeSubscriptionId: z.string(),
     stage: z.enum(['day-30', 'day-90']).nullable(),
     action: z.enum(['send', 'skip']),
@@ -1141,7 +1141,7 @@ export const MonthlySummaryMailRowSchema = z
   .object({
     userId: z.string().uuid(),
     email: z.string(),
-    locale: z.enum(['en', 'ar']),
+    locale: z.enum(['en', 'ar', 'he']),
     profiles: z.number().int().openapi({ description: 'Panels in the mail' }),
     action: z.enum(['send', 'skip']),
     skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show']).nullable(),
@@ -1171,7 +1171,7 @@ export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummary
 
 // ---- Admin: operator-provisioned users (MUT-37, ADR-037) --------------------
 
-export const UserLocaleSchema = z.enum(['en', 'ar']).openapi('UserLocale');
+export const UserLocaleSchema = z.enum(['en', 'ar', 'he']).openapi('UserLocale');
 
 /** MUT-324: a terms version, named by its ISO date (server/src/legal.ts). */
 export const TermsVersionSchema = z.string().regex(TERMS_VERSION_PATTERN, 'must be a terms version (YYYY-MM-DD)').openapi('TermsVersion', { example: '2026-10-19' });
@@ -1450,6 +1450,9 @@ export const TrialPromptChangeSchema = z
   .strict()
   .openapi('TrialPromptChange');
 
+/** MUT-684 (D18): the signed-in person's language pick, kept on the account so mails and pushes follow it. */
+export const UserLocaleChangeSchema = z.object({ locale: UserLocaleSchema }).strict().openapi('UserLocaleChange');
+
 /** MUT-370 (D2, D3): the "Add a passkey" suggestion, as the server decides it. */
 export const PasskeyPromptSchema = z
   .object({
@@ -1598,6 +1601,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
+  viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -1691,6 +1695,11 @@ export const MeSchema = z
        * so no one else's /v1/me hints at it. Additive since 1.79.0-mut459.
        */
       operator: z.literal(true).optional(),
+      /**
+       * MUT-580 (ADR-374): present, and true, only for an active partner while the partner program is on (the portal's
+       * Partner entry hangs off it); absent for everyone else. Additive since 1.238.0-mut580.
+       */
+      partner: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
       /** MUT-787 (ADR-363): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
@@ -1835,6 +1844,12 @@ export const UpdateProfileResponseSchema = z
 export const DeviceSessionSchema = MeSchema.extend({
   /** Authorization: Bearer <token> on every subsequent request. Shown once; the server keeps only its digest. */
   token: z.string(),
+  /**
+   * MUT-1044 (ADR-378): only on POST /v1/device-sessions/code when the sign-in just created the account and the partner
+   * program is on: whether the new account is a partner's referral (a VOID self or colleague referral is not). Never the
+   * partner or the code. Additive since 1.239.0-partner.
+   */
+  referred: z.boolean().optional(),
 }).openapi('DeviceSession');
 
 export const RevokeSessionsResponseSchema = z
@@ -2227,6 +2242,11 @@ export const SetupLinkRedeemResponseSchema = z
      * Additive since 1.57.0-mut367.
      */
     status: z.enum(['ACTIVE', 'PENDING_REVIEW']),
+    /**
+     * MUT-582 (epic MUT-579): on a sign-up redeem while the partner program is on, whether the new account is a partner's
+     * referral (a VOID self or colleague referral is not). Absent otherwise; never the partner or the code. Additive since 1.240.0-mut582.
+     */
+    referred: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemResponse');
 
@@ -2249,6 +2269,12 @@ export const SignupRequestSchema = z
     locale: UserLocaleSchema.default('ar').openapi({ description: 'Defaults to ar (ADR-077).' }),
     /** Rendered with action "signup". */
     turnstileToken: TurnstileTokenSchema,
+    /**
+     * MUT-580 (ADR-374): the code of the /join/<code> link the person came through. Kept on the link the mail carries;
+     * the account it creates is the partner's referral. An unknown, rotated or malformed code is ignored (the answer is
+     * the same either way). Additive since 1.238.0-mut580.
+     */
+    partnerCode: z.string().max(32).optional(),
   })
   .openapi('SignupRequest');
 
@@ -2278,6 +2304,13 @@ export const DeviceSignInCodeRequestSchema = z
   .object({
     email: SelfServiceEmailSchema,
     locale: UserLocaleSchema.optional(),
+    /**
+     * MUT-1044 (ADR-378): sent by the phone's Create an account (a partner's /join link, MUT-584). Its presence makes the
+     * ask a create ask: with DEVICE_SIGNUP on, an address with no account gets a code that creates the account at
+     * POST /v1/device-sessions/code. An unknown, rotated or malformed code is ignored for attribution and changes nothing
+     * else (ADR-374 §10). Additive since 1.239.0-partner.
+     */
+    partnerCode: z.string().min(1).max(32).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2288,6 +2321,15 @@ export const CodeSignInRequestSchema = z
     code: z.string().regex(/^\d{6}$/),
   })
   .openapi('CodeSignInRequest');
+
+/**
+ * MUT-1044 (ADR-378): the phone's code sign-in. When the code creates the account, its personal profile takes these
+ * (absent: ILS and Asia/Jerusalem); ignored for an existing account. Additive since 1.239.0-partner.
+ */
+export const DeviceCodeSignInRequestSchema = CodeSignInRequestSchema.extend({
+  defaultCurrency: CurrencySchema.optional(),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+}).openapi('DeviceCodeSignInRequest');
 
 /** MUT-710 (ADR-274 D2): the challenge token from TWO_FACTOR_REQUIRED's details (43 base64url characters). */
 export const TwoFactorChallengeTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -2723,7 +2765,7 @@ export const IssuingRetentionSweepRunSchema = z
 export const IssuingArchiveRequestSchema = z
   .object({
     reference: z.string().trim().min(1).max(100).openapi({ description: 'The support request this answers (a ticket number, never an address); kept in the retention log', example: 'SUP-1042' }),
-    lang: z.enum(['ar', 'en']).default('ar').openapi({ description: 'The uniform file report’s language' }),
+    lang: z.enum(['ar', 'en', 'he']).default('ar').openapi({ description: 'The uniform file report’s language' }),
   })
   .strict()
   .openapi('IssuingArchiveRequest');
@@ -5881,7 +5923,7 @@ export const OAuthGrantListSchema = z
 // ---- MUT-314 (ADR-248): period downloads ------------------------------------------
 
 const downloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
-const downloadLang = z.enum(['ar', 'en']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
+const downloadLang = z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
 const downloadAsOf = z.string().datetime({ offset: true }).optional().openapi({ description: 'Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.' });
 
 export const PeriodDownloadTicketQuerySchema = z
@@ -6808,3 +6850,231 @@ export const PayablesSummarySchema = z
   .openapi('PayablesSummary');
 
 export const BILLS_DESCRIPTION = BILL_FIRM_ONLY;
+
+// ---- MUT-580 (epic MUT-579, ADR-374): partner links and referrals ----------------------------------------------------
+
+export const ReferralSourceSchema = z.enum(['PARTNER_LINK', 'PROVISIONED', 'PILOT', 'OPERATOR']).openapi('ReferralSource');
+export const ReferralStatusSchema = z.enum(['SIGNED_UP', 'PAYING', 'EXPIRED', 'VOID']).openapi('ReferralStatus');
+
+/** A partner's share link: the code and the portal address that carries it. */
+export const PartnerLinkSchema = z
+  .object({
+    code: z.string().openapi({ example: '7K3QW9XH2M' }),
+    url: z.string().url().openapi({ example: 'https://app.example.test/join/7K3QW9XH2M' }),
+    /** MUT-583: the link's QR code as SVG, on GET /v1/partner only (the operator's views omit it). Since 1.239.0. */
+    qrSvg: z.string().optional(),
+  })
+  .openapi('PartnerLink');
+
+export const ReferralCountsSchema = z
+  .object({ signedUp: z.number().int(), paying: z.number().int(), expired: z.number().int(), void: z.number().int() })
+  .openapi('ReferralCounts');
+
+/** MUT-583: the Partner tab's five chips, over every non-VOID referral (any source, expired included). No amounts. */
+export const PartnerCountsSchema = z
+  .object({
+    signedUp: z.number().int().nonnegative().openapi({ description: 'Every non-VOID referral: the "Signed up" chip, which acts as All' }),
+    inTrial: z.number().int().nonnegative(),
+    payingNow: z.number().int().nonnegative(),
+    everPaid: z.number().int().nonnegative(),
+    stopped: z.number().int().nonnegative().openapi({ description: 'Paid once, with no subscription active or trialing now' }),
+  })
+  .openapi('PartnerCounts');
+
+/** MUT-583: a referred client the partner may name: one who shares a book with him through an ACTIVE grant. */
+export const PartnerNamedClientSchema = z
+  .object({
+    profileId: z.string().uuid().openapi({ description: 'The shared profile: the row opens /client-books/{profileId}' }),
+    name: z.string().openapi({ description: 'The shared profile’s own name; never an email' }),
+    status: z.enum(['paying', 'inTrial', 'signedUp', 'stopped']),
+    everPaid: z.boolean().openapi({ description: 'For the "Ever paid" chip' }),
+    joinedAt: z.string().datetime().openapi({ description: 'When the referral began' }),
+  })
+  .openapi('PartnerNamedClient');
+
+/**
+ * GET /v1/partner: the partner's own terms state; once the current partner terms are accepted (MUT-585), his link, the
+ * counts, the named clients and how many others. No amounts. Since 1.239.0 (MUT-583): `counts` is PartnerCounts (was
+ * the by-status ReferralCounts), and `counts`/`named`/`othersCount` are absent before acceptance, like `link`.
+ */
+export const PartnerViewSchema = z
+  .object({
+    /** MUT-585: whether the person accepted the current partner terms. Everything below waits for it. */
+    termsAccepted: z.boolean(),
+    termsVersion: z.string().openapi({ example: '2026-12-02' }),
+    acceptedTermsVersion: z.string().nullable().openapi({ description: 'MUT-583: the latest version he accepted; null when never. An older one than `termsVersion` is the "Updated terms" state.' }),
+    termsFinal: z.boolean().openapi({ description: 'MUT-1065: whether `termsVersion` is in force. While false the terms are a draft and POST /v1/partner/terms answers 409 TERMS_NOT_FINAL.' }),
+    /** Absent until the current partner terms are accepted (a new version hides it again). */
+    link: PartnerLinkSchema.optional(),
+    counts: PartnerCountsSchema.optional(),
+    /** Paying, In trial, Signed up, Stopped; then newest first. Only referees sharing a book with this partner (ACTIVE grant). */
+    named: z.array(PartnerNamedClientSchema).optional(),
+    /** Counted referrals not in `named`. */
+    othersCount: z.number().int().nonnegative().optional(),
+  })
+  .openapi('PartnerView');
+
+/** POST /v1/partner/terms: accept the current partner terms. `termsVersion` is the version shown; a stale one is refused. */
+export const PartnerTermsAcceptRequestSchema = z
+  .object({
+    termsVersion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ example: '2026-12-02' }),
+    locale: z.enum(['ar', 'en', 'he']).default('ar'),
+    clientRelease: ClientReleaseSchema.optional(),
+  })
+  .strict()
+  .openapi('PartnerTermsAcceptRequest');
+
+/** MUT-1065: whether a partner terms version is in force. */
+export const PartnerTermsStateSchema = z.enum(['DRAFT', 'FINAL']).openapi('PartnerTermsState');
+
+/** GET /v1/partner-terms (public): the current partner terms' version and status, which /partner-terms renders. */
+export const PartnerTermsStatusSchema = z
+  .object({
+    version: z.string().openapi({ example: '2026-12-02' }),
+    state: PartnerTermsStateSchema,
+    finalAt: z.string().datetime().nullable().openapi({ description: 'When the operator made the version final; null while DRAFT.' }),
+  })
+  .openapi('PartnerTermsStatus');
+
+/** GET /v1/operator/partner-terms: the status, the fingerprints, how many accepted, and every change. */
+export const OperatorPartnerTermsSchema = PartnerTermsStatusSchema.extend({
+  sha256: z.record(z.string(), z.string()).openapi({ description: 'The sha256 of each locale’s text (ar, en, he).' }),
+  acceptances: z.number().int().nonnegative().openapi({ description: 'Partners who accepted this version. Above 0, it cannot go back to draft.' }),
+  history: z.array(
+    z.object({
+      state: PartnerTermsStateSchema,
+      sha256: z.record(z.string(), z.string()),
+      createdBy: z.string(),
+      createdAt: z.string().datetime(),
+    }),
+  ),
+}).openapi('OperatorPartnerTerms');
+
+export const OperatorPartnerTermsStatusRequestSchema = z.object({ state: PartnerTermsStateSchema }).strict().openapi('OperatorPartnerTermsStatusRequest');
+
+/** GET /v1/join/{code}: whether the code opens a partner's link now. Never names the partner. */
+export const JoinCodeCheckSchema = z.object({ valid: z.boolean() }).openapi('JoinCodeCheck');
+
+export const OperatorReferralSchema = z
+  .object({
+    partnerUserId: z.string().uuid().nullable(),
+    partnerEmail: z.string().nullable(),
+    source: ReferralSourceSchema,
+    status: ReferralStatusSchema,
+    voidReason: z.enum(['SELF', 'COLLEAGUE', 'OPERATOR']).nullable(),
+    createdAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    paidAt: z.string().datetime().nullable(),
+  })
+  .openapi('OperatorReferral');
+
+/** The operator's view of one account in the partner program: who referred them, and (for a partner) his link and counts. */
+export const OperatorAccountPartnerSchema = z
+  .object({
+    referral: OperatorReferralSchema.nullable(),
+    partner: z.object({
+      active: z.boolean(),
+      link: PartnerLinkSchema.nullable(),
+      counts: ReferralCountsSchema,
+      /** MUT-585: the latest partner terms the partner accepted, with the date; null when none. */
+      terms: z.object({ version: z.string(), acceptedAt: z.string().datetime(), current: z.boolean() }).nullable(),
+    }),
+  })
+  .openapi('OperatorAccountPartner');
+
+const OverrideReasonSchema = z.string().trim().min(3).max(500);
+
+export const OperatorAssignReferralRequestSchema = z
+  .object({ partnerUserId: z.string().uuid(), reason: OverrideReasonSchema })
+  .strict()
+  .openapi('OperatorAssignReferralRequest');
+
+export const OperatorRemoveReferralRequestSchema = z.object({ reason: OverrideReasonSchema }).strict().openapi('OperatorRemoveReferralRequest');
+
+export const ReferralSweepSummarySchema = z.object({ expired: z.number().int(), batches: z.number().int() }).openapi('ReferralSweepSummary');
+
+// ---- MUT-581 (ADR-375): the partner funnel report -------------------------------------------------------------------
+
+const CurrencyAmountSchema = z.object({ currency: z.string(), amount: z.number().int() }).openapi('CurrencyAmount');
+
+const FunnelFields = {
+  signedUp: z.number().int(),
+  starter: z.number().int(),
+  inTrial: z.number().int(),
+  payingNow: z.number().int(),
+  everPaid: z.number().int(),
+  paidTwice: z.number().int(),
+  retained30: z.number().int(),
+  retained60: z.number().int(),
+  retained90: z.number().int(),
+  churned: z.number().int(),
+  refunded: z.number().int(),
+  /** Net of tax and of refunds, per currency, minor units; never summed across currencies. */
+  revenue: z.array(CurrencyAmountSchema),
+  conversionPct: z.number().nullable(),
+  /** Paid twice and retained 60 days. */
+  earned: z.number().int(),
+};
+
+export const ReferralFlagCountsSchema = z
+  .object({ sameCard: z.number().int(), memberOverlap: z.number().int(), burst: z.number().int(), partnerPays: z.number().int() })
+  .openapi('ReferralFlagCounts');
+
+export const PartnerFunnelRowSchema = z
+  .object({
+    partnerUserId: z.string().uuid().nullable(),
+    /** Null once the partner's account is deleted (his counts stay). */
+    partnerEmail: z.string().nullable(),
+    ...FunnelFields,
+    void: z.number().int(),
+    expired: z.number().int(),
+    bySource: z.object({ PARTNER_LINK: z.number().int(), PROVISIONED: z.number().int(), PILOT: z.number().int(), OPERATOR: z.number().int() }),
+    flags: ReferralFlagCountsSchema,
+  })
+  .openapi('PartnerFunnelRow');
+
+export const PartnerReportSchema = z
+  .object({
+    from: z.string(),
+    to: z.string(),
+    partners: z.array(PartnerFunnelRowSchema),
+    totals: z.object({ ...FunnelFields, void: z.number().int(), expired: z.number().int() }),
+    /** Accounts created in the range with no referral at all. */
+    organic: z.object(FunnelFields),
+  })
+  .openapi('PartnerReport');
+
+export const PartnerReferralRowSchema = z
+  .object({
+    /** An HMAC of the person's id: the same person keeps it across reports; never a name or an address. */
+    clientId: z.string(),
+    source: ReferralSourceSchema,
+    status: ReferralStatusSchema,
+    voidReason: z.enum(['SELF', 'COLLEAGUE', 'OPERATOR']).nullable(),
+    signedUpAt: z.string().datetime(),
+    firstPaidAt: z.string().datetime().nullable(),
+    secondPaidAt: z.string().datetime().nullable(),
+    /** null: that day has not come yet. */
+    retained30: z.boolean().nullable(),
+    retained60: z.boolean().nullable(),
+    retained90: z.boolean().nullable(),
+    churnedAt: z.string().datetime().nullable(),
+    refunded: z.boolean(),
+    revenue: z.array(CurrencyAmountSchema),
+    flags: z.object({ sameCard: z.boolean(), memberOverlap: z.boolean(), burst: z.boolean(), partnerPays: z.boolean() }),
+  })
+  .openapi('PartnerReferralRow');
+
+export const PartnerReferralListSchema = z
+  .object({ from: z.string(), to: z.string(), partnerUserId: z.string().uuid(), referrals: z.array(PartnerReferralRowSchema) })
+  .openapi('PartnerReferralList');
+
+const ReportDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const PartnerReportQuerySchema = z.object({
+  /** First day, inclusive (UTC). Default: a year before `to`. */
+  from: ReportDate.optional().openapi({ example: '2026-01-01' }),
+  /** Last day, inclusive (UTC). Default: today. */
+  to: ReportDate.optional().openapi({ example: '2026-12-31' }),
+  /** MUT-1020: only referrals of this source (the organic baseline is unaffected). Additive since 1.242.0-mut1019. */
+  source: ReferralSourceSchema.optional(),
+});

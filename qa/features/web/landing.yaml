@@ -129,6 +129,7 @@ features:
       - Open the landing page, scroll past the phone chapter to the dark Malafat band, read it, hover and tab to "See Malafat"; same in Arabic, also at 375 px
     expect:
       - The band asks «Your firm on Malafat?» in both languages, ties the payment claim to a hosted account linked to the firm's Malafat and the phone app, and claims nothing automatic, no sync and no reports
+      - Malafat's own mark sits above the title (from public/brand, decorative; the on-dark file on the ink band, the colour file when the page is dark)
       - The link reads at least 4.5:1 on the band, keeps its colour on hover, shows a ring in its own colour on keyboard focus in light and dark, and points at malafat.app in the page's language with Mutaba3a's referral tags in a new tab, which its accessible name announces
   - id: arabic-default
     title: In an English browser with no stored choice, the marketing site opens in Arabic, and a chosen language sticks (MUT-202)
@@ -185,7 +186,7 @@ features:
       - Get it keeps the request form under "Want us to set it up for you?"; no line says there's no public sign-up, and no price or checkout appears
       - Pressing it opens the portal's /signup?lang=en in a new tab
   - id: starter-free-plan
-    title: While the portal says the free Starter plan is on, the landing says Starter is free with no card, adds the invoices chapter, and the FAQ answers yes and asks about invoicing (MUT-731, refresh 2026-11)
+    title: While the portal says the free Starter plan is on, the landing says Starter is free, adds the invoices chapter, and the FAQ answers yes and asks about invoicing (MUT-731, refresh 2026-11)
     tier: secondary
     tickets: [MUT-731, MUT-736]
     paths:
@@ -199,8 +200,8 @@ features:
       - Switch to English, scroll to Get MTB3A, then open "Is there a free plan?" and "Can I issue invoices and receipts?"
       - Open the page again with the free plan off
     expect:
-      - The hero says «خطة البداية مجانية، دون بطاقة.», then "Starter is free. No card." and its button says Start free
-      - The invoices chapter sits right after receipts; Get it leads with "Start on Starter, free…" and a Start free option; the free-plan answer starts "Yes, Starter, with no card" and the invoicing answer lists the documents
+      - The hero says «برنامج البداية مجاني.», then "Starter is free." and its button says Start free
+      - The invoices chapter sits right after receipts; Get it leads with "Start on Starter, free…" and a Start free option; the free-plan answer starts "Yes, Starter: one business" and the invoicing answer lists the documents
       - No price, checkout or trial appears; with the free plan off nothing names Starter or invoicing and there is no invoices chapter
   - id: faq-month
     title: The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)
@@ -210,11 +211,11 @@ features:
       - src/pages/landing/components/FAQSection.tsx
     steps:
       - Open the landing page in English and scroll to Questions
-      - Open "Can it read my receipts?", "Can my accountant see my books?" and "How do I protect my account?"
+      - Open "Can it read my receipts?", "Can I track what I owe my suppliers?", "Can my accountant see my books?" and "How do I protect my account?"
       - Switch to Arabic and open «كيف أحمي حسابي؟»
     expect:
-      - Eight questions, with no try-it-without-an-account and no backup question; "How do I protect my account?" is the sixth
-      - The answers name checking a receipt's fields before saving, an accountant who can't change anything, and two-step sign-in or a passkey
+      - Nine questions, with no try-it-without-an-account and no backup question; "How do I protect my account?" is the seventh
+      - The answers name checking a receipt's fields before saving, supplier bills showing what is due, an accountant invited by email, and two-step sign-in or a passkey
       - The Arabic answer names التحقّق بخطوتين
   - id: refresh-chapters
     title: The receipts chapter, the accountant card, the Soon strip and the privacy band's sign-in line read and fit, in English and Arabic, also at 375 px (landing refresh, November 2026)
@@ -230,10 +231,10 @@ features:
       - Scroll to the accountant card, then to Soon, then to the privacy band
       - At 375 px scroll to Soon
     expect:
-      - Receipts shows "Snap the receipt. We read it." with its scan result picture; the accountant card says the accountant reads and nothing changes and shows no desk, customer list or claim code
-      - Soon shows three dashed cards, each tagged Soon, with a picture each: supplier bills, bank and card statements, client statements; nothing in the live chapters names a bill, a statement or a live link
+      - Receipts shows "Snap the receipt. We read it." with its scan result picture; the accountant card says the accountant reads along and shows no desk, client list or claim code
+      - Soon shows one dashed card tagged Soon, with its picture: bank and card statements; supplier bills and client statements are live and sit in the clients chapter and the FAQ; nothing in the live chapters names a bank or card statement
       - The privacy band says "Two-step sign-in and passkeys."
-      - At 375 px nothing scrolls sideways and the Soon cards stack one under another
+      - At 375 px nothing scrolls sideways and the Soon card fits the width
   - id: signup-closed
     title: While signup is closed, or the portal can't be asked, the landing is exactly as before, with "Request an account" (MUT-369)
     tier: secondary

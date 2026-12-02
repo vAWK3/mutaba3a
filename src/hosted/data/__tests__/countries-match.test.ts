@@ -15,6 +15,13 @@ describe('matchCountry', () => {
     expect(matchCountry('JO')).toBe('JO');
   });
 
+  it('MUT-686: matches the Hebrew names too, and names Palestine in Hebrew', () => {
+    expect(matchCountry('ישראל')).toBe('IL');
+    expect(matchCountry('פלסטין')).toBe('PS');
+    expect(matchCountry('ירדן')).toBe('JO');
+    expect(countrySuggestions('ישר', 'he')[0]).toMatchObject({ code: 'IL', name: 'ישראל' });
+  });
+
   it('a misspelling or a region that isn’t a country is no match', () => {
     expect(matchCountry('Isreal')).toBeNull();
     expect(matchCountry('الضفة')).toBeNull();

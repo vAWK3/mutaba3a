@@ -62,7 +62,7 @@ export function YourDataDrawer({ onClose }: { onClose: () => void }) {
     try {
       const backend = await localBackend();
       // MUT-291 (E5): the old web app's backup file is read too, through the same carry-over as its hand-off.
-      const read = await backend.readRecordsFile(file, { labels: { noClient: t('hosted.carryOver.noClient'), defaultBusiness: t('hosted.carryOver.defaultBusiness') }, locale: language === 'en' ? 'en' : 'ar' });
+      const read = await backend.readRecordsFile(file, { labels: { noClient: t('hosted.carryOver.noClient'), defaultBusiness: t('hosted.carryOver.defaultBusiness') }, locale: language });
       if (pick === latestPick.current) setPending(read);
     } catch (error) {
       if (pick === latestPick.current) setProblem(problemFor(error));

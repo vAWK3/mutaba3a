@@ -1744,7 +1744,7 @@ export type UserStatus = 'ACTIVE' | 'DISABLED' | 'PENDING_REVIEW';
 
 /** MUT-367: what the signup screen made of an address's domain (server/src/email/domains). */
 export type EmailDomainClass = 'BUSINESS' | 'BUSINESS_UNVERIFIED' | 'WEBMAIL';
-export type UserLocale = 'en' | 'ar';
+export type UserLocale = 'en' | 'ar' | 'he';
 
 /**
  * A person who may sign in to the hosted portal. Not organization-scoped: one
@@ -1752,6 +1752,9 @@ export type UserLocale = 'en' | 'ar';
  * normalised (auth/users.ts `normalizeEmail`); callers normalise before lookup.
  * `failedSignIns` / `lockedUntil` / `lastSignInAt` are written by sign-in (MUT-38).
  */
+/** MUT-1044 (ADR-378): the phone made the account from an emailed code. */
+export type SignedUpVia = 'DEVICE_CODE';
+
 export interface UserRecord {
   id: string;
   email: string;
@@ -1765,6 +1768,11 @@ export interface UserRecord {
   passwordChangedAt: Date;
   /** MUT-596: false while the only password is the random one Sign in with Malafat gave the account. */
   passwordChosen: boolean;
+  /**
+   * MUT-1044 (ADR-378): 'DEVICE_CODE' for an account the phone created from an emailed code (a random password,
+   * `passwordChosen` false, and the emailed code is its own way in). Absent or null for every other account.
+   */
+  signedUpVia?: SignedUpVia | null;
   lastSignInAt: Date | null;
   /** MUT-366 (D18): when the person proved they read this address (a signup or a mailed recovery link); null until then. */
   emailVerifiedAt: Date | null;
@@ -1867,6 +1875,8 @@ export interface CreateUserInput {
   personal: { name: string; slug: string; defaultCurrency: string; timezone: string };
   /** MUT-596: false for an account Sign in with Malafat creates with a random password nobody knows. Default true. */
   passwordChosen?: boolean;
+  /** MUT-1044 (ADR-378): how a self-made account came to be, when sign-in needs to know. Absent = null. */
+  signedUpVia?: SignedUpVia | null;
   /**
    * MUT-235 (review fix): the person's first setup link, written in the same transaction as the user, so a
    * create never leaves an account with neither a password nor a link. UniqueViolation on a duplicate digest.
@@ -1947,6 +1957,8 @@ export interface UserRepository {
   setOfferMail(id: string, choice: OfferMailChoice | null, at: Date): Promise<UserRecord | null>;
   /** MUT-418: applies one trial-prompt action under a row lock (billing/trial-prompt.ts). Null for an unknown user. */
   updateTrialPrompt(id: string, action: TrialPromptAction, at: Date): Promise<UserRecord | null>;
+  /** MUT-684 (D18): sets the person's language (the one mails and pushes read). Null for an unknown user. */
+  setLocale(id: string, locale: UserLocale, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-237: a signed-in person changes their own password. One transaction under the same row-lock
    * discipline ADR-088 §7a added for `--lock`/redeem: sets the password (clearing any lockout), revokes
@@ -2423,6 +2435,8 @@ export interface SignupLinkRecord extends SetupLinkFields {
   domainClass: EmailDomainClass | null;
   /** MUT-367: why, e.g. ["webmail"] or ["rdap-age-12d"]; [] for BUSINESS. */
   domainReasons: string[];
+  /** MUT-580: the partner link the sign-up was asked through; the redeem attributes the account to it. */
+  partnerLinkId: string | null;
 }
 
 export type AccountSetupTokenRecord = PersonSetupLinkRecord | SignupLinkRecord;
@@ -2467,6 +2481,11 @@ export interface IssueSignupLinkInput {
   tokenDigest: string;
   at: Date;
   expiresAt: Date;
+  /**
+   * MUT-580: the active partner link the request came through. Absent or null: the newest open link for the address
+   * hands its own on (a second "send me the link" without the code keeps the referral).
+   */
+  partnerLinkId?: string | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -2487,9 +2506,19 @@ export interface RedeemSignupLinkInput {
   businessAt?: Date | null;
   /** MUT-787 (ADR-363): the private choice (`User.privateChosenAt`) when the person chose "For my own expenses"; null otherwise. */
   privateChosenAt?: Date | null;
-  terms: TermsAcceptanceInput;
+  /**
+   * The terms the person accepted on the setup page, recorded with the account. MUT-1044 (ADR-378): absent for an
+   * account the phone creates from an emailed code; its person accepts them on first sign-in, as any account whose terms are due.
+   */
+  terms?: TermsAcceptanceInput;
+  /** MUT-1044: false for the phone's code-made account (a random password nobody holds). Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-1044: 'DEVICE_CODE' for the phone's code-made account. Absent = null. */
+  signedUpVia?: SignedUpVia | null;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
+  /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */
+  referral?: ReferralDraft | null;
 }
 
 export interface AccountSetupRepository {
@@ -3278,6 +3307,10 @@ export interface LedgerStore {
   twoFactor: TwoFactorRepository;
   /** MUT-433: per-user feature flags; `/v1/me` reads the person's own (sessionOnly), only the operator writes them. */
   features: FeaturesRepository;
+  /** MUT-580 (ADR-374): partner links and referrals. The partner reads his own link and counts; the rest is the server's and the operator's. */
+  partners: PartnerRepository;
+  /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
+  billingInvoices: BillingInvoiceRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -3622,6 +3655,8 @@ export interface ProvisionCustomerInput {
   /** HMAC of the 6-digit claim code, bound to `email` (auth/sign-in-code.ts, purpose-separated). */
   claimCodeDigest: string;
   at: Date;
+  /** MUT-580 (D-1): the customer's referral to this accountant, when he is a partner; written in the same transaction. */
+  referral?: ReferralDraft | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -3854,6 +3889,257 @@ export interface FeaturesRepository {
   revoke(input: { userId: string; feature: string; at: Date; audit: AuditEventInput[]; agentGrants?: { audit: AuditEventInput[] } }): Promise<{ revoked: boolean; agentGrantsRevoked: number }>;
   /** Everyone holding the feature now, oldest grant first (then by user id). */
   holders(feature: string): Promise<FeatureHolderRecord[]>;
+}
+
+// ---- MUT-580 (epic MUT-579, ADR-374): partner referrals ---------------------------
+
+/** Where a referral came from: the /join link, an account the partner created (MUT-762), a pilot grant naming him (MUT-751), the operator. */
+export type ReferralSource = 'PARTNER_LINK' | 'PROVISIONED' | 'PILOT' | 'OPERATOR';
+export type ReferralStatus = 'SIGNED_UP' | 'PAYING' | 'EXPIRED' | 'VOID';
+/** Why a referral is VOID: the partner's own address, a colleague on his business domain, or the operator removed it. */
+export type ReferralVoidReason = 'SELF' | 'COLLEAGUE' | 'OPERATOR';
+export const REFERRAL_STATUSES: readonly ReferralStatus[] = ['SIGNED_UP', 'PAYING', 'EXPIRED', 'VOID'];
+
+export interface PartnerLinkRecord {
+  id: string;
+  partnerUserId: string;
+  /** Upper-case Crockford base32 (partners/codes.ts). */
+  code: string;
+  createdAt: Date;
+  /** Set once rotated: the code then opens nothing. */
+  rotatedAt: Date | null;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referredUserId: string;
+  /** Null once the partner's account is deleted; `partnerKey` keeps his counts. */
+  partnerUserId: string | null;
+  /** HMAC of the partner's id (partners/program.ts `partnerKeyOf`). */
+  partnerKey: string;
+  partnerLinkId: string | null;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  createdAt: Date;
+  updatedAt: Date;
+  expiresAt: Date;
+  paidAt: Date | null;
+}
+
+/** A referral about to be written (partners/program.ts builds it); the person it refers is the write's own. */
+export interface ReferralDraft {
+  partnerUserId: string;
+  partnerKey: string;
+  partnerLinkId: string | null;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  expiresAt: Date;
+  paidAt?: Date | null;
+}
+
+export type ReferralCounts = Record<ReferralStatus, number>;
+
+/** MUT-585: a partner's acceptance of one version of the partner terms. */
+export interface PartnerTermsRecord {
+  termsVersion: string;
+  acceptedAt: Date;
+}
+
+export interface PartnerTermsInput {
+  userId: string;
+  termsVersion: string;
+  locale: string;
+  textSha256: string;
+  clientRelease: string | null;
+  at: Date;
+  /** MUT-1065: write only while the version's latest status row is FINAL, checked under the version's lock (the route's own check can race an operator's Back to draft). */
+  requireFinal?: boolean;
+}
+
+/** MUT-1065: whether a partner terms version is in force. No row means DRAFT. */
+export const PARTNER_TERMS_STATES = ['DRAFT', 'FINAL'] as const;
+export type PartnerTermsState = (typeof PARTNER_TERMS_STATES)[number];
+
+/** MUT-1065: one operator change of a terms version's status, append-only; the latest row per version is in force. */
+export interface PartnerTermsStatusRecord {
+  id: string;
+  termsVersion: string;
+  state: PartnerTermsState;
+  /** The fingerprints of the texts the operator made final (or back to draft), per locale. */
+  textSha256: Record<string, string>;
+  /** `operator:<user id>` or the admin token's label. */
+  createdBy: string;
+  createdAt: Date;
+}
+
+export interface PartnerTermsStatusInput {
+  termsVersion: string;
+  state: PartnerTermsState;
+  textSha256: Record<string, string>;
+  createdBy: string;
+  at: Date;
+  audit: AuditEventInput[];
+}
+
+export interface PartnerRepository {
+  /**
+   * The partner's active link, made with `code` when there is none. Two racing calls make one row (the partial unique
+   * index); the loser reads the winner's. UniqueViolation when `code` is taken (the caller draws another).
+   */
+  activeLink(input: { partnerUserId: string; code: string; at: Date }): Promise<PartnerLinkRecord>;
+  /** The partner's active link, if he has one (never makes one). */
+  activeLinkOf(partnerUserId: string): Promise<PartnerLinkRecord | null>;
+  /** The link with this (normalised) code while it is active; null when unknown or rotated. */
+  findActiveByCode(code: string): Promise<PartnerLinkRecord | null>;
+  getLink(id: string): Promise<PartnerLinkRecord | null>;
+  /** One transaction: retires the active link (if any) at `at`, makes a new one with `code`, writes `audit`. */
+  rotate(input: { partnerUserId: string; code: string; at: Date; audit: AuditEventInput[] }): Promise<{ link: PartnerLinkRecord; retired: PartnerLinkRecord | null }>;
+  /** The person's referral (the one that brought them), if any. */
+  referralOf(referredUserId: string): Promise<ReferralRecord | null>;
+  /**
+   * A referral for an existing person. Writes nothing when they already have one (`created: false`, the first referrer
+   * wins); ForeignKeyViolation for an unknown person.
+   */
+  record(input: ReferralDraft & { referredUserId: string; at: Date }): Promise<{ created: boolean; referral: ReferralRecord }>;
+  /**
+   * The operator's override, one transaction with `audit`: `draft` replaces whatever row the person has (or creates
+   * one); null voids the existing row (reason OPERATOR). Null when there is nothing to void.
+   */
+  override(input: { referredUserId: string; draft: ReferralDraft | null; at: Date; audit: AuditEventInput[] }): Promise<ReferralRecord | null>;
+  /** The partner's referrals counted by status, one grouped read. */
+  countsFor(partnerUserId: string): Promise<ReferralCounts>;
+  /**
+   * MUT-583: every referral of this partner (VOID too) with the referred person's payment facts, oldest first: what the
+   * Partner tab's counts and named list derive from (partners/view.ts). One read, like `reportFacts`, for one partner.
+   */
+  factsFor(partnerUserId: string): Promise<PartnerReferralFact[]>;
+  /** MUT-583: the referrals of these people (the desk's "Via your link" badge), one read; people with none are absent. */
+  referralsOf(referredUserIds: readonly string[]): Promise<ReferralRecord[]>;
+  /** SIGNED_UP → PAYING with `paidAt`, while still inside its window. True when it moved. */
+  markPaying(referredUserId: string, at: Date): Promise<boolean>;
+  /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
+  expireDue(at: Date, limit: number): Promise<number>;
+  /**
+   * MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes
+   * nothing and says so. MUT-1065: with `requireFinal`, writes nothing and answers `notFinal` unless the version's latest
+   * status is FINAL, under the same per-version lock as `setTermsStatus`.
+   */
+  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean; notFinal?: true }>;
+  /** MUT-1065: the version's latest status row (null: never changed, so DRAFT). */
+  termsStatus(termsVersion: string): Promise<PartnerTermsStatusRecord | null>;
+  /** MUT-1065: every status change of the version, oldest first (the operator's history). */
+  termsStatusHistory(termsVersion: string): Promise<PartnerTermsStatusRecord[]>;
+  /**
+   * MUT-1065: one transaction under the version's lock: appends a status row and writes `audit`. Back to DRAFT is
+   * refused (`refused: 'ACCEPTED'`, nothing written) once anyone has accepted that version.
+   */
+  setTermsStatus(input: PartnerTermsStatusInput): Promise<{ status: PartnerTermsStatusRecord } | { refused: 'ACCEPTED' }>;
+  /** MUT-1065: how many people accepted this version. */
+  termsAcceptances(termsVersion: string): Promise<number>;
+  /** MUT-585: the person's latest accepted version (string order = release order), or null. */
+  latestTerms(userId: string): Promise<PartnerTermsRecord | null>;
+  /**
+   * MUT-581 (ADR-375): the facts the partner report aggregates, for people who began (referral `createdAt`, or account
+   * `createdAt` for organic ones) in [from, to): every referral with its payment facts and abuse flags, and every
+   * account with no referral at all (the organic baseline). One read each, no per-person queries.
+   */
+  reportFacts(range: { from: Date; to: Date }): Promise<{ referrals: ReferralFact[]; organic: PaymentFacts[] }>;
+}
+
+/** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
+export interface CurrencyAmount {
+  currency: string;
+  amount: number;
+}
+
+/** MUT-581: what billing says about one person, for the report (`partners/report.ts` reads it). */
+export interface PaymentFacts {
+  userId: string;
+  /** When they began: the referral's createdAt, or the account's for an organic person. */
+  startedAt: Date;
+  /** Paid invoices with a net amount above zero, oldest first: the first two dates and how many. */
+  firstPaidAt: Date | null;
+  secondPaidAt: Date | null;
+  payments: number;
+  revenue: CurrencyAmount[];
+  refunded: boolean;
+  /** Their own subscriptions' states now: any active, any trialing (none of them active), and when the last one ended. */
+  activeSubscription: boolean;
+  trialing: boolean;
+  lastEndedAt: Date | null;
+}
+
+/** MUT-581: the abuse signals (shown, never changing a status). */
+export interface ReferralFlags {
+  /** A card fingerprint on the referred person's invoices is on the partner's too. */
+  sameCard: boolean;
+  /** The referred person is a member or co-owner of a profile the partner owns. */
+  memberOverlap: boolean;
+  /** The partner has more than 10 referrals in this referral's calendar month (UTC). */
+  burst: boolean;
+  /** An invoice the partner paid covers a profile the referred person owns. */
+  partnerPays: boolean;
+}
+
+export interface ReferralFact extends PaymentFacts {
+  referralId: string;
+  partnerUserId: string | null;
+  partnerKey: string;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  flags: ReferralFlags;
+}
+
+/** MUT-583: one of a partner's referrals with the referred person's payment facts (`userId` is the referred person). */
+export interface PartnerReferralFact extends PaymentFacts {
+  referralId: string;
+  source: ReferralSource;
+  status: ReferralStatus;
+}
+
+// ---- MUT-581 (ADR-375): the paid-invoice mirror ----------------------------------
+
+export interface BillingInvoiceRecord {
+  id: string;
+  provider: string;
+  providerInvoiceId: string;
+  userId: string | null;
+  subscriptionId: string | null;
+  amountNet: number;
+  tax: number;
+  currency: string;
+  interval: 'month' | 'year' | null;
+  paidAt: Date;
+  refundedAmount: number;
+  disputedAt: Date | null;
+  payerCustomerId: string | null;
+  cardFingerprint: string | null;
+  providerChargeId: string | null;
+  providerPaymentIntentId: string | null;
+}
+
+export type PaidInvoiceInput = Omit<BillingInvoiceRecord, 'id' | 'refundedAmount' | 'disputedAt'> & {
+  /** What the provider says now (a refund or dispute that came first is caught here). Never lowers a stored value. */
+  refundedAmount?: number;
+  disputedAt?: Date | null;
+};
+
+export interface BillingInvoiceRepository {
+  /**
+   * Upsert by providerInvoiceId: a replay or an out-of-order event never makes a second row. On a repeat, the payment
+   * details (charge, card, payer) fill in where they were missing; refundedAmount only grows; disputedAt keeps the first.
+   */
+  recordPaid(input: PaidInvoiceInput): Promise<{ created: boolean; invoice: BillingInvoiceRecord }>;
+  /** A refund on the invoice paid by this charge or payment intent: the cumulative amount (only grows). False when none matches. */
+  attachRefund(input: { chargeId: string | null; paymentIntentId: string | null; refundedAmount: number }): Promise<boolean>;
+  /** A dispute on the invoice paid by this charge or payment intent: the first `at` is kept. False when none matches. */
+  attachDispute(input: { chargeId: string | null; paymentIntentId: string | null; at: Date }): Promise<boolean>;
+  /** The person's paid invoices, oldest first. */
+  listByUser(userId: string): Promise<BillingInvoiceRecord[]>;
+  getByProviderId(providerInvoiceId: string): Promise<BillingInvoiceRecord | null>;
 }
 
 // ---- MUT-434: OAuth 2.1 for MCP clients (ADR-197) ------------------------------

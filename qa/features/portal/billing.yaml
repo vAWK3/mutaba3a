@@ -107,7 +107,7 @@ features:
       - src/hosted/components/IncomeDrawerHost.tsx
     steps:
       - Sign in after the subscription ended
-      - Open Receivables
+      - Open the Owed list
     expect:
       - The banner says the subscription ended, and Subscribe starts it again
       - There is no Add income

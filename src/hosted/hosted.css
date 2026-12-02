@@ -16,6 +16,10 @@
   --hp-glass-bg: color-mix(in oklab, var(--surface) 74%, transparent);
   --hp-glass-edge: color-mix(in oklab, var(--m-surface) 70%, transparent);
   --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 10%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 6%, transparent);
+  /* A profile's logo is made for print (white paper), often a PNG with a clear ground: it sits on a paper plate in
+     both themes so dark ink never vanishes. Dark mode's plate is softer, so it doesn't glare. */
+  --hp-logo-plate: linear-gradient(145deg, var(--m-paper-white), color-mix(in oklab, var(--m-field-bg) 80%, var(--m-paper-white)));
+  --hp-logo-plate-edge: color-mix(in oklab, var(--m-line) 80%, transparent);
   /* Page motion (D6): the nav duration and spring; reduced motion zeroes those, so its fade keeps its own length
      (REDUCED_MOTION_FADE_SECONDS in lib/motion/presets.ts) */
   --hp-vt-fade: 220ms;
@@ -25,11 +29,15 @@
   :root:not([data-theme="light"]) {
     --hp-glass-edge: color-mix(in oklab, var(--m-ink) 12%, transparent);
     --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 50%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 40%, transparent);
+    --hp-logo-plate: linear-gradient(145deg, color-mix(in oklab, var(--m-ink) 85%, var(--m-paper-white)), color-mix(in oklab, var(--m-ink) 75%, var(--m-lavender-ink)));
+    --hp-logo-plate-edge: transparent;
   }
 }
 :root[data-theme="dark"] {
   --hp-glass-edge: color-mix(in oklab, var(--m-ink) 12%, transparent);
   --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 50%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 40%, transparent);
+  --hp-logo-plate: linear-gradient(145deg, color-mix(in oklab, var(--m-ink) 85%, var(--m-paper-white)), color-mix(in oklab, var(--m-ink) 75%, var(--m-lavender-ink)));
+  --hp-logo-plate-edge: transparent;
 }
 
 /* ---------- Brand, language (waits use BrandLoader, MUT-206) ---------- */
@@ -59,6 +67,7 @@
   cursor: pointer;
 }
 .hp-lang button[lang="ar"] { font-family: var(--font-ar); }
+.hp-lang button[lang="he"] { font-family: var(--font-he); }
 .hp-lang .hp-lang-on { background: var(--surface-3); color: var(--text); font-weight: var(--weight-medium); }
 .hp-lang button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
@@ -212,6 +221,7 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
   margin: 0 0 var(--space-4);
 }
 [dir="rtl"] .hp-signin-card h1 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-signin-card h1:lang(he) { font-family: var(--font-heading-he); } /* MUT-686 */
 /* MUT-346: the same step as a dialog above the portal names itself with an h2 (the page behind keeps its h1) */
 .hp-terms-dialog h2 {
   font-family: var(--font-heading);
@@ -220,6 +230,7 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
   margin: 0 0 var(--space-4);
 }
 [dir="rtl"] .hp-terms-dialog h2 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-terms-dialog h2:lang(he) { font-family: var(--font-heading-he); }
 
 .hp-field { margin: 0 0 var(--space-3); }
 /* A checkbox row inside a field keeps its own flex layout (.hp-check-row) */
@@ -460,6 +471,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-4); }
 .hp-page-header h1 { font-family: var(--font-en); font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; flex-basis: 100%; }
 [dir="rtl"] .hp-page-header h1 { font-family: var(--font-ar); }
+:lang(he) .hp-page-header h1 { font-family: var(--font-he); }
 .hp-page-header:has(.hp-search) h1 { flex-basis: auto; }
 .hp-back { font-size: var(--text-label); color: var(--muted); flex-basis: 100%; }
 /* MUT-424: the destination page's one-level-in rows (drawn as You rows), quiet below the page's own content */
@@ -843,7 +855,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-profile-row-line { display: flex; gap: var(--space-2); align-items: center; font-weight: var(--weight-medium); min-width: 0; }
 .hp-profile-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hp-profile-row-reason { display: flex; gap: var(--space-1); align-items: center; }
-.hp-profile-logo { flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); object-fit: contain; }
+.hp-profile-logo { flex: none; box-sizing: border-box; width: 28px; height: 28px; padding: var(--space-1); border: 1px solid var(--hp-logo-plate-edge); border-radius: var(--radius-pill); background: var(--hp-logo-plate); object-fit: contain; }
 .hp-profile-row-reason .hp-banner-icon { margin-top: 0; }
 .hp-profile-row-currency { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); }
 .hp-profile-row-chevron { color: var(--muted); }
@@ -1327,6 +1339,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-carry-over { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-6); max-width: 640px; width: 100%; }
 .hp-carry-over h1 { font-family: var(--font-heading); font-size: var(--text-headline); font-weight: var(--weight-bold); margin: 0; }
 [dir="rtl"] .hp-carry-over h1 { font-family: var(--font-heading-ar); }
+[dir="rtl"] .hp-carry-over h1:lang(he) { font-family: var(--font-heading-he); }
 /* The column's gap sets the rhythm; a banner's own margin would add to it. */
 .hp-carry-over .hp-banner, .hp-carry-over-details .hp-banner { margin: 0; }
 .hp-carry-over p { margin: 0; }
@@ -2095,6 +2108,25 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-statement-formats .hp-type-card { flex-direction: column; align-items: flex-start; min-height: 44px; }
 .hp-type-card-art { display: flex; align-items: flex-end; block-size: 40px; }
 .hp-statement-empty { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+/* MUT-803: the drawer's period (chips, year stepper, month grid, From / To). Logical properties, so RTL needs nothing. */
+.hp-statement-period { border: 0; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; }
+.hp-statement-period legend { padding: 0; margin-block-end: var(--space-1-5); font-size: var(--text-body); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.hp-statement-period-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-statement-period-chip, .hp-statement-period-month, .hp-statement-period-step {
+  min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-label); cursor: pointer;
+}
+.hp-statement-period-chip { border-radius: var(--radius-pill); }
+.hp-statement-period [aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-medium); }
+.hp-statement-period [data-anchor] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hp-statement-period button:disabled { opacity: 0.4; cursor: default; }
+.hp-statement-period button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-statement-period-year { display: flex; align-items: center; justify-content: space-between; }
+.hp-statement-period-step { min-inline-size: 44px; padding: 0; }
+[dir="rtl"] .hp-statement-period-chevron { display: inline-block; transform: scaleX(-1); }
+.hp-statement-period-yearname { font-family: var(--font-mono, inherit); font-weight: var(--weight-medium); }
+.hp-statement-period-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.hp-statement-period-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-statement-period-problem { margin: 0; color: var(--error); font-size: var(--text-label); }
 /* MUT-665 (docs/design/motion/2026-11-29/statement-making, portal): the making wait. Status line and bar fade in
    together (150 ms linear); the 160 × 5 track (--border) carries a 40 % --accent segment that travels from inline-start
    (1400 ms spring, then 200 ms of empty track: a 1600 ms loop). On ready the segment fills from inline-start (120 ms).
@@ -2632,3 +2664,142 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-category-archived { margin-top: var(--space-6); }
 .hp-category-archived-title { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: 0; }
 .hp-category-row-archived .hp-passkey-name { color: var(--muted); }
+
+/* MUT-1019: /join, the invitation chip above the title and the store links below the form (phone-width only). */
+.hp-join-chip { align-self: flex-start; margin: 0 0 var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); font-size: var(--text-label); }
+.hp-join-badges { display: none; list-style: none; margin: 0; padding: 0; gap: var(--space-3); justify-content: center; flex-wrap: wrap; }
+.hp-join-badges a { min-height: 44px; }
+@media (max-width: 640px) { .hp-join-badges { display: flex; } }
+
+/* MUT-1020: Operator › Partners. Chips and range on top, one table whose Partner column stays put when it scrolls sideways. */
+.hp-partners-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* MUT-1065: the partner terms' status card above the report, the Partner tab's terms card's look. */
+.hp-partners-terms { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); margin-bottom: var(--space-4); }
+.hp-partners-terms h2 { font-size: var(--text-headline); margin: 0; }
+.hp-partners-terms p { margin: 0; }
+.hp-partners-terms .btn { align-self: flex-start; }
+.hp-partners-range { color: var(--muted); font-size: var(--text-label); }
+.hp-partners-export { margin-inline-start: auto; }
+.hp-partners-sources, .hp-partners-custom { margin-top: var(--space-3); }
+.hp-partners-custom { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.hp-partners-scroll { overflow-x: auto; margin-top: var(--space-4); }
+.hp-partners-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--text-label); white-space: nowrap; }
+.hp-partners-table th, .hp-partners-table td { padding: var(--space-2) var(--space-3); text-align: end; vertical-align: top; border-bottom: 1px solid var(--border); }
+.hp-partners-table thead th[scope="colgroup"] { text-align: center; color: var(--muted); font-weight: 500; }
+.hp-partners-table tbody th[scope="row"], .hp-partners-table tfoot th[scope="row"], .hp-partners-table thead tr:last-child th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface, var(--bg)); text-align: start; font-weight: 500; }
+.hp-partners-table td:last-child { text-align: start; white-space: normal; }
+.hp-partners-table tfoot th, .hp-partners-table tfoot td { font-weight: 600; }
+.hp-partners-money { display: block; }
+.hp-partners-open { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
+.hp-partners-open:active { opacity: 0.7; }
+.hp-partner-drawer { display: grid; gap: var(--space-5); }
+.hp-partner-facts { display: grid; gap: var(--space-2); margin: 0; }
+.hp-partner-facts > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-partner-facts dt { color: var(--muted); }
+.hp-partner-facts dd { margin: 0; }
+.hp-partner-newlink { display: grid; gap: var(--space-2); margin-top: var(--space-3); justify-items: start; }
+.hp-partner-undo { margin: 0; display: flex; gap: var(--space-2); align-items: center; }
+.hp-partner-undo button { min-height: 44px; padding: 0 var(--space-2); background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { .hp-partners-open { transition: opacity 100ms; } }
+
+/* MUT-583 (epic MUT-579, design A refined): Client books' Clients | Partner tabs, the Partner tab, the "Via your link" badge */
+.hp-client-books-tabs { display: inline-flex; gap: var(--space-1); padding: var(--space-0-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.hp-tab {
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background var(--duration-toggle), transform 100ms;
+}
+.hp-tab[aria-selected="true"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-tab:active, .hp-partner-chips .hp-chip:active, .hp-partner-row:active { transform: scale(0.97); }
+.hp-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-tab-count { color: var(--muted); }
+
+.hp-partner { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-partner-appear .hp-partner-link { animation: hp-partner-fade 240ms ease-out both; }
+@keyframes hp-partner-fade { from { opacity: 0; } to { opacity: 1; } }
+.hp-partner-terms, .hp-partner-link { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.hp-partner-terms h2, .hp-partner-link h2 { font-size: var(--text-headline); margin: 0; }
+.hp-partner-terms p { margin: 0; }
+.hp-partner-terms .btn { align-self: flex-start; }
+.hp-partner-link-field {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  cursor: copy;
+}
+.hp-partner-link-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-partner-link-actions .btn { min-height: 44px; }
+.hp-copied { background: var(--m-mint); color: var(--text); }
+
+.hp-partner-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--divider); }
+.hp-partner-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text);
+  text-decoration: none;
+}
+.hp-partner-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-partner-status { font-size: var(--text-label); padding: var(--space-px) var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); }
+.hp-partner-status-paying { background: var(--m-mint); }
+.hp-partner-status-inTrial { background: var(--m-lavender); }
+.hp-partner-chevron { color: var(--muted); }
+[dir="rtl"] .hp-partner-chevron { transform: scaleX(-1); }
+.hp-partner-others { margin: var(--space-2) 0 0; }
+.hp-partner-foot { margin: 0; font-size: var(--text-label); }
+.hp-partner-empty { text-align: center; }
+.hp-partner-empty-art { width: 160px; }
+
+/* The QR view grows from its button and shrinks back into it; the code keeps a white plate in both themes */
+.hp-partner-qr {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface);
+  transform-origin: var(--qr-origin-x, 50%) var(--qr-origin-y, 50%);
+  animation: hp-partner-qr-in 280ms var(--ease-spring) both;
+}
+@keyframes hp-partner-qr-in { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.hp-partner-qr-plate { width: min(72vmin, 420px); aspect-ratio: 1; padding: 6%; background: var(--qr-plate); border-radius: var(--radius-lg); }
+.hp-partner-qr-plate svg { display: block; width: 100%; height: 100%; }
+.hp-partner-qr-actions { display: flex; gap: var(--space-2); }
+.hp-partner-qr-actions .btn { min-height: 44px; }
+
+.hp-via-link { background: var(--m-peach); color: var(--m-peach-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-partner-qr { animation: hp-partner-fade 160ms linear both; }
+  .hp-tab:active, .hp-partner-chips .hp-chip:active, .hp-partner-row:active { transform: none; }
+}
+@media (max-width: 600px) {
+  .hp-client-books-tabs { display: flex; }
+  .hp-tab { flex: 1; }
+  .hp-partner-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name status chevron" "joined joined joined"; row-gap: var(--space-0-5); }
+  .hp-partner-row-name { grid-area: name; }
+  .hp-partner-status { grid-area: status; }
+  .hp-partner-chevron { grid-area: chevron; }
+  .hp-partner-row-joined { grid-area: joined; font-size: var(--text-label); }
+  .hp-partner-empty-art { width: 120px; }
+}

@@ -7,6 +7,7 @@ import { BUSINESS_TAX_NUMBER_KEY, ISRAEL_VAT, TRIAL_METADATA_KEY } from '../chec
 import { IsraelVatRateMissing, type TaxFollowsAddress } from './retax.js';
 import type { CheckoutGateway } from './checkout-gateway.js';
 import { StripeGatewayError, type Fetched, type StripeGateway } from './gateway.js';
+import { mirrorPaidInvoice } from './invoice-mirror.js';
 import { customerIdOf, mirrorOf, pauseOf, stateOf, subscriptionIdOfInvoice, type MirrorError, type MirrorNote } from './mirror.js';
 
 /**
@@ -27,6 +28,9 @@ export const HANDLED_EVENT_TYPES = [
   'invoice.paid',
   'invoice.payment_failed',
   'customer.updated',
+  // MUT-581 (ADR-375): the paid-invoice mirror's refunds and disputes.
+  'charge.refunded',
+  'charge.dispute.created',
 ] as const;
 const HANDLED = new Set<string>(HANDLED_EVENT_TYPES);
 
@@ -96,6 +100,11 @@ export interface StripeSync {
   handleEvent(event: Stripe.Event, requestId: string | null): Promise<HandleResult>;
   syncSubscription(input: SyncInput, context: SyncContext): Promise<SyncResult>;
   reconcile(requestId: string | null): Promise<ReconcileSummary>;
+}
+
+/** An expandable reference's id. */
+function idOf(ref: string | { id: string } | null | undefined): string | null {
+  return ref ? (typeof ref === 'string' ? ref : ref.id) : null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -280,6 +289,9 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
     }
   }
 
+  /** MUT-581 (ADR-375): `invoice.paid` → the paid-invoice mirror (invoice-mirror.ts, shared with the backfill). */
+  const recordPaidInvoice = (invoice: Stripe.Invoice) => mirrorPaidInvoice({ store, gateway: deps.webhookGateway, logger, now }, invoice);
+
   /** customer.updated: country and metadata link on an account the sync already made; never creates one (D6). */
   async function refreshCustomer(customerId: string, requestId: string | null): Promise<{ result: 'noop' | 'processed' | 'error'; codes: SyncCode[] }> {
     const existing = await store.billing.getAccount(customerId);
@@ -387,10 +399,27 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
         const withNumber = await copyTaxNumber(session, synced);
         return withNumber.result === 'error' ? withNumber : clearRoomEmail(session, withNumber);
       }
-      case 'invoice.paid':
+      case 'invoice.paid': {
+        const id = subscriptionIdOfInvoice(event.data.object);
+        const synced = id ? await sync(id) : { result: 'noop' as const, codes: [] };
+        if (synced.result === 'error') return synced;
+        // MUT-581: after the subscription, so a first invoice's payer is already linked to its person.
+        return (await recordPaidInvoice(event.data.object)) ? { result: 'processed', codes: synced.codes } : synced;
+      }
       case 'invoice.payment_failed': {
         const id = subscriptionIdOfInvoice(event.data.object);
         return id ? sync(id) : { result: 'noop', codes: [] };
+      }
+      case 'charge.refunded': {
+        const charge = event.data.object;
+        const attached = await store.billingInvoices.attachRefund({ chargeId: charge.id, paymentIntentId: idOf(charge.payment_intent), refundedAmount: charge.amount_refunded ?? 0 });
+        // None yet: the invoice's own event reads the charge's refunds when it comes (order never matters).
+        return { result: attached ? 'processed' : 'noop', codes: [] };
+      }
+      case 'charge.dispute.created': {
+        const dispute = event.data.object;
+        const attached = await store.billingInvoices.attachDispute({ chargeId: idOf(dispute.charge), paymentIntentId: idOf(dispute.payment_intent), at: new Date(dispute.created * 1000) });
+        return { result: attached ? 'processed' : 'noop', codes: [] };
       }
       case 'customer.updated':
         return refreshCustomer(customerIdOf(event.data.object), requestId);

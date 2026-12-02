@@ -66,6 +66,9 @@ export default {
         '!public/brand/malafat-mark*.svg',
         // MUT-674: the guide files are the portal's until MUT-678 builds the website's help pages from them.
         '!src/content/guides/**',
+        // MUT-692: the help centre is recorded on the built website (web-built.help), where its pages are prerendered
+        '!src/content/help/**',
+        '!src/pages/landing/help/**',
         '!src/**/__tests__/**',
         '!src/**/*.test.{ts,tsx}',
       ],
@@ -113,7 +116,10 @@ export default {
         // MUT-434: connecting an agent needs the live API's OAuth server and /mcp: the portal-selfservice app's.
         '!src/hosted/pages/connect/**', '!src/hosted/components/{ConnectClaudeDrawer,CopyField}.tsx', '!src/hosted/data/oauthQueries.ts', '!src/hosted/session/features.ts',
         // MUT-460: the operator console needs the live API's operator gate and a real passkey step-up.
-        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews}.ts',
+        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries}.ts',
+        // MUT-1019: /join needs the live API's code check and sign-up: portal-selfservice's.
+        '!src/hosted/pages/join/**',
+        '!src/hosted/data/partnerQueries.ts',
         // MUT-596: Sign in with Malafat and its account screens need the live API and the Malafat stub: portal-selfservice's.
         '!src/hosted/pages/auth/malafat/**', '!src/hosted/components/{ConnectedAppsDrawer,MalafatMembersSection,MalafatMark,SecondWayIn}.tsx',
         // MUT-710: the two-step drawer, its code fields and the sign-in's second step need the live API: portal-selfservice's.
@@ -122,11 +128,12 @@ export default {
         '!src/hosted/components/MonthlySummarySwitchRow.tsx', '!src/hosted/pages/mail-off/**',
         // MUT-759: the pilot needs a real pilot grant, its Welcome flag and the usage firsts on the live API: portal-selfservice's.
         '!src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx', '!src/hosted/data/{pilot,pilotQueries,usageLines}.ts', '!src/hosted/session/pilotWelcomeOffer.ts', '!src/hosted/shell/{PilotMilestones,PilotWelcomeOpener}.tsx'],
+      // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build leaves it unset until MUT-1033.
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
       baseURL: 'http://127.0.0.1:5175',
       attachURL: 'http://127.0.0.1:5175',
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted`, env: { QA_VITE_ROLE: 'portal', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
       ready: 'http://127.0.0.1:5175',
       personas: {},
     },
@@ -285,6 +292,9 @@ export default {
         'src/hosted/pages/operator/**',
         'src/hosted/operator/**',
         'src/hosted/data/operatorQueries.ts',
+        'src/hosted/data/operatorPartnerQueries.ts',
+        'src/hosted/pages/join/**',
+        'src/hosted/data/partnerQueries.ts',
         // MUT-759: the pilot (Welcome, Pilot panel, milestones) on a real pilot grant.
         'src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx',
         'src/hosted/data/{pilot,pilotQueries,usageLines}.ts',
@@ -332,6 +342,34 @@ export default {
       start: { cmd: `${HEAP_CAPPED} node qa/support/selfservice-live.mjs` },
       // Answers only once the API is up with signup open (not just once something listens).
       ready: `http://localhost:${SELFSERVICE_API_PORT}/v1/self-service`,
+      personas: {},
+    },
+    'web-built': {
+      label: 'Website as built: prerendered pages, crawl files and the 404 (MUT-691)',
+      platform: 'web',
+      formFactors: ['desktop'], // QA-STANDARD.md rule 3 (Basel, 2026-11-09): desktop only
+      primary: 'desktop',
+      release: { strategy: 'tag', pattern: 'web-v*', version: 'web-v(.+)' },
+      watch: [
+        'src/pages/landing/seo/**',
+        'src/pages/landing/marketingPath.ts',
+        'src/main.tsx',
+        'index.html',
+        'netlify.toml',
+        'scripts/prerender-web.mjs',
+        'scripts/prerender/**',
+        'src/pages/landing/help/**',
+        'src/content/help/**',
+        '!scripts/prerender/__tests__/**',
+        '!src/**/__tests__/**',
+      ],
+      // support/web-built.mjs: npm run build:web, then dist-web served like Netlify without the SPA fallback (a real 404).
+      // VITE_HELP_DRAFTS=1 builds the help centre's draft pages too (MUT-692), so its templates are recorded before
+      // any page is published; production never sets it.
+      baseURL: 'http://127.0.0.1:5189',
+      attachURL: 'http://127.0.0.1:5189',
+      start: { cmd: `${HEAP_CAPPED} node qa/support/web-built.mjs`, env: { ...TELEMETRY_OFF, VITE_HELP_DRAFTS: '1' } },
+      ready: 'http://127.0.0.1:5189/robots.txt',
       personas: {},
     },
     'carry-over': {

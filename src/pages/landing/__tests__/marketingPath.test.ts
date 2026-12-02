@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { landingRoute, marketingPath } from '../marketingPath';
+import { landingPage, landingRoute, marketingPath } from '../marketingPath';
 
 describe('marketingPath', () => {
   it.each([
@@ -39,4 +39,23 @@ describe('landingRoute (MUT-150 eng D7)', () => {
       expect(landingRoute(pathname)).toBeNull();
     },
   );
+});
+
+describe('landingPage (MUT-691 D2: the language is in the path)', () => {
+  it.each([
+    ['/', '/', 'ar', '/'],
+    ['/en/', '/', 'en', '/'],
+    ['/en', '/', 'en', '/'],
+    ['/privacy', '/privacy', 'ar', '/privacy'],
+    ['/en/privacy', '/privacy', 'en', '/privacy'],
+    ['/en/privacy/', '/privacy', 'en', '/privacy'],
+    ['/en/terms/2026-10-26', '/terms/:version', 'en', '/terms/2026-10-26'],
+  ] as const)('reads %s as %s in %s', (pathname, route, language, path) => {
+    expect(landingPage(pathname)).toEqual({ route, language, path });
+  });
+
+  it.each(['/he/', '/he/privacy', '/ar/privacy', '/en/app', '/en/unknown', '/fr/'])('is null for %s: no page in that language', (pathname) => {
+    expect(landingPage(pathname)).toBeNull();
+    expect(landingRoute(pathname)).toBeNull();
+  });
 });

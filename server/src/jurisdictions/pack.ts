@@ -95,7 +95,7 @@ export interface JurisdictionPack {
       originals: Map<string, { docType: IssuedDocType; number: number }>;
       range: { from: string; to: string };
       now: Date;
-      lang: 'ar' | 'en';
+      lang: 'ar' | 'en' | 'he';
     }) => { file: UniformFile; zip: Uint8Array };
   };
 }

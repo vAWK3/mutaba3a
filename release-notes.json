@@ -1,4 +1,24 @@
 {
+  "0.8.0": {
+    "en": [
+      "Record payment can settle several entries at once, oldest first.",
+      "Apply money you received earlier to a client's owed entries.",
+      "Statement period: pick a month, This year, All, or a custom range across years.",
+      "Help centre at /help: how to connect the Tax Authority, issue your first invoice, and give your accountant access.",
+      "Create your account yourself, with no waiting for approval. You start on Starter.",
+      "Dates in drawers and date fields follow your language.",
+      "Profile logos show clearly in light and dark."
+    ],
+    "ar": [
+      "يمكن لـ«تسجيل دفعة» تسوية عدة قيود معًا، بدءًا بالأقدم.",
+      "طبّق المبالغ التي استلمتها سابقًا على القيود المستحقة على العميل.",
+      "فترة الكشف: اختر شهرًا أو «هذه السنة» أو «الكل» أو نطاقًا مخصصًا يمتد عبر سنوات.",
+      "مركز المساعدة في /help: كيف تربط حسابك بسلطة الضرائب، وتصدر فاتورتك الأولى، وتمنح محاسبك صلاحية الوصول.",
+      "أنشئ حسابك بنفسك دون انتظار الموافقة. تبدأ على خطة «Starter».",
+      "التواريخ في النوافذ الجانبية وحقول التاريخ تتبع لغتك.",
+      "تظهر شعارات الملفات بوضوح في الوضعين الفاتح والداكن."
+    ]
+  },
   "0.7.0": {
     "en": [
       "Accountants: add a customer and take their card in the same step, with the monthly and yearly price shown before paying.",

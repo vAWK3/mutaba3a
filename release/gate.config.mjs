@@ -18,8 +18,8 @@ import fs from 'node:fs';
 const hosts = JSON.parse(fs.readFileSync(new URL('../config/hosts.json', import.meta.url), 'utf8')).production;
 const appHost = `${hosts.portalSubdomain}.${hosts.domain}`;
 
-// What a Netlify page answers with: the SPA shell (pages render in the browser).
-const SHELL = '<div id="root">';
+// What a Netlify page answers with: the app's root, prerendered with the page's text (MUT-691).
+const SHELL = '<div id="root"';
 // Every portal and API answer (server/src/app.ts).
 const APP_HEADERS = { 'x-robots-tag': 'noindex', 'strict-transport-security': 'max-age=31536000', 'content-security-policy': "frame-ancestors 'none'" };
 
@@ -45,6 +45,12 @@ export default {
           // The privacy policy the store listings and the apps link to (WO-4), and the terms the apps accept.
           { path: '/privacy', status: 200, text: SHELL },
           { path: '/terms', status: 200, text: SHELL },
+          // MUT-691: real HTML per language, crawl files, and a real 404 (no SPA fallback).
+          { path: '/en/', status: 200, text: 'lang="en"' },
+          { path: '/en/privacy', status: 200, text: 'hreflang="x-default"' },
+          { path: '/robots.txt', status: 200, text: 'Sitemap:' },
+          { path: '/sitemap.xml', status: 200, text: '<urlset' },
+          { path: '/mut-691-no-such-page', status: 404, text: 'href="/"' },
           // The Malafat OAuth client identity document (MUT-387): Malafat reads it from here.
           { path: '/.well-known/oauth-client.json', status: 200, text: '"client_name": "MTB3A"' },
           // MUT-445: the retired web app's links go home, and its service worker removes itself.

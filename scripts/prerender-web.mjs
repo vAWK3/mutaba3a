@@ -1,0 +1,122 @@
+// MUT-691 (D1, step 4): after `vite build --mode web`, write every website page as real HTML.
+//
+//   tsx scripts/prerender-web.mjs [--dist dist-web]   (npm run build:web runs it; plain node 22.18+ works too)
+//
+// Serves the dist on 127.0.0.1 (ADR-236: nothing sends telemetry off the production host), opens each registry
+// page in each of its languages in headless Chromium (Playwright, already used by release QA), and writes its
+// rendered #root into the built shell with the page's own head (scripts/prerender/lib.mjs). Fails the build when
+// a page renders no text, has other than one h1, or makes any request off the local origin. The client still
+// mounts with createRoot over the snapshot (no hydration; main.tsx loads the page chunk first).
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  PRERENDERED_ATTR,
+  inBatches,
+  isLocalRequest,
+  loadDictionary,
+  originFromRobots,
+  prerenderPlan,
+  prerenderedHtml,
+  readHelpSeoPages,
+  renderedProblems,
+} from './prerender/lib.mjs';
+import { TYPES } from './prerender/serve-dist.mjs';
+import { SITE_LANGUAGES } from '../src/pages/landing/seo/languages.ts';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const distFlag = process.argv.indexOf('--dist');
+const DIST = resolve(ROOT, distFlag === -1 ? 'dist-web' : process.argv[distFlag + 1]);
+const CONCURRENCY = 3;
+const PAGE_TIMEOUT_MS = 30_000;
+
+
+function fail(message) {
+  console.error(`prerender: ${message}`);
+  process.exit(1);
+}
+
+if (!existsSync(join(DIST, 'index.html'))) fail(`${DIST}/index.html is missing; run vite build --mode web first`);
+const shell = readFileSync(join(DIST, 'index.html'), 'utf8');
+if (shell.includes(PRERENDERED_ATTR)) fail(`${DIST} is already prerendered; build it again`);
+
+const origin = originFromRobots(readFileSync(join(DIST, 'robots.txt'), 'utf8'));
+const termsVersions = JSON.parse(readFileSync(join(DIST, 'legal/terms-versions.json'), 'utf8')).versions.map(({ version }) => version);
+const translationsDir = join(ROOT, 'src/lib/i18n/translations');
+const dictionaries = Object.fromEntries(
+  SITE_LANGUAGES.map((language) => [language, loadDictionary(translationsDir, language)]).filter(([, dictionary]) => dictionary),
+);
+// MUT-692: the help centre's published pages (drafts too in the QA build, VITE_HELP_DRAFTS=1)
+const help = readHelpSeoPages(join(ROOT, 'src/content/help'));
+const plan = prerenderPlan({ termsVersions, origin, dictionaries, help });
+
+/** The dist as Netlify would serve it, except that a path with no file gets the shell (the snapshot needs the app). */
+const server = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url ?? '/', 'http://local').pathname);
+  const file = resolve(DIST, `.${path}`);
+  const inside = file === DIST || file.startsWith(DIST + sep);
+  if (inside && existsSync(file) && statSync(file).isFile() && path !== '/index.html') {
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    res.end(readFileSync(file));
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+  res.end(shell);
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+const localOrigin = `http://127.0.0.1:${server.address().port}`;
+
+let chromium;
+try {
+  ({ chromium } = await import('@playwright/test'));
+} catch {
+  server.close();
+  fail('Playwright is not installed (npm ci); the website cannot ship without its prerendered pages');
+}
+
+const browser = await chromium.launch();
+const offOrigin = new Set();
+const problems = [];
+try {
+  await inBatches(plan, CONCURRENCY, async ({ urlPath, file, head }) => {
+    // A fresh context per page: no stored language, no cookies, light colours, no service worker
+    const context = await browser.newContext({ colorScheme: 'light', serviceWorkers: 'block', locale: head.language });
+    try {
+      await context.route('**/*', (route) => {
+        const url = route.request().url();
+        if (isLocalRequest(url, localOrigin)) return route.continue();
+        // The signup door check (MUT-369) asks the portal which doors are open; blocked, it reads closed, which is the prerendered page.
+        if (new URL(url).pathname === '/v1/self-service') return route.abort('blockedbyclient');
+        offOrigin.add(`${urlPath} → ${url}`);
+        return route.abort('blockedbyclient');
+      });
+      const page = await context.newPage();
+      await page.goto(`${localOrigin}${urlPath}`, { waitUntil: 'networkidle', timeout: PAGE_TIMEOUT_MS });
+      await page.waitForFunction(
+        () => document.querySelector('#root h1') !== null && document.querySelector('#root [aria-busy="true"]') === null,
+        undefined,
+        { timeout: PAGE_TIMEOUT_MS },
+      );
+      const { rootHtml, stylesheets } = await page.evaluate(() => ({
+        rootHtml: document.getElementById('root')?.innerHTML ?? '',
+        stylesheets: [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => new URL(link.href).pathname),
+      }));
+      for (const problem of renderedProblems(rootHtml)) problems.push(`${urlPath} ${problem}`);
+      const out = join(DIST, file);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, prerenderedHtml(shell, { rootHtml, stylesheets, head }));
+    } catch (error) {
+      problems.push(`${urlPath}: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      await context.close();
+    }
+  });
+} finally {
+  await browser.close();
+  server.close();
+}
+
+for (const request of offOrigin) problems.push(`requested an outside origin: ${request}`);
+if (problems.length > 0) fail(`\n  - ${problems.join('\n  - ')}`);
+console.log(`prerender: ${plan.length} pages written to ${DIST} (${[...new Set(plan.map((p) => p.language))].join(', ')})`);

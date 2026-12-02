@@ -11,12 +11,20 @@ const logger = pino({ level: 'silent' });
 
 describe('renderPush (MUT-780)', () => {
   it('words the digest in English and Arabic, with the Arabic counted noun', () => {
-    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'en')).toEqual({ title: 'MTB3A', body: '1 customer hasn’t claimed their account' });
-    expect(renderPush('unclaimed_digest', { waiting: 4, removingSoon: 2 }, 'en').body).toBe('4 customers haven’t claimed their accounts · 2 removed within a week');
-    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'ar')).toEqual({ title: 'متابعة', body: 'زبون واحد لم يستلم حسابه' });
-    expect(renderPush('unclaimed_digest', { waiting: 2, removingSoon: 0 }, 'ar').body).toBe('زبونان لم يستلما حسابيهما');
-    expect(renderPush('unclaimed_digest', { waiting: 5, removingSoon: 1 }, 'ar').body).toBe('5 زبائن لم يستلموا حساباتهم · 1 تُحذف خلال أسبوع');
-    expect(renderPush('unclaimed_digest', { waiting: 12, removingSoon: 0 }, 'ar').body).toBe('12 زبونًا لم يستلموا حساباتهم');
+    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'en')).toEqual({ title: 'MTB3A', body: '1 client hasn’t claimed their account' });
+    expect(renderPush('unclaimed_digest', { waiting: 4, removingSoon: 2 }, 'en').body).toBe('4 clients haven’t claimed their accounts · 2 removed within a week');
+    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'ar')).toEqual({ title: 'متابعة', body: 'عميل واحد لم يستلم حسابه' });
+    expect(renderPush('unclaimed_digest', { waiting: 2, removingSoon: 0 }, 'ar').body).toBe('عميلان لم يستلما حسابيهما');
+    expect(renderPush('unclaimed_digest', { waiting: 5, removingSoon: 1 }, 'ar').body).toBe('5 عملاء لم يستلموا حساباتهم · 1 تُحذف خلال أسبوع');
+    expect(renderPush('unclaimed_digest', { waiting: 12, removingSoon: 0 }, 'ar').body).toBe('12 عميلًا لم يستلموا حساباتهم');
+  });
+});
+
+describe('renderPush in Hebrew (MUT-684)', () => {
+  it('words the digest in Hebrew with one, two and other counts', () => {
+    expect(renderPush('unclaimed_digest', { waiting: 1, removingSoon: 0 }, 'he')).toEqual({ title: 'MTB3A', body: 'לקוח אחד עדיין לא קיבל את החשבון שלו' });
+    expect(renderPush('unclaimed_digest', { waiting: 2, removingSoon: 0 }, 'he').body).toBe('שני לקוחות עדיין לא קיבלו את החשבון שלהם');
+    expect(renderPush('unclaimed_digest', { waiting: 5, removingSoon: 1 }, 'he').body).toBe('5 לקוחות עדיין לא קיבלו את החשבון שלהם · 1 יוסרו בתוך שבוע');
   });
 });
 

@@ -60,6 +60,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.16.0': '9a768f83fbe37498763e5a70a0380e6701096234e05f497accb2b115e6600474',
   // MUT-309: bill_payment_recorded (currency, paid_in_full, part_number, place: drawer), portal, ios, android.
   '2.17.0': '85cc15edaced67f9dc210934d07cbd011858d69c3220328ae17837a256f47619',
+  // MUT-686: the shared `locale` property accepts he.
+  '2.18.0': '280544c5945db9f0051325f7df98f586ba95395781dc17e3b581b55d515fd2a6',
+  // MUT-582, MUT-1019: the partner funnel: partner_link_opened (portal, cookieless), partner_signup_attributed (referred), partner_page_viewed, partner_link_copied (method: copy | share | qr | download, MUT-583).
+  '2.19.0': '021b09d95b4cb74d447d6660829ee44e01daab2dd9b03bd03a1f4e89cdaa5eba',
+  // MUT-693: landing_cta_clicked gains the `signup` cta and optional enums from (home, help), help_page, help_cluster.
+  '2.20.0': 'c4a32f233904af3f8c0fd76640204290d1cc69b46b688d8963996272e0f550c8',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -295,6 +301,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
       guide_opened: ['portal'],
       guide_finished: ['portal'],
+      // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
+      partner_link_opened: ['portal'],
+      partner_signup_attributed: ['portal', 'ios', 'android'],
+      partner_page_viewed: ['portal', 'ios', 'android'],
+      partner_link_copied: ['portal', 'ios', 'android'],
     });
   });
 

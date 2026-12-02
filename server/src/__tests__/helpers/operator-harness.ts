@@ -1,4 +1,5 @@
 import type { ReceiptAiRequester } from '../../receipts/ai/opt-in.js';
+import type { PartnerProgramConfig } from '../../partners/program.js';
 import pino from 'pino';
 import { expect } from 'vitest';
 import { createApp } from '../../app.js';
@@ -31,8 +32,10 @@ export const json = (body: unknown, headers: Record<string, string> = {}, method
 export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loose>;
 let seq = 0;
 
-export function harness(options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester } = {}) {
-  const store = new MemoryLedgerStore();
+export function harness(
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean } = {},
+) {
+  const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
   const clock = { now: new Date('2026-10-27T09:00:00Z') };
   const now = () => clock.now;
@@ -50,13 +53,15 @@ export function harness(options: { billingGate?: boolean; webauthn?: boolean; ma
     signInIpLimiter: generous(),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: false, trustedProxyHops: 1 },
     ...(options.webauthn === false ? {} : { webauthn: webauthnConfigOf({ rpId: 'localhost', origins: PORTAL }) }),
-    selfService: { signupEnabled: true, turnstile: OK_ONLY, ipLimiter: generous(), addressMinuteLimiter: generous(), addressDayLimiter: generous(), floors: { signupMs: 1, recoveryMs: 1 } },
+    selfService: { signupEnabled: true, ...(options.openSignup ? { openSignup: true, mailsLinks: true } : {}), turnstile: OK_ONLY, ipLimiter: generous(), addressMinuteLimiter: generous(), addressDayLimiter: generous(), floors: { signupMs: 1, recoveryMs: 1 } },
     signupReview: { digest: createReviewDigest({ store, mailer, logger, now, to: 'ops@studio.example' }), supportAddress: 'help@studio.example' },
     billingGate: options.billingGate ?? false,
     ...(options.malafatDelegation ? { malafatDelegation: true } : {}),
     // MUT-1013: AI receipt reading and the reader's door.
     ...(options.receiptAi ? { receiptAi: true } : {}),
     ...(options.receiptAiRequester ? { receiptAiRequester: options.receiptAiRequester } : {}),
+    // MUT-580: the partner program.
+    ...(options.partnerProgram ? { partnerProgram: options.partnerProgram } : {}),
   });
   return { app, store, clock, outbox };
 }

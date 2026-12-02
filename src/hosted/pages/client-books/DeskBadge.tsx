@@ -20,3 +20,17 @@ export function DeskBadge({ state }: { state: DeskState }) {
     </Badge>
   );
 }
+
+/**
+ * MUT-583 (refined A, from C): "Via your link" on a Clients-tab row whose owner signed up through this accountant's
+ * partner link (`viaPartnerLink`, PARTNER_LINK only; never provisioned or pilot). Peach, always the words.
+ */
+export function ViaLinkBadge({ show }: { show: boolean | undefined }) {
+  const t = useT();
+  if (!show) return null;
+  return (
+    <Badge variant="neutral" size="sm" className="hp-via-link" data-testid="via-link">
+      {t('hosted.desk.viaLink')}
+    </Badge>
+  );
+}

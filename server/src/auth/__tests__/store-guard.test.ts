@@ -136,6 +136,12 @@ describe('STORE_ACCESS', () => {
       'billing.saveSubscription',
       'billing.setTrialStart',
       'billing.trialMailCandidates',
+      // MUT-581: the paid-invoice mirror, written by the Stripe webhook and read by the operator report.
+      'billingInvoices.attachDispute',
+      'billingInvoices.attachRefund',
+      'billingInvoices.getByProviderId',
+      'billingInvoices.listByUser',
+      'billingInvoices.recordPaid',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
       'email.finishDelivery',
@@ -219,6 +225,20 @@ describe('STORE_ACCESS', () => {
       'organizations.declineFirmRequest',
       'organizations.listFirmRequests',
       'organizations.setFirm',
+      // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
+      'partners.activeLinkOf',
+      'partners.expireDue',
+      'partners.findActiveByCode',
+      'partners.getLink',
+      'partners.markPaying',
+      'partners.override',
+      'partners.record',
+      'partners.referralOf',
+      'partners.reportFacts',
+      'partners.rotate',
+      'partners.setTermsStatus',
+      'partners.termsAcceptances',
+      'partners.termsStatusHistory',
       // MUT-115: passkey sign-in's own reads and writes run on the public routes, unguarded; no credential calls them.
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',

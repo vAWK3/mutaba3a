@@ -124,7 +124,7 @@ export async function creditedOriginalsOf(store: LedgerStore, organizationId: st
 export async function uniformFileZipOf(
   store: LedgerStore,
   house: UniformFileHouse,
-  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' },
+  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he' },
 ): Promise<{ file: UniformFile; zip: Uint8Array }> {
   const { organizationId, issuer, documents, range, now, lang } = input;
   const statutoryFile = packFor(issuer.country).statutoryFile;
@@ -146,7 +146,7 @@ const UniformFileQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from is a date, YYYY-MM-DD').openapi({ example: '2025-01-01' }),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to is a date, YYYY-MM-DD').openapi({ example: '2025-12-31' }),
   /** The printable report's language. */
-  lang: z.enum(['ar', 'en']).default('ar'),
+  lang: z.enum(['ar', 'en', 'he']).default('ar'),
 });
 
 /** MUT-646: a logo is a PNG or a JPEG of at most this size, told apart by its first bytes (never the header's word). */

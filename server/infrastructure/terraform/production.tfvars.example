@@ -57,13 +57,14 @@ live_label          = false
 # Switch rollout (Basel, 2026-11-27; docs/operations/before-release.md): off until that section's stage says so.
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
+# partner_program = false           # MUT-580: after the /join and Partner pages and MUT-585's terms; adds the daily referral sweep job
 # malafat_sign_in         = false   # stage 6: once Malafat lists the callback (MAL-1539)
 # malafat_delegation      = false   # stage 6: once Malafat's JWKS is published and its client registered (MAL-1541)
 # MUT-441: the server reads receipts. Only when piloting, and only after MUT-487's project move (docs/operations/before-release.md).
-# server_ocr_enabled = false
+# server_ocr_enabled = true   # default true since 2026-12-02 (Basel)
 # MUT-1014: Claude on Vertex AI (eu) for the receipt AI fallback. Needs server_ocr_enabled. Not before MUT-1008's
 # privacy policy is live and the models are enabled in Model Garden (docs/operations/before-release.md).
-# receipt_ai_enabled = false
+# receipt_ai_enabled = true   # default true since 2026-12-02 (Basel)
 # receipt_ai_model = "claude-haiku-5-5"
 # receipt_ai_escalation_model = "claude-sonnet-5-5"
 # ocr_min_instances  = 0   # R4: 1 keeps one warm (about $50-70 a month)

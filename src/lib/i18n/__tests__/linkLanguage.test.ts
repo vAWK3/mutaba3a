@@ -10,6 +10,28 @@ describe('linkedLanguageOf (MUT-356, MUT-369)', () => {
   });
 });
 
+describe('linkedLanguageOf and Hebrew (MUT-686)', () => {
+  it('reads ?lang=he only where the caller offers it: the website never does', () => {
+    expect(linkedLanguageOf('?lang=he')).toBeNull();
+    expect(linkedLanguageOf('?lang=he', ['ar', 'he', 'en'])).toBe('he');
+    expect(linkedLanguageOf('?lang=he', ['ar', 'en'])).toBeNull();
+  });
+
+  it('takes ?lang=he off the portal address only when the portal offers Hebrew, and reads it as absent otherwise', () => {
+    const at = (href: string) => {
+      const url = new URL(href);
+      const replaceState = vi.fn();
+      return { location: { pathname: url.pathname, search: url.search, hash: url.hash }, history: { state: null, replaceState } };
+    };
+    const on = at('https://portal.example/signup?lang=he');
+    expect(takeLinkedLanguage(on.location, on.history, ['ar', 'he', 'en'])).toBe('he');
+    expect(on.history.replaceState).toHaveBeenCalledWith(null, '', '/signup');
+    const off = at('https://portal.example/signup?lang=he');
+    expect(takeLinkedLanguage(off.location, off.history, ['ar', 'en'])).toBeNull();
+    expect(off.history.replaceState).toHaveBeenCalledWith(null, '', '/signup');
+  });
+});
+
 describe('takeLinkedLanguage (MUT-369, D5/D15)', () => {
   const at = (href: string) => {
     const url = new URL(href);

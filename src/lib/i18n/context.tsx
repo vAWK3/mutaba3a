@@ -1,13 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState, useCallback, useMemo, type ReactNode } from 'react';
 import type { Language } from './types';
+import { isLandingLanguage, landingLanguageOf, type LandingLanguage } from './languages';
 import { I18nProvider, createTranslator, detectSystemLanguage, useT, type Dictionary, type TranslationVars } from './core';
 import enTranslations from './translations/en';
 import arTranslations from './translations/ar';
 
 export { useLanguage, useT, useDirection, getLocale, DEFAULT_LANGUAGE } from './core';
 
-const translations: Record<Language, Dictionary> = {
+/** The website and the free-app shell carry Arabic and English only (MUT-689 adds Hebrew to the landing). */
+const translations: Record<LandingLanguage, Dictionary> = {
   en: enTranslations,
   ar: arTranslations,
 };
@@ -39,15 +41,17 @@ function writeStorage(key: string, value: string): void {
 }
 
 interface InitialLanguage {
-  language: Language;
+  language: LandingLanguage;
   /** Whether the language is stored on mount: always without a default (the app), only a real choice with one. */
   chosen: boolean;
 }
 
-function initialLanguage(defaultLanguage: Language | undefined): InitialLanguage {
+function initialLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined): InitialLanguage {
+  // MUT-691 (D2): a URL that names its language wins over a stored choice and is never stored
+  if (pathLanguage !== undefined) return { language: pathLanguage, chosen: false };
   if (typeof window === 'undefined') return { language: defaultLanguage ?? 'en', chosen: false };
   const value = readStorage(LANGUAGE_STORAGE_KEY);
-  const stored = value === 'en' || value === 'ar' ? value : null;
+  const stored = isLandingLanguage(value) ? value : null;
   if (defaultLanguage === undefined) return { language: stored ?? detectSystemLanguage(), chosen: true };
   const madeByAPerson = stored !== null && readStorage(LANGUAGE_CHOSEN_KEY) !== null;
   return madeByAPerson ? { language: stored, chosen: true } : { language: defaultLanguage, chosen: false };
@@ -63,7 +67,12 @@ interface LanguageProviderProps {
    * changes the language of another surface that shares the key (the web
    * app), and a language some surface stored by detection does not beat it.
    */
-  defaultLanguage?: Language;
+  defaultLanguage?: LandingLanguage;
+  /**
+   * The language the page's URL names (the website's `/en/…`, MUT-691 D2). It wins over a stored choice
+   * and is not stored; a person's switch afterwards is stored as usual.
+   */
+  pathLanguage?: LandingLanguage;
 }
 
 /**
@@ -75,9 +84,9 @@ interface LanguageProviderProps {
  * - Updates <html> lang and dir attributes (via I18nProvider)
  * - Provides t() function for translations with interpolation
  */
-export function LanguageProvider({ children, defaultLanguage }: LanguageProviderProps) {
-  const [initial] = useState(() => initialLanguage(defaultLanguage));
-  const [language, setLanguageState] = useState<Language>(initial.language);
+export function LanguageProvider({ children, defaultLanguage, pathLanguage }: LanguageProviderProps) {
+  const [initial] = useState(() => initialLanguage(defaultLanguage, pathLanguage));
+  const [language, setLanguageState] = useState<LandingLanguage>(initial.language);
   const [chosen, setChosen] = useState(initial.chosen);
 
   useEffect(() => {
@@ -87,7 +96,7 @@ export function LanguageProvider({ children, defaultLanguage }: LanguageProvider
   const setLanguage = useCallback((lang: Language) => {
     writeStorage(LANGUAGE_CHOSEN_KEY, '1');
     setChosen(true);
-    setLanguageState(lang);
+    setLanguageState(landingLanguageOf(lang));
   }, []);
 
   return (
@@ -104,6 +113,6 @@ export function LanguageProvider({ children, defaultLanguage }: LanguageProvider
  */
 export function useTIn(language: Language | null): (key: string, vars?: TranslationVars) => string {
   const pageT = useT();
-  const linkedT = useMemo(() => (language ? createTranslator(translations[language], language) : null), [language]);
+  const linkedT = useMemo(() => (language ? createTranslator(translations[landingLanguageOf(language)], landingLanguageOf(language)) : null), [language]);
   return linkedT ?? pageT;
 }

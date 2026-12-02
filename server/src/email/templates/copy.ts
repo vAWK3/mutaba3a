@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import { formatMinor } from '../../billing/money.js';
-import { ARABIC_LOCALE } from '../../dates.js';
+import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
 import type { CustomerMailBody, Inline, MailBody } from './layout.js';
 import type { CustomerTemplateId } from './look.js';
@@ -56,9 +56,32 @@ function arDays(n: number): string {
   return `${n} يومًا`;
 }
 
+/** Hebrew counted nouns: one, dual, then the plural (D9). */
+function heHours(n: number): string {
+  return n === 1 ? 'שעה אחת' : n === 2 ? 'שעתיים' : `${n} שעות`;
+}
+
+function heMinutes(n: number): string {
+  return n === 1 ? 'דקה אחת' : n === 2 ? 'שתי דקות' : `${n} דקות`;
+}
+
+function heDays(n: number): string {
+  return n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : `${n} ימים`;
+}
+
+function heEntries(n: number): string {
+  return n === 1 ? 'רשומה אחת' : n === 2 ? 'שתי רשומות' : `${n} רשומות`;
+}
+
+/** The locale's Intl tag (ADR-253 for Arabic's Levantine months). */
+function intlTag(locale: UserLocale): string {
+  return locale === 'ar' ? ARABIC_LOCALE : locale === 'he' ? HEBREW_LOCALE : 'en-US';
+}
+
 const IGNORE: Record<UserLocale, string> = {
   en: "Didn't ask for this? Ignore this email.",
   ar: 'لم تطلب ذلك؟ تجاهل هذه الرسالة.',
+  he: 'לא ביקשתם זאת? התעלמו מהודעה זו.',
 };
 
 const finishSignup: Copy<'finish-signup'> = {
@@ -82,6 +105,16 @@ const finishSignup: Copy<'finish-signup'> = {
     action: { label: 'تعيين كلمة المرور', href: link },
     outro: [['لم تطلب إنشاء حساب؟ تجاهل هذه الرسالة.']],
   }),
+  he: ({ link, validHours }) => ({
+    subject: 'השלמת יצירת חשבון MTB3A',
+    preheader: 'הגדירו סיסמה והחשבון יהיה מוכן.',
+    headline: 'שלב אחד נותר: הגדרת סיסמה',
+    intro: [
+      [`הגדירו סיסמה כדי להשלים. הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heHours(validHours)}.`],
+    ],
+    action: { label: 'הגדרת סיסמה', href: link },
+    outro: [['לא נרשמתם? התעלמו מהודעה זו.']],
+  }),
 };
 
 const accountExists: Copy<'account-exists'> = {
@@ -102,6 +135,15 @@ const accountExists: Copy<'account-exists'> = {
     action: { label: 'تسجيل الدخول', href: signInLink },
     secondary: { label: 'نسيت كلمة المرور؟', href: recoverLink },
     outro: [['إذا لم تكن أنت، يمكنك تجاهل هذه الرسالة. لم يتغير شيء.']],
+  }),
+  he: ({ signInLink, recoverLink }) => ({
+    subject: 'יש לכם כבר חשבון ב-MTB3A',
+    preheader: 'התחברו במקום ליצור חשבון חדש.',
+    headline: 'יש לכם כבר חשבון',
+    intro: [['מישהו ביקש ליצור חשבון MTB3A בכתובת הדוא״ל הזו, אך כבר יש לכם חשבון. אם הבקשה הגיעה מכם, התחברו, או הגדירו סיסמה חדשה אם שכחתם אותה.']],
+    action: { label: 'התחברות', href: signInLink },
+    secondary: { label: 'שכחתם את הסיסמה?', href: recoverLink },
+    outro: [['אם הבקשה לא הגיעה מכם, התעלמו מהודעה זו. לא השתנה דבר.']],
   }),
 };
 
@@ -128,6 +170,17 @@ const resetPassword: Copy<'reset-password'> = {
     action: { label: 'تعيين كلمة مرور جديدة', href: link },
     outro: [['لم تطلب ذلك؟ تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.']],
   }),
+  he: ({ link, validHours }) => ({
+    subject: 'הגדרת סיסמה חדשה ל-MTB3A',
+    preheader: `הקישור תקף לשימוש חד-פעמי, למשך ${heHours(validHours)}.`,
+    headline: 'הגדרת סיסמה חדשה',
+    intro: [
+      ['מישהו ביקש להגדיר סיסמה חדשה לחשבון MTB3A המשויך לכתובת הדוא״ל הזו.'],
+      [`הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heHours(validHours)}.`],
+    ],
+    action: { label: 'הגדרת סיסמה חדשה', href: link },
+    outro: [['לא ביקשתם זאת? התעלמו מהודעה זו, והסיסמה שלכם תישאר כפי שהיא.']],
+  }),
 };
 
 const finishSetup: Copy<'finish-setup'> = {
@@ -152,6 +205,17 @@ const finishSetup: Copy<'finish-setup'> = {
     ],
     action: { label: 'تعيين كلمة المرور', href: link },
     outro: [[IGNORE.ar]],
+  }),
+  he: ({ link, validHours }) => ({
+    subject: 'השלמת הגדרת חשבון MTB3A',
+    preheader: 'הגדירו סיסמה כדי להתחיל.',
+    headline: 'החשבון שלכם כמעט מוכן',
+    intro: [
+      ['חשבון MTB3A שלכם ממתין להגדרת סיסמה.'],
+      [`הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heHours(validHours)}.`],
+    ],
+    action: { label: 'הגדרת סיסמה', href: link },
+    outro: [[IGNORE.he]],
   }),
 };
 
@@ -178,6 +242,17 @@ const passwordChanged: Copy<'password-changed'> = {
     action: { label: 'تسجيل الدخول', href: signInLink },
     outro: [['إذا لم تكن أنت، عيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
   }),
+  he: ({ first, signInLink }) => ({
+    subject: first ? 'הסיסמה לחשבון MTB3A הוגדרה' : 'הסיסמה לחשבון MTB3A שונתה',
+    preheader: 'אם זה בוצע על ידכם, אין צורך לעשות דבר.',
+    headline: first ? 'הסיסמה הוגדרה' : 'הסיסמה שונתה',
+    intro: [
+      [first ? 'הסיסמה לחשבון MTB3A הוגדרה זה עתה. ניתן להתחבר באמצעותה כעת.' : 'הסיסמה לחשבון MTB3A שונתה זה עתה, ונותקו שאר המכשירים.'],
+      ['אם זה בוצע על ידכם, אין צורך בפעולה נוספת.'],
+    ],
+    action: { label: 'התחברות', href: signInLink },
+    outro: [['אם הפעולה לא בוצעה על ידכם, הגדירו מיד סיסמה חדשה מדף ההתחברות, ואז השיבו להודעה זו כדי שנוכל לעזור.']],
+  }),
 };
 
 const accountUnderReview: Copy<'account-under-review'> = {
@@ -199,6 +274,15 @@ const accountUnderReview: Copy<'account-under-review'> = {
       ['سنراسلك خلال يومَي عمل.'],
     ],
   }),
+  he: () => ({
+    subject: 'החשבון שלכם ב-MTB3A נמצא בבדיקה',
+    preheader: 'נשלח לכם הודעה תוך שני ימי עסקים.',
+    headline: 'החשבון שלכם נמצא בבדיקה',
+    intro: [
+      ['תודה על יצירת חשבון MTB3A.'],
+      ['נשלח לכם הודעה תוך שני ימי עסקים.'],
+    ],
+  }),
 };
 
 const accountReady: Copy<'account-ready'> = {
@@ -215,6 +299,13 @@ const accountReady: Copy<'account-ready'> = {
     headline: 'حسابك جاهز',
     intro: [['خبر سار: وافقنا على حسابك. سجّل الدخول لتبدأ.']],
     action: { label: 'تسجيل الدخول', href: signInLink },
+  }),
+  he: ({ signInLink }) => ({
+    subject: 'החשבון שלכם ב-MTB3A מוכן',
+    preheader: 'אישרנו את החשבון שלכם.',
+    headline: 'החשבון שלכם מוכן',
+    intro: [['בשורה טובה: אישרנו את החשבון שלכם. התחברו כדי להתחיל.']],
+    action: { label: 'התחברות', href: signInLink },
   }),
 };
 
@@ -237,6 +328,15 @@ const accountDeclined: Copy<'account-declined'> = {
       ['إذا كنت ترى أن هذا خطأ، راسلنا على ', { mailto: supportAddress }, '.'],
     ],
   }),
+  he: ({ supportAddress }) => ({
+    subject: 'בנוגע לבקשת החשבון שלכם ב-MTB3A',
+    preheader: 'לא הצלחנו לאשר את בקשת החשבון.',
+    headline: 'לא הצלחנו לאשר את החשבון',
+    intro: [
+      ['לא הצלחנו לאשר את בקשת החשבון.'],
+      ['אם לדעתכם מדובר בטעות, כתבו אלינו לכתובת ', { mailto: supportAddress }, '.'],
+    ],
+  }),
 };
 
 const reviewDigest: Copy<'review-digest'> = {
@@ -253,6 +353,12 @@ const reviewDigest: Copy<'review-digest'> = {
       ? { intro: [[`طلبات التسجيل التي تنتظر مراجعتك: ${pending}.`]], action: { label: 'مراجعة الطلبات', href: reviewLink }, outro: [['أو راجعها بالأمر ', { ltr: command }, '.']] }
       : { intro: [[`طلبات التسجيل التي تنتظر مراجعتك: ${pending}.`], ['راجعها بالأمر ', { ltr: command }, '.']] }),
   }),
+  he: ({ pending, command, reviewLink }) => ({
+    subject: `MTB3A: ${pending} ${pending === 1 ? 'הרשמה ממתינה לבדיקה' : 'הרשמות ממתינות לבדיקה'}`,
+    ...(reviewLink
+      ? { intro: [[`הרשמות שממתינות לבדיקה: ${pending}.`]], action: { label: 'בדיקת הרשמות', href: reviewLink }, outro: [['או בדקו אותן באמצעות ', { ltr: command }, '.']] }
+      : { intro: [[`הרשמות שממתינות לבדיקה: ${pending}.`], ['בדקו אותן באמצעות ', { ltr: command }, '.']] }),
+  }),
 };
 
 /**
@@ -264,6 +370,7 @@ const reviewDigest: Copy<'review-digest'> = {
 const NOTHING_DELETED: Record<UserLocale, string> = {
   en: 'Nothing is deleted.',
   ar: 'لا يُحذف أي شيء.',
+  he: 'לא נמחק דבר.',
 };
 
 /**
@@ -276,8 +383,10 @@ function withOffer<B extends { intro: Inline[][]; action?: { label: string; href
   const line =
     locale === 'ar'
       ? `عرض الإطلاق: خصم ${offer.percentOff}% على سنتك الأولى في الاشتراك السنوي، حتى ${day}.`
-      : `Launch offer: ${offer.percentOff}% off your first year on a yearly plan, until ${day}.`;
-  const label = locale === 'ar' ? `احصل على خصم ${offer.percentOff}%` : `Get ${offer.percentOff}% off a year`;
+      : locale === 'he'
+        ? `מבצע השקה: ${offer.percentOff}% הנחה על השנה הראשונה במנוי שנתי, עד ${day}.`
+        : `Launch offer: ${offer.percentOff}% off your first year on a yearly plan, until ${day}.`;
+  const label = locale === 'ar' ? `احصل على خصم ${offer.percentOff}%` : locale === 'he' ? `${offer.percentOff}% הנחה לשנה` : `Get ${offer.percentOff}% off a year`;
   return { ...body, intro: [...body.intro, [line]], action: { label, href: body.action.href } };
 }
 
@@ -300,11 +409,22 @@ const trialEndingSoon: Copy<'trial-ending-soon'> = {
       preheader: 'أضف بطاقة كي لا يتوقف شيء.',
       headline: `تنتهي تجربتك المجانية خلال ${arDays(daysLeft)}`,
       intro: [
-        [starterAfter ? 'بعدها تنتقل إلى خطة البداية المجانية.' : 'بعدها يصبح حسابك للقراءة فقط إلى أن تشترك.'],
+        [starterAfter ? 'بعدها تنتقل إلى برنامج البداية المجاني.' : 'بعدها يصبح حسابك للقراءة فقط إلى أن تشترك.'],
         ['أضف بطاقة الآن كي لا يتوقف شيء.'],
       ],
       action: { label: 'أضف بطاقة', href: subscribeLink },
     }, offer, 'ar'),
+  he: ({ daysLeft, subscribeLink, offer, starterAfter }) =>
+    withOffer({
+      subject: `תקופת הניסיון החינמית ב-MTB3A מסתיימת בתוך ${heDays(daysLeft)}`,
+      preheader: 'הוסיפו כרטיס כדי שלא ייפסק דבר.',
+      headline: `תקופת הניסיון החינמית מסתיימת בתוך ${heDays(daysLeft)}`,
+      intro: [
+        [starterAfter ? 'לאחר מכן החשבון עובר למסלול Starter החינמי.' : 'לאחר מכן החשבון עובר למצב קריאה בלבד עד להרשמה.'],
+        ['הוסיפו כרטיס עכשיו כדי שלא ייפסק דבר.'],
+      ],
+      action: { label: 'הוספת כרטיס', href: subscribeLink },
+    }, offer, 'he'),
 };
 
 const trialEnded: Copy<'trial-ended'> = {
@@ -335,11 +455,11 @@ const trialEnded: Copy<'trial-ended'> = {
   ar: ({ subscribeLink, exportLink, offer, starterAfter }) =>
     withOffer(starterAfter ? {
       subject: 'انتهت تجربتك في متابعة',
-      preheader: 'أنت الآن على خطة البداية المجانية.',
-      headline: 'أنت على خطة البداية المجانية',
+      preheader: 'أنت الآن على برنامج البداية المجاني.',
+      headline: 'أنت على برنامج البداية المجاني',
       intro: [
-        ['انتهت تجربتك المجانية، وأصبح حسابك على خطة البداية المجانية.'],
-        ['اشترك لتستعيد خطتك الكاملة.'],
+        ['انتهت تجربتك المجانية، وأصبح حسابك على برنامج البداية المجاني.'],
+        ['اشترك لتستعيد برنامج اشتراكك الكامل.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
       outro: [[NOTHING_DELETED.ar]],
@@ -355,6 +475,29 @@ const trialEnded: Copy<'trial-ended'> = {
       secondary: { label: 'نزّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
+  he: ({ subscribeLink, exportLink, offer, starterAfter }) =>
+    withOffer(starterAfter ? {
+      subject: 'תקופת הניסיון ב-MTB3A הסתיימה',
+      preheader: 'החשבון כעת במסלול Starter החינמי.',
+      headline: 'החשבון במסלול Starter החינמי',
+      intro: [
+        ['תקופת הניסיון החינמית הסתיימה, והחשבון במסלול Starter החינמי.'],
+        ['הירשמו כדי לשחזר את המסלול המלא.'],
+      ],
+      action: { label: 'הרשמה', href: subscribeLink },
+      outro: [[NOTHING_DELETED.he]],
+    } : {
+      subject: 'החשבון ב-MTB3A לקריאה בלבד',
+      preheader: 'ניתן עדיין לראות ולהוריד הכול.',
+      headline: 'החשבון לקריאה בלבד',
+      intro: [
+        ['תקופת הניסיון החינמית הסתיימה, לכן החשבון ב-MTB3A לקריאה בלבד כעת.'],
+        ['הירשמו כדי להמשיך להוסיף רשומות.'],
+      ],
+      action: { label: 'הרשמה', href: subscribeLink },
+      secondary: { label: 'הורדת הרשומות שלי', href: exportLink },
+      outro: [[NOTHING_DELETED.he]],
+    }, offer, 'he'),
 };
 
 const trialLockingSoon: Copy<'trial-locking-soon'> = {
@@ -382,14 +525,26 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
       secondary: { label: 'نزّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
+  he: ({ daysLeft, subscribeLink, exportLink, offer }) =>
+    withOffer({
+      subject: `החשבון ב-MTB3A יינעל בתוך ${heDays(daysLeft)}`,
+      preheader: 'שום דבר לא נמחק כשהחשבון ננעל.',
+      headline: `החשבון יינעל בתוך ${heDays(daysLeft)}`,
+      intro: [
+        ['לאחר מכן ניתן רק להירשם או להוריד את הרשומות.'],
+      ],
+      action: { label: 'הרשמה', href: subscribeLink },
+      secondary: { label: 'הורדת הרשומות שלי', href: exportLink },
+      outro: [[NOTHING_DELETED.he]],
+    }, offer, 'he'),
 };
 
 /**
  * MUT-333: the deletion day in the mail's language, as the portal writes dates (format/dates.ts getLocale): a long
  * calendar date, read in UTC so no zone moves it to another day.
  */
-export function mailDay(day: CalendarDay, locale: UserLocale): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : 'en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(day.year, day.month - 1, day.day)));
+export function mailDay(day: CalendarDay, userLocale: UserLocale): string {
+  return new Intl.DateTimeFormat(intlTag(userLocale), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(day.year, day.month - 1, day.day)));
 }
 
 const accountClosing: Copy<'account-closing'> = {
@@ -416,6 +571,18 @@ const accountClosing: Copy<'account-closing'> = {
     details: [{ label: 'يوم الحذف', value: mailDay(deleteOn, 'ar') }],
     action: { label: 'سجّل الدخول للإبقاء على حسابي', href: signInLink },
     outro: [['إذا لم تكن أنت من أغلقه، سجّل الدخول وأبقِ على حسابك ثم غيّر كلمة المرور.']],
+  }),
+  he: ({ deleteOn, signInLink }) => ({
+    subject: `החשבון שלכם ב-MTB3A יימחק ב-${mailDay(deleteOn, 'he')}`,
+    preheader: 'ניתן עדיין להתחבר ולהשאיר את החשבון.',
+    headline: `החשבון יימחק ב-${mailDay(deleteOn, 'he')}`,
+    intro: [
+      ['החשבון ב-MTB3A נסגר. ביום זה הוא יימחק יחד עם כל הרשומות והקבלות שבו.'],
+      ['עד אז ניתן להתחבר ולהשאיר את החשבון. לאחר מכן לא ניתן לשחזר אותו.'],
+    ],
+    details: [{ label: 'יום המחיקה', value: mailDay(deleteOn, 'he') }],
+    action: { label: 'התחברות לשמירת החשבון', href: signInLink },
+    outro: [['אם החשבון לא נסגר על ידכם, התחברו, השאירו את החשבון ושנו את הסיסמה.']],
   }),
 };
 
@@ -454,6 +621,21 @@ const accountantInvite: Copy<'accountant-invite'> = {
     action: { label: 'Accept the invite', href: link },
     outro: [['Accept with an account on this address, or create one from the invite. If you weren’t expecting it, ignore this email.']],
   }),
+  he: ({ ownerName, profileName, link, expiresOn }) => ({
+    subject: `שיתוף הפרופיל «${profileName}» ב-MTB3A מאת ${ownerName}`,
+    preheader: 'לקריאה בלבד: הוצאות, הכנסות וקבלות.',
+    headline: `שיתוף פרופיל לעיון מאת ${ownerName}`,
+    intro: [
+      [`התקבלה מ-${ownerName} הזמנה לעיין בפרופיל «${profileName}» ב-MTB3A בתפקיד רואה חשבון.`],
+      ['ניתן לראות בו הוצאות, הכנסות, קבלות וסיכומים. אין אפשרות לשנות בו דבר.'],
+    ],
+    details: [
+      { label: 'פרופיל', value: profileName },
+      { label: 'היום האחרון לאישור', value: mailDay(expiresOn, 'he') },
+    ],
+    action: { label: 'אישור ההזמנה', href: link },
+    outro: [['ניתן לאשר את ההזמנה בחשבון הקשור לכתובת דוא״ל זו, או ליצור חשבון חדש מההזמנה. אם ההזמנה לא צפויה, ניתן להתעלם מהודעה זו.']],
+  }),
 };
 
 /**
@@ -477,6 +659,14 @@ const signInCode: Copy<'sign-in-code'> = {
     code,
     outro: [['إذا لم تطلب ذلك، فتجاهل هذه الرسالة؛ لم تتغيّر كلمة مرورك.'], ['لا تشارك هذا الرمز مع أحد. لن تطلبه منك متابعة أبدًا.']],
   }),
+  he: ({ code, validMinutes }) => ({
+    subject: `${code} הוא קוד ההתחברות שלכם ל-MTB3A`,
+    preheader: `פועל פעם אחת, למשך ${heMinutes(validMinutes)}.`,
+    headline: 'קוד ההתחברות שלכם',
+    intro: [[`הזינו קוד זה כדי להתחבר ל-MTB3A. הקוד פועל פעם אחת, ותוקפו יפוג לאחר ${heMinutes(validMinutes)}.`]],
+    code,
+    outro: [['אם לא נשלחה בקשה לכך, ניתן להתעלם מהודעה זו; הסיסמה לא השתנתה.'], ['אין למסור את הקוד לאיש. לא נבקש אותו לעולם.']],
+  }),
 };
 
 /** MUT-710 (ADR-274 D5): the second step's code, in the subject too for one-time-code detection. Never a link. */
@@ -497,6 +687,14 @@ const twoFactorCode: Copy<'two-factor-code'> = {
     code,
     outro: [['إذا لم تسجّل الدخول للتو، فقد يعرف أحدٌ كلمة مرورك: غيّرها فورًا.'], ['لا تشارك هذا الرمز مع أحد. لن تطلبه منك متابعة أبدًا.']],
   }),
+  he: ({ code, validMinutes }) => ({
+    subject: `${code} הוא קוד האימות הדו-שלבי ל-MTB3A`,
+    preheader: `פועל פעם אחת, למשך ${heMinutes(validMinutes)}.`,
+    headline: 'קוד האימות הדו-שלבי שלכם',
+    intro: [[`הזינו קוד זה כדי להשלים את ההתחברות. תוקפו יפוג לאחר ${heMinutes(validMinutes)}.`]],
+    code,
+    outro: [['אם לא נעשתה עכשיו התחברות, ייתכן שמישהו מכיר את הסיסמה: יש לשנותה מיד.'], ['אין למסור את הקוד לאיש. לא נבקש אותו לעולם.']],
+  }),
 };
 
 const TWO_FACTOR_EN = {
@@ -512,6 +710,13 @@ const TWO_FACTOR_AR = {
   disabled: { subject: 'تم إيقاف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'تم للتو إيقاف التحقق بخطوتين لحسابك في متابعة.' },
   recovery_codes: { subject: 'أُنشئت رموز استرداد جديدة في متابعة', headline: 'رموز استرداد جديدة', body: 'أُنشئت للتو رموز استرداد جديدة لحسابك في متابعة. الرموز القديمة لم تعد تعمل.' },
   reset: { subject: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة', headline: 'أُعيد ضبط التحقق بخطوتين', body: 'بناءً على طلبك، أوقف فريق الدعم التحقق بخطوتين لحسابك في متابعة وسجّل خروج كل الأجهزة.' },
+} as const;
+const TWO_FACTOR_HE = {
+  enabled: { subject: 'האימות הדו-שלבי הופעל בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי הופעל', body: 'האימות הדו-שלבי הופעל זה עתה בחשבון ב-MTB3A, ובוצעה התנתקות מהמכשירים האחרים.' },
+  switched: { subject: 'שיטת האימות הדו-שלבי ב-MTB3A השתנתה', headline: 'שיטת האימות הדו-שלבי השתנתה', body: 'השלב השני בחשבון ב-MTB3A שונה זה עתה, ובוצעה התנתקות מהמכשירים האחרים.' },
+  disabled: { subject: 'האימות הדו-שלבי כבוי בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי כבוי', body: 'האימות הדו-שלבי כובה זה עתה בחשבון ב-MTB3A.' },
+  recovery_codes: { subject: 'נוצרו קודי שחזור חדשים ל-MTB3A', headline: 'קודי שחזור חדשים', body: 'נוצרו זה עתה קודי שחזור חדשים לחשבון ב-MTB3A. הקודים הישנים כבר אינם פועלים.' },
+  reset: { subject: 'האימות הדו-שלבי אופס בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי אופס', body: 'לבקשתכם, צוות התמיכה כיבה את האימות הדו-שלבי בחשבון ב-MTB3A ובוצעה התנתקות מכל המכשירים.' },
 } as const;
 
 /** MUT-710 (D8, D9): two-step sign-in changed on the account. */
@@ -531,6 +736,14 @@ const twoFactorChanged: Copy<'two-factor-changed'> = {
     intro: [[TWO_FACTOR_AR[change].body], [`الطريقة: ${method === 'totp' ? 'تطبيق المصادقة' : 'رمز بالبريد الإلكتروني'}.`]],
     action: { label: 'تسجيل الدخول', href: signInLink },
     outro: [['إذا لم تكن أنت، عيّن كلمة مرور جديدة من صفحة تسجيل الدخول فورًا، ثم ردّ على هذه الرسالة لنساعدك.']],
+  }),
+  he: ({ change, method, signInLink }) => ({
+    subject: TWO_FACTOR_HE[change].subject,
+    preheader: 'אם זו הייתה פעולתכם, אין צורך בשום פעולה נוספת.',
+    headline: TWO_FACTOR_HE[change].headline,
+    intro: [[TWO_FACTOR_HE[change].body], [`שיטה: ${method === 'totp' ? 'אפליקציית אימות' : 'קוד בדוא״ל'}.`]],
+    action: { label: 'התחברות', href: signInLink },
+    outro: [['אם זו לא הייתה פעולתכם, הגדירו מיד סיסמה חדשה מדף ההתחברות, ואז השיבו להודעה זו כדי שנוכל לעזור.']],
   }),
 };
 
@@ -552,6 +765,15 @@ const passkeyAdded: Copy<'passkey-added'> = {
     details: [{ label: 'مفتاح المرور', value: passkeyName }],
     action: { label: 'تسجيل الدخول', href: signInLink },
     outro: [['لم تكن أنت؟ سجّل الدخول وغيّر كلمة المرور، ثم احذف مفتاح المرور هذا من «مفاتيح المرور» في حسابك. ردّ على هذه الرسالة إن احتجت إلى مساعدة.']],
+  }),
+  he: ({ passkeyName, signInLink }) => ({
+    subject: 'נוסף מפתח גישה לחשבון ב-MTB3A',
+    preheader: 'מפתח גישה נוסף זה עתה לחשבון.',
+    headline: 'נוסף מפתח גישה',
+    intro: [['מפתח גישה נוסף זה עתה לחשבון ב-MTB3A.']],
+    details: [{ label: 'מפתח גישה', value: passkeyName }],
+    action: { label: 'התחברות', href: signInLink },
+    outro: [['אם זו לא הייתה פעולתכם, התחברו, שנו את הסיסמה, ואז הסירו את מפתח הגישה הזה מ«מפתחות גישה» בחשבון שלכם. השיבו להודעה זו אם צריך עזרה.']],
   }),
 };
 
@@ -590,12 +812,30 @@ const offerRenewingSoon: Copy<'offer-renewing-soon'> = {
       headline: `تنتهي سنتك الأولى يوم ${day}`,
       intro: [['تنتهي قريبًا سنة عرض الإطلاق، ثم يتجدد اشتراكك بالسعر السنوي المعتاد.']],
       details: [
-        { label: 'الخطة', value: `${planName}، سنويًا` },
+        { label: 'برنامج الاشتراك', value: `${planName}، سنويًا` },
         { label: 'يتجدد في', value: day },
         { label: 'السعر الجديد', value: `${list} سنويًا، وتُضاف ضريبة القيمة المضافة حيث تنطبق` },
       ],
       action: { label: 'إدارة الدفع', href: manageLink },
       outro: [[`لا تريد التجديد؟ ألغِ في أي وقت قبل ${day} من «إدارة الدفع»، وتبقى سنتك المدفوعة كاملة.`]],
+    };
+  },
+  he: ({ renewsOn, listAmount, currency, manageLink, plan }) => {
+    const day = mailDay(renewsOn, 'he');
+    const list = `⁨${formatMinor(listAmount, currency)}⁩`;
+    const planName = plan && plan !== 'freelancer' ? PLAN_NAMES_HE[plan] : 'Freelancer';
+    return {
+      subject: `השנה הראשונה ב-MTB3A מסתיימת ב-${day}`,
+      preheader: `המסלול יתחדש במחיר ${list} לשנה.`,
+      headline: `השנה הראשונה מסתיימת ב-${day}`,
+      intro: [['שנת מבצע ההשקה מסתיימת בקרוב. לאחר מכן המסלול יתחדש לפי המחיר השנתי הרגיל.']],
+      details: [
+        { label: 'מסלול', value: `${planName}, שנתי` },
+        { label: 'יום החידוש', value: day },
+        { label: 'מחיר חדש', value: `${list} לשנה, בתוספת מע״מ כשהוא חל` },
+      ],
+      action: { label: 'ניהול חיוב', href: manageLink },
+      outro: [[`ביטול החידוש אפשרי בכל עת לפני ${day} דרך ״ניהול חיוב״. השנה ששולמה נשארת במלואה.`]],
     };
   },
 };
@@ -627,7 +867,7 @@ const cardFailed: Copy<'card-failed'> = {
     headline: 'لم نتمكن من تحصيل دفعتك',
     intro: accountantFreeClients
       ? [
-          ['رفض البنك دفعة خطة المحاسب في متابعة.'],
+          ['رفض البنك دفعة اشتراك المحاسب في متابعة.'],
           ['تبقى كل دفاتر عملائك مفتوحة بينما نحاول مجددًا خلال الأيام القادمة.'],
         ]
       : [
@@ -636,6 +876,22 @@ const cardFailed: Copy<'card-failed'> = {
         ],
     action: { label: 'حدّث البطاقة', href: updateLink },
     outro: [['حدّثتها بالفعل؟ لا حاجة لأي إجراء آخر.']],
+  }),
+  he: ({ updateLink, accountantFreeClients }) => ({
+    subject: 'התשלום בכרטיס לא עבר',
+    preheader: accountantFreeClients ? 'כל כרטסות הלקוחות נשארות פתוחות בזמן שאנחנו מנסים שוב.' : 'החשבון שלכם ב-MTB3A נשאר פתוח במלואו בזמן שאנחנו מנסים שוב.',
+    headline: 'לא הצלחנו לחייב את התשלום',
+    intro: accountantFreeClients
+      ? [
+          ['הבנק דחה את התשלום עבור מסלול רואה החשבון ב-MTB3A.'],
+          ['כל כרטסות הלקוחות נשארות פתוחות בזמן שאנחנו מנסים שוב בימים הקרובים.'],
+        ]
+      : [
+          ['הבנק דחה את התשלום עבור המסלול ב-MTB3A.'],
+          ['החשבון נשאר פתוח בזמן שאנחנו מנסים שוב בימים הקרובים.'],
+        ],
+    action: { label: 'עדכון כרטיס', href: updateLink },
+    outro: [['הכרטיס כבר עודכן? אין צורך בשום פעולה נוספת.']],
   }),
 };
 
@@ -668,9 +924,9 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
       ['حاولنا مجددًا، وما زال البنك يرفض الدفعة.'],
       [
         accountantFreeClients
-          ? `إن لم تُحدَّث، تنتهي خطة المحاسب خلال ${arDays(daysLeft)} على الأكثر. تبقى أقدم ${accountantFreeClients} دفاتر عملاء مفتوحة، وتُقفل البقية حتى تشترك مجددًا. لا تتأثر سجلاتك أنت.`
+          ? `إن لم تُحدَّث، ينتهي برنامج المحاسب خلال ${arDays(daysLeft)} على الأكثر. تبقى أقدم ${accountantFreeClients} دفاتر عملاء مفتوحة، وتُقفل البقية حتى تشترك مجددًا. لا تتأثر سجلاتك أنت.`
           : starterAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى خطة البداية المجانية. تبقى سجلاتك.`
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
           : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
@@ -678,6 +934,25 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
     ],
     action: { label: 'حدّث البطاقة', href: updateLink },
     outro: [['ردّ على هذه الرسالة إن احتجت إلى مساعدة.']],
+  }),
+  he: ({ daysLeft, readOnlyAfter, starterAfter, updateLink, accountantFreeClients }) => ({
+    subject: 'התשלום בכרטיס עדיין לא עובר',
+    preheader: accountantFreeClients ? 'עדכון הכרטיס ישמור על כל כרטסות הלקוחות פתוחות.' : 'עדכון הכרטיס ישמור על החשבון פתוח.',
+    headline: 'התשלום עדיין לא חויב',
+    intro: [
+      ['ניסינו שוב, והבנק עדיין דוחה את התשלום.'],
+      [
+        accountantFreeClients
+          ? `אם הכרטיס לא יעודכן, מסלול רואה החשבון יסתיים תוך ${heDays(daysLeft)} לכל היותר. ${accountantFreeClients} כרטסות הלקוחות הוותיקות ביותר יישארו פתוחות, והיתר יינעלו עד להירשמות מחדש למסלול. הרשומות שלכם אינן מושפעות.`
+          : starterAfter
+          ? `אם הכרטיס לא יעודכן, המסלול יסתיים תוך ${heDays(daysLeft)} לכל היותר, והחשבון יעבור למסלול Starter החינמי. הרשומות נשארות.`
+          : readOnlyAfter
+          ? `אם הכרטיס לא יעודכן, המסלול יסתיים תוך ${heDays(daysLeft)} לכל היותר, והחשבון יעבור למצב קריאה בלבד. הרשומות נשארות, וניתן להוריד אותן בכל עת.`
+          : `אם הכרטיס לא יעודכן, המסלול יסתיים תוך ${heDays(daysLeft)} לכל היותר. הרשומות נשארות, וניתן להוריד אותן בכל עת.`,
+      ],
+    ],
+    action: { label: 'עדכון כרטיס', href: updateLink },
+    outro: [['אפשר להשיב להודעה זו לקבלת עזרה.']],
   }),
 };
 
@@ -730,7 +1005,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
-        ...(named ? [{ label: 'الخطة', value: `«${named}»` }] : []),
+        ...(named ? [{ label: 'برنامج الاشتراك', value: `«${named}»` }] : []),
         { label: 'الشهر الأول عند العودة', value: first },
         { label: 'بعد ذلك', value: `${month} شهريًا، وتُضاف ضريبة القيمة المضافة حيث تنطبق` },
       ],
@@ -738,6 +1013,30 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
       sender: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
+    };
+  },
+  he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
+    const money = (amount: number) => `⁨${formatMinor(amount, currency)}⁩`;
+    const [first, month] = [money(firstMonth), money(listMonth)] as const;
+    const named = plan && plan !== 'freelancer' ? PLAN_NAMES_HE[plan] : null;
+    const yearLine = firstYear !== null && listYear !== null ? ` לתשלום שנתי: השנה הראשונה ב-${money(firstYear)}, לאחר מכן ${money(listYear)}.` : '';
+    return {
+      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'הרשומות שלכם ב-MTB3A עדיין כאן' : `חזרו ל-MTB3A ב-${first} לחודש הראשון`}`,
+      preheader: `החודש הראשון בחזרה ב-${first}, לאחר מכן ${month} לחודש.`,
+      headline: 'הרשומות שלכם עדיין כאן',
+      intro: [
+        ['כל מה שנשמר ב-MTB3A עדיין בחשבון, וניתן לקרוא ולהוריד אותו בכל עת.'],
+        [`חזרו${named ? ` למסלול ${named}` : ''} ב-${first} לחודש הראשון, לאחר מכן ${month} לחודש.${yearLine}`],
+      ],
+      details: [
+        ...(named ? [{ label: 'מסלול', value: named }] : []),
+        { label: 'החודש הראשון בחזרה', value: first },
+        { label: 'לאחר מכן', value: `${month} לחודש, בתוספת מע״מ כשהוא חל` },
+      ],
+      action: { label: 'חזרה ל-MTB3A', href: subscribeLink },
+      outro: [['ההצעה חד-פעמית בלבד.']],
+      optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
+      sender: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
     };
   },
 };
@@ -756,7 +1055,7 @@ const isolate = (text: string) => `⁨${text}⁩`;
 
 /** The month's name (Levantine in Arabic, ADR-253), with the year when asked. */
 function monthName(month: { year: number; month: number }, locale: UserLocale, withYear: boolean): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? ARABIC_LOCALE : 'en-US', { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(month.year, month.month - 1, 1)));
+  return new Intl.DateTimeFormat(intlTag(locale), { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(month.year, month.month - 1, 1)));
 }
 
 function enEntries(n: number): string {
@@ -835,6 +1134,36 @@ const monthlySummary: Copy<'monthly-summary'> = {
       optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الحساب.' },
     };
   },
+  he: ({ month, asOf, profiles, yearly, offLink }) => {
+    // Isolated so each amount and each profile's name reads in its own direction inside Hebrew (ADR-101).
+    const amounts = (rows: MailMoney[]) => rows.map((m) => isolate(summaryMoney(m))).join(' · ');
+    const name = monthName(month, 'he', false);
+    const panel = (p: MailSummaryProfile) => ({
+      title: p.name,
+      rows: [
+        { label: `התקבל ב${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'לא נרשם דבר' },
+        ...(p.invoiceSplit
+          ? [
+              { label: 'הכנסה מחשבוניות', value: p.invoiceSplit.invoiceIncome.length > 0 ? amounts(p.invoiceSplit.invoiceIncome) : 'אין' },
+              { label: 'מחוץ לחשבוניות', value: p.invoiceSplit.notForInvoice.length > 0 ? amounts(p.invoiceSplit.notForInvoice) : 'אין' },
+            ]
+          : []),
+        { label: 'חוב פתוח', value: p.owed.length > 0 ? amounts(p.owed) : 'אין חוב פתוח' },
+        { label: 'באיחור', value: p.overdue.length > 0 ? `${amounts(p.overdue)} (${heEntries(p.overdueCount)})` : 'אין חוב באיחור' },
+      ],
+      link: { label: `פתיחת ${isolate(p.name)}`, href: p.link },
+    });
+    return {
+      subject: `${name} ב-MTB3A`,
+      preheader: 'מה התקבל, מה עדיין חוב פתוח, ומה באיחור.',
+      headline: `${monthName(month, 'he', true)} בקצרה`,
+      intro: [['להלן מה שנרשם בספרים שלכם בחודש הקודם.']],
+      sections: profiles.map(panel),
+      ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
+      outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "חשבון".' },
+    };
+  },
 };
 
 /**
@@ -890,9 +1219,34 @@ const taxAuthorityReconnect: Copy<'tax-authority-reconnect'> = {
           action: { label: 'إعادة الربط', href: link },
           outro: [['ردّ على هذه الرسالة إن احتجت إلى مساعدة.']],
         },
+  he: ({ stage, daysLeft, profileName, link }) =>
+    stage === 'soon'
+      ? {
+          subject: `החיבור בין MTB3A לרשות המסים מסתיים תוך ${heDays(daysLeft)}`,
+          preheader: 'חברו מחדש כדי שהחשבוניות ימשיכו לקבל מספרי הקצאה.',
+          headline: 'אשרו מחדש את החיבור לרשות המסים',
+          intro: [
+            [`החיבור בין “${profileName}” לרשות המסים מסתיים תוך ${heDays(daysLeft)}.`],
+            ['היכנסו לאתר רשות המסים ואשרו. הפעולה אורכת דקה.'],
+          ],
+          action: { label: 'חיבור מחדש', href: link },
+          outro: [['לאחר הסיום, חשבוניות הדורשות מספר הקצאה ימתינו עד לחיבור מחדש.']],
+        }
+      : {
+          subject: 'החיבור בין MTB3A לרשות המסים הסתיים',
+          preheader: 'חברו מחדש כדי שהחשבוניות יקבלו שוב מספרי הקצאה.',
+          headline: 'החיבור לרשות המסים הסתיים',
+          intro: [
+            [`החיבור בין “${profileName}” לרשות המסים הסתיים.`],
+            ['חשבוניות הדורשות מספר הקצאה ימתינו עד לחיבור מחדש. היכנסו לאתר רשות המסים ואשרו. הפעולה אורכת דקה.'],
+          ],
+          action: { label: 'חיבור מחדש', href: link },
+          outro: [['לעזרה, השיבו להודעה זו.']],
+        },
 };
 
 const PLAN_NAMES_EN = { starter: 'Starter', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
+const PLAN_NAMES_HE = { starter: 'Starter', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
 const PLAN_NAMES_AR = { starter: 'البداية', solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
 
 /** MUT-734 (ADR-291): the plan, the day, and where to undo it. Nothing else (Basel's minimal-copy rule). */
@@ -910,11 +1264,21 @@ const planChangeScheduled: Copy<'plan-change-scheduled'> = {
   ar: ({ plan, changesOn, manageLink }) => {
     const day = mailDay(changesOn, 'ar');
     return {
-      subject: `تتغيّر خطتك في متابعة إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}`,
+      subject: `يتغيّر برنامج اشتراكك في متابعة إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}`,
       preheader: `«${PLAN_NAMES_AR[plan]}» ابتداءً من ${day}.`,
       headline: `«${PLAN_NAMES_AR[plan]}» ابتداءً من ${day}`,
-      intro: [[`تتغيّر خطتك إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}.`]],
+      intro: [[`يتغيّر برنامج اشتراكك إلى «${PLAN_NAMES_AR[plan]}» يوم ${day}.`]],
       action: { label: 'إدارة الاشتراك', href: manageLink },
+    };
+  },
+  he: ({ plan, changesOn, manageLink }) => {
+    const day = mailDay(changesOn, 'he');
+    return {
+      subject: `המסלול שלכם ב-MTB3A ישתנה ל-“${PLAN_NAMES_HE[plan]}” ב-${day}`,
+      preheader: `“${PLAN_NAMES_HE[plan]}” החל מ-${day}.`,
+      headline: `“${PLAN_NAMES_HE[plan]}” החל מ-${day}`,
+      intro: [[`המסלול שלכם ישתנה ל-“${PLAN_NAMES_HE[plan]}” ב-${day}.`]],
+      action: { label: 'ניהול החיוב', href: manageLink },
     };
   },
 };
@@ -948,6 +1312,18 @@ const customerSetup: Copy<'customer-setup'> = {
     action: { label: 'إعداد حسابي', href: link },
     outro: [['لا تتوقع هذه الرسالة؟ تجاهلها.']],
   }),
+  he: ({ accountantName, businessName, link, validDays, reminder }) => ({
+    subject: reminder ? `תזכורת: השלימו את הגדרת “${businessName}” ב-MTB3A` : `החשבון “${businessName}” הוגדר עבורכם ב-MTB3A`,
+    preheader: 'הגדירו סיסמה עם הקוד שנמסר לכם על ידי רואה החשבון.',
+    headline: reminder ? 'החשבון שלכם עדיין ממתין' : 'החשבון שלכם מוכן לקבלה',
+    intro: [
+      [`החשבון “${businessName}” הוגדר עבורכם ב-MTB3A על ידי ${accountantName}.`],
+      ['פתחו את הקישור, הקלידו את הקוד שנמסר לכם על ידי רואה החשבון, והגדירו סיסמה.'],
+      [`הקישור פועל פעם אחת בלבד, ותוקפו פג לאחר ${heDays(validDays)}.`],
+    ],
+    action: { label: 'הגדרת החשבון שלי', href: link },
+    outro: [['לא ציפיתם להודעה זו? ניתן להתעלם ממנה.']],
+  }),
 };
 
 /** MUT-765 (ACCT-6): the accountant changed the address; the link this address got no longer works. */
@@ -966,29 +1342,46 @@ const customerSetupCancelled: Copy<'customer-setup-cancelled'> = {
     intro: [[`غيّر ${accountantName} عنوان البريد لـ«${businessName}» في متابعة، فلم يعد رابط الإعداد المرسل إلى هنا يعمل.`]],
     outro: [['إن كان هذا عملك، فاسأل محاسبك.']],
   }),
+  he: ({ accountantName, businessName }) => ({
+    subject: 'קישור ההגדרה שלכם ב-MTB3A כבר לא פועל',
+    preheader: `נשלח על ידי ${accountantName} לכתובת אחרת.`,
+    headline: 'קישור ההגדרה הזה כבר לא פועל',
+    intro: [[`כתובת הדוא״ל של “${businessName}” ב-MTB3A שונתה על ידי ${accountantName}, ולכן קישור ההגדרה שנשלח לכאן כבר לא פועל.`]],
+    outro: [['אם זה העסק שלכם, פנו לרואה החשבון.']],
+  }),
 };
 
-/** MUT-767 (ADR-300): the accountant's daily digest of customers who have not claimed. Counts only. */
+/** MUT-767 (ADR-300): the accountant's daily digest of clients who have not claimed. Counts only. */
 const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
   en: ({ waiting, removingSoon, deskLink }) => ({
-    subject: waiting === 1 ? '1 customer hasn’t claimed their MTB3A account' : `${waiting} customers haven’t claimed their MTB3A accounts`,
+    subject: waiting === 1 ? '1 client hasn’t claimed their MTB3A account' : `${waiting} clients haven’t claimed their MTB3A accounts`,
     preheader: removingSoon > 0 ? `${removingSoon} removed within a week unless they claim or pay.` : 'Send them a new link from your desk.',
-    headline: 'Customers waiting to claim',
+    headline: 'Clients waiting to claim',
     intro: [
-      [waiting === 1 ? '1 customer you set up hasn’t claimed the account yet.' : `${waiting} customers you set up haven’t claimed their accounts yet.`],
+      [waiting === 1 ? '1 client you set up hasn’t claimed the account yet.' : `${waiting} clients you set up haven’t claimed their accounts yet.`],
       ...(removingSoon > 0 ? [[removingSoon === 1 ? '1 of them hasn’t paid and is removed within a week.' : `${removingSoon} of them haven’t paid and are removed within a week.`]] : []),
     ],
     action: { label: 'Open my desk', href: deskLink },
   }),
   ar: ({ waiting, removingSoon, deskLink }) => ({
-    subject: waiting === 1 ? 'زبون واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من زبائنك لم يستلموا حساباتهم في متابعة بعد`,
+    subject: waiting === 1 ? 'عميل واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من عملائك لم يستلموا حساباتهم في متابعة بعد`,
     preheader: removingSoon > 0 ? `${removingSoon} منها تُحذف خلال أسبوع ما لم يُستلم أو يُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
-    headline: 'زبائن بانتظار استلام حساباتهم',
+    headline: 'عملاء بانتظار استلام حساباتهم',
     intro: [
-      [waiting === 1 ? 'زبون واحد أعددت حسابه لم يستلمه بعد.' : `${waiting} من الزبائن الذين أعددت حساباتهم لم يستلموها بعد.`],
+      [waiting === 1 ? 'عميل واحد أعددت حسابه لم يستلمه بعد.' : `${waiting} من العملاء الذين أعددت حساباتهم لم يستلموها بعد.`],
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'واحد منها غير مدفوع ويُحذف خلال أسبوع.' : `${removingSoon} منها غير مدفوعة وتُحذف خلال أسبوع.`]] : []),
     ],
     action: { label: 'فتح مكتبي', href: deskLink },
+  }),
+  he: ({ waiting, removingSoon, deskLink }) => ({
+    subject: waiting === 1 ? 'הגדרת החשבון של לקוח אחד טרם הושלמה ב-MTB3A' : `הגדרת החשבונות של ${waiting} לקוחות טרם הושלמה ב-MTB3A`,
+    preheader: removingSoon > 0 ? `${removingSoon} מהם יוסרו תוך שבוע, אלא אם יושלם החשבון או ישולם.` : 'שלחו להם קישור חדש מהשולחן שלכם.',
+    headline: 'לקוחות ממתינים להשלמת החשבון',
+    intro: [
+      [waiting === 1 ? 'חשבון של לקוח אחד שהוגדר על ידיכם טרם הושלם.' : `${waiting} חשבונות של לקוחות שהוגדרו על ידיכם טרם הושלמו.`],
+      ...(removingSoon > 0 ? [[removingSoon === 1 ? 'אחד מהם לא שולם ויוסר תוך שבוע.' : `${removingSoon} מהם לא שולמו ויוסרו תוך שבוע.`]] : []),
+    ],
+    action: { label: 'פתיחת השולחן', href: deskLink },
   }),
 };
 
@@ -1020,6 +1413,16 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       action: { label: 'فتح متابعة', href: link },
     };
   },
+  he: ({ period, dueOn, link, reminder }) => {
+    const label = vatPeriodLabel(period, 'he');
+    return {
+      subject: reminder ? `תזכורת: האם כל הקבלות ל-${label} נשלחו?` : `האם כל הקבלות ל-${label} נשלחו?`,
+      preheader: dueOn ? `מע״מ לתשלום עד ${mailDay(dueOn, 'he')}.` : 'פתחו את MTB3A ולחצו על “סיום”.',
+      headline: `האם כל הקבלות ל-${label} נשלחו?`,
+      intro: [[dueOn ? `מע״מ ל-${label} לתשלום עד ${mailDay(dueOn, 'he')}.` : `תקופת ${label} הסתיימה.`], ['שלחו את כל הקבלות, ואז לחצו על “סיום”.']],
+      action: { label: 'פתיחת MTB3A', href: link },
+    };
+  },
 };
 
 const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
@@ -1036,6 +1439,13 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
     headline: 'فترات ضريبة منتهية',
     intro: [[ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد.' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك.`]],
     action: { label: 'فتح مكتبي', href: deskLink },
+  }),
+  he: ({ ended, deskLink }) => ({
+    subject: ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות`,
+    preheader: 'פתחו את השולחן כדי לראות אילו לקוחות שלחו קבלות.',
+    headline: 'תקופות מע״מ הסתיימו',
+    intro: [[ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד.' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות.`]],
+    action: { label: 'פתיחת השולחן', href: deskLink },
   }),
 };
 

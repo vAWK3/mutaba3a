@@ -13,6 +13,7 @@ import { CountingAmount } from '../CountingAmount';
 import { AlertIcon } from '../Icons';
 import { billRefusal, endsAttempt } from './billApiErrors';
 import { BillAmounts } from './BillAmounts';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * Record payment (MUT-309, S4), the bill drawer's pane `?billPane=pay`. One bill per payment (D4): the amount defaults
@@ -135,9 +136,8 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
           <label className="form-label" htmlFor={ids.date}>
             {t('hosted.bills.pay.date')} *
           </label>
-          <input
+          <DateInput
             id={ids.date}
-            type="date"
             className={`input ${dateMessage ? 'input-error' : ''}`}
             value={paidOn}
             max={today}

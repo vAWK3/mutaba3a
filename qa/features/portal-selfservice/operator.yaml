@@ -274,13 +274,13 @@ features:
       - The CLI's holders of agent_access include the person
       - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
   - id: accountant-approval
-    title: Approve a person to create customer accounts, set a daily limit, then withdraw
+    title: Approve a person to create client accounts, set a daily limit, then withdraw
     tickets: [MUT-764]
     paths:
       - src/hosted/pages/operator/OperatorProvisioningSection.tsx
       - server/src/routes/operator-provisioning.ts
     steps:
-      - On a 375 px phone, open their account; the Accountant customers group shows Create customer accounts, off
+      - On a 375 px phone, open their account; the Accountant clients group shows Create client accounts, off
       - Turn it on (confirming with the passkey)
       - Set Created per day to 25, then reload the page
       - Turn it off and confirm
@@ -298,7 +298,7 @@ features:
       - server/src/repositories/prisma.ts
     steps:
       - Read the person's own /v1/me: no accountant role
-      - Open their account and turn Create customer accounts on with the passkey
+      - Open their account and turn Create client accounts on with the passkey
       - Read /v1/me again
       - Turn it off and confirm the withdrawal, then read /v1/me again
     expect:
@@ -428,3 +428,46 @@ features:
       - The passkey sheet answers, then a usage-overview-YYYY-MM.csv downloads
       - The file is UTF-8 with a byte-order mark and the overview's header
       - Its Solo row has the same payers, near, at-cap and document counts as the page
+  - id: partners-report
+    title: Operator › Partners shows each partner's funnel next to the organic baseline, opens his referrals and exports the CSV
+    tickets: [MUT-1020]
+    paths:
+      - src/hosted/pages/operator/OperatorPartnersPage.tsx
+      - src/hosted/pages/operator/OperatorPartnerDrawer.tsx
+      - src/hosted/pages/operator/partnerLabels.tsx
+      - src/hosted/operator/partnerRange.ts
+      - src/hosted/data/operatorPartnerQueries.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/partners/report.ts
+    steps:
+      - A partner has three referrals (one paying, one Starter, one void) and someone signs up on their own
+      - Open Operator › Partners
+      - Choose the source Pilot, then Link
+      - Open the partner
+      - Press Export CSV with passkey
+    expect:
+      - His row shows 2 signed up, 1 paid, 50% and ₪39 on one currency line; Total and No partner rows follow
+      - Pilot lists no partner; Link brings him back
+      - The drawer lists three referrals by anonymous id with source and status, no address
+      - The passkey sheet answers, then partners-YYYY-MM-DD-YYYY-MM-DD.csv downloads
+  - id: partner-terms-final
+    title: The operator marks the partner terms final in Operator › Partners (passkey, no deploy); a partner can then accept, and Back to draft goes once one has
+    tier: secondary
+    tickets: [MUT-1065]
+    paths:
+      - src/hosted/pages/operator/OperatorPartnerTermsPanel.tsx
+      - src/hosted/data/operatorPartnerQueries.ts
+      - server/src/operator/actions/partnerTerms.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/routes/admin-partner-terms.ts
+      - server/src/routes/partner.ts
+      - server/src/partners/terms.ts
+    steps:
+      - Open Operator › Partners while the terms are a draft
+      - Press Mark the partner terms final, then Mark final with passkey
+      - A partner accepts the terms; reload the page
+    expect:
+      - The panel says "Draft, not in force" with one action, Mark the partner terms final; GET /v1/partner-terms says DRAFT
+      - The passkey sheet answers; the panel says "In force from <today>", "Accepted by 0" and offers Back to draft; GET /v1/partner-terms says FINAL with today's time
+      - The panel says "Accepted by 1" and Back to draft is gone
+

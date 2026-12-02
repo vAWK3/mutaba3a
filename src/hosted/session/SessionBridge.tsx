@@ -25,6 +25,7 @@ import { onModeChangedElsewhere, useIsLocalMode } from './mode';
 // MUT-596: Sign in with Malafat too: the return page holds a single-use code or ticket mid-way through linking.
 // MUT-535: the monthly summary's turn-it-off page too: its token is in memory only, once the URL drops it.
 // MUT-665: a live statement link's page too: a stranger is reading it.
+// MUT-1019: a partner's /join/<code> too: it is the sign-up, with the code held in memory.
 const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/signup', '/recover', '/carry-over', '/carry-over/receive', '/accountant-invite', '/share', '/mail-off', '/s']);
 
 export function SessionBridge() {
@@ -38,7 +39,8 @@ export function SessionBridge() {
   useEffect(
     () =>
       onModeChangedElsewhere(() => {
-        if (SIGNED_OUT_PAGES.has(router.state.location.pathname)) return;
+        const { pathname } = router.state.location;
+        if (SIGNED_OUT_PAGES.has(pathname) || pathname.startsWith('/join/')) return;
         queryClient.clear();
         void router.navigate({ to: '/', replace: true });
       }),

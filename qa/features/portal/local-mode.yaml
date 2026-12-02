@@ -49,7 +49,7 @@ features:
       - src/hosted/data/incomeAffordances.ts
       - src/hosted/components/RecordPaymentDrawer.tsx
     steps:
-      - Open Receivables signed out, in English
+      - Open the Owed list signed out, in English
       - Add income, Owed, 900.00, typing a client nobody has yet ("Ramallah Bakery") and choosing "Add client: Ramallah Bakery"
       - Record a payment of 400.00 on it
       - Reload the page
@@ -65,7 +65,7 @@ features:
       - src/hosted/components/ProjectPicker.tsx
       - src/hosted/data/projectQueries.ts
     steps:
-      - Open Receivables signed out, in English
+      - Open the Owed list signed out, in English
       - Add income, Owed, 900.00, choosing "Add client: Ramallah Bakery"
       - Under More details, type a matter nobody has and press Enter on "Add matter: Menu design"
       - Save, then reload the page

@@ -14,7 +14,7 @@ export type ParseResult = { ok: true; guide: Guide } | { ok: false; problems: st
 export const GUIDE_ID_SHAPE = /^[a-z0-9-]{1,40}$/;
 
 const SURFACES: readonly GuideSurface[] = ['portal', 'phone', 'web'];
-const GUIDE_KEYS = ['id', 'surfaces', 'title', 'lead', 'hero', 'steps', 'note', 'ifStuck', 'source'];
+const GUIDE_KEYS = ['id', 'surfaces', 'title', 'lead', 'hero', 'steps', 'note', 'ifStuck', 'source', 'availability'];
 const STEP_KEYS = ['text', 'scene'];
 const SOURCE_KEYS = ['url', 'label'];
 const TEXT_KEYS = ['ar', 'en', 'he'];
@@ -68,6 +68,25 @@ function surfaceProblems(raw: unknown): string[] {
   return raw.filter((s) => !SURFACES.includes(s as GuideSurface)).map((s) => `surfaces: "${String(s)}" is not portal, phone or web`);
 }
 
+/** Every `{ ar, en, he? }` line of a guide, with its path. */
+function textsOf(raw: Raw): Array<[string, unknown]> {
+  const texts: Array<[string, unknown]> = [['title', raw.title], ['lead', raw.lead]];
+  if (Array.isArray(raw.steps)) raw.steps.forEach((step, i) => isObject(step) && texts.push([`steps[${i}].text`, step.text]));
+  for (const key of ['note', 'ifStuck']) if (raw[key] !== undefined) texts.push([key, raw[key]]);
+  if (isObject(raw.source)) texts.push(['source.label', raw.source.label]);
+  return texts;
+}
+
+/**
+ * MUT-678: a guide with any Hebrew has it on every text, so the website never shows half a page in Hebrew. A guide with
+ * none is Arabic and English only.
+ */
+function hebrewProblems(raw: Raw): string[] {
+  const texts = textsOf(raw).filter((entry): entry is [string, Raw] => isObject(entry[1]));
+  if (!texts.some(([, text]) => text.he !== undefined)) return [];
+  return texts.filter(([, text]) => text.he === undefined).map(([at]) => `${at}: this guide has Hebrew, so every text needs a he line`);
+}
+
 function problemsOf(raw: unknown, fileId: string): string[] {
   if (!isObject(raw)) return ['a guide is a JSON object'];
   const problems = unknownKeys('guide', raw, GUIDE_KEYS);
@@ -79,6 +98,8 @@ function problemsOf(raw: unknown, fileId: string): string[] {
   if (raw.note !== undefined) problems.push(...textProblems('note', raw.note));
   if (raw.ifStuck !== undefined) problems.push(...textProblems('ifStuck', raw.ifStuck));
   if (raw.source !== undefined) problems.push(...sourceProblems(raw.source));
+  if (raw.availability !== undefined && raw.availability !== 'on-request') problems.push('availability: only "on-request" is known');
+  problems.push(...hebrewProblems(raw));
   return problems;
 }
 

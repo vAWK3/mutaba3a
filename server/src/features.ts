@@ -11,8 +11,10 @@ import type { LedgerStore } from './repositories/ports.js';
  *   ACCOUNTANT_ACCESS / SHARE_LINKS are on. Listing and revoking need no feature; accountants and link visitors neither.
  * `invoicing`: the person's business profiles issue invoices, receipts and credit notes (MUT-568, D1). Checked on the
  *   profile's owner, so co-owners and accountants under a grant see what the owner's flag allows.
+ * `partner_program`: the person is an approved partner (MUT-580, epic MUT-579): they have a /join link and the people
+ *   who create an account through it are their referrals, while PARTNER_PROGRAM is on.
  */
-export const FEATURES = ['agent_access', 'accountant_access', 'invoicing'] as const;
+export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

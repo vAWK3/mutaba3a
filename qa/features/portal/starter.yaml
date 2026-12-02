@@ -29,7 +29,7 @@ features:
     expect:
       - The drawer says Active and "You're on Starter, free", Documents this month 1 of 3, Scans this month 7 of 12, the reset day, Starter's three lines, and See plans; no Upgrade to Solo
       - The meters turn butter with what is left, and Upgrade to Solo shows under them
-      - It reads «أنت على خطة البداية المجانية», right to left
+      - It reads «أنت على برنامج البداية المجاني», right to left
   - id: starter-invoice-cap
     title: At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to Solo; a 4th document is refused by the server too
     tier: secondary

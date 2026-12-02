@@ -343,7 +343,7 @@
 
 .landing-soon-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 26rem));
   gap: var(--space-5);
   list-style: none;
   margin: 0;
@@ -407,36 +407,6 @@
   box-shadow: none;
 }
 
-.landing-bill-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1-5) var(--space-2-5);
-  align-items: center;
-  padding-block: var(--space-2-5);
-  border-block-end: 1px solid var(--border-subtle);
-}
-
-.landing-bill-row:last-child {
-  border-block-end: 0;
-}
-
-.landing-bill-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--weight-medium);
-}
-
-.landing-bill-row .landing-chip {
-  justify-self: start;
-}
-
-.landing-bill-action {
-  justify-self: end;
-  font-weight: var(--weight-medium);
-  color: var(--accent-text);
-}
-
 .landing-import-row {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
@@ -455,30 +425,6 @@
   color: var(--on-accent);
 }
 
-.landing-statement-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2-5);
-  align-items: center;
-  padding-block: var(--space-2);
-}
-
-.landing-statement-balance {
-  grid-column: 3;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-label);
-  color: var(--text-secondary);
-  text-align: end;
-}
-
-.landing-statement-outs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-  margin-block-start: var(--space-2-5);
-}
-
 /* ============================================
    Privacy band: the sign-in line
    ============================================ */
@@ -495,14 +441,6 @@
    Responsive
    ============================================ */
 @media (max-width: 900px) {
-  .landing-soon-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .landing-soon-card:last-child {
-    grid-column: 1 / -1;
-  }
-
   .landing-accountant-card {
     padding: var(--space-6);
   }
@@ -510,13 +448,8 @@
 
 @media (max-width: 640px) {
   /* The page's phone rule gives every .landing-mock-date its own row; these rows keep the date in the line. */
-  .landing-import-row .landing-mock-date,
-  .landing-statement-row .landing-mock-date {
+  .landing-import-row .landing-mock-date {
     grid-column: auto;
-  }
-
-  .landing-soon-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .landing-accountant-card {

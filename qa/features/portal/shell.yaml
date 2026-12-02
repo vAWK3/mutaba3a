@@ -39,7 +39,7 @@ features:
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: one-level-in
-    title: From Owed, Paid and Clients, Receivables, Conversions and Documents are one link away, each lights its destination and links back to it (MUT-424)
+    title: From Owed, Paid and Clients, the Owed list, Conversions and Documents are one link away, each lights its destination and links back to it (MUT-424)
     tier: secondary
     paths:
       - src/hosted/components/DeeperLinks.tsx
@@ -47,15 +47,15 @@ features:
       - src/hosted/pages/views/ConversionsList.tsx
       - src/hosted/pages/views/DocumentsList.tsx
     steps:
-      - Open Owed, then Receivables from the row at the bottom, then go back from the page's own link
+      - Open Owed, then the Owed list from the row at the bottom, then go back from the page's own link
       - Open Paid, then Currency conversions, then go back
       - Open Clients, then Documents, then go back
-      - Choose عربي and open a link straight to Receivables
+      - Choose عربي and open a link straight to the Owed list
     expect:
       - Each row opens its page at the URL it always had, titled with its own name, with its destination still aria-current
       - Each page's back link returns to its destination
-      - In Arabic, a deep link to Receivables lights المستحق and its back link reads المستحق
-      - A screenshot of Receivables in Arabic is attached
+      - In Arabic, a deep link to the Owed list lights المستحق and its back link reads المستحق
+      - A screenshot of the Owed list in Arabic is attached
   - id: switch-profile
     title: You › Profiles lists each profile with its kind, switching lands on that profile's home (MUT-657), and a profile not on the account says so
     tier: secondary
@@ -231,14 +231,14 @@ features:
       - src/hosted/hosted.css
     steps:
       - Open Owed in Chromium
-      - Open Receivables from the row at the bottom, then go back from its link
+      - Open the Owed list from the row at the bottom, then go back from its link
       - Press Paid in the pill
       - Press the island, then open Billing from You › Account
-      - In Arabic, open Receivables and go back
-      - With reduced motion, open Receivables
+      - In Arabic, open the Owed list and go back
+      - With reduced motion, open the Owed list
     expect:
       - The browser takes view-transition types under both the portal's and the router's checks
-      - Receivables arrives as forward (in from the right), and its back link as back (in from the left)
+      - The Owed list arrives as forward (in from the right), and its back link as back (in from the left)
       - Tab to tab is a fade
       - The You page is an island transition, growing from the island's corner
       - Opening the Billing drawer starts no view transition

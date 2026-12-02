@@ -156,7 +156,7 @@ describe('Edit pane (MUT-183)', () => {
     portal(`/p/${STUDIO}?manageProfiles=true`);
     const dialog = await screen.findByRole('dialog', { name: 'الملفات' });
     expect(dialog.closest('[dir]')?.getAttribute('dir') ?? document.documentElement.dir).toBe('rtl');
-    expect(within(dialog).getByText('يُدار من «ملفات». عدّله هناك.')).toBeInTheDocument();
+    expect(within(dialog).getByText('يُدار من Malafat. عدّله هناك.')).toBeInTheDocument();
   });
 
   it('MG7: a 403 NOT_OWNER goes back to the list with the reason', async () => {

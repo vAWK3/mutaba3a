@@ -22,7 +22,7 @@ import type { UserLocale } from '../repositories/ports.js';
  *       optional. scripts/mail-preview.sh fills them from Secret Manager and config/hosts.json when unset.
  *       Bypasses the mailer's log and caps: it is an operator tool, one address, sample values only.
  */
-const LOCALES: readonly UserLocale[] = ['ar', 'en'];
+const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 const SAMPLE_LINK = 'https://app.example.com/setup#sample-token';
 const SAMPLE_SIGN_IN = 'https://app.example.com/sign-in';
 const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
