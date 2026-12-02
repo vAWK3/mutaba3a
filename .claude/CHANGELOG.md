@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 — The website serves real HTML to search engines (MUT-691, epic MUT-690, ADR-377)
+Website only (`dist-web`). Every website page is prerendered at build time, per language, with its own head; unknown paths are a real 404.
+- **Registry and head** `src/pages/landing/seo/{languages,pages,head,seoFiles}.ts` (pure, Node-runnable): one page registry with per-page languages, the head builder (title, description, canonical, hreflang incl. x-default, og/twitter per language, empty JSON-LD slot), sitemap/robots/404 builders. `socialMetaTags` in `vite.config.ts` now uses the shared Open Graph builder (same tags); new Vite plugin `mutaba3a:seo-files` emits `robots.txt`, `sitemap.xml`, `404.html`.
+- **Prerender** `scripts/prerender-web.mjs` + `scripts/prerender/lib.mjs`; `build:web` runs it. `scripts/prerender/serve-dist.mjs` serves a dist like Netlify without the fallback (QA app `web-built`, port 5189).
+- **Routing** `/en/…` pages (`landingPage` in `marketingPath.ts`, `LandingProviders` `page`, `LanguageProvider` `pathLanguage`); the address follows the language; internal links via `useSitePath`. `main.tsx` loads a prerendered page's chunk before mounting.
+- **Hosting** `netlify.toml` drops the `/*` SPA fallback; gate smoke adds `/en/`, `/en/privacy`, `/robots.txt`, `/sitemap.xml` and a 404.
+- **Guard** `check-bundles.ts` checks prerendered pages by their head and the sitemap's files (`prerenderedPageProblems`, `sitemapLocs` in `bundle-rules.ts`).
+- i18n `landing.seo.{privacy,terms,termsVersion,notFound}` (ar, en).
+**Tests.** `npm run seo:test` (node --test, 20), `scripts/__tests__/prerender-guard.test.ts`, `marketingPath.test.ts` (+2), `LandingProviders.test.tsx` (+4); QA `web-built.seo.{rendered-without-js,english-url,sitemap-and-robots,unknown-404}`.
+
 ## 2026-12-02 — Apply money received earlier, portal (MUT-412, epic MUT-1, design A, MUT-1015 = B)
 Portal only (`src/hosted`), stacked on MUT-1025's branch (main merged in for MUT-1015's route). Money logged as Received and not tied to an entry is a **source in the Record payment drawer**, not a second drawer.
 - **`SettleClientDrawer`** mode `apply` (the source is `applyPayment=<paymentId>` beside `settleClient=<currency>`): title "Apply received money"; the payment's unapplied amount and date shown, not typed; no Paid on or Method (`SettleFields hideDateMethod`); `allocateLumpSum(..., { allowRemainder: true })`, live line "{x} stays unapplied"; a tax invoice's Owed is not listed; Save is `POST /v1/payments/{id}/apply` with the attempt's Idempotency-Key and `issue` when the profile issues (the toast lists `issues[]` as the server answers; whatever MUT-1015's one-per-entry rule issues for partly applied money, the drawer renders it as given). 409 `HAS_DOCUMENT` drops that entry from the list with the stale banner; any other 409 re-reads (also the payment, which leaves the switch once nothing is left on it). A source that is no longer open falls back to a new transfer.

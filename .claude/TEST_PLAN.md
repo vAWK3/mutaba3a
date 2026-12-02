@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Website prerender and real 404 (MUT-691, 2026-12-02, written, not run)
+
+Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
+- Pure: `scripts/prerender/__tests__/seo.test.mjs` (registry, hreflang per page languages, head, sitemap, robots, 404, plan, serve-dist resolver, netlify.toml has no fallback).
+- Guard: `scripts/__tests__/prerender-guard.test.ts`. Routing and language: `marketingPath.test.ts`, `LandingProviders.test.tsx`.
+- Release-QA app `web-built` (builds, then serves dist-web on :5189): `web-built.seo.{rendered-without-js,english-url,sitemap-and-robots,unknown-404}`, never run.
+
+---
+
 ## Release-QA specs written, not yet run (2026-11-29, web v0.5.0 → main)
 
 Written under the "build only, no tests today" rule; one QA session runs them. Order of risk: the live ones need the
