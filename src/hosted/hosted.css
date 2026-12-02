@@ -16,6 +16,10 @@
   --hp-glass-bg: color-mix(in oklab, var(--surface) 74%, transparent);
   --hp-glass-edge: color-mix(in oklab, var(--m-surface) 70%, transparent);
   --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 10%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 6%, transparent);
+  /* A profile's logo is made for print (white paper), often a PNG with a clear ground: it sits on a paper plate in
+     both themes so dark ink never vanishes. Dark mode's plate is softer, so it doesn't glare. */
+  --hp-logo-plate: linear-gradient(145deg, var(--m-paper-white), color-mix(in oklab, var(--m-field-bg) 80%, var(--m-paper-white)));
+  --hp-logo-plate-edge: color-mix(in oklab, var(--m-line) 80%, transparent);
   /* Page motion (D6): the nav duration and spring; reduced motion zeroes those, so its fade keeps its own length
      (REDUCED_MOTION_FADE_SECONDS in lib/motion/presets.ts) */
   --hp-vt-fade: 220ms;
@@ -25,11 +29,15 @@
   :root:not([data-theme="light"]) {
     --hp-glass-edge: color-mix(in oklab, var(--m-ink) 12%, transparent);
     --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 50%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 40%, transparent);
+    --hp-logo-plate: linear-gradient(145deg, color-mix(in oklab, var(--m-ink) 85%, var(--m-paper-white)), color-mix(in oklab, var(--m-ink) 75%, var(--m-lavender-ink)));
+    --hp-logo-plate-edge: transparent;
   }
 }
 :root[data-theme="dark"] {
   --hp-glass-edge: color-mix(in oklab, var(--m-ink) 12%, transparent);
   --hp-lift: 0 8px 30px color-mix(in oklab, var(--m-shadow-tint) 50%, transparent), 0 1px 3px color-mix(in oklab, var(--m-shadow-tint) 40%, transparent);
+  --hp-logo-plate: linear-gradient(145deg, color-mix(in oklab, var(--m-ink) 85%, var(--m-paper-white)), color-mix(in oklab, var(--m-ink) 75%, var(--m-lavender-ink)));
+  --hp-logo-plate-edge: transparent;
 }
 
 /* ---------- Brand, language (waits use BrandLoader, MUT-206) ---------- */
@@ -847,7 +855,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-profile-row-line { display: flex; gap: var(--space-2); align-items: center; font-weight: var(--weight-medium); min-width: 0; }
 .hp-profile-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hp-profile-row-reason { display: flex; gap: var(--space-1); align-items: center; }
-.hp-profile-logo { flex: none; width: 28px; height: 28px; border-radius: var(--radius-sm); object-fit: contain; }
+.hp-profile-logo { flex: none; box-sizing: border-box; width: 28px; height: 28px; padding: var(--space-1); border: 1px solid var(--hp-logo-plate-edge); border-radius: var(--radius-pill); background: var(--hp-logo-plate); object-fit: contain; }
 .hp-profile-row-reason .hp-banner-icon { margin-top: 0; }
 .hp-profile-row-currency { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); }
 .hp-profile-row-chevron { color: var(--muted); }
