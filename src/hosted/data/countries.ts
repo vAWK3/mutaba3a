@@ -11,7 +11,7 @@ import type { Language } from '../../lib/i18n/types';
 const FIRST = ['IL', 'PS', 'JO', 'AE', 'SA', 'QA', 'KW', 'BH', 'OM'] as const;
 
 const NAME_OVERRIDES: Readonly<Record<string, Partial<Record<Language, string>>>> = {
-  PS: { ar: 'فلسطين', en: 'Palestine' },
+  PS: { ar: 'فلسطين', en: 'Palestine', he: 'פלסטין' },
 };
 
 export const BILLING_COUNTRY_CODES: readonly string[] = (
@@ -45,10 +45,10 @@ export function countryOptions(language: Language): CountryOption[] {
 
 /**
  * MUT-702 Part B (Basel, 2026-11-26): the billing address's country is typed, not picked from a list. What the person
- * types is matched against every country's Arabic and English names (and its two-letter code); only a match counts,
+ * types is matched against every country's Arabic, English and Hebrew names (and its two-letter code); only a match counts,
  * because the country sets the currency and the VAT.
  */
-const LANGUAGES: readonly Language[] = ['ar', 'en'];
+const LANGUAGES: readonly Language[] = ['ar', 'en', 'he'];
 
 /** Case, accents, Arabic short vowels and hamza forms, and a leading «ال», ignored. */
 export function foldCountryText(text: string): string {

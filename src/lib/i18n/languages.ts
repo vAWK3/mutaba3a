@@ -1,0 +1,66 @@
+import type { Language } from './types';
+
+/**
+ * Which languages each surface offers (MUT-686, ADR-354). Hebrew is built behind `VITE_HEBREW_UI` (default off) until
+ * its dictionary is complete (MUT-1033); a stored, linked or account `he` counts as absent while the flag is off.
+ * The website keeps Arabic and English (MUT-689).
+ */
+export type LandingLanguage = 'ar' | 'en';
+export const LANDING_LANGUAGES: readonly LandingLanguage[] = ['ar', 'en'];
+
+/** The flag, read once at build time. Functions below take it as a parameter so tests can run both ways. */
+export const hebrewUi: boolean = import.meta.env.VITE_HEBREW_UI === 'true';
+
+/** The portal's languages in picker order (Arabic first, ADR-077): ar, he, en with the flag on, else ar, en. */
+export function portalLanguagesFor(hebrew: boolean): readonly Language[] {
+  return hebrew ? ['ar', 'he', 'en'] : ['ar', 'en'];
+}
+export const PORTAL_LANGUAGES: readonly Language[] = portalLanguagesFor(hebrewUi);
+
+/** A value the portal accepts as a language (stored choice, account hint, `?lang`); anything else is absent. */
+export function isPortalLanguage(value: unknown, hebrew: boolean = hebrewUi): value is Language {
+  return portalLanguagesFor(hebrew).some((language) => language === value);
+}
+
+export function isLandingLanguage(value: unknown): value is LandingLanguage {
+  return LANDING_LANGUAGES.some((language) => language === value);
+}
+
+/** Narrow any language to one the website has: Hebrew reads as English there (MUT-689 adds it). */
+export function landingLanguageOf(language: Language): LandingLanguage {
+  return language === 'ar' ? 'ar' : 'en';
+}
+
+/** Each language in its own name and script (MUT-686 D4/D16): fixed strings, never dictionary keys, so a person who cannot read the page can still find theirs. */
+export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = { ar: 'العربية', he: 'עברית', en: 'English' };
+/** The short labels of the header switch (ux.md): Hebrew is written in full, `עב` is not a word. */
+export const LANGUAGE_SHORT_NAMES: Readonly<Record<Language, string>> = { ar: 'عربي', he: 'עברית', en: 'EN' };
+
+/** Languages written right to left. */
+export function isRtlLanguage(language: Language): boolean {
+  return language === 'ar' || language === 'he';
+}
+
+/**
+ * Whether the browser's FIRST preferred language is Hebrew (`he`, or the legacy `iw`), matched on the primary subtag.
+ * A second-choice Hebrew never counts: an Arabic browser with Hebrew behind it stays Arabic (ADR-077).
+ */
+export function browserPrefersHebrew(nav: Pick<Navigator, 'languages' | 'language'> | undefined = typeof navigator === 'undefined' ? undefined : navigator): boolean {
+  if (!nav) return false;
+  const first = nav.languages?.[0] ?? nav.language;
+  if (!first) return false;
+  const primary = first.split('-')[0].toLowerCase();
+  return primary === 'he' || primary === 'iw';
+}
+
+/**
+ * The portal's opening language (MUT-686 D3): a link's `?lang`, a choice made in this browser, the last account's
+ * locale, a Hebrew browser, then Arabic. Each source counts only if the portal offers it (flag).
+ */
+export function resolvePortalLanguage(
+  sources: { linked?: Language | null; choice?: Language | null; account?: Language | null; browserHebrew?: boolean },
+  hebrew: boolean = hebrewUi,
+): Language {
+  const ok = (value: Language | null | undefined): Language | null => (value && isPortalLanguage(value, hebrew) ? value : null);
+  return ok(sources.linked) ?? ok(sources.choice) ?? ok(sources.account) ?? (hebrew && sources.browserHebrew ? 'he' : 'ar');
+}

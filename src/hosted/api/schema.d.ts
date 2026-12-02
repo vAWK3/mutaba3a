@@ -17698,7 +17698,7 @@ export interface paths {
                 query: {
                     from: string;
                     to: string;
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                 };
                 header?: never;
                 path?: never;
@@ -19726,7 +19726,7 @@ export interface paths {
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
                     to: string;
                     /** @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent. */
-                    lang?: "ar" | "en";
+                    lang?: "ar" | "en" | "he";
                     /** @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree. */
                     asOf?: string;
                 };
@@ -33870,7 +33870,7 @@ export interface components {
             receiptAi?: components["schemas"]["ReceiptAi"];
         };
         /** @enum {string} */
-        UserLocale: "en" | "ar";
+        UserLocale: "en" | "ar" | "he";
         MalafatSuggestions: {
             off: boolean;
             dismissed: components["schemas"]["MalafatMoment"][];
@@ -40731,7 +40731,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @enum {string} */
             stage: "ending-soon" | "ended" | "locking-soon";
             /** @description Whole days to the deadline the mail names, rounded up; null for `ended` */
@@ -40780,7 +40780,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** Format: date-time */
             renewsAt: string;
@@ -40827,7 +40827,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "first" | "reminder" | null;
@@ -40883,7 +40883,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             stripeSubscriptionId: string;
             /** @enum {string|null} */
             stage: "day-30" | "day-90" | null;
@@ -40934,7 +40934,7 @@ export interface components {
             userId: string;
             email: string;
             /** @enum {string} */
-            locale: "en" | "ar";
+            locale: "en" | "ar" | "he";
             /** @description Panels in the mail */
             profiles: number;
             /** @enum {string} */
@@ -41120,7 +41120,7 @@ export interface components {
              * @default ar
              * @enum {string}
              */
-            lang: "ar" | "en";
+            lang: "ar" | "en" | "he";
         };
         IssuingErased: {
             /** Format: uuid */
@@ -41490,7 +41490,7 @@ export interface components {
              * @description Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.
              * @enum {string}
              */
-            lang?: "ar" | "en";
+            lang?: "ar" | "en" | "he";
             /**
              * Format: date-time
              * @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.

@@ -13,6 +13,7 @@
  * Never import `bootLocalBackend` from this file directly: it is a
  * declaration only, with no value behind it.
  */
+import type { Language } from '../../lib/i18n/types';
 
 /** `fetch`'s shape: the portal's `request()` hands it the same `Request` it would send to the server. */
 export type LocalFetch = (request: Request) => Promise<Response>;
@@ -50,7 +51,7 @@ export interface CarryOverSummary {
 export interface CarryOverPrepareOptions {
   /** The names the carry-over has to make up, in the person's language. */
   labels: { noClient: string; defaultBusiness: string };
-  locale: 'ar' | 'en';
+  locale: Language;
   /** Ops done of total, while the old records go through the rules (R5). */
   onProgress?: (done: number, total: number) => void;
 }

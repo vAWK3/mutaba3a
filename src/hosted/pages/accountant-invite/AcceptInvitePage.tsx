@@ -18,7 +18,8 @@ import { useAdoptAccountLocale } from '../../i18n/HostedLanguageProvider';
 import { ME_KEY, meQuery } from '../../session/me';
 import { setMode, useMode } from '../../session/mode';
 import { useSignOut } from '../../session/useSignOut';
-import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref } from '../../terms';
+import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
+import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { CLIENT_BOOKS_KEY } from '../../data/clientBooksQueries';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
@@ -428,7 +429,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
         token,
         password,
         turnstileToken,
-        termsLocale: language === 'ar' ? 'ar' : 'en',
+        termsLocale: termsLanguageOf(language),
         clientRelease: TERMS_CLIENT_RELEASE,
         timezone: browserTimezone(),
         acceptedTermsVersion: terms.version,
@@ -532,6 +533,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
             ) : (
               t('hosted.setup.terms.link')
             )}
+            <TermsEnglishNote />
           </span>
         </label>
         {problem === 'terms' && <p className="hp-field-error">{t(terms.changed ? 'hosted.accountantInvite.signup.termsChanged' : 'hosted.setup.terms.required')}</p>}

@@ -1,8 +1,8 @@
 import { linkedLanguageOf } from '../../lib/i18n/linkLanguage';
-import type { Language } from '../../lib/i18n/types';
+import type { LandingLanguage } from '../../lib/i18n/languages';
 
-/** The languages the legal texts are written in (MUT-324). */
-export type LegalLanguage = Language;
+/** The languages the legal texts are written in (MUT-324): Arabic and English; a Hebrew reader gets the English text (MUT-686 D10). */
+export type LegalLanguage = LandingLanguage;
 
 /**
  * The `?lang` a link to /terms or /privacy names (MUT-324 review fix 1, MUT-356): the
@@ -10,4 +10,4 @@ export type LegalLanguage = Language;
  * Null when absent or not a language the texts are written in. One reader for every
  * link language (MUT-369): `linkedLanguageOf`.
  */
-export const legalLanguageOf: (search: string) => LegalLanguage | null = linkedLanguageOf;
+export const legalLanguageOf = (search: string): LegalLanguage | null => linkedLanguageOf(search) as LegalLanguage | null;

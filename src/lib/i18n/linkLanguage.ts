@@ -1,14 +1,14 @@
 import type { Language } from './types';
-
-const LANGUAGES: readonly Language[] = ['en', 'ar'];
+import { LANDING_LANGUAGES, PORTAL_LANGUAGES } from './languages';
 
 /**
  * The `?lang` a link names (MUT-324 review fix 1, MUT-356, MUT-369): the language of the page or app the person
- * came from. It wins for what the link opens and is never stored. Null when absent or not a language we write.
+ * came from. It wins for what the link opens and is never stored. Null when absent or not a language `allowed` offers:
+ * the website's (ar, en) by default, the portal's (MUT-686: he too, behind the flag) at its start.
  */
-export function linkedLanguageOf(search: string): Language | null {
+export function linkedLanguageOf(search: string, allowed: readonly Language[] = LANDING_LANGUAGES): Language | null {
   const lang = new URLSearchParams(search).get('lang');
-  return LANGUAGES.find((l) => l === lang) ?? null;
+  return allowed.find((l) => l === lang) ?? null;
 }
 
 interface LocationLike {
@@ -25,10 +25,10 @@ interface HistoryLike {
  * Reads a link's `?lang` once, at the portal's start, and takes it off the address (MUT-369 D15), so a reload after
  * the person switches language keeps their switch instead of the link's. Call before the router reads the URL.
  */
-export function takeLinkedLanguage(location: LocationLike = window.location, history: HistoryLike = window.history): Language | null {
+export function takeLinkedLanguage(location: LocationLike = window.location, history: HistoryLike = window.history, allowed: readonly Language[] = PORTAL_LANGUAGES): Language | null {
   const params = new URLSearchParams(location.search);
   if (!params.has('lang')) return null;
-  const language = linkedLanguageOf(location.search);
+  const language = linkedLanguageOf(location.search, allowed);
   params.delete('lang');
   const rest = params.toString();
   history.replaceState(history.state, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);

@@ -14,6 +14,7 @@ import { ProfileBanner } from '../../components/ProfileBanner';
 import { ACCOUNTANT_CUSTOMERS_KEY, useCreateCustomer, useReissueLink } from '../../data/accountantCustomersQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { countryName } from '../../data/countries';
+import { isPortalLanguage, LANGUAGE_NAMES, PORTAL_LANGUAGES } from '../../../lib/i18n/languages';
 import { DEFAULT_DESK_COUNTRY, DESK_COUNTRIES, deskCountryOf } from './deskCountries';
 import { TakeCardPane } from './TakeCardPane';
 
@@ -30,7 +31,7 @@ const schema = z.object({
   displayName: z.string().trim().min(1, 'hosted.desk.required'),
   profileName: z.string().trim().min(1, 'hosted.desk.required'),
   email: z.string().trim().min(1, 'hosted.desk.required').email('hosted.desk.invalidEmail'),
-  locale: z.enum(['ar', 'en']),
+  locale: z.enum(['ar', 'en', 'he']),
   country: z.enum(['PS', 'IL', 'JO']),
 });
 type Values = z.infer<typeof schema>;
@@ -51,7 +52,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
   // Synchronous: two quick clicks both pass validation before the mutation reports pending.
   const submitting = useRef(false);
 
-  const form = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { displayName: '', profileName: '', email: '', locale: language === 'ar' ? 'ar' : 'en', country: DEFAULT_DESK_COUNTRY } });
+  const form = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { displayName: '', profileName: '', email: '', locale: isPortalLanguage(language) ? language : 'ar', country: DEFAULT_DESK_COUNTRY } });
   const { register, handleSubmit, formState } = form;
 
   // The second pane takes focus, so a screen reader announces it.
@@ -208,8 +209,11 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
             {t('hosted.desk.addDrawer.language')}
           </label>
           <Select id={`${FORM_ID}-language`} {...register('locale')}>
-            <option value="ar">العربية</option>
-            <option value="en">English</option>
+            {PORTAL_LANGUAGES.map((option) => (
+              <option key={option} value={option}>
+                {LANGUAGE_NAMES[option]}
+              </option>
+            ))}
           </Select>
         </div>
         <div className="form-group">
