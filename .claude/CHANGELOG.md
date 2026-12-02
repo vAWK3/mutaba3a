@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-02 — Partner funnel analytics (MUT-582, epic MUT-579, contract 2.18.0, API patch)
+## 2026-12-02 — Partner funnel analytics (MUT-582, epic MUT-579, contract 2.18.0, API 1.240.0-mut582)
 Stacked on MUT-580. Release-only telemetry (ADR-236); nothing sends from debug, dev or QA.
 - **Contract 2.18.0:** `partner_link_opened` (portal, cookieless), `partner_signup_attributed` (`referred`), `partner_page_viewed`, `partner_link_copied` (`method` copy | share | qr). `referred` is an event property: no client keeps person profiles (deviation from the plan, recorded in `docs/analytics/README.md`).
 - **Guard:** the two signed-out events join `COOKIELESS_PORTAL_EVENTS`; portal helpers `trackPartnerLinkOpened`, `trackPartnerSignupAttributed`, `trackPartnerPageViewed`, `trackPartnerLinkCopied`.

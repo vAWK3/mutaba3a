@@ -2905,6 +2905,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your partner link and how many people it brought, by status (MUT-580)
+         * @description Only for an active partner (the `partner_program` feature, PARTNER_PROGRAM on); everyone else gets 404. The link is made on the first read. No names and no amounts.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link and the counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerView"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a partner, or the partner program is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/join/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a partner code opens a link now (public; never names the partner) (MUT-580)
+         * @description The /join page asks before it keeps the code for sign-up. `valid: false` for an unknown, rotated or malformed code, a partner who is no longer one, and while the partner program is off. Budget: the sign-in limiter per client address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Valid or not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JoinCodeCheck"];
+                    };
+                };
+                /** @description RATE_LIMITED: this client asked too often; details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/partners/referral-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: referrals with no first payment 90 days after they began become EXPIRED (Cloud Scheduler) (MUT-580)
+         * @description Bounded batches; a second run the same day moves nothing more. 404 while PARTNER_PROGRAM is off, after the job token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReferralSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The partner program is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/malafat/office": {
         parameters: {
             query?: never;
@@ -29607,6 +29780,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/accounts/{userId}/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account in the partner program: who referred them (source, status), and for a partner his link and counts (MUT-580) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The account’s partner facts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorAccountPartner"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/partner-link/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a partner a new code: the old link opens nothing from now on (audited) (MUT-580) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerLink"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/referral": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign the person to a partner, replacing any referral they have (source OPERATOR; audited with the reason) (MUT-580)
+         * @description The 90-day window runs from the account’s creation; a person who already paid stays PAYING. 422 VALIDATION_FAILED (`details.reason` NOT_A_PARTNER) when the named person is not an active partner, or SELF_REFERRAL when they are the same person.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorAssignReferralRequest"];
+                };
+            };
+            responses: {
+                /** @description The referral now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReferral"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed; NOT_A_PARTNER or SELF_REFERRAL */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/accounts/{userId}/referral/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void the person’s referral (reason OPERATOR; audited with the reason). The row stays, so no later link takes them (MUT-580) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorRemoveReferralRequest"];
+                };
+            };
+            responses: {
+                /** @description The referral now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReferral"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST, or RECENT_SIGN_IN_REQUIRED on a write (the passkey step-up) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, the partner program is off, or no such person (or, on rotate, not a partner) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/usage/prune": {
         parameters: {
             query?: never;
@@ -33833,6 +34286,8 @@ export interface components {
                 features: string[];
                 /** @enum {boolean} */
                 operator?: true;
+                /** @enum {boolean} */
+                partner?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
                 roles: components["schemas"]["AccountRoles"];
             };
@@ -34344,6 +34799,7 @@ export interface components {
             email: string;
             /** @enum {string} */
             status: "ACTIVE" | "PENDING_REVIEW";
+            referred?: boolean;
         };
         SetupLinkRedeemRequest: {
             token: string;
@@ -34381,6 +34837,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"] & unknown;
             turnstileToken: string;
+            partnerCode?: string;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -34398,6 +34855,32 @@ export interface components {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+        };
+        PartnerView: {
+            link: components["schemas"]["PartnerLink"];
+            counts: components["schemas"]["ReferralCounts"];
+        };
+        PartnerLink: {
+            /** @example 7K3QW9XH2M */
+            code: string;
+            /**
+             * Format: uri
+             * @example https://app.mtb3a.com/join/7K3QW9XH2M
+             */
+            url: string;
+        };
+        ReferralCounts: {
+            signedUp: number;
+            paying: number;
+            expired: number;
+            void: number;
+        };
+        JoinCodeCheck: {
+            valid: boolean;
+        };
+        ReferralSweepSummary: {
+            expired: number;
+            batches: number;
         };
         MalafatOffice: {
             host: string;
@@ -34440,6 +34923,7 @@ export interface components {
             acceptedTermsVersion?: string;
             defaultCurrency?: components["schemas"]["Currency"];
             timezone?: string;
+            partnerCode?: string;
         };
         AccountantGrant: {
             /** Format: uuid */
@@ -40417,6 +40901,41 @@ export interface components {
                 paid: boolean;
                 flagged: boolean;
             }[];
+        };
+        OperatorAccountPartner: {
+            referral: components["schemas"]["OperatorReferral"];
+            partner: {
+                active: boolean;
+                link: components["schemas"]["PartnerLink"] & unknown;
+                counts: components["schemas"]["ReferralCounts"];
+            };
+        };
+        OperatorReferral: {
+            /** Format: uuid */
+            partnerUserId: string | null;
+            partnerEmail: string | null;
+            source: components["schemas"]["ReferralSource"];
+            status: components["schemas"]["ReferralStatus"];
+            /** @enum {string|null} */
+            voidReason: "SELF" | "COLLEAGUE" | "OPERATOR" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+        } | null;
+        /** @enum {string} */
+        ReferralSource: "PARTNER_LINK" | "PROVISIONED" | "PILOT" | "OPERATOR";
+        /** @enum {string} */
+        ReferralStatus: "SIGNED_UP" | "PAYING" | "EXPIRED" | "VOID";
+        OperatorAssignReferralRequest: {
+            /** Format: uuid */
+            partnerUserId: string;
+            reason: string;
+        };
+        OperatorRemoveReferralRequest: {
+            reason: string;
         };
         UsagePruneSummary: {
             deleted: {
