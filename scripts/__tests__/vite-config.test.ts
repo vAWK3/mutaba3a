@@ -859,11 +859,11 @@ describe('vite.config', () => {
 
     // /hosted (the free-vs-hosted comparison) is retired: hosted is the only plan, and
     // its request form lives inline on the home page now (landing rewrite, MUT-186 superseded).
-    it('redirects /hosted straight to the homepage, ahead of the SPA catch-all', () => {
+    it('redirects /hosted straight to the homepage; no SPA catch-all, so other paths get the 404 page (MUT-691)', () => {
       const toml = readFileSync(repoPath('netlify.toml'), 'utf8');
       const hostedRule = toml.indexOf(`from = "/hosted"\n  to = "/"\n  status = 301`);
       expect(hostedRule).toBeGreaterThan(-1);
-      expect(hostedRule).toBeLessThan(toml.indexOf('from = "/*"'));
+      expect(toml).not.toContain('from = "/*"');
       expect(pluginNames(resolve('web').plugins)).not.toContain('mutaba3a:hosted-offer-html');
     });
   });
