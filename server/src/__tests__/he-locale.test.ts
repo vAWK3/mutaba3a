@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { payPageDay } from '../billing/checkout.js';
 import { CURRENT_TERMS, termsLocaleFor } from '../legal.js';
+// eslint-disable-next-line no-restricted-imports -- the Hebrew header names are the subject of this test, not the download
 import { EXPENSE_COLUMNS, INCOME_COLUMNS, SHEET_NAMES, SOURCE_LABELS, SUMMARY_COLUMNS, SUMMARY_LABELS, VAT_TREATMENT_LABELS, headersOf } from '../period-pack/columns.js';
 import { PERSONAL_PROFILE_NAME } from '../personal-profile.js';
 import { preferredLanguage } from '../routes/shared.js';

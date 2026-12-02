@@ -1,0 +1,415 @@
+[
+  {
+    "term": "Expense",
+    "he": "הוצאה",
+    "ruledOut": [
+      "עלות",
+      "תשלום יוצא"
+    ]
+  },
+  {
+    "term": "Income",
+    "he": "הכנסה",
+    "ruledOut": [
+      "רווח"
+    ]
+  },
+  {
+    "term": "Owed",
+    "he": "חוב פתוח",
+    "ruledOut": [
+      "חייבים",
+      "לקוחות חייבים"
+    ]
+  },
+  {
+    "term": "Overdue",
+    "he": "באיחור",
+    "ruledOut": [
+      "פיגור"
+    ]
+  },
+  {
+    "term": "Received",
+    "he": "התקבל",
+    "ruledOut": [
+      "נגבה",
+      "הגיע"
+    ]
+  },
+  {
+    "term": "Payment",
+    "he": "תשלום",
+    "ruledOut": [
+      "תשלומית"
+    ]
+  },
+  {
+    "term": "Refund",
+    "he": "החזר",
+    "ruledOut": [
+      "השבה"
+    ]
+  },
+  {
+    "term": "Balance",
+    "he": "יתרה",
+    "ruledOut": [
+      "מאזן"
+    ]
+  },
+  {
+    "term": "Total",
+    "he": "סה״כ",
+    "ruledOut": [
+      "סך הכל",
+      "סכום כולל"
+    ]
+  },
+  {
+    "term": "Amount",
+    "he": "סכום",
+    "ruledOut": [
+      "כמות כסף"
+    ]
+  },
+  {
+    "term": "Currency",
+    "he": "מטבע",
+    "ruledOut": [
+      "מטבע חוץ"
+    ]
+  },
+  {
+    "term": "VAT",
+    "he": "מע״מ",
+    "ruledOut": [
+      "מס ערך מוסף"
+    ]
+  },
+  {
+    "term": "Exchange rate",
+    "he": "שער חליפין",
+    "ruledOut": [
+      "שער המרה"
+    ]
+  },
+  {
+    "term": "Conversion",
+    "he": "המרה",
+    "ruledOut": [
+      "קונברסיה"
+    ]
+  },
+  {
+    "term": "Due date",
+    "he": "לתשלום עד",
+    "ruledOut": []
+  },
+  {
+    "term": "Reference",
+    "he": "אסמכתא",
+    "ruledOut": [
+      "רפרנס"
+    ]
+  },
+  {
+    "term": "Tax invoice",
+    "he": "חשבונית מס",
+    "ruledOut": [
+      "חשבונית מיסים",
+      "חשבונית מע״מ"
+    ]
+  },
+  {
+    "term": "Tax invoice-receipt",
+    "he": "חשבונית מס קבלה",
+    "ruledOut": [
+      "חשבונית מס/קבלה",
+      "חשבונית מס-קבלה"
+    ]
+  },
+  {
+    "term": "Receipt",
+    "he": "קבלה",
+    "ruledOut": [
+      "אישור תשלום",
+      "קבלת תשלום"
+    ]
+  },
+  {
+    "term": "Credit note",
+    "he": "חשבונית זיכוי",
+    "ruledOut": [
+      "הודעת זיכוי",
+      "תעודת זיכוי"
+    ]
+  },
+  {
+    "term": "Payment request",
+    "he": "דרישת תשלום",
+    "ruledOut": [
+      "בקשת תשלום"
+    ]
+  },
+  {
+    "term": "Allocation number",
+    "he": "מספר הקצאה",
+    "ruledOut": [
+      "מספר הקצאת",
+      "מספר אישור"
+    ]
+  },
+  {
+    "term": "Israel Invoices programme",
+    "he": "חשבוניות ישראל",
+    "ruledOut": []
+  },
+  {
+    "term": "Transaction account",
+    "he": "חשבון עסקה",
+    "ruledOut": []
+  },
+  {
+    "term": "Draft",
+    "he": "טיוטה",
+    "ruledOut": [
+      "דראפט"
+    ]
+  },
+  {
+    "term": "Original",
+    "he": "מקור",
+    "ruledOut": []
+  },
+  {
+    "term": "Cancelled",
+    "he": "בוטל",
+    "ruledOut": []
+  },
+  {
+    "term": "Statement",
+    "he": "דף חשבון",
+    "ruledOut": [
+      "דוח חשבון",
+      "תדפיס חשבון"
+    ]
+  },
+  {
+    "term": "Document number",
+    "he": "מס׳ מסמך",
+    "ruledOut": [
+      "מספר מסמך סידורי"
+    ]
+  },
+  {
+    "term": "Client",
+    "he": "לקוח",
+    "ruledOut": [
+      "קליינט"
+    ]
+  },
+  {
+    "term": "Vendor",
+    "he": "ספק",
+    "ruledOut": [
+      "מוכר"
+    ]
+  },
+  {
+    "term": "Firm",
+    "he": "עסק",
+    "ruledOut": [
+      "משרד",
+      "חברה",
+      "פירמה"
+    ]
+  },
+  {
+    "term": "Accountant",
+    "he": "רואה חשבון",
+    "ruledOut": [
+      "חשב",
+      "מנה\"ח"
+    ]
+  },
+  {
+    "term": "Licensed dealer",
+    "he": "עוסק מורשה",
+    "ruledOut": []
+  },
+  {
+    "term": "Exempt dealer",
+    "he": "עוסק פטור",
+    "ruledOut": []
+  },
+  {
+    "term": "Profile",
+    "he": "פרופיל",
+    "ruledOut": [
+      "תיק",
+      "חשבון משתמש"
+    ]
+  },
+  {
+    "term": "Group",
+    "he": "קבוצה",
+    "ruledOut": [
+      "אשכול",
+      "גוש"
+    ]
+  },
+  {
+    "term": "Category",
+    "he": "קטגוריה",
+    "ruledOut": [
+      "סיווג",
+      "תיוג"
+    ]
+  },
+  {
+    "term": "Plan",
+    "he": "מסלול",
+    "ruledOut": [
+      "תוכנית",
+      "חבילה"
+    ]
+  },
+  {
+    "term": "Account",
+    "he": "חשבון",
+    "ruledOut": []
+  },
+  {
+    "term": "Notes",
+    "he": "הערות",
+    "ruledOut": [
+      "הארות"
+    ]
+  },
+  {
+    "term": "Save",
+    "he": "שמירה",
+    "ruledOut": [
+      "שמור",
+      "שמרו"
+    ]
+  },
+  {
+    "term": "Cancel",
+    "he": "ביטול",
+    "ruledOut": [
+      "בטל"
+    ]
+  },
+  {
+    "term": "Delete",
+    "he": "מחיקה",
+    "ruledOut": [
+      "מחק",
+      "מחקו"
+    ]
+  },
+  {
+    "term": "Edit",
+    "he": "עריכה",
+    "ruledOut": [
+      "ערוך"
+    ]
+  },
+  {
+    "term": "Add",
+    "he": "הוספה",
+    "ruledOut": [
+      "הוסף"
+    ]
+  },
+  {
+    "term": "Send",
+    "he": "שליחה",
+    "ruledOut": [
+      "שלח"
+    ]
+  },
+  {
+    "term": "Share",
+    "he": "שיתוף",
+    "ruledOut": [
+      "שתף"
+    ]
+  },
+  {
+    "term": "Sign in",
+    "he": "התחברות",
+    "ruledOut": [
+      "כניסה",
+      "לוגין"
+    ]
+  },
+  {
+    "term": "Sign out",
+    "he": "התנתקות",
+    "ruledOut": [
+      "יציאה",
+      "לוגאאוט"
+    ]
+  },
+  {
+    "term": "Try again",
+    "he": "נסו שוב",
+    "ruledOut": [
+      "נסה שוב",
+      "נסי שוב",
+      "ניסיון חוזר"
+    ]
+  },
+  {
+    "term": "Undo",
+    "he": "ביטול פעולה",
+    "ruledOut": []
+  },
+  {
+    "term": "Done",
+    "he": "סיום",
+    "ruledOut": [
+      "גמרתי",
+      "הושלם בהצלחה"
+    ]
+  },
+  {
+    "term": "Next",
+    "he": "הבא",
+    "ruledOut": [
+      "המשך"
+    ]
+  },
+  {
+    "term": "Back",
+    "he": "חזרה",
+    "ruledOut": [
+      "חזור"
+    ]
+  },
+  {
+    "term": "Download",
+    "he": "הורדה",
+    "ruledOut": [
+      "דאונלוד"
+    ]
+  },
+  {
+    "term": "Loading",
+    "he": "נטען…",
+    "ruledOut": []
+  },
+  {
+    "term": "This link is no longer active",
+    "he": "הקישור הזה כבר לא פעיל",
+    "ruledOut": []
+  },
+  {
+    "term": "Not a tax document",
+    "he": "אינו מסמך מס",
+    "ruledOut": []
+  }
+]
