@@ -5001,6 +5001,10 @@ export interface ReceiptReadState {
   aiReadFailReason?: string | null;
   /** MUT-1009: the totals re-check's amounts and outcome (the edit rate by source); null when there was none. */
   aiRecheck?: AiRecheck | null;
+  /** MUT-1092: SHA-256 (lowercase hex) of the stored bytes, set by the server's read job; null before. Never on the wire. */
+  contentSha256?: string | null;
+  /** MUT-1092: the client's upload batch id; null for an upload sent without one. */
+  uploadBatchId?: string | null;
 }
 
 /**
@@ -5066,6 +5070,8 @@ export interface CreateExpenseReceiptInput {
   requestId: string | null;
   /** MUT-441: absent = PHOTO. */
   captureHint?: ReceiptCaptureHint;
+  /** MUT-1092: the upload batch the client says this belongs to. */
+  uploadBatchId?: string | null;
 }
 
 export interface ReceiptLibraryFilter {
@@ -5181,6 +5187,17 @@ export interface ExpenseReceiptRepository {
   claimRead(id: string, now: Date, leaseMs: number): Promise<ClaimReadResult>;
   /** MUT-441: give a PENDING receipt's lease back after a failure worth retrying, so the next try may claim at once. */
   releaseRead(id: string): Promise<void>;
+  /**
+   * MUT-1092: store a receipt's content hash, once: only while it is null (a second hash of the same bytes is a no-op,
+   * so a re-read never rewrites it). Never bumps `version` (a person's open edit stays current). True when written.
+   */
+  setContentHash(id: string, sha256: string): Promise<boolean>;
+  /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
+  getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
+  /**
+   * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
+   */
+  listUnhashed(limit: number, afterId?: string): Promise<ExpenseReceiptRecord[]>;
   /**
    * MUT-503 (D6): a read that found no file at `claimedKey` because the receipt moved since (its key is another now):
    * give the lease back and the attempt too, so the move costs no try. False, changing nothing, when the receipt still

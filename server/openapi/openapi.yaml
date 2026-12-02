@@ -9658,6 +9658,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        uploadBatchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.241.0-mut1092."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -9677,6 +9682,7 @@ components:
         - uploadedByUserId
         - createdAt
         - completedAt
+        - uploadBatchId
         - reading
     ReceiptFilingStatus:
       type: string
@@ -15692,6 +15698,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
             - description: What the device already read, when it read before uploading
+        batchId:
+          type: string
+          format: uuid
+          description: "MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.241.0-mut1092."
         capture:
           $ref: "#/components/schemas/ReceiptCapture"
       required:

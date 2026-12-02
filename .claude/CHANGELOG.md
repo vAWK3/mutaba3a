@@ -12,6 +12,10 @@
 - **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
 - **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
 - **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
+## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.241.0-mut1092) — UNTESTED
+- `ExpenseReceipt.contentSha256` (shared with MUT-1067) and `uploadBatchId` (migration `20261203090000_mut1092_receipt_hash_batch`, additive). The server hashes the stored bytes in the read job's one download, or in a `phase: 'hash'` job for receipts no OCR read is coming for (also an expense's receipt on complete); never client-supplied, never on the wire or a log.
+- `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
+- Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
 
 ## 2026-12-02 — The operator makes the partner terms final, no deploy (MUT-1065, epic MUT-579, API 1.240.0-partner) — UNTESTED
 **Why (Basel, 2026-12-02):** the partner program ships ON, but no accountant is a partner until his adviser approves the terms; after that meeting the operator must make the current terms final on the spot. **Migration `20261202170000_mut1065_partner_terms_status`** (additive). Code only: nothing run but `openapi:generate` and `hosted:types`.

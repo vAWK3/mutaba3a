@@ -412,3 +412,8 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - `EMAIL_RECEIPTS` stays unset (off) in production until MUT-1080 stage 1; with it off every `/v1/receipt-email` route answers 404. `EMAIL_RECEIPTS_ALL_PAID` is stage 3 only.
 - New plan-limit field `emailReceiptsPerMonth` (code defaults Starter 0, Solo 50, Business 200, Firm 1000); the operator console's plan-limits table needs its label (portal follow-up with MUT-1075).
 - No DNS, Cloudflare or mail-route change here: those are MUT-1073 / MUT-1080, on Basel's go.
+## MUT-1092: receipt content hash and upload batch id (API 1.241.0-mut1092, epic MUT-1055)
+- **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
+- **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
+- **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
+- **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
