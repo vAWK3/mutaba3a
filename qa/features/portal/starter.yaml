@@ -14,8 +14,9 @@ features:
   - id: starter-billing
     title: On Starter, Billing is a normal state with this month's documents and scans, the plan's lines and See plans
     tier: secondary
-    tickets: [MUT-731]
+    tickets: [MUT-731, MUT-754]
     paths:
+      - src/hosted/components/MeterRow.tsx
       - src/hosted/components/BillingDrawer.tsx
       - src/hosted/data/billingView.ts
       - src/hosted/i18n/en.json
@@ -26,7 +27,7 @@ features:
       - With 2 of 3 documents and 11 of 12 scans, open Billing again
       - Open Billing in Arabic
     expect:
-      - The drawer says Active and "You're on Starter, free", "1 of 3 documents", "7 of 12 scans", the reset day, Starter's three lines, and See plans; no Upgrade to Solo
+      - The drawer says Active and "You're on Starter, free", Documents this month 1 of 3, Scans this month 7 of 12, the reset day, Starter's three lines, and See plans; no Upgrade to Solo
       - The meters turn butter with what is left, and Upgrade to Solo shows under them
       - It reads «أنت على خطة البداية المجانية», right to left
   - id: starter-invoice-cap
