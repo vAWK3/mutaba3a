@@ -37,7 +37,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed-reminder': { daysLeft: 5, readOnlyAfter: true, starterAfter: false, updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
   'comeback-offer': {
     stage: 'day-30', firstMonth: 1900, listMonth: 2900, firstYear: null, listYear: null, currency: 'ILS',
-    subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t', plan: null,
+    subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
   },
   'accountant-invite': { ownerName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 } },
   'sign-in-code': { code: '123456', validMinutes: 10 },
