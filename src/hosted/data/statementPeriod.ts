@@ -27,8 +27,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const pad = (n: number) => String(n).padStart(2, '0');
 export const lastDayOf = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 export const monthKey = (year: number, month: number) => `${year}-${pad(month)}`;
-const yearOf = (day: string) => parseInt(day.slice(0, 4), 10);
-const monthOf = (day: string) => parseInt(day.slice(5, 7), 10);
+const yearOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCFullYear();
+const monthOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCMonth() + 1;
 
 export const isDay = (value: string) => DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
