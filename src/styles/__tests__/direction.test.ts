@@ -74,11 +74,10 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
-  'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 6 }, // MUT-1020: codes, links and amounts read left to right
+  'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/partnerLabels.tsx': { ltr: 2 }, // MUT-1020: money and codes read left to right
   'src/pages/landing/help/HelpArticlePage.tsx': { rtl: 1 }, // MUT-692: the page offered in Arabic reads right to left
   'src/pages/landing/help/HelpLayout.tsx': { ltr: 1 }, // MUT-692: the language links read left to right
-  'src/hosted/components/ledger/StatementPeriod.tsx': { ltr: 1 }, // MUT-803: the From and To day inputs read left to right in any language
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating
   'src/hosted/components/CodeReveal.tsx': { ltr: 1 }, // MUT-770: the claim code, LTR in both languages (codes are LTR)
@@ -127,7 +126,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/twoFactor/TwoFactorDrawer.tsx': { ltr: 4 }, // MUT-710: the password, the app's key, the code fields, the recovery codes
   'src/hosted/twoFactor/TwoFactorFields.tsx': { ltr: 2 }, // MUT-710: the code and the recovery code
   'src/hosted/components/CloseAccountDrawer.tsx': { ltr: 2 }, // the password, and the address being closed inside the sentence (MUT-333)
-  'src/hosted/components/FilterControls.tsx': { ltr: 1 }, // date input
   'src/pages/landing/components/HostedRequestForm.tsx': { ltr: 2 }, // email, phone
   // A′: Expenses' "coming up" amounts, left to right before MUT-109 and kept so (brief D2)
   // C: amount inputs and their currency groups

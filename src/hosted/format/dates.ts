@@ -8,7 +8,6 @@ import type { Language } from '../../lib/i18n/types';
  * an instant is shown in the viewer's own (device) time zone, never the profile's.
  */
 
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MISSING = '—';
 
 /**
@@ -25,10 +24,8 @@ export function todayLocalISO(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function formatDay(value: string | null | undefined, language: Language): string {
-  if (!value || !CALENDAR_DATE.test(value)) return MISSING;
-  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
-}
+/** A calendar date as the portal shows it (one helper for the portal and the shared date input, src/lib/dates.ts). */
+export { formatDay } from '../../lib/dates';
 
 /** An instant as a day in the viewer's local time zone (Basel, 2026-11-29: never the profile's zone). */
 export function formatInstant(value: string | null | undefined, language: Language): string {

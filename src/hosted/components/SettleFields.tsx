@@ -3,6 +3,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import type { PaymentMethod } from '../api/client';
 import { PAYMENT_METHODS } from './incomeForm';
+import { DateInput } from '../../components/ui/DateInput';
 
 /**
  * The fields every Record payment drawer shares (MUT-1025): Paid on (today, backdated, never future), Method and
@@ -43,7 +44,7 @@ export function SettleFields({ idPrefix, today, paidAt, onPaidAtChange, dateMess
           <label className="form-label" htmlFor={`${idPrefix}-date`}>
             {t('hosted.settle.paidOn')}
           </label>
-          <input id={`${idPrefix}-date`} type="date" className="input" max={today} value={paidAt} onChange={(event) => onPaidAtChange(event.target.value)} />
+          <DateInput id={`${idPrefix}-date`} className="input" max={today} value={paidAt} onChange={(event) => onPaidAtChange(event.target.value)} />
           {dateMessage && <p className="form-error">{dateMessage}</p>}
         </div>
 

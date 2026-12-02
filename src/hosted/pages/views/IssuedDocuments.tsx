@@ -17,6 +17,7 @@ import { openPdf, useCancelPaymentRequest, useIssuedDocument, useIssuedDocuments
 import { useIssuer } from '../../data/issuingQueries';
 import { useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
+import { formatDay, formatInstant } from '../../format/dates';
 import { profileKey, useWritableFor } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { parseAmountToMinor } from '../../../lib/utils';
@@ -151,7 +152,7 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
                   </Link>
                 </td>
                 {!customerId && <td dir="auto">{customerName(doc)}</td>}
-                <td>{doc.documentDate}</td>
+                <td>{formatDay(doc.documentDate, language)}</td>
                 <td>
                   <DocStatus doc={doc} />
                 </td>
@@ -279,7 +280,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
         </div>
         <div>
           <dt>{t('hosted.issue.colDate')}</dt>
-          <dd>{d.documentDate}</dd>
+          <dd>{formatDay(d.documentDate, language)}</dd>
         </div>
         <div>
           <dt>{t('hosted.issue.gross')}</dt>
@@ -327,7 +328,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           )}
           {d.paymentRequest.cancellation && (
             <p data-testid="payment-request-cancelled">
-              {t('hosted.issue.paymentRequest.cancelledLine', { number: d.paymentRequest.cancellation.displayNumber, date: d.paymentRequest.cancellation.cancelledAt.slice(0, 10) })}
+              {t('hosted.issue.paymentRequest.cancelledLine', { number: d.paymentRequest.cancellation.displayNumber, date: formatInstant(d.paymentRequest.cancellation.cancelledAt, language) })}
               {d.paymentRequest.cancellation.reason ? ` · ${d.paymentRequest.cancellation.reason}` : ''}
             </p>
           )}

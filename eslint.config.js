@@ -51,6 +51,10 @@ const DATE_LOCALE_SYNTAX = [
     `${call}[arguments.0.type='ConditionalExpression'][arguments.0.alternate.value=${ARABIC_LITERAL}]`,
   ]).map((selector) => ({ selector, message: 'Format Arabic dates with getLocale(language) from lib/i18n/core (MUT-587): Levantine months, Latin digits.' })),
   { selector: 'TemplateElement[value.raw=/-u-nu-/]', message: "Use getLocale(language) as it is: its Arabic tag already sets Latin digits, and a second -u-nu- throws (MUT-587)." },
+  {
+    selector: "JSXOpeningElement[name.name='input'] > JSXAttribute[name.name='type'][value.value=/^(date|datetime-local)$/]",
+    message: 'Use DateInput (src/components/ui/DateInput) or <Input type="date">: a native date input writes the browser\'s language, not the page\'s.',
+  },
 ]
 /** The server modules src/hosted/local may import (ADR-097 §9). Everything they import in turn is the server's business. */
 const LOCAL_SERVER_ALLOWLIST = [

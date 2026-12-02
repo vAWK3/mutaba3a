@@ -312,3 +312,39 @@ test('Arabic: dates name the Levantine months (كانون الثاني, not ين
     await expectLevantineDates(page, 'ar-portal-closing-day');
   });
 });
+
+/** The date field's shown text and where its icon sits, read from the browser (the native text must be invisible). */
+async function readDateField(page: Page, id: string) {
+  return page.locator(`#${id}`).evaluate((input) => {
+    const wrap = input.closest('.date-input')!;
+    const face = wrap.querySelector('.date-input-face')!;
+    const icon = wrap.querySelector('.date-input-icon')!.getBoundingClientRect();
+    const box = input.getBoundingClientRect();
+    return {
+      value: (input as HTMLInputElement).value,
+      face: (face.textContent ?? '').replace(/[‎‏]/g, ''),
+      nativeText: getComputedStyle(input).color,
+      icon: icon.left - box.left < box.right - icon.right ? 'left' : 'right',
+    };
+  });
+}
+
+test('A date field shows its day in the portal’s language, never the browser’s', { tag: '@portal.direction.date-fields' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+
+  await step('Open a new expense in Arabic and set its date to 24 November 2026: it reads 24/11/2026, icon on the left', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'ar');
+    await page.locator('#expense-date').fill('2026-11-24');
+    await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText(/24.?\/11.?\/2026/);
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
+    await attachScreenshot(page, 'ar-portal-date-field');
+  });
+
+  await step('Open a new expense in English and set the same date: it reads Nov 24, 2026, icon on the right', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'en');
+    await page.locator('#expense-date').fill('2026-11-24');
+    await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText('Nov 24, 2026');
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
+    await attachScreenshot(page, 'en-portal-date-field');
+  });
+});

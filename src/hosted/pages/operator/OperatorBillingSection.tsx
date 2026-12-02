@@ -16,6 +16,7 @@ import { OperatorConfirm, StepUpFailureBanner, useOperatorRun } from '../../oper
 import { isCohort } from '../../operator/pilot';
 import { isolated } from '../../operator/text';
 import { dayText } from '../../operator/time';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * MUT-462 (design 5A, 14A): the account's billing grants, newest first, each with where it stands; an active one revokes
@@ -261,9 +262,8 @@ function GrantDrawer({ account, stepUpUntil, onClose }: { account: OperatorAccou
               {t('hosted.operator.billing.noEnd')}
             </Button>
           </span>
-          <input
+          <DateInput
             id={`${formId}-day`}
-            type="date"
             className="input"
             value={day}
             aria-invalid={Boolean(errors.day)}
