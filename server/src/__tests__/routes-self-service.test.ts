@@ -471,7 +471,7 @@ describe('GET /v1/self-service (MUT-368, D1)', () => {
 
   it('defaults to both doors closed (absent options are a server with mail off)', async () => {
     const h = harness({ signupEnabled: false });
-    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false });
+    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false });
   });
 
   it('says whether the free Starter plan is on (STARTER_PLAN), so the landing describes it only once it is', async () => {
