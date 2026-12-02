@@ -90,7 +90,7 @@ export function adminPlanLimitsRoutes(store: Pick<LedgerStore, 'planLimits'>, op
       summary: 'Change plan limits',
       description:
         'MUT-950: name only the limits that change. A value above the one in force takes effect now; below it, from the first instant of the next Asia/Jerusalem month. ' +
-        'Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners above 0), now or when an announced change lands.',
+        'Naming the value in force cancels an announced change. 422 lists every plan and field that breaks the rules (out of order across Starter ≤ Solo ≤ Business ≤ Firm, outside 0–1,000,000, under 1 for businesses, documents or scans, Starter partners or AI reads above 0), now or when an announced change lands.',
       request: { body: { content: { 'application/json': { schema: PlanLimitsPatchRequestSchema } }, required: true } },
       responses: {
         200: { description: 'What was written, and the limits now', content: { 'application/json': { schema: AdminPlanLimitsAppliedSchema } } },

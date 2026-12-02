@@ -2505,7 +2505,8 @@
         },
         "meter": {
           "documents": "Documents",
-          "scans": "Scans"
+          "scans": "Scans",
+          "ai_reads": "AI reads"
         },
         "level": {
           "ok": "OK",

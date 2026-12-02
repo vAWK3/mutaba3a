@@ -1,6 +1,6 @@
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS, type FreePlanName, type PlanName } from '../billing/plans.js';
-import type { UsageMeter, UsagePlan } from './kinds.js';
+import type { PlanUsageMeter, UsageMeter, UsagePlan } from './kinds.js';
 
 /**
  * MUT-733 (ADR-293): what a stamp carries about the paid caps: PAID_HARD_CAPS, and the meter the over-cap gift lifts
@@ -8,7 +8,7 @@ import type { UsageMeter, UsagePlan } from './kinds.js';
  */
 export interface CapRule {
   paidHardCaps: boolean;
-  giftMeter: UsageMeter | null;
+  giftMeter: PlanUsageMeter | null;
   /** The gift can still be offered (a refusal says `gift: 'available'`). */
   giftAvailable: boolean;
 }
@@ -18,7 +18,7 @@ export interface CapRule {
  * row, and `hardCapOf`, the cap a metered write passes to the counter (only the plans that refuse at the cap).
  */
 
-const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth'>> = { DOCUMENTS: 'documentsPerMonth', SCANS: 'scansPerMonth' };
+const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth'>> = { DOCUMENTS: 'documentsPerMonth', SCANS: 'scansPerMonth', AI_READS: 'aiReadsPerMonth' };
 
 function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
   return Object.hasOwn(PLAN_LIMITS, plan);
@@ -37,6 +37,9 @@ export function capOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = P
  * at it (HARD_CAP_PLANS: Starter), else null (counted, never refused; MUT-733 adds the paid plans).
  */
 export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | null, table: LimitsTable = PLAN_LIMITS): number | null {
+  // MUT-1013 (Basel, 2026-12-02): AI reads are a hard cap on every plan with limits, whatever PAID_HARD_CAPS, a pilot
+  // or the over-cap gift say. A plan with no row (Malafat, none, legacy Freelancer) gets no AI reading at all (the gate).
+  if (meter === 'AI_READS') return capOf(plan, meter, table);
   if (HARD_CAP_PLANS.has(plan)) return capOf(plan, meter, table);
   // MUT-733: Solo and Business with PAID_HARD_CAPS on, except the meter the gift lifts this month.
   if (rule?.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) && rule.giftMeter !== meter) return capOf(plan, meter, table);
@@ -62,16 +65,16 @@ export function levelOf(used: number, limit: number | null): UsageLevel {
   return 'ok';
 }
 
-export interface MeterView {
-  meter: Lowercase<UsageMeter>;
+export interface MeterView<M extends UsageMeter = UsageMeter> {
+  meter: Lowercase<M>;
   used: number;
   limit: number | null;
   level: UsageLevel;
 }
 
-export function meterView(meter: UsageMeter, used: number, plan: UsagePlan, table: LimitsTable = PLAN_LIMITS): MeterView {
+export function meterView<M extends UsageMeter>(meter: M, used: number, plan: UsagePlan, table: LimitsTable = PLAN_LIMITS): MeterView<M> {
   const limit = capOf(plan, meter, table);
-  return { meter: meter.toLowerCase() as Lowercase<UsageMeter>, used, limit, level: levelOf(used, limit) };
+  return { meter: meter.toLowerCase() as Lowercase<M>, used, limit, level: levelOf(used, limit) };
 }
 
 /** A stock limit of the plan (businesses owned, partners on a business), or null where the plan has no row. */
@@ -83,13 +86,13 @@ export interface UsageView {
   month: string;
   resetsOn: string;
   plan: UsagePlan;
-  meters: MeterView[];
+  meters: MeterView<PlanUsageMeter>[];
   businesses: { used: number; limit: number | null };
   partners: { limit: number | null };
 }
 
 /** GET /v1/billing's `usage`: this month's counters against the payer's limits. Pure. */
-export function usageView(input: { month: string; resetsOn: string; plan: UsagePlan; counts: Readonly<Record<UsageMeter, number>>; businessesOwned: number; limits?: LimitsTable }): UsageView {
+export function usageView(input: { month: string; resetsOn: string; plan: UsagePlan; counts: Readonly<Record<PlanUsageMeter, number>>; businessesOwned: number; limits?: LimitsTable }): UsageView {
   const table = input.limits ?? PLAN_LIMITS;
   return {
     month: input.month,

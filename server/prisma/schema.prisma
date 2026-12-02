@@ -396,6 +396,14 @@ model User {
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
+  /// MUT-1013 (epic MUT-1006): AI receipt reading, per person, default off. On = a consent time and the consent version
+  /// it was given under (receipts/ai/consent.ts); off clears both. A consent under an older version reads as off.
+  receiptAiConsentAt              DateTime?
+  receiptAiConsentVersion         String?    @db.VarChar(16)
+  /// MUT-1013: the consent version under which the person answered the review's offer "Not now"; NULL = never.
+  receiptAiOfferDismissedVersion  String?    @db.VarChar(16)
+  /// MUT-1013 (Basel 2026-12-02): when the one-time read of the last 30 days' waiting receipts ran; NULL = never.
+  receiptAiBackfilledAt           DateTime?
   createdAt                       DateTime
   updatedAt                       DateTime
 

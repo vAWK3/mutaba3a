@@ -1,61 +1,66 @@
-# MUT-1006 Receipt AI fallback: UX, IA and flows
+# MUT-1006 Receipt AI fallback: UX, IA and flows (chosen design)
 
-ux-architect, 2026-12-02. Wireframes: `wireframes.html` (same folder; toggles A/B/C, عربي/English, light/dark; steps 1–10 clickable).
-Inputs: Basel's decisions of 2026-12-02 (not reopened), `research.md` (Haiku, snippets only), `ReceiptReview.tsx`, `receipt_review_sheet.dart` (ReviewMark none/read/check/needed/vendor), `YouApp.tsx` + `RowSwitch`, phone `settings_screen.dart`, DESIGN.md rows and autofill motion.
+ux-architect, 2026-12-02. Wireframes: `wireframes.html` (same folder; عربي/English, light/dark; steps 1–10 clickable).
+Basel's pick (his words): "A as always, but B as the one-line offer". That means a quiet switch under You, plus a one-line offer in the review the moment OCR leaves a gap.
+Inputs: Basel's decisions of 2026-12-02, `research.md`, `ReceiptReview.tsx`, `receipt_review_sheet.dart` (ReviewMark none/read/check/needed/vendor), `YouApp.tsx` + `RowSwitch`, phone `settings_screen.dart`, DESIGN.md.
 
 ## 1. Information architecture
 
 | Object | ar | en | he (portal) |
 |---|---|---|---|
 | The setting | قراءة الإيصالات بالذكاء الاصطناعي | Read receipts with AI | קריאת קבלות בבינה מלאכותית |
-| A field the AI filled | (hint) من الذكاء الاصطناعي — تحقّق منه | From AI — check it | מבינה מלאכותית — כדאי לבדוק |
-| A category the AI picked | (hint) مقترحة | Suggested | מוצעת |
+| The offer | اقرأ الناقص بالذكاء الاصطناعي | Fill the gaps with AI | השלמת החסר בבינה מלאכותית |
 | The monthly cap | قراءات هذا الشهر | This month's AI reads | קריאות החודש |
 
-No new page, no new nav item. One setting (per person, server-side, shared by all devices), two field hints, one cap line.
+One setting: per person, stored on the server, shared by every device. One offer, answered once. There is no new page, nav item, hint or icon.
 
 Where it lives:
-- **Portal:** You › App › التفضيلات / Preferences, a `RowSwitch` under "Share anonymous usage" (same group, same pattern: an opt-in about data leaving). `sub` holds the consent line and, when on, the month's count.
-- **Phone:** Settings › الخصوصية / Privacy, a `SwitchListTile` under the usage switch (the phone's existing home for "share usage").
-- **iPad:** the phone's settings and review sheet at iPad width; nothing differs materially, so no separate iPad layout.
-- **Not on:** home (no totals, no promos), the receipts list (except alternative C's cap line), signed-out local mode (no server: nothing is shown).
-
-Entry points (recommended B): (1) the review of a receipt OCR left incomplete, the moment the gap is in front of them; (2) the switch under You/Settings, to turn it off or on later.
+- **Portal:** You › App › التفضيلات / Preferences. It is a `RowSwitch` under "Share anonymous usage", the same kind of choice in the same place. `sub` holds the consent line. When the switch is on, `sub` also holds the month's count, or the cap line at the cap.
+- **Phone:** Settings › الخصوصية / Privacy, a `SwitchListTile` under the usage switch. The rows match the portal's.
+- **Review (portal drawer, phone sheet):** the one-line offer, only when the conditions in §3.1 hold.
+- **iPad:** the phone's settings and review sheet at iPad width. Nothing differs materially, so it has no separate layout.
+- **Never on:** home, the receipts list, signed-out local mode, Starter.
 
 ## 2. Journey
 
-**First time (Solo plan, phone).** Pays for groceries for a client meeting at שופרסל, snaps the receipt from the Add tab. The review sheet says "2 to fill": vendor and total are empty, date is read. Under the header, one line: «اقرأ الناقص بالذكاء الاصطناعي» with [اقرأ] and the consent line. Taps اقرأ. The two rows shimmer for a few seconds, then fill: שופרסל and 184.90, each marked «ذكاء اصطناعي · تحقّق»; category shows ضيافة, «مقترحة». Glances at the photo, approves. Next week on the portal the setting is already on (same account).
+**First time (Solo plan, phone).** They pay at שופרסל for a client meeting and snap the receipt from the Add tab. The review says "2 to fill": vendor and total are empty, and the date was read. Under the header is one line: «اقرأ الناقص بالذكاء الاصطناعي», with [اقرأ] [ليس الآن] and the consent line. They tap اقرأ. The two empty rows shimmer, then fill with שופרסל and 184.90, each marked «تحقّق» like any unsure reading. The category shows ضيافة with a quiet ✓. They glance at the photo and approve. The next week, the portal has it on already.
 
-**Hundredth time.** Receipts arrive mostly complete; when OCR misses, the review simply opens a moment later with the gaps filled and marked. They never see the offer again. Once a month, if they hit the cap, one muted line says when it resets; they type the missing total by hand as before.
+**Hundredth time.** Gaps fill by themselves a moment after the review opens, and they look like any other reading. They never see the offer again. If they reach the cap, the review simply leaves the gaps (fields «مطلوب»), and the line with the reset date is under You.
 
-## 3. Flows and edges (recommended B)
+## 3. Flows and edges
 
-1. **Offer → on.** Paid plan, setting off, offer never answered, OCR left ≥1 of date/total/vendor empty (or total low-confidence). Review shows the offer above the fields. [اقرأ] = consent: server stores `aiReading=on` (+ consent timestamp, sub-processor version), reads this receipt. [ليس الآن] = stores `offerAnswered`, offer never shows again on any device. Both stay reversible under You.
-2. **Reading.** Header «جارٍ قراءة الإيصال…» (existing string, no new one: the person doesn't need to know which engine). Only the empty fields shimmer; filled fields stay editable. Approve is disabled only while a field it needs is still reading.
-3. **Filled.** AI values land only in fields still empty and untouched, with the existing autofill underline (MUT-775 motion) and the AI hint. A low-confidence total the person hasn't touched is replaced in place (French bill: OCR read "Total HT 68,00", AI puts 74.80 TTC); its hint changes from «من الإيصال — تحقّق منه» to the AI hint. If the person is typing in a field, it is never replaced.
-4. **Category.** Vendor known → last category, existing «آخر فئة لهذا المورّد». Vendor new → AI picks one of the profile's own categories, hint «مقترحة». No match → field stays empty (never creates one).
-5. **Approve.** Same as today. Hints disappear once filed; source is kept on the record for audit, not shown.
-6. **Failed / timeout.** OCR result stands. No line, no error, no retry button (silent per decision). The empty fields show «مطلوب» as today.
-7. **At cap.** OCR result stands; one muted line where the offer would be: «انتهت قراءات هذا الشهر · تتجدّد 1 كانون الثاني». The You row says the same. No upsell, no badge.
-8. **Turned off.** Switch under You. Takes effect on the next receipt; a reading already running finishes. The offer does not come back.
-9. **Starter.** No row under You, no offer, no hints. Signed-out local mode: same.
-10. **Downgraded to Starter while on.** Reading stops at once; the row disappears; the stored choice is kept, so upgrading again brings it back on without asking (consent already given; the sub-processor named didn't change). If the sub-processor changes, the stored consent is void and the offer shows again.
-11. **Second device.** Setting and `offerAnswered` are server-side; the phone and portal agree. An offer answered on one device is gone on the other at next load.
-12. **Accountant uploading to a client's books.** The uploader's choice counts; the plan and the cap are the client organization's, whose books the receipt is in (planner, 2026-12-02). The client sees AI hints on fields in review like any other. Privacy (planner): Google Cloud (Vertex AI) is MTB3A's own optional sub-processor in the one MTB3A privacy policy every account accepts, so the client's terms already name it.
-13. **Offline phone.** Capture queues as today; reading (OCR then AI) happens when the server gets the image. The offer can only appear in a review that has OCR results, so it never shows offline.
-14. **Undo.** Every AI value is an ordinary editable field; clearing it is the undo. No confirmation anywhere.
+1. **Offer.** It shows when all of these hold:
+   - the plan is paid;
+   - the switch is off;
+   - the offer is unanswered for the current consent version;
+   - OCR left date, total or vendor empty, or read the total with low confidence.
+
+   The AI is off, so the cap never applies here. [اقرأ] is the consent: the server stores `on`, the consent version and the time, and then reads this receipt. [ليس الآن] stores `offerAnswered` and hides the offer on every device. Either answer can be changed later with the switch.
+2. **Switch.** Off to on from You is also consent, with the consent line beside it. The next incomplete receipt is read; past receipts are not re-read.
+3. **Reading.** The header shows «جارٍ قراءة الإيصال…» (an existing string). Only the empty fields shimmer, and the rest stay editable. Approve waits only on a field it needs.
+4. **Filled.** AI values go only into fields that are still empty and untouched. They carry the same hint as an unsure OCR value, «من الإيصال — تحقّق منه». The phone uses the `check` mark. There is no source label and no underline.
+5. **Total replaced.** OCR read the French bill's "Total HT 68,00" with low confidence, and the person hasn't touched it. The AI puts 74.80 (TTC) in its place, and the hint stays «تحقّق منه». A field the person is editing is never replaced.
+6. **Category.** For a known vendor, the last category is used, with the existing «آخر فئة لهذا المورّد» and the MUT-775 underline. For a new vendor, the AI picks one of the profile's categories. It looks like any prefilled field: «من الإيصال», the same underline on the portal, a ✓ on the phone. If nothing matches, the field stays empty. The AI never creates a category.
+7. **Failed or timeout.** The OCR result stands silently. Empty fields show «مطلوب», as today.
+8. **At cap.** The review stays silent, and the offer never shows. Under You: «انتهت قراءات هذا الشهر · تتجدّد 1 كانون الثاني». The cap counts per calendar month and resets on the 1st.
+9. **Turned off.** It takes effect on the next receipt; a reading already running finishes. The offer does not come back.
+10. **Starter.** There is no row, no offer, and no change in the review.
+11. **Downgraded to Starter while on.** Reading stops, the row disappears, and the choice is kept. Upgrading brings it back on.
+12. **New consent version (sub-processor changes).** The switch turns off until the person agrees. The offer shows again at the next incomplete receipt, and the switch under You shows the new consent line.
+13. **Second device.** The setting, `offerAnswered` and the consent version are server-side, so the phone and portal agree at the next load.
+14. **Accountant uploading to a client's books.** The uploader's opt-in counts. The plan and the cap belong to the client organisation whose books the receipt is in. The consent line is the same, since MTB3A has one privacy policy. A Starter client's books: no AI and no offer, even for a paid accountant.
+15. **Offline phone.** Capture queues as today. The offer needs OCR results, so it never shows offline.
+16. **Undo.** Every value is an ordinary editable field, so clearing it is the undo. There are no confirmations.
 
 ## 4. State inventory
 
 | Screen | States |
 |---|---|
-| You › App (portal) / Settings › Privacy (phone) | Starter or signed out: no row · Off: switch off, consent line · On: switch on, consent line + «37 من 100 هذا الشهر» · On at cap: consent + cap line · Saving: switch busy (`RowSwitch busy`) · Save failed: switch returns, existing toast |
-| Review (portal drawer / phone sheet) | OCR complete: unchanged · OCR incomplete, AI off, offer unanswered (paid): offer line · Same, offer answered or Starter: unchanged · Reading: «جارٍ قراءة الإيصال…», empty fields shimmer · Filled: AI hints + underline · Total replaced · Category suggested · At cap: cap line · AI failed: unchanged (fields «مطلوب») · Filed: existing done state |
-| Receipts list / home | No change in B (no badges, no totals) |
+| You › App (portal) and Settings › Privacy (phone) | Starter or signed out: no row. Off: switch off with the consent line. On: switch on, consent line and «37 من 100 هذا الشهر». On at cap: consent line and the cap line. New consent version: switch off with the new consent line. Saving: `RowSwitch busy`. Save failed: switch returns, existing toast. |
+| Review (portal drawer and phone sheet) | OCR complete: unchanged. Gap, switch off, offer unanswered, paid: offer line. Gap, offer answered or Starter: unchanged. Reading: «جارٍ قراءة الإيصال…» with empty fields shimmering. Filled or total replaced: «تحقّق منه» hints. Category suggested: like a prefilled field. At cap, or AI failed: unchanged, fields «مطلوب». Filed: existing done state. |
+| Receipts list and home | No change. |
 
-Phone marks: AI fields use the existing `check` mark (butter) with the label «ذكاء اصطناعي · تحقّق» / "AI · Check"; the AI category uses the `vendor` mark style (lavender) with «مقترحة». Portal: hint in `--text-label`, `check` tone as today's unsure hint. No new colour role.
-
-## 5. Copy deck
+## 5. Copy deck (new strings only)
 
 | Key (suggested) | ar | en | he |
 |---|---|---|---|
@@ -67,51 +72,48 @@ Phone marks: AI fields use the existing `check` mark (butter) with the label «�
 | receiptAi.offer | اقرأ الناقص بالذكاء الاصطناعي | Fill the gaps with AI | השלמת החסר בבינה מלאכותית |
 | receiptAi.offerRead | اقرأ | Read | קריאה |
 | receiptAi.offerNotNow | ليس الآن | Not now | לא עכשיו |
-| receipts.review.fromAi | من الذكاء الاصطناعي — تحقّق منه | From AI — check it | מבינה מלאכותית — כדאי לבדוק |
-| receipts.review.suggested | مقترحة | Suggested | מוצעת |
-| phone mark | ذكاء اصطناعي · تحقّق | AI · Check | (phone: per its locales) |
 
-`{date}` = the 1st of next month via `getLocale` (Levantine months: «1 كانون الثاني»). Reused unchanged: `reading`, `fromReceipt`, `fromReceiptUnsure`, `fromVendor`, `approve`. All Hebrew and Arabic need a native read; nothing translated word for word.
+- `{date}` is the 1st of next month, through `getLocale`, with Levantine months («1 كانون الثاني»).
+- These are reused unchanged: `reading`, `fromReceipt`, `fromReceiptUnsure`, `fromVendor`, `approve`. The phone's `check` and `read` marks are reused too.
+- Arabic and Hebrew need a native read.
 
-## 6. The three alternatives
+## 6. Decisions
 
-| | Thesis | Q1 entry | Q2 AI fields | Q3 cap / Starter | Best at | Costs | Learns from |
-|---|---|---|---|---|---|---|---|
-| **A** | A quiet switch under You only | You › App / Settings › Privacy | Look like OCR fields; uncertain ones say «من الإيصال — تحقّق منه»; category «مقترحة» | Cap line under You only; review silent. Starter: no row | Calm, least code | Few will ever find it; source hidden from the reviewer | Expensify (one settings place) |
-| **B** | Offered the moment OCR leaves a gap; one tap is consent and reads this receipt | Offer line in the review + the switch | Each field names its source («من الذكاء الاصطناعي — تحقّق منه»), underline; category «مقترحة» | One line in the review where the gap remains + You row. Starter: nothing | Starts where they are; consent asked at the moment it matters; reviewer sees the source | A one-time line in the review; needs `offerAnswered` | Expensify's fallback at the failure moment; Dext's review-first default |
-| **C** | Asked once at a natural moment: the first receipt after upgrading to a paid plan | A card/sheet over the receipts list, then the switch | Receipt-level line «ملأ الذكاء الاصطناعي حقلين — تحقّق منهما», fields only underlined | Line at the top of the receipts list. Starter: nothing | One clear decision, then never again | Asks before the person has felt the problem; collides with the "plan upgraded" moment; a modal | Zoho's receipt-level "unreadable" state |
+1. **The switch lives with the usage switch, under You and Privacy.** Principle: *Familiarity* (the same kind of choice in the same place). Research: Expensify keeps scanning settings in one place.
+2. **A one-line offer in the review, answered once.** Principles: *Starts where they already are* and *Calm*. Research: Expensify's fallback at the moment a scan fails, and Ramp's reminders, which are off by default.
+3. **The tap on the offer is the consent, and the line names the processor and region.** Principle: *Fewest decisions*. Research: Ramp says plainly where processing happens. Expensify's hidden human transcription is what to avoid.
+4. **AI values look like unsure OCR values (Basel's pick).** Principle: *Says only what's needed*. The person's job is the same either way: check this field. Research avoid #5 asked for a visible source. The "check it" tone still marks every AI value for a look, and the source is kept on the record, not shown.
+5. **Failure is silent, and the cap line lives under You only.** Basel's decisions plus *Calm*. Research: Expensify's unclear cap is the anti-pattern, so the line gives the number and the date.
+6. **Starter sees nothing.** Decided. Research avoid #2 argues for explaining the lock; Basel's rule wins.
+7. **No new assets.** Fields fill like any reading, and the category uses the MUT-775 underline.
 
-**Recommendation: B.** Principle 1 (*starts where they already are*) and 2 (*nothing to set up*): the question is asked only when an empty field is in front of them, so the answer is obvious and needs no explainer. It also satisfies research "avoid #5" (AI values must not look identical to OCR values) with the hint pattern people already read on every review (Familiarity). C asks too early (before the need), A asks never.
+## 7. /apple-design pass (chosen design)
 
-## 7. Decisions
+- **Response (§1):** [اقرأ] starts the shimmer on press, on the same frame. The switch flips optimistically, with `busy` only if the save is slow.
+- **Interruptibility (§3):** fields stay editable during reading. A late AI value never overwrites a field the person touched (the existing late-suggestion rule).
+- **Spatial consistency (§7):** the offer collapses in place into the reading header. Values arrive in their own fields, and nothing slides in.
+- **Feedback kinds (§16):** status is the reading line. Completion is the filled fields. The cap is a warning placed where the person controls it (under You). Error is none by decision, and «مطلوب» is the next step.
+- **Responsibility (§16.3):** consent is asked at the moment of need, for one named processor. A new version asks again and turns the switch off until the person agrees.
+- **Agency (§16.2):** "Not now" is a full button, and the switch is always one place away. Undo is editing.
+- **Simplicity (§16.6):** one hint vocabulary for every reading, so there is nothing new to learn.
+- **Reduced motion (§14):** the shimmer becomes a static dimmed field, and the underline shows the still (MUT-775 rule).
+- **Accessibility (§16.5):** the offer buttons are at least 44pt. The hint is read with its field ("Total, 184.90, From the receipt — check it"). Marks carry text, not colour alone.
+- **Finding, Craft (§16.7):** a category the AI guessed gets a quiet ✓ on the phone, the same as a category read with certainty. That follows the pick ("like any prefilled field"). If testing shows people miss wrong guesses, the fix is the `check` mark, not a new label.
 
-1. **Offer in the review, once (B).** *Starts where they are* + *Calm*: shown only on a review with a gap, on a paid plan, setting off, never answered. One answer, either way, ends it. Research: Expensify "enter details manually" at the failure moment; Ramp keeps reminders off by default.
-2. **Consent is the offer's own line, not a dialog.** *Fewest decisions*: the tap that reads this receipt is the consent; the line names the processor and region (Ramp states where processing happens; Expensify's hidden human transcription is the anti-pattern).
-3. **Per-field source hint, reusing the "check it" tone.** *Says only what's needed* + research avoid #5. AI values are always "check", never the quiet ✓, because the AI fills exactly where OCR failed.
-4. **No new reading copy, no engine name while reading.** *Says only what's needed*: the person waits for "the receipt", not for a vendor.
-5. **Failure is silent; the cap gets one line with a date.** Decided by Basel; the date lets them choose to type now or wait (research: Expensify's unclear cap is the anti-pattern).
-6. **Starter sees nothing.** Decided. Note: research "avoid #2" (Wave's unexplained lock) argues the opposite; Basel's rule wins and no upsell is added.
-7. **Setting in the usage-switch group on both apps.** *Familiarity*: the same kind of choice sits in the same place.
-8. **Downgrade keeps the stored choice; a sub-processor change voids it.** *Nothing to set up* + responsibility (consent names a specific processor).
-9. **No new assets.** The underline is MUT-775's autofill motion; the marks reuse ReviewMark styles.
+## 8. Changed from what Basel saw
 
-## 8. /apple-design review of B
+- There is no A/B/C switcher. One design: A's switch, field look and cap line, plus B's offer.
+- B's "From AI — check it" hint and the «مقترحة» / "Suggested" category hint are gone. AI fields use «من الإيصال — تحقّق منه», and the AI category uses «من الإيصال».
+- On the portal, AI-filled fields lose B's underline. Only the category keeps it, as for any prefilled category.
+- The cap line is no longer in the review, only under You. The offer never shows at the cap.
+- Who owns the cap changed for accountant uploads: the client organisation whose books the receipt is in, not the uploader's plan.
+- A new consent version turns the switch off and shows the offer again. Before, it only showed the offer again.
 
-- **Response (§1):** the offer's [اقرأ] shows the shimmer on press, on the same frame; the switch flips optimistically (`RowSwitch busy` only if the save is slow).
-- **Interruptibility (§3):** fields stay editable while reading; a late AI value never overwrites a field the person touched (already the late-suggestion rule in `ReceiptReview`).
-- **Spatial consistency (§7):** the offer collapses in place into the reading state; nothing new slides in. Values arrive in their own fields, underline drawn from the reading direction (right in RTL, already in hosted.css).
-- **Feedback, four kinds (§16):** status = reading line; completion = filled fields; warning = cap line; error = none by decision (the «مطلوب» field is the next step).
-- **Responsibility (§16.3):** ask at the right moment, only for what's needed, transparently: the offer does exactly that.
-- **Agency:** "Not now" is a first-class button, and the switch is always one place away.
-- **Reduced motion (§14):** shimmer becomes a static dimmed field; underline shows the still (the MUT-775 rule).
-- **Accessibility:** offer buttons ≥44pt; the AI hint is announced with the field ("Total, 184.90, From AI — check it"); butter/lavender marks carry text, not colour alone.
-- **Finding:** in C the modal stacked on the plan-upgraded celebration would break *Purpose* (two asks in one moment); one more reason against C.
+## 9. Considered (ruled out by the pick)
 
-## 9. Claude Design brief
+- **B as a whole:** a per-field "From AI" source label and the cap line in the review. Basel kept only its offer.
+- **C:** a card asked once at the first receipt after an upgrade, with a receipt-level line "AI filled 2 fields". It asked before the need and would have collided with the plan-upgraded moment.
 
-**No new assets needed.** No sparkle/AI icon (the word carries it, and an icon would be a new metaphor to learn); the fill uses the existing autofill motion (`docs/design/motion/2026-11-27/autofill`); marks reuse ReviewMark styles and portal hint tones. The receipt photos in the wireframe are seeded content, not assets.
+## 10. Claude Design brief
 
-## 10. Open items for the planner (not UX)
-- Cap counted per calendar month (reset date = the 1st) or per billing period; copy works either way.
-- Answered by the planner: the cap is per calendar month (as every MTB3A meter, `usage/month.ts`); a client's books need no extra terms (edge 12); downgrade keeps the choice, and a new consent version asks again (matches MUT-1013's consent version).
-- Research gaps: no Arabic/Hebrew wording found in similar apps; all copy needs a native read.
+**No new assets are needed.** There is no AI icon, and the fills reuse the existing autofill motion (`docs/design/motion/2026-11-27/autofill`) and the ReviewMark styles. The receipt photos in the wireframes are seeded content.

@@ -46,9 +46,10 @@ describe('kinds and meters', () => {
     for (const docType of ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']) expect(() => assertDetail('DOCUMENT_ISSUED', docType)).not.toThrow();
   });
 
-  it('meters scans, and nothing else', () => {
+  it('meters scans and (MUT-1013) AI reads, and nothing else', () => {
     expect(meterOf('SCAN')).toBe('SCANS');
-    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN')) expect(meterOf(kind)).toBeNull();
+    expect(meterOf('AI_READ')).toBe('AI_READS');
+    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN' && k !== 'AI_READ')) expect(meterOf(kind)).toBeNull();
   });
 
   it('accepts only the closed detail vocabulary: no free text, no amounts, no names', () => {

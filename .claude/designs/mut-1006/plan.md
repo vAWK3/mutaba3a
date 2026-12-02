@@ -24,7 +24,7 @@ Basel's decisions (2026-12-02, memory `receipt-ai-fallback-decisions-2026-12-02`
 **Risks.** (1) Wrong-but-confident AI fields: kept fill-absent except the totals re-check, marked as suggestions, edit rate by source watched. (2) Cost runaway: hard per-plan cap, Sonnet only for still-empty fields, one AI read per receipt ever. (3) Latency: OCR fields show first, the AI step runs as its own job. (4) Privacy: opt-in with consent recorded, EU processing, no receipt text in logs. (5) The Anthropic-on-Vertex model must be enabled in the GCP project (an operator step).
 
 **Product questions** (queued to Basel's inbox; work goes on with the recommendation, marked *pending Basel*):
-1. **Where to turn it on** (pick A/B/C from the wireframes). Recommendation from the ux-architect, in `ux.md`.
+1. **Where to turn it on.** Decided (Basel, 2026-12-02): "A as always, but B as the one-line offer": the switch under You, AI fields look like OCR fields, cap line under You only, plus B's one-line offer in the review when OCR leaves a gap. Refined in `ux.md` and `wireframes.html`.
 2. **Does the over-cap gift (MUT-733) lift AI reads?** Decided (Basel, 2026-12-02): no gift; OCR alone until the 1st.
 3. **On opt-in, read waiting receipts?** Decided (Basel, 2026-12-02): yes, once, the last 30 days of To-review receipts that still miss date, total or vendor, counted against the cap.
 
@@ -38,8 +38,8 @@ Basel's decisions (2026-12-02, memory `receipt-ai-fallback-decisions-2026-12-02`
 | 4 | MUT-1014 Infra: Vertex AI access for the API | mini-crm | S | sonnet | — |
 | 5 | MUT-1009 Server: AI fallback reader + totals re-check | mini-crm (server + server/ocr) | L | opus (cross-repo wire, lease/concurrency, money) | 1, 2, 3, 4 |
 | 6 | MUT-1010 Server: suggested category | mini-crm | M | sonnet | 5 |
-| 7 | MUT-1011 Portal: toggle, review treatment, cap line | mini-crm | M | sonnet | 3, 5, 6, Basel's pick |
-| 8 | MUT-1012 Phone: toggle, review treatment, cap line | mutaba3a-flutter | M | sonnet | 3, 5, 6, Basel's pick |
+| 7 | MUT-1011 Portal: toggle, review offer, cap line | mini-crm | M | sonnet | 3, 5, 6 |
+| 8 | MUT-1012 Phone: toggle, review offer, cap line | mutaba3a-flutter | M | sonnet | 3, 5, 6 |
 
 Flag: everything ships dark behind `RECEIPT_AI` (Terraform `receipt_ai_enabled`, default false). Nothing turns it on in production before MUT-1008 is Done (privacy policy live).
 
@@ -97,7 +97,8 @@ Flag: everything ships dark behind `RECEIPT_AI` (Terraform `receipt_ai_enabled`,
 - Tests: known vendor no call; unknown vendor ai pick; invented id / other profile id / archived dropped; move remap; fill-absent.
 
 ### MUT-1011 portal and MUT-1012 phone
-- Waits for Basel's pick (A/B/C) for layout; the behaviour that doesn't depend on it:
+- Basel's pick (2026-12-02): the switch under You plus the one-line review offer (`ux.md`, `wireframes.html`). Behaviour:
+  - Offer: shown in the review when `/v1/me` says `receiptAi.offer` and the receipt misses date, total or vendor; Read = `PUT /v1/me/receipt-ai {on:true, readFirst}`; Not now = `POST /v1/me/receipt-ai/offer-dismissed`. AI fields use the same "from the receipt — check it" hint as an unsure OCR field.
   - Toggle reads/writes `PUT /v1/me/receipt-ai`; hidden when `receiptAi.available` is false; consent line beside it (copy from `ux.md`).
   - Review: AI-filled fields and the suggested category prefill like OCR ones; a late AI fill or a re-check replacement applies only to a field the person hasn't touched (portal `useLateSuggestion`, phone `lateFill`).
   - Cap line from `receiptAi.cap` with the reset date (Levantine months in Arabic).
