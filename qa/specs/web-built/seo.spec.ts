@@ -1,0 +1,118 @@
+import { test, expect } from '../../support/qa';
+import { attachScreenshot } from '../../support/brand';
+import { ar, en } from '../../support/i18n';
+
+/**
+ * MUT-691: the website as built (npm run build:web) and served like Netlify without the SPA fallback
+ * (qa/support/web-built.mjs): real text with JavaScript off, per-language head tags, /en/ pages, robots.txt,
+ * the sitemap and a real 404.
+ */
+
+const PAGES = [
+  { path: '/', heading: ar.landing.hero.headlineLine1 },
+  { path: '/privacy', heading: ar.landing.privacyPolicy.title },
+  { path: '/terms', heading: null },
+] as const;
+
+test.describe('with JavaScript off', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('website pages show their real text and head tags without JavaScript', { tag: '@web-built.seo.rendered-without-js' }, async ({ page, step }) => {
+    for (const { path, heading } of PAGES) {
+      await step(`Open ${path} with JavaScript off: Arabic text, right to left, one heading`, async () => {
+        const response = await page.goto(path);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('#root h1')).toHaveCount(1);
+        if (heading) await expect(page.locator('#root h1')).toContainText(heading);
+        await expect(page.locator('.boot-splash')).toHaveCount(0);
+        await attachScreenshot(page, `no-js ${path}`);
+      });
+      await step(`${path}: title, description, canonical and the ar, en and default alternates`, async () => {
+        await expect(page).toHaveTitle(/\S/);
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S/);
+        const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+        expect(canonical).toMatch(new RegExp(`^https://[^/]+${path === '/' ? '/$' : `${path}$`}`));
+        const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
+        expect(alternates).toEqual(['ar', 'en', 'x-default']);
+        await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ar_AR');
+      });
+    }
+  });
+});
+
+test('with JavaScript on, the home page keeps its heading while the app takes over', { tag: '@web-built.seo.rendered-without-js' }, async ({ page, step }) => {
+  await step('Open the home page with JavaScript on: the heading shows, never the splash', async () => {
+    await page.goto('/');
+    await expect(page.locator('#hero-title')).toContainText(ar.landing.hero.headlineLine1);
+    await expect(page.locator('.boot-splash')).toHaveCount(0);
+    await attachScreenshot(page, 'home with JavaScript');
+  });
+});
+
+test('/en/ pages open in English and a switch moves the address', { tag: '@web-built.seo.english-url' }, async ({ page, step }) => {
+  await step('Open /en/: English, left to right, its alternates name the Arabic home', async () => {
+    await page.goto('/en/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('#hero-title')).toContainText(en.landing.hero.headlineLine1);
+    await expect(page.locator('link[rel="alternate"][hreflang="ar"]')).toHaveAttribute('href', /^https:\/\/[^/]+\/$/);
+    await attachScreenshot(page, '/en/');
+  });
+  await step('Open /en/privacy: the English policy', async () => {
+    await page.goto('/en/privacy');
+    await expect(page.getByRole('heading', { level: 1, name: en.landing.privacyPolicy.title })).toBeVisible();
+  });
+  await step('Switch to Arabic: the Arabic policy at /privacy', async () => {
+    await page.locator('.landing-lang-toggle').click();
+    await expect(page.getByRole('heading', { level: 1, name: ar.landing.privacyPolicy.title })).toBeVisible();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await attachScreenshot(page, 'switched to Arabic');
+  });
+});
+
+test('robots.txt names the sitemap, and every sitemap page answers', { tag: '@web-built.seo.sitemap-and-robots' }, async ({ page, request, step }) => {
+  let locs: string[] = [];
+  await step('Open /robots.txt: crawling allowed, the sitemap named', async () => {
+    const response = await page.goto('/robots.txt');
+    expect(response?.status()).toBe(200);
+    const robots = (await response?.text()) ?? '';
+    expect(robots).toMatch(/^User-agent: \*$/m);
+    expect(robots).toMatch(/^Allow: \/$/m);
+    expect(robots).toMatch(/^Sitemap: https:\/\/[^/]+\/sitemap\.xml$/m);
+  });
+  await step('Open /sitemap.xml: each page in Arabic and English, with alternates', async () => {
+    const response = await page.goto('/sitemap.xml');
+    expect(response?.status()).toBe(200);
+    const xml = (await response?.text()) ?? '';
+    locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
+    // The help pages (MUT-692) follow their own files; web-built.help covers them
+    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?help(?:\/|$)/.test(path));
+    expect(site).toEqual(['/', '/en/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
+    expect(xml.match(/hreflang="x-default"/g)?.length).toBe(locs.length);
+  });
+  await step('Every listed page answers here with its own canonical', async () => {
+    for (const loc of locs) {
+      const { pathname } = new URL(loc);
+      const response = await request.get(pathname);
+      expect(response.status(), pathname).toBe(200);
+      expect(await response.text()).toContain(`<link rel="canonical" href="${loc}">`);
+    }
+  });
+});
+
+test('an unknown address answers a real 404 with a link home', { tag: '@web-built.seo.unknown-404' }, async ({ page, step }) => {
+  await step('Open /no-such-page: status 404, the page says so in Arabic then English', async () => {
+    const response = await page.goto('/no-such-page');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(ar.landing.seo.notFound.title);
+    await expect(page.getByRole('heading', { level: 1 }).nth(1)).toHaveText(en.landing.seo.notFound.title);
+    await attachScreenshot(page, '404');
+  });
+  await step('Follow the link home: the home page opens', async () => {
+    await page.getByRole('link', { name: ar.landing.seo.notFound.home }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#hero-title')).toBeVisible();
+  });
+});

@@ -87,7 +87,22 @@ describe('startLandingAnalytics', () => {
     document.getElementById('inner')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     document.getElementById('mac')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(ph.capture).toHaveBeenCalledTimes(1);
-    expect(ph.capture).toHaveBeenCalledWith('landing_cta_clicked', { cta: 'hosted_offer' }, { send_instantly: true });
+    expect(ph.capture).toHaveBeenCalledWith('landing_cta_clicked', { cta: 'hosted_offer', from: 'home' }, { send_instantly: true });
+  });
+
+  it('counts the help centre\'s signup click with its page type and cluster, never a slug (MUT-693)', async () => {
+    const ph = fakePostHog();
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    document.body.innerHTML =
+      '<div data-help-page="explainer" data-help-cluster="allocation"><a href="https://app.example.test/signup" data-cta="signup" id="go">Create an account</a><a href="/help/x" id="other">x</a></div>';
+    document.getElementById('go')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    document.getElementById('other')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(ph.capture).toHaveBeenCalledTimes(1);
+    expect(ph.capture).toHaveBeenCalledWith(
+      'landing_cta_clicked',
+      { cta: 'signup', from: 'help', help_page: 'explainer', help_cluster: 'allocation' },
+      { send_instantly: true },
+    );
   });
 
   it('never throws into the page when the SDK fails to load', async () => {

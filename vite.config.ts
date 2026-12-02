@@ -2,11 +2,12 @@ import { defineConfig, type HtmlTagDescriptor, type Plugin, type PluginOption, t
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { SENTRY_INGEST_ORIGIN } from "./server/src/observability/sentry-ingest";
 import react from "@vitejs/plugin-react";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pkg from "./package.json";
 import { HOSTS, type ResolvedHosts } from "./config/hosts";
 import ar from "./src/lib/i18n/translations/ar";
+import en from "./src/lib/i18n/translations/en";
 import {
   HONEYPOT_FIELD,
   HOSTED_REQUEST_FIELDS,
@@ -16,6 +17,13 @@ import {
 } from "./src/pages/landing/hostedRequest";
 import { HOSTED_OFFER_URL } from "./src/content/download-config";
 import { TERMS_MANIFEST_FILE, termsManifest } from "./src/content/legal/termsManifest";
+import { SITE_NAME, cardImageAlt, openGraph } from "./src/pages/landing/seo/head";
+import { sitePages } from "./src/pages/landing/seo/pages";
+import { NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
+import type { HelpReview } from "./src/content/help/types";
+import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
+import { HELP_COPY, SUPPORT_EMAIL } from "./src/pages/landing/help/copy";
 import { parseTelemetryFlag, TELEMETRY_FLAGS, telemetryBuildMode, type TelemetryGate, type TelemetryTool } from "./src/lib/telemetry/telemetryGate";
 
 /** Dev-only default for where `vite --mode hosted` proxies `/v1`; override with MUTABA3A_API_ORIGIN. */
@@ -344,7 +352,7 @@ export interface SocialPage {
 }
 
 /** The site name on link previews (MUT-104). */
-const SITE_NAME = "متابعة";
+const SITE_NAME_AR = SITE_NAME.ar;
 
 /** The landing page's card (MUT-104): the Arabic hero. */
 const HOME_PAGE: SocialPage = {
@@ -353,43 +361,28 @@ const HOME_PAGE: SocialPage = {
   description: ar.landing.hero.subheadline,
 };
 
-/** The share card in `public/`: Claude Design's Arabic card, 1.91:1 so feeds show it large (MUT-104, D9). */
-const SOCIAL_CARD = { path: "/og-card-ar-1200x630.png", width: 1200, height: 630 };
-
 /**
  * Open Graph and Twitter tags for link previews (MUT-104). Crawlers run no
- * JavaScript, so the card has one language: Arabic, built from the landing
- * hero copy so the preview never drifts from the page (D4, D9). Throws on an
+ * JavaScript, so the shell's card is Arabic, built from the landing
+ * hero copy so the preview never drifts from the page (D4, D9). Each prerendered page replaces it with
+ * its own language's tags (MUT-691, src/pages/landing/seo/head.ts builds both). Throws on an
  * origin that isn't https, so a bad MUTABA3A_PUBLIC_ORIGIN fails the build
  * instead of shipping broken cards. Vite escapes the attribute values.
  */
 export function socialMetaTags(origin: string, page: SocialPage = HOME_PAGE): HtmlTagDescriptor[] {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const { title, description: subheadline } = page;
-  const image = `${base}${SOCIAL_CARD.path}`;
-  const og = {
-    "og:type": "website",
-    "og:site_name": SITE_NAME,
-    "og:url": `${base}${page.path}`,
-    "og:title": title,
-    "og:description": subheadline,
-    "og:locale": "ar_AR",
-    "og:locale:alternate": "en_US",
-    "og:image": image,
-    "og:image:width": String(SOCIAL_CARD.width),
-    "og:image:height": String(SOCIAL_CARD.height),
-    // The one card image shows the home headline, so its description does too, on every page
-    "og:image:alt": `${SITE_NAME}: ${HOME_PAGE.title}`,
-  };
-  const twitter = {
-    "twitter:card": "summary_large_image",
-    "twitter:title": title,
-    "twitter:description": subheadline,
-    "twitter:image": image,
-  };
+  const { og, twitter } = openGraph({
+    origin: base,
+    path: page.path,
+    language: "ar",
+    otherLanguages: ["en"],
+    title: page.title,
+    description: page.description,
+    imageAlt: cardImageAlt(HOME_PAGE.title),
+  });
   return [
-    ...Object.entries(og).map(([property, content]) => ({ tag: "meta", attrs: { property, content }, injectTo: "head" as const })),
-    ...Object.entries(twitter).map(([name, content]) => ({ tag: "meta", attrs: { name, content }, injectTo: "head" as const })),
+    ...og.map(([property, content]) => ({ tag: "meta", attrs: { property, content }, injectTo: "head" as const })),
+    ...twitter.map(([name, content]) => ({ tag: "meta", attrs: { name, content }, injectTo: "head" as const })),
   ];
 }
 
@@ -538,6 +531,93 @@ function domainMoveRedirects(): Plugin {
     name: "mutaba3a:domain-move-redirects",
     generateBundle() {
       if (source) this.emitFile({ type: "asset", fileName: "_redirects", source });
+    },
+  };
+}
+
+/**
+ * MUT-691 (step 3): robots.txt, sitemap.xml and the 404 page, from the one page registry and the landing
+ * origin in config/hosts.json. Web build only. The prerender (scripts/prerender-web.mjs) then writes each
+ * registry page as real HTML. MUT-692: the help pages join the registry, and `/en/…` and `/he/…` get a 404 in
+ * their own language (netlify.toml serves them), each linking the help centre and naming the support address.
+ */
+export function seoFileSources(
+  origin: string,
+  termsVersions: readonly string[],
+  help: Pick<HelpCatalog, "pages" | "languages" | "lastReviewed" | "firstReviewed"> = { pages: [], languages: [], lastReviewed: () => null, firstReviewed: () => null },
+): Record<string, string> {
+  const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help) });
+  const helpLink = (language: "ar" | "en" | "he") =>
+    help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
+  const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;
+  const files: Record<string, string> = {
+    [ROBOTS_FILE]: robotsTxt(base),
+    [SITEMAP_FILE]: sitemapXml(pages, base),
+    [NOT_FOUND_FILE]: notFoundHtml(
+      [
+        { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home, links: helpLink("ar"), contact: contact("ar") },
+        { language: "en", dir: "ltr", title: en.landing.seo.notFound.title, home: en.landing.seo.notFound.home, links: helpLink("en"), contact: contact("en") },
+      ],
+      SITE_NAME_AR,
+    ),
+    [notFoundFile("en")]: notFoundHtml(
+      [{ language: "en", dir: "ltr", title: en.landing.seo.notFound.title, home: en.landing.seo.notFound.home, links: helpLink("en"), contact: contact("en") }],
+      SITE_NAME.en,
+    ),
+  };
+  // Hebrew has no home page (MUT-689): its 404 leads to the Hebrew help centre once there is one, else home
+  const hebrewHelp = help.languages.includes("he");
+  files[notFoundFile("he")] = notFoundHtml(
+    [
+      {
+        language: "he",
+        dir: "rtl",
+        title: HELP_COPY.he.notFound,
+        home: hebrewHelp ? HELP_COPY.he.toHelp : HELP_COPY.he.footer.home,
+        homeHref: hebrewHelp ? "/he/help" : "/",
+        contact: contact("he"),
+      },
+    ],
+    SITE_NAME.he,
+  );
+  return files;
+}
+
+/** The help centre's pages and reviews (MUT-692), drafts only in the QA build (`VITE_HELP_DRAFTS=1`). */
+function readHelpContent(): HelpCatalog {
+  const dir = fileURLToPath(new URL("./src/content/help/", import.meta.url));
+  const pagesDir = `${dir}pages/`;
+  const files = existsSync(pagesDir)
+    ? readdirSync(pagesDir)
+        .filter((name) => name.endsWith(".json"))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(`${pagesDir}${name}`, "utf8")) as unknown }))
+    : [];
+  const guidesDir = fileURLToPath(new URL("./src/content/guides/", import.meta.url));
+  const guides = readdirSync(guidesDir)
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => ({ name, json: JSON.parse(readFileSync(`${guidesDir}${name}`, "utf8")) as unknown }));
+  const reviews = existsSync(`${dir}reviews.json`) ? (JSON.parse(readFileSync(`${dir}reviews.json`, "utf8")) as HelpReview[]) : [];
+  const catalog = helpCatalog({ files, guides, reviews, includeDrafts: process.env[HELP_DRAFTS_ENV] === "1" });
+  const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
+  if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join("\n  - ")}`);
+  return catalog;
+}
+
+function seoFiles(): Plugin {
+  const dir = fileURLToPath(new URL("./src/content/legal/terms/", import.meta.url));
+  return {
+    name: "mutaba3a:seo-files",
+    apply: "build",
+    generateBundle() {
+      const files = readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map(({ name }) => ({ name, bytes: readFileSync(`${dir}${name}`) }));
+      const versions = termsManifest(files).versions.map(({ version }) => version);
+      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent());
+      for (const [fileName, source] of Object.entries(sources)) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }
@@ -692,7 +772,7 @@ export default defineConfig(({ mode, command }) => {
       // The landing's error reports (MUT-150)
       ...sentry.define,
     },
-    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), domainMoveRedirects(), hostedOfferDevRoute(), ...sentry.plugins],
+    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), seoFiles(), domainMoveRedirects(), hostedOfferDevRoute(), ...sentry.plugins],
     // Dev server only (MUT-150): pre-bundle the landing's SDK up front, or its first lazy load reloads the page
     ...(sentry.define.__LANDING_SENTRY_ENABLED__ === "true" ? { optimizeDeps: { include: ["@sentry/browser"] } } : {}),
     clearScreen: false,

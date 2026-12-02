@@ -46,7 +46,9 @@ interface InitialLanguage {
   chosen: boolean;
 }
 
-function initialLanguage(defaultLanguage: LandingLanguage | undefined): InitialLanguage {
+function initialLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined): InitialLanguage {
+  // MUT-691 (D2): a URL that names its language wins over a stored choice and is never stored
+  if (pathLanguage !== undefined) return { language: pathLanguage, chosen: false };
   if (typeof window === 'undefined') return { language: defaultLanguage ?? 'en', chosen: false };
   const value = readStorage(LANGUAGE_STORAGE_KEY);
   const stored = isLandingLanguage(value) ? value : null;
@@ -66,6 +68,11 @@ interface LanguageProviderProps {
    * app), and a language some surface stored by detection does not beat it.
    */
   defaultLanguage?: LandingLanguage;
+  /**
+   * The language the page's URL names (the website's `/en/…`, MUT-691 D2). It wins over a stored choice
+   * and is not stored; a person's switch afterwards is stored as usual.
+   */
+  pathLanguage?: LandingLanguage;
 }
 
 /**
@@ -77,8 +84,8 @@ interface LanguageProviderProps {
  * - Updates <html> lang and dir attributes (via I18nProvider)
  * - Provides t() function for translations with interpolation
  */
-export function LanguageProvider({ children, defaultLanguage }: LanguageProviderProps) {
-  const [initial] = useState(() => initialLanguage(defaultLanguage));
+export function LanguageProvider({ children, defaultLanguage, pathLanguage }: LanguageProviderProps) {
+  const [initial] = useState(() => initialLanguage(defaultLanguage, pathLanguage));
   const [language, setLanguageState] = useState<LandingLanguage>(initial.language);
   const [chosen, setChosen] = useState(initial.chosen);
 

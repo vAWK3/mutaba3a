@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ConfigEnv, PluginOption, UserConfig } from 'vite';
 import configFn, {
+  seoFileSources,
   DEFAULT_PORTAL_URL,
   DEFAULT_PUBLIC_ORIGIN,
   hostedOfferUrl,
@@ -253,6 +254,49 @@ describe('vite.config', () => {
         const froms = forced.map((rule) => /^\s*from\s*=\s*"([^"]+)"/m.exec(rule)?.[1] ?? '');
         expect(froms.filter(matches)).toEqual([]);
       });
+    });
+  });
+
+  describe('crawl files (MUT-691)', () => {
+    it('emits robots.txt, sitemap.xml and 404.html in the web build only', () => {
+      expect(pluginNames(resolve('web').plugins)).toContain('mutaba3a:seo-files');
+      expect(pluginNames(resolve('hosted').plugins)).not.toContain('mutaba3a:seo-files');
+    });
+
+    it('names the sitemap on the configured origin, lists the pages per language, and leaves terms versions out', () => {
+      const files = seoFileSources('https://example.com/', ['2026-10-26']);
+      expect(files['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
+      expect(files['sitemap.xml']).toContain('<loc>https://example.com/en/privacy</loc>');
+      expect(files['sitemap.xml']).not.toContain('2026-10-26');
+      expect(files['404.html']).toContain(ar.landing.seo.notFound.title);
+      expect(() => seoFileSources('http://example.com', [])).toThrow(/MUTABA3A_PUBLIC_ORIGIN/);
+    });
+
+    it('MUT-692: lists the help pages in their own languages and writes a 404 per language prefix', () => {
+      const t = (base: string, he: boolean) => ({ ar: `${base} ع`, en: `${base} en`, ...(he ? { he: `${base} עב` } : {}) });
+      const page = (slug: string, he: boolean) => ({
+        slug,
+        type: 'explainer' as const,
+        cluster: 'allocation' as const,
+        status: 'published' as const,
+        languages: he ? (['ar', 'en', 'he'] as const) : (['ar', 'en'] as const),
+        title: t('T', he),
+        description: t('D', he),
+        lead: t('L', he),
+        blocks: [],
+        sources: [],
+        citesRule: false,
+        related: [],
+      });
+      const help = { pages: [page('with-hebrew', true), page('without-hebrew', false)], languages: ['ar', 'en', 'he'] as const, lastReviewed: () => null, firstReviewed: () => null };
+      const files = seoFileSources('https://example.com', [], help as never);
+      expect(files['sitemap.xml']).toContain('<loc>https://example.com/he/help/with-hebrew</loc>');
+      expect(files['sitemap.xml']).not.toContain('<loc>https://example.com/he/help/without-hebrew</loc>');
+      expect(files['en/404.html']).toContain('href="/en/help"');
+      expect(files['he/404.html']).toContain('lang="he"');
+      expect(files['he/404.html']).toContain('href="/he/help"');
+      expect(files['404.html']).toContain('info@mtb3a.com');
+      expect(seoFileSources('https://example.com', [])['he/404.html']).toContain('href="/"');
     });
   });
 
@@ -842,11 +886,11 @@ describe('vite.config', () => {
 
     // /hosted (the free-vs-hosted comparison) is retired: hosted is the only plan, and
     // its request form lives inline on the home page now (landing rewrite, MUT-186 superseded).
-    it('redirects /hosted straight to the homepage, ahead of the SPA catch-all', () => {
+    it('redirects /hosted straight to the homepage; no SPA catch-all, so other paths get the 404 page (MUT-691)', () => {
       const toml = readFileSync(repoPath('netlify.toml'), 'utf8');
       const hostedRule = toml.indexOf(`from = "/hosted"\n  to = "/"\n  status = 301`);
       expect(hostedRule).toBeGreaterThan(-1);
-      expect(hostedRule).toBeLessThan(toml.indexOf('from = "/*"'));
+      expect(toml).not.toContain('from = "/*"');
       expect(pluginNames(resolve('web').plugins)).not.toContain('mutaba3a:hosted-offer-html');
     });
   });

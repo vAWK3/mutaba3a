@@ -95,8 +95,8 @@ describe('HostedRequestForm fields', () => {
   it('says where the details go, right under the button (D3)', () => {
     renderForm();
     const notice = screen.getByText(/We use these details only to reply with an offer\./);
-    expect(within(notice).getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy');
-    expect(within(notice).getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/terms');
+    expect(within(notice).getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/en/privacy');
+    expect(within(notice).getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/en/terms');
   });
 });
 

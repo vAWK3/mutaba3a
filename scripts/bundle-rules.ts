@@ -239,6 +239,81 @@ export function bootSplashProblems({ htmlPath, html, dist, exists, read }: BootS
   return problems;
 }
 
+/** The attribute a prerendered page's #root carries (scripts/prerender/lib.mjs, MUT-691). */
+export const PRERENDERED_ATTR = 'data-prerendered';
+
+export function isPrerendered(html: string): boolean {
+  return new RegExp(`<div\\b[^>]*\\bid="root"[^>]*\\b${PRERENDERED_ATTR}=`, 'i').test(html);
+}
+
+/**
+ * A prerendered website page (MUT-691 step 5) instead of the splash: `<html lang>`, one title, one meta
+ * description, a canonical on `origin`, hreflang alternates that include itself and x-default, Open Graph
+ * title and URL, and exactly one h1 in #root.
+ */
+export function prerenderedPageProblems(html: string, origin: string): string[] {
+  const problems: string[] = [];
+  const count = (pattern: RegExp) => html.match(pattern)?.length ?? 0;
+  if (!/<html\b[^>]*\blang="[a-z]{2}"[^>]*\bdir="(?:rtl|ltr)"/i.test(html)) problems.push('<html> has no lang and dir');
+  if (count(/<title>[^<]+<\/title>/g) !== 1) problems.push('needs exactly one non-empty <title>');
+  if (count(/<meta name="description" content="[^"]+">/g) !== 1) problems.push('needs exactly one meta description');
+  const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map((m) => m[1]!);
+  if (canonicals.length !== 1) problems.push('needs exactly one canonical link');
+  const canonical = canonicals[0];
+  if (canonical && !canonical.startsWith(`${origin}/`)) problems.push(`canonical ${canonical} is not on ${origin}`);
+  const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map((m) => ({ lang: m[1]!, href: m[2]! }));
+  if (!alternates.some((a) => a.lang === 'x-default')) problems.push('no hreflang x-default');
+  // A noindex page (MUT-692: a help page's "not in this language" page) is not one of the page's versions
+  const noindex = /<meta name="robots" content="noindex">/.test(html);
+  if (canonical && !noindex && !alternates.some((a) => a.href === canonical && a.lang !== 'x-default')) problems.push('hreflang does not list the page itself');
+  if (alternates.some((a) => !a.href.startsWith(`${origin}/`))) problems.push(`an hreflang link is not on ${origin}`);
+  if (count(/<meta property="og:title" content="[^"]+">/g) !== 1 || count(/<meta property="og:url" content="[^"]+">/g) !== 1) {
+    problems.push('needs one og:title and one og:url');
+  }
+  // Vite moves the entry script into <head>, so #root is all the body holds
+  const root = /<div\b[^>]*\bid="root"[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? '';
+  const h1s = root.match(/<h1\b/gi)?.length ?? 0;
+  if (h1s !== 1) problems.push(`#root has ${h1s} <h1>, expected 1`);
+  problems.push(...structuredDataProblems(html, canonical, noindex));
+  return problems;
+}
+
+/** Schema types the site never marks up: no rich result for FAQ or HowTo, SoftwareApplication needs a price and ratings. */
+const FORBIDDEN_LD_TYPES = ['FAQPage', 'HowTo', 'SoftwareApplication'];
+
+/**
+ * MUT-693: every JSON-LD script parses and is schema.org; none is a forbidden type; an indexable help article
+ * (`/help/<slug>`, `/en/help/<slug>`, `/he/help/<slug>`) has exactly one Article and one BreadcrumbList; a noindex page has none.
+ */
+export function structuredDataProblems(html: string, canonical: string | undefined, noindex: boolean): string[] {
+  const problems: string[] = [];
+  const types: string[] = [];
+  for (const [, body] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      const block = JSON.parse(body!) as { '@context'?: unknown; '@type'?: unknown };
+      if (block['@context'] !== 'https://schema.org') problems.push('a JSON-LD block has no schema.org @context');
+      if (typeof block['@type'] === 'string') types.push(block['@type']);
+    } catch {
+      problems.push('a JSON-LD script is not valid JSON');
+    }
+  }
+  for (const type of types) if (FORBIDDEN_LD_TYPES.includes(type)) problems.push(`JSON-LD ${type} is not allowed`);
+  if (noindex && types.length > 0) problems.push('a noindex page carries JSON-LD');
+  const article = canonical !== undefined && /^https:\/\/[^/]+\/(?:(?:en|he)\/)?help\/[^/]+$/.test(canonical);
+  if (article && !noindex) {
+    for (const type of ['Article', 'BreadcrumbList']) {
+      const n = types.filter((t) => t === type).length;
+      if (n !== 1) problems.push(`a help page needs exactly one JSON-LD ${type}, has ${n}`);
+    }
+  }
+  return problems;
+}
+
+/** Every `<loc>` in a sitemap. */
+export function sitemapLocs(xml: string): string[] {
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
+}
+
 /**
  * Text that only PostHog's SDK or our PostHog wiring carries: an ingest or app
  * host, the SDK's persistence class, its cookieless sentinel, or its package
