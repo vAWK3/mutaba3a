@@ -175,15 +175,16 @@ test('An associate records an expense on the office and sees only their own', { 
   });
 });
 
-test('The office’s income is Malafat’s to change; the portal says so', { tag: '@portal-selfservice.malafat-delegation.ledger-read-only' }, async ({ page, step }) => {
+// MUT-712 (ADR-367): on a Malafat firm the money follows the person's role, so a Partner records income here too.
+test('The office’s income follows the role: a partner may record it here', { tag: '@portal-selfservice.malafat-delegation.ledger-read-only' }, async ({ page, step }) => {
   const partner = await malafatSeat('PARTNER', 'karim');
   await firstSignIn(page, partner);
   await step("As a partner, open the office's Income", async () => {
     await page.goto(`/p/${partner.organizationId}/receivables`);
   });
-  await step('It is edited in Malafat, with nothing to record or edit here', async () => {
-    await expect(page.getByText("Your role doesn't record income here.")).toBeVisible();
-    await expect(page.getByRole('button', { name: /Record income|Add income/ })).toHaveCount(0);
+  await step('No role note, and income can be added', async () => {
+    await expect(page.getByRole('button', { name: /Record income|Add income/ }).first()).toBeVisible();
+    await expect(page.getByText("Your role doesn't record income here.")).toHaveCount(0);
   });
 });
 
