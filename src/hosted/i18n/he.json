@@ -232,7 +232,8 @@
       "failed": "השמירה נכשלה. בדקו את החיבור ונסו שוב.",
       "changed": "התנאים השתנו בזמן שהדף היה פתוח. קראו את הגרסה החדשה, ואז הסכימו.",
       "decline": "לא מסכימים? כתבו אל {email}, ונעזור בהורדת הרשומות או בסגירת החשבון.",
-      "link": "תנאי השימוש"
+      "link": "תנאי השימוש",
+      "englishOnly": "התנאים זמינים באנגלית בלבד."
     },
     "shell": {
       "sections": "מקטעים",
@@ -298,7 +299,7 @@
     "roleNotPermitted": "התפקיד בפרופיל הזה אינו מאפשר פעולה זו.",
     "filters": {
       "client": "לקוח",
-      "matter": "פרויקט",
+      "matter": "עניין",
       "currency": "מטבע",
       "status": "מצב",
       "kind": "סוג",
@@ -398,7 +399,7 @@
       "unallocated": "טרם הוקצה",
       "matters": "תיקים",
       "matterColumns": {
-        "matter": "פרויקט",
+        "matter": "עניין",
         "agreed": "המוסכם",
         "posted": "חויב",
         "paid": "שולם",
@@ -459,15 +460,15 @@
       }
     },
     "matters": {
-      "add": "הוספת פרויקט",
-      "addFailed": "לא ניתן להוסיף את הפרויקט. נסו שוב.",
-      "needsClient": "בחרו לקוח לפני הוספת פרויקט."
+      "add": "הוספת עניין",
+      "addFailed": "לא ניתן להוסיף את העניין. נסו שוב.",
+      "needsClient": "בחרו לקוח לפני הוספת עניין."
     },
     "receivables": {
       "title": "חובות פתוחים",
       "columns": {
         "client": "לקוח",
-        "matter": "פרויקט",
+        "matter": "עניין",
         "due": "תאריך פירעון",
         "gross": "סכום",
         "paid": "שולם",
@@ -502,7 +503,7 @@
       "hideAllocations": "הסתרת יעד התשלום",
       "allocations": {
         "title": "שויך ל-",
-        "matter": "פרויקט",
+        "matter": "עניין",
         "amount": "סכום",
         "remaining": "היתרה על החוב הזה",
         "none": "טרם שויך לאף חוב פתוח."
@@ -563,8 +564,8 @@
         "vendorAlias": "תואם ל-“{name}”",
         "client": "לקוח",
         "clientPlaceholder": "חיפוש לקוח",
-        "matter": "פרויקט",
-        "matterPlaceholder": "חיפוש פרויקט",
+        "matter": "עניין",
+        "matterPlaceholder": "חיפוש עניין",
         "category": "קטגוריה",
         "categoryPlaceholder": "בחירת קטגוריה",
         "notes": "הערות",
@@ -598,8 +599,8 @@
       "errors": {
         "categoryArchived": "הקטגוריה הזו אינה זמינה עוד — בחרו קטגוריה אחרת",
         "customerNotFound": "הלקוח הזה אינו זמין עוד",
-        "projectNotFound": "הפרויקט הזה אינו זמין עוד",
-        "projectCustomerMismatch": "הפרויקט הזה שייך ללקוח אחר",
+        "projectNotFound": "העניין הזה אינו זמין עוד",
+        "projectCustomerMismatch": "העניין הזה שייך ללקוח אחר",
         "amountInvalid": "הזינו סכום תקין",
         "dateInvalid": "הזינו תאריך תקין",
         "dateTooOld": "התאריך לא יכול להיות לפני יותר מעשר שנים",
@@ -654,7 +655,7 @@
         "field": {
           "category": "קטגוריה",
           "client": "לקוח",
-          "matter": "פרויקט",
+          "matter": "עניין",
           "vat": "מע״מ",
           "allocationNumber": "מספר הקצאה",
           "groups": "קבוצות"
@@ -735,8 +736,8 @@
       "dueDate": "לתשלום עד (אופציונלי)",
       "dueDateHint": "אם ריק: ה-15 בחודש הבא.",
       "method": "אמצעי תשלום",
-      "matter": "פרויקט (אופציונלי)",
-      "matterPlaceholder": "בחירת פרויקט",
+      "matter": "עניין (אופציונלי)",
+      "matterPlaceholder": "בחירת עניין",
       "notes": "הערות (אופציונלי)",
       "notesPlaceholder": "כל דבר ששווה לזכור",
       "saved": {
@@ -756,12 +757,12 @@
         "clientRequiredOwed": "חוב פתוח דורש לקוח",
         "clientRequired": "בחירת לקוח",
         "clientNotFound": "הלקוח הזה אינו נמצא בפרופיל זה",
-        "matterNotFound": "הפרויקט הזה אינו נמצא בפרופיל זה",
-        "matterMismatch": "הפרויקט הזה שייך ללקוח אחר",
-        "matterCurrency": "הפרויקט הזה הוא ב-{currency}. רשמו את ההכנסה ב-{currency}, או בחרו פרויקט אחר.",
+        "matterNotFound": "העניין הזה אינו נמצא בפרופיל זה",
+        "matterMismatch": "העניין הזה שייך ללקוח אחר",
+        "matterCurrency": "העניין הזה הוא ב-{currency}. רשמו את ההכנסה ב-{currency}, או בחרו עניין אחר.",
         "saveFailed": "שמירת הרישום נכשלה. נסו שוב.",
         "network": "לא ניתן להתחבר. נסו שוב.",
-        "matterRequiredOwed": "בחירת הפרויקט"
+        "matterRequiredOwed": "בחירת העניין"
       },
       "clientInMalafat": "הלקוח לא מופיע? הוסיפו אותו ב-Malafat.",
       "clientInMalafatReceived": "הלקוח לא מופיע? הוסיפו אותו ב-Malafat, או השאירו ריק וקשרו אותו מאוחר יותר."
@@ -3867,7 +3868,7 @@
             "date": "תאריך",
             "type": "סוג",
             "number": "מספר",
-            "matter": "פרויקט",
+            "matter": "עניין",
             "details": "פרטים",
             "billed": "חיוב",
             "received": "התקבל",
@@ -4012,7 +4013,7 @@
     "plan": {
       "name": {
         "solo": "Solo",
-        "business": "Business",
+        "business": "עסקי",
         "firm": "Firm",
         "starter": "Starter",
         "freelancer": "המסלול הקודם"
@@ -4154,7 +4155,7 @@
         "plan": "מסלול",
         "plans": {
           "solo": "Solo",
-          "business": "Business",
+          "business": "עסקי",
           "firm": "Firm"
         },
         "interval": "תשלום",
