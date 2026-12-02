@@ -610,6 +610,17 @@ variable "open_signup" {
   }
 }
 
+variable "device_signup" {
+  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.device_signup || (var.self_signup_enabled && var.open_signup)
+    error_message = "device_signup needs self_signup_enabled and open_signup: the server refuses DEVICE_SIGNUP without SELF_SIGNUP_ENABLED and OPEN_SIGNUP."
+  }
+}
+
 variable "plan_checkout" {
   description = "MUT-702 Part B (ADR-288): sets PLAN_CHECKOUT=true: Solo, Business and Firm are on sale through Stripe Checkout (GET /v1/billing plans), and Starter's limit refusals offer the upgrade. false (default) = only the legacy Freelancer Checkout. Turn on with MUT-703, after the live catalog run (npm run billing:plans -- --apply --live)."
   type        = bool

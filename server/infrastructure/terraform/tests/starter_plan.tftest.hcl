@@ -193,3 +193,24 @@ run "malafat_delegation_on" {
   }
 }
 
+
+# MUT-1044 (ADR-378): the phone's Create an account ships off and reaches Cloud Run only with its variable, beside
+# self-service sign-up and open sign-up.
+run "device_signup_off_by_default" {
+  command = apply
+
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "DEVICE_SIGNUP"]) == 0
+    error_message = "With device_signup off the service gets no DEVICE_SIGNUP."
+  }
+}
+
+run "device_signup_without_open_signup_refused" {
+  command = plan
+
+  variables {
+    device_signup = true
+  }
+
+  expect_failures = [var.device_signup]
+}

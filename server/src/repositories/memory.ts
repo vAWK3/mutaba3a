@@ -2859,6 +2859,7 @@ export class MemoryLedgerStore implements LedgerStore {
       lockedUntil: null,
       passwordChangedAt: input.at,
       passwordChosen: input.passwordChosen ?? true,
+      signedUpVia: input.signedUpVia ?? null,
       lastSignInAt: null,
       emailVerifiedAt: input.emailVerifiedAt,
       malafatSuggestions: null,
@@ -2993,6 +2994,9 @@ export class MemoryLedgerStore implements LedgerStore {
         emailVerifiedAt: input.at,
         businessAt: input.businessAt ?? null,
         privateChosenAt: input.privateChosenAt ?? null,
+        // MUT-1044: the phone's code-made account holds a random password nobody chose.
+        passwordChosen: input.passwordChosen ?? true,
+        signedUpVia: input.signedUpVia ?? null,
       });
       link.usedAt = input.at;
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
@@ -3001,7 +3005,8 @@ export class MemoryLedgerStore implements LedgerStore {
         const review: SignupReviewRecord = { id: randomUUID(), userId: user.id, ...input.review, reasons: [...input.review.reasons], createdAt: input.at, notifiedAt: null, decidedAt: null, decision: null, decidedBy: null };
         this.reviews.set(review.id, review);
       }
-      this.recordTermsAcceptance(user.id, input.terms, input.at);
+      // MUT-1044: the phone's code-made account accepts the terms on first sign-in instead.
+      if (input.terms) this.recordTermsAcceptance(user.id, input.terms, input.at);
       // MUT-580: the account's referral, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       for (const event of input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id })) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });

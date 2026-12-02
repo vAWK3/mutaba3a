@@ -846,6 +846,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1044 (ADR-378): the phone's Create an account; needs self_signup_enabled and open_signup.
+        dynamic "env" {
+          for_each = var.device_signup ? { DEVICE_SIGNUP = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-782 (ADR-343): VAT period reminders and "all receipts sent"; off = those routes and the daily job answer 404.
         dynamic "env" {
           for_each = var.vat_period_reminders ? { VAT_PERIOD_REMINDERS = "true" } : {}

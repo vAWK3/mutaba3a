@@ -331,6 +331,10 @@ model User {
   /// MUT-596: false while the account's only password is the random one Sign in with Malafat gave it (MUT-595) and
   /// nobody knows; the person's own password (a change, a setup link, recovery) makes it true. Drives Me.ownSignIn.
   passwordChosen                  Boolean    @default(true)
+  /// MUT-1044 (ADR-378): how a self-made account was created, when it matters to sign-in: 'DEVICE_CODE' = the phone made
+  /// it from an emailed code (its password is a random one, passwordChosen false, and the emailed code is its own way
+  /// in). NULL = every other account (web signup, operator, accountant, Sign in with Malafat).
+  signedUpVia                     String?    @db.VarChar(16)
   lastSignInAt                    DateTime?
   /// MUT-366 (D18): when the person proved they read this address: a signup, or redeeming a mailed recovery link.
   emailVerifiedAt                 DateTime?

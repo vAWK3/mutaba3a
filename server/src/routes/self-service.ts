@@ -18,7 +18,7 @@ import { SlidingWindowRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, UserLocale, UserRecord } from '../repositories/ports.js';
 import { AccountRecoveryRequestSchema, DeviceSignInCodeRequestSchema, ErrorEnvelopeSchema, SelfServiceAcceptedSchema, SelfServiceDoorsSchema, SignInCodeRequestSchema, SignupRequestSchema } from '../schemas.js';
-import { generateSignInCode, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../auth/sign-in-code.js';
+import { DEVICE_SIGNUP_POLICY, deviceSignupLinkDigest, generateSignInCode, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../auth/sign-in-code.js';
 import { signInLinkOf } from './account-setup.js';
 import { linkForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
@@ -65,9 +65,39 @@ export interface SelfServiceOptions {
    * absent, the fixture checker answers (tests, QA), so no test ever asks real DNS.
    */
   domainScreen?: DomainScreen;
+  /**
+   * MUT-1044 (ADR-378): DEVICE_SIGNUP. On (with signup, OPEN_SIGNUP and mail), the phone's create ask (a `partnerCode`
+   * on POST /v1/device-sign-in-codes) mails an address with no account a code that creates it. Absent = off.
+   */
+  deviceSignup?: boolean;
+  /** MUT-1044: create asks per client address per day (DEVICE_SIGNUP_POLICY.askIpPerDay). Absent = built here. */
+  deviceSignupAskLimiter?: RateLimiter;
+  /** MUT-1044: create-code mails server-wide per day (DEVICE_SIGNUP_POLICY.mailsPerDay). Absent = built here. */
+  deviceSignupMailLimiter?: RateLimiter;
+  /** MUT-1044: accounts the code sign-in creates per client address per day (DEVICE_SIGNUP_POLICY.createIpPerDay). Absent = built by createApp. */
+  deviceSignupCreateLimiter?: RateLimiter;
 }
 
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * MUT-1044 (ADR-378): the phone may create accounts only where every web sign-up opens at once on Starter (OPEN_SIGNUP,
+ * which config allows only with STARTER_PLAN) and a code can really be mailed. Config refuses DEVICE_SIGNUP without
+ * them; this is the same rule for servers composed in code (tests, the portal's local mode).
+ */
+export function deviceSignupOpen(options: Pick<SelfServiceOptions, 'deviceSignup' | 'signupEnabled' | 'openSignup' | 'mailsLinks'>): boolean {
+  return Boolean(options.deviceSignup && options.signupEnabled && options.openSignup && options.mailsLinks);
+}
+
+/** MUT-1044: the per-day limiters the phone's create path uses, built once per server. */
+export function deviceSignupLimiters(): { deviceSignupAskLimiter: SlidingWindowRateLimiter; deviceSignupMailLimiter: SlidingWindowRateLimiter; deviceSignupCreateLimiter: SlidingWindowRateLimiter } {
+  return {
+    deviceSignupAskLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.askIpPerDay, DAY_MS),
+    deviceSignupMailLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.mailsPerDay, DAY_MS),
+    deviceSignupCreateLimiter: new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.createIpPerDay, DAY_MS),
+  };
+}
 
 /** A branch's mail, still sending: wrapped, because an async function would otherwise wait for it. */
 interface PendingMail {
@@ -83,6 +113,8 @@ export function defaultSelfServiceOptions(): SelfServiceOptions {
     addressMinuteLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerMinute),
     addressDayLimiter: new SlidingWindowRateLimiter(SELF_SERVICE_POLICY.addressPerDay, 24 * HOUR_MS),
     floors: { signupMs: SELF_SERVICE_POLICY.signupFloorMs, recoveryMs: SELF_SERVICE_POLICY.recoveryFloorMs, screenMs: DOMAIN_CHECK_BUDGET_MS },
+    deviceSignup: false,
+    ...deviceSignupLimiters(),
   };
 }
 
@@ -118,6 +150,11 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   // production screen, built at boot so a bad list still fails the deploy.
   let fallbackScreen: DomainScreen | null = null;
   const domainScreen = (): DomainScreen => options.domainScreen ?? (fallbackScreen ??= createDomainScreen({ checker: createFixtureDomainChecker(deps.now), now: deps.now, logger }));
+  // MUT-1044 (ADR-378): the phone's create path.
+  const deviceSignup = deviceSignupOpen(options);
+  const fallbackLimiters = options.deviceSignupAskLimiter && options.deviceSignupMailLimiter ? null : deviceSignupLimiters();
+  const deviceSignupAskLimiter = options.deviceSignupAskLimiter ?? fallbackLimiters!.deviceSignupAskLimiter;
+  const deviceSignupMailLimiter = options.deviceSignupMailLimiter ?? fallbackLimiters!.deviceSignupMailLimiter;
   const app = new OpenAPIHono<AppEnv>();
 
   // MUT-368 (D1): the doors, before anything else; public, no origin check (a GET changes nothing), never cached.
@@ -389,37 +426,81 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       method: 'post',
       path: DEVICE_SIGN_IN_CODE_PATH,
       tags: ['Device sessions'],
-      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618)',
-      description: 'As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code.',
+      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)',
+      description:
+        'As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. ' +
+        'MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen\'s budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: DeviceSignInCodeRequestSchema } } } },
-      responses: { 202: accepted, 422: signInCodeResponses[422], 429: signInCodeResponses[429] },
+      responses: {
+        202: accepted,
+        400: errorResponse('EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)'),
+        422: signInCodeResponses[422],
+        429: signInCodeResponses[429],
+      },
     }),
     async (c) => {
       const startedMs = clock.now();
       const now = c.get('now')();
-      await ipBudget(c, now, 'sign-in-code');
+      const ip = await ipBudget(c, now, 'sign-in-code');
       const body = c.req.valid('json');
       const email = normalizeEmail(body.email);
       await addressBudget(c, `sign-in-code:${email}`, now);
-      return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
+      if (body.partnerCode === undefined) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
+      // MUT-1044 (ADR-378): a create ask. Its own client-address budget and the sign-up screen, both depending only on
+      // the request, then the same branch: whether this address has an account shows neither in the answer nor in its
+      // timing (the floor runs from before the screen and covers its budget, as POST /v1/signups).
+      refuseIfLimited(c, await deviceSignupAskLimiter.check(`device-signup:${ip}`, now));
+      const screenStartedMs = clock.now();
+      const screened = await domainScreen().screen(email);
+      if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent email address', { reason: screened.reason });
+      const create = { partnerCode: body.partnerCode, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons } };
+      const floorMs = options.floors.recoveryMs + (options.floors.screenMs ?? 0);
+      return runBranch(c, screenStartedMs, floorMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app', create }));
     },
   );
 
-  /** Issues the address's code (cancelling the older one), and mails it only to an account that could sign in. */
-  async function signInCodeBranch(input: { email: string; locale: UserLocale | undefined; now: Date; client: 'portal' | 'app' }): Promise<PendingMail | null> {
+  /**
+   * Issues the address's code (cancelling the older one), and mails it only to an account that could sign in.
+   * MUT-1044 (ADR-378): on a create ask (`create`), an address with no account, not suppressed, while DEVICE_SIGNUP is
+   * open and the day's create mails last, also gets a SIGNUP link bound to it (no user row until the code is typed,
+   * ADR-175 §2), expiring with the code and carrying the partner link; and the code is mailed. An existing account is
+   * never attributed (ADR-374 §4): its code is the ordinary one.
+   */
+  async function signInCodeBranch(input: {
+    email: string;
+    locale: UserLocale | undefined;
+    now: Date;
+    client: 'portal' | 'app';
+    create?: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } };
+  }): Promise<PendingMail | null> {
     const person = await store.users.findByEmail(input.email);
-    const mails = mailsSignInCode(person, input.now) && !(await store.email.isSuppressed(input.email));
+    const suppressed = await store.email.isSuppressed(input.email);
+    const mails = mailsSignInCode(person, input.now) && !suppressed;
     const code = generateSignInCode();
+    const expiresAt = new Date(input.now.getTime() + SIGN_IN_CODE_POLICY.validMinutes * MINUTE_MS);
+    const creates = input.create !== undefined && person === null && !suppressed && deviceSignup && (await createMailAllowed(input.now));
+    if (creates) await issueDeviceSignupLink({ email: input.email, locale: input.locale ?? 'ar', code, at: input.now, expiresAt, create: input.create! });
     const issued = await store.signInCodes.issue({
       email: input.email,
       userId: mails && person ? person.id : null,
       codeDigest: signInCodeDigest(settings.pepper, input.email, code),
       at: input.now,
-      expiresAt: new Date(input.now.getTime() + SIGN_IN_CODE_POLICY.validMinutes * MINUTE_MS),
+      expiresAt,
     });
-    // D1: the evidence to revisit the phone's bot check on. Never the address or the code.
-    logger.info({ client: input.client, mailed: mails }, 'sign_in_code.requested');
+    // D1: the evidence to revisit the phone's bot check on. Never the address or the code. MUT-1044: and the create asks.
+    logger.info({ client: input.client, mailed: mails || creates, create: input.create !== undefined, creates }, 'sign_in_code.requested');
+    if (creates) {
+      return {
+        sending: send({
+          to: input.email,
+          template: 'sign-in-code',
+          locale: input.locale ?? 'ar',
+          vars: { code, validMinutes: SIGN_IN_CODE_POLICY.validMinutes },
+          idempotencyKey: `sign-in-code:${issued.id}`,
+        }),
+      };
+    }
     if (!mails || !person) return null;
     return {
       sending: send({
@@ -431,6 +512,32 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         idempotencyKey: `sign-in-code:${issued.id}`,
       }),
     };
+  }
+
+  /** MUT-1044: the server-wide create-mail budget; spent only by an ask that would otherwise mail a create code. */
+  async function createMailAllowed(now: Date): Promise<boolean> {
+    const decision = await deviceSignupMailLimiter.check('device-signup:mail', now);
+    if (!decision.allowed) logger.warn({ limit: decision.limit }, 'device_signup.mail_cap_reached');
+    return decision.allowed;
+  }
+
+  /**
+   * MUT-1044 (ADR-378): the SIGNUP link the code sign-in redeems. Its token is derived from the address and the code
+   * under the pepper and never leaves the server, so only POST /v1/device-sessions/code, holding the code, finds it. A
+   * code that opens no partner link attributes nothing (dropped silently, ADR-374 §10); absent, the address's newest
+   * open link hands its own on, as a second web ask does.
+   */
+  async function issueDeviceSignupLink(input: { email: string; locale: UserLocale; code: string; at: Date; expiresAt: Date; create: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } } }): Promise<void> {
+    const partnerLink = await linkForCode(store, deps.partnerProgram ?? PARTNER_PROGRAM_OFF, input.create.partnerCode);
+    await store.accountSetup.issueSignup({
+      email: input.email,
+      locale: input.locale,
+      tokenDigest: deviceSignupLinkDigest(settings.pepper, input.email, input.code),
+      at: input.at,
+      expiresAt: input.expiresAt,
+      ...input.create.domain,
+      ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
+    });
   }
 
   /** `user.setup_link_issued`, as the operator's links are, but by the system on the person's request. */

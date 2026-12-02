@@ -1752,6 +1752,9 @@ export type UserLocale = 'en' | 'ar';
  * normalised (auth/users.ts `normalizeEmail`); callers normalise before lookup.
  * `failedSignIns` / `lockedUntil` / `lastSignInAt` are written by sign-in (MUT-38).
  */
+/** MUT-1044 (ADR-378): the phone made the account from an emailed code. */
+export type SignedUpVia = 'DEVICE_CODE';
+
 export interface UserRecord {
   id: string;
   email: string;
@@ -1765,6 +1768,11 @@ export interface UserRecord {
   passwordChangedAt: Date;
   /** MUT-596: false while the only password is the random one Sign in with Malafat gave the account. */
   passwordChosen: boolean;
+  /**
+   * MUT-1044 (ADR-378): 'DEVICE_CODE' for an account the phone created from an emailed code (a random password,
+   * `passwordChosen` false, and the emailed code is its own way in). Absent or null for every other account.
+   */
+  signedUpVia?: SignedUpVia | null;
   lastSignInAt: Date | null;
   /** MUT-366 (D18): when the person proved they read this address (a signup or a mailed recovery link); null until then. */
   emailVerifiedAt: Date | null;
@@ -1867,6 +1875,8 @@ export interface CreateUserInput {
   personal: { name: string; slug: string; defaultCurrency: string; timezone: string };
   /** MUT-596: false for an account Sign in with Malafat creates with a random password nobody knows. Default true. */
   passwordChosen?: boolean;
+  /** MUT-1044 (ADR-378): how a self-made account came to be, when sign-in needs to know. Absent = null. */
+  signedUpVia?: SignedUpVia | null;
   /**
    * MUT-235 (review fix): the person's first setup link, written in the same transaction as the user, so a
    * create never leaves an account with neither a password nor a link. UniqueViolation on a duplicate digest.
@@ -2494,7 +2504,15 @@ export interface RedeemSignupLinkInput {
   businessAt?: Date | null;
   /** MUT-787 (ADR-363): the private choice (`User.privateChosenAt`) when the person chose "For my own expenses"; null otherwise. */
   privateChosenAt?: Date | null;
-  terms: TermsAcceptanceInput;
+  /**
+   * The terms the person accepted on the setup page, recorded with the account. MUT-1044 (ADR-378): absent for an
+   * account the phone creates from an emailed code; its person accepts them on first sign-in, as any account whose terms are due.
+   */
+  terms?: TermsAcceptanceInput;
+  /** MUT-1044: false for the phone's code-made account (a random password nobody holds). Absent = true. */
+  passwordChosen?: boolean;
+  /** MUT-1044: 'DEVICE_CODE' for the phone's code-made account. Absent = null. */
+  signedUpVia?: SignedUpVia | null;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
   /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */

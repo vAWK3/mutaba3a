@@ -32,6 +32,7 @@ import type { Logger } from './logger.js';
 import { NOOP_REPORTER, type ErrorReporter } from './observability/reporter.js';
 import { SENTRY_INGEST_ORIGIN } from './observability/sentry-ingest.js';
 import { SlidingWindowRateLimiter, type RateLimiter } from './rate-limit.js';
+import { DEVICE_SIGNUP_POLICY } from './auth/sign-in-code.js';
 import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
 import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
@@ -101,7 +102,7 @@ import { ACCOUNTANT_INVITE_POLICY, ACCOUNTANTS_PER_PROFILE_DEFAULT } from './acc
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from './billing/accountant-plan.js';
 import { SHARE_LINK_ENDPOINTS, SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, shareLinkRoutes } from './routes/share-links.js';
 import { SHARE_LINK_CREATE_POLICY, SHARE_LINK_SUMMARY_POLICY, SHARE_LINK_VIEW_IP_POLICY, SHARE_LINK_VIEW_POLICY, SHARE_LINKS_PER_PROFILE_DEFAULT, shareLinkUnavailable } from './share-links/links.js';
-import { defaultSelfServiceOptions, selfServiceRoutes, type SelfServiceOptions } from './routes/self-service.js';
+import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions } from './routes/self-service.js';
 import { adminSignupReviewRoutes } from './routes/admin-signup-reviews.js';
 import { MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, operatorRoutes } from './routes/operator.js';
 import { CONNECTED_APPS_ENDPOINTS, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, connectedAppRoutes } from './routes/connected-apps.js';
@@ -499,7 +500,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.242.0-mut1020';
+export const API_VERSION = '1.244.0-mut1044';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -547,6 +548,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const signupReview = deps.signupReview ?? { digest: createReviewDigest({ store: deps.store, mailer, logger: deps.logger, now, to: null }), supportAddress: 'help@example.invalid' };
   // MUT-737 (ADR-289): OPEN_SIGNUP, carried with the self-service options; it opens every verified sign-up and retires the review.
   const openSignup = deps.selfService?.openSignup ?? false;
+  // MUT-1044 (ADR-378): the phone's Create an account, asked on the self-service route and finished by the device code sign-in.
+  const deviceSignup = {
+    on: deviceSignupOpen(deps.selfService ?? defaultSelfServiceOptions()),
+    createLimiter: deps.selfService?.deviceSignupCreateLimiter ?? new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.createIpPerDay, 24 * 3_600_000),
+    partnerProgram,
+    logger: deps.logger,
+  };
   // Every route reaches the ledger through the guard authenticate() sets (ADR-037 decision 7); authenticate itself reads the base store.
   const store = requestScopedStore(deps.store);
   const sessions = deps.sessions ?? defaultSessionSettings();
@@ -681,6 +689,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       terms,
       webauthn: deps.webauthn ?? null,
       twoFactor,
+      deviceSignup,
     }),
   );
   app.route('/', twoFactorRoutes({ store, settings: sessions, ipLimiter: signInIpLimiter, twoFactor, passwordHasher, throttle: signInThrottle, mailer, logger: deps.logger }));

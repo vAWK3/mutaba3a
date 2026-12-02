@@ -1,3 +1,4 @@
+import { codeIsOwnWayIn } from '../auth/sign-in-code.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 import type { DelegatedVia } from '../auth/delegation.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -183,8 +184,8 @@ export async function buildMe(
     // MUT-559: the profiles shared with the person as an accountant; never part of `profiles`. MUT-575: ended ones too,
     // until removed, so the clients show the tab while any row is left. No stat queries here (GET /v1/clients has them).
     accountantAccess ? clientBooksOf(store, user.id, clientCapOf(plan, accountantPlan)) : null,
-    // MUT-596: only when it decides ownSignIn (a password the person never chose).
-    user.passwordChosen ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
+    // MUT-596: only when it decides ownSignIn (a password the person never chose, on an account the code doesn't open).
+    codeIsOwnWayIn(user) ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
     // MUT-710 (D8): three small reads by the person's id.
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
   ]);
@@ -208,7 +209,8 @@ export async function buildMe(
       locale: user.locale,
       malafatSuggestions: resolveMalafatSuggestions(user.malafatSuggestions),
       // MUT-596: false for an account Sign in with Malafat created, until the person adds a passkey or their own password.
-      ownSignIn: user.passwordChosen || passkeyCount > 0,
+      // MUT-1044 (ADR-378): an account the phone made from an emailed code has that code as its own way in.
+      ownSignIn: codeIsOwnWayIn(user) || passkeyCount > 0,
       ownPassword: user.passwordChosen,
       trialPrompt: resolveTrialPrompt(user.trialPrompt),
       // MUT-370 (D3, D9): the server decides whether to suggest a passkey; null where it offers none.

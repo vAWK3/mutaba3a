@@ -2478,12 +2478,16 @@ export class PrismaLedgerStore implements LedgerStore {
               trialStartedAt: input.trialStartsAt,
               businessAt: input.businessAt ?? null,
               privateChosenAt: input.privateChosenAt ?? null,
+              // MUT-1044: the phone's code-made account holds a random password nobody chose.
+              passwordChosen: input.passwordChosen ?? true,
+              signedUpVia: input.signedUpVia ?? null,
             });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
               await tx.signupReview.create({ data: { userId: user.id, domain: input.review.domain, classification: input.review.classification, reasons: input.review.reasons, createdAt: input.at } });
             }
-            await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            // MUT-1044: the phone's code-made account accepts the terms on first sign-in instead.
+            if (input.terms) await insertTermsAcceptance(tx, user.id, input.terms, input.at);
             // MUT-580: the account's referral, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id });
@@ -6611,6 +6615,7 @@ async function insertPerson(
       status: input.status,
       passwordChangedAt: input.at,
       passwordChosen: input.passwordChosen ?? true,
+      signedUpVia: input.signedUpVia ?? null,
       emailVerifiedAt: input.emailVerifiedAt,
       trialStartedAt: input.trialStartedAt,
       businessAt: input.businessAt ?? null,
@@ -6694,6 +6699,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     lockedUntil: row.lockedUntil,
     passwordChangedAt: row.passwordChangedAt,
     passwordChosen: row.passwordChosen,
+    signedUpVia: row.signedUpVia === 'DEVICE_CODE' ? 'DEVICE_CODE' : null,
     lastSignInAt: row.lastSignInAt,
     emailVerifiedAt: row.emailVerifiedAt,
     malafatSuggestions: row.malafatSuggestions === null ? null : resolveMalafatSuggestions(row.malafatSuggestions),

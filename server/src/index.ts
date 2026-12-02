@@ -45,7 +45,7 @@ import { NOOP_TRANSPORT } from './email/transports/noop.js';
 import { SELF_SERVICE_POLICY } from './auth/self-service.js';
 import { createTurnstileVerifier, UNCONFIGURED_TURNSTILE } from './auth/turnstile.js';
 import { SIGN_IN_CODE_POLICY } from './auth/sign-in-code.js';
-import { defaultSelfServiceOptions } from './routes/self-service.js';
+import { defaultSelfServiceOptions, deviceSignupLimiters } from './routes/self-service.js';
 import { CachedDomainChecker, createDomainScreen } from './email/domains/screen.js';
 import { createDnsDomainChecker, DOMAIN_CHECK_BUDGET_MS } from './email/domains/dns-checker.js';
 import { createFixtureDomainChecker } from './email/domains/fixture-checker.js';
@@ -131,6 +131,9 @@ const selfService = {
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
   openSignup: config.OPEN_SIGNUP,
+  // MUT-1044 (ADR-378): the phone's Create an account; its per-day limiters are built here so the timer below prunes them.
+  deviceSignup: config.DEVICE_SIGNUP,
+  ...deviceSignupLimiters(),
   // MUT-368 (D1): GET /v1/self-service offers a door only where a link can really be mailed.
   mailsLinks: config.MAILER !== 'noop' && Boolean(config.TURNSTILE_SECRET),
   turnstile: config.TURNSTILE_SECRET ? createTurnstileVerifier({ secret: config.TURNSTILE_SECRET, logger }) : UNCONFIGURED_TURNSTILE,
@@ -377,6 +380,7 @@ else {
   const status = signerStatus(documentSigner, new Date());
   logger[status.level](status.details, status.message);
 }
+if (config.DEVICE_SIGNUP) logger.info('DEVICE_SIGNUP is on; the phone can create an account from an emailed code (MUT-1044)');
 if (!config.SELF_SIGNUP_ENABLED) logger.info('SELF_SIGNUP_ENABLED is off; POST /v1/signups answers 404 (recovery still works)');
 if (!config.OPERATOR_ALERT_EMAIL) logger.warn('OPERATOR_ALERT_EMAIL is not set; no signup review digest is mailed');
 if (config.EMAIL_DOMAIN_CHECKER === 'fixture') logger.info('EMAIL_DOMAIN_CHECKER is fixture; signup domains are judged from the .example table, not DNS');
@@ -412,6 +416,9 @@ const pruneTimer = setInterval(() => {
   selfService.ipLimiter.prune(now);
   selfService.addressMinuteLimiter.prune(now);
   selfService.addressDayLimiter.prune(now);
+  selfService.deviceSignupAskLimiter.prune(now);
+  selfService.deviceSignupMailLimiter.prune(now);
+  selfService.deviceSignupCreateLimiter.prune(now);
   for (const limiter of Object.values(oauthLimiters)) limiter.prune(now);
   agentLimiter.prune(now);
   agentPersonLimiter.prune(now);

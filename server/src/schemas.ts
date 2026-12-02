@@ -1840,6 +1840,12 @@ export const UpdateProfileResponseSchema = z
 export const DeviceSessionSchema = MeSchema.extend({
   /** Authorization: Bearer <token> on every subsequent request. Shown once; the server keeps only its digest. */
   token: z.string(),
+  /**
+   * MUT-1044 (ADR-378): only on POST /v1/device-sessions/code when the sign-in just created the account and the partner
+   * program is on: whether the new account is a partner's referral (a VOID self or colleague referral is not). Never the
+   * partner or the code. Additive since 1.244.0-mut1044.
+   */
+  referred: z.boolean().optional(),
 }).openapi('DeviceSession');
 
 export const RevokeSessionsResponseSchema = z
@@ -2294,6 +2300,13 @@ export const DeviceSignInCodeRequestSchema = z
   .object({
     email: SelfServiceEmailSchema,
     locale: UserLocaleSchema.optional(),
+    /**
+     * MUT-1044 (ADR-378): sent by the phone's Create an account (a partner's /join link, MUT-584). Its presence makes the
+     * ask a create ask: with DEVICE_SIGNUP on, an address with no account gets a code that creates the account at
+     * POST /v1/device-sessions/code. An unknown, rotated or malformed code is ignored for attribution and changes nothing
+     * else (ADR-374 §10). Additive since 1.244.0-mut1044.
+     */
+    partnerCode: z.string().min(1).max(32).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2304,6 +2317,15 @@ export const CodeSignInRequestSchema = z
     code: z.string().regex(/^\d{6}$/),
   })
   .openapi('CodeSignInRequest');
+
+/**
+ * MUT-1044 (ADR-378): the phone's code sign-in. When the code creates the account, its personal profile takes these
+ * (absent: ILS and Asia/Jerusalem); ignored for an existing account. Additive since 1.244.0-mut1044.
+ */
+export const DeviceCodeSignInRequestSchema = CodeSignInRequestSchema.extend({
+  defaultCurrency: CurrencySchema.optional(),
+  timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+}).openapi('DeviceCodeSignInRequest');
 
 /** MUT-710 (ADR-274 D2): the challenge token from TWO_FACTOR_REQUIRED's details (43 base64url characters). */
 export const TwoFactorChallengeTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
