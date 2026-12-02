@@ -42,7 +42,7 @@ function leakyRequestEvent(): Record<string, unknown> {
 }
 
 /** Contract fields no surface reads at runtime: the region and surface list are checked by Terraform, the org settings by the settings script. */
-const NOT_EMBEDDED = ['region', 'surfaces', 'orgSettings', 'orgSensitiveFields'];
+const NOT_EMBEDDED = ['region', 'surfaces', 'orgSettings', 'projectRules', 'orgSensitiveFields'];
 
 describe('server Sentry rules (MUT-148, ADR-091)', () => {
   it('embeds every contract field a scrubber reads, so a new rule cannot be skipped silently', () => {
