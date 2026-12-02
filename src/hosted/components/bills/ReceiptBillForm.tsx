@@ -53,14 +53,16 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
   const form = useBillForm(initial);
 
   const hints = useMemo(() => {
-    const said = (confidence: number) => t(confidence < LOW_CONFIDENCE ? 'hosted.receipts.review.fromReceiptUnsure' : 'hosted.receipts.review.fromReceipt');
+    // MUT-1011: a field the AI read always says to check it.
+    const said = (confidence: number, ai?: true) => t(confidence < LOW_CONFIDENCE || ai ? 'hosted.receipts.review.fromReceiptUnsure' : 'hosted.receipts.review.fromReceipt');
     const out: Partial<Record<BillHintField, string>> = {};
     const p = prefill.prefilled;
-    if (p.vendor !== undefined) out.vendor = said(p.vendor);
-    if (p.amount !== undefined) out.amount = said(p.amount);
-    if (p.currency !== undefined) out.currency = said(p.currency);
-    if (p.date !== undefined) out.issueDate = said(p.date);
-    if (p.vat !== undefined) out.vat = said(p.vat);
+    const ai = prefill.fromAi;
+    if (p.vendor !== undefined) out.vendor = said(p.vendor, ai.vendor);
+    if (p.amount !== undefined) out.amount = said(p.amount, ai.amount);
+    if (p.currency !== undefined) out.currency = said(p.currency, ai.currency);
+    if (p.date !== undefined) out.issueDate = said(p.date, ai.date);
+    if (p.vat !== undefined) out.vat = said(p.vat, ai.vat);
     if (prefill.unsupported) out.amount = t('hosted.receipts.review.receiptSaysCurrency', { currency: prefill.unsupported.currency });
     return out;
   }, [prefill, t]);
