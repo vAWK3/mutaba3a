@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-579 Partner wireframes</title>
+<style>
+/* Tokens: Brand v2, copied from src/styles/brand/mutaba3a-theme.css (portal) as in accountant-channel-wireframe.html.
+   Flutter MColors (lib/presentation/theme/mutaba3a_theme.dart) are the same palette in hex. Fonts fall back to system here. */
+:root {
+  color-scheme: light;
+  --m-canvas: oklch(0.975 0.014 80); --m-surface: oklch(0.993 0.008 80); --m-line: oklch(0.92 0.015 300);
+  --m-field-bg: oklch(0.965 0.012 300); --m-ink: oklch(0.33 0.05 300); --m-ink2: oklch(0.442 0.043 298.7);
+  --m-primary: oklch(0.55 0.14 295); --m-primary-hover: oklch(0.5 0.14 295); --m-on-primary: oklch(0.98 0.012 80); --m-focus: oklch(0.6 0.13 295);
+  --m-lavender: oklch(0.9 0.06 295); --m-lavender-ink: oklch(0.401 0.114 294.5);
+  --m-mint: oklch(0.9 0.06 165); --m-mint-ink: oklch(0.387 0.076 170.2);
+  --m-rose: oklch(0.9 0.06 10); --m-rose-ink: oklch(0.398 0.103 14.8);
+  --m-butter: oklch(0.93 0.07 95); --m-butter-ink: oklch(0.419 0.083 74.8);
+  --m-peach: oklch(0.89 0.06 55); --m-peach-ink: oklch(0.42 0.1 50);
+  --m-font-body: "Thmanyah Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --m-font-num: "IBM Plex Mono", ui-monospace, monospace;
+  --m-radius-sm: 12px; --m-radius-md: 14px; --m-radius-lg: 18px; --m-radius-card: 24px; --m-radius-pill: 999px;
+  --text-micro: 0.6875rem; --text-label: 0.8125rem; --text-body: 1rem; --text-headline: 1.25rem; --text-title: 1.75rem; --text-figure: 2rem;
+  --shadow: 0 1px 2px color-mix(in oklch, oklch(0.45 0.08 300) 6%, transparent), 0 12px 40px color-mix(in oklch, oklch(0.45 0.08 300) 9%, transparent);
+  --anno: oklch(0.6 0.15 40);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --m-canvas: oklch(0.24 0.035 300); --m-surface: oklch(0.29 0.04 300); --m-line: oklch(0.4 0.04 300);
+    --m-field-bg: oklch(0.34 0.045 300); --m-ink: oklch(0.95 0.015 80); --m-ink2: oklch(0.78 0.03 300);
+    --m-primary: oklch(0.78 0.11 295); --m-primary-hover: oklch(0.84 0.1 295); --m-on-primary: oklch(0.27 0.06 300); --m-focus: oklch(0.75 0.12 295);
+    --m-lavender: oklch(0.38 0.07 295); --m-lavender-ink: oklch(0.88 0.08 295);
+    --m-mint: oklch(0.38 0.07 165); --m-mint-ink: oklch(0.88 0.08 165);
+    --m-rose: oklch(0.38 0.07 10); --m-rose-ink: oklch(0.88 0.08 10);
+    --m-butter: oklch(0.4 0.06 85); --m-butter-ink: oklch(0.9 0.09 95);
+    --m-peach: oklch(0.4 0.07 50); --m-peach-ink: oklch(0.88 0.08 55);
+    --anno: oklch(0.78 0.13 50);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --m-canvas: oklch(0.24 0.035 300); --m-surface: oklch(0.29 0.04 300); --m-line: oklch(0.4 0.04 300);
+  --m-field-bg: oklch(0.34 0.045 300); --m-ink: oklch(0.95 0.015 80); --m-ink2: oklch(0.78 0.03 300);
+  --m-primary: oklch(0.78 0.11 295); --m-primary-hover: oklch(0.84 0.1 295); --m-on-primary: oklch(0.27 0.06 300); --m-focus: oklch(0.75 0.12 295);
+  --m-lavender: oklch(0.38 0.07 295); --m-lavender-ink: oklch(0.88 0.08 295);
+  --m-mint: oklch(0.38 0.07 165); --m-mint-ink: oklch(0.88 0.08 165);
+  --m-rose: oklch(0.38 0.07 10); --m-rose-ink: oklch(0.88 0.08 10);
+  --m-butter: oklch(0.4 0.06 85); --m-butter-ink: oklch(0.9 0.09 95);
+  --m-peach: oklch(0.4 0.07 50); --m-peach-ink: oklch(0.88 0.08 55);
+  --anno: oklch(0.78 0.13 50);
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body { margin: 0; background: var(--m-canvas); color: var(--m-ink); font: var(--text-body)/1.5 var(--m-font-body); }
+:focus-visible { outline: 2px solid var(--m-focus); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3, h4 { margin: 0; }
+.num, .mono { font-family: var(--m-font-num); }
+.num { direction: ltr; unicode-bidi: isolate; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- wireframe chrome ---------- */
+.top { position: sticky; top: 0; z-index: 50; background: var(--m-surface); border-bottom: 1px solid var(--m-line); padding: 8px 16px; display: flex; flex-direction: column; gap: 6px; }
+.top .r { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.top h1 { font-size: var(--text-body); margin-inline-end: auto; }
+.tb { min-height: 36px; padding: 4px 12px; border-radius: var(--m-radius-pill); border: 1px solid var(--m-line); background: var(--m-field-bg); cursor: pointer; font-size: var(--text-label); }
+.tb[aria-pressed="true"] { background: var(--m-lavender); color: var(--m-lavender-ink); border-color: transparent; font-weight: 600; }
+.tb.rec::after { content: " ★"; }
+.grp { display: inline-flex; gap: 4px; flex-wrap: wrap; padding-inline-end: 8px; border-inline-end: 1px solid var(--m-line); margin-inline-end: 4px; }
+.grp:last-child { border: 0; }
+main { max-width: 1320px; margin: 0 auto; padding: 16px 16px 80px; }
+.alt { border: 1px dashed var(--anno); border-radius: var(--m-radius-md); padding: 12px 14px; margin-bottom: 14px; font-size: var(--text-label); }
+.alt h2 { font-size: var(--text-headline); margin-bottom: 4px; }
+.alt dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 0; }
+.alt dt { font-weight: 700; color: var(--anno); } .alt dd { margin: 0; }
+.rec-b { display: inline-block; background: var(--anno); color: var(--m-canvas); border-radius: 8px; padding: 0 8px; font-size: var(--text-micro); font-weight: 700; margin-inline-start: 8px; vertical-align: middle; }
+.states { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-size: var(--text-label); }
+.states b { color: var(--anno); }
+.cap { font-size: var(--text-label); color: var(--anno); margin: 8px 0 18px; max-width: 90ch; }
+.cap::before { content: "✎ "; }
+.wrap2 { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; }
+.wrap2 > div { min-width: 0; }
+.wrap2 > div:first-child { flex: 0 0 min(375px, 100%); }
+
+/* ---------- frames ---------- */
+.frame { position: relative; overflow: hidden; background: var(--m-canvas); border: 1px solid var(--m-line); border-radius: var(--m-radius-lg); box-shadow: var(--shadow); container-type: inline-size; }
+.frame.desk { min-height: 660px; width: 100%; }
+.frame.w375 { width: min(375px, 100%); min-height: 720px; margin: 0 auto; }
+.frame.phone { width: min(375px, 100%); height: 760px; border: 8px solid var(--m-ink); border-radius: 40px; margin: 0 auto; display: flex; flex-direction: column; }
+.flabel { font-size: var(--text-micro); color: var(--m-ink2); text-align: center; margin-top: 6px; }
+
+/* portal shell */
+.shell { display: flex; min-height: 660px; }
+.side { width: 220px; flex: none; background: var(--m-surface); border-inline-end: 1px solid var(--m-line); padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; }
+.brand { font-weight: 800; font-size: var(--text-headline); color: var(--m-lavender-ink); padding: 0 10px 14px; }
+.nav { display: block; width: 100%; text-align: start; min-height: 40px; padding: 8px 12px; border-radius: var(--m-radius-sm); border: 0; background: none; cursor: pointer; }
+.nav[aria-current="page"] { background: var(--m-lavender); color: var(--m-lavender-ink); font-weight: 600; }
+.nav.sub { padding-inline-start: 28px; font-size: var(--text-label); }
+.side .island { margin-top: auto; }
+.content { flex: 1; min-width: 0; padding: 26px 30px; position: relative; }
+.mtop { display: none; align-items: center; gap: 8px; padding: 12px 16px; background: var(--m-surface); border-bottom: 1px solid var(--m-line); }
+.mtop .brand { padding: 0; margin-inline-end: auto; font-size: var(--text-body); }
+.ib { min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer; border-radius: var(--m-radius-sm); }
+@container (max-width: 760px) {
+  .side { display: none; }
+  .mtop { display: flex; }
+  .shell { flex-direction: column; }
+  .content { padding: 16px; }
+  .hide-n { display: none !important; }
+  .cols2 { grid-template-columns: 1fr !important; }
+  .hdr h2 { font-size: var(--text-headline) !important; }
+}
+
+/* components (DESIGN.md: hp-card, hp-chip, hp-desk) */
+.hdr { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.hdr h2 { font-size: var(--text-title); font-weight: 700; margin-inline-end: auto; }
+.crumb { font-size: var(--text-label); color: var(--m-ink2); margin-bottom: 4px; }
+.btn { min-height: 44px; padding: 8px 18px; border-radius: var(--m-radius-md); border: 1px solid transparent; background: var(--m-primary); color: var(--m-on-primary); cursor: pointer; font-weight: 600; white-space: nowrap; }
+.btn:hover { background: var(--m-primary-hover); }
+.btn.sec { background: var(--m-field-bg); color: var(--m-ink); border-color: var(--m-line); }
+.btn.ghost { background: none; color: var(--m-lavender-ink); border-color: transparent; }
+.btn.full { width: 100%; min-height: 52px; }
+.btn.sm { min-height: 36px; padding: 4px 12px; font-size: var(--text-label); }
+.btn:active { transform: scale(.97); }
+.lb { min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--m-lavender-ink); cursor: pointer; font-size: var(--text-label); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.seg { display: inline-flex; background: var(--m-field-bg); border: 1px solid var(--m-line); border-radius: var(--m-radius-pill); padding: 3px; gap: 2px; }
+.seg button { min-height: 38px; padding: 4px 16px; border: 0; border-radius: var(--m-radius-pill); background: none; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--m-surface); box-shadow: var(--shadow); font-weight: 600; }
+.card { background: var(--m-surface); border: 1px solid var(--m-line); border-radius: var(--m-radius-md); padding: 16px; }
+.chips { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 16px; border-radius: var(--m-radius-pill); border: 1px solid var(--m-line); background: var(--m-surface); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--m-lavender); color: var(--m-lavender-ink); border-color: transparent; }
+.chip .n { font-family: var(--m-font-num); font-weight: 600; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--m-line); border-radius: var(--m-radius-sm); background: var(--m-surface); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: start; font-size: var(--text-label); font-weight: 500; color: var(--m-ink2); padding: 10px 14px; border-bottom: 1px solid var(--m-line); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--m-line); vertical-align: middle; height: 56px; }
+tr:last-child td { border-bottom: 0; }
+tr.row { cursor: pointer; } tr.row:hover { background: var(--m-field-bg); }
+tr.tot td { font-weight: 700; background: var(--m-field-bg); }
+tr.org td { color: var(--m-ink2); font-style: italic; }
+td.n, th.n { text-align: end; white-space: nowrap; } td.n { font-family: var(--m-font-num); }
+.tbl-wrap td.name { white-space: nowrap; }
+.name { font-weight: 600; } .sub { font-size: var(--text-label); color: var(--m-ink2); }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 8px; font-size: var(--text-label); font-weight: 500; white-space: nowrap; }
+.b-signed { background: var(--m-field-bg); color: var(--m-ink2); border: 1px solid var(--m-line); }
+.b-trial { background: var(--m-lavender); color: var(--m-lavender-ink); }
+.b-paying { background: var(--m-mint); color: var(--m-mint-ink); }
+.b-churned { background: var(--m-rose); color: var(--m-rose-ink); }
+.b-flag { background: var(--m-butter); color: var(--m-butter-ink); }
+.b-via { background: var(--m-peach); color: var(--m-peach-ink); font-size: var(--text-micro); }
+.more { padding: 12px 14px; color: var(--m-ink2); font-size: var(--text-label); }
+.foot { margin-top: 14px; font-size: var(--text-label); }
+
+/* link + QR */
+.linkbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.url { flex: none; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 6px 14px; border-radius: var(--m-radius-sm); background: var(--m-field-bg); border: 1px solid var(--m-line); font-family: var(--m-font-num); direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-label); }
+.linkbar .url { flex: 1 1 260px; }
+.qr { display: block; background: #fff; padding: 10px; border-radius: var(--m-radius-sm); border: 1px solid var(--m-line); }
+.qr svg { display: block; width: 100%; height: auto; }
+.msg { background: var(--m-field-bg); border: 1px solid var(--m-line); border-radius: var(--m-radius-sm); padding: 12px; font-size: var(--text-label); white-space: pre-wrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--m-surface); border: 1px solid var(--m-line); border-radius: var(--m-radius-md); padding: 12px 14px; }
+.tile .v { font-family: var(--m-font-num); font-size: var(--text-figure); font-weight: 600; line-height: 1.1; }
+.tile .l { font-size: var(--text-label); color: var(--m-ink2); }
+.cols2 { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 20px; align-items: start; }
+.inline-counts { font-size: var(--text-label); color: var(--m-ink2); }
+.inline-counts b { font-family: var(--m-font-num); color: var(--m-ink); }
+
+/* illustration placeholder (Claude Design) */
+.ill { border: 2px dashed var(--anno); border-radius: var(--m-radius-md); display: grid; place-items: center; text-align: center; color: var(--anno); font-size: var(--text-micro); padding: 8px; background: color-mix(in oklch, var(--anno) 6%, transparent); }
+
+/* overlays */
+.overlay { position: absolute; inset: 0; background: color-mix(in oklch, var(--m-ink) 38%, transparent); z-index: 10; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: min(460px, 100%); background: var(--m-surface); z-index: 11; display: flex; flex-direction: column; box-shadow: var(--shadow); animation: slide .32s cubic-bezier(.32,.72,0,1); }
+@keyframes slide { from { transform: translateX(calc(28px * var(--dir, 1))); opacity: .5; } }
+[dir="rtl"] .drawer { --dir: -1; }
+.dh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--m-line); }
+.dh h3 { font-size: var(--text-body); }
+.db { padding: 16px 18px; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.df { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--m-line); background: var(--m-canvas); }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; max-height: 88%; background: var(--m-surface); border-radius: 24px 24px 0 0; z-index: 11; display: flex; flex-direction: column; animation: up .32s cubic-bezier(.32,.72,0,1); box-shadow: var(--shadow); }
+@keyframes up { from { transform: translateY(40px); opacity: .5; } }
+.grab { width: 40px; height: 4px; background: var(--m-line); border-radius: 2px; margin: 10px auto 2px; }
+.qrfull { position: absolute; inset: 0; z-index: 20; background: var(--m-surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; animation: fade .2s ease-out; }
+.qrfull .qr { width: min(320px, 80%); }
+@keyframes fade { from { opacity: 0; } }
+.toast { position: absolute; inset-inline: 0; bottom: 24px; margin: 0 auto; width: max-content; max-width: 90%; background: var(--m-ink); color: var(--m-canvas); padding: 10px 18px; border-radius: var(--m-radius-pill); z-index: 30; font-size: var(--text-label); animation: up .25s ease-out; }
+.fg label { display: block; font-size: var(--text-label); color: var(--m-ink2); margin-bottom: 4px; }
+.fg input { width: 100%; min-height: 48px; padding: 6px 14px; border-radius: var(--m-radius-sm); border: 1px solid var(--m-line); background: var(--m-field-bg); }
+.chipline { display: inline-flex; align-items: center; gap: 6px; background: var(--m-lavender); color: var(--m-lavender-ink); padding: 6px 12px; border-radius: var(--m-radius-pill); font-size: var(--text-label); font-weight: 600; }
+.chipline i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed currentColor; display: inline-block; }
+.auth { max-width: 420px; margin: 0 auto; padding: 36px 20px; display: flex; flex-direction: column; gap: 14px; }
+.auth h1 { font-size: var(--text-title); }
+.joinB { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; padding: 40px; min-height: 620px; }
+@container (max-width: 760px) { .joinB { grid-template-columns: 1fr; padding: 0; gap: 0; min-height: 0; } .joinB .ill { height: 180px !important; margin: 16px 16px 0; } }
+.store { display: flex; gap: 8px; }
+.store span { flex: 1; min-height: 48px; display: grid; place-items: center; border-radius: var(--m-radius-sm); background: var(--m-ink); color: var(--m-canvas); font-size: var(--text-label); font-weight: 600; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--m-ink2); font-size: var(--text-label); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--m-line); }
+
+/* phone (Flutter) */
+.status { height: 44px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: var(--text-label); font-weight: 600; direction: ltr; }
+.pbody { flex: 1; overflow: auto; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+.pbar { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 8px; }
+.pbar h2 { font-size: var(--text-headline); flex: 1; text-align: center; }
+.ph1 { font-size: 1.75rem; font-weight: 700; font-family: var(--m-font-body); }
+.otp { display: flex; gap: 8px; direction: ltr; justify-content: center; }
+.otp span { width: 44px; height: 56px; border-radius: var(--m-radius-sm); border: 1px solid var(--m-line); background: var(--m-field-bg); display: grid; place-items: center; font-family: var(--m-font-num); font-size: 22px; }
+.otp span.on { border-color: var(--m-primary); border-width: 2px; }
+.kbd { flex: none; height: 230px; background: var(--m-field-bg); border-top: 1px solid var(--m-line); display: grid; place-items: center; color: var(--m-ink2); font-size: var(--text-label); }
+.homebar { height: 22px; flex: none; display: grid; place-items: center; } .homebar::after { content: ""; width: 120px; height: 5px; border-radius: 3px; background: var(--m-ink); opacity: .7; }
+
+/* operator */
+.opbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.optabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 18px; border-bottom: 1px solid var(--m-line); }
+.optabs span { padding: 10px 14px; font-size: var(--text-label); border-bottom: 2px solid transparent; }
+.optabs span.on { border-color: var(--m-primary); font-weight: 700; }
+.funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.fstep { background: var(--m-surface); border: 1px solid var(--m-line); border-radius: var(--m-radius-md); padding: 12px; }
+.fstep .l { font-size: var(--text-label); color: var(--m-ink2); }
+.bar { height: 8px; border-radius: 4px; background: var(--m-field-bg); margin-top: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--m-primary); }
+.bar.o i { background: var(--m-ink2); opacity: .5; }
+.md { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; }
+@container (max-width: 900px) { .md { grid-template-columns: 1fr; } }
+.plist button { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: start; padding: 12px 14px; min-height: 56px; border: 0; border-bottom: 1px solid var(--m-line); background: var(--m-surface); cursor: pointer; }
+.plist button[aria-current="true"] { background: var(--m-lavender); color: var(--m-lavender-ink); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: var(--text-label); }
+.kv dt { color: var(--m-ink2); } .kv dd { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .drawer, .sheet, .qrfull, .toast { animation: none; } .btn:active { transform: none; } }
+</style>
+</head>
+<body>
+<div class="top" role="toolbar" aria-label="Wireframe controls">
+  <div class="r"><h1 id="ttl"></h1>
+    <span class="grp" id="g-alt"></span>
+    <span class="grp" id="g-lang"></span>
+    <span class="grp"><button class="tb" id="theme" type="button"></button></span>
+  </div>
+  <div class="r" id="g-surf"></div>
+</div>
+<main id="app"></main>
+<div class="sr" aria-live="polite" id="live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+<script>
+const LINK = 'mtb3a.com/join/7KQ4M2XD9P';
+const T = {
+ar: {
+  wf: 'MUT-579 مخططات الشراكة', light: 'فاتح', dark: 'داكن',
+  surf: { desk: 'البوابة · سطح المكتب', m375: 'البوابة · 375', join: 'صفحة ‎/join', phone: 'الهاتف · إنشاء حساب', op: 'المشغّل · تقرير الشركاء' },
+  stateL: 'الحالة:', recommended: 'موصى به',
+  thesis: 'الفكرة', best: 'الأفضل في', cost: 'الكلفة', srcL: 'من البحث',
+  // portal shell
+  nav: { home: 'الرئيسية', owed: 'المستحق', paid: 'المدفوع', spent: 'المصروف', clients: 'العملاء', books: 'دفاتر العملاء', you: 'أنت', partner: 'الشراكة' },
+  booksTitle: 'دفاتر العملاء', tabClients: 'العملاء', tabPartner: 'الشراكة', partnerTitle: 'الشراكة', youCrumb: 'أنت',
+  yourLink: 'رابطك', copy: 'نسخ الرابط', copied: 'نُسخ الرابط', qr: 'رمز QR', copyMsg: 'نسخ الرسالة', msgCopied: 'نُسخت الرسالة', share: 'مشاركة', dlQr: 'تنزيل الرمز', close: 'إغلاق', msgLang: 'لغة الرسالة',
+  c: { signed: 'سجّلوا', trial: 'في التجربة', paying: 'يدفعون الآن', ever: 'سبق أن دفعوا', churned: 'توقّفوا' },
+  st: { signed: 'مسجَّل', trial: 'في التجربة', paying: 'يدفع', churned: 'توقّف' },
+  colClient: 'العميل', colStatus: 'الحالة', colJoined: 'انضم في', others: '{n} آخرون',
+  termsTitle: 'شروط الشراكة', termsRead: 'قراءة الشروط', termsAccept: 'أوافق على الشروط', termsVer: 'الإصدار 1 · كانون الأول 2026', termsLink: 'شروط الشراكة', termsNew: 'شروط محدَّثة',
+  emptyTitle: 'لم ينضم أحد عبر رابطك بعد',
+  msg: 'أنصحك باستخدام متابعة لتسجيل مصروفات عملك وإيراداته.\nللتسجيل: https://' + LINK,
+  msgEn: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
+  msgHe: 'אני ממליץ על MTB3A לתיעוד ההוצאות וההכנסות של העסק.\nלהרשמה: https://' + LINK,
+  addCustomer: 'إضافة عميل', modeCreate: 'أنشئ حسابه', modeLink: 'أرسل رابطك', viaLink: 'عبر رابطك', orSend: 'أو أرسل رابطك', deskEmpty: 'لا يوجد عملاء بعد',
+  dcols: ['العميل', 'الحالة', 'آخر إقرار', 'الفواتير'], dSt: ['متأخر 3 أيام', 'بانتظار العميل', 'جاهز', 'جاهز', 'جاهز'], filed: ['تشرين الأول 2026', 'أيلول 2026', 'تشرين الأول 2026', 'لا يوجد بعد', 'تشرين الأول 2026'],
+  fName: 'اسم العميل', fBiz: 'اسم النشاط', fEmail: 'البريد الإلكتروني', cancel: 'إلغاء', add: 'إضافة',
+  // join
+  invited: 'بدعوة من محاسبك', joinTitle: 'أنشئ حسابك', joinLead: 'أدخل بريدك الإلكتروني.', email: 'البريد الإلكتروني', cont: 'متابعة', readTerms: 'اقرأ الشروط', have: 'لديك حساب؟', signIn: 'تسجيل الدخول',
+  sentTitle: 'تفقّد بريدك الإلكتروني', sentBody: 'أرسلنا رابطًا إلى {e}. افتحه خلال 24 ساعة.', getApp: 'حمّل التطبيق', orWeb: 'أو على الويب', scan: 'افتحه على هاتفك',
+  homeHi: 'الرئيسية',
+  js: { valid: 'رابط صالح', invalid: 'رابط قديم أو خاطئ', signed: 'مسجَّل الدخول', sent: 'أُرسل البريد' },
+  // phone
+  pCreate: 'أنشئ حسابًا', pSend: 'أرسل الرمز', pHave: 'لديّ حساب', pSignIn: 'تسجيل الدخول', codeTitle: 'تفقّد بريدك الإلكتروني', codeLead: 'أرسلنا رمزًا من 6 أرقام إلى {e}.', codeLabel: 'رمز الدخول', resend: 'أعد إرسال الرمز بعد 42 ثانية',
+  pTermsT: 'الشروط', pTermsB: 'شروط الاستخدام وسياسة الخصوصية', pAgree: 'أوافق', choiceT: 'ماذا ستتابع؟', choiceB: 'لعمل تجاري', choiceP: 'لمصروفاتي الشخصية', capture: 'التسجيل', kbd: 'لوحة المفاتيح',
+  ps: { link: 'من الرابط', code: 'الرمز', terms: 'الشروط', choice: 'الاختيار', signed: 'مسجَّل الدخول' },
+  // operator
+  opTitle: 'المشغّل', opTabs: ['الحسابات', 'المكاتب', 'الاستخدام', 'الشركاء', 'إعداداتك'], partners: 'الشركاء',
+  range: ['هذا الشهر', '3 أشهر', '12 شهرًا', 'مخصص'], rangeLabel: 'أيلول – تشرين الثاني 2026',
+  src: ['كل المصادر', 'الرابط', 'أنشأه المحاسب', 'التجربة المبكرة', 'يدوي'], csv: 'تصدير CSV',
+  oc: ['الشريك', 'سجّلوا', 'تجربة', 'دفعوا', 'دفعة ثانية', 'بقوا 60 يومًا', 'توقّفوا', 'مسترد', 'صافي الإيراد', 'مستحق', 'نسبة الدفع', 'تنبيهات'],
+  total: 'المجموع', organic: 'بدون شريك', flagsOnly: 'مع تنبيهات',
+  flags: { card: 'البطاقة نفسها', member: 'عضو مشترك', month: 'أكثر من 10 في شهر', payer: 'الشريك هو الدافع' },
+  approved: 'معتمد منذ', linkSince: 'الرابط الحالي منذ', rotate: 'رابط جديد', termsAt: 'وافق على الشروط', referrals: 'الإحالات', override: 'تعديل', sourceL: 'المصدر', firstPay: 'أول دفعة', opEmpty: 'لا إحالات في هذه الفترة', funnelR: 'عبر شريك', funnelO: 'بدون شريك',
+  fs: ['سجّلوا', 'بدأوا الدفع', 'دفعة ثانية', 'بقوا 60 يومًا'],
+  os: { table: 'الجدول', drawer: 'تفاصيل شريك', flagged: 'مع تنبيهات', empty: 'فترة فارغة' },
+  ds: { terms: 'أول مرة: الشروط', empty: 'فارغ', clients: 'مع عملاء', moment: 'لحظة: إضافة عميل' },
+  months: { oct: 'تشرين الأول 2026', nov: 'تشرين الثاني 2026', sep: 'أيلول 2026', aug: 'آب 2026' },
+},
+en: {
+  wf: 'MUT-579 Partner wireframes', light: 'Light', dark: 'Dark',
+  surf: { desk: 'Portal desktop', m375: 'Portal 375', join: '/join web', phone: 'Phone sign-up', op: 'Operator Partners' },
+  stateL: 'State:', recommended: 'Recommended',
+  thesis: 'Thesis', best: 'Best at', cost: 'Costs', srcL: 'Research',
+  nav: { home: 'Home', owed: 'Owed', paid: 'Paid', spent: 'Spent', clients: 'Clients', books: 'Client books', you: 'You', partner: 'Partner' },
+  booksTitle: 'Client books', tabClients: 'Clients', tabPartner: 'Partner', partnerTitle: 'Partner', youCrumb: 'You',
+  yourLink: 'Your link', copy: 'Copy link', copied: 'Link copied', qr: 'QR code', copyMsg: 'Copy message', msgCopied: 'Message copied', share: 'Share', dlQr: 'Download QR', close: 'Close', msgLang: 'Message language',
+  c: { signed: 'Signed up', trial: 'In trial', paying: 'Paying now', ever: 'Ever paid', churned: 'Stopped' },
+  st: { signed: 'Signed up', trial: 'In trial', paying: 'Paying', churned: 'Stopped' },
+  colClient: 'Client', colStatus: 'Status', colJoined: 'Joined', others: '{n} others',
+  termsTitle: 'Partner terms', termsRead: 'Read the terms', termsAccept: 'I accept the terms', termsVer: 'Version 1 · December 2026', termsLink: 'Partner terms', termsNew: 'Updated terms',
+  emptyTitle: 'No one has joined through your link yet',
+  msg: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
+  msgEn: 'I recommend MTB3A for recording your business expenses and income.\nSign up here: https://' + LINK,
+  msgHe: 'אני ממליץ על MTB3A לתיעוד ההוצאות וההכנסות של העסק.\nלהרשמה: https://' + LINK,
+  addCustomer: 'Add customer', modeCreate: 'Create their account', modeLink: 'Send your link', viaLink: 'Via your link', orSend: 'Or send your link', deskEmpty: 'No customers yet',
+  dcols: ['Client', 'Status', 'Last filed', 'Invoices'], dSt: ['3 days late', 'Waiting on client', 'Ready', 'Ready', 'Ready'], filed: ['Oct 2026', 'Sep 2026', 'Oct 2026', 'None yet', 'Oct 2026'],
+  fName: 'Customer name', fBiz: 'Business name', fEmail: 'Email', cancel: 'Cancel', add: 'Add',
+  invited: 'Invited by your accountant', joinTitle: 'Create your account', joinLead: 'Enter your email.', email: 'Email', cont: 'Continue', readTerms: 'Read the terms', have: 'Have an account?', signIn: 'Sign in',
+  sentTitle: 'Check your email', sentBody: 'We sent a link to {e}. Open it within 24 hours.', getApp: 'Get the app', orWeb: 'or on the web', scan: 'Open on your phone',
+  homeHi: 'Home',
+  js: { valid: 'Valid link', invalid: 'Old or wrong link', signed: 'Signed in', sent: 'Email sent' },
+  pCreate: 'Create an account', pSend: 'Send code', pHave: 'I have an account', pSignIn: 'Sign in', codeTitle: 'Check your email', codeLead: 'We sent a 6-digit code to {e}.', codeLabel: 'Sign-in code', resend: 'Resend code in 42 s',
+  pTermsT: 'Terms', pTermsB: 'Terms of use and privacy policy', pAgree: 'I agree', choiceT: 'What will you track?', choiceB: 'For a business', choiceP: 'For my own expenses', capture: 'Capture', kbd: 'Keyboard',
+  ps: { link: 'From link', code: 'Code', terms: 'Terms', choice: 'Choice', signed: 'Signed in' },
+  opTitle: 'Operator', opTabs: ['Accounts', 'Firms', 'Usage', 'Partners', 'Your settings'], partners: 'Partners',
+  range: ['This month', '3 months', '12 months', 'Custom'], rangeLabel: 'Sep – Nov 2026',
+  src: ['All sources', 'Link', 'Created by accountant', 'Pilot', 'Manual'], csv: 'Export CSV',
+  oc: ['Partner', 'Signed up', 'Trial', 'Paid', '2nd payment', 'Kept 60 days', 'Stopped', 'Refunded', 'Net revenue', 'Earned', 'Paid %', 'Flags'],
+  total: 'Total', organic: 'No partner', flagsOnly: 'Flagged',
+  flags: { card: 'Same card', member: 'Shared member', month: '>10 in a month', payer: 'Partner pays' },
+  approved: 'Approved', linkSince: 'Current link since', rotate: 'New link', termsAt: 'Accepted terms', referrals: 'Referrals', override: 'Override', sourceL: 'Source', firstPay: 'First payment', opEmpty: 'No referrals in this period', funnelR: 'Via a partner', funnelO: 'No partner',
+  fs: ['Signed up', 'Started paying', '2nd payment', 'Kept 60 days'],
+  os: { table: 'Table', drawer: 'Partner detail', flagged: 'Flagged', empty: 'Empty period' },
+  ds: { terms: 'First time: terms', empty: 'Empty', clients: 'With clients', moment: 'Moment: Add customer' },
+  months: { oct: 'Oct 2026', nov: 'Nov 2026', sep: 'Sep 2026', aug: 'Aug 2026' },
+}};
+const ALTS = {
+ A: { ar: { name: 'أ · قسم «الشراكة» داخل دفاتر العملاء', thesis: 'الشراكة تبويب ثانٍ في مكتب المحاسب نفسه: الرابط والأعداد بجانب العملاء الذين يعمل عليهم كل يوم.', best: 'لا وجهة جديدة في القائمة؛ يرى الأعداد حيث يعمل؛ العملاء المسمَّون يفتحون دفاترهم مباشرة.', cost: 'يزيد ازدحام رأس المكتب (رقائق الضريبة والإقرار)؛ الرابط مخفي خلف تبويب.', src: 'iCount: تبويب CPA بجانب العملاء؛ Gusto: حالة الإحالة داخل لوحة الشريك نفسها.' },
+       en: { name: 'A · A Partner tab inside Client books', thesis: 'Partner is a second tab of the desk he already works in: link and counts next to the clients he serves every day.', best: 'No new destination; counts where he works; named clients open their books in one click.', cost: 'Adds weight to an already busy desk header (VAT and filing chips); the link sits behind a tab.', src: 'iCount: CPA tab beside the clients; Gusto: referral status inside the same partner dashboard.' } },
+ B: { ar: { name: 'ب · صفحة «الشراكة» مستقلة مع بطاقة مشاركة كبيرة', thesis: 'صفحة خاصة من قائمة «أنت» تتصدرها بطاقة مشاركة كبيرة (QR، الرابط، الرسالة) للاجتماع وجهًا لوجه.', best: 'QR واضح في الاجتماع، تنزيل الرمز للمطبوعات، الرسالة الجاهزة بثلاث لغات؛ لا يمس المكتب.', cost: 'وجهة إضافية بعمق مستويين؛ ينساها بعد الأسبوع الأول؛ لا شيء يذكّره بها.', src: 'Xero/PartnerStack: صفحة «Refer a client» مستقلة؛ Morning: رابط فريد يُرسل بأي قناة.' },
+       en: { name: 'B · A dedicated Partner page with a big share card', thesis: 'Its own page under You, led by a large share card (QR, link, ready message) built for the face-to-face meeting.', best: 'Clear QR in a meeting, QR download for print, ready message in three languages; leaves the desk untouched.', cost: 'One more destination two levels deep; forgotten after week one; nothing brings him back.', src: 'Xero/PartnerStack: a separate "Refer a client" page; Morning: a unique link sent by any channel.' } },
+ C: { ar: { name: 'ج · لحظة استباقية: الرابط في «إضافة عميل» وصفحة مختصرة', thesis: 'الرابط يظهر حين تنشأ الحاجة: داخل «إضافة عميل» كخيار ثانٍ، وفي المكتب الفارغ، وزر «رابطك» يفتح لوحة جانبية مختصرة.', best: 'يبدأ من حيث هو (لحظة ضم عميل)؛ لا صفحة لتذكّرها؛ شارة «عبر رابطك» على صف العميل.', cost: 'يخلط الإنشاء بالإحالة (فخ Gusto/Xero)؛ قد يبدو بيعيًا؛ أكثر نقاط تماس للبناء والاختبار.', src: 'بحث §2: التوصية تحدث في الاجتماع؛ Gusto: العميل المضاف من اللوحة يُحسب تلقائيًا.' },
+       en: { name: 'C · A proactive moment: link inside Add customer, plus a compact panel', thesis: 'The link appears where the need does: a second mode in Add customer, the empty desk, and a "Your link" button opening a compact side panel.', best: 'Starts where he is (bringing a client on); no page to remember; a "Via your link" badge on the client row.', cost: 'Blends creating an account with referring (the Gusto/Xero trap); can feel salesy; more touchpoints to build and test.', src: 'Research §2: recommendations happen in the meeting; Gusto: clients added from the dashboard count automatically.' } },
+};
+const CLIENTS = [
+  { ar: 'مخبز أبو سليم', en: 'Abu Saleem Bakery', st: 'paying', m: 'oct' },
+  { ar: 'صيدلية النور', en: 'Al-Nour Pharmacy', st: 'trial', m: 'nov' },
+  { ar: 'ورشة حداد للألمنيوم', en: 'Haddad Aluminium Works', st: 'paying', m: 'sep' },
+  { ar: 'مطعم بيت ستي', en: 'Beit Sitti Restaurant', st: 'signed', m: 'nov' },
+  { ar: 'مكتبة الرازي', en: 'Al-Razi Bookshop', st: 'churned', m: 'aug' },
+];
+const COUNTS = { signed: 14, trial: 3, paying: 6, ever: 8, churned: 2 };
+const PARTNERS = [
+  { ar: 'مكتب الخطيب للمحاسبة', en: 'Al-Khatib Accounting', v: [14, 3, 8, 6, 5, 2, 0, '₪ 2,184', 5, '57%'], f: [], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
+  { ar: 'سمر عودة، محاسبة قانونية', en: 'Samar Odeh, CPA', v: [9, 2, 5, 4, 3, 1, 1, '₪ 1,327', 3, '56%'], f: ['card'], since: { ar: 'أيلول 2026', en: 'Sep 2026' } },
+  { ar: 'مكتب ناصر وشركاه', en: 'Nasser & Partners', v: [23, 4, 7, 5, 4, 2, 0, '₪ 1,904', 4, '30%'], f: ['month', 'member'], since: { ar: 'تشرين الأول 2026', en: 'Oct 2026' } },
+  { ar: 'رامي حدّاد', en: 'Rami Haddad', v: [3, 1, 0, 0, 0, 0, 0, '₪ 0', 0, '0%'], f: [], since: { ar: 'تشرين الثاني 2026', en: 'Nov 2026' } },
+];
+const TOTAL = [49, 10, 20, 15, 12, 5, 1, '₪ 5,415', 12, '41%'];
+const ORGANIC = [212, 31, 58, 41, 33, 14, 2, '₪ 9,870', '—', '27%'];
+const REFS = [
+  ['c_8f3a19', 'link', 'paying', 'oct', 'oct', ''], ['c_21bd07', 'provisioned', 'paying', 'sep', 'sep', ''], ['c_c44e90', 'link', 'trial', 'nov', '', ''],
+  ['c_5a0f62', 'pilot', 'paying', 'sep', 'oct', ''], ['c_9e7731', 'link', 'churned', 'aug', 'aug', ''], ['c_0b2c58', 'link', 'signed', 'nov', '', ''],
+];
+const SRCN = { ar: { link: 'الرابط', provisioned: 'أنشأه المحاسب', pilot: 'التجربة المبكرة' }, en: { link: 'Link', provisioned: 'Created by accountant', pilot: 'Pilot' } };
+
+const S = { alt: 'A', lang: 'ar', theme: null, surf: 'desk', ds: 'clients', js: 'valid', ps: 'link', os: 'table', qr: false, toast: '', panel: false, add: false, addMode: 'create', mlang: 'ar', filter: null, sel: 0, flagOnly: false, src: 0, range: 1 };
+let t = T.ar;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nm = (o) => o[S.lang];
+
+function qrSvg(seed = 7) {
+  // Placeholder pattern only: the real QR is generated client-side from the link (plan T8).
+  let x = seed, cells = '';
+  const n = 25;
+  const finder = (r, c) => { for (const [fr, fc] of [[0, 0], [0, n - 7], [n - 7, 0]]) { if (r >= fr && r < fr + 7 && c >= fc && c < fc + 7) { const rr = r - fr, cc = c - fc; return (rr === 0 || rr === 6 || cc === 0 || cc === 6 || (rr > 1 && rr < 5 && cc > 1 && cc < 5)) ? 1 : 0; } } return -1; };
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const f = finder(r, c); let on = f; if (f < 0) { x = (x * 1103515245 + 12345) & 0x7fffffff; on = (x >> 16) & 1; } if (on) cells += `<rect x="${c}" y="${r}" width="1" height="1"/>`; }
+  return `<div class="qr" aria-label="QR"><svg viewBox="0 0 ${n} ${n}" fill="#1d1729" shape-rendering="crispEdges">${cells}</svg></div>`;
+}
+function ill(label, h = 140) { return `<div class="ill" style="height:${h}px">${esc(label)}</div>`; }
+function badge(st) { return `<span class="badge b-${st}">${esc(t.st[st])}</span>`; }
+function btn(label, act, cls = '') { return `<button type="button" class="btn ${cls}" data-act="${act}">${esc(label)}</button>`; }
+
+/* ---------------- Portal (desk) ---------------- */
+function shell(active, inner, narrow) {
+  const items = ['home', 'owed', 'paid', 'spent', 'clients', 'books'];
+  const side = items.map((k) => `<button type="button" class="nav" ${k === active ? 'aria-current="page"' : ''}>${esc(t.nav[k])}</button>`).join('');
+  const youSub = S.alt === 'B' ? `<button type="button" class="nav sub" ${active === 'partner' ? 'aria-current="page"' : ''}>${esc(t.nav.partner)}</button>` : '';
+  return `<div class="shell"><nav class="side" aria-label="nav"><div class="brand">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</div>${side}<div class="island"><button type="button" class="nav" ${active === 'you' || active === 'partner' ? 'aria-current="page"' : ''}>${esc(t.nav.you)} · سامي الخطيب</button>${youSub}</div></nav>
+  <div class="mtop"><span class="brand">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</span><button class="ib" type="button" aria-label="menu">☰</button></div>
+  <div class="content">${inner}</div></div>`;
+}
+function termsGate(compact) {
+  return `<div class="card" style="max-width:${compact ? 'none' : '460px'};${compact ? '' : 'margin:40px auto;'}display:flex;flex-direction:column;gap:12px">
+    <h3>${esc(t.termsTitle)}</h3><div class="sub">${esc(t.termsVer)}</div>
+    <div><button type="button" class="lb">${esc(t.termsRead)}</button></div>
+    ${btn(t.termsAccept, 'accept', 'full')}</div>`;
+}
+function linkBar(withMsg) {
+  return `<div class="linkbar"><span class="url">${LINK}</span>${btn(t.copy, 'copy')}${btn(t.qr, 'qr', 'sec')}${withMsg ? btn(t.copyMsg, 'copymsg', 'sec') : ''}</div>`;
+}
+function countChips() {
+  return `<div class="chips" role="group">${Object.keys(COUNTS).map((k) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${esc(t.c[k])}<span class="n num">${COUNTS[k]}</span></button>`).join('')}</div>`;
+}
+function namedTable(narrow) {
+  const rows = CLIENTS.filter((c) => !S.filter || S.filter === 'signed' || c.st === S.filter || (S.filter === 'ever' && (c.st === 'paying' || c.st === 'churned')));
+  if (narrow) {
+    return `<div class="tbl-wrap">${rows.map((c) => `<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line)"><div style="flex:1;min-width:0"><div class="name">${esc(nm(c))}</div><div class="sub">${esc(t.months[c.m])}</div></div>${badge(c.st)}</div>`).join('')}<div class="more">${esc(t.others.replace('{n}', COUNTS.signed - CLIENTS.length))}</div></div>`;
+  }
+  return `<div class="tbl-wrap"><table><thead><tr><th>${esc(t.colClient)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colJoined)}</th></tr></thead><tbody>
+  ${rows.map((c) => `<tr class="row"><td class="name">${esc(nm(c))}</td><td>${badge(c.st)}</td><td class="sub">${esc(t.months[c.m])}</td></tr>`).join('')}
+  </tbody></table><div class="more">${esc(t.others.replace('{n}', COUNTS.signed - CLIENTS.length))}</div></div>`;
+}
+function emptyBlock(h = 150) {
+  return `<div class="card" style="text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;padding:28px 16px">${ill('Claude Design brief 1 · Partner empty state', h)}<h3 style="font-size:var(--text-headline)">${esc(t.emptyTitle)}</h3></div>`;
+}
+function deskTable(narrow, viaBadges) {
+  const rows = CLIENTS.slice(0, 5);
+  if (narrow) return `<div class="tbl-wrap">${rows.map((c, i) => `<div style="display:flex;gap:10px;align-items:center;min-height:56px;padding:8px 14px;border-bottom:1px solid var(--m-line)"><div style="flex:1;min-width:0"><div class="name">${esc(nm(c))} ${viaBadges && i < 3 ? `<span class="badge b-via">${esc(t.viaLink)}</span>` : ''}</div><div class="sub">${esc(t.filed[i])}</div></div><span class="sub">${esc(t.dSt[i])}</span></div>`).join('')}</div>`;
+  return `<div class="tbl-wrap"><table><thead><tr>${t.dcols.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((c, i) => `<tr class="row"><td><span class="name">${esc(nm(c))}</span> ${viaBadges && i < 3 ? `<span class="badge b-via">${esc(t.viaLink)}</span>` : ''}</td><td class="sub">${esc(t.dSt[i])}</td><td class="sub">${esc(t.filed[i])}</td><td class="n">${[12, 4, 9, 0, 7][i] || '·'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function partnerBody(narrow) {
+  if (S.ds === 'terms') return termsGate(narrow);
+  const footer = `<div class="foot"><button type="button" class="lb">${esc(t.termsLink)}</button></div>`;
+  if (S.alt === 'A') {
+    const bar = `<div class="card" style="margin-bottom:14px;display:flex;flex-direction:column;gap:10px"><div class="sub">${esc(t.yourLink)}</div>${narrow ? `<span class="url">${LINK}</span><div style="display:flex;gap:8px">${btn(t.share, 'share')}${btn(t.qr, 'qr', 'sec')}</div>` : linkBar(true)}</div>`;
+    if (S.ds === 'empty') return bar + emptyBlock() + footer;
+    return bar + countChips() + namedTable(narrow) + footer;
+  }
+  if (S.alt === 'B') {
+    const shareCard = `<div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:stretch"><div class="sub">${esc(t.yourLink)}</div>
+      <div style="width:${narrow ? '60%' : '72%'};margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span>
+      ${narrow ? `<div style="display:flex;gap:8px">${btn(t.share, 'share', 'full')}</div><div style="display:flex;gap:8px;justify-content:center">${btn(t.copy, 'copy', 'sec sm')}${btn(t.qr, 'qr', 'sec sm')}</div>`
+      : `<div style="display:flex;gap:8px;flex-wrap:wrap">${btn(t.copy, 'copy')}${btn(t.qr, 'qr', 'sec')}${btn(t.dlQr, 'dl', 'sec')}</div>
+      <div class="sub">${esc(t.msgLang)}</div><div class="seg" role="group">${['ar', 'en', 'he'].map((l) => `<button type="button" data-mlang="${l}" aria-pressed="${S.mlang === l}">${{ ar: 'العربية', en: 'English', he: 'עברית' }[l]}</button>`).join('')}</div>
+      <div class="msg" dir="${S.mlang === 'en' ? 'ltr' : 'rtl'}">${esc(S.mlang === 'ar' ? T.ar.msg : S.mlang === 'en' ? T.en.msg : T.ar.msgHe)}</div>${btn(t.copyMsg, 'copymsg', 'sec')}`}</div>`;
+    const right = S.ds === 'empty' ? emptyBlock(170)
+      : `<div class="tiles" style="margin-bottom:14px">${Object.keys(COUNTS).map((k) => `<div class="tile"><div class="v num">${COUNTS[k]}</div><div class="l">${esc(t.c[k])}</div></div>`).join('')}</div>${namedTable(narrow)}`;
+    return `<div class="cols2">${shareCard}<div>${right}</div></div>${footer}`;
+  }
+  // C: compact panel content
+  const inline = `<div class="inline-counts">${Object.keys(COUNTS).map((k) => `${esc(t.c[k])} <b>${COUNTS[k]}</b>`).join(' · ')}</div>`;
+  return `<div style="width:62%;margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span><div style="display:flex;gap:8px;flex-wrap:wrap">${btn(narrow ? t.share : t.copy, narrow ? 'share' : 'copy')}${btn(t.copyMsg, 'copymsg', 'sec')}${btn(t.qr, 'qr', 'sec')}</div>
+   ${S.ds === 'empty' ? `<div style="text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">${ill('Claude Design brief 1 · Partner empty state (compact)', 110)}<h3>${esc(t.emptyTitle)}</h3></div>` : inline + namedTable(true)}
+   <div><button type="button" class="lb">${esc(t.termsLink)}</button></div>`;
+}
+function deskSurface(narrow) {
+  let inner, active = 'books';
+  if (S.alt === 'A') {
+    inner = `<div class="hdr"><h2>${esc(t.booksTitle)}</h2></div>
+      <div class="seg" role="group" style="margin-bottom:16px"><button type="button" data-tab="clients" aria-pressed="false">${esc(t.tabClients)} <span class="num">12</span></button><button type="button" aria-pressed="true">${esc(t.tabPartner)}</button></div>
+      ${partnerBody(narrow)}`;
+  } else if (S.alt === 'B') {
+    active = 'partner';
+    inner = `<div class="crumb">${esc(t.youCrumb)} ›</div><div class="hdr"><h2>${esc(t.partnerTitle)}</h2></div>${partnerBody(narrow)}`;
+  } else {
+    const empty = S.ds === 'empty';
+    inner = `<div class="hdr"><h2>${esc(t.booksTitle)}</h2>${narrow ? `<button type="button" class="btn sec sm" data-act="panel">${esc(t.yourLink)}</button>` : `${btn(t.yourLink, 'panel', 'sec')}${btn(t.addCustomer, 'add')}`}</div>
+      ${empty ? `<div class="card" style="text-align:center;padding:40px 16px;display:flex;flex-direction:column;gap:12px;align-items:center"><h3>${esc(t.deskEmpty)}</h3>${btn(t.addCustomer, 'add')}<button type="button" class="lb" data-act="panel">${esc(t.orSend)}</button></div>` : deskTable(narrow, true)}
+      ${narrow ? `<div style="margin-top:14px">${btn(t.addCustomer, 'add', 'full')}</div>` : ''}`;
+    if (S.panel || S.ds === 'terms') {
+      const body = S.ds === 'terms' ? termsGate(true) : partnerBody(narrow);
+      inner += narrow ? `<div class="overlay" data-act="closeAll"></div><div class="sheet"><div class="grab"></div><div class="dh"><h3>${esc(t.yourLink)}</h3><button class="ib" type="button" data-act="closeAll" aria-label="${esc(t.close)}">✕</button></div><div class="db">${body}</div></div>`
+        : `<div class="overlay" data-act="closeAll"></div><aside class="drawer"><div class="dh"><h3>${esc(t.yourLink)}</h3><button class="ib" type="button" data-act="closeAll" aria-label="${esc(t.close)}">✕</button></div><div class="db">${body}</div></aside>`;
+    }
+    if (S.add) {
+      const modes = `<div class="seg" role="group"><button type="button" data-mode="create" aria-pressed="${S.addMode === 'create'}">${esc(t.modeCreate)}</button><button type="button" data-mode="link" aria-pressed="${S.addMode === 'link'}">${esc(t.modeLink)}</button></div>`;
+      const body = S.addMode === 'create'
+        ? `<div class="fg"><label>${esc(t.fName)}</label><input value=""></div><div class="fg"><label>${esc(t.fBiz)}</label><input></div><div class="fg"><label>${esc(t.fEmail)}</label><input dir="ltr"></div>`
+        : `<div style="width:60%;margin:0 auto">${qrSvg()}</div><span class="url">${LINK}</span><div style="display:flex;gap:8px;flex-wrap:wrap">${btn(narrow ? t.share : t.copy, narrow ? 'share' : 'copy')}${btn(t.copyMsg, 'copymsg', 'sec')}</div>`;
+      const foot = S.addMode === 'create' ? `<div class="df"><button type="button" class="btn sec" data-act="closeAll">${esc(t.cancel)}</button><button type="button" class="btn">${esc(t.add)}</button></div>` : '';
+      inner += narrow ? `<div class="overlay" data-act="closeAll"></div><div class="sheet"><div class="grab"></div><div class="dh"><h3>${esc(t.addCustomer)}</h3><button class="ib" type="button" data-act="closeAll">✕</button></div><div class="db">${modes}${body}</div>${foot}</div>`
+        : `<div class="overlay" data-act="closeAll"></div><aside class="drawer"><div class="dh"><h3>${esc(t.addCustomer)}</h3><button class="ib" type="button" data-act="closeAll">✕</button></div><div class="db">${modes}${body}</div>${foot}</aside>`;
+    }
+  }
+  return shell(active, inner, narrow) + overlays();
+}
+function overlays() {
+  let h = '';
+  if (S.qr) h += `<div class="qrfull" role="dialog" aria-label="QR">${qrSvg()}<span class="url" style="flex:none;max-width:100%">${LINK}</span>${btn(t.close, 'closeQr', 'sec')}</div>`;
+  if (S.toast) h += `<div class="toast" role="status">${esc(S.toast)}</div>`;
+  return h;
+}
+
+/* ---------------- /join web ---------------- */
+function joinForm(withChip) {
+  if (S.js === 'sent') return `<h1>${esc(t.sentTitle)}</h1><p>${esc(t.sentBody.replace('{e}', ''))}<bdi dir="ltr" class="mono">samer@alnour-pharmacy.ps</bdi></p>`;
+  return `${withChip && S.js === 'valid' ? `<div><span class="chipline"><i aria-hidden="true"></i>${esc(t.invited)}</span></div>` : ''}
+    <h1>${esc(t.joinTitle)}</h1><div class="sub">${esc(t.joinLead)}</div>
+    <div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>
+    ${btn(t.cont, 'joinSend', 'full')}
+    <div><button type="button" class="lb">${esc(t.readTerms)}</button></div>
+    <div class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.signIn)}</button></div>`;
+}
+function joinPage(narrow) {
+  const brand = `<div class="brand" style="padding:16px 20px 0">${S.lang === 'ar' ? 'متابعة' : 'MTB3A'}</div>`;
+  if (S.js === 'signed') {
+    return shell('home', `<div class="hdr"><h2>${esc(t.homeHi)}</h2></div><div class="card" style="min-height:200px;display:grid;place-items:center;color:var(--m-ink2)">…</div>`, narrow);
+  }
+  if (S.alt === 'A') return `${brand}<div class="auth">${joinForm(true)}</div>`;
+  if (S.alt === 'B') return `${brand}<div class="joinB">${ill('Claude Design brief 2 · /join hero', narrow ? 180 : 420)}<div class="auth" style="margin:0">${joinForm(true)}</div></div>`;
+  // C: app-first
+  if (S.js === 'sent') return `${brand}<div class="auth">${joinForm(true)}</div>`;
+  if (narrow) return `${brand}<div class="auth">${S.js === 'valid' ? `<div><span class="chipline"><i aria-hidden="true"></i>${esc(t.invited)}</span></div>` : ''}<h1>${esc(t.joinTitle)}</h1>
+     <div class="store"><span>App Store</span><span>Google Play</span></div><div class="divider">${esc(t.orWeb)}</div>
+     <div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>${btn(t.cont, 'joinSend', 'full')}
+     <div><button type="button" class="lb">${esc(t.readTerms)}</button></div><div class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.signIn)}</button></div></div>`;
+  return `${brand}<div class="joinB" style="grid-template-columns:1fr 280px"><div class="auth" style="margin:0">${joinForm(true)}</div><div class="card" style="text-align:center;display:flex;flex-direction:column;gap:10px"><div class="sub">${esc(t.scan)}</div>${qrSvg(11)}<div class="store"><span>App Store</span><span>Google Play</span></div></div></div>`;
+}
+
+/* ---------------- Phone (Flutter) ---------------- */
+function phoneScreen() {
+  const st = `<div class="status"><span>9:41</span><span>●●● ▮</span></div>`;
+  const chip = `<span class="chipline" style="align-self:flex-start"><i aria-hidden="true"></i>${esc(t.invited)}</span>`;
+  let body = '', kbd = false;
+  if (S.ps === 'link') {
+    if (S.alt === 'A') body = `<div class="pbody"><div style="height:40px"></div>${chip}<div class="ph1">${esc(t.pCreate)}</div><div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharmacy.ps"></div>${btn(t.pSend, 'pNext', 'full')}<div style="margin-top:auto;text-align:center" class="sub">${esc(t.have)} <button type="button" class="lb">${esc(t.pSignIn)}</button></div></div>`;
+    else if (S.alt === 'B') body = `<div class="pbody">${ill('Claude Design brief 2 · /join hero (phone crop)', 300)}${chip}<div class="ph1">${esc(t.pCreate)}</div><div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">${btn(t.pCreate, 'pNext', 'full')}<button type="button" class="btn ghost full">${esc(t.pHave)}</button></div></div>`;
+    else { kbd = true; body = `<div class="pbar"><button class="ib" type="button">✕</button><h2>${esc(t.pCreate)}</h2><span style="width:44px"></span></div><div class="pbody">${chip}<div class="fg"><label>${esc(t.email)}</label><input dir="ltr" value="samer@alnour-pharm|"></div>${btn(t.pSend, 'pNext', 'full')}</div>`; }
+  } else if (S.ps === 'code') {
+    kbd = true; body = `<div class="pbar"><button class="ib" type="button" data-act="pBack">${S.lang === 'ar' ? '→' : '←'}</button><h2></h2><span style="width:44px"></span></div><div class="pbody"><div class="ph1" style="font-size:1.4rem">${esc(t.codeTitle)}</div><div class="sub">${esc(t.codeLead.replace('{e}', ''))}<bdi dir="ltr">samer@alnour-pharmacy.ps</bdi></div><div class="otp"><span>4</span><span>8</span><span>1</span><span class="on"></span><span></span><span></span></div><div class="sub" style="text-align:center">${esc(t.resend)}</div>${btn(t.cont, 'pNext', 'full')}</div>`;
+  } else if (S.ps === 'terms') {
+    body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.pTermsT)}</div><button type="button" class="lb" style="align-self:flex-start">${esc(t.pTermsB)}</button><div style="margin-top:auto">${btn(t.pAgree, 'pNext', 'full')}</div></div>`;
+  } else if (S.ps === 'choice') {
+    body = `<div class="pbody"><div style="height:40px"></div><div class="ph1">${esc(t.choiceT)}</div><button type="button" class="card" style="text-align:start;min-height:72px;cursor:pointer" data-act="pNext">${esc(t.choiceB)}</button><button type="button" class="card" style="text-align:start;min-height:72px">${esc(t.choiceP)}</button></div>`;
+  } else {
+    body = `<div class="pbar"><h2>${esc(t.capture)}</h2></div><div class="pbody"><div class="card" style="flex:1;display:grid;place-items:center;color:var(--m-ink2)">₪ 0</div></div>`;
+  }
+  return `${st}${body}${kbd ? `<div class="kbd">${esc(t.kbd)}</div>` : ''}<div class="homebar"></div>`;
+}
+
+/* ---------------- Operator ---------------- */
+function flagsCell(f) { return f.length ? f.map((k) => `<span class="badge b-flag">${esc(t.flags[k])}</span>`).join(' ') : '<span class="sub">·</span>'; }
+function opTable(rows) {
+  const head = `<tr>${t.oc.map((h, i) => `<th class="${i && i < 11 ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr>`;
+  const r = (label, v, f, cls, i) => `<tr class="${cls}" ${i !== undefined ? `data-sel="${i}"` : ''}><td class="name">${esc(label)}</td>${v.map((x) => `<td class="n">${esc(x === 0 ? '·' : x)}</td>`).join('')}<td>${f ? flagsCell(f) : ''}</td></tr>`;
+  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>
+   ${S.os === 'empty' ? `<tr><td colspan="12" style="text-align:center;color:var(--m-ink2)">${esc(t.opEmpty)}</td></tr>` : rows.map((p) => r(nm(p), p.v, p.f, 'row', PARTNERS.indexOf(p))).join('') + r(t.total, TOTAL, null, 'tot') + r(t.organic, ORGANIC, null, 'org')}
+  </tbody></table></div>`;
+}
+function partnerDetail(p) {
+  return `<dl class="kv"><dt>${esc(t.approved)}</dt><dd>${esc(nm(p.since))}</dd><dt>${esc(t.termsAt)}</dt><dd>${esc(nm(p.since))}</dd><dt>${esc(t.linkSince)}</dt><dd>${esc(nm(p.since))} · <span class="mono ltr">…/join/7KQ4M2XD9P</span></dd></dl>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${btn(t.rotate, 'none', 'sec sm')}</div>
+   <h4>${esc(t.referrals)}</h4>
+   <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>${esc(t.sourceL)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colJoined)}</th><th>${esc(t.firstPay)}</th><th></th></tr></thead><tbody>
+   ${REFS.map((x) => `<tr><td class="mono ltr" style="font-size:var(--text-label)">${x[0]}</td><td class="sub">${esc(SRCN[S.lang][x[1]])}</td><td>${badge(x[2])}</td><td class="sub">${esc(t.months[x[3]])}</td><td class="sub">${x[4] ? esc(t.months[x[4]]) : '—'}</td><td><button type="button" class="lb">${esc(t.override)}</button></td></tr>`).join('')}
+   </tbody></table></div>`;
+}
+function operatorSurface() {
+  let rows = PARTNERS.filter((p) => !(S.os === 'flagged' || S.flagOnly) || p.f.length);
+  const tabs = `<div class="optabs">${t.opTabs.map((x, i) => `<span class="${i === 3 ? 'on' : ''}">${esc(x)}</span>`).join('')}</div>`;
+  const bar = `<div class="opbar"><div class="seg" role="group">${t.range.map((x, i) => `<button type="button" data-range="${i}" aria-pressed="${S.range === i}">${esc(x)}</button>`).join('')}</div><span class="sub">${esc(t.rangeLabel)}</span><span style="margin-inline-start:auto"></span>${btn(t.csv, 'none', 'sec')}</div>
+    <div class="chips">${t.src.map((x, i) => `<button type="button" class="chip" data-src="${i}" aria-pressed="${S.src === i}">${esc(x)}</button>`).join('')}${S.alt === 'C' ? `<button type="button" class="chip" data-act="flagOnly" aria-pressed="${S.flagOnly || S.os === 'flagged'}">${esc(t.flagsOnly)}<span class="n">2</span></button>` : ''}</div>`;
+  let body = '';
+  if (S.alt === 'B') {
+    const pct = [[49, 212], [20, 58], [15, 41], [12, 33]];
+    body += `<div class="funnel">${t.fs.map((l, i) => `<div class="fstep"><div class="l">${esc(l)}</div><div><b class="num">${pct[i][0]}</b> <span class="sub">· ${esc(t.funnelO)} <span class="num">${pct[i][1]}</span></span></div><div class="bar"><i style="width:${Math.round(pct[i][0] / 49 * 100)}%"></i></div><div class="bar o"><i style="width:${Math.round(pct[i][1] / 212 * 100)}%"></i></div></div>`).join('')}</div>`;
+  }
+  if (S.alt === 'C') {
+    const sel = PARTNERS[S.sel] || PARTNERS[0];
+    body += `<div class="md"><div class="tbl-wrap plist">${S.os === 'empty' ? `<div class="more">${esc(t.opEmpty)}</div>` : rows.map((p) => `<button type="button" data-sel="${PARTNERS.indexOf(p)}" aria-current="${p === sel}"><span><span class="name">${esc(nm(p))}</span><br><span class="sub">${esc(t.oc[1])} <span class="num">${p.v[0]}</span> · ${esc(t.oc[3])} <span class="num">${p.v[2]}</span> · <span class="num">${p.v[7]}</span></span></span>${p.f.length ? `<span class="badge b-flag">${p.f.length}</span>` : ''}</button>`).join('') + `<div class="more">${esc(t.total)} <span class="num">49 · 20 · ₪ 5,415</span><br>${esc(t.organic)} <span class="num">212 · 58 · 27%</span></div>`}</div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px"><h3>${esc(nm(sel))}</h3>${flagsCell(sel.f)}${partnerDetail(sel)}</div></div>`;
+    return shell('you', `<div class="hdr"><h2>${esc(t.opTitle)}</h2></div>${tabs}${bar}${body}`, false);
+  }
+  body += opTable(rows);
+  let inner = `<div class="hdr"><h2>${esc(t.opTitle)}</h2></div>${tabs}${bar}${body}`;
+  if (S.os === 'drawer') { const p = PARTNERS[S.sel]; inner += `<div class="overlay" data-act="closeOp"></div><aside class="drawer" style="width:min(620px,100%)"><div class="dh"><h3>${esc(nm(p))}</h3><button class="ib" type="button" data-act="closeOp">✕</button></div><div class="db">${flagsCell(p.f)}${partnerDetail(p)}</div></aside>`; }
+  return shell('you', inner, false);
+}
+
+/* ---------------- page ---------------- */
+const CAPS = {
+  desk: { ar: 'انقر: «أوافق» ← فارغ ← عرض «مع عملاء»؛ رقائق الأعداد تصفّي القائمة؛ «رمز QR» ملء الشاشة للاجتماع؛ «نسخ» يعرض إشعارًا هادئًا. لا مبالغ في أي مكان.', en: 'Click: Accept → empty → switch to "With clients"; count chips filter the list; "QR code" goes full screen for the meeting; Copy shows a quiet toast. No amounts anywhere.' },
+  m375: { ar: 'عرض 375 للبوابة: «مشاركة» تفتح ورقة المشاركة الأصلية للجهاز (navigator.share).', en: 'Portal at 375: Share opens the device share sheet (navigator.share).' },
+  join: { ar: 'الرابط القديم/الخاطئ يعرض تسجيلًا عاديًا دون رسالة خطأ (الرمز يُهمل). المسجَّل دخوله يُحوَّل إلى الرئيسية ولا يُنسب شيء. لا ملفات تعريف ارتباط: الرمز يُحمل في الذاكرة وجسم الطلب.', en: 'An old or wrong code shows plain sign-up, no error (the code is dropped). Signed in → redirected to Home, nothing attributed. No cookies: the code rides in memory and the request body.' },
+  phone: { ar: 'الرابط يفتح التطبيق (رابط عالمي). إن كان مسجَّل الدخول: يفتح التسجيل كالمعتاد ولا شيء آخر. حساب قائم يُدخل البريد: يسجّل الدخول ولا يُنسب. انقر الزر للتقدّم.', en: 'The universal link opens the app. Signed in: opens Capture, nothing else. An existing account entering its email just signs in, nothing attributed. Tap the button to advance.' },
+  op: { ar: 'المبالغ بالشيكل هنا فقط. «بدون شريك» خط الأساس العضوي للفترة نفسها. التنبيهات لا تغيّر الحالة. CSV بلا أسماء أو بريد (معرّف مجهول). المصادر تنتظر قرار D-1.', en: '₪ only here. "No partner" is the organic baseline for the same period. Flags never change status. CSV has no names or emails (anonymised id). Source chips wait on decision D-1.' },
+};
+function render() {
+  t = T[S.lang];
+  document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+  $('#ttl').textContent = t.wf;
+  $('#g-alt').innerHTML = ['A', 'B', 'C'].map((a) => `<button type="button" class="tb ${a === 'A' ? 'rec' : ''}" data-alt="${a}" aria-pressed="${S.alt === a}">${S.lang === 'ar' ? { A: 'أ', B: 'ب', C: 'ج' }[a] : a}</button>`).join('');
+  $('#g-lang').innerHTML = `<button type="button" class="tb" data-lang="ar" aria-pressed="${S.lang === 'ar'}">العربية</button><button type="button" class="tb" data-lang="en" aria-pressed="${S.lang === 'en'}">English</button>`;
+  const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  $('#theme').textContent = dark ? t.light : t.dark;
+  $('#g-surf').innerHTML = Object.keys(t.surf).map((k) => `<button type="button" class="tb" data-surf="${k}" aria-pressed="${S.surf === k}">${esc(t.surf[k])}</button>`).join('');
+  const a = ALTS[S.alt][S.lang];
+  let h = `<section class="alt"><h2>${esc(a.name)}${S.alt === 'A' ? `<span class="rec-b">${esc(t.recommended)}</span>` : ''}</h2><dl><dt>${esc(t.thesis)}</dt><dd>${esc(a.thesis)}</dd><dt>${esc(t.best)}</dt><dd>${esc(a.best)}</dd><dt>${esc(t.cost)}</dt><dd>${esc(a.cost)}</dd><dt>${esc(t.srcL)}</dt><dd>${esc(a.src)}</dd></dl></section>`;
+  const stateBtns = (key, map) => `<div class="states"><b>${esc(t.stateL)}</b>${Object.keys(map).map((k) => `<button type="button" class="tb" data-${key}="${k}" aria-pressed="${S[key] === k}">${esc(map[k])}</button>`).join('')}</div>`;
+  const dsMap = S.alt === 'C' ? t.ds : { terms: t.ds.terms, empty: t.ds.empty, clients: t.ds.clients };
+  if (S.surf === 'desk') h += stateBtns('ds', dsMap) + `<div class="frame desk">${deskSurface(false)}</div>`;
+  if (S.surf === 'm375') h += stateBtns('ds', dsMap) + `<div class="frame w375">${deskSurface(true)}</div><div class="flabel">375 × 720 · portal web</div>`;
+  if (S.surf === 'join') h += stateBtns('js', t.js) + `<div class="wrap2"><div><div class="frame w375">${joinPage(true)}</div><div class="flabel">375 · phone browser</div></div><div style="flex:1 1 640px"><div class="frame desk">${joinPage(false)}</div><div class="flabel">desktop</div></div></div>`;
+  if (S.surf === 'phone') h += stateBtns('ps', t.ps) + `<div class="frame phone">${phoneScreen()}</div><div class="flabel">iPhone 16 · Flutter · ${S.lang === 'ar' ? 'RTL' : 'LTR'}</div>`;
+  if (S.surf === 'op') h += stateBtns('os', t.os) + `<div class="frame desk">${operatorSurface()}</div>`;
+  h += `<p class="cap">${esc(CAPS[S.surf][S.lang])}</p>`;
+  $('#app').innerHTML = h;
+}
+function toast(msg) { S.toast = msg; render(); $('#live').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 1800); }
+const PFLOW = ['link', 'code', 'terms', 'choice', 'signed'];
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-alt],[data-lang],[data-surf],[data-ds],[data-js],[data-ps],[data-os],[data-act],[data-filter],[data-mlang],[data-mode],[data-sel],[data-src],[data-range],[data-tab],#theme');
+  if (!b) return;
+  const d = b.dataset;
+  if (b.id === 'theme') { const dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; S.theme = dark ? 'light' : 'dark'; document.documentElement.dataset.theme = S.theme; }
+  else if (d.alt) { S.alt = d.alt; S.panel = S.add = S.qr = false; if (S.ds === 'moment' && d.alt !== 'C') S.ds = 'clients'; }
+  else if (d.lang) { S.lang = d.lang; S.mlang = d.lang; }
+  else if (d.surf) { S.surf = d.surf; S.panel = S.add = S.qr = false; }
+  else if (d.ds) { S.ds = d.ds; S.add = d.ds === 'moment'; S.addMode = 'link'; S.panel = false; S.filter = null; }
+  else if (d.js) S.js = d.js;
+  else if (d.ps) S.ps = d.ps;
+  else if (d.os) { S.os = d.os; S.flagOnly = false; }
+  else if (d.filter) S.filter = S.filter === d.filter ? null : d.filter;
+  else if (d.mlang) S.mlang = d.mlang;
+  else if (d.mode) S.addMode = d.mode;
+  else if (d.src) S.src = +d.src;
+  else if (d.range) S.range = +d.range;
+  else if (d.sel !== undefined) { S.sel = +d.sel; if (S.alt !== 'C') S.os = 'drawer'; }
+  else if (d.act) {
+    switch (d.act) {
+      case 'accept': S.ds = 'empty'; break;
+      case 'copy': return toast(t.copied);
+      case 'copymsg': return toast(t.msgCopied);
+      case 'share': return toast('navigator.share()');
+      case 'dl': return toast('QR.png');
+      case 'qr': S.qr = true; break;
+      case 'closeQr': S.qr = false; break;
+      case 'panel': S.panel = true; S.add = false; break;
+      case 'add': S.add = true; S.addMode = 'create'; S.panel = false; break;
+      case 'closeAll': S.panel = S.add = false; if (S.ds === 'terms') S.ds = 'clients'; if (S.ds === 'moment') S.ds = 'clients'; break;
+      case 'joinSend': S.js = 'sent'; break;
+      case 'pNext': S.ps = PFLOW[Math.min(PFLOW.indexOf(S.ps) + 1, PFLOW.length - 1)]; break;
+      case 'pBack': S.ps = 'link'; break;
+      case 'closeOp': S.os = 'table'; break;
+      case 'flagOnly': S.flagOnly = !S.flagOnly; break;
+      default: return;
+    }
+  } else return;
+  render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.qr || S.panel || S.add || S.os === 'drawer')) { S.qr = S.panel = S.add = false; if (S.os === 'drawer') S.os = 'table'; render(); } });
+render();
+</script>
+</body>
+</html>
