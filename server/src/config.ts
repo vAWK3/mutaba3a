@@ -315,6 +315,15 @@ const envSchema = z.object({
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */
   ACCOUNTANT_PROVISIONING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-580 (epic MUT-579, ADR-374): the accountant partner program. Off, every partner route answers 404, GET
+   * /v1/join/{code} answers {valid:false} and nothing is attributed (the server deploys dark). Only "true" turns it on.
+   */
+  PARTNER_PROGRAM: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-580 (Basel D-1 = A, 2026-12-02): a customer a partner creates (MUT-762) is his referral. Only "false" turns it off. */
+  PARTNER_ATTRIBUTE_PROVISIONED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** MUT-580 (D-1 = A): a pilot tester whose grant names a partner (MUT-751) is his referral. Only "false" turns it off. */
+  PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

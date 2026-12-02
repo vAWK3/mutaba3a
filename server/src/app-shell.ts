@@ -37,6 +37,8 @@ export interface ApiShellDependencies {
   soloTrialOfferSince?: Date | null;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs on this server. Absent = off. */
   receiptAi?: boolean;
+  /** MUT-580 (PARTNER_PROGRAM): the partner program runs on this server; /v1/me's `partner` reads it. Absent = off. */
+  partnerProgram?: boolean;
 }
 
 /**
@@ -73,6 +75,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('planCheckout', deps.planCheckout ?? false);
     c.set('soloTrialOfferSince', deps.soloTrialOfferSince ?? null);
     c.set('receiptAi', deps.receiptAi ?? false);
+    c.set('partnerProgram', deps.partnerProgram ?? false);
     c.set('maxOwnedProfiles', deps.maxOwnedProfiles);
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);

@@ -6,6 +6,7 @@ import { hardCapOf } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
+import { MemoryPartners } from './memory-partners.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
@@ -1278,6 +1279,8 @@ export class MemoryLedgerStore implements LedgerStore {
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
+      // MUT-580 (D-1): the customer's referral to this accountant, with the account.
+      if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: owned.organization.id, grant: { ...grant } }), input.at);
       return { kind: 'created', user, personalOrganization, organization: owned.organization, grant: { ...grant } };
     },
@@ -2943,8 +2946,13 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     issueSignup: async (input) => {
       this.assertSetupDigestFree(input.tokenDigest);
-      for (const link of this.setupLinks.values()) {
-        if (link.purpose === 'SIGNUP' && link.email === input.email && link.usedAt === null && link.cancelledAt === null) link.cancelledAt = input.at;
+      // MUT-580: a new link asked without the code keeps the partner link of the newest open one it replaces.
+      let partnerLinkId = input.partnerLinkId ?? null;
+      for (const link of [...this.setupLinks.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())) {
+        if (link.purpose === 'SIGNUP' && link.email === input.email && link.usedAt === null && link.cancelledAt === null) {
+          partnerLinkId ??= link.partnerLinkId;
+          link.cancelledAt = input.at;
+        }
       }
       const record: SignupLinkRecord = {
         id: randomUUID(),
@@ -2960,6 +2968,7 @@ export class MemoryLedgerStore implements LedgerStore {
         cancelledAt: null,
         domainClass: input.domainClass,
         domainReasons: [...input.domainReasons],
+        partnerLinkId,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };
@@ -2989,6 +2998,8 @@ export class MemoryLedgerStore implements LedgerStore {
         this.reviews.set(review.id, review);
       }
       this.recordTermsAcceptance(user.id, input.terms, input.at);
+      // MUT-580: the account's referral, with the account.
+      if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       for (const event of input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id })) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       return { user, personalOrganization };
     },
@@ -5215,6 +5226,12 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-735 (ADR-281): usage metering ----
   readonly usage = new MemoryUsage(() => limitsOf(this, new Date()));
 
+  // ---- MUT-580 (ADR-374): partner links and referrals ----
+  readonly partners = new MemoryPartners(
+    (userId) => this.people.has(userId),
+    (audit, at) => this.pushEvents(audit, at),
+  );
+
   // ---- MUT-780 (ADR-351): phone push tokens, by session id; outside the snapshot like sessions ----
   private readonly pushDeviceBySession = new Map<string, PushDeviceRecord>();
 
@@ -5414,6 +5431,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const auditRowsScrubbed = this.anonymize(userId);
       // MUT-735 (ADR-281): the person's usage as the payer, the deleted profiles' events, and their name as an actor.
       this.usage.forgetPerson(userId, deleted);
+      // MUT-580: their referral goes; the ones they made keep their key; their links go (setup links lose them).
+      this.partners.forgetPerson(userId);
+      for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
       return { ...decision, auditRowsScrubbed };

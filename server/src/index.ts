@@ -278,6 +278,7 @@ const app = createApp({
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
+  partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,

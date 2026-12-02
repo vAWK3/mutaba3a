@@ -1691,6 +1691,11 @@ export const MeSchema = z
        * so no one else's /v1/me hints at it. Additive since 1.79.0-mut459.
        */
       operator: z.literal(true).optional(),
+      /**
+       * MUT-580 (ADR-374): present, and true, only for an active partner while the partner program is on (the portal's
+       * Partner entry hangs off it); absent for everyone else. Additive since 1.237.0-mut580.
+       */
+      partner: z.literal(true).optional(),
       /** MUT-710 (ADR-274 D8): two-step sign-in. Additive since 1.136.0-mut702. */
       twoFactor: TwoFactorStateSchema,
       /** MUT-787 (ADR-363): the account's roles. `business` is the person's own choice; `accountant` is the operator's (partners who create customers). */
@@ -2249,6 +2254,12 @@ export const SignupRequestSchema = z
     locale: UserLocaleSchema.default('ar').openapi({ description: 'Defaults to ar (ADR-077).' }),
     /** Rendered with action "signup". */
     turnstileToken: TurnstileTokenSchema,
+    /**
+     * MUT-580 (ADR-374): the code of the /join/<code> link the person came through. Kept on the link the mail carries;
+     * the account it creates is the partner's referral. An unknown, rotated or malformed code is ignored (the answer is
+     * the same either way). Additive since 1.237.0-mut580.
+     */
+    partnerCode: z.string().max(32).optional(),
   })
   .openapi('SignupRequest');
 
@@ -6807,3 +6818,58 @@ export const PayablesSummarySchema = z
   .openapi('PayablesSummary');
 
 export const BILLS_DESCRIPTION = BILL_FIRM_ONLY;
+
+// ---- MUT-580 (epic MUT-579, ADR-374): partner links and referrals ----------------------------------------------------
+
+export const ReferralSourceSchema = z.enum(['PARTNER_LINK', 'PROVISIONED', 'PILOT', 'OPERATOR']).openapi('ReferralSource');
+export const ReferralStatusSchema = z.enum(['SIGNED_UP', 'PAYING', 'EXPIRED', 'VOID']).openapi('ReferralStatus');
+
+/** A partner's share link: the code and the portal address that carries it. */
+export const PartnerLinkSchema = z
+  .object({
+    code: z.string().openapi({ example: '7K3QW9XH2M' }),
+    url: z.string().url().openapi({ example: 'https://app.mtb3a.com/join/7K3QW9XH2M' }),
+  })
+  .openapi('PartnerLink');
+
+export const ReferralCountsSchema = z
+  .object({ signedUp: z.number().int(), paying: z.number().int(), expired: z.number().int(), void: z.number().int() })
+  .openapi('ReferralCounts');
+
+/** GET /v1/partner: the partner's own link and his referrals counted by status. No names, no amounts. */
+export const PartnerViewSchema = z.object({ link: PartnerLinkSchema, counts: ReferralCountsSchema }).openapi('PartnerView');
+
+/** GET /v1/join/{code}: whether the code opens a partner's link now. Never names the partner. */
+export const JoinCodeCheckSchema = z.object({ valid: z.boolean() }).openapi('JoinCodeCheck');
+
+export const OperatorReferralSchema = z
+  .object({
+    partnerUserId: z.string().uuid().nullable(),
+    partnerEmail: z.string().nullable(),
+    source: ReferralSourceSchema,
+    status: ReferralStatusSchema,
+    voidReason: z.enum(['SELF', 'COLLEAGUE', 'OPERATOR']).nullable(),
+    createdAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    paidAt: z.string().datetime().nullable(),
+  })
+  .openapi('OperatorReferral');
+
+/** The operator's view of one account in the partner program: who referred them, and (for a partner) his link and counts. */
+export const OperatorAccountPartnerSchema = z
+  .object({
+    referral: OperatorReferralSchema.nullable(),
+    partner: z.object({ active: z.boolean(), link: PartnerLinkSchema.nullable(), counts: ReferralCountsSchema }),
+  })
+  .openapi('OperatorAccountPartner');
+
+const OverrideReasonSchema = z.string().trim().min(3).max(500);
+
+export const OperatorAssignReferralRequestSchema = z
+  .object({ partnerUserId: z.string().uuid(), reason: OverrideReasonSchema })
+  .strict()
+  .openapi('OperatorAssignReferralRequest');
+
+export const OperatorRemoveReferralRequestSchema = z.object({ reason: OverrideReasonSchema }).strict().openapi('OperatorRemoveReferralRequest');
+
+export const ReferralSweepSummarySchema = z.object({ expired: z.number().int(), batches: z.number().int() }).openapi('ReferralSweepSummary');

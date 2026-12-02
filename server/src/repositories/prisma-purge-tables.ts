@@ -135,6 +135,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'signup_reviews.userId': 'delete',
   'terms_acceptances.userId': 'delete',
   'user_feature_grants.userId': 'delete',
+  // MUT-580: the person's own referral and their partner links go; referrals they brought keep their counts (partnerKey).
+  'referrals.referredUserId': 'delete',
+  'referrals.partnerUserId': 'anonymize',
+  'partner_links.partnerUserId': 'delete',
   // MUT-434: the person's agent grants (their codes and tokens cascade) and the consent requests they decided.
   'oauth_grants.userId': 'delete',
   'oauth_authorization_requests.userId': 'delete',

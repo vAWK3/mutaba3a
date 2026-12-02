@@ -262,6 +262,9 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
     // MUT-702 Part B: the one-time Solo trial is used once its subscription exists (an abandoned Checkout keeps it).
     if (payer !== null && sub.metadata?.[TRIAL_METADATA_KEY] === 'solo') await store.billing.markPaidTrialUsed(payer, now());
     if (payer !== null) await settlePlanChanges(payer, sub.id, fields.tier, fields.status);
+    // MUT-580 (interim, until MUT-581's paid-invoice mirror): a referred payer's first paid period (an `active`
+    // subscription, never a trial) moves their referral to PAYING while it is inside its 90 days. Idempotent.
+    if (payer !== null && fields.status === 'active') await store.partners.markPaying(payer, now());
     return { subscriptionId: sub.id, outcome, codes, reachesNobody: profileIds.length === 0, blocked: false };
   }
 

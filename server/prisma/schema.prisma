@@ -487,6 +487,10 @@ model User {
   twoFactor              TwoFactor?
   twoFactorRecoveryCodes TwoFactorRecoveryCode[]
   twoFactorChallenges    TwoFactorChallenge[]
+  /// MUT-580: the person's partner links (one active), and the referral that brought them / the ones they brought.
+  partnerLinks           PartnerLink[]
+  referral               Referral?               @relation("ReferralReferred")
+  referralsMade          Referral[]              @relation("ReferralPartner")
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -674,10 +678,76 @@ model AccountSetupToken {
   claimCodeDigest   String?           @db.VarChar(64)
   claimCodeAttempts Int               @default(0)
   mailStatus        String?           @db.VarChar(8)
+  /// MUT-580: SIGNUP only: the partner link the sign-up came through; the redeem attributes the new account to it.
+  partnerLinkId     String?           @db.Uuid
+  partnerLink       PartnerLink?      @relation(fields: [partnerLinkId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([email])
   @@map("account_setup_tokens")
+}
+
+/// MUT-580 (epic MUT-579): where a referral came from. PARTNER_LINK = /join/<code>; PROVISIONED = an account the partner
+/// created for a customer (MUT-762); PILOT = a pilot grant naming the partner (MUT-751); OPERATOR = the operator's override.
+enum ReferralSource {
+  PARTNER_LINK
+  PROVISIONED
+  PILOT
+  OPERATOR
+}
+
+/// MUT-580: SIGNED_UP until the first payment (PAYING) or 90 days (EXPIRED); VOID = never counted (voidReason says why).
+enum ReferralStatus {
+  SIGNED_UP
+  PAYING
+  EXPIRED
+  VOID
+}
+
+/// MUT-580: a partner's share code for /join/<code>. A public code, not a credential (stored as is so the partner sees it
+/// on every visit); rotating it retires the row (rotatedAt) and makes a new one. At most one active row per partner:
+/// the partial unique index partner_links_one_active is raw SQL in the migration.
+model PartnerLink {
+  id            String              @id @default(uuid()) @db.Uuid
+  partnerUserId String              @db.Uuid
+  partner       User                @relation(fields: [partnerUserId], references: [id], onDelete: Cascade)
+  /// 10 characters of Crockford base32, upper case (partners/codes.ts).
+  code          String              @unique @db.VarChar(16)
+  createdAt     DateTime
+  rotatedAt     DateTime?
+  referrals     Referral[]
+  setupTokens   AccountSetupToken[]
+
+  @@index([partnerUserId])
+  @@map("partner_links")
+}
+
+/// MUT-580: one row per referred person (unique referredUserId: the first referrer wins, a DB guarantee). The referee's
+/// purge deletes the row (CASCADE); the partner's sets partnerUserId null and keeps partnerKey (an HMAC of the partner's
+/// id) so the counts survive with no personal data. The sweep's partial index on SIGNED_UP rows is raw SQL in the migration.
+model Referral {
+  id             String         @id @default(uuid()) @db.Uuid
+  referredUserId String         @unique @db.Uuid
+  referred       User           @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  partnerUserId  String?        @db.Uuid
+  partner        User?          @relation("ReferralPartner", fields: [partnerUserId], references: [id], onDelete: SetNull)
+  partnerKey     String         @db.VarChar(64)
+  partnerLinkId  String?        @db.Uuid
+  partnerLink    PartnerLink?   @relation(fields: [partnerLinkId], references: [id], onDelete: SetNull)
+  source         ReferralSource
+  status         ReferralStatus
+  /// SELF | COLLEAGUE | OPERATOR, only on VOID.
+  voidReason     String?        @db.VarChar(32)
+  createdAt      DateTime
+  updatedAt      DateTime
+  /// createdAt + 90 days: no first payment by then = EXPIRED.
+  expiresAt      DateTime
+  /// The first payment (PAYING), kept when the row later changes.
+  paidAt         DateTime?
+
+  @@index([partnerUserId, createdAt])
+  @@index([partnerKey])
+  @@map("referrals")
 }
 
 /// MUT-367 (ADR-159 §7a, ADR-178): one self-service signup waiting for (or decided by) the operator. Written by the

@@ -2423,6 +2423,8 @@ export interface SignupLinkRecord extends SetupLinkFields {
   domainClass: EmailDomainClass | null;
   /** MUT-367: why, e.g. ["webmail"] or ["rdap-age-12d"]; [] for BUSINESS. */
   domainReasons: string[];
+  /** MUT-580: the partner link the sign-up was asked through; the redeem attributes the account to it. */
+  partnerLinkId: string | null;
 }
 
 export type AccountSetupTokenRecord = PersonSetupLinkRecord | SignupLinkRecord;
@@ -2467,6 +2469,11 @@ export interface IssueSignupLinkInput {
   tokenDigest: string;
   at: Date;
   expiresAt: Date;
+  /**
+   * MUT-580: the active partner link the request came through. Absent or null: the newest open link for the address
+   * hands its own on (a second "send me the link" without the code keeps the referral).
+   */
+  partnerLinkId?: string | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -2490,6 +2497,8 @@ export interface RedeemSignupLinkInput {
   terms: TermsAcceptanceInput;
   /** Built from the ids the transaction creates; written in it. */
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
+  /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */
+  referral?: ReferralDraft | null;
 }
 
 export interface AccountSetupRepository {
@@ -3278,6 +3287,8 @@ export interface LedgerStore {
   twoFactor: TwoFactorRepository;
   /** MUT-433: per-user feature flags; `/v1/me` reads the person's own (sessionOnly), only the operator writes them. */
   features: FeaturesRepository;
+  /** MUT-580 (ADR-374): partner links and referrals. The partner reads his own link and counts; the rest is the server's and the operator's. */
+  partners: PartnerRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -3622,6 +3633,8 @@ export interface ProvisionCustomerInput {
   /** HMAC of the 6-digit claim code, bound to `email` (auth/sign-in-code.ts, purpose-separated). */
   claimCodeDigest: string;
   at: Date;
+  /** MUT-580 (D-1): the customer's referral to this accountant, when he is a partner; written in the same transaction. */
+  referral?: ReferralDraft | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -3854,6 +3867,89 @@ export interface FeaturesRepository {
   revoke(input: { userId: string; feature: string; at: Date; audit: AuditEventInput[]; agentGrants?: { audit: AuditEventInput[] } }): Promise<{ revoked: boolean; agentGrantsRevoked: number }>;
   /** Everyone holding the feature now, oldest grant first (then by user id). */
   holders(feature: string): Promise<FeatureHolderRecord[]>;
+}
+
+// ---- MUT-580 (epic MUT-579, ADR-374): partner referrals ---------------------------
+
+/** Where a referral came from: the /join link, an account the partner created (MUT-762), a pilot grant naming him (MUT-751), the operator. */
+export type ReferralSource = 'PARTNER_LINK' | 'PROVISIONED' | 'PILOT' | 'OPERATOR';
+export type ReferralStatus = 'SIGNED_UP' | 'PAYING' | 'EXPIRED' | 'VOID';
+/** Why a referral is VOID: the partner's own address, a colleague on his business domain, or the operator removed it. */
+export type ReferralVoidReason = 'SELF' | 'COLLEAGUE' | 'OPERATOR';
+export const REFERRAL_STATUSES: readonly ReferralStatus[] = ['SIGNED_UP', 'PAYING', 'EXPIRED', 'VOID'];
+
+export interface PartnerLinkRecord {
+  id: string;
+  partnerUserId: string;
+  /** Upper-case Crockford base32 (partners/codes.ts). */
+  code: string;
+  createdAt: Date;
+  /** Set once rotated: the code then opens nothing. */
+  rotatedAt: Date | null;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referredUserId: string;
+  /** Null once the partner's account is deleted; `partnerKey` keeps his counts. */
+  partnerUserId: string | null;
+  /** HMAC of the partner's id (partners/program.ts `partnerKeyOf`). */
+  partnerKey: string;
+  partnerLinkId: string | null;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  createdAt: Date;
+  updatedAt: Date;
+  expiresAt: Date;
+  paidAt: Date | null;
+}
+
+/** A referral about to be written (partners/program.ts builds it); the person it refers is the write's own. */
+export interface ReferralDraft {
+  partnerUserId: string;
+  partnerKey: string;
+  partnerLinkId: string | null;
+  source: ReferralSource;
+  status: ReferralStatus;
+  voidReason: ReferralVoidReason | null;
+  expiresAt: Date;
+  paidAt?: Date | null;
+}
+
+export type ReferralCounts = Record<ReferralStatus, number>;
+
+export interface PartnerRepository {
+  /**
+   * The partner's active link, made with `code` when there is none. Two racing calls make one row (the partial unique
+   * index); the loser reads the winner's. UniqueViolation when `code` is taken (the caller draws another).
+   */
+  activeLink(input: { partnerUserId: string; code: string; at: Date }): Promise<PartnerLinkRecord>;
+  /** The partner's active link, if he has one (never makes one). */
+  activeLinkOf(partnerUserId: string): Promise<PartnerLinkRecord | null>;
+  /** The link with this (normalised) code while it is active; null when unknown or rotated. */
+  findActiveByCode(code: string): Promise<PartnerLinkRecord | null>;
+  getLink(id: string): Promise<PartnerLinkRecord | null>;
+  /** One transaction: retires the active link (if any) at `at`, makes a new one with `code`, writes `audit`. */
+  rotate(input: { partnerUserId: string; code: string; at: Date; audit: AuditEventInput[] }): Promise<{ link: PartnerLinkRecord; retired: PartnerLinkRecord | null }>;
+  /** The person's referral (the one that brought them), if any. */
+  referralOf(referredUserId: string): Promise<ReferralRecord | null>;
+  /**
+   * A referral for an existing person. Writes nothing when they already have one (`created: false`, the first referrer
+   * wins); ForeignKeyViolation for an unknown person.
+   */
+  record(input: ReferralDraft & { referredUserId: string; at: Date }): Promise<{ created: boolean; referral: ReferralRecord }>;
+  /**
+   * The operator's override, one transaction with `audit`: `draft` replaces whatever row the person has (or creates
+   * one); null voids the existing row (reason OPERATOR). Null when there is nothing to void.
+   */
+  override(input: { referredUserId: string; draft: ReferralDraft | null; at: Date; audit: AuditEventInput[] }): Promise<ReferralRecord | null>;
+  /** The partner's referrals counted by status, one grouped read. */
+  countsFor(partnerUserId: string): Promise<ReferralCounts>;
+  /** SIGNED_UP → PAYING with `paidAt`, while still inside its window. True when it moved. */
+  markPaying(referredUserId: string, at: Date): Promise<boolean>;
+  /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
+  expireDue(at: Date, limit: number): Promise<number>;
 }
 
 // ---- MUT-434: OAuth 2.1 for MCP clients (ADR-197) ------------------------------

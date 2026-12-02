@@ -62,7 +62,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -141,6 +141,7 @@ export async function buildMe(
   invoicingForAll = false,
   soloTrialOfferSince: Date | null = null,
   receiptAiOn = false,
+  partnerProgramOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -220,6 +221,8 @@ export async function buildMe(
       features,
       // MUT-459: only an operator's /v1/me names it; the console's link and pages hang off this.
       ...(user.operatorAt ? { operator: true as const } : {}),
+      // MUT-580: only an active partner's /v1/me names it, while the program is on (the features list above says nothing more).
+      ...(partnerProgramOn && user.status === 'ACTIVE' && features.includes('partner_program') ? { partner: true as const } : {}),
       twoFactor,
       // MUT-787 (ADR-363): the account's roles, stored. `business` is the person's own choice (signup, a business
       // profile or You); `accountant` is the operator's. A client-book grant alone gives neither.

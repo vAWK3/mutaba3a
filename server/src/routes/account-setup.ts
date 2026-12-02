@@ -29,6 +29,7 @@ import {
 } from '../schemas.js';
 import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
+import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -61,6 +62,8 @@ export interface AccountSetupRouteOptions {
   openSignup?: boolean;
   /** MUT-766 (eng R5): sets the verified address on the Stripe customer an accountant's activation made with none. Null: no Stripe. */
   checkout?: Pick<CheckoutGateway, 'customerIdOf' | 'setCustomerEmail'> | null;
+  /** MUT-580: the partner program's switches (a SIGNUP link's partner link attributes the account). Absent = off. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -346,6 +349,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const requestId = c.get('requestId');
     const at = c.get('now')();
     const outcome = signupAccountOutcome(link, at, { starter: store.billing.starterPlan, openSignup });
+    // MUT-580 (ADR-374): the partner link the sign-up came through, if it still opens (read now, written with the account).
+    const referral = await draftForSignupLink(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, link, at);
     const created = await store.accountSetup.redeemSignup({
       tokenDigest: link.tokenDigest,
       passwordHash,
@@ -364,6 +369,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
         { organizationId: personalOrganizationId, actorType: 'USER', actorId: userId, action: 'user.signed_up', entityType: 'user', entityId: userId, metadata: { linkId: link.id, locale: link.locale, status: outcome.status, ...signupRiskOf(link) }, requestId },
         termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId),
       ],
+      referral,
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);

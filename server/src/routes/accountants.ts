@@ -20,7 +20,8 @@ import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { todayIn } from '../dates.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, planCovers, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
-import { DOMAIN_LIST_NAMES, isListedDomain, loadDomainList } from '../email/domains/lists.js';
+import { isListedDomain, loadDomainList } from '../email/domains/lists.js';
+import { onSameBusinessDomain } from '../email/domains/shared-domain.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { CalendarDay, Mailer } from '../email/ports.js';
 import { accountantPlanRequired, ApiError } from '../errors.js';
@@ -106,10 +107,6 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-/** D4: the webmail, disposable and relay lists (read once per process); a domain on any of them never matches. */
-let sharedDomainLists: ReadonlySet<string>[] | null = null;
-const sharedMailDomainLists = () => (sharedDomainLists ??= DOMAIN_LIST_NAMES.map((name) => loadDomainList(name)));
-
 /** Decision A: an invite never goes to a disposable or relay address (the same lists signup refuses or reviews). */
 let refusedInviteLists: ReadonlySet<string>[] | null = null;
 export function isRefusedInviteDomain(domain: string): boolean {
@@ -126,9 +123,7 @@ export function mayAcceptInvite(signedInEmail: string, inviteEmail: string): boo
   const mine = normalizeEmail(signedInEmail);
   const invited = normalizeEmail(inviteEmail);
   if (mine === invited) return true;
-  const domain = domainOf(invited);
-  if (domainOf(mine) !== domain) return false;
-  return !sharedMailDomainLists().some((list) => isListedDomain(domain, list));
+  return onSameBusinessDomain(mine, invited);
 }
 
 export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<AppEnv> {

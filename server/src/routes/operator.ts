@@ -43,6 +43,7 @@ import {
 } from '../schemas.js';
 import type { PasskeyRequestOptionsSchema } from '../schemas.js';
 import { serializeAdminOrganization, serializeGrant, serializeUser } from '../serializers.js';
+import type { PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * MUT-459 (ADR-212): the portal's operator console, signed in as an operator. Mounted behind the /v1 authenticate()
@@ -83,6 +84,8 @@ export interface OperatorRouteOptions extends SignupReviewActionOptions {
   reporter?: ErrorReporter;
   /** MUT-441 (R5): told after a feature is granted. No feature uses it since MUT-659 retired receipt_reading. */
   onGranted?: FeatureActionOptions['onGranted'];
+  /** MUT-580: a pilot grant naming a partner makes the tester his referral. Absent = off. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 /** Every operator route is the person's own, on no profile (no X-Mutaba3a-Profile); the lapse gate leaves them open. */
@@ -132,7 +135,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const { store, webauthn, logger, settings } = options;
   const accountOptions = { store, logger, sessions: settings, ...(options.reporter ? { reporter: options.reporter } : {}) };
   const accounts = accountActions(accountOptions);
-  const grants = billingGrantActions({ store });
+  const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const firms = firmActions({ store });
   const delegation = malafatDelegationActions({ store });

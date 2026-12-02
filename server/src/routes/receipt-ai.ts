@@ -61,7 +61,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
       },
     }),
     async (c) => {
-      requireOn(c.get('receiptAi'));
+      requireOn(c.get('receiptAi'), c.get('partnerProgram'));
       const { user } = c.get('identity');
       const now = c.get('now')();
       const body = c.req.valid('json');
@@ -88,7 +88,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
       },
     }),
     async (c) => {
-      requireOn(c.get('receiptAi'));
+      requireOn(c.get('receiptAi'), c.get('partnerProgram'));
       const { user } = c.get('identity');
       const now = c.get('now')();
       await dismissReceiptAiOffer(sessionStore, user.id, now);

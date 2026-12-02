@@ -22,6 +22,7 @@ import { isValidTimezone } from '../dates.js';
 import { termsAcceptanceOf, termsAcceptedEvent } from '../terms-acceptance.js';
 import { buildMe, passkeysClockOf } from './me.js';
 import { ownedProfileCap } from './profiles.js';
+import { draftForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
 /**
  * MUT-595 (ADR-254 D1, D4, D5, D8, DF1; brief §4.3): Sign in with Malafat. MTB3A is a public OAuth client of the
@@ -75,6 +76,8 @@ export interface MalafatSignInRouteOptions {
   /** MUT-710 (ADR-274 D6): an already-linked person's Malafat sign-in passes the second step like any first step. */
   twoFactor: TwoFactorFlow;
   config: MalafatSignInConfig | null;
+  /** MUT-580: the partner program's switches (a /join code on the consent attributes a new account). Absent = off. */
+  partnerProgram?: PartnerProgramConfig;
 }
 
 const secret = () => randomBytes(SECRET_BYTES).toString('base64url');
@@ -103,6 +106,8 @@ const ConsentRequestSchema = z
     acceptedTermsVersion: z.string().max(32).optional(),
     defaultCurrency: CurrencySchema.optional(),
     timezone: z.string().max(64).refine(isValidTimezone, 'Not an IANA timezone').optional(),
+    /** MUT-580 (ADR-374): a /join code the person came through; a new account becomes the partner's referral. Ignored otherwise. Additive since 1.237.0-mut580. */
+    partnerCode: z.string().max(32).optional(),
   })
   .openapi('MalafatConsentRequest');
 const SignInStateSchema = z
@@ -152,7 +157,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
     const sessionKind = kind === 'app' ? 'device' : 'cookie';
     const { user: person, token } = await beginOrIssue(c, signInDeps, user, { sessionKind, method: 'malafat' }, sessionLifetime(sessionKind, settings));
     if (kind === 'web') setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-    const me = await buildMe(store, person, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'));
+    const me = await buildMe(store, person, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
     return { state: 'signed_in' as const, me, ...(kind === 'app' ? { token } : {}) };
   }
 
@@ -395,6 +400,9 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         });
         // MUT-731 (ADR-284): with Starter on, a new Malafat sign-in account starts on Starter, with no trial.
         if (!store.billing.starterPlan) await store.billing.setTrialStart(created.user.id, now);
+        // MUT-580 (ADR-374): a /join code carried into the consent; right after the account (users.create has no referral input).
+        const referral = await draftForCode(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, body.partnerCode, created.user.email, now);
+        if (referral) await store.partners.record({ ...referral, referredUserId: created.user.id, at: now });
         user = created.user;
       } else {
         user = flow.userId ? await store.users.getById(flow.userId) : null;
