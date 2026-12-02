@@ -2925,7 +2925,7 @@ export interface paths {
         put?: never;
         /**
          * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
          */
         post: {
             parameters: {
@@ -2951,6 +2951,15 @@ export interface paths {
                 };
                 /** @description EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044) */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -35246,6 +35255,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
+            turnstileToken?: string;
         };
         PartnerView: {
             termsAccepted: boolean;

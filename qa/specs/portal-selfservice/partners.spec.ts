@@ -270,3 +270,27 @@ test('A non-partner accountant sees no Partner tab, and the partner API answers 
     expect((await page.request.get('/v1/partner')).status()).toBe(404);
   });
 });
+
+test('The phone’s Turnstile check for Create an account hands its token back to the app, and the live API takes it with the create ask', { tag: '@portal-selfservice.partners.device-check' }, async ({ page, step }) => {
+  await stubTurnstile(page, 'pass');
+  let token = '';
+
+  await step('Open /device-check?lang=en signed out on a phone: the check runs and “Back to the app” carries the token', async () => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/device-check?lang=en');
+    const back = page.getByRole('link', { name: 'Back to the app' });
+    await expect(back).toBeVisible();
+    const href = (await back.getAttribute('href')) ?? '';
+    expect(href).toMatch(/^mutaba3a:\/\/auth\/captcha\?token=XXXX\.DUMMY\.TOKEN\.XXXX\.\d+$/);
+    token = decodeURIComponent(href.split('token=')[1] ?? '');
+    await expectNoHorizontalOverflow(page, '/device-check at 375 px');
+    expect(await page.evaluate(() => document.cookie)).toBe('');
+    expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain(token);
+  });
+
+  await step('Send the create ask the phone sends, with the token: 202', async () => {
+    const { origin } = liveState();
+    const res = await fetch(`${origin}/v1/device-sign-in-codes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: address('device-check'), locale: 'en', partnerCode: 'NOSUCHCODE', turnstileToken: token }) });
+    expect(res.status).toBe(202);
+  });
+});

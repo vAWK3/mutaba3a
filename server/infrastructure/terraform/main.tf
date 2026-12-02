@@ -854,6 +854,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1045 (ADR-378 §9): the Turnstile check on the phone's create ask; needs device_signup (and mail, so the secret).
+        dynamic "env" {
+          for_each = var.device_signup_captcha ? { DEVICE_SIGNUP_CAPTCHA = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-782 (ADR-343): VAT period reminders and "all receipts sent"; off = those routes and the daily job answer 404.
         dynamic "env" {
           for_each = var.vat_period_reminders ? { VAT_PERIOD_REMINDERS = "true" } : {}

@@ -248,6 +248,20 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(loadConfig({ ...base, DEVICE_SIGNUP: 'true', SELF_SIGNUP_ENABLED: 'true', MAILER: 'log', OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' }).DEVICE_SIGNUP).toBe(true);
   });
 
+  it('DEVICE_SIGNUP_CAPTCHA (MUT-1045): off unless exactly "true"; refused without DEVICE_SIGNUP or an explicit TURNSTILE_SECRET', () => {
+    const deviceSignup = { ...base, DEVICE_SIGNUP: 'true', SELF_SIGNUP_ENABLED: 'true', MAILER: 'log', OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' };
+    expect(loadConfig(base).DEVICE_SIGNUP_CAPTCHA).toBe(false);
+    expect(loadConfig(deviceSignup).DEVICE_SIGNUP_CAPTCHA).toBe(false);
+    expect(() => loadConfig({ ...deviceSignup, DEVICE_SIGNUP_CAPTCHA: 'yes', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' })).toThrow(/DEVICE_SIGNUP_CAPTCHA/);
+    // Without the phone's create ask there is nothing to check.
+    expect(() => loadConfig({ ...base, DEVICE_SIGNUP_CAPTCHA: 'true', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' })).toThrow(/DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP/);
+    // Outside production an unset secret would fall back to the always-pass one: the switch needs it named.
+    expect(() => loadConfig({ ...deviceSignup, DEVICE_SIGNUP_CAPTCHA: 'true' })).toThrow(/DEVICE_SIGNUP_CAPTCHA: needs TURNSTILE_SECRET/);
+    // QA names a test secret on purpose (the always-pass or the always-fail one).
+    expect(loadConfig({ ...deviceSignup, DEVICE_SIGNUP_CAPTCHA: 'true', TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' }).DEVICE_SIGNUP_CAPTCHA).toBe(true);
+    expect(loadConfig({ ...deviceSignup, DEVICE_SIGNUP_CAPTCHA: 'true', TURNSTILE_SECRET: '2x0000000000000000000000000000000AA' }).TURNSTILE_SECRET).toBe('2x0000000000000000000000000000000AA');
+  });
+
   it('OPEN_SIGNUP (MUT-737): off unless exactly "true"; refused without STARTER_PLAN', () => {
     expect(loadConfig(base).OPEN_SIGNUP).toBe(false);
     expect(loadConfig({ ...base, OPEN_SIGNUP: 'true', STARTER_PLAN: 'true' }).OPEN_SIGNUP).toBe(true);
@@ -676,6 +690,13 @@ describe('loadConfig — signup and recovery (MUT-366)', () => {
     expect(() => loadConfig({ ...production, ...resend })).toThrow('TURNSTILE_SECRET');
     expect(loadConfig({ ...production, ...resend, TURNSTILE_SECRET: LIVE_TURNSTILE }).TURNSTILE_SECRET).toBe(LIVE_TURNSTILE);
     expect(() => loadConfig({ ...production, ...resend, TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' })).toThrow('TURNSTILE_SECRET');
+  });
+
+  it('DEVICE_SIGNUP_CAPTCHA (MUT-1045) in production takes a real Turnstile secret only, as signup does', () => {
+    const production = { ...base, NODE_ENV: 'production', PORTAL_ORIGIN: 'https://app.example.test', ...resend, SELF_SIGNUP_ENABLED: 'true', OPEN_SIGNUP: 'true', STARTER_PLAN: 'true', DEVICE_SIGNUP: 'true', DEVICE_SIGNUP_CAPTCHA: 'true' };
+    expect(() => loadConfig(production)).toThrow('TURNSTILE_SECRET');
+    expect(() => loadConfig({ ...production, TURNSTILE_SECRET: '1x0000000000000000000000000000000AA' })).toThrow('TURNSTILE_SECRET');
+    expect(loadConfig({ ...production, TURNSTILE_SECRET: LIVE_TURNSTILE })).toMatchObject({ DEVICE_SIGNUP_CAPTCHA: true, TURNSTILE_SECRET: LIVE_TURNSTILE });
   });
 
   it('any server that really sends mail needs an explicit Turnstile secret, staging included (review #6)', () => {

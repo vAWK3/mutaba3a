@@ -162,10 +162,18 @@ const envSchema = z.object({
   /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
-   * with no Turnstile (the per-address, per-client-address and server-wide budgets, the domain screen and the mailbox
-   * proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
+   * with no Turnstile unless DEVICE_SIGNUP_CAPTCHA (the per-address, per-client-address and server-wide budgets, the domain
+   * screen and the mailbox proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
    */
   DEVICE_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1045 (ADR-378 §9): the Turnstile check on the phone's Create an account. Only exactly "true" turns it on: a
+   * create ask (a `partnerCode` on POST /v1/device-sign-in-codes) then needs a passing `turnstileToken` (action
+   * "device-signup"), verified as POST /v1/signups verifies its own (403 CHECK_FAILED). Sign-in asks never need one.
+   * Refused without DEVICE_SIGNUP and an explicit TURNSTILE_SECRET. Off (default): the token is ignored, so phone
+   * builds that send none keep working; turn it on once the minimum supported phone build sends it.
+   */
+  DEVICE_SIGNUP_CAPTCHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial (card up front) in web onboarding. Accounts created at or
    * after this instant are offered it once; earlier accounts never are. Unset = the step is off (TODO MUT-702 Part B:
@@ -624,6 +632,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.DEVICE_SIGNUP && !(config.SELF_SIGNUP_ENABLED && config.OPEN_SIGNUP)) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP, so every account the phone makes opens at once on Starter');
+  }
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');
+  }
+  // The raw value: outside production an unset secret falls back to the always-pass test secret, which would make the
+  // check pass every bot without anyone having chosen that. A test secret set on purpose (QA) is allowed outside production.
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.TURNSTILE_SECRET) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs TURNSTILE_SECRET set, or the check could only pass everyone or fail everyone');
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);

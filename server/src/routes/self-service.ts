@@ -70,6 +70,12 @@ export interface SelfServiceOptions {
    * on POST /v1/device-sign-in-codes) mails an address with no account a code that creates it. Absent = off.
    */
   deviceSignup?: boolean;
+  /**
+   * MUT-1045 (ADR-378 §9): DEVICE_SIGNUP_CAPTCHA. On, a create ask needs a passing `turnstileToken` (action
+   * "device-signup"), checked by `turnstile` exactly as POST /v1/signups checks its own, before any address budget is
+   * spent. Sign-in asks never need one. Off or absent: the token is ignored (phones that send none keep working).
+   */
+  deviceSignupCaptcha?: boolean;
   /** MUT-1044: create asks per client address per day (DEVICE_SIGNUP_POLICY.askIpPerDay). Absent = built here. */
   deviceSignupAskLimiter?: RateLimiter;
   /** MUT-1044: create-code mails server-wide per day (DEVICE_SIGNUP_POLICY.mailsPerDay). Absent = built here. */
@@ -202,12 +208,17 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     refuseIfLimited(c, await options.addressDayLimiter.check(key, now));
   }
 
-  /** The bot check, then the address's budgets: a request without a passing token never spends a person's budget. */
-  async function checkAndBudget(c: Context<AppEnv>, input: { ip: string; email: string; token: string; action: TurnstileAction; now: Date }): Promise<void> {
+  /** The bot check (Turnstile, for this action); 403 CHECK_FAILED unless it passes. An empty token never passes. */
+  async function botCheck(ip: string, token: string, action: TurnstileAction): Promise<void> {
     // Review #1: the key is ours. The request id comes from the client's X-Request-Id, and Cloudflare answers a repeated
     // (token, key) pair with the first verdict, so a client-chosen key would let one solved token pass again and again.
-    const passed = await options.turnstile.verify(input.token, { ip: input.ip === 'unknown' ? null : input.ip, action: input.action, idempotencyKey: randomUUID() });
+    const passed = await options.turnstile.verify(token, { ip: ip === 'unknown' ? null : ip, action, idempotencyKey: randomUUID() });
     if (!passed) throw new ApiError('CHECK_FAILED', 'The check didn’t pass; try again');
+  }
+
+  /** The bot check, then the address's budgets: a request without a passing token never spends a person's budget. */
+  async function checkAndBudget(c: Context<AppEnv>, input: { ip: string; email: string; token: string; action: TurnstileAction; now: Date }): Promise<void> {
+    await botCheck(input.ip, input.token, input.action);
     await addressBudget(c, `${input.action === 'sign-in-code' ? 'sign-in-code' : 'self-service'}:${input.email}`, input.now);
   }
 
@@ -429,12 +440,14 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)',
       description:
         'As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. ' +
-        'MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen\'s budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.',
+        'MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen\'s budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. ' +
+        'MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal\'s /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: DeviceSignInCodeRequestSchema } } } },
       responses: {
         202: accepted,
         400: errorResponse('EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)'),
+        403: errorResponse('CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)'),
         422: signInCodeResponses[422],
         429: signInCodeResponses[429],
       },
@@ -445,6 +458,9 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const ip = await ipBudget(c, now, 'sign-in-code');
       const body = c.req.valid('json');
       const email = normalizeEmail(body.email);
+      // MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask passes the bot check first, as POST
+      // /v1/signups does, so a request without a passing token never spends a person's budget. A sign-in ask never reads it.
+      if (body.partnerCode !== undefined && options.deviceSignupCaptcha) await botCheck(ip, body.turnstileToken ?? '', 'device-signup');
       await addressBudget(c, `sign-in-code:${email}`, now);
       if (body.partnerCode === undefined) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
       // MUT-1044 (ADR-378): a create ask. Its own client-address budget and the sign-up screen, both depending only on
