@@ -59,13 +59,14 @@ A place to set a phone number, in two spots:
 
 Personal data: not logged, not in analytics, erased with the account, included in the owner's records export. API: additive `phone` on `/v1/me` user and `PATCH /v1/me`, `contactPhone` on the client row and `PATCH /v1/clients/{profileId}`; contract bump. Phone app gets the same field.
 
-## Part E: the phone app and iPad (Flutter; **variation 1, Master and detail**, chosen by Basel 2026-12-02)
+## Part E: the phone app and iPad (Flutter; phone = variation 1 Master and detail, iPad = variation 3 Table and inspector, chosen by Basel 2026-12-02)
 
-Wireframes: Flutter repo `docs/spikes/accountant-desk-ipad-phone-wireframes.html`. Same rules as the portal (urgency order, three statuses, filing and status chips, counts since last filed, Contact, no totals). This overrides the 2026-11-29 decision that accountant iPad work waits for demand (MUT-976): accountants are in scope for iPad now, as a two-pane layout of the same screens.
+Wireframes: Flutter repo `docs/spikes/accountant-desk-ipad-phone-wireframes.html`. Same rules as the portal (urgency order, three statuses, filing and status chips, counts since last filed, Contact, no totals). This overrides the 2026-11-29 decision that accountant iPad work waits for demand (MUT-976): accountants are in scope for iPad now, as the desktop's table with an inspector.
 
 - **Phone, two screens.** *List*: the one-line triage rows (edge, name, "N invoices · N receipts (· N can't claim)", the urgent pill) under the filing and status chips. *Client page* (push): contact with Email and Call (Add phone when none; the accountant's note via `PATCH /v1/clients/{profileId}`), the status line with the existing period action (Ask for more / Confirm filed through the VAT review route), three count tiles, and Entries | Invoices tabs (Invoices read-only, hidden when the owner lacks invoicing).
-- **iPad landscape (width >= 700pt).** List left (about 290pt), the client page right, selection kept across filter changes; the first urgent client is selected on open.
-- **iPad portrait.** The list full width; a client slides over from the trailing edge (about 62% width) with a scrim; closing returns to the list.
+- **iPad landscape (width >= 700pt): Table and inspector.** The desktop triage table (Client, Contact, Last filed, Status, Invoices, Receipts, same urgency order and chips) fills the width, with a trailing inspector (about 230pt) for the selected row: contact with Email and Call, the status line and period action, the count tiles, and Open book and Invoices. The first urgent client is selected on open; selection survives filter changes.
+- **iPad portrait: the same table**, without Contact and Last filed; selecting a row opens the inspector as a bottom sheet (name, status pill, contact, Email, Call, Open book). Open book pushes the client page (the phone's client page, full width).
+- **Phone and iPad share one client page** (Entries | Invoices, counts, contact, period action); only the list and the selection chrome differ by width.
 - **Right to left.** Every edge, slide-over and chevron follows the reading direction.
 - **Data.** The same `GET /v1/clients` desk fields (API 1.231.0-mut762) and `GET /v1/clients/vat-periods`; no new API.
 - **Scope.** Edit, issue and any write for a client stay Part C.
@@ -76,7 +77,7 @@ Wireframes: Flutter repo `docs/spikes/accountant-desk-ipad-phone-wireframes.html
 - *Filter by filing period*: Monthly keeps only monthly clients; combined with a status chip it narrows further.
 - *Counts*: a client with invoices and receipts since the last filed period shows both counts; filing the period resets them.
 - *Contact*: email shows; a phone set by the client shows; with none, the accountant adds one and the desk shows it.
-- *Phone and iPad (iOS)*: the desk lists clients by urgency; a tap opens the client page with Call and Email and the counts; on iPad landscape the client opens beside the list and on portrait slides over it; Invoices is read-only.
+- *Phone and iPad (iOS)*: the desk lists clients by urgency; a tap opens the client page with Call and Email and the counts; on iPad landscape a row selects into the inspector beside the table, on portrait into a bottom sheet; Open book opens the client page; Invoices is read-only.
 - *Invoices in the book*: open a client's Invoices, see the issued documents, open one; there is no issue or cancel control.
 
 ## Impact
