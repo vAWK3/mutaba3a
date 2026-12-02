@@ -68,6 +68,7 @@ import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
 import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
+import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -629,6 +630,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorUsagePage />}</OperatorPage>,
   });
 
+  /** MUT-1020 (epic MUT-579): the partner funnel, after Usage; the server answers 404 while PARTNER_PROGRAM is off. */
+  const operatorPartnersRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/partners',
+    component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -653,6 +662,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBookRoute,
       operatorRoute,
       operatorUsageRoute,
+      operatorPartnersRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

@@ -29,6 +29,8 @@ export function OperatorLayout({ headingRef, children }: { headingRef: RefObject
     { to: '/operator/firms', label: requests ? t('hosted.operator.tabs.firmsCount', { count: requests }) : t('hosted.operator.tabs.firms') },
     // MUT-735 (ADR-281): who uses what, on which plan.
     { to: '/operator/usage', label: t('hosted.operator.tabs.usage') },
+    // MUT-1020 (epic MUT-579): each accountant partner's funnel next to the organic baseline.
+    { to: '/operator/partners', label: t('hosted.operator.tabs.partners') },
     { to: '/operator/you', label: t('hosted.operator.tabs.you') },
   ];
   return (

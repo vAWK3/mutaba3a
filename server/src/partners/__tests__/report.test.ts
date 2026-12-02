@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PaymentFacts, ReferralFact } from '../../repositories/ports.js';
 import { netRevenueOf, paymentFactsOf } from '../facts.js';
-import { anonymousClientIdOf, funnelOf, milestonesOf, partnerReportOf, REFERRAL_CSV_COLUMNS, referralsCsv } from '../report.js';
+import { anonymousClientIdOf, funnelOf, milestonesOf, partnerReportOf, referralsOfSource, REFERRAL_CSV_COLUMNS, referralsCsv } from '../report.js';
 
 /** MUT-581 (ADR-375, AC5/AC7/AC9): milestones on a fake clock, the funnel rows, the organic row and the CSV. */
 const DAY = 86_400_000;
@@ -92,6 +92,28 @@ describe('MUT-581 the funnel (AC5)', () => {
     expect(report.partners[1]).toMatchObject({ partnerKey: 'k2', partnerUserId: null, signedUp: 1, expired: 1, bySource: { PILOT: 1 } });
     expect(report.totals).toMatchObject({ signedUp: 3, void: 1, expired: 1 });
     expect(report.organic).toMatchObject({ signedUp: 2, everPaid: 1, payingNow: 1, conversionPct: 50 });
+  });
+});
+
+describe('MUT-1020 the source filter', () => {
+  const referrals = [
+    referral({ userId: 'a', source: 'PARTNER_LINK' }),
+    referral({ userId: 'b', source: 'PROVISIONED' }),
+    referral({ userId: 'c', source: 'PILOT', partnerKey: 'k2', partnerUserId: 'p2' }),
+  ];
+  const organic = [facts({ userId: 'o1' })];
+
+  it('counts only that source in the rows and the totals, and leaves the organic baseline alone', () => {
+    const report = partnerReportOf({ referrals, organic }, day(10), 'PROVISIONED');
+    expect(report.partners).toHaveLength(1);
+    expect(report.partners[0]).toMatchObject({ signedUp: 1, bySource: { PROVISIONED: 1, PARTNER_LINK: 0, PILOT: 0, OPERATOR: 0 } });
+    expect(report.totals.signedUp).toBe(1);
+    expect(report.organic.signedUp).toBe(1);
+  });
+
+  it('no source means every source', () => {
+    expect(partnerReportOf({ referrals, organic }, day(10)).totals.signedUp).toBe(3);
+    expect(referralsOfSource(referrals, 'PILOT')).toHaveLength(1);
   });
 });
 

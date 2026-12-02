@@ -6987,4 +6987,6 @@ export const PartnerReportQuerySchema = z.object({
   from: ReportDate.optional().openapi({ example: '2026-01-01' }),
   /** Last day, inclusive (UTC). Default: today. */
   to: ReportDate.optional().openapi({ example: '2026-12-31' }),
+  /** MUT-1020: only referrals of this source (the organic baseline is unaffected). Additive since 1.242.0-mut1019. */
+  source: ReferralSourceSchema.optional(),
 });

@@ -2263,7 +2263,8 @@
         "firms": "Firms",
         "firmsCount": "Firms · {count}",
         "you": "Your settings",
-        "usage": "Usage"
+        "usage": "Usage",
+        "partners": "Partners"
       },
       "signups": {
         "listLabel": "Signups waiting for review",
@@ -2539,6 +2540,73 @@
         "notConfirmed": "Not confirmed",
         "notConfirmedSub": "Changes will ask for your passkey.",
         "yourFeatures": "Your features"
+      },
+      "partners": {
+        "range": {
+          "month": "This month",
+          "quarter": "3 months",
+          "year": "12 months",
+          "custom": "Custom"
+        },
+        "rangeLabel": "Range",
+        "sourceLabel": "Source",
+        "from": "From",
+        "to": "To",
+        "badRange": "Choose a range that ends after it begins",
+        "sources": {
+          "all": "All sources",
+          "PARTNER_LINK": "Link",
+          "PROVISIONED": "Created by accountant",
+          "PILOT": "Pilot",
+          "OPERATOR": "Manual"
+        },
+        "status": {
+          "SIGNED_UP": "Signed up",
+          "PAYING": "Paying",
+          "EXPIRED": "Expired",
+          "VOID": "Void"
+        },
+        "groups": {
+          "funnel": "Funnel",
+          "revenue": "Revenue"
+        },
+        "cols": {
+          "partner": "Partner",
+          "signedUp": "Signed up",
+          "conversionPct": "Paid %",
+          "inTrial": "Trial",
+          "everPaid": "Paid",
+          "paidTwice": "2nd payment",
+          "retained60": "Kept 60 days",
+          "churned": "Stopped",
+          "refunded": "Refunded",
+          "revenue": "Net revenue",
+          "earned": "Earned",
+          "flags": "Flags"
+        },
+        "total": "Total",
+        "organic": "No partner",
+        "removed": "Removed account",
+        "flags": {
+          "sameCard": "Same card",
+          "memberOverlap": "Shared member",
+          "burst": ">10 in a month",
+          "partnerPays": "Partner pays"
+        },
+        "export": "Export CSV",
+        "exportWithPasskey": "Export CSV with passkey",
+        "empty": "No referrals in this period",
+        "detail": {
+          "terms": "Accepted terms",
+          "source": "Source",
+          "referrals": "Referrals",
+          "joined": "Joined",
+          "firstPayment": "First payment",
+          "newLink": "New link",
+          "created": "New link created",
+          "undo": "Undo",
+          "none": "No referrals in this period"
+        }
       },
       "noPasskey": {
         "banner": "Operator changes need a passkey. Add one in You › Account › Passkeys, then come back.",

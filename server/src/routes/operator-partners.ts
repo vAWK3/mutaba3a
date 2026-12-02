@@ -8,7 +8,7 @@ import { ApiError } from '../errors.js';
 import { activePartner, joinUrl, partnerKeyOf, rotateLink, type PartnerProgramConfig } from '../partners/program.js';
 import { PARTNER_POLICY } from '../partners/attribution.js';
 import type { AuditEventInput, JsonObject, LedgerStore, ReferralDraft, ReferralRecord } from '../repositories/ports.js';
-import { anonymousClientIdOf, milestonesOf, partnerReportOf, referralsCsv } from '../partners/report.js';
+import { anonymousClientIdOf, milestonesOf, partnerReportOf, referralsCsv, referralsOfSource } from '../partners/report.js';
 import {
   PartnerReferralListSchema,
   PartnerReportQuerySchema,
@@ -248,7 +248,7 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
     }),
     async (c) => {
       const range = rangeOf(c, c.req.valid('query'));
-      const report = partnerReportOf(await store.partners.reportFacts(range), c.get('now')());
+      const report = partnerReportOf(await store.partners.reportFacts(range), c.get('now')(), c.req.valid('query').source);
       const emails = new Map(
         await Promise.all(report.partners.filter((p) => p.partnerUserId).map(async (p) => [p.partnerUserId!, (await store.users.getById(p.partnerUserId!))?.email ?? null] as const)),
       );
@@ -285,7 +285,7 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
       await mustUser(partnerId);
       const range = rangeOf(c, c.req.valid('query'));
       const now = c.get('now')();
-      const facts = (await store.partners.reportFacts(range)).referrals.filter((r) => r.partnerUserId === partnerId);
+      const facts = referralsOfSource((await store.partners.reportFacts(range)).referrals, c.req.valid('query').source).filter((r) => r.partnerUserId === partnerId);
       const iso = (d: Date | null) => d?.toISOString() ?? null;
       return c.json(
         {
@@ -336,7 +336,7 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
       assertOperatorStepUp(personSession(c).session, c.get('now')());
       const range = rangeOf(c, c.req.valid('query'));
       const now = c.get('now')();
-      const { referrals } = await store.partners.reportFacts(range);
+      const referrals = referralsOfSource((await store.partners.reportFacts(range)).referrals, c.req.valid('query').source);
       const operatorId = c.get('identity').user.id;
       await store.audit.append({
         organizationId: await personalOrganizationIdOf(store, operatorId),
@@ -345,7 +345,7 @@ export function operatorPartnerRoutes({ store, settings, config }: OperatorPartn
         action: 'partner_report.exported',
         entityType: 'user',
         entityId: operatorId,
-        metadata: { from: range.fromDay, to: range.toDay, rows: referrals.length },
+        metadata: { from: range.fromDay, to: range.toDay, ...(c.req.valid('query').source ? { source: c.req.valid('query').source } : {}), rows: referrals.length },
         requestId: c.get('requestId'),
       });
       return c.body(referralsCsv(referrals, now, settings.pepper), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="partners-${range.fromDay}-${range.toDay}.csv"` });

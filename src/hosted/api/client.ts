@@ -288,6 +288,17 @@ export type OperatorUsagePeople = Schemas['OperatorUsagePeople'];
 export type OperatorUsagePerson = OperatorUsagePeople['items'][number];
 export type OperatorAccountUsage = Schemas['OperatorAccountUsage'];
 export type OperatorAccountPartner = Schemas['OperatorAccountPartner'];
+export type PartnerReport = Schemas['PartnerReport'];
+export type PartnerFunnelRow = Schemas['PartnerFunnelRow'];
+export type PartnerReferralList = Schemas['PartnerReferralList'];
+export type PartnerReferralRow = Schemas['PartnerReferralRow'];
+export type PartnerLink = Schemas['PartnerLink'];
+export type ReferralSource = Schemas['ReferralSource'];
+export interface PartnerReportQuery {
+  from: string;
+  to: string;
+  source: ReferralSource | undefined;
+}
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
 export type UsageMeterView = Schemas['UsageMeterView'];
 export type UsagePlan = OperatorUsagePerson['plan'];
@@ -764,6 +775,18 @@ export const api = {
   operatorAccountUsage: (userId: string, signal?: AbortSignal) => request<OperatorAccountUsage>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/usage`, { signal }),
   /** MUT-585: the account's partner facts (his accepted partner terms, for the features section); 404 while the program is off. */
   operatorAccountPartner: (userId: string, signal?: AbortSignal) => request<OperatorAccountPartner>('GET', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner`, { signal }),
+  /** MUT-581 + MUT-1020: the partner funnel for a range, optionally one source (the organic baseline is never filtered). */
+  operatorPartners: (query: PartnerReportQuery, signal?: AbortSignal) => request<PartnerReport>('GET', '/v1/operator/partners', { query: { ...query }, signal }),
+  operatorPartnerReferrals: (partnerId: string, query: PartnerReportQuery, signal?: AbortSignal) =>
+    request<PartnerReferralList>('GET', `/v1/operator/partners/${encodeURIComponent(partnerId)}/referrals`, { query: { ...query }, signal }),
+  /** The export (needs a fresh step-up): the file and its name. */
+  operatorPartnersCsv: async (query: PartnerReportQuery) => {
+    const response = await send('GET', '/v1/operator/partners/export.csv', { query: { ...query }, accept: 'text/csv' });
+    const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'partners.csv';
+    return { blob: await response.blob(), filename };
+  },
+  /** MUT-580: a new code for the partner; the old link opens nothing from then on (needs a fresh step-up). */
+  operatorRotatePartnerLink: (userId: string) => request<PartnerLink>('POST', `/v1/operator/accounts/${encodeURIComponent(userId)}/partner-link/rotate`),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {

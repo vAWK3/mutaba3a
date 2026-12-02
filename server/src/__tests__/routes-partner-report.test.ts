@@ -64,6 +64,23 @@ describe('MUT-581 the partner report (AC5)', () => {
     expect(report.organic.signedUp).toBeGreaterThanOrEqual(2);
   });
 
+  it('MUT-1020: a source filter keeps only that source; an unknown one is a 422', async () => {
+    const { h, p, op } = await setup();
+    const range = `from=${day(h.clock.now)}&to=${day(h.clock.now)}`;
+    const link = await read(await get(h, `/v1/operator/partners?${range}&source=PARTNER_LINK`, op.token));
+    expect(link.partners[0]).toMatchObject({ partnerUserId: p.id, signedUp: 1 });
+    expect(link.totals.signedUp).toBe(1);
+    const pilot = await read(await get(h, `/v1/operator/partners?${range}&source=PILOT`, op.token));
+    expect(pilot.partners).toEqual([]);
+    expect(pilot.totals.signedUp).toBe(0);
+    expect(pilot.organic.signedUp).toBeGreaterThanOrEqual(2);
+    const none = await read(await get(h, `/v1/operator/partners/${p.id}/referrals?${range}&source=OPERATOR`, op.token));
+    expect(none.referrals).toEqual([]);
+    const csv = await (await get(h, `/v1/operator/partners/export.csv?${range}&source=OPERATOR`, op.token)).text();
+    expect(csv.replace(/^\uFEFF/, '').trim().split('\r\n')).toHaveLength(1);
+    expect((await get(h, `/v1/operator/partners?${range}&source=NOPE`, op.token)).status).toBe(422);
+  });
+
   it('defaults to the year up to today, and refuses a range that ends before it begins', async () => {
     const { h, op } = await setup();
     expect((await read(await get(h, '/v1/operator/partners', op.token))).to).toBe(day(h.clock.now));

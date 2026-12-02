@@ -2638,3 +2638,29 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-join-badges { display: none; list-style: none; margin: 0; padding: 0; gap: var(--space-3); justify-content: center; flex-wrap: wrap; }
 .hp-join-badges a { min-height: 44px; }
 @media (max-width: 640px) { .hp-join-badges { display: flex; } }
+
+/* MUT-1020: Operator › Partners. Chips and range on top, one table whose Partner column stays put when it scrolls sideways. */
+.hp-partners-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.hp-partners-range { color: var(--muted); font-size: var(--text-label); }
+.hp-partners-export { margin-inline-start: auto; }
+.hp-partners-sources, .hp-partners-custom { margin-top: var(--space-3); }
+.hp-partners-custom { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.hp-partners-scroll { overflow-x: auto; margin-top: var(--space-4); }
+.hp-partners-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--text-label); white-space: nowrap; }
+.hp-partners-table th, .hp-partners-table td { padding: var(--space-2) var(--space-3); text-align: end; vertical-align: top; border-bottom: 1px solid var(--border); }
+.hp-partners-table thead th[scope="colgroup"] { text-align: center; color: var(--muted); font-weight: 500; }
+.hp-partners-table tbody th[scope="row"], .hp-partners-table tfoot th[scope="row"], .hp-partners-table thead tr:last-child th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface, var(--bg)); text-align: start; font-weight: 500; }
+.hp-partners-table td:last-child { text-align: start; white-space: normal; }
+.hp-partners-table tfoot th, .hp-partners-table tfoot td { font-weight: 600; }
+.hp-partners-money { display: block; }
+.hp-partners-open { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
+.hp-partners-open:active { opacity: 0.7; }
+.hp-partner-drawer { display: grid; gap: var(--space-5); }
+.hp-partner-facts { display: grid; gap: var(--space-2); margin: 0; }
+.hp-partner-facts > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-partner-facts dt { color: var(--muted); }
+.hp-partner-facts dd { margin: 0; }
+.hp-partner-newlink { display: grid; gap: var(--space-2); margin-top: var(--space-3); justify-items: start; }
+.hp-partner-undo { margin: 0; display: flex; gap: var(--space-2); align-items: center; }
+.hp-partner-undo button { min-height: 44px; padding: 0 var(--space-2); background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { .hp-partners-open { transition: opacity 100ms; } }

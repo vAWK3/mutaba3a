@@ -2411,7 +2411,8 @@
         "firms": "المكاتب",
         "firmsCount": "المكاتب · {count}",
         "you": "إعداداتك",
-        "usage": "الاستخدام"
+        "usage": "الاستخدام",
+        "partners": "الشركاء"
       },
       "signups": {
         "listLabel": "طلبات تسجيل بانتظار المراجعة",
@@ -2703,6 +2704,73 @@
         "notConfirmed": "غير مؤكَّد",
         "notConfirmedSub": "ستطلب التغييرات مفتاح المرور.",
         "yourFeatures": "ميزاتك"
+      },
+      "partners": {
+        "range": {
+          "month": "هذا الشهر",
+          "quarter": "3 أشهر",
+          "year": "12 شهرًا",
+          "custom": "مخصص"
+        },
+        "rangeLabel": "الفترة",
+        "sourceLabel": "المصدر",
+        "from": "من",
+        "to": "إلى",
+        "badRange": "اختر فترة تنتهي بعد بدايتها",
+        "sources": {
+          "all": "كل المصادر",
+          "PARTNER_LINK": "الرابط",
+          "PROVISIONED": "أنشأه المحاسب",
+          "PILOT": "التجربة المبكرة",
+          "OPERATOR": "يدوي"
+        },
+        "status": {
+          "SIGNED_UP": "مسجَّل",
+          "PAYING": "يدفع",
+          "EXPIRED": "منتهٍ",
+          "VOID": "ملغى"
+        },
+        "groups": {
+          "funnel": "المسار",
+          "revenue": "الإيراد"
+        },
+        "cols": {
+          "partner": "الشريك",
+          "signedUp": "سجّلوا",
+          "conversionPct": "نسبة الدفع",
+          "inTrial": "تجربة",
+          "everPaid": "دفعوا",
+          "paidTwice": "دفعة ثانية",
+          "retained60": "بقوا 60 يومًا",
+          "churned": "توقّفوا",
+          "refunded": "مسترد",
+          "revenue": "صافي الإيراد",
+          "earned": "مستحق",
+          "flags": "تنبيهات"
+        },
+        "total": "المجموع",
+        "organic": "بدون شريك",
+        "removed": "حساب محذوف",
+        "flags": {
+          "sameCard": "البطاقة نفسها",
+          "memberOverlap": "عضو مشترك",
+          "burst": "أكثر من 10 في شهر",
+          "partnerPays": "الشريك هو الدافع"
+        },
+        "export": "تصدير CSV",
+        "exportWithPasskey": "تصدير CSV بمفتاح المرور",
+        "empty": "لا إحالات في هذه الفترة",
+        "detail": {
+          "terms": "وافق على الشروط",
+          "source": "المصدر",
+          "referrals": "الإحالات",
+          "joined": "انضم في",
+          "firstPayment": "أول دفعة",
+          "newLink": "رابط جديد",
+          "created": "أُنشئ رابط جديد",
+          "undo": "تراجع",
+          "none": "لا إحالات في هذه الفترة"
+        }
       },
       "noPasskey": {
         "banner": "تغييرات المشغّل تحتاج مفتاح مرور. أضف واحدًا من أنت › الحساب › مفاتيح المرور، ثم عد إلى هنا.",

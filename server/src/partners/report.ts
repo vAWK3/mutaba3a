@@ -135,13 +135,19 @@ export function partnerRowsOf(referrals: readonly ReferralFact[], now: Date): Pa
     .sort((a, b) => b.signedUp - a.signedUp || a.partnerKey.localeCompare(b.partnerKey));
 }
 
-/** The report: per-partner rows, the totals over every partner, and the organic baseline. */
-export function partnerReportOf(facts: { referrals: readonly ReferralFact[]; organic: readonly PaymentFacts[] }, now: Date) {
-  const partners = partnerRowsOf(facts.referrals, now);
-  const counted = facts.referrals.filter((r) => r.status !== 'VOID');
+/** MUT-1020: the referrals of one source, or all of them when none is named. */
+export function referralsOfSource<T extends { source: ReferralSource }>(referrals: readonly T[], source?: ReferralSource): readonly T[] {
+  return source ? referrals.filter((r) => r.source === source) : referrals;
+}
+
+/** The report: per-partner rows, the totals over every partner, and the organic baseline (never filtered by source). */
+export function partnerReportOf(facts: { referrals: readonly ReferralFact[]; organic: readonly PaymentFacts[] }, now: Date, source?: ReferralSource) {
+  const referrals = referralsOfSource(facts.referrals, source);
+  const partners = partnerRowsOf(referrals, now);
+  const counted = referrals.filter((r) => r.status !== 'VOID');
   return {
     partners,
-    totals: { ...funnelOf(counted, now), void: facts.referrals.length - counted.length, expired: counted.filter((r) => r.status === 'EXPIRED').length },
+    totals: { ...funnelOf(counted, now), void: referrals.length - counted.length, expired: counted.filter((r) => r.status === 'EXPIRED').length },
     organic: funnelOf(facts.organic, now),
   };
 }
