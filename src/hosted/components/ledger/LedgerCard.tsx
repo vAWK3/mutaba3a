@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import type { Currency, StatementLine } from '../../api/client';
 import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
 import { useCustomerStatement } from '../../data/statementQueries';
@@ -37,6 +38,9 @@ export function LedgerCard({ profileId, customerId, currencies, currency, period
   const { t, language } = useLanguage();
   const active = currency && currencies.includes(currency) ? currency : currencies[0];
   const statement = useCustomerStatement(profileId, customerId, active, period);
+  // MUT-1025: a payment just recorded for several entries tints its own line (flash kind 'owed').
+  const paymentIds = (statement.data?.lines ?? []).flatMap((line) => (line.kind === 'PAYMENT' ? [line.paymentId] : []));
+  const flashed = useSavedFlashRows('hosted-ledger', paymentIds, { isLoading: statement.isLoading, isFetching: statement.isFetching });
   if (!active) return <LedgerEmpty title={t('hosted.ledger.empty.title')} />;
 
   const balance = (value: string) => {
@@ -111,7 +115,7 @@ export function LedgerCard({ profileId, customerId, currencies, currency, period
                           <td className="hp-num">{balance(line.runningBalance)}</td>
                         </tr>
                       )}
-                      <tr className="hp-ledger-row" data-testid="ledger-line">
+                      <tr className={line.kind === 'PAYMENT' && flashed(line.paymentId) ? 'hp-ledger-row row-flash' : 'hp-ledger-row'} data-testid="ledger-line">
                         <td>{formatDay(line.date, language)}</td>
                         <td>{rowAction(openLine(line), movement(t, line))}</td>
                         <td>

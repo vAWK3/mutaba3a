@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateIncomeRequest, type CreditRequest, type Payment, type SettleAndIssueRequest, type SettleReceivableRequest } from '../api/client';
+import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
 import { profileKey } from '../session/me';
 
 /**
@@ -141,5 +141,37 @@ export function useSettleReceivable(profileId: string) {
     mutationFn: ({ receivableId, body, idempotencyKey }: { receivableId: string; body: SettleReceivableRequest; idempotencyKey: string }) =>
       api.settleReceivable(profileId, receivableId, body, idempotencyKey),
     onSuccess: () => invalidateIncome(queryClient, profileId),
+  });
+}
+
+/** MUT-1025 (MUT-85 D6): how many open entries the several-entries drawer reads per currency; more says "Showing the oldest 200". */
+export const SETTLE_CLIENT_LIMIT = 200;
+
+/**
+ * MUT-1025: a client's open entries in one currency of one origin, read fresh when the drawer opens: ADJUSTMENT (the
+ * Owed a person recorded, what the lump sum pays) and ISSUED_DOCUMENT (a tax invoice's Owed, listed apart with its own
+ * receipt, ADR-280.4). Under 'receivables', so every income save refetches it.
+ */
+export function useOpenEntriesFor(profileId: string, customerId: string, currency: Currency, origin: 'ADJUSTMENT' | 'ISSUED_DOCUMENT') {
+  return useQuery({
+    queryKey: profileKey(profileId, 'receivables', 'settleClient', customerId, currency, origin),
+    queryFn: async (): Promise<{ items: Receivable[]; capped: boolean }> => {
+      const page = await api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_LIMIT });
+      return { items: page.items, capped: page.nextCursor !== null };
+    },
+    staleTime: 0,
+  });
+}
+
+/** MUT-1025 (MUT-85, ADR-372): one payment for several entries, each entry's document in the same step. One save at a time with the single settle. */
+export function useSettleBatch(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: settleMutationKey(profileId),
+    mutationFn: ({ body, idempotencyKey }: { body: SettleBatchRequest; idempotencyKey: string }) => api.settleBatch(profileId, body, idempotencyKey),
+    onSuccess: () => {
+      invalidateIncome(queryClient, profileId);
+      for (const key of ['documents-due', 'issued'] as const) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
+    },
   });
 }
