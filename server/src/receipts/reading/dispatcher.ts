@@ -5,7 +5,16 @@
  * import this, and nothing here may pull a Google client into them.
  */
 export interface ReadDispatcher {
-  enqueue(receiptId: string, attempt: number): Promise<void>;
+  /** MUT-1009: `phase` 'ai' asks for the AI read (a task of its own, `<receiptId>-ai-<attempt>`); absent = the OCR read. */
+  enqueue(receiptId: string, attempt: number, phase?: ReadPhase): Promise<void>;
+}
+
+/** MUT-1009: the read job's two phases. The OCR read is the default; the AI read is asked for by name. */
+export type ReadPhase = 'ocr' | 'ai';
+
+/** MUT-1009: the task name of one attempt of one phase (Cloud Tasks drops a second ask by the same name). */
+export function readTaskName(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): string {
+  return phase === 'ai' ? `${receiptId}-ai-${attempt}` : `${receiptId}-${attempt}`;
 }
 
 /**
@@ -14,7 +23,7 @@ export interface ReadDispatcher {
  * OIDC tokens, R8). The same attempt asked twice while the first is still queued runs once, as Cloud Tasks would.
  */
 export class InlineDispatcher implements ReadDispatcher {
-  private run: ((receiptId: string) => Promise<unknown>) | null = null;
+  private run: ((receiptId: string, phase: ReadPhase) => Promise<unknown>) | null = null;
   private readonly queued = new Set<string>();
   private readonly running = new Set<Promise<unknown>>();
   private readonly delayMs: number;
@@ -28,19 +37,19 @@ export class InlineDispatcher implements ReadDispatcher {
   }
 
   /** The read function; bound after construction because the reader itself takes this dispatcher. */
-  bind(run: (receiptId: string) => Promise<unknown>): void {
+  bind(run: (receiptId: string, phase: ReadPhase) => Promise<unknown>): void {
     this.run = run;
   }
 
-  async enqueue(receiptId: string, attempt: number): Promise<void> {
-    const name = `${receiptId}-${attempt}`;
+  async enqueue(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): Promise<void> {
+    const name = readTaskName(receiptId, attempt, phase);
     if (this.queued.has(name)) return;
     this.queued.add(name);
     const task = new Promise<void>((resolve) => {
       const start = () => {
         this.queued.delete(name);
         // The reader logs and settles its own failures; a throw here would only be an unhandled rejection.
-        void Promise.resolve(this.run?.(receiptId))
+        void Promise.resolve(this.run?.(receiptId, phase))
           .catch(() => undefined)
           .finally(() => resolve());
       };

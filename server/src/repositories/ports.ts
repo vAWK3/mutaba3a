@@ -4591,7 +4591,8 @@ export interface ExpenseCategoryRepository {
 export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor';
+/** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -4660,8 +4661,11 @@ export interface ReadIdentifiers {
  */
 export type FinishReadOutcome = { status: 'DONE'; suggested?: ReceiptSuggestion; identifiers?: ReadIdentifiers } | { status: 'FAILED'; failReason: string } | { status: 'SKIPPED' };
 
-/** MUT-590: why a read that ended SKIPPED wrote nothing: the receipt was deleted, or filed onto an expense. */
-export type ReadSkipReason = 'deleted' | 'filed';
+/**
+ * MUT-590: why a read that ended SKIPPED wrote nothing: the receipt was deleted, or filed onto an expense. MUT-1009:
+ * or (the AI read only) approved while still To review (an unlinked expense's approval stays on it).
+ */
+export type ReadSkipReason = 'deleted' | 'filed' | 'approved';
 
 /** MUT-441: `saved` wrote the outcome; `skipped`: deleted or FILED (`reason`), so SKIPPED with nothing written; `not_pending`: someone ended it first. */
 export type FinishReadResult =
@@ -4685,7 +4689,37 @@ export interface ReceiptReadState {
   captureHint?: ReceiptCaptureHint;
   /** MUT-514: what the last DONE server read found (`ReadIdentifiers`); null before one. */
   readIdentifiers?: ReadIdentifiers | null;
+  /** MUT-1009: the AI fallback's read, a second phase after the OCR read, with its own lease and attempts. */
+  aiReadStatus?: ReceiptReadStatus;
+  aiReadAttempts?: number;
+  aiReadLeaseUntil?: Date | null;
+  aiReadRequestedAt?: Date | null;
+  /** A code only (`timeout`, `invalid`, `quota`, `model`, `cap`, `not_opted_in`…), never receipt text. */
+  aiReadFailReason?: string | null;
+  /** MUT-1009: the totals re-check's amounts and outcome (the edit rate by source); null when there was none. */
+  aiRecheck?: AiRecheck | null;
 }
+
+/**
+ * MUT-1009: an OCR total under the re-check threshold, read again by the AI. `replaced`: the AI's total differed and its
+ * money group replaced OCR's; `agreed`: the same total, OCR's kept with the higher confidence; `ai_empty`: the AI read
+ * no total. Minor units as decimal strings; server-only.
+ */
+export interface AiRecheck {
+  ocrTotalMinor: string;
+  ocrConfidence: number;
+  aiTotalMinor: string | null;
+  outcome: 'replaced' | 'agreed' | 'ai_empty';
+}
+
+/**
+ * MUT-1009: how an AI read ended. DONE with `suggested` writes it at the expected version; `recheck` is kept whenever a
+ * re-check ran. SKIPPED and FAILED carry a reason code (`cap`, `not_opted_in`, `timeout`…).
+ */
+export type FinishAiReadOutcome =
+  | { status: 'DONE'; suggested?: ReceiptSuggestion; recheck?: AiRecheck | null }
+  | { status: 'FAILED'; failReason: string }
+  | { status: 'SKIPPED'; failReason?: string | null };
 
 /** A receipt file behind the M6 signed-URL pipeline, in its own table so Malafat's attachment routes can never reach it (MUT-42 D1). */
 export interface ExpenseReceiptRecord extends ReceiptReadState {
@@ -4779,6 +4813,21 @@ export interface ReceiptEditRates {
   fields: { date: FieldEditRate; amount: FieldEditRate; currency: FieldEditRate; vendor: FieldEditRate };
   /** Approved receipts whose suggestion had both an amount and a date, and how many kept both unedited (the epic's 70% bar). */
   amountAndDate: { suggested: number; unedited: number };
+  /** MUT-1009: the same per-field rates, split by the source that suggested the field. */
+  bySource: Record<SuggestionSource, ReceiptFieldEditRates>;
+  /**
+   * MUT-1009: approved receipts whose OCR total the AI re-checked: `replaced` (the AI's total won) and `agreed` (OCR's
+   * kept), each with how many the person then changed the amount of; `aiEmpty`, how many the AI read no total for.
+   */
+  recheck: { replaced: FieldEditRate; agreed: FieldEditRate; aiEmpty: number };
+}
+
+/** MUT-1009: the per-field rates of one suggestion source. */
+export interface ReceiptFieldEditRates {
+  date: FieldEditRate;
+  amount: FieldEditRate;
+  currency: FieldEditRate;
+  vendor: FieldEditRate;
 }
 
 export type FileReceiptResult =
@@ -4850,6 +4899,24 @@ export interface ExpenseReceiptRepository {
    * (NONE) become PENDING, requested `now`. Idempotent: a second call finds them PENDING already. Returns the ids it moved.
    */
   markBacklogPending(scope: { userId?: string; organizationId?: string }, now: Date): Promise<string[]>;
+  /**
+   * MUT-1009: ask for the AI read of one receipt, in one guarded UPDATE: READY, live, To review, unapproved, no OCR read
+   * running (not PENDING), and never asked for an AI read before (aiReadStatus NONE). It becomes PENDING requested `now`.
+   * Never bumps `version`. Returns the receipt as it is now, or null when it wrote nothing.
+   */
+  markAiPending(id: string, now: Date): Promise<ExpenseReceiptRecord | null>;
+  /** MUT-1009: `claimRead` for the AI read: its own lease (`aiReadLeaseUntil`) and attempts. */
+  claimAiRead(id: string, now: Date, leaseMs: number): Promise<ClaimReadResult>;
+  /** MUT-1009: give an AI-PENDING receipt's lease back after a failure worth retrying. */
+  releaseAiRead(id: string): Promise<void>;
+  /**
+   * MUT-1009: end the AI read of an AI-PENDING receipt and free its lease. DONE with `suggested` writes it only at
+   * `expectedVersion` and bumps `version` (`stale` otherwise: merge again onto `record`). A deleted, filed or approved
+   * receipt becomes SKIPPED with nothing written (`skipped`).
+   */
+  finishAiRead(id: string, expectedVersion: number, outcome: FinishAiReadOutcome): Promise<FinishReadResult>;
+  /** MUT-1009: AI-PENDING receipts whose lease is free, oldest request first: the AI sweep's work. */
+  listAiPendingForSweep(now: Date, limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-1013: a live receipt this person uploaded, on any profile (the review offer's `readFirst`); null otherwise. */
   getUploadedBy(userId: string, id: string): Promise<ExpenseReceiptRecord | null>;
   /**

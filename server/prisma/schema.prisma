@@ -1722,6 +1722,20 @@ model ExpenseReceipt {
   /// MUT-514 (D6, D10): the last server read's phone and ID numbers, digits only, `{ buyer: [], vendor: [] }`: the
   /// receipt's bill-to blocks and what it filled as the vendor's. The organization's buyer memory. Never in the API.
   readIdentifiers    Json?
+  /// MUT-1009 (epic MUT-1006): the AI fallback's read of the receipt, a second phase after the OCR read, only for an
+  /// opted-in uploader on a paid plan under the AI-read cap. Its own state, lease and attempts, so the OCR read's stay as
+  /// they were. The partial index on (aiReadStatus, aiReadLeaseUntil) WHERE PENDING, which the sweep scans, is raw SQL.
+  aiReadStatus       ReceiptReadStatus   @default(NONE)
+  /// One AI read per receipt ever: at most 2 attempts, then FAILED.
+  aiReadAttempts     Int                 @default(0)
+  aiReadLeaseUntil   DateTime?
+  /// When the AI read was asked for; the sweep takes the oldest first.
+  aiReadRequestedAt  DateTime?
+  /// A code only (`timeout`, `invalid`, `quota`, `model`, `cap`, `not_opted_in`…), never receipt text.
+  aiReadFailReason   String?             @db.VarChar(40)
+  /// The totals re-check, `{ ocrTotalMinor, ocrConfidence, aiTotalMinor, outcome: replaced | agreed | ai_empty }`, for
+  /// the edit rate by source. Amounts only, never on the wire.
+  aiRecheck          Json?
 
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
