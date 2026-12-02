@@ -8,7 +8,7 @@ import type { ReadDispatcher } from '../reading/dispatcher.js';
 import type { ReadJobStatus, SweepSummary } from '../reading/reader.js';
 import { loadReceiptAiGate, receiptAiGate, type ReceiptAiRefusal } from './gate.js';
 import { meterAiRead } from './meter.js';
-import { AI_MAX_CATEGORIES, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiReadErrorCode, type ReceiptAiModel } from './model.js';
+import { AI_MAX_CATEGORIES, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiReadErrorCode, type AiTier, type ReceiptAiModel } from './model.js';
 import type { ReceiptAiRequester } from './opt-in.js';
 import { mergeAiRead, missesFillField, needsAi, RECEIPT_AI_RECHECK_THRESHOLD } from './recheck.js';
 import type { AiRead } from './schema.js';
@@ -159,10 +159,12 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
   /** Haiku, then Sonnet only for a fill field still empty after Haiku. Null when neither answered with the tool. */
   async function readModels(receipt: ExpenseReceiptRecord, content: AiContent, categories: AiCategory[]): Promise<{ read: AiRead | null; model: string }> {
     const input = { content, categories, receivedOn: receipt.receivedOn, fallbackCurrency: receipt.suggested?.currency?.value ?? null };
-    const primary = await model.read({ ...input, tier: 'primary' });
+    // Whatever a model throws leaves as a code (an adapter's error may quote the request, which is the receipt).
+    const ask = (tier: AiTier) => model.read({ ...input, tier }).catch((err: unknown) => Promise.reject(aiErrorOf(err)));
+    const primary = await ask('primary');
     const afterPrimary = primary ? mergeAiRead(receipt.suggested, primary.suggestion, threshold).merged : receipt.suggested;
     if (!missesFillField(afterPrimary)) return { read: primary, model: model.describe('primary').model };
-    const escalation = await model.read({ ...input, tier: 'escalation' });
+    const escalation = await ask('escalation');
     const used = model.describe('escalation').model;
     if (!primary) return { read: escalation, model: used };
     if (!escalation) return { read: primary, model: used };

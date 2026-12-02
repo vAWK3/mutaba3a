@@ -83,3 +83,13 @@ export async function aiScrubbed<T>(code: AiReadErrorCode, work: () => Promise<T
     throw new AiReadError(code);
   }
 }
+
+/** A model call's error as a code, by its shape (the SDK's status and name), never its message. */
+export function aiErrorOf(err: unknown): AiReadError {
+  if (err instanceof AiReadError) return err;
+  const e = err as { name?: unknown; status?: unknown } | null;
+  if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.status === 408) return new AiReadError('timeout');
+  if (e?.status === 429) return new AiReadError('quota');
+  if ((typeof e?.status === 'number' && e.status >= 500) || e?.name === 'APIConnectionError') return new AiReadError('model', { retryable: true });
+  return new AiReadError('model', { retryable: false });
+}

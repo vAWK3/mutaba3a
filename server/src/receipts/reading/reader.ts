@@ -129,6 +129,12 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   }
 
   async function requested(receipt: ExpenseReceiptRecord, at: Date): Promise<void> {
+    // MUT-1009: nothing left for OCR to read (the phone's suggestion was complete) may still be the AI's: a phone OCR
+    // total under the re-check threshold. The AI phase asks only for an opted-in uploader.
+    if (receipt.readStatus === 'SKIPPED' && ai) {
+      await ai.afterOcr(receipt);
+      return;
+    }
     if (receipt.readStatus !== 'PENDING' || (receipt.readLeaseUntil && receipt.readLeaseUntil >= at)) return;
     await enqueue(receipt.id, receipt.readAttempts ?? 0);
   }
@@ -242,6 +248,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     const attempts = receipt.readAttempts ?? 1;
     type Extra = { code?: OcrReadErrorCode | ReadSkipCode | 'exhausted' | 'moved'; added?: number; record?: ExpenseReceiptRecord; ai?: boolean } & Partial<FileStats>;
     const done = ({ status, record: _record, ...extra }: { status: ReadJobStatus } & Extra) => {
+      // The record holds the suggestion (receipt text): never on a log line.
+      void _record;
       logger.info({ receiptId, status, attempts, durationMs: Date.now() - started, ...extra }, 'receipt read');
       return status;
     };

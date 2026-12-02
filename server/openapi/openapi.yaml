@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.232.0-mut1013
+  version: 1.233.0-mut1009
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9477,6 +9477,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9498,6 +9499,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9519,6 +9521,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9540,6 +9543,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9562,6 +9566,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9584,6 +9589,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9606,6 +9612,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9628,6 +9635,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9650,6 +9658,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9671,6 +9680,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9692,6 +9702,7 @@ components:
                 - pdf-text
                 - ocr
                 - vendor
+                - ai
             confidence:
               type: number
               minimum: 0
@@ -9737,7 +9748,7 @@ components:
         - done
         - failed
         - null
-      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441."
+      description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009)."
     CreateExpenseRequest:
       type: object
       properties:
@@ -14463,6 +14474,12 @@ components:
         receiptId:
           type: string
           format: uuid
+        phase:
+          type: string
+          enum:
+            - ocr
+            - ai
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
       required:
         - receiptId
     StatementRead:
@@ -15814,12 +15831,294 @@ components:
           required:
             - suggested
             - unedited
+        bySource:
+          type: object
+          properties:
+            qr:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            pdf-text:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            ocr:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            vendor:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+            ai:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
+          required:
+            - qr
+            - pdf-text
+            - ocr
+            - vendor
+            - ai
+          description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
+        recheck:
+          type: object
+          properties:
+            replaced:
+              type: object
+              properties:
+                suggested:
+                  type: integer
+                edited:
+                  type: integer
+              required:
+                - suggested
+                - edited
+            agreed:
+              type: object
+              properties:
+                suggested:
+                  type: integer
+                edited:
+                  type: integer
+              required:
+                - suggested
+                - edited
+            aiEmpty:
+              type: integer
+          required:
+            - replaced
+            - agreed
+            - aiEmpty
+          description: "MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR's; agreed: OCR's kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009)."
       required:
         - from
         - to
         - approved
         - fields
         - amountAndDate
+        - bySource
+        - recheck
       description: "MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile."
     FirmRequestList:
       type: object
@@ -35144,7 +35443,7 @@ paths:
       tags:
         - Receipts
       summary: Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With no body: ask again for every waiting receipt whose claim lapsed, and give up on those past 3 tries or 30 minutes. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
+      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: \"ai\"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
       security:
         - googleOidc: []
       requestBody:

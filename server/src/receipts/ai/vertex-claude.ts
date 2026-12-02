@@ -1,5 +1,5 @@
 import { AnthropicVertex } from '@anthropic-ai/vertex-sdk';
-import { AiReadError, aiReaderVersion, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
+import { aiErrorOf, AiReadError, aiReaderVersion, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
 import { AI_SYSTEM_PROMPT, userContent } from './prompt.js';
 import { parseRecordReceipt, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, type AiRead } from './schema.js';
 
@@ -70,15 +70,4 @@ export class VertexClaudeModel implements ReceiptAiModel {
     if (!read) throw new AiReadError('invalid');
     return read;
   }
-}
-
-/** The SDK's error as a code, by its shape (status and name), never its message. */
-export function aiErrorOf(err: unknown): AiReadError {
-  if (err instanceof AiReadError) return err;
-  const e = err as { name?: unknown; status?: unknown };
-  if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'TimeoutError' || e?.name === 'AbortError' || e?.status === 408) return new AiReadError('timeout');
-  if (e?.status === 429) return new AiReadError('quota');
-  if (typeof e?.status === 'number' && e.status >= 500) return new AiReadError('model', { retryable: true });
-  if (e?.name === 'APIConnectionError') return new AiReadError('model', { retryable: true });
-  return new AiReadError('model', { retryable: false });
 }

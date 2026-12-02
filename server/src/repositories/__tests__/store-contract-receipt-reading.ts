@@ -243,6 +243,63 @@ export function describeLedgerStoreReceiptReadingContract(name: string, makeStor
       for (const id of [withNumber.id, small.id]) expect((await store.expenseReceipts.getById(w.a.id, id))?.readStatus ?? 'NONE').toBe('NONE');
     });
 
+    it('MUT-1009: markAiPending only on a live, reviewable receipt with no OCR read running and no AI read before', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const reading = await w.pending();
+      expect(await store.expenseReceipts.markAiPending(reading.id, at(5))).toBeNull();
+      const done = await w.started();
+      await store.expenseReceipts.complete(w.a.id, done.id, at(1));
+      const marked = await store.expenseReceipts.markAiPending(done.id, at(5));
+      expect(marked).toMatchObject({ id: done.id, aiReadStatus: 'PENDING', aiReadRequestedAt: at(5), version: done.version });
+      // Once ever: a second ask changes nothing.
+      expect(await store.expenseReceipts.markAiPending(done.id, at(6))).toBeNull();
+      const gone = await w.started();
+      await store.expenseReceipts.complete(w.a.id, gone.id, at(1));
+      await store.expenseReceipts.softDelete(w.a.id, gone.id, at(2));
+      expect(await store.expenseReceipts.markAiPending(gone.id, at(5))).toBeNull();
+    });
+
+    it('MUT-1009: the AI read has its own lease and attempts, ends once, and writes only at the expected version', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const r = await w.started({ suggested: read });
+      await store.expenseReceipts.complete(w.a.id, r.id, at(1));
+      await store.expenseReceipts.markAiPending(r.id, at(2));
+      const AI_LEASE = 200_000;
+      const first = await store.expenseReceipts.claimAiRead(r.id, at(10), AI_LEASE);
+      expect(first).toMatchObject({ kind: 'claimed', record: { aiReadAttempts: 1, aiReadLeaseUntil: at(10 + AI_LEASE) } });
+      expect(await store.expenseReceipts.claimAiRead(r.id, at(20), AI_LEASE)).toEqual({ kind: 'busy' });
+      // The OCR read's own state is untouched.
+      expect((await store.expenseReceipts.claimRead(r.id, at(20), LEASE)).kind).toBe('none');
+      expect(await store.expenseReceipts.listAiPendingForSweep(at(20), 10)).toEqual([]);
+      await store.expenseReceipts.releaseAiRead(r.id);
+      expect((await store.expenseReceipts.listAiPendingForSweep(at(20), 10)).map((x) => x.id)).toEqual([r.id]);
+      const claimed = await store.expenseReceipts.claimAiRead(r.id, at(30), AI_LEASE);
+      const version = claimed.kind === 'claimed' ? claimed.record.version : -1;
+      const merged: ReceiptSuggestion = { ...read, vendorName: { value: 'Cafe', source: 'ai', confidence: 0.9 } };
+      const recheck = { ocrTotalMinor: '1540', ocrConfidence: 0.8, aiTotalMinor: '1540', outcome: 'agreed' as const };
+      expect((await store.expenseReceipts.finishAiRead(r.id, version + 1, { status: 'DONE', suggested: merged, recheck })).kind).toBe('stale');
+      const saved = await store.expenseReceipts.finishAiRead(r.id, version, { status: 'DONE', suggested: merged, recheck });
+      expect(saved).toMatchObject({ kind: 'saved', record: { aiReadStatus: 'DONE', aiReadAttempts: 2, aiReadLeaseUntil: null, version: version + 1, suggested: merged, aiRecheck: recheck } });
+      expect((await store.expenseReceipts.finishAiRead(r.id, version + 1, { status: 'FAILED', failReason: 'timeout' })).kind).toBe('not_pending');
+    });
+
+    it('MUT-1009: an AI read ending on a filed or deleted receipt writes nothing (SKIPPED); a SKIPPED reason is kept', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const r = await w.started({ suggested: read });
+      await store.expenseReceipts.complete(w.a.id, r.id, at(1));
+      await store.expenseReceipts.markAiPending(r.id, at(2));
+      await store.expenseReceipts.softDelete(w.a.id, r.id, at(3));
+      expect(await store.expenseReceipts.finishAiRead(r.id, r.version, { status: 'DONE', suggested: { ...read, vendorName: { value: 'x', source: 'ai', confidence: 0.9 } } })).toEqual({ kind: 'skipped', reason: 'deleted' });
+      const capped = await w.started({ suggested: read });
+      await store.expenseReceipts.complete(w.a.id, capped.id, at(1));
+      await store.expenseReceipts.markAiPending(capped.id, at(2));
+      const ended = await store.expenseReceipts.finishAiRead(capped.id, capped.version, { status: 'SKIPPED', failReason: 'cap' });
+      expect(ended).toMatchObject({ kind: 'saved', record: { aiReadStatus: 'SKIPPED', aiReadFailReason: 'cap', suggested: read } });
+    });
+
     it('vendors.findByRegistration finds the profile\'s vendor by its registration key, never another profile\'s', async () => {
       const store = await makeStore();
       const w = await world(store);

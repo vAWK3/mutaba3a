@@ -22335,7 +22335,7 @@ export interface paths {
         put?: never;
         /**
          * Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With no body: ask again for every waiting receipt whose claim lapsed, and give up on those past 3 tries or 30 minutes. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
+         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
          */
         post: {
             parameters: {
@@ -37065,67 +37065,67 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             totalMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             currency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vatMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vatRateBasisPoints?: {
                 value: number;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             vendorName?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             registrationNo?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             phone?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             email?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             allocationNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
             unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
         } | null;
@@ -37140,7 +37140,7 @@ export interface components {
             categoryId: string | null;
         } | null;
         /**
-         * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441.
+         * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).
          * @enum {string|null}
          */
         ReceiptReading: "pending" | "done" | "failed" | null;
@@ -38984,6 +38984,11 @@ export interface components {
         ReceiptReadJobRequest: {
             /** Format: uuid */
             receiptId: string;
+            /**
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read.
+             * @enum {string}
+             */
+            phase?: "ocr" | "ai";
         };
         StatementRead: {
             /** Format: uuid */
@@ -39516,6 +39521,111 @@ export interface components {
             amountAndDate: {
                 suggested: number;
                 unedited: number;
+            };
+            /** @description MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009). */
+            bySource: {
+                qr: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                "pdf-text": {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                ocr: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                vendor: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                ai: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+            };
+            /** @description MUT-1009: approved receipts whose low-confidence OCR total the AI re-checked. replaced: the AI total replaced OCR's; agreed: OCR's kept. `edited` counts those whose amount the person then changed; aiEmpty: the AI read no total (additive since 1.233.0-mut1009). */
+            recheck: {
+                replaced: {
+                    suggested: number;
+                    edited: number;
+                };
+                agreed: {
+                    suggested: number;
+                    edited: number;
+                };
+                aiEmpty: number;
             };
         };
         FirmRequestList: {

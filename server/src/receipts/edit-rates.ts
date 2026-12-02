@@ -52,7 +52,7 @@ type Edits = Record<keyof ReceiptFieldEditRates, boolean | null>;
 
 /** A source this build doesn't know (a newer reader's) is left out of the split, never a crash. */
 function countBySource(rates: ReceiptEditRates, s: ReceiptSuggestion, edits: Edits): void {
-  const at = (source: SuggestionSource | undefined) => (source ? rates.bySource[source] : undefined);
+  const at = (source: SuggestionSource | undefined) => (source && Object.hasOwn(rates.bySource, source) ? rates.bySource[source] : undefined);
   const pairs: Array<[ReceiptFieldEditRates | undefined, keyof ReceiptFieldEditRates]> = [
     [at(s.date?.source), 'date'],
     [at(s.totalMinor?.source), 'amount'],
