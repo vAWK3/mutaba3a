@@ -1,5 +1,7 @@
 # MUT-1 UX: settling several entries, applying received money, statement periods
 
+**Picks (Basel, 2026-12-02):** Q1 = **A** (this document's F1/F2). Q2 = **C + B**: C's month grid (All / This year / Range, Levantine months, year stepper) plus B's From/To fields under it, so a range can span years and be refined to the day; From after To shows "Start is after end" and blocks (B's state). Same control on the phone (MUT-1026). The portal drawer is MUT-1025 (split from MUT-85).
+
 epic-ops ux-architect, 2026-12-02. Tickets: MUT-85 (portal + server), MUT-411 (phone), MUT-412 (apply unapplied money, both), MUT-802 (phone CSV), MUT-803 (portal period).
 Inputs: `research.md`, the planner's Shape, the MUT-85 plan (D1–D6, DR1–DR17), code read on plan/mut-1 (mini-crm 65391c9c) and mutaba3a-flutter main (1981dfc9).
 Wireframes: `wireframes-settle.html` (Q1), `wireframes-statement-period.html` (Q2). Both open offline; `?alt=B&lang=en&theme=dark&state=excess&flow=2&client=ramallah&w=375` jumps to a state.
@@ -85,12 +87,14 @@ Edges: as F1 (409, offline, view-only; no Undo). Several loose Received in one c
 - **Phone Recent:** one row (client, ₪7,400, "يسدّد 3 مستحقات"); its details sheet lists the split. Owed rows it reached say "مدفوع · PAY-0042". Needs `settlesOwedIds` on the feed (MUT-85 D4 / MUT-411).
 - **CSV/PDF statement:** one payment line; the split is an accountant-PDF detail (planner: optional).
 
-### F4 Statement period (MUT-803, recommended C; MUT-802 adds Spreadsheet to the phone sheet)
+### F4 Statement period (MUT-803 portal, MUT-1026 phone; picked C + B; MUT-802 adds Spreadsheet to the phone sheet)
 1. Drawer/sheet opens on the ledger card's period. Format cards (للعميل / للمحاسب / جدول بيانات).
 2. Period: "كل الحركات" · "هذه السنة" · "نطاق" chips over a month grid for the year (‹ 2026 ›), Levantine names. One tap = that month; with "نطاق" on, a second tap extends; a second tap before the first orders itself (no error state).
 3. Result row: client · "من 1 تشرين الأول 2026 إلى 31 تشرين الأول 2026" · opening balance · file name `statement-<client>-2026-10-01_2026-10-31.pdf`.
 4. Empty period with zero opening: "لا حركات في هذه الفترة", Open disabled (existing rule, Basel 2026-11-29).
 5. Current month = to today; months after this one are not offered.
+6. (B, picked with C) From / To fields under the grid show the chosen days; picking months fills them; editing sets a day-precise range in any year; From after To: "تاريخ البداية بعد تاريخ النهاية" and Make/Download disabled; a future To is capped at today.
+7. A Range tap in another year (year stepper) spans years, ordered whichever tap comes first.
 
 ## 4. State inventory
 
