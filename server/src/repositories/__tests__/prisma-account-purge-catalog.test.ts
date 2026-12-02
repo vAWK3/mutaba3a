@@ -48,7 +48,9 @@ if (!url) {
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
     'share_link_viewers',
     // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.
-    'plan_limit_changes']);
+    'plan_limit_changes',
+    // MUT-580: a person's referral and partner links go with them; referrals they brought keep only a key (PURGE_USER_COLUMNS).
+    'partner_links', 'referrals']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
