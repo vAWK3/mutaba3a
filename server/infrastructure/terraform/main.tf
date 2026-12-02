@@ -53,6 +53,8 @@ locals {
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
+  # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
+  partner_referral_sweep_job = "mutaba3a-partner-referral-sweep${local.suffix}"
   # MUT-782 (ADR-343): the daily VAT period reminders (clients and accountants).
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -868,6 +870,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-580 (ADR-374): the accountant partner program; off = partner routes 404 and nothing is attributed.
+        dynamic "env" {
+          for_each = var.partner_program ? { PARTNER_PROGRAM = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-595 (ADR-254 D1): Sign in with Malafat; off = its routes answer 404.
         dynamic "env" {
           for_each = var.malafat_sign_in ? { MALAFAT_SIGN_IN = "true" } : {}
@@ -1481,6 +1491,37 @@ resource "google_cloud_scheduler_job" "accountant_unclaimed_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/accountants/unclaimed-sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-580 (ADR-374): the daily partner referral sweep at 04:30 Jerusalem: referrals still SIGNED_UP 90 days on with
+# no first payment become EXPIRED, in bounded batches. Only with partner_program: while it is off the route answers 404.
+# A retry or a second run moves nothing more.
+resource "google_cloud_scheduler_job" "partner_referral_sweep" {
+  count = var.partner_program ? 1 : 0
+
+  project          = var.project_id
+  name             = local.partner_referral_sweep_job
+  region           = var.region
+  description      = "Daily expiry of partner referrals with no first payment after 90 days (MUT-580)."
+  schedule         = "30 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/partners/referral-sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

@@ -622,6 +622,12 @@ variable "accountant_provisioning" {
   default     = false
 }
 
+variable "partner_program" {
+  description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "fcm_project_id" {
   description = "MUT-780 (ADR-350): the Firebase project phone push goes through; sets FCM_PROJECT_ID. Empty (default) = push is dark (POST /v1/push-devices answers 404, the unclaimed sweep sends no push). The API sends as its own Cloud Run service account, which needs roles/firebasecloudmessaging.admin on that project (granted once with gcloud, TD-380)."
   type        = string

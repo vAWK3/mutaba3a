@@ -199,6 +199,8 @@ async function main() {
       PAID_HARD_CAPS: 'true',
       TWO_FACTOR_ISSUING_GATE_ENABLED: 'true',
       ACCOUNTANT_PROVISIONING: 'true',
+      // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).
+      PARTNER_PROGRAM: 'true',
       ...(ocr ? { SERVER_OCR: 'true', OCR_URL, QA_READ_DELAY_MS: String(READ_DELAY_MS) } : {}),
     },
   });

@@ -295,12 +295,13 @@ export function lapsePasskeyPromptHide(email: string): void {
 }
 
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
-export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en'): Promise<void> {
+export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en', partnerCode?: string): Promise<void> {
   const { origin } = liveState();
   const asked = await fetch(`${origin}/v1/signups`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() },
-    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token' }),
+    // MUT-580: the /join code rides the request, as the /join page sends it.
+    body: JSON.stringify({ email, locale, turnstileToken: 'qa-turnstile-test-token', ...(partnerCode ? { partnerCode } : {}) }),
   });
   expect(asked.status, `signup ${await asked.clone().text()}`).toBe(202);
 }

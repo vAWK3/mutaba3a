@@ -1,0 +1,37 @@
+app: portal-selfservice
+area: partners
+title: The accountant partner program on the live API (links, attribution, the operator's view)
+tier: secondary
+# MUT-580 (epic MUT-579, ADR-374, plan .claude/designs/mut-579/plan.md): a partner's /join link and the referral every
+# new account made through it gets. API-level until the /join page (MUT-1019), the Partner page (MUT-583) and the
+# operator's Partners page (MUT-1020) ship; their flows join this file then.
+paths:
+  - server/src/partners/attribution.ts
+  - server/src/partners/codes.ts
+  - server/src/partners/program.ts
+  - server/src/partners/sweep.ts
+  - server/src/routes/partner.ts
+  - server/src/routes/operator-partners.ts
+  - server/src/repositories/memory-partners.ts
+  - server/src/repositories/prisma-partners.ts
+  - server/src/email/domains/shared-domain.ts
+features:
+  - id: partner-attribution
+    title: The operator makes an accountant a partner; a new person signs up through his /join link; the operator sees the referral and its source
+    tier: secondary
+    tickets: [MUT-580]
+    paths:
+      - server/src/partners/program.ts
+      - server/src/routes/partner.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/routes/self-service.ts
+      - server/src/routes/account-setup.ts
+    steps:
+      - The operator turns the partner program on for an accountant
+      - The accountant reads his partner link
+      - A new person signs up through /join/<code> and finishes the setup link
+      - The operator opens the new account's partner facts
+    expect:
+      - The accountant's link is /join/<code>, the code opens ({valid:true}), his counts are all 0
+      - The person's account is created as usual
+      - Referral source PARTNER_LINK, status SIGNED_UP, the accountant named; the accountant's counts show 1 signed up

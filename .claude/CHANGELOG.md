@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-02 — Partner attribution, server (MUT-580, epic MUT-579, API 1.237.0-mut580, ADR-374)
+Server only, dark behind `PARTNER_PROGRAM` (default off). **Migration `20261202140000_mut580_partner_referrals`** (additive: `partner_links`, `referrals`, `account_setup_tokens.partnerLinkId`). Plan `.claude/designs/mut-579/plan.md` and the MUT-580 ticket.
+- **Partner flag** `partner_program` (features.ts) + env `PARTNER_PROGRAM`. `/v1/me.user.partner: true` for an active partner while it is on.
+- **`GET /v1/partner`** (session, device session): the partner's link (made on first read) and counts by status. **`GET /v1/join/{code}`** (public, rate limited): `{valid}` only.
+- **Attribution on every account-creating path:** `POST /v1/signups` takes `partnerCode` (kept on the SIGNUP link; a new link without it inherits it); the redeem writes the referral in the account's transaction; Sign in with Malafat's consent takes `partnerCode`. Provisioning (MUT-762) writes PROVISIONED and pilot grants naming a partner write PILOT (Basel D-1 = A; `PARTNER_ATTRIBUTE_PROVISIONED`, `PARTNER_ATTRIBUTE_PILOT`, default true). Self → VOID SELF, partner's business domain → VOID COLLEAGUE (`email/domains/shared-domain.ts`, now shared with MUT-559's accept rule).
+- **Window:** `/jobs/v1/partners/referral-sweep` (daily; Terraform job with `partner_program`) expires SIGNED_UP after 90 days; the Stripe sync moves a referred payer's first `active` subscription to PAYING (interim until MUT-581).
+- **Operator:** `GET /v1/operator/accounts/{userId}/partner`, `POST …/partner-link/rotate`, `PUT …/referral`, `POST …/referral/remove` (audited, reasons kept).
+- **Purge:** the referee's referral goes; a partner's links go and his referrals keep `partnerKey`.
+- `/join/*` in the iOS association paths (MUT-584 consumes it; Android's paths come from the app's intent filter).
+- **Files.** `server/src/partners/{codes,attribution,program,sweep}.ts`, `routes/{partner,operator-partners}.ts`, `repositories/{memory,prisma}-partners.ts`, `ports.ts`, `memory.ts`, `prisma.ts`, `prisma-purge-tables.ts`, `auth/store-guard.ts`, `routes/{self-service,account-setup,malafat-sign-in,accountant-customers,operator,admin-billing,me,well-known}.ts`, `operator/actions/billingGrants.ts`, `billing/stripe/sync.ts`, `config.ts`, `app.ts`, `app-shell.ts`, schema + migration, Terraform.
+- **Tests.** `routes-partner-attribution.test.ts`, `routes-partner-provisioned.test.ts`, `partners/__tests__/{codes,attribution,sweep}.test.ts`, `sync-partner-paying.test.ts`, `store-contract-partners.ts` (memory + Postgres), `migration-mut580.test.ts`, route-security pins.
+
 ## 2026-12-02 — Portal: AI reading switch, offer and suggested category (MUT-1011, epic MUT-1006)
 Portal only (`src/hosted`), dark with the API's `RECEIPT_AI` (the switch and the offer show only when `/v1/me` `receiptAi.available`). Plan `.claude/designs/mut-1006/plan.md` and `ux.md` (MUT-1011). Built on the MUT-1013 / 1009 / 1010 branches.
 - **You › App:** `ReceiptAiSwitchRow` ("Read receipts with AI", the consent line naming Google Cloud Vertex AI (EU), the month's "{used} of {cap}" or "Resets {date}" at the cap), under the anonymous-usage switch. `PUT /v1/me/receipt-ai`; a failed save is said in place; Starter sees nothing.

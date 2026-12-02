@@ -5476,3 +5476,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-754 (one Billing meter row)
 - `src/hosted/components/__tests__/BillingDrawer.meters.test.tsx`: Starter (80% butter, "left" line), paid (businesses line, Upgrade under the 90% row only), Pilot (same row, no Upgrade), Arabic.
 - Updated: `StarterPlan.test.tsx`, `BillingDrawer.pilot.test.tsx` (name + "N of cap"). QA: `starter-billing`, `pilot-panel`, `paid-billing` assertions (businesses row).
+
+## Partner attribution, server (2026-12-02, MUT-580)
+- Route: `routes-partner-attribution.test.ts` (flag and switch 404s, one link, `/v1/join`, both creating paths, first referrer wins, inherited link, existing account, self/colleague VOID, rotation, operator read/assign/remove/rotate audited, pilot PILOT on/off), `routes-partner-provisioned.test.ts` (PROVISIONED on/off).
+- Unit: `partners/__tests__/{codes,attribution,sweep}.test.ts` (fake clock 89/90/91 days), `billing/stripe/__tests__/sync-partner-paying.test.ts` (active → PAYING, trial not).
+- Store contract (memory + Postgres): `store-contract-partners.ts` (links, race, rotation, record, override, counts, PAYING, expiry, redeem and provisioning in-transaction, purge both sides). Migration: `migration-mut580.test.ts`. Pins: `route-security.test.ts`.
+- QA: `portal-selfservice.partners.partner-attribution` (API-level spec on the self-service stack).
+
