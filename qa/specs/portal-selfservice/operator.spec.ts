@@ -1034,6 +1034,7 @@ test('The operator opens Partners: the figures match the seeded partner, the dra
  * state can't come back and the flow is recorded alone (`--only portal-selfservice.operator.partner-terms-final`).
  */
 test('The operator marks the partner terms final; a partner accepts; Back to draft is gone', { tag: '@portal-selfservice.operator.partner-terms-final' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
   const before = await partnerTermsAdmin();
   test.skip(before.acceptances > 0, 'A partner already accepted these terms in this run; record this flow alone.');
   if (before.state === 'FINAL') await setPartnerTermsState('DRAFT');
