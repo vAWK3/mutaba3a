@@ -66,5 +66,5 @@
     }
   ],
   "citesRule": true,
-  "related": ["allocation-number-when-required", "connect-tax-authority", "allocation-number-not-issued"]
+  "related": ["allocation-number-when-required", "tax-authority", "allocation-number-not-issued"]
 }
