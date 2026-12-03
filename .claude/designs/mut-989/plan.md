@@ -19,7 +19,7 @@ ship one release later) → release (1000). Israel only; PS/JO checklists later.
                                    ├─> 994 server payslips ─────> 996 accountant portal ┼─> 1000 release (flag on)
                                    │                          └─> 997 bulk payslips ────┤
                                    └─> 995 owner portal ─> 999 phone ───────────────────┘
-990 design + ADRs (closes on Basel's pick + decision)     1144 retention sweep (after Q2)
+990 design + ADRs (closes on Basel's pick + decision)     1147 retention sweep (after Q2)
 ```
 UI tickets (995–999) wait for Basel's pick A/B/C. Server tickets start now.
 
@@ -131,7 +131,7 @@ them. Names are rendered from the template by key + version, so the item rows ca
    `PURGE_UNKEYED_USER_COLUMNS`. Records export (MUT-314) includes the employee list with the **last 4 digits** only and
    the files under `payroll/` (*pending Basel* Q6).
 8. Retention after leaving: *pending Basel* Q2 (recommendation: delete 7 years after `endOn`; a daily sweep ticket,
-   created as MUT-1144 below, waits for his answer).
+   created as MUT-1147 below, waits for his answer).
 
 ## 5. Entitlement (ADR-281, MUT-949)
 
@@ -175,9 +175,8 @@ revoked (no oracle). Rate limits: 30/hour per link, 60/hour per IP; files PDF/JP
 | 999 | Phone: owner's Employees | mutaba3a-flutter | sonnet | L | 992–994, pick | Backlog (pick) |
 | 1000 | Release: flag, QA, before-release | mini-crm | sonnet | S | all v1 | **Planned** |
 | 1001 | Phase 2: employees get payslips | — | — | — | v1 | Backlog (phase 2) |
-| 1144* | Retention sweep after leaving | mini-crm | sonnet | S | 992, Q2 | Backlog (Q2) |
+| 1147 | Retention sweep after leaving | mini-crm | sonnet | S | 992, Q2 | Backlog (Q2) |
 
-*number assigned when created.
 
 ## 8. Per-ticket plans
 
