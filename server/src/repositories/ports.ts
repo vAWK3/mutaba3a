@@ -3408,6 +3408,8 @@ export interface LedgerStore {
   reminders: ReminderRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
+  /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
+  fxDaily: FxDailyRateRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -6803,4 +6805,23 @@ export interface PlanLimitsRepository {
   /** The instant the person last saw plan-limit changes, or null (never). */
   seenAtOf(userId: string): Promise<Date | null>;
   markSeen(userId: string, at: Date): Promise<void>;
+}
+
+/** MUT-1093: one ECB reference rate on one day, per 1 `base` (EUR). `rate` is a canonical decimal string, never a float. */
+export interface FxDailyRateRecord {
+  /** The day asked for (YYYY-MM-DD). */
+  date: string;
+  base: string;
+  quote: string;
+  rate: string;
+  /** The day the ECB published it: the last business day on or before `date`. */
+  publishedOn: string;
+  source: 'ECB';
+  fetchedAt: Date;
+}
+
+export interface FxDailyRateRepository {
+  get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
+  /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
+  put(record: FxDailyRateRecord): Promise<void>;
 }

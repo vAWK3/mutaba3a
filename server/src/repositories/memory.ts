@@ -50,6 +50,8 @@ import type {
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
+  FxDailyRateRecord,
+  FxDailyRateRepository,
   VatRhythm,
   ReminderRepository,
   PlanLimitsRepository,
@@ -1167,6 +1169,19 @@ export class MemoryLedgerStore implements LedgerStore {
 
   private readonly planLimitRows: PlanLimitRow[] = [];
   private readonly planLimitsSeen = new Map<string, Date>();
+
+  private readonly fxDailyRows = new Map<string, FxDailyRateRecord>();
+
+  /** MUT-1093: past ECB rates. */
+  readonly fxDaily: FxDailyRateRepository = {
+    get: async (date, base, quote) => {
+      const row = this.fxDailyRows.get(`${date}|${base}|${quote}`);
+      return row ? { ...row } : null;
+    },
+    put: async (record) => {
+      this.fxDailyRows.set(`${record.date}|${record.base}|${record.quote}`, { ...record });
+    },
+  };
 
   /** MUT-950: plan-limit changes. */
   readonly planLimits: PlanLimitsRepository = {
