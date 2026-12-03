@@ -8065,6 +8065,25 @@ export const MessageSendSchema = z
   })
   .openapi('MessageSend');
 
+export const MessageTestRequestSchema = z
+  .object({
+    templateId: z.string().uuid().optional(),
+    version: z.number().int().min(1).optional().openapi({ description: 'With templateId: a past version (default: the current one).' }),
+    bodies: MessageBodiesSchema.optional(),
+    profileId: z.string().uuid().openapi({ description: 'The client book whose values (its name, business and VAT period) fill the message.' }),
+    locale: MessageLocaleSchema.optional().openapi({ description: 'The language to read it in (default: the client book\'s first owner\'s).' }),
+  })
+  .openapi('MessageTestRequest', { description: 'MUT-1189: one of your templates (`templateId`, `version`) or a one-off message (`bodies`), exactly one of the two, filled for `profileId`.' });
+
+export const MessageTestResponseSchema = z
+  .object({
+    messageId: z.string().uuid().openapi({ description: 'The test, in your own From your accountant list.' }),
+    locale: MessageLocaleSchema,
+    missing: z.array(MessageVariableName).openapi({ description: 'The variables that client book has no value for (dropped from the text).' }),
+    channels: z.array(z.enum(['app', 'push', 'email'])).openapi({ description: 'Where it goes to you: always the app; push with a phone; email with no phone, unless you turned accountant mail off.' }),
+  })
+  .openapi('MessageTestResponse');
+
 export const MessageSendListQuerySchema = z.object({
   state: z.enum(['scheduled', 'sent']).default('sent').openapi({ param: { name: 'state', in: 'query' }, description: '`scheduled`: soonest first; `sent`: everything else, newest first.' }),
   after: z.string().uuid().optional().openapi({ param: { name: 'after', in: 'query' }, description: 'The previous page\'s `nextAfter`.' }),

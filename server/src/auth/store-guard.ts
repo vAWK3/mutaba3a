@@ -769,6 +769,7 @@ export const STORE_ACCESS: StoreAccess = {
     cancel: 'sessionOnly',
     cadenceOf: 'sessionOnly',
     pendingOf: 'sessionOnly',
+    createTest: 'sessionOnly',
     claimDue: 'operator',
     materialize: 'operator',
     claimDeliveries: 'operator',

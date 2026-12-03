@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { retryable } from '../accountant-messages/channels.js';
+import { channelPlanFor, channelsUsed, retryable } from '../accountant-messages/channels.js';
 import { runDispatch } from '../accountant-messages/dispatch.js';
 import { verifyMuteToken } from '../accountant-messages/mute-token.js';
-import { resolveRecipients, type ResolverDeps } from '../accountant-messages/recipients.js';
+import { readableBooksOf, resolveBooks, resolveRecipients, type ResolverDeps } from '../accountant-messages/recipients.js';
 import { CADENCE_PER_DAY, CADENCE_PER_WEEK, DAILY_SEND_CAP, dayWindow, isSchedulable, monthWindow, nextSendableAt, PAST_GRACE_MS, weekWindow } from '../accountant-messages/rules.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
@@ -13,6 +13,7 @@ import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
+import { mailWanted } from '../email/unsubscribe.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent, IDEMPOTENCY_HEADER } from '../idempotency.js';
 import type { Logger } from '../logger.js';
@@ -39,6 +40,8 @@ import {
   MessageSendListQuerySchema,
   MessageSendListSchema,
   MessageSendSchema,
+  MessageTestRequestSchema,
+  MessageTestResponseSchema,
   MessageUnsubscribeQuerySchema,
   ReceivedMessageIdParamSchema,
   ReceivedMessageListQuerySchema,
@@ -57,6 +60,7 @@ import { checkedBodies } from './accountant-message-templates.js';
  *
  * The accountant (session-only, under /v1/clients, an ACTIVE grant needed; anyone else gets 404):
  *   POST /v1/clients/messages/recipients               Check: the one resolver's list, cadence and the monthly cap
+ *   POST /v1/clients/messages/test                     MUT-1189: the filled message to the accountant themself (20 a day, no cap use)
  *   POST /v1/clients/messages                          Send now or schedule (Idempotency-Key)
  *   GET  /v1/clients/messages?state=scheduled|sent     Scheduled and Sent
  *   GET  /v1/clients/messages/{id}                     one send, a row per client book with its channels
@@ -73,6 +77,7 @@ import { checkedBodies } from './accountant-message-templates.js';
 
 export const ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'POST /v1/clients/messages/recipients',
+  'POST /v1/clients/messages/test',
   'POST /v1/clients/messages',
   'GET /v1/clients/messages',
   'GET /v1/clients/messages/:id',
@@ -315,6 +320,53 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
           if (result.send.status === 'SCHEDULED' && result.send.scheduledFor.getTime() <= now.getTime()) dispatchSoon(c);
           return c.json(sendView(result.send), 201);
       }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/clients/messages/test',
+      tags: ['Accountant messages'],
+      summary: 'Send yourself a test of a message',
+      description:
+        'MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan\'s monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.293.0-mut1189.',
+      security: SESSION_ONLY,
+      request: { body: { required: true, content: { 'application/json': { schema: MessageTestRequestSchema } } } },
+      responses: {
+        201: { description: 'The test was written; push or email follow within moments', content: { 'application/json': { schema: MessageTestResponseSchema } } },
+        404: errorResponse('Not an accountant with an active client, not your template, not your client book, or accountant messages are off on this server'),
+        422: errorResponse('VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED'),
+        429: errorResponse('RATE_LIMITED: 20 tests a day'),
+      },
+    }),
+    async (c) => {
+      const userId = await accountantId(c);
+      const input = c.req.valid('json');
+      const now = c.get('now')();
+      const content = await bodiesOf(userId, input.templateId !== undefined ? { templateId: input.templateId, ...(input.version !== undefined ? { version: input.version } : {}) } : input.bodies !== undefined ? { bodies: input.bodies } : {});
+      if (!(await readableBooksOf(resolverDeps, userId, now)).includes(input.profileId)) throw NOT_FOUND();
+      const [book] = await resolveBooks(resolverDeps, [input.profileId], { accountantUserId: userId, bodies: content.bodies, sendAt: now, now, ...(input.locale ? { locale: input.locale } : {}) });
+      const owner = book?.owners[0];
+      if (!book || !owner || owner.text === null || owner.text.length === 0) throw new ApiError('VALIDATION_FAILED', 'Nothing to send in that language');
+      // The channels are the accountant's own, not the client's: a phone gets push, else email, and the test never waits for the morning.
+      const me = await baseStore.users.getById(userId);
+      if (!me) throw NOT_FOUND();
+      const hasPush = options.push.enabled && (await baseStore.pushDevices.countLive(userId, now)) > 0;
+      const channels = channelPlanFor({ active: me.status === 'ACTIVE', hasPush, claimed: true, muted: false, mailWanted: mailWanted(me.mailPrefs, 'accountantNotices'), hasEmail: me.email.length > 0 }, now, now);
+      const messageId = randomUUID();
+      const written = await store.accountantMessages.createTest({
+        accountantUserId: userId,
+        message: { id: messageId, organizationId: book.profileId, recipientUserId: userId, accountantName: (me.displayName ?? '').slice(0, 120), locale: owner.locale, body: owner.text.slice(0, 1200), missingVars: owner.missing, deliveries: channels },
+        dailyTests: DAILY_SEND_CAP,
+        ...dayBounds(now),
+        at: now,
+      });
+      if (written.kind === 'daily_cap') throw new ApiError('RATE_LIMITED', 'You can send 20 tests a day', { reason: 'DAILY_TESTS', max: DAILY_SEND_CAP });
+      await store.audit.append({ organizationId: book.profileId, actorType: 'USER', actorId: userId, action: 'accountant_message.test_sent', entityType: 'accountant_message', entityId: messageId, metadata: { channels: channelsUsed(channels).join(',') }, requestId: c.get('requestId') });
+      options.logger.info({ event: 'accountant_message_test_sent', messageId }, 'accountant message test written');
+      dispatchSoon(c);
+      return c.json({ messageId, locale: owner.locale, missing: owner.missing, channels: channelsUsed(channels) }, 201);
     },
   );
 

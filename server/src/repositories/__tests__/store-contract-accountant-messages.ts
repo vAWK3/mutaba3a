@@ -301,6 +301,32 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
     });
   });
 
+  describe(`${name}: tests to oneself (MUT-1189)`, () => {
+    it('writes a message with no send behind it, for the accountant to read; 20 a day, counted apart; never claimed twice', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const other = await person(store, 'Other');
+      const day = { dayFrom: window.dayFrom, dayTo: window.dayTo };
+      const write = (m: NewAccountantMessage, dailyTests = 2, k = 0) => store.accountantMessages.createTest({ accountantUserId: acc.id, message: m, dailyTests, dayFrom: new Date(day.dayFrom.getTime() + k * DAY), dayTo: new Date(day.dayTo.getTime() + k * DAY), at: plus(k * DAY) });
+      const first = { ...message(other.bookId, acc.id, 'test one'), deliveries: [{ channel: 'APP' as const, status: 'SENT' as const, reason: null, notBefore: null }, { channel: 'EMAIL' as const, status: 'PENDING' as const, reason: null, notBefore: null }] };
+      expect(await write(first)).toEqual({ kind: 'created' });
+      expect(await write(message(other.bookId, acc.id, 'test two'))).toEqual({ kind: 'created' });
+      expect(await write(message(other.bookId, acc.id, 'test three'))).toEqual({ kind: 'daily_cap', testsToday: 2 });
+      // The next day counts afresh; another accountant's tests are not these.
+      expect(await write(message(other.bookId, acc.id, 'test four'), 2, 1)).toEqual({ kind: 'created' });
+      // The accountant reads it; the client whose book it was filled for does not.
+      const mine = await store.accountantMessages.listReceived({ recipientUserId: acc.id, limit: 10, before: null });
+      expect(mine.map((m) => m.body).sort()).toEqual(['test four', 'test one', 'test two']);
+      expect(await store.accountantMessages.listReceived({ recipientUserId: other.id, limit: 10, before: null })).toEqual([]);
+      // No usage, no send.
+      expect(await store.accountantMessages.pendingOf(acc.id, { monthFrom: limits(acc.id).monthFrom, monthTo: limits(acc.id).monthTo, ...day })).toEqual({ scheduledThisMonth: 0, sendsToday: 0 });
+      // Its PENDING email is claimed once.
+      const claimed = own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(11 * MIN), limit: ALL }), [first.id]);
+      expect(claimed).toMatchObject([{ messageId: first.id, channel: 'EMAIL', sendId: null, accountantUserId: acc.id, recipientUserId: acc.id }]);
+      expect(own(await store.accountantMessages.claimDeliveries({ now: plus(2 * MIN), leaseUntil: plus(12 * MIN), limit: ALL }), [first.id])).toEqual([]);
+    });
+  });
+
   describe(`${name}: what the client reads`, () => {
     it('only one\'s own messages, newest first, with an unread count; reading marks it once', async () => {
       const store = await makeStore();

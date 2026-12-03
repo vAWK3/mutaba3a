@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189, epic MUT-977, API 1.293.0-mut1189) — TESTED (unit, Postgres)
+**Why:** MUT-982's AC says the test send reaches the accountant; MUT-981 did not ship the route, so the portal editor had no test button.
+- Server: `POST /v1/clients/messages/test` `{templateId[, version] | bodies, profileId, locale?}` fills the message for one readable client book and writes it to the accountant only: their own From your accountant list (`sendId` null), plus push with a phone, else email unless accountant mail is off. Goes at once (no quiet hours). No recipient rows, no cap use; 20 a day (429 RATE_LIMITED, counted apart from sends). Audit `accountant_message.test_sent` on the client book (ids only); the log line carries the message id only. New store method `accountantMessages.createTest` (memory and Postgres, one contract). No migration.
+- Portal: the button «أرسل لي تجربة», the event `acct_msg_test_sent` (contract) and the `templates-test-send` QA flow are the portal step that follows.
+- Tests: `routes-accountant-messages.test.ts` (new describe), `store-contract-accountant-messages.ts`, `route-security.test.ts`.
+
 ## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — TESTED (QA: unit, Postgres)
 **Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.
 - Server: `bills` joins `ACCOUNTANT_DOMAINS`, so an accountant's session holds `bills:read` only: `GET /v1/bills`, `/v1/bills/{billId}`, `/v1/bill-payments`, `/v1/bill-payments/{billPaymentId}` and `/v1/summaries/payables` answer on a shared firm profile (409 on a profile that is not a firm, as for the owner), carry only that profile's rows, and every bills write stays 403 `ACCOUNTANT_READ_ONLY`.
