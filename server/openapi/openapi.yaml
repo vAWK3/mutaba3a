@@ -8741,7 +8741,7 @@ components:
             - DISMISSED
             - STALE
             - UNDONE
-          description: "MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.289.0-mut1104."
+          description: "MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094."
       required:
         - id
         - rule
@@ -34336,7 +34336,7 @@ paths:
       tags:
         - Books check
       summary: Apply one finding’s fix (MUT-1094)
-      description: Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.289.0-mut1104.
+      description: Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.288.0-mut1094.
       security:
         - session: []
         - deviceSession: []
@@ -34404,7 +34404,7 @@ paths:
       tags:
         - Books check
       summary: Dismiss a finding (MUT-1094)
-      description: Hidden from the next checks until its records change. Since 1.289.0-mut1104.
+      description: Hidden from the next checks until its records change. Since 1.288.0-mut1094.
       security:
         - session: []
         - deviceSession: []
@@ -34472,7 +34472,7 @@ paths:
       tags:
         - Books check
       summary: Undo one applied fix (MUT-1094)
-      description: "Reverses the fix while its records are unchanged since; `undone: false` with a reason otherwise. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.289.0-mut1104."
+      description: "Reverses the fix while its records are unchanged since; `undone: false` with a reason otherwise. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []
@@ -34540,7 +34540,7 @@ paths:
       tags:
         - Books check
       summary: Fix all sure findings of a run (MUT-1094)
-      description: Applies the run’s open EXACT copies (R1), pairs (R2) and matches (R5), each on its own; a stale one is skipped, never forced. Since 1.289.0-mut1104.
+      description: Applies the run’s open EXACT copies (R1), pairs (R2) and matches (R5), each on its own; a stale one is skipped, never forced. Since 1.288.0-mut1094.
       security:
         - session: []
         - deviceSession: []
@@ -34608,7 +34608,7 @@ paths:
       tags:
         - Books check
       summary: Undo a Fix all (MUT-1094)
-      description: Reverses every item whose records are unchanged since; the rest come back in `notUndone` with a reason. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.289.0-mut1104.
+      description: Reverses every item whose records are unchanged since; the rest come back in `notUndone` with a reason. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094.
       security:
         - session: []
         - deviceSession: []

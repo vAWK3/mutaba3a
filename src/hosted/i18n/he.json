@@ -2421,7 +2421,7 @@
         "hours": "כ-{count} שעות",
         "minutes": "כ-{count} דקות",
         "noRecap": "לא נרשם דבר",
-        "lastSignIn": "כניסה אחרונה {time}",
+        "lastSignIn": "התחברות אחרונה {time}",
         "neverSignedIn": "טרם נכנס",
         "coOwners": "שותפים",
         "whatsapp": "וואטסאפ",
