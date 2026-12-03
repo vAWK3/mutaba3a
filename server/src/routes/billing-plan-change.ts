@@ -49,7 +49,7 @@ export const PLAN_CHANGE_PREVIEW_MAX_AGE_MS = 15 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
 
 const PlanChangeTargetSchema = z.enum(['solo', 'business', 'firm', 'starter']).openapi('PlanChangeTarget');
-const LimitsSchema = z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: z.number().int().optional(), emailReceiptsPerMonth: z.number().int().optional(), accountantMessagesPerMonth: z.number().int().optional(), members: z.number().int().optional() });
+const LimitsSchema = z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: z.number().int().optional(), emailReceiptsPerMonth: z.number().int().optional(), accountantMessagesPerMonth: z.number().int().optional(), members: z.number().int().optional(), employees: z.number().int().optional() });
 
 const PreviewRequestSchema = z.object({ plan: PlanChangeTargetSchema }).openapi('PlanChangePreviewRequest');
 const PreviewSchema = z

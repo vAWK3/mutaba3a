@@ -89,6 +89,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-710: the existing art only.
   'two-factor-code': { mood: 'safety', header: 'spot-lock', chip: 'password' },
   'two-factor-changed': { mood: 'safety', header: 'spot-lock', chip: 'lock' },
+  'security-alert': { mood: 'safety', header: 'spot-lock', chip: 'lock' },
   'account-exists': { mood: 'safety', header: 'spot-person', chip: 'person' },
   'trial-ending-soon': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'trial-ended': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },

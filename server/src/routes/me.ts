@@ -16,8 +16,8 @@ import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
-import type { LedgerStore, UserRecord } from '../repositories/ports.js';
-import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
+import type { LedgerStore, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
+import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -30,7 +30,7 @@ import { consentStatesFor } from '../consent/view.js';
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
 
 /** GET /v1/me and the person's roles, acting on the person rather than an organization: no X-Mutaba3a-Profile. */
-export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone']);
+export const ME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen']);
 
 /** MUT-787 (ADR-363): the roles `/v1/me` reports, from the person's stored times. A choice is made once either side is recorded. */
 export const accountRolesOf = (user: Pick<UserRecord, 'businessAt' | 'accountantAt' | 'privateChosenAt'>) => ({
@@ -66,7 +66,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -119,6 +119,33 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/me/security-alerts/seen',
+      tags: ['Sessions'],
+      summary: 'Mark your security alerts seen (MUT-1151)',
+      description:
+        'ADR-420: every unseen alert created at or before `through` (send the newest shown alert’s `at` from GET /v1/me `securityAlerts`) is marked seen and leaves Me. Idempotent, so no Idempotency-Key. Not open to a delegated token.',
+      security: PERSON,
+      request: { body: { content: { 'application/json': { schema: SecurityAlertsSeenRequestSchema } }, required: true } },
+      responses: {
+        204: { description: 'Marked seen' },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+        422: errorResponse('VALIDATION_FAILED: `through` is not a date-time'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const now = c.get('now')();
+      const through = new Date(c.req.valid('json').through);
+      // Never past now: an alert that arrives after this call still shows.
+      await store.security.markSeen(user.id, through.getTime() > now.getTime() ? now : through, now);
+      return c.body(null, 204);
+    },
+  );
+
   return app;
 }
 
@@ -148,6 +175,8 @@ export async function buildMe(
   partnerProgramOn = false,
   /** MUT-1098 (OWNER_INVITES): list each owned profile's owner invites; off = `ownerInvites: null`. */
   ownerInvitesOn = false,
+  /** MUT-992 (PAYROLL): `payroll` in features for a person who owns a business profile or holds an ACTIVE grant. */
+  payrollOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -187,7 +216,7 @@ export async function buildMe(
   // the caller created (MUT-182), then the caller's personal profile last. The portal opens profiles[0].
   const rank = (p: { isPersonalDefault: boolean; owned: boolean }) => (p.isPersonalDefault ? 2 : p.owned ? 1 : 0);
   profiles.sort((a, b) => rank(a) - rank(b));
-  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents, unreadAccountantMessages] = await Promise.all([
+  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents, unreadAccountantMessages, securityAlerts] = await Promise.all([
     store.organizations.countOwnedBy(user.id),
     terms && termsStatus(store, user.id, terms),
     passkeysAt ? store.passkeys.promptOf(user.id) : null,
@@ -203,7 +232,13 @@ export async function buildMe(
     consentStatesFor(store, user.id),
     // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
     store.accountantMessages.unreadCount(user.id),
+    // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
+    store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
+  // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
+  if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
+    features.push('payroll');
+  }
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -257,6 +292,8 @@ export async function buildMe(
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
     ...(unreadAccountantMessages > 0 ? { unreadAccountantMessages } : {}),
+    // MUT-1151: only when there are some (absent = none); never in a delegated Me.
+    ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
     // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
     // delegated Me (Malafat's token sees the tenant's profile alone).
@@ -316,6 +353,14 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
 async function termsStatus(store: LedgerStore, userId: string, terms: CurrentTerms) {
   const latest = await store.users.latestTermsAcceptance(userId);
   return { version: terms.version, accepted: termsAccepted(latest?.version ?? null, terms.version) };
+}
+
+/** MUT-1151 (ADR-420): the newest unseen alerts Me carries (the clients show the newest). */
+const SECURITY_ALERTS_SHOWN = 3;
+
+/** MUT-1151 (ADR-420): one alert as Me shows it. */
+export function securityAlertView(a: SecurityAlertRecord): { id: string; kind: SecurityAlertRecord['kind']; at: string; device: string | null; profileId: string | null; profileName: string | null } {
+  return { id: a.id, kind: a.kind, at: a.createdAt.toISOString(), device: a.details.device ?? null, profileId: a.profileId, profileName: a.details.profileName ?? null };
 }
 
 /** MUT-710 (ADR-274 D8): Me's and GET /v1/me/two-factor's view of the person's two-step sign-in. */

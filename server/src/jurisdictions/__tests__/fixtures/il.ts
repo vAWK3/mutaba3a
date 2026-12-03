@@ -77,7 +77,7 @@ function uniformFileGolden() {
     {
       name: 'the uniform file: every document type in one file, INI.TXT and BKMVDATA.TXT bytes',
       actual: { ini: sha(file.ini), bkmv: sha(file.bkmv), records: file.totalRecords },
-      expected: { ini: 'd68ae4161704a47df281990966466df79a0a8a7e42e387e7649384702045b617', bkmv: '046cd43582a66aaeda20ada84c38672a3d08e07ccd1d67f78b9bd365b81ffff5', records: 21 },
+      expected: { ini: '1834d9087f4e991931aa5b3e6c30756662822e70fddf5784aee8a7590f4eacdf', bkmv: 'c992c21c9122cba43e57caeafa76d9e89f6e9c299495f985c9f421e28dd5296c', records: 25 },
     },
   ];
 }

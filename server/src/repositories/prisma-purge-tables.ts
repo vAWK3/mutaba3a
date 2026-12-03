@@ -70,6 +70,14 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
   'vat_period_records',
   'vat_period_settings',
+  // MUT-992 (ADR-396 d6): the profile's employees and their checklist items (items first; also ON DELETE CASCADE). Their
+  // files are rows of `attachments` (below) with objects under the profile's prefix.
+  'employee_checklist_items',
+  // MUT-993: the employees' upload links (before the employees they name; also ON DELETE CASCADE).
+  'employee_upload_links',
+  // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
+  'payslips',
+  'employees',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
@@ -191,6 +199,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'two_factor.userId': 'delete',
   'two_factor_recovery_codes.userId': 'delete',
   'two_factor_challenges.userId': 'delete',
+  // MUT-1151: the person's security alerts and sign-in devices (also ON DELETE CASCADE).
+  'security_alerts.userId': 'delete',
+  'sign_in_devices.userId': 'delete',
   'user_idempotency_keys.userId': 'delete',
   'webauthn_challenges.userId': 'delete',
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
@@ -236,4 +247,13 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'vat_period_records.reviewedByUserId',
   // MUT-1135: who confirmed a statement; a plain id, no foreign key.
   'bank_statement_confirms.confirmedByUserId',
+  // MUT-1151: the incident register keeps its rows, without the person they were about.
+  'security_incidents.subjectUserId',
+  // MUT-992: who added an employee, and who last set a checklist item (owner or accountant); plain ids, no foreign key.
+  'employees.createdByUserId',
+  'employee_checklist_items.statusByUserId',
+  // MUT-993: who made an upload link; a plain id.
+  'employee_upload_links.createdByUserId',
+  // MUT-994: the accountant who filed a payslip; a plain id.
+  'payslips.uploadedByUserId',
 ] as const;

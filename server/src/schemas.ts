@@ -290,7 +290,8 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER']),
+    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
+    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
     actorId: z.string().nullable(),
     action: z.string(),
     entityType: z.string(),
@@ -670,19 +671,22 @@ const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'M
 /** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
+/** MUT-992: active employees per business profile (LIMIT_MAX on every plan while payroll is open to all). */
+const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992.' });
+
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
 const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.266.0-mut981.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members', 'employees']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -788,7 +792,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
       }),
     ),
   })
@@ -1716,6 +1720,23 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
 
+/** MUT-1151 (ADR-420, SHAAM appendix §20): an attack or impersonation attempt told to the person. */
+export const SecurityAlertSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** Plain string so a client never rejects a kind a newer server adds; clients show the kinds they know. */
+    kind: z.string().openapi({ example: 'new_device', description: 'locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused' }),
+    at: z.string().datetime(),
+    /** new_device: the device's label ("Safari · macOS"); else null. */
+    device: z.string().nullable(),
+    /** A Tax Authority alert: the profile and its name; else null. */
+    profileId: z.string().uuid().nullable(),
+    profileName: z.string().nullable(),
+  })
+  .openapi('SecurityAlert');
+
+export const SecurityAlertsSeenRequestSchema = z.object({ through: z.string().datetime() }).openapi('SecurityAlertsSeenRequest');
+
 /** MUT-710 (D8): the person's two-step sign-in, in Me and GET /v1/me/two-factor. */
 export const TwoFactorStateSchema = z
   .object({
@@ -1956,6 +1977,11 @@ export const MeSchema = z
     receiptAi: ReceiptAiSchema.optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
+    /**
+     * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
+     * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
+     */
+    securityAlerts: z.array(SecurityAlertSchema).optional(),
     /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
      * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
@@ -6701,7 +6727,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'employees']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),

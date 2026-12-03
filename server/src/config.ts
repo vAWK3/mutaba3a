@@ -121,6 +121,11 @@ const envSchema = z.object({
   /** Seals the stored tokens (AES-256-GCM). Outside production and staging, derived from the session pepper when unset. */
   TAX_AUTHORITY_TOKEN_KEY: secret('TAX_AUTHORITY_TOKEN_KEY').optional(),
   /**
+   * MUT-992 (ADR-396 d2): seals employees' ID and passport numbers (AES-256-GCM). Outside production and staging, derived
+   * from the session pepper when unset; required there while PAYROLL is on.
+   */
+  PAYROLL_PII_KEY: secret('PAYROLL_PII_KEY').optional(),
+  /**
    * MUT-710 (ADR-274 D4): seals two-step sign-in's authenticator secrets (AES-256-GCM) and keys its recovery-code digests.
    * Required on production and staging with no fallback (Terraform generates it, two_factor.tf); elsewhere derived
    * from the session pepper when unset.
@@ -133,6 +138,9 @@ const envSchema = z.object({
    * sign-in, for people who turned it on, does not depend on it.
    */
   TWO_FACTOR_ISSUING_GATE_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // MUT-1151 (ADR-420): failed sign-ins in 10 minutes that open a credential-stuffing incident and page the operator.
+  ATTACK_IP_FAILURES: z.coerce.number().int().min(5).max(10_000).default(30),
+  ATTACK_SITE_FAILURES: z.coerce.number().int().min(20).max(100_000).default(200),
   /**
    * MUT-736 (ADR-282): every business profile issues invoices, receipts and credit notes, with no operator grant; /v1/me
    * names `invoicing` in everyone's features, so shipped phone builds open issuing too. Only exactly "true" turns it
@@ -383,6 +391,8 @@ const envSchema = z.object({
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
+  PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
    * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
@@ -767,6 +777,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
       for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
+  }
+  if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
+    refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }
   if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TWO_FACTOR_SEAL_KEY) {
     refuse('TWO_FACTOR_SEAL_KEY', `two-step sign-in secrets need their own key on ${config.NODE_ENV}`);

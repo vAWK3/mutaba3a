@@ -282,6 +282,8 @@ describe('STORE_ACCESS', () => {
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',
       'passkeys.recordUse',
+      // MUT-993: an upload link's public routes look its token up beneath the guard (the token is the credential).
+      'payroll.findUploadLinkByDigest',
       // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
@@ -310,6 +312,16 @@ describe('STORE_ACCESS', () => {
       'scans.pinGeneration',
       'scans.report',
       'scans.rescan',
+      // MUT-1151 (ADR-420): the attack detector runs beneath the guard (like sign-in); incidents are the operator's.
+      'security.addAlert',
+      'security.closeIncident',
+      'security.countFailure',
+      'security.listIncidents',
+      'security.mailedSince',
+      'security.markMailed',
+      'security.openIncident',
+      'security.prune',
+      'security.recordDevice',
       // MUT-461: the operator's account view counts a person's live sessions.
       'sessions.countLiveForUser',
       // MUT-314: the period download's stream checks, on the base store, that the minting session still works.
@@ -338,6 +350,8 @@ describe('STORE_ACCESS', () => {
       // MUT-665: the public statement page reads a link by digest and counts opens beneath any guard.
       'statementLinks.findByTokenDigest',
       'statementLinks.recordOpen',
+      // MUT-1151: the operator's list of issuers still without two-step sign-in.
+      'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.
       'twoFactor.pruneChallenges',
       // MUT-735 (ADR-281): the usage reports, the prune job and account closure's purge.

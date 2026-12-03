@@ -1,0 +1,23 @@
+app: portal-selfservice
+area: security
+title: Security alerts
+tier: core
+# MUT-1152 (MUT-1151, ADR-420; SHAAM security appendix §20): an attack or impersonation attempt told to the person at
+# once. A real second sign-in from another browser (its own User-Agent) on the live dev API makes the alert.
+paths:
+  - src/hosted/components/SecurityAlertNotice.tsx
+  - src/hosted/components/LandingNotices.tsx
+  - server/src/security/**
+features:
+  - id: alert-notice
+    title: A sign-in from a new device shows a warning line on Home; It was me clears it on every device
+    tier: core
+    tickets: [MUT-1151, MUT-1152]
+    steps:
+      - Sign in on this browser; Home shows no warning
+      - Sign in to the same account from another browser
+      - Back on the first browser, open Home again
+      - Press It was me
+    expect:
+      - Home shows one warning line naming the new device and when, with Change password and It was me
+      - After It was me the line is gone, and stays gone after a reload

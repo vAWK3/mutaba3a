@@ -1,3 +1,4 @@
+import { IdNumberVault } from '../payroll/id-number.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -247,6 +248,42 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-1002 (ADR-385): the daily check-in's settings.
   'GET /v1/me/reminders/daily-checkin',
   'PUT /v1/me/reminders/daily-checkin',
+  // MUT-992 (ADR-395): payroll, the owner's door and the accountant's (session-only, the profile named in the path).
+  'GET /v1/profiles/{profileId}/payroll/employees',
+  'POST /v1/profiles/{profileId}/payroll/employees',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'GET /v1/clients/{profileId}/payroll/employees',
+  'POST /v1/clients/{profileId}/payroll/employees',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
+  'GET /v1/clients/payroll/month-status',
+  'POST /v1/clients/{profileId}/payroll/match-ids',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -482,6 +519,7 @@ const SESSION_OPERATIONS = [
   'POST /v1/me/signup-choice',
   // MUT-762: the person's own phone number.
   'PUT /v1/me/phone',
+  'POST /v1/me/security-alerts/seen',
   // MUT-1013: the person's own AI receipt reading opt-in and its offer answer (a person's consent, never an agent's or Malafat's).
   'PUT /v1/me/receipt-ai',
   'POST /v1/me/receipt-ai/offer-dismissed',
@@ -545,6 +583,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-993: an employee's upload link (the token in the body is the credential).
+  'POST /v1/upload-links/check', 'POST /v1/upload-links/uploads', 'POST /v1/upload-links/uploads/complete',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).
@@ -573,9 +613,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;
@@ -616,6 +656,8 @@ beforeAll(async () => {
     accountantProvisioning: true,
     vatPeriodReminders: true,
     accountantMessages: true,
+    // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
+    payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },

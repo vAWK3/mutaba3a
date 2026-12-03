@@ -189,6 +189,21 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
   consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
+  // own alerts; incidents are the operator's.
+  security: {
+    recordDevice: 'operator',
+    countFailure: 'operator',
+    addAlert: 'operator',
+    mailedSince: 'operator',
+    markMailed: 'operator',
+    unseenAlerts: 'sessionOnly',
+    markSeen: 'sessionOnly',
+    openIncident: 'operator',
+    listIncidents: 'operator',
+    closeIncident: 'operator',
+    prune: 'operator',
+  },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {
@@ -241,6 +256,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordCodeSent: 'sessionOnly',
     pruneChallenges: 'operator',
     ownsIssuingProfile: 'sessionOnly',
+    issuingOwnersWithoutTwoFactor: 'operator',
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
@@ -753,6 +769,39 @@ export const STORE_ACCESS: StoreAccess = {
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
     prune: 'operator',
+  },
+  // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
+  // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)
+  // check who may act before any call. An API key, an MCP agent, and every read-only guard (an accountant or a share
+  // link on a profile route, a period download) are refused here, below the routes, whatever a route might ask.
+  payroll: {
+    createEmployee: 'sessionOnly',
+    updateEmployee: 'sessionOnly',
+    deleteEmployee: 'sessionOnly',
+    getEmployee: 'sessionOnly',
+    listEmployees: 'sessionOnly',
+    countActiveEmployees: 'sessionOnly',
+    listItems: 'sessionOnly',
+    itemsOf: 'sessionOnly',
+    setItemStatus: 'sessionOnly',
+    startFile: 'sessionOnly',
+    getFile: 'sessionOnly',
+    completeItemFile: 'sessionOnly',
+    listFiles: 'sessionOnly',
+    recordIdView: 'sessionOnly',
+    // MUT-993: the owner's and the accountant's link writes and read; the public routes look a token up on the store
+    // beneath the guard (no person, the token stands in), so the lookup is refused under every guard.
+    createUploadLink: 'sessionOnly',
+    revokeUploadLinks: 'sessionOnly',
+    currentUploadLink: 'sessionOnly',
+    findUploadLinkByDigest: 'operator',
+    // MUT-994: payslips: the accountant's writes and both doors' reads, and the desk's month status.
+    completePayslip: 'sessionOnly',
+    getPayslip: 'sessionOnly',
+    listLivePayslips: 'sessionOnly',
+    withdrawPayslip: 'sessionOnly',
+    monthStatusOf: 'sessionOnly',
+    employeesByIdDigest: 'sessionOnly',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).

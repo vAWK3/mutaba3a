@@ -70,7 +70,10 @@ if (!url) {
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
     'billing_invoices',
     // MUT-1112: a person's consent answers go with them (PURGE_USER_COLUMNS); the counters name no person and no time.
-    'consent_answers', 'consent_counts']);
+    'consent_answers', 'consent_counts',
+    // MUT-1151: a person's security alerts and devices go with them (PURGE_USER_COLUMNS); failure windows name an IP
+    // digest only; incidents stay with no person (PURGE_UNKEYED_USER_COLUMNS).
+    'security_alerts', 'sign_in_devices', 'auth_failure_windows', 'security_incidents']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {

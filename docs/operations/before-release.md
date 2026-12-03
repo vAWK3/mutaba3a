@@ -69,6 +69,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Later, by date
 
 - [ ] From 2026-12-26 (a month of checked logs): `auth_log_bucket_locked = true`. This can't be undone (MUT-710).
+- [ ] 2027-12-03: the annual review and tabletop drill of `docs/operations/incident-procedure.md` (MUT-1154, privacy regulation 11(c)).
 - [ ] The move's C5: record the IAM policy, the copy output, the downtime and the cost, then revoke the old Stripe,
       Resend, webhook and Turnstile keys (MUT-487).
 
@@ -325,8 +326,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Live first:**
   - The portal screens that turn two-step sign-in on. They are built on main but not in `web-v0.4.0`, so the next web release carries them.
   - The phone build that turns it on, live in both stores. The Flutter checkout has it; confirm that build is live.
-  - Every person who issues (sader@, review@) has turned two-step sign-in on. Otherwise they get 403 `TWO_FACTOR_SETUP_REQUIRED`.
-- **Operator steps:** none besides the check above (see the MUT-710 item, point 2).
+  - Every person who issues (sader@, review@) has turned two-step sign-in on. Otherwise they get 403 `TWO_FACTOR_SETUP_REQUIRED`. `npm run two-factor:coverage -- --url "$URL"` (MUT-1151) lists every owner of an issuing profile who still has it off; it must print nobody.
+  - The phone floor at the first build with two-step sign-in, 0.3.0+27 (MUT-850): released with `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD` once 0.3.0 or later is live in both stores.
+  - MUT-835 (a Malafat-only issuer can link with two-step sign-in on) and MUT-854 (the phone hides the password field for them).
+- **Operator steps:** none besides the checks above (see the MUT-710 item, point 2).
 - **tfvars:** `two_factor_issuing_gate_enabled = true`.
 - **Check:**
   - sader@ issues a document after signing in with the second step.
@@ -537,6 +540,22 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: optionally request access verification (raises the onboarding limit from 10 to 200 new accounts per week; not needed for a pilot).
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
+
+## MUT-992: payroll, server (API 1.271.0-mut992, epic MUT-989, ADR-395, ADR-396)
+
+## MUT-994: payroll payslips and the desk's month status (API 1.273.0-mut994, epic MUT-989)
+
+- [ ] Server release applies migration `20261204040000_mut994_payslips` (additive: `payslips`, a partial unique index and a month CHECK). Same `PAYROLL` switch as MUT-992; the accountant's and the owner's screens are MUT-996 and MUT-995.
+
+## MUT-993: payroll upload links (API 1.272.0-mut993, epic MUT-989)
+
+- [ ] Server release applies migration `20261204030000_mut993_upload_links` (additive: `employee_upload_links` and its partial unique index). Same `PAYROLL` switch as MUT-992; the public page is MUT-998.
+
+## MUT-992: payroll, server (API 1.269.0-mut992, epic MUT-989, ADR-395, ADR-396)
+
+- [ ] Server release applies migrations `20261204020000_mut992_payroll_enums` (enum values alone) then `20261204020100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
+- [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.
+- [ ] Dark: Terraform `payroll` (env `PAYROLL`), default false, every payroll route 404 before authentication. MUT-1000 turns it on, after the portal (MUT-995/996/998) and Basel's answers on decision mut-989 (ID optional, firm roles, retention MUT-1147).
 
 ## MUT-980: accountant message templates (API 1.264.0-mut980, epic MUT-977)
 

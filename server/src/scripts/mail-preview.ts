@@ -67,6 +67,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'sign-in-code': { code: '482913', validMinutes: 10 },
   'two-factor-code': { code: '482913', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
+  'security-alert': { kind: 'new_device', device: 'Safari · macOS', profileName: null, link: 'https://portal.example.test/recover' },
   // MUT-535: two profiles, two currencies, the yearly line.
   'monthly-summary': {
     month: { year: 2026, month: 11 },
