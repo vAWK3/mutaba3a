@@ -134,14 +134,16 @@ describe('MUT-1072 adding and confirming', () => {
     const old = linkTokenFor(h, 'rana@studio.ps');
     h.clock.now = new Date(h.clock.now.getTime() + 72 * HOUR);
     expect(await read(await verify(h, old))).toMatchObject({ state: 'expired' });
-    expect((await view(h, p.token)).senders[0].status).toBe('expired');
-    expect((await resend(h, p.token, sender.id)).status).toBe(200);
+    // Three days on, the first session has ended: sign in again.
+    const token = await passwordSignIn(h, p.email, p.password);
+    expect((await view(h, token)).senders[0].status).toBe('expired');
+    expect((await resend(h, token, sender.id)).status).toBe(200);
     const fresh = linkTokenFor(h, 'rana@studio.ps');
     expect(fresh).not.toBe(old);
     expect((await verify(h, old)).status).toBe(404);
     expect(await read(await verify(h, fresh))).toMatchObject({ state: 'confirmed' });
     // Confirmed: nothing to resend.
-    expect((await resend(h, p.token, sender.id)).status).toBe(409);
+    expect((await resend(h, token, sender.id)).status).toBe(409);
   });
 
   it('three verification mails a day per address: the add plus two resends; the fourth is 429 and the link stays', async () => {

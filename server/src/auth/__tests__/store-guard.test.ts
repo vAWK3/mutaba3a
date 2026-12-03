@@ -279,6 +279,10 @@ describe('STORE_ACCESS', () => {
       // MUT-780: the sender's device read and its pruning of dead tokens run on the store beneath the guard.
       'pushDevices.listLive',
       'pushDevices.removeByIds',
+      // MUT-1072: the sender's public confirm and the intake's lookups (token or address in hand); no principal reaches them through the guard.
+      'receiptEmailSenders.findByTokenDigest',
+      'receiptEmailSenders.findVerifiedByKey',
+      'receiptEmailSenders.verify',
       // MUT-56: the malware scan sweep and the operator's rescan run on the unguarded store.
       'scans.applyVerdict',
       'scans.claimNext',
