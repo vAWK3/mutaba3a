@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-03 — Immutable cache headers for the website's hashed /assets/* (MUT-108)
+- `netlify.toml`: `[[headers]] for = "/assets/*"` with `Cache-Control = "public, max-age=31536000, immutable"`; nothing else gets a Cache-Control, so `index.html`, `sw.js`, `manifest.webmanifest` and the prerendered pages keep revalidating, and a deploy is picked up through the new hashed names. The portal already did this (`server/src/app.ts`).
+- Test: `scripts/__tests__/netlify-asset-cache.test.ts`. Not checked: the live `curl -I` on a deploy preview (no deploys here; Basel's).
+
 ## 2026-12-03 — Help content: receipts and expenses (MUT-697, epic MUT-690) — UNTESTED in a browser
 - **What:** new `vat-on-expenses` (ar/en, cites the Tax Authority, no amount, points at the allocation number page); `keep-receipts-for-your-accountant` now relates only to pages that exist (`accountant-access` guide, `vat-on-expenses`). The how-to is the published guide `accountant-access` (cluster receipts).
 - **Waits:** `scan-a-receipt` and `log-expense-from-bank-text` need guide files from MUT-681 (Backlog); `share-period-with-accountant` is not the `accountant-access` guide (that is the invite; "Download a period" is not in a published guide). No page file was written for them (a how-to without its guide would clash with the guide catalog).
