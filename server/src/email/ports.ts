@@ -270,6 +270,7 @@ export interface TemplateVars {
    * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.
    */
   'receipt-email-gmail-confirm': { email: string; link: string };
+  /**
    * MUT-981 (epic MUT-977, ADR draft A): a message the person's accountant wrote, already filled for them, as plain-text
    * lines (escaped by the frame; no HTML from the accountant). Never an amount (the send refuses one, ADR-159 §5); a VAT
    * period or due date the accountant chose to name may appear. `link` opens the message; `offLink` mutes this accountant
