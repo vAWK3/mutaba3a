@@ -44173,6 +44173,11 @@ export interface components {
              * @description MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.
              */
             uploadBatchId: string | null;
+            /**
+             * @description MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.
+             * @enum {string}
+             */
+            source: "upload" | "email";
             reading: components["schemas"]["ReceiptReading"];
         };
         /**

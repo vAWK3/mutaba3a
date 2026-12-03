@@ -9,6 +9,7 @@ import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
 import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { useMe } from '../../session/me';
 import { useHasFeature, useIsOperator } from '../../session/features';
+import { useReceiptEmail } from '../../data/receiptEmailQueries';
 import { useIsLocalMode } from '../../session/mode';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
@@ -31,6 +32,8 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
   const operator = useIsOperator();
   // MUT-596: the row shows only where the server has Malafat access on (the list answers 404 elsewhere).
   const me = useMe();
+  // MUT-1075: the row shows only where the server has receipts by email on for the person (the read answers 404 elsewhere).
+  const emailIn = useReceiptEmail(undefined, !local);
   const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), enabled: !local, retry: false });
 
   if (local) {
@@ -58,6 +61,7 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
         {/* MUT-434: only for a person the operator gave agent_access */}
         {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
+        {emailIn.data && <RowButton label={t('hosted.emailIn.title')} sub={emailIn.data.available ? t('hosted.emailIn.count', { used: emailIn.data.month.used, cap: emailIn.data.month.cap }) : t('hosted.emailIn.paidOnly')} onClick={drawers.openEmailReceipts} />}
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
       {/* MUT-787 (ADR-363): the person's own business role */}
