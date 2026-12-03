@@ -8631,7 +8631,7 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Decisions:**
 1. **One rule.** Every word names a direction (in or out) and a state (earned, owed, settled), from the business owner's seat.
-2. **Income is a section.** Nav: Home, **Income**, **Received**, **Spent**, Clients, Firm. Owed is the first view inside Income (income not yet fully received). Routes: `/income` (with `?view=owed`); `/receivables` and `/owed` redirect.
+2. **Income is a section.** Nav: Home, **Income**, **Received**, **Spent**, Clients, Firm. Owed is the first view inside Income (income not yet fully received). Routes keep their paths (ADR-192 E1: the phone's universal links, mail and bookmarks point at them): `/owed` is Income's overview, `/receivables` its list (tabs Open · Settled · All), `/payments` Money in, `/conversions` Currency exchange. No `/income` route (amended 2026-12-04 while building MUT-1202). The destination keys in code are `income` and `received`.
 3. **Money in.** The page title is **Money in**; its nav label is **Received** (the pair of Spent). Home's "In & out" keeps its name.
 4. **Terms.**
 

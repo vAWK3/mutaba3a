@@ -5,19 +5,19 @@ const P = '11111111-1111-4111-8111-111111111111';
 
 /**
  * MUT-424 (E2): which destination a portal path belongs to. MUT-657 (E-1/E-2): home takes the bare profile path and
- * is the pill's first item; Owed's overview moved to `/owed`.
+ * is the pill's first item; Owed's overview moved to `/owed`. MUT-1202 (ADR-426): the destinations are Income and Received; the URLs stay.
  */
 describe('destinationOf', () => {
   it.each([
     [`/p/${P}`, 'home'],
     [`/p/${P}/`, 'home'],
     [`/p/${P}?view=in-out`, 'home'],
-    [`/p/${P}/owed`, 'owed'],
-    [`/p/${P}/owed?currency=USD`, 'owed'],
-    [`/p/${P}/receivables`, 'owed'],
-    [`/p/${P}/receivables?status=OPEN`, 'owed'],
-    [`/p/${P}/payments`, 'paid'],
-    [`/p/${P}/conversions`, 'paid'],
+    [`/p/${P}/owed`, 'income'],
+    [`/p/${P}/owed?currency=USD`, 'income'],
+    [`/p/${P}/receivables`, 'income'],
+    [`/p/${P}/receivables?status=OPEN`, 'income'],
+    [`/p/${P}/payments`, 'received'],
+    [`/p/${P}/conversions`, 'received'],
     [`/p/${P}/expenses`, 'spent'],
     [`/p/${P}/expenses/groups`, 'spent'],
     [`/p/${P}/expenses/groups/g1`, 'spent'],
@@ -38,7 +38,7 @@ describe('destinationOf', () => {
   });
 
   it('lists home first, then the four destinations, in the pill order', () => {
-    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'owed', 'paid', 'spent', 'clients', 'firm']);
+    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'income', 'received', 'spent', 'clients', 'firm']);
     expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/payments`, `/p/${P}/expenses`, `/p/${P}/clients`, `/p/${P}/firm`]);
   });
 });

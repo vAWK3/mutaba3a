@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-04 — Portal and Hebrew glossary: the business-seat vocabulary (MUT-1202, MUT-1205, epic MUT-1201, ADR-426) — TESTED (typecheck, lint, hosted unit tests 4,085 pass, `release-qa lint` clean); QA flows NOT re-recorded
+**Why:** "Paid", "Payments" and "Conversions" had no direction; Income had no destination (Basel, 2026-12-04).
+- Portal: destinations `owed`/`paid` become `income`/`received` (`shell/destinations.ts`, `hosted.destinations.*`); every URL keeps its path (E1), so `/owed` is Income's overview, `/receivables` its list, `/payments` is Money in, `/conversions` is Currency exchange. Page titles: Overview header Income, Payments header Money in (`hosted.payments.title`), Conversions page Currency exchange. Columns Paid → Received, Amount → Billed on income rows; badge Paid → Settled; settle drawer "Received on" / "Received in full"; the conversion strings say exchange. en, ar, he together.
+- Hebrew glossary (`docs/i18n/he-glossary.md` and `.json`): Money in כסף נכנס, Settled מסולק (the word the Open/Settled tab already used), Billed חויב, Currency exchange החלפת מטבע (המרות retired; המרה stays for the base-currency display), the Received row's Arabic is المستلَم, two registers noted. Glossary CLI test 12 already failed at the base on unrelated `he.json` terms (משרד, בטל, עלות, ניסיון חוזר): not touched.
+- Not changed: bills ("Paid" there is the owner paying a supplier), payment as a noun (a Payment, Payment request, Payment method), API field names, analytics events, the phone, landing, emails and exports (MUT-1203, 1204, 1206).
+- Tests: `i18n/__tests__/vocabulary.test.ts`, `shell/__tests__/destinations.test.ts`, `glossary-lint.test.mjs`; QA spec words updated in `qa/specs/portal/{shell,conversions,income,local-mode}.spec.ts` and `qa/features/portal/{shell,conversions}.yaml` (not run). Flows to re-record: portal.shell (several), conversions, income settle, local-mode; skipped: bills ("Paid" there is the owner paying a supplier), client, documents, desk.
+- Open: what Income lists. A direct "received" entry is stored as a payment, so it appears under Received, not in the Owed list; whether Income should show both is Basel's call.
+
 ## 2026-12-04 — Decision: the business-seat vocabulary (MUT-1201, ADR-426) — DOCS ONLY, no code
 **Why:** "Paid", "Payments" and "Conversions" have no direction, and Income has no section (Basel, 2026-12-04).
 - Decided: Income is a nav section with Owed inside it; nav Received, page Money in; Paid becomes Received/Settled; Amount becomes Billed on income rows; Conversions becomes Currency exchange; accounting words only in official exports, ordinary words everywhere in-app.

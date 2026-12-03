@@ -6,7 +6,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { Me } from '../../session/me';
 
 /**
- * MUT-426: the floating shell. No sidebar and no header bar: the Reports corner icon, the pill (Home · Owed · Paid ·
+ * MUT-426: the floating shell. No sidebar and no header bar: the Reports corner icon, the pill (Home · Income · Received ·
  * Spent · Clients; MUT-657 put home first) and the You island, in that order, over the page. The island carries
  * MUT-425's contract (C3): `?from=` on the way in, the profile-less `/you`, and the lit state on You; plus the exact
  * page to return to (D7).
@@ -51,7 +51,7 @@ describe('the floating shell (MUT-426)', () => {
 
     const chrome = container.querySelector('.hp-chrome') as HTMLElement;
     const order = within(chrome).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent);
-    expect(order).toEqual(['Reports', 'Home', 'Owed', 'Paid', 'Spent', 'Clients', 'You · Haddad & Partners']);
+    expect(order).toEqual(['Reports', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You · Haddad & Partners']);
     expect(within(pill).getAllByRole('link')).toHaveLength(5);
   });
 
@@ -62,7 +62,7 @@ describe('the floating shell (MUT-426)', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page')
       .map((link) => link.textContent);
-    expect(lit).toEqual(['Paid']);
+    expect(lit).toEqual(['Received']);
   });
 
   it('opens the Glance from the corner icon with the page it left, lit there and on no tab (MUT-448)', async () => {
@@ -155,7 +155,7 @@ describe('the floating shell (MUT-426)', () => {
     it('leaves You from any tab', async () => {
       const { user, router } = portal(`/p/${ORG_A}/you`);
       const pill = await screen.findByRole('navigation', { name: 'Sections' });
-      await user.click(within(pill).getByRole('link', { name: 'Paid' }));
+      await user.click(within(pill).getByRole('link', { name: 'Received' }));
       expect(router.state.location.pathname).toBe(`/p/${ORG_A}/payments`);
       expect(await island()).not.toHaveAttribute('aria-current');
     });
