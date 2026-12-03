@@ -210,6 +210,10 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/statement-links/view',
       // MUT-710 (D5): resends the second step's emailed code for a challenge token; mails only that challenge's person.
       'POST /v1/two-factor/email-code',
+      // MUT-993 (ADR-396): an employee's upload link; the token in the body opens one employee's uploads, no account.
+      'POST /v1/upload-links/check',
+      'POST /v1/upload-links/uploads',
+      'POST /v1/upload-links/uploads/complete',
     ]);
   });
 

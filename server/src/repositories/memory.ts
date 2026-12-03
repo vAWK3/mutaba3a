@@ -10,6 +10,7 @@ import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
 import { MemoryAccountantMessages } from './memory-accountant-messages.js';
+import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
@@ -3808,19 +3809,21 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     setKey: async (organizationId, id, storageKey) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId) return null;
+      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
       f.storageKey = storageKey;
       return { ...f };
     },
     getById: async (organizationId, id) => {
       const f = this.files.get(id);
-      return f && f.organizationId === organizationId && !f.deletedAt ? { ...f } : null;
+      // MUT-992 (ADR-396): payroll's files share the table and are never an attachment's.
+      return f && f.organizationId === organizationId && !f.deletedAt && !isPayrollKind(f.kind) ? { ...f } : null;
     },
     list: async (organizationId, filter: AttachmentFilter, page) =>
       paginate(
         [...this.files.values()].filter(
           (f) =>
             f.organizationId === organizationId &&
+            !isPayrollKind(f.kind) &&
             f.status === 'READY' &&
             !f.deletedAt &&
             (!filter.customerId || f.customerId === filter.customerId) &&
@@ -3832,7 +3835,7 @@ export class MemoryLedgerStore implements LedgerStore {
       ),
     complete: async (organizationId, id, at, generation) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || f.deletedAt) return null;
+      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind)) return null;
       if (f.status !== 'READY') {
         f.status = 'READY';
         f.completedAt = at;
@@ -3843,7 +3846,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     softDelete: async (organizationId, id, at) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId) return null;
+      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
       if (!f.deletedAt) f.deletedAt = at;
       return { ...f };
     },
@@ -5881,6 +5884,15 @@ export class MemoryLedgerStore implements LedgerStore {
     organizationExists: (organizationId) => this.orgs.has(organizationId),
   });
 
+  // ---- MUT-992 (epic MUT-989): employees, their checklist and their files (in `files`, like Postgres's attachments) ----
+  readonly payroll: MemoryPayroll = new MemoryPayroll(
+    this.files,
+    (rows, at) => {
+      for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
+    },
+    () => this.events,
+  );
+
   // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
@@ -6298,6 +6310,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.accountantMessageTemplates.forget(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
+      // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
+      this.payroll.forgetUser(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
@@ -6467,6 +6481,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billMap, this.billPaymentMap, this.billAllocMap,
     ];
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
+    // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
+    this.payroll.dropProfiles(deleted);
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);

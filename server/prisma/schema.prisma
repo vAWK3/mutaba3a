@@ -65,6 +65,8 @@ enum AuditActorType {
   SYSTEM
   /// A signed-in person acting through a session (MUT-38); actorId = user id.
   USER
+  /// MUT-992/993 (ADR-396): an employee uploading through an upload link; actorId = the link id.
+  GUEST_LINK
 }
 
 enum EntityStatus {
@@ -258,6 +260,12 @@ model Organization {
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting   VatPeriodSetting?
   vatPeriodRecords   VatPeriodRecord[]
+  /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
+  employees          Employee[]
+  employeeChecklistItems EmployeeChecklistItem[]
+  /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
+  employeeUploadLinks EmployeeUploadLink[]
+  payslips           Payslip[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
@@ -1580,6 +1588,10 @@ enum AttachmentKind {
   INVOICE
   RECEIPT
   OTHER
+  /// MUT-992 (ADR-396): a file on an employee's checklist item; never listed or served by /v1/attachments.
+  EMPLOYEE_DOCUMENT
+  /// MUT-994 (added with MUT-992's migration): an employee's payslip for a month.
+  PAYSLIP
 }
 
 enum AttachmentStatus {
@@ -1626,8 +1638,11 @@ model Attachment {
   scanQueuedAt     DateTime?
   scannedAt        DateTime?
   scanEngine       String?          @db.VarChar(80)
+  /// MUT-992: the employee an EMPLOYEE_DOCUMENT or PAYSLIP belongs to (a plain id; the employee row is soft-deleted).
+  employeeId       String?          @db.Uuid
 
   @@index([scanStatus, scanQueuedAt])
+  @@index([organizationId, employeeId, createdAt])
   @@index([organizationId, customerId, createdAt])
   @@index([organizationId, projectId, createdAt])
   @@index([organizationId, paymentId, createdAt])
@@ -3955,4 +3970,126 @@ model SecurityIncident {
 
   @@index([closedAt, openedAt])
   @@map("security_incidents")
+/// MUT-992 (ADR-396): a checklist item's state. Pending → Uploaded → Confirmed, or Not applicable.
+enum EmployeeDocumentStatus {
+  PENDING
+  UPLOADED
+  CONFIRMED
+  NOT_APPLICABLE
+}
+
+/// MUT-992: the two fixed checklist groups: copied at creation (START) and when an end day is first set (LEAVING).
+enum ChecklistGroup {
+  START
+  LEAVING
+}
+
+/// MUT-992 (ADR-395, ADR-396): an employee of a business profile. Least data: no salary, bank or tax field. The ID or
+/// passport number is sealed (TokenBox, PAYROLL_PII_KEY); its keyed digest makes it unique per profile; lists show the
+/// last 4. Active between startOn and endOn; deletion is soft.
+model Employee {
+  id              String                  @id @default(uuid()) @db.Uuid
+  organizationId  String                  @db.Uuid
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  firstName       String                  @db.VarChar(80)
+  lastName        String                  @db.VarChar(80)
+  /// Never logged, never in an audit row or analytics.
+  idNumberSealed  String?
+  /// HMAC-SHA256 of the normalised number (session pepper, context payroll-id): uniqueness and bulk matching.
+  idNumberDigest  String?                 @db.VarChar(64)
+  idNumberLast4   String?                 @db.VarChar(4)
+  position        String?                 @db.VarChar(120)
+  /// YYYY-MM-DD, the profile's calendar day.
+  startOn         String                  @db.VarChar(10)
+  endOn           String?                 @db.VarChar(10)
+  /// The checklist pack: 'IL' in v1.
+  jurisdiction    String                  @db.VarChar(2)
+  /// Who added the employee (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?                 @db.Uuid
+  createdAt       DateTime
+  updatedAt       DateTime
+  deletedAt       DateTime?
+  items           EmployeeChecklistItem[]
+  uploadLinks     EmployeeUploadLink[]
+  payslips        Payslip[]
+
+  @@unique([organizationId, idNumberDigest])
+  @@index([organizationId, deletedAt])
+  @@map("employees")
+}
+
+/// MUT-992: one row per checklist item of an employee, copied from the template (key + version); the item's name is
+/// the template's, so the row carries no copy. One current file per item (a new upload replaces it; the old one stays,
+/// soft-deleted, in the audit trail).
+model EmployeeChecklistItem {
+  id              String                 @id @default(uuid()) @db.Uuid
+  organizationId  String                 @db.Uuid
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String                 @db.Uuid
+  employee        Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  group           ChecklistGroup
+  itemKey         String                 @db.VarChar(60)
+  templateVersion Int
+  required        Boolean
+  sortOrder       Int
+  status          EmployeeDocumentStatus @default(PENDING)
+  /// The current file (an Attachment of kind EMPLOYEE_DOCUMENT); a plain id.
+  attachmentId    String?                @db.Uuid
+  /// Who last set the status; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  statusByUserId  String?                @db.Uuid
+  statusAt        DateTime?
+
+  @@unique([employeeId, itemKey])
+  @@index([organizationId])
+  @@map("employee_checklist_items")
+}
+
+/// MUT-993 (ADR-396): a private link one employee uses to send their own documents, with no account. Only the token's
+/// digest is stored (HMAC under the session pepper); the token is shown once, at creation. Expires (14 days), can be
+/// revoked, counts its uploads. One live link per employee: creating one revokes the others in the same transaction,
+/// and a partial unique index (raw SQL in the migration: one row per employee WHERE "revokedAt" IS NULL) holds it.
+model EmployeeUploadLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String       @db.Uuid
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tokenDigest     String       @unique @db.VarChar(64)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// Who made it (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  uploadsCount    Int          @default(0)
+  lastUsedAt      DateTime?
+
+  @@index([employeeId])
+  @@index([organizationId])
+  @@map("employee_upload_links")
+}
+
+/// MUT-994 (epic MUT-989, ADR-396): a payslip filed for one employee and one month, by the accountant. Its `id` is the
+/// payslip file's attachment id (kind PAYSLIP, one file per row). One live row per employee and month: a partial unique
+/// index (raw SQL in the migration: WHERE supersededAt IS NULL AND withdrawnAt IS NULL) holds it. A replacement sets
+/// `supersededAt` on the earlier row and keeps its file, reachable only through the audit trail; a withdrawal sets
+/// `withdrawnAt`. No amount or salary is stored: the file is the payslip.
+model Payslip {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId       String       @db.Uuid
+  employee         Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// 'YYYY-MM' (CHECK in the migration).
+  month            String       @db.VarChar(7)
+  /// The payslip's file; a plain id, the attachment is purged with the profile's storage.
+  attachmentId     String       @db.Uuid
+  /// The accountant who filed it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  uploadedByUserId String?      @db.Uuid
+  uploadedAt       DateTime
+  supersededAt     DateTime?
+  withdrawnAt      DateTime?
+
+  @@index([employeeId, month])
+  @@index([organizationId, month])
+  @@map("payslips")
 }
