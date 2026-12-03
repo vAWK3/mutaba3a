@@ -694,6 +694,14 @@ export class MemoryLedgerStore implements LedgerStore {
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
     },
+    setRequireApproval: async (id, requireApproval, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      if ((org.requireApproval ?? false) === requireApproval) return { kind: 'updated', organization: { ...org }, changed: false };
+      org.requireApproval = requireApproval;
+      await this.audit.append(firmAuditRow(id, 'firm.approval_changed', audit, { requireApproval }));
+      return { kind: 'updated', organization: { ...org }, changed: true };
+    },
     declineFirmRequest: async (id, _at, audit) => {
       const org = this.orgs.get(id);
       if (!org?.firmRequestedAt) return { kind: 'not_found' };
@@ -5146,6 +5154,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
       const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
+      assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
       this.exps.set(record.id, record);
       return { ...record };
@@ -5192,6 +5201,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
       assertExpenseVatColumns({ ...e, ...definedOnly(patch) });
+      assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
       Object.assign(e, definedOnly(patch));
       e.version += 1;
@@ -7556,8 +7566,15 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     customerMatches &&
     (!f.projectId || e.projectId === f.projectId) &&
     // MUT-305 (O7): a firm SUBMITTER's own rows.
-    (!f.createdByUserId || e.createdByUserId === f.createdByUserId)
+    (!f.createdByUserId || e.createdByUserId === f.createdByUserId) &&
+    // MUT-307 (§5.2): a row without the column is APPROVED, as Postgres' default makes it.
+    (!f.approval || (e.approval ?? 'APPROVED') === f.approval)
   );
+}
+
+/** MUT-307: Postgres' `expenses_rejection_reason_check`: a reason exactly on a REJECTED row. */
+function assertRejectionReasonColumn(e: Pick<ExpenseRecord, 'approval' | 'rejectionReason'>): void {
+  if (((e.approval ?? 'APPROVED') === 'REJECTED') !== (e.rejectionReason != null)) throw new Error('violates check constraint "expenses_rejection_reason_check"');
 }
 
 /** MUT-305 (§2.5): on a profile named in `ownExpensesOnly`, only the person's own expenses pass; elsewhere every row. */

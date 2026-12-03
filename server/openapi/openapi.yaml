@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.283.0-mut1156
+  version: 1.284.0-mut307
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -627,6 +627,8 @@ components:
           type: boolean
         role:
           $ref: "#/components/schemas/MembershipRole"
+        requireApproval:
+          type: boolean
         firmRequestedAt:
           type: string
           nullable: true
@@ -729,6 +731,7 @@ components:
         - firm
         - managedInMalafat
         - role
+        - requireApproval
         - firmRequestedAt
         - firmRequestedBy
         - createdAt
@@ -7987,6 +7990,17 @@ components:
         allocationNumberMissing:
           type: boolean
           description: "MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557."
+        approval:
+          $ref: "#/components/schemas/ExpenseApproval"
+        rejectionReason:
+          type: string
+          nullable: true
+          description: "MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.284.0-mut307."
+        decidedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.284.0-mut307."
         postedBy:
           type: object
           nullable: true
@@ -8028,6 +8042,9 @@ components:
         - vat
         - allocationNumber
         - allocationNumberMissing
+        - approval
+        - rejectionReason
+        - decidedAt
         - postedBy
         - version
         - createdAt
@@ -8059,6 +8076,13 @@ components:
         - vat
         - gross
       description: "MUT-302: net, VAT and gross (= amount) at the frozen rate; null = no VAT recorded, never a guessed split. Since 1.92.0-mut302."
+    ExpenseApproval:
+      type: string
+      enum:
+        - APPROVED
+        - PENDING
+        - REJECTED
+      description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.284.0-mut307."
     FileAsExpenseRequest:
       type: object
       properties:
@@ -12148,6 +12172,33 @@ components:
         - mimeType
         - sizeBytes
       additionalProperties: false
+    ExpenseDecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+            - APPROVED
+            - REJECTED
+        reason:
+          type: string
+          maxLength: 500
+      required:
+        - decision
+    FirmApproval:
+      type: object
+      properties:
+        requireApproval:
+          type: boolean
+      required:
+        - requireApproval
+    FirmApprovalRequest:
+      type: object
+      properties:
+        requireApproval:
+          type: boolean
+      required:
+        - requireApproval
     ExpenseSummary:
       type: object
       properties:
@@ -35881,6 +35932,14 @@ paths:
           description: Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.
           name: groupMembership
           in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/ExpenseApproval"
+              - description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.284.0-mut307."
+          required: false
+          description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.284.0-mut307."
+          name: approval
+          in: query
       responses:
         "200":
           description: A page
@@ -36598,6 +36657,130 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/decision:
+    post:
+      tags:
+        - Expenses
+      summary: Approve or reject an expense waiting for approval (MUT-307)
+      description: An OWNER or BOOKKEEPER of a firm decides a PENDING expense (403 ROLE_NOT_PERMITTED, details.action expenses:approve, for any other role; 409 CONFLICT NOT_FIRM on a profile without team features). `reason` is required to reject (422 VALIDATION_FAILED, details.reason REASON_REQUIRED). 409 CONFLICT NOT_PENDING when it is not waiting (already decided, or never needed approval); 409 VERSION_MISMATCH when If-Match is stale. Approved rows count in every money total from then on; a rejected row stays with its submitter, who can edit it (back to waiting) or delete it.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseDecisionRequest"
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/firm/approval:
+    put:
+      tags:
+        - Expenses
+      summary: Turn expense approval on or off for the selected firm (MUT-307, OWNER only)
+      description: "While on, a SUBMITTER’s new expense waits for an OWNER or BOOKKEEPER to approve it, and only approved expenses count in money totals. Turning it off decides nothing: waiting expenses stay waiting until someone decides them. 403 ROLE_NOT_PERMITTED (details.action firm:approval) for any role but OWNER; 409 CONFLICT NOT_FIRM on a profile without team features. Answers the setting; the same body again is a no-op."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmApprovalRequest"
+      responses:
+        "200":
+          description: The setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmApproval"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:

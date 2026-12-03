@@ -58,6 +58,8 @@ export const STORE_ACCESS: StoreAccess = {
     setFirm: 'operator',
     declineFirmRequest: 'operator',
     listFirmRequests: 'operator',
+    // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
+    setRequireApproval: 'sessionOnly',
   },
   apiKeys: {
     create: 'operator',

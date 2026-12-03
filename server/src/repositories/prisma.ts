@@ -462,6 +462,20 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'updated' as const, organization, changed: true };
         }),
       ),
+    setRequireApproval: (id, requireApproval, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          // MUT-307: the row lock orders two owners' switches, so only a real change writes and audits.
+          await lockOrganization(tx, id);
+          const current = await tx.organization.findUnique({ where: { id } });
+          if (!current) return { kind: 'not_found' as const };
+          if (current.requireApproval === requireApproval) return { kind: 'updated' as const, organization: current, changed: false };
+          // No version bump: not a profile field edit (the owner's open edit form keeps its If-Match).
+          const organization = await tx.organization.update({ where: { id }, data: { requireApproval } });
+          await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.approval_changed', audit, { requireApproval })], at) });
+          return { kind: 'updated' as const, organization, changed: true };
+        }),
+      ),
     declineFirmRequest: (id, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -6924,6 +6938,8 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     ...(f.withReceipt ? { receipts: { some: READY_RECEIPT } } : {}),
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),
+    // MUT-307 (§5.2): money totals pass APPROVED; the To approve queue passes PENDING.
+    ...(f.approval ? { approval: f.approval } : {}),
   };
 }
 

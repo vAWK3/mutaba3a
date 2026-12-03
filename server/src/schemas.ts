@@ -1475,6 +1475,8 @@ export const HostedProfileSchema = z
     managedInMalafat: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
+    /** MUT-307: the firm requires approval of submitters' expenses (team features on and the owner's switch on). Additive since 1.284.0-mut307. */
+    requireApproval: z.boolean(),
     /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
@@ -5082,6 +5084,9 @@ export const ExpenseVatSchema = z
 /** MUT-1059: the time of day a receipt printed, 24h `HH:MM` (00:00–23:59). */
 export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
 
+/** MUT-307 (firm-books §5). */
+export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED']).openapi('ExpenseApproval');
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
@@ -5109,6 +5114,9 @@ export const ExpenseSchema = z
     allocationNumberMissing: z.boolean().openapi({
       description: 'MUT-557: worked out on every read, never stored. True on a firm profile\'s ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557.',
     }),
+    approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.284.0-mut307.' }),
+    rejectionReason: z.string().nullable().openapi({ description: 'MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.284.0-mut307.' }),
+    decidedAt: z.string().datetime().nullable().openapi({ description: 'MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.284.0-mut307.' }),
     postedBy: z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
@@ -5323,9 +5331,21 @@ export const ListExpensesQuerySchema = z.object({
   linked: z.enum(['none']).optional().openapi({ description: '`none`: only expenses linked to no client' }),
   groupId: uuid.optional().openapi({ description: 'MUT-267: only this group\'s members (or, with groupMembership=excluded, its left-out expenses dated inside its window). 404 for a group this profile does not have.' }),
   groupMembership: z.enum(['member', 'excluded']).optional().openapi({ description: 'Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.' }),
+  approval: ExpenseApprovalSchema.optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.284.0-mut307.' }),
 });
 
 export const ExpenseIdParamSchema = z.object({ expenseId: uuid });
+
+export const ExpenseDecisionRequestSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    /** Required to reject; ignored on approve. */
+    reason: z.string().max(500).optional(),
+  })
+  .openapi('ExpenseDecisionRequest');
+
+export const FirmApprovalRequestSchema = z.object({ requireApproval: z.boolean() }).openapi('FirmApprovalRequest');
+export const FirmApprovalSchema = z.object({ requireApproval: z.boolean() }).openapi('FirmApproval');
 export const ExpenseReceiptParamSchema = z.object({ expenseId: uuid, receiptId: uuid });
 
 const conversionNotes = z.string().max(4000);

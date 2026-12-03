@@ -65,6 +65,11 @@ export interface Organization {
   firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /**
+   * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
+   * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
+   */
+  requireApproval?: boolean;
   /** MUT-788: the business's address (four nullable columns); all null when it has none. */
   addressLine1: string | null;
   city: string | null;
@@ -341,6 +346,13 @@ export interface OrganizationRepository {
   declineFirmRequest(id: string, at: Date, audit: FirmAudit): Promise<DeclineFirmRequestResult>;
   /** MUT-300 (operator): pending requests (firm features still off), oldest request first; the cursor's createdAt is `firmRequestedAt`. */
   listFirmRequests(page: PageRequest): Promise<Page<Organization>>;
+  /**
+   * MUT-307 (firm-books §5.1, §5.3): an owner turns approval on or off, under the row lock, audited
+   * `firm.approval_changed` in the same transaction. Unchanged = no write and no audit row. Never touches an expense:
+   * turning it off leaves PENDING rows pending. No version bump (not a profile field edit; the owner's open forms keep
+   * their If-Match).
+   */
+  setRequireApproval(id: string, requireApproval: boolean, at: Date, audit: FirmAudit): Promise<{ kind: 'updated'; organization: Organization; changed: boolean } | { kind: 'not_found' }>;
 }
 
 export interface ApiKeyRepository {
@@ -5083,6 +5095,14 @@ export interface ExpenseRecord {
   statementLinkConfirmId?: string | null;
   /** MUT-1135: "No receipt" (it leaves Needs receipt). Optional: absent reads false. */
   receiptWaived?: boolean;
+  /**
+   * MUT-307 (firm-books §5): only APPROVED rows count in money totals (`ExpenseFilter.approval`). Optional like the bill
+   * fields: absent reads APPROVED (a device's records never carry it). `rejectionReason` is set exactly when REJECTED.
+   */
+  approval?: ExpenseApproval;
+  decidedByUserId?: string | null;
+  decidedAt?: Date | null;
+  rejectionReason?: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -5116,10 +5136,23 @@ export interface CreateExpenseInput {
   occurredTime?: string | null;
   /** MUT-1135: set only by a statement Confirm (`bankStatementReads.confirm`). */
   statementConfirmId?: string | null;
+  /** MUT-307: approval.ts `initialApprovalFor` on every creation path; absent = APPROVED (bill postings, statements). */
+  approval?: ExpenseApproval;
+}
+
+/** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
+export type ExpenseApproval = 'APPROVED' | 'PENDING' | 'REJECTED';
+
+/** MUT-307: the approval columns a decision or a resubmit writes (approval.ts), through `expenses.update`. */
+export interface ExpenseApprovalPatch {
+  approval?: ExpenseApproval;
+  decidedByUserId?: string | null;
+  decidedAt?: Date | null;
+  rejectionReason?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>>;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>> & ExpenseApprovalPatch;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5247,6 +5280,11 @@ export interface ExpenseFilter {
   withReceipt?: boolean;
   /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
   createdByUserId?: string;
+  /**
+   * MUT-307 (firm-books §5.2): only rows in this approval state (a missing state reads APPROVED). Every money total
+   * passes APPROVED (approval.ts `COUNTED`); lists and row counts don't filter unless asked (the To approve queue).
+   */
+  approval?: ExpenseApproval;
 }
 
 /** MUT-305 (O7): a write or one-row read limited to the rows this person created; absent = any row of the profile. */

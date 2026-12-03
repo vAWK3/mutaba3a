@@ -1,3 +1,4 @@
+import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
@@ -154,6 +155,8 @@ export function hostedProfileFor(
     managedInMalafat: organization.memberSyncAt !== null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,
+    // MUT-307: whether a submitter's expense waits for approval here.
+    requireApproval: approvalRequired(organization),
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
     // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
@@ -673,6 +676,10 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     vat: serializeExpenseVat(e),
     allocationNumber: e.allocationNumber ?? null,
     allocationNumberMissing: defaultPack().expense.allocationNumberRequired({ ...e, firm: context.firm }) && !e.allocationNumber,
+    // MUT-307: a device's record (and every row from before approval) is APPROVED.
+    approval: e.approval ?? 'APPROVED',
+    rejectionReason: e.rejectionReason ?? null,
+    decidedAt: iso(e.decidedAt ?? null),
     // MUT-308 (D7): "From bill …"; a device's records never carry the link (B308-16).
     postedBy: e.billPaymentId && e.billId ? { billId: e.billId, billPaymentId: e.billPaymentId } : null,
     version: e.version,
