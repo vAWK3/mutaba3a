@@ -5430,7 +5430,13 @@ export const ApproveReceiptRequestSchema = CreateExpenseRequestSchema.extend({
   .strict()
   .openapi('ApproveReceiptRequest');
 
-export const ApproveReceiptResponseSchema = z.object({ expense: ExpenseSchema, receipt: ExpenseReceiptSchema }).openapi('ApproveReceiptResponse');
+export const ApproveReceiptResponseSchema = z
+  .object({
+    expense: ExpenseSchema,
+    receipt: ExpenseReceiptSchema,
+    firstEmailApproval: z.boolean().openapi({ description: 'MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141.' }),
+  })
+  .openapi('ApproveReceiptResponse');
 
 /** MUT-389: file a To-review receipt onto an expense that already exists. */
 export const FileReceiptRequestSchema = z
@@ -7601,6 +7607,9 @@ export const ReceiptEmailSenderSchema = z
   })
   .openapi('ReceiptEmailSender');
 
+/** MUT-1141: the account's receipts-by-email switch. */
+export const ReceiptEmailEnabledRequestSchema = z.object({ enabled: z.boolean() }).openapi('ReceiptEmailEnabledRequest');
+export const ReceiptEmailEnabledSchema = z.object({ enabled: z.boolean() }).openapi('ReceiptEmailEnabled');
 export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true) }).openapi('ReceiptEmailIntroSeen');
 
 export const ReceiptEmailSchema = z
@@ -7617,6 +7626,8 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
+    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
     /**

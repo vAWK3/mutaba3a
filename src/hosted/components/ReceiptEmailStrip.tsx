@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { EmailInIcon } from '../../components/icons/generated';
 import { useLanguage } from '../../lib/i18n/core';
 import { localDayOf, stripViewOf, type StripView } from '../data/receiptEmail';
 import { isReceiptEmailOff, useDismissEmailIntro, useReceiptEmail, useReceiptEmailArrivals } from '../data/receiptEmailQueries';
@@ -58,6 +59,7 @@ export function ReceiptEmailStrip() {
   return (
     <section className={`hp-email-strip hp-email-strip-line hp-email-strip-${view.kind}`} data-strip={view.kind} aria-label={t('hosted.emailIn.title')}>
       <button type="button" className="hp-email-strip-button" aria-label={t('hosted.emailIn.open', { line })} onClick={open}>
+        <EmailInIcon size={20} className="hp-email-strip-icon" />
         <span>{line}</span>
       </button>
     </section>
@@ -66,6 +68,8 @@ export function ReceiptEmailStrip() {
 
 function lineOf(view: StripView, f: { t: ReturnType<typeof useLanguage>['t']; count: string; date: string; releasesOn: string; held: number }): string {
   switch (view.kind) {
+    case 'off':
+      return f.t('hosted.emailIn.off');
     case 'gmail':
       return f.t('hosted.emailIn.gmailConfirm');
     case 'held':

@@ -22,6 +22,7 @@ const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
   lastReceivedAt: new Date(2026, 11, 2, 12).toISOString(),
   gmailConfirmations: [],
   introSeen: false,
+  enabled: true,
   ...over,
 });
 
@@ -89,6 +90,13 @@ describe('ReceiptEmailStrip', () => {
     mocks.receiptEmail.mockResolvedValue(state({ month: { used: 50, cap: 50, resetsOn: '2027-01-01' } }));
     show();
     expect(await screen.findByText(/This month’s limit is reached · renews/)).toBeInTheDocument();
+  });
+
+  it('MUT-1141: says Off when the account switched it off, with the email-in icon', async () => {
+    mocks.receiptEmail.mockResolvedValue(state({ enabled: false }));
+    show();
+    expect(await screen.findByText('Off')).toBeInTheDocument();
+    expect(document.querySelector('[data-strip="off"] [data-part="envelope"]')).not.toBeNull();
   });
 
   it('counts held mail', async () => {

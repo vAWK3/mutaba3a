@@ -323,7 +323,9 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       // The same row POST /v1/expenses writes, same keys, so anything counting expense.created counts these; receiptId marks where it came from.
       await audit(c, 'expense.created', 'expense', result.expense.id, { currency: result.expense.currency, occurredOn: result.expense.occurredOn, receiptId: result.receipt.id, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
       await audit(c, 'expense_receipt.filed', 'expense_receipt', result.receipt.id, { expenseId: result.expense.id, mode: 'new' });
-      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt) }, 201);
+      // MUT-1142: true once per account, on the first approved receipt that came by email.
+      const firstEmailApproval = result.receipt.source === 'EMAIL' ? await store.receiptEmailSenders.markFirstEmailApproved(user.id, now) : false;
+      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval }, 201);
     },
   );
 

@@ -53,6 +53,15 @@ export function prismaReceiptEmailSenders(client: () => PrismaClient): ReceiptEm
       return (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailIntroSeenAt: true } }))?.receiptEmailIntroSeenAt ?? null;
     },
 
+    enabledOf: async (userId) => (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailOffAt: true } }))?.receiptEmailOffAt == null,
+    setEnabled: async (userId, enabled, at) => {
+      // Conditional, so a repeat keeps the first instant and two devices never disagree.
+      if (enabled) await client().user.updateMany({ where: { id: userId, receiptEmailOffAt: { not: null } }, data: { receiptEmailOffAt: null } });
+      else await client().user.updateMany({ where: { id: userId, receiptEmailOffAt: null }, data: { receiptEmailOffAt: at } });
+      return (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailOffAt: true } }))?.receiptEmailOffAt == null;
+    },
+    markFirstEmailApproved: async (userId, at) => (await client().user.updateMany({ where: { id: userId, firstEmailReceiptApprovedAt: null }, data: { firstEmailReceiptApprovedAt: at } })).count === 1,
+
     listForUser: async (userId) => (await client().receiptEmailSender.findMany({ where: { userId }, orderBy: ORDER })).map(toReceiptEmailSender),
 
     listOthersForOrganizations: async (userId, organizationIds) => {

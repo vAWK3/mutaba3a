@@ -11,6 +11,7 @@ const email = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
   lastReceivedAt: null,
   gmailConfirmations: [],
   introSeen: false,
+  enabled: true,
   ...over,
 });
 const sender = (over: Partial<ReceiptEmailSender> = {}): ReceiptEmailSender => ({
@@ -44,6 +45,11 @@ describe('stripViewOf (MUT-1075 strip state machine)', () => {
   it('is a card until the first email arrives, then one line', () => {
     expect(stripViewOf(email(), [])?.kind).toBe('card');
     expect(stripViewOf(email({ lastReceivedAt: '2026-12-02T10:00:00.000Z', month: { used: 3, cap: 50, resetsOn: '2027-01-01' } }), [])?.kind).toBe('line');
+  });
+  it('MUT-1141: switched off is one "off" line, before the card, Gmail or the cap; Starter still has none', () => {
+    expect(stripViewOf(email({ enabled: false }), [])?.kind).toBe('off');
+    expect(stripViewOf(email({ enabled: false, lastReceivedAt: '2026-12-02T10:00:00.000Z', month: { used: 50, cap: 50, resetsOn: '2027-01-01' } }), [arrival('held')])?.kind).toBe('off');
+    expect(stripViewOf(email({ enabled: false, available: false, month: { used: 0, cap: 0, resetsOn: '2027-01-01' } }), [])).toBeNull();
   });
   it('collapses the card to the line once the person dismissed it, with no email yet', () => {
     expect(stripViewOf(email({ introSeen: true }), [])?.kind).toBe('line');

@@ -1,3 +1,5 @@
+import { SaveFeedbackIcon } from '../../../components/icons/SaveFeedbackIcon';
+import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -268,7 +270,11 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       // A14: the same opt-in count as the drawer's new expense, its currency and nothing else.
       void trackPortal('expense_recorded', { currency: values.currency });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
-      showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
+      // MUT-1142: the first emailed receipt the person approves gets the save-confirmation moment, once (the server flags it).
+      showToast(
+        result.firstEmailApproval ? t('hosted.emailIn.firstApproved') : t('hosted.receipts.review.filed'),
+        result.firstEmailApproval ? { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> } : { tone: 'info' },
+      );
       goNext(next);
     } catch (error) {
       // A2: the server keeps a 4xx answer as final under its key, so the next try needs a new one; a network error or a

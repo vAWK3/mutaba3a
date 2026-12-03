@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { EmailInIcon } from '../../components/icons/generated';
 import { Button } from '../../components/ui/Button';
+import { RowSwitch } from './YouRows';
 import { useLanguage } from '../../lib/i18n/core';
 import { ApiError, api, type HostedProfile, type ReceiptEmail, type ReceiptEmailArrival, type ReceiptEmailSender } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { takeEmailDoor } from '../data/receiptEmailDoor';
 import { useAttemptKey } from '../data/attemptKey';
 import { atSenderLimit, canRemove, canResend, localDayOf, orderedSenders } from '../data/receiptEmail';
-import { isReceiptEmailOff, useInvalidateReceiptEmail, useReceiptEmail, useReceiptEmailArrivals } from '../data/receiptEmailQueries';
+import { isReceiptEmailOff, useInvalidateReceiptEmail, useReceiptEmail, useReceiptEmailArrivals, useSetReceiptEmailEnabled } from '../data/receiptEmailQueries';
 import { formatDay } from '../format/dates';
 import { useMe, useOptionalProfile } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
@@ -48,7 +50,7 @@ export function ReceiptEmailDrawer({ onClose, profileId, profileName }: ReceiptE
     if (off) onClose();
   }, [off, onClose]);
   return (
-    <Drawer title={title} onClose={onClose} closeLabel={t('common.close')}>
+    <Drawer title={title} icon={<EmailInIcon size={22} />} onClose={onClose} closeLabel={t('common.close')}>
       {state.isPending ? (
         <Skeleton rows={3} />
       ) : state.isError ? (
@@ -95,12 +97,29 @@ function Body({ data, profileId }: { data: ReceiptEmail; profileId: string | und
           </a>
         </section>
       ))}
+      {profileId === undefined && <Switcher enabled={data.enabled} />}
       <section className="hp-email-in-section">
         <CopyField label={t('hosted.emailIn.addressLabel')} value={data.address} onCopied={() => void trackPortal('receipt_email_address_copied', {})} />
       </section>
       <Senders data={data} profileId={profileId} />
       {profileId === undefined && <Recent arrivals={arrivals.data?.arrivals ?? []} failed={arrivals.isError && !isReceiptEmailOff(arrivals.error)} />}
     </>
+  );
+}
+
+/** MUT-1141: receipts by email on or off for the account. Off refuses mail from your addresses; nothing is deleted. */
+function Switcher({ enabled }: { enabled: boolean }) {
+  const { t } = useLanguage();
+  const set = useSetReceiptEmailEnabled();
+  return (
+    <section className="hp-email-in-section hp-email-in-switch">
+      <RowSwitch label={t('hosted.emailIn.switch')} on={enabled} busy={set.isPending} onToggle={() => set.mutate(!enabled)} />
+      {set.isError && (
+        <p role="alert" className="hp-email-in-note hp-email-in-problem">
+          {t('hosted.emailIn.sendFailed')}
+        </p>
+      )}
+    </section>
   );
 }
 

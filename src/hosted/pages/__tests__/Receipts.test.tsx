@@ -262,6 +262,27 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(await screen.findByText('Filed')).toBeInTheDocument();
   });
 
+  async function approveWith(firstEmailApproval: boolean) {
+    const { user, router } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested })],
+      routes: { [`POST /v1/receipts/${R1}/approve`]: () => ok({ expense: { id: E1 }, receipt: plain(receipt(R1)), firstEmailApproval }, 201) },
+    });
+    await screen.findByLabelText(/Amount/);
+    await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
+    await user.click(screen.getByRole('button', { name: 'Approve and file' }));
+    await waitFor(() => expect(locationOf(router)).toBe(BASE));
+  }
+
+  it('MUT-1142: the first approved emailed receipt says so (the server flags it once)', async () => {
+    await approveWith(true);
+    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Forwarded from your email$/));
+  });
+
+  it('MUT-1142: an ordinary approval says Filed', async () => {
+    await approveWith(false);
+    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Filed$/));
+  });
+
   it('the last receipt goes back to the gallery', async () => {
     const { user, router } = portal(`${BASE}/${R1}`, {
       receipts: [receipt(R1, { suggested })],
