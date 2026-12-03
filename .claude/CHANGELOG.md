@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-03 — Help content: receipts and expenses (MUT-697, epic MUT-690) — UNTESTED in a browser
+- **What:** new `vat-on-expenses` (ar/en, cites the Tax Authority, no amount, points at the allocation number page); `keep-receipts-for-your-accountant` now relates only to pages that exist (`accountant-access` guide, `vat-on-expenses`). The how-to is the published guide `accountant-access` (cluster receipts).
+- **Waits:** `scan-a-receipt` and `log-expense-from-bank-text` need guide files from MUT-681 (Backlog); `share-period-with-accountant` is not the `accountant-access` guide (that is the invite; "Download a period" is not in a published guide). No page file was written for them (a how-to without its guide would clash with the guide catalog).
+- **Status:** drafts; `vat-on-expenses` cites a rule so needs a recorded review (MUT-698) to publish.
+- **QA:** `web-built.help.receipts-cluster` + spec; checks: `node --test scripts/prerender/__tests__/help.test.mjs howto.test.mjs`, `release-qa lint`.
+
 ## 2026-12-03 — Help content: the invoice documents cluster (MUT-696, epic MUT-690) — UNTESTED in a browser
 - **What:** six explainers in `src/content/help/pages/` (ar/en/he): `which-document-when`, `tax-invoice`, `tax-invoice-receipt`, `receipt`, `credit-note`, `payment-request`. Only documents the issuing code offers (TAX_INVOICE, TAX_INVOICE_RECEIPT, RECEIPT, CREDIT_NOTE, PAYMENT_REQUEST); behaviour taken from the portal's own strings (exempt dealers issue receipts and payment requests only; credit notes cap at the original and request no number; a receipt can't exceed what is owed). Arabic credit note is إشعار دائن (MUT-694 §2). The how-to is the published guide `issue-first-invoice` (MUT-678), reached from the topic list and `tax-invoice`.
 - **Status:** all `draft` (no recorded review); citesRule true so they cannot publish without one. No amount appears on these pages.

@@ -47,5 +47,5 @@
   ],
   "sources": [],
   "citesRule": false,
-  "related": ["scan-a-receipt", "share-period-with-accountant", "vat-on-expenses"]
+  "related": ["accountant-access", "vat-on-expenses"]
 }
