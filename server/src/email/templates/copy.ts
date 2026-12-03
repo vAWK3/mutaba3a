@@ -689,6 +689,10 @@ const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
     headline: `${name} הצטרפו אל ${profileName}`,
     intro: [],
     action: { label: `פתיחת ${profileName}`, href: link },
+  }),
+};
+
+/**
  * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
  * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
  * Counts only, never an amount (ADR-159). The footer is the accountant-notices category's way out.
