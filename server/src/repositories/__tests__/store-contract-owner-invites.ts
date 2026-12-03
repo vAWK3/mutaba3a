@@ -49,6 +49,8 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
 
   const accept = (store: LedgerStore, tokenDigest: string, user: UserRecord, minute = 5) => store.ownerInvites.accept({ tokenDigest, userId: user.id, userEmail: user.email, at: at(minute), requestId: 'req-accept' });
   const auditOf = async (store: LedgerStore, organizationId: string, action: string) => (await store.audit.listByOrganization(organizationId, 200)).filter((e) => e.action === action);
+  // The Postgres store also audits the creator's own OWNER grant when a profile is created; only the invite's grants count here.
+  const inviteGrantsOf = async (store: LedgerStore, organizationId: string) => (await auditOf(store, organizationId, 'membership.granted')).filter((e) => e.metadata?.via === 'invite');
   const ownersOf = async (store: LedgerStore, organizationId: string) => (await store.memberships.listOwnersOf([organizationId])).map((o) => o.userId);
 
   describe(`${name} LedgerStore owner invites contract (MUT-1098)`, () => {
@@ -62,11 +64,11 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
       const result = await accept(store, pending.tokenDigest!, partner);
       expect(result).toMatchObject({ kind: 'accepted', invite: { status: 'ACCEPTED', acceptedUserId: partner.id }, membership: { userId: partner.id, role: 'OWNER' }, endedAccountantGrantId: null });
       expect(await ownersOf(store, profile.id)).toContain(partner.id);
-      expect(await auditOf(store, profile.id, 'membership.granted')).toEqual([expect.objectContaining({ entityId: partner.id, metadata: expect.objectContaining({ role: 'OWNER', via: 'invite' }) })]);
+      expect(await inviteGrantsOf(store, profile.id)).toEqual([expect.objectContaining({ entityId: partner.id, metadata: expect.objectContaining({ role: 'OWNER', via: 'invite' }) })]);
       expect(await auditOf(store, profile.id, 'owner_invite.accepted')).toHaveLength(1);
       // A retry by the same person answers as the first did, and writes nothing more.
       expect(await accept(store, pending.tokenDigest!, partner, 6)).toMatchObject({ kind: 'already_accepted' });
-      expect(await auditOf(store, profile.id, 'membership.granted')).toHaveLength(1);
+      expect(await inviteGrantsOf(store, profile.id)).toHaveLength(1);
     });
 
     it('refuses an accept from any address but the invited one (AC5)', async () => {
@@ -263,7 +265,7 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
         const pending = await invited(store, creator, profile.id, lina.email);
         const results = await Promise.all([accept(store, pending.tokenDigest!, lina), accept(store, pending.tokenDigest!, lina)]);
         expect(results.map((r) => r.kind).sort()).toEqual(['accepted', 'already_accepted']);
-        expect(await auditOf(store, profile.id, 'membership.granted')).toHaveLength(1);
+        expect(await inviteGrantsOf(store, profile.id)).toHaveLength(1);
       });
 
       it('two accepts at the last seat of an over-subscribed profile: one wins (row lock)', async () => {
