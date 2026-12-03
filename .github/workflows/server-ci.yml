@@ -73,6 +73,9 @@ jobs:
         working-directory: .
         # The portal bundles the server's routes for local mode (MUT-286), so it resolves
         # @hono/zod-openapi and friends from server/node_modules.
+        # MUT-1033: built as deploy.sh builds it, Hebrew included.
+        env:
+          VITE_HEBREW_UI: 'true'
         run: |
           npm ci --no-audit --no-fund
           npm ci --prefix server --no-audit --no-fund

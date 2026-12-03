@@ -251,12 +251,13 @@
       "owed": "חובות פתוחים",
       "paid": "שולם",
       "spent": "הוצאות",
-      "clients": "לקוחות"
+      "clients": "לקוחות",
+      "firm": "עסק"
     },
     "deeper": {
       "label": "עוד ב-{destination}",
       "receivables": {
-        "label": "גבייה"
+        "label": "חובות פתוחים"
       },
       "conversions": {
         "label": "המרות מטבע"
@@ -271,7 +272,8 @@
         "profiles": "פרופילים",
         "account": "חשבון",
         "app": "האפליקציה",
-        "getStarted": "התחלה"
+        "getStarted": "התחלה",
+        "notifications": "התראות"
       },
       "endRow": "התנתקות או סגירת החשבון",
       "groups": {
@@ -532,6 +534,11 @@
       "preparing": "מכינים…",
       "downloadFailed": "לא ניתן להכין את ההורדה. נסו שוב.",
       "uploading": "עדיין בהעלאה",
+      "scan": {
+        "pending": "בודקים את הקובץ…",
+        "infected": "נחסם: ייתכן שהקובץ מזיק",
+        "failed": "לא הצלחנו לבדוק את הקובץ"
+      },
       "empty": {
         "title": "עדיין אין מסמכים בפרופיל הזה"
       }
@@ -584,6 +591,11 @@
           "tooLarge": "גודל הקבלה מוגבל ל-10 MB.",
           "uploadFailed": "העלאת הקבלה נכשלה. נסו שוב.",
           "downloadFailed": "לא ניתן להכין את ההורדה. נסו שוב.",
+          "scan": {
+            "pending": "בודקים את הקובץ…",
+            "infected": "נחסם: ייתכן שהקובץ מזיק",
+            "failed": "לא הצלחנו לבדוק את הקובץ"
+          },
           "deleteFailed": "לא ניתן להסיר את הקבלה. נסו שוב.",
           "badName": "לא ניתן להשתמש בשם הקובץ הזה. שנו את השם (בלי קווים נטויים ועד 200 תווים) ונסו שוב.",
           "remove": "הסרה",
@@ -1372,6 +1384,16 @@
         "other": "{count} קובצי קבלות לא הורדו, ולכן הם אינם בקובץ. נסו שוב מאוחר יותר כדי לכלול אותם.",
         "two": "{count} קובצי קבלות לא הורדו, ולכן הם אינם בקובץ. נסו שוב מאוחר יותר כדי לכלול אותם."
       },
+      "uncheckedReceipts": {
+        "one": "קבלה אחת עדיין בבדיקה, ולכן הקובץ שלה אינו בהורדה. נסו שוב בעוד כמה דקות.",
+        "two": "{count} קבלות עדיין בבדיקה, ולכן הקבצים שלהן אינם בהורדה. נסו שוב בעוד כמה דקות.",
+        "other": "{count} קבלות עדיין בבדיקה, ולכן הקבצים שלהן אינם בהורדה. נסו שוב בעוד כמה דקות."
+      },
+      "blockedReceipts": {
+        "one": "קבלה אחת נחסמה, ולכן הקובץ שלה אינו בהורדה.",
+        "two": "{count} קבלות נחסמו, ולכן הקבצים שלהן אינם בהורדה.",
+        "other": "{count} קבלות נחסמו, ולכן הקבצים שלהן אינם בהורדה."
+      },
       "cancelled": "ההורדה בוטלה. דבר לא נשמר.",
       "failed": "לא ניתן להוריד את הרשומות. דבר לא נשמר. נסו שוב.",
       "tooNew": "MTB3A עודכנה. טענו מחדש את הדף, ואז הורידו שוב.",
@@ -1796,6 +1818,13 @@
       "toSignIn": "חזרה להתחברות",
       "haveAccount": "כבר יש חשבון?",
       "signIn": "התחברות"
+    },
+    "deviceCheck": {
+      "back": "חזרה לאפליקציה"
+    },
+    "join": {
+      "invited": "בהזמנת רואה החשבון שלכם",
+      "apps": "אפליקציות"
     },
     "signup": {
       "title": "יצירת חשבון",
@@ -2297,7 +2326,8 @@
         "firms": "עסקים",
         "firmsCount": "עסקים · {count}",
         "you": "ההגדרות שלי",
-        "usage": "שימוש"
+        "usage": "שימוש",
+        "partners": "שותפים"
       },
       "signups": {
         "listLabel": "הרשמות הממתינות לבדיקה",
@@ -2515,6 +2545,8 @@
         "turnOffWithPasskey": "כיבוי עם מפתח גישה",
         "confirmOff": "{email} מאבד את {feature}.",
         "pendingRefused": "ההרשמה ממתינה לבדיקה. אשרו אותה תחילה.",
+        "partnerTermsAccepted": "תנאי השותפים אושרו {date}",
+        "partnerTermsNone": "תנאי השותפים לא אושרו",
         "tapAgain": "לחצו שוב לאישור עם מפתח הגישה.",
         "agent_access": {
           "label": "חיבור Claude",
@@ -2576,6 +2608,87 @@
         "notConfirmedSub": "השינויים יבקשו מפתח גישה.",
         "yourFeatures": "התכונות שלי"
       },
+      "partners": {
+        "range": {
+          "month": "החודש",
+          "quarter": "3 חודשים",
+          "year": "12 חודשים",
+          "custom": "מותאם"
+        },
+        "rangeLabel": "טווח",
+        "sourceLabel": "מקור",
+        "from": "מ-",
+        "to": "עד",
+        "badRange": "יש לבחור טווח שמסתיים אחרי תחילתו",
+        "sources": {
+          "all": "כל המקורות",
+          "PARTNER_LINK": "קישור",
+          "PROVISIONED": "נוצר על ידי רואה החשבון",
+          "PILOT": "פיילוט",
+          "OPERATOR": "ידני"
+        },
+        "status": {
+          "SIGNED_UP": "נרשם",
+          "PAYING": "משלם",
+          "EXPIRED": "פג תוקף",
+          "VOID": "בוטל"
+        },
+        "groups": {
+          "funnel": "משפך",
+          "revenue": "הכנסות"
+        },
+        "cols": {
+          "partner": "שותף",
+          "signedUp": "נרשמו",
+          "conversionPct": "% משלמים",
+          "inTrial": "ניסיון",
+          "everPaid": "שילמו",
+          "paidTwice": "תשלום שני",
+          "retained60": "נשארו 60 יום",
+          "churned": "הפסיקו",
+          "refunded": "הוחזר",
+          "revenue": "הכנסות נטו",
+          "earned": "עמלה",
+          "flags": "סימונים"
+        },
+        "total": "סה״כ",
+        "organic": "ללא שותף",
+        "removed": "חשבון שנמחק",
+        "flags": {
+          "sameCard": "אותו כרטיס",
+          "memberOverlap": "חבר משותף",
+          "burst": "יותר מ-10 בחודש",
+          "partnerPays": "השותף משלם"
+        },
+        "export": "ייצוא CSV",
+        "exportWithPasskey": "ייצוא CSV עם מפתח גישה",
+        "empty": "אין הפניות בתקופה הזו",
+        "terms": {
+          "title": "תנאי השותפים",
+          "version": "גרסה מ-{date}",
+          "draft": "טיוטה, לא בתוקף",
+          "inForce": "בתוקף מ-{date}",
+          "acceptances": "אושרו על ידי {count}",
+          "makeFinal": "סימון תנאי השותפים כסופיים",
+          "makeFinalWithPasskey": "סימון כסופי עם מפתח גישה",
+          "confirmFinal": "מעכשיו שותפים יוכלו לאשר את הגרסה הזו.",
+          "backToDraft": "החזרה לטיוטה",
+          "backToDraftWithPasskey": "החזרה לטיוטה עם מפתח גישה",
+          "confirmDraft": "שותפים אינם יכולים לאשר טיוטה.",
+          "accepted": "שותף אישר את הגרסה הזו, ולכן היא נשארת בתוקף."
+        },
+        "detail": {
+          "terms": "תנאים שאושרו",
+          "source": "מקור",
+          "referrals": "הפניות",
+          "joined": "הצטרף",
+          "firstPayment": "תשלום ראשון",
+          "newLink": "קישור חדש",
+          "created": "נוצר קישור חדש",
+          "undo": "ביטול פעולה",
+          "none": "אין הפניות בתקופה הזו"
+        }
+      },
       "noPasskey": {
         "banner": "שינויי מפעיל דורשים מפתח גישה. הוסיפו אחד ב-ההגדרות שלי › חשבון › מפתחות גישה, ואז חזרו לכאן.",
         "link": "הוספת מפתח גישה"
@@ -2620,12 +2733,14 @@
           "PERIOD_DOWNLOAD": "הורדות תקופה",
           "UNIFORM_FILE": "מבנה אחיד",
           "MCP_TOOL_CALL": "קריאות סוכנים",
-          "MAIL_SENT": "הודעות מייל"
+          "MAIL_SENT": "הודעות מייל",
+          "ACCOUNTANT_MESSAGE": "הודעות רואה חשבון"
         },
         "meter": {
           "documents": "מסמכים",
           "scans": "סריקות",
-          "ai_reads": "קריאות AI"
+          "ai_reads": "קריאות AI",
+          "acct_messages": "הודעות רואה חשבון"
         },
         "level": {
           "ok": "תקין",
@@ -2864,6 +2979,10 @@
         "label": "הצגה",
         "entries": "רשומות",
         "invoices": "חשבוניות"
+      },
+      "tabs": {
+        "clients": "לקוחות",
+        "partner": "שותפות"
       }
     },
     "shareLink": {
@@ -2989,6 +3108,29 @@
         "body": "כתבו אל {email} ונוסיף עוד."
       }
     },
+    "firmInvite": {
+      "title": "להצטרף אל {firm}?",
+      "line": "בתור {role} · בהזמנת {name}",
+      "lineNoName": "בתור {role}",
+      "join": "הצטרפות",
+      "notNow": "לא עכשיו",
+      "decline": "דחייה",
+      "signIn": "התחברות",
+      "name": "שם",
+      "password": "סיסמה",
+      "continue": "הבא",
+      "checking": "בודקים את ההזמנה…",
+      "wrongEmail": "ההזמנה הזו מיועדת ל-{masked}.",
+      "signOut": "התנתקות ומעבר להזמנה",
+      "gone": {
+        "expired": "תוקף ההזמנה פג. בקשו הזמנה חדשה.",
+        "used": "כבר נעשה שימוש בהזמנה הזו.",
+        "revoked": "ההזמנה בוטלה.",
+        "invalid": "ההזמנה אינה תקפה. בקשו הזמנה חדשה."
+      },
+      "full": "אין מקום פנוי ב-{firm}. פנו אל {name}.",
+      "fullNoName": "אין מקום פנוי ב-{firm}."
+    },
     "accountantPlan": {
       "name": "מסלול רואה חשבון · כרטסות לקוחות ללא הגבלה",
       "price": "{price} לחודש",
@@ -3024,7 +3166,8 @@
         "chip": {
           "active": "פעיל",
           "pending": "ממתין לאישור",
-          "expired": "פג תוקף"
+          "expired": "פג תוקף",
+          "left": "עזב"
         },
         "stop": "הפסקה",
         "stopAria": "הפסקת הגישה של {name}",
@@ -3039,7 +3182,8 @@
         "inviteAgainAria": "הזמנה מחדש ל-{name}",
         "stopped": "{name} כבר לא יכול לפתוח את «{profile}»",
         "cancelled": "ההזמנה ל-{name} בוטלה",
-        "revokeFailed": "הפעולה לא הצליחה. בדקו את החיבור ונסו שוב."
+        "revokeFailed": "הפעולה לא הצליחה. בדקו את החיבור ונסו שוב.",
+        "left": "עזב ב-{date}"
       },
       "invite": {
         "title": "הזמנת רואה חשבון",
@@ -3165,8 +3309,7 @@
         "office_not_found": "אין עסק ב-Malafat בכתובת הזו.",
         "identityElsewhere": "חשבון Malafat הזה כבר מחובר לחשבון אחר ב-MTB3A.",
         "emailTaken": "כבר קיים חשבון ב-MTB3A עם כתובת הדוא״ל הזו. היכנסו אליו כדי לחבר את Malafat.",
-        "unreachable": "אין חיבור ל-MTB3A. בדקו את החיבור ונסו שוב.",
-        "twoFactorLink": "חיבור Malafat עדיין אינו זמין. היכנסו עם סיסמה."
+        "unreachable": "אין חיבור ל-MTB3A. בדקו את החיבור ונסו שוב."
       },
       "consent": {
         "title": "ברוכים הבאים",
@@ -3216,6 +3359,43 @@
         "OWNER": "בעלים",
         "BOOKKEEPER": "מנהל את הספרים",
         "SUBMITTER": "מגיש הוצאות"
+      },
+      "firmRole": {
+        "OWNER": "בעלים",
+        "BOOKKEEPER": "מנהל חשבונות",
+        "SUBMITTER": "מגיש הוצאות"
+      },
+      "invited": "הוזמן",
+      "invite": "הזמנה",
+      "email": "דוא״ל",
+      "roleLabel": "תפקיד",
+      "send": "שליחת הזמנה",
+      "sent": "ההזמנה נשלחה אל {email}",
+      "expires": "בתוקף עד {date}",
+      "done": "סיום",
+      "seats": "{n} מתוך {max}",
+      "invitedUntil": "הוזמן · בתוקף עד {date}",
+      "invitedExpired": "הוזמן · פג תוקף",
+      "resend": "שליחה חוזרת",
+      "revoke": "ביטול ההזמנה",
+      "revokeAsk": "ביטול ההזמנה של {name}?",
+      "remove": "הסרה",
+      "removeAsk": "להסיר את {name}?",
+      "leave": "עזיבת העסק",
+      "leaveAsk": "לעזוב את העסק הזה?",
+      "lastOwner": "בעלים אחרונים",
+      "saved": "נשמר",
+      "undo": "ביטול פעולה",
+      "failed": "אין חיבור ל-MTB3A. בדקו את החיבור ונסו שוב.",
+      "rateLimited": {
+        "one": "יותר מדי הזמנות. נסו שוב בעוד דקה.",
+        "two": "יותר מדי הזמנות. נסו שוב בעוד {count} דקות.",
+        "other": "יותר מדי הזמנות. נסו שוב בעוד {count} דקות."
+      },
+      "limit": {
+        "title": "מסלול Firm כולל {max} חברים",
+        "line": "הגעתם למגבלה: {n} מתוך {max}",
+        "revoke": "ביטול הזמנה"
       }
     },
     "viaMalafat": "דרך {malafat}",
@@ -3267,7 +3447,7 @@
       "offDone": "הסיכום החודשי כבוי.",
       "onButton": "הפעלה מחדש",
       "onDone": "הסיכום החודשי פעיל.",
-      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לכבות אותו ב-אני › חשבון."
+      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לכבות אותו ב-אני › התראות."
     },
     "offerMail": {
       "offAsk": "להפסיק לקבל הצעות מ-MTB3A?",
@@ -3890,6 +4070,15 @@
           "ACCOUNTANT": "PDF",
           "CSV": "CSV"
         },
+        "pick": {
+          "range": "טווח",
+          "prevYear": "השנה הקודמת",
+          "nextYear": "השנה הבאה",
+          "months": "חודשי {year}",
+          "from": "מ-",
+          "to": "עד",
+          "reversed": "תאריך ההתחלה מאוחר מתאריך הסיום"
+        },
         "period": "תקופה",
         "currency": "מטבע",
         "language": "שפת דף החשבון",
@@ -4234,7 +4423,8 @@
         "waiting": "בהמתנה",
         "sent": "נשלח הכול",
         "filed": "הוגש"
-      }
+      },
+      "viaLink": "דרך הקישור שלכם"
     },
     "accountantChannel": {
       "code": {
@@ -4298,7 +4488,7 @@
       "title": "מע״מ · {period}",
       "done": "סיום",
       "confirm": "אישור",
-      "ask": "בקשת עוד",
+      "ask": "בקשת קבלות חסרות",
       "note": "הערה",
       "col": "מע״מ",
       "unset": "תקופת מע״מ",
@@ -4307,7 +4497,7 @@
       "openAria": "תקופת מע״מ: {profile}",
       "states": {
         "OPEN": "ממתין למסמכים",
-        "CLIENT_DONE": "הלקוח העביר הכול",
+        "CLIENT_DONE": "מוכן",
         "CONFIRMED": "הוגש",
         "MORE_NEEDED": "נדרש עוד"
       },
@@ -4321,7 +4511,7 @@
         "all": "הכול",
         "waiting": "בהמתנה",
         "filed": "הוגש",
-        "sent": "נשלח הכול"
+        "sent": "מוכן"
       },
       "period": {
         "label": "תקופת מע״מ",
@@ -4329,7 +4519,10 @@
         "MONTHLY": "חודשי",
         "YEARLY": "שנתי",
         "NONE": "ללא"
-      }
+      },
+      "count": "קבלות שהתבקשו",
+      "preview": "מה שבעל הפרופיל יקבל",
+      "askLimit": "כבר ביקשתם פעמיים לתקופה הזו."
     },
     "bills": {
       "tab": "חשבוניות ספקים",
@@ -4516,6 +4709,677 @@
       "invalid": "בדקו את המספר",
       "failed": "השמירה נכשלה. נסו שוב.",
       "saved": "נשמר"
+    },
+    "partner": {
+      "yourLink": "הקישור שלכם",
+      "copy": "העתקת הקישור",
+      "copied": "הועתק",
+      "copyManual": "הקישו {key}+C",
+      "qr": "קוד QR",
+      "downloadQr": "הורדת קוד QR",
+      "copyMessage": "העתקת ההודעה",
+      "share": "שיתוף",
+      "close": "סגירה",
+      "counts": {
+        "signedUp": "נרשמו",
+        "inTrial": "בתקופת ניסיון",
+        "payingNow": "משלמים כעת",
+        "everPaid": "שילמו אי פעם",
+        "stopped": "הפסיקו"
+      },
+      "status": {
+        "signedUp": "נרשם",
+        "inTrial": "בתקופת ניסיון",
+        "paying": "משלם",
+        "stopped": "הפסיק"
+      },
+      "cols": {
+        "client": "לקוח",
+        "status": "סטטוס",
+        "joined": "הצטרף"
+      },
+      "others": {
+        "one": "ועוד אחד",
+        "two": "ועוד {count}",
+        "other": "ועוד {count}"
+      },
+      "empty": "עדיין לא הצטרפו דרך הקישור שלכם",
+      "terms": {
+        "title": "תנאי השותפים",
+        "updated": "תנאים מעודכנים",
+        "version": "גרסת {month}",
+        "read": "קריאת התנאים",
+        "accept": "אישור התנאים",
+        "notFinal": "עדיין לא בתוקף"
+      },
+      "error": {
+        "notSaved": "לא נשמר. נסו שוב.",
+        "load": "הטעינה נכשלה."
+      },
+      "retry": "נסו שוב",
+      "message": "ממליצים על MTB3A לרישום ההוצאות וההכנסות של העסק.\nלהרשמה: {link}"
+    },
+    "reminders": {
+      "notif": {
+        "periodEnded": {
+          "v1": {
+            "title": "התקופה {period} הסתיימה",
+            "body": {
+              "one": "קבלה אחת לסידור · עד {date}",
+              "two": "{count} קבלות לסידור · עד {date}",
+              "other": "{count} קבלות לסידור · עד {date}"
+            }
+          },
+          "v2": {
+            "title": "מה שנשאר ב-{period}",
+            "body": {
+              "one": "קבלה אחת לסידור · עד {date}",
+              "two": "{count} קבלות לסידור · עד {date}",
+              "other": "{count} קבלות לסידור · עד {date}"
+            }
+          },
+          "v3": {
+            "title": {
+              "one": "קבלה אחת לסידור",
+              "two": "{count} קבלות לסידור",
+              "other": "{count} קבלות לסידור"
+            },
+            "body": "התקופה {period} הסתיימה · עד {date}"
+          }
+        },
+        "periodComplete": {
+          "v1": {
+            "title": "התקופה {period} הושלמה",
+            "body": "מוכנה לשליחה לרואה החשבון"
+          },
+          "v2": {
+            "title": "{period}: אין מה לסדר",
+            "body": "אפשר לשלוח אותה לרואה החשבון"
+          },
+          "v3": {
+            "title": "התקופה {period} מוכנה לשליחה",
+            "body": "לרואה החשבון בנגיעה אחת"
+          }
+        },
+        "periodClosing": {
+          "v1": {
+            "title": "להעברה לרואה החשבון עד {day}",
+            "body": {
+              "one": "{period}: קבלה אחת לסידור",
+              "two": "{period}: {count} קבלות לסידור",
+              "other": "{period}: {count} קבלות לסידור"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "קבלה אחת לסידור",
+              "two": "{count} קבלות לסידור",
+              "other": "{count} קבלות לסידור"
+            },
+            "body": "להעברה לרואה החשבון עד {day} · {period}"
+          },
+          "v3": {
+            "title": "{period}: עד {day}",
+            "body": {
+              "one": "קבלה אחת לסידור",
+              "two": "{count} קבלות לסידור",
+              "other": "{count} קבלות לסידור"
+            }
+          }
+        },
+        "periodEndedFirm": {
+          "v1": {
+            "title": "תקופה {period}",
+            "body": {
+              "one": "רשומה אחת ללא קבלה · עד {date}",
+              "two": "{count} רשומות ללא קבלה · עד {date}",
+              "other": "{count} רשומות ללא קבלה · עד {date}"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "רשומה אחת ללא קבלה",
+              "two": "{count} רשומות ללא קבלה",
+              "other": "{count} רשומות ללא קבלה"
+            },
+            "body": "תקופה {period} · עד {date}"
+          }
+        },
+        "periodClosingFirm": {
+          "v1": {
+            "title": "תקופה {period} מסתיימת {day}",
+            "body": {
+              "one": "רשומה אחת ללא קבלה",
+              "two": "{count} רשומות ללא קבלה",
+              "other": "{count} רשומות ללא קבלה"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "רשומה אחת ללא קבלה",
+              "two": "{count} רשומות ללא קבלה",
+              "other": "{count} רשומות ללא קבלה"
+            },
+            "body": "{period}: עד {date}"
+          }
+        },
+        "periodMulti": {
+          "v1": {
+            "title": {
+              "one": "תקופה אחת השבוע",
+              "two": "{count} תקופות השבוע",
+              "other": "{count} תקופות השבוע"
+            },
+            "body": "לסידור ביותר מפרופיל אחד"
+          },
+          "v2": {
+            "title": "יותר מפרופיל אחד ממתין",
+            "body": {
+              "one": "תקופה אחת השבוע",
+              "two": "{count} תקופות השבוע",
+              "other": "{count} תקופות השבוע"
+            }
+          }
+        },
+        "periodStale": {
+          "v1": {
+            "title": "עד {date}",
+            "body": "{period} · כדאי לבדוק מה נשאר"
+          },
+          "v2": {
+            "title": "להעברה לרואה החשבון עד {date}",
+            "body": "{period} · בדקו מה נשאר לסידור"
+          },
+          "v3": {
+            "title": "המועד של רואה החשבון מתקרב",
+            "body": "{period} · {date}"
+          }
+        },
+        "receiptsRead": {
+          "v1": {
+            "title": {
+              "one": "קבלה אחת לבדיקה",
+              "two": "{count} קבלות לבדיקה",
+              "other": "{count} קבלות לבדיקה"
+            },
+            "body": "הסכום והתאריך כבר מולאו"
+          },
+          "v2": {
+            "title": {
+              "one": "קבלה אחת ממתינה לבדיקה",
+              "two": "{count} קבלות ממתינות לבדיקה",
+              "other": "{count} קבלות ממתינות לבדיקה"
+            },
+            "body": "בדיקה קצרה והן מסודרות"
+          },
+          "v3": {
+            "title": "קבלות שנקראו",
+            "body": {
+              "one": "קבלה אחת לבדיקה",
+              "two": "{count} קבלות לבדיקה",
+              "other": "{count} קבלות לבדיקה"
+            }
+          }
+        },
+        "bankTexts": {
+          "v1": {
+            "title": {
+              "one": "תשלום אחד בכרטיס לא סודר",
+              "two": "{count} תשלומים בכרטיס לא סודרו",
+              "other": "{count} תשלומים בכרטיס לא סודרו"
+            },
+            "body": "מהודעות הבנק ששיתפתם"
+          },
+          "v2": {
+            "title": {
+              "one": "תשלום אחד בכרטיס לסידור",
+              "two": "{count} תשלומים בכרטיס לסידור",
+              "other": "{count} תשלומים בכרטיס לסידור"
+            },
+            "body": "הפרטים עדיין טריים"
+          },
+          "v3": {
+            "title": "תשלומים מהודעות הבנק",
+            "body": {
+              "one": "תשלום אחד בכרטיס ממתין לסידור",
+              "two": "{count} תשלומים בכרטיס ממתינים לסידור",
+              "other": "{count} תשלומים בכרטיס ממתינים לסידור"
+            }
+          }
+        },
+        "quietStretch": {
+          "v1": {
+            "title": "לא נרשם דבר מאז {since}",
+            "body": "מספיק לצלם את הקבלה"
+          },
+          "v2": {
+            "title": "רישום אחרון: {since}",
+            "body": "צילום קבלה מספיק לכל תשלום לעבודה"
+          },
+          "v3": {
+            "title": "היו תשלומים לעבודה מאז {since}?",
+            "body": "מספיק לצלם את הקבלה"
+          }
+        },
+        "moneyOwed": {
+          "v1": {
+            "title": {
+              "one": "חובות פתוחים: לקוח אחד באיחור",
+              "two": "חובות פתוחים: {count} לקוחות באיחור",
+              "other": "חובות פתוחים: {count} לקוחות באיחור"
+            },
+            "body": "הפרטים בחובות פתוחים"
+          },
+          "v2": {
+            "title": {
+              "one": "לקוח אחד באיחור",
+              "two": "{count} לקוחות באיחור",
+              "other": "{count} לקוחות באיחור"
+            },
+            "body": "הוותיק ביותר באיחור של {oldest}"
+          },
+          "v3": {
+            "title": "חובות פתוחים ממתינים לגבייה",
+            "body": {
+              "one": "לקוח אחד באיחור",
+              "two": "{count} לקוחות באיחור",
+              "other": "{count} לקוחות באיחור"
+            }
+          }
+        },
+        "accountantAccepted": {
+          "v1": {
+            "title": "רואה החשבון אישר את ההזמנה",
+            "body": "הפרופיל הזה גלוי לו לקריאה בלבד"
+          },
+          "v2": {
+            "title": "רואה החשבון הצטרף",
+            "body": "לקריאה בלבד. הסרת הגישה בשיתוף"
+          },
+          "v3": {
+            "title": "ההזמנה אושרה",
+            "body": "רואה החשבון יכול לצפות בפרופיל הזה"
+          }
+        },
+        "accountantAsks": {
+          "v1": {
+            "title": "רואה החשבון מבקש קבלות",
+            "body": "{period}"
+          },
+          "v2": {
+            "title": "בקשה מרואה החשבון · {period}",
+            "body": "קבלות שהתבקשו: {count}"
+          },
+          "v3": {
+            "title": "קבלות ל-{period}",
+            "body": "התבקשו: {count}"
+          }
+        },
+        "dailyCheckin": {
+          "v1": {
+            "title": "יש משהו לרשום מהיום?",
+            "body": "מספיק לצלם את הקבלה"
+          },
+          "v2": {
+            "title": "היה היום תשלום לעבודה?",
+            "body": "רשמו אותו כל עוד הקבלה בהישג יד"
+          },
+          "v3": {
+            "title": "דקה לספרים של היום",
+            "body": "יש משהו לרשום, או שהיום אין?"
+          }
+        },
+        "appLock": {
+          "v1": {
+            "title": "MTB3A",
+            "body": "תזכורת לגבי הספרים שלכם"
+          },
+          "v2": {
+            "title": "MTB3A",
+            "body": "משהו ממתין בספרים שלכם"
+          }
+        },
+        "actions": {
+          "log": "רישום",
+          "nothingToday": "היום אין",
+          "later": "מאוחר יותר היום",
+          "fewer": "פחות כאלה",
+          "off": "כיבוי"
+        }
+      },
+      "ask": {
+        "title": "תזכורת לפני ה-{day}?",
+        "body": "כשתקופה מסתיימת ונשאר משהו לסידור",
+        "yes": "כן, להזכיר",
+        "notNow": "לא עכשיו"
+      },
+      "unit": {
+        "days": {
+          "one": "יום אחד",
+          "two": "יומיים",
+          "other": "{count} ימים"
+        }
+      },
+      "settings": {
+        "page": "התראות",
+        "phoneGroup": "תזכורות בטלפון",
+        "phones": {
+          "one": "פעיל בטלפון אחד",
+          "two": "פעיל ב-{count} טלפונים",
+          "other": "פעיל ב-{count} טלפונים"
+        },
+        "noPhone": "אין טלפון",
+        "kind": {
+          "periodDate": "המועד של רואה החשבון",
+          "receiptsRead": "קבלות לבדיקה",
+          "bankTexts": "הודעות בנק",
+          "quietDays": "ימים ללא רישום",
+          "owed": "לקוחות באיחור"
+        },
+        "bestTime": {
+          "label": "השעה המתאימה",
+          "learn": "ש-MTB3A ילמד לבד",
+          "morning": "בבקרים",
+          "afternoon": "בצהריים",
+          "evening": "בערבים"
+        },
+        "daysOff": "ימים ללא תזכורות",
+        "emailGroup": "דוא״ל",
+        "checkinGroup": "שאלה יומית",
+        "neverAsked": "ההתראות כבויות",
+        "turnOn": "הפעלה",
+        "offline": "אין חיבור",
+        "saveFailed": "השמירה נכשלה. נסו שוב."
+      }
+    },
+    "rhythm": {
+      "title": "באיזו תדירות רואה החשבון צריך את הנתונים?",
+      "monthly": "כל חודש",
+      "bimonthly": "כל חודשיים",
+      "yearly": "פעם בשנה",
+      "unsure": "עוד לא ידוע",
+      "day": "עד איזה יום בחודש הבא?",
+      "save": "שמירה",
+      "later": "מאוחר יותר",
+      "row": "לוח הזמנים של רואה החשבון",
+      "value": "{rhythm} · עד ה-{day}",
+      "setBy": "נקבע על ידי {accountant}",
+      "saveFailed": "השמירה נכשלה. נסו שוב."
+    },
+    "period": {
+      "closing": {
+        "title": "התקופה {period} מסתיימת {day}",
+        "body": {
+          "one": "קבלה אחת לסידור",
+          "two": "{count} קבלות לסידור",
+          "other": "{count} קבלות לסידור"
+        }
+      },
+      "ended": {
+        "title": "התקופה {period} הסתיימה",
+        "body": {
+          "one": "קבלה אחת לסידור · עד {date}",
+          "two": "{count} קבלות לסידור · עד {date}",
+          "other": "{count} קבלות לסידור · עד {date}"
+        }
+      },
+      "complete": {
+        "title": "התקופה {period} הושלמה",
+        "body": {
+          "one": "הוצאה אחת · עם קבלה: {withReceipt}",
+          "two": "{count} הוצאות · עם קבלה: {withReceipt}",
+          "other": "{count} הוצאות · עם קבלה: {withReceipt}"
+        }
+      },
+      "sent": {
+        "title": "נשלח אל {accountant}",
+        "body": "ממתין לרואה החשבון"
+      },
+      "confirmed": {
+        "title": "התקופה {period} אושרה",
+        "body": "אושר על ידי {accountant}"
+      },
+      "asks": {
+        "title": "{accountant} מבקש קבלות",
+        "body": {
+          "one": "קבלה אחת · {period}",
+          "two": "{count} קבלות · {period}",
+          "other": "{count} קבלות · {period}"
+        },
+        "note": "„{note}”"
+      },
+      "stale": {
+        "title": "עד {date}",
+        "body": "{period} · כדאי לבדוק מה נשאר"
+      },
+      "firm": {
+        "title": "תקופה {period}",
+        "body": {
+          "one": "רשומה אחת ללא קבלה · עד {date}",
+          "two": "{count} רשומות ללא קבלה · עד {date}",
+          "other": "{count} רשומות ללא קבלה · עד {date}"
+        }
+      },
+      "action": {
+        "file": "סידור מה שנשאר",
+        "send": "שליחה לרואה החשבון",
+        "sendAsIs": "שליחה כמו שהיא",
+        "sendAgain": "שליחה חוזרת",
+        "dontHave": "אין לי אותן"
+      },
+      "offline": "אין חיבור · יישלח כשהחיבור יחזור",
+      "failed": "השליחה נכשלה. נסו שוב."
+    },
+    "invite": {
+      "title": "לאפשר לרואה החשבון לראות את {period}",
+      "body": "לקריאה בלבד",
+      "action": {
+        "invite": "הזמנה",
+        "notNow": "לא עכשיו",
+        "none": "אין לי רואה חשבון"
+      },
+      "pending": "ממתין לאישור של {accountant}",
+      "download": "הורדת התקופה"
+    },
+    "backoff": {
+      "title": "התזכורות האלה מועילות?",
+      "keep": "להשאיר",
+      "fewer": "פחות",
+      "off": "כיבוי",
+      "toastFewer": "מעכשיו פחות",
+      "toastOff": "כובו"
+    },
+    "checkin": {
+      "sheet": {
+        "title": "סוף היום: יש משהו לרשום?",
+        "why": "כשרושמים באותו יום, הקבלה עדיין בהישג יד",
+        "on": "הפעלה",
+        "notNow": "לא עכשיו"
+      },
+      "time": "שעה",
+      "days": "ימים",
+      "daysDefault": "א׳–ה׳",
+      "email": "גם בדוא״ל",
+      "portal": {
+        "title": "שאלה יומית בדוא״ל?",
+        "body": "יש משהו לרשום מהיום?",
+        "on": "הפעלה",
+        "notNow": "לא עכשיו"
+      },
+      "mail": {
+        "subject": {
+          "v1": "יש משהו לרשום מהיום?",
+          "v2": "היה היום תשלום לעבודה?",
+          "v3": "דקה לספרים של היום"
+        },
+        "lead": "רשמו את ההוצאה של היום כל עוד הקבלה בהישג יד.",
+        "button": "רישום הוצאה"
+      },
+      "denied": {
+        "title": "ההתראות של MTB3A כבויות",
+        "open": "פתיחת ההגדרות",
+        "email": "או בדוא״ל"
+      },
+      "emailSwitch": "בדוא״ל",
+      "weekday": {
+        "sun": "א׳",
+        "mon": "ב׳",
+        "tue": "ג׳",
+        "wed": "ד׳",
+        "thu": "ה׳",
+        "fri": "ו׳",
+        "sat": "ש׳"
+      }
+    },
+    "mailPrefs": {
+      "kind": {
+        "accountantNotices": "הודעות מרואה החשבון",
+        "periodNotices": "תקופות",
+        "monthlySummary": "סיכום חודשי",
+        "dailyCheckin": "שאלה יומית"
+      },
+      "unsubscribed": "הוסר מהרשימה",
+      "turnBackOn": "הפעלה מחדש",
+      "footer": "הפסקת הודעות הדוא״ל האלה",
+      "accepted": {
+        "subject": "{accountant} אישר את ההזמנה"
+      },
+      "asks": {
+        "subject": "{accountant} מבקש קבלות ל-{period}",
+        "button": "הוספת הקבלות"
+      },
+      "ready": {
+        "subject": "התקופה {period} התקבלה מ-{profile}",
+        "lead": {
+          "one": "הוצאה אחת · עם קבלה: {withReceipt}",
+          "two": "{count} הוצאות · עם קבלה: {withReceipt}",
+          "other": "{count} הוצאות · עם קבלה: {withReceipt}"
+        },
+        "button": "פתיחת {period}"
+      },
+      "ended": {
+        "subject": "התקופה {period} הסתיימה",
+        "button": "סידור מה שנשאר"
+      },
+      "off": {
+        "done": "הודעות הדוא״ל האלה לא יישלחו עוד"
+      }
+    },
+    "tips": {
+      "scan": {
+        "title": "הקבלה נשמרת עם ההוצאה",
+        "body": "הסריקה קוראת את הסכום והתאריך מתוך התמונה"
+      },
+      "bankTexts": {
+        "title": "תשלומים בכרטיס, בלי להקליד",
+        "body": "שתפו הודעת בנק עם MTB3A"
+      },
+      "portal": {
+        "title": "חודשיים נבדקים בקלות על מסך גדול",
+        "body": "הספרים שלכם ב-{host}"
+      },
+      "showMe": "איך עושים את זה",
+      "notNow": "לא עכשיו"
+    },
+    "mailCategory": {
+      "offAsk": "לכבות את „{kind}”?",
+      "offButton": "כיבוי",
+      "offDone": "כובה: {kind}",
+      "onButton": "הפעלה מחדש",
+      "onDone": "הופעל: {kind}",
+      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לשנות זאת ב-אני › התראות."
+    },
+    "emailIn": {
+      "title": "קבלות בדוא״ל",
+      "firstApproved": "הועבר מהדוא״ל שלכם",
+      "switch": "קליטת קבלות בדוא״ל",
+      "off": "כבוי",
+      "featureLine": "פשוט להעביר.",
+      "addressLabel": "כתובת לקבלות",
+      "landsIn": "נכנס לרשימת «לבדיקה».",
+      "count": "{used} מתוך {cap} החודש",
+      "lastReceived": "התקבל לאחרונה {date}",
+      "lastReceivedCount": "התקבל לאחרונה {date} · {count}",
+      "open": "קבלות בדוא״ל, {line}, פתיחה",
+      "atCap": "הגעתם למגבלה של החודש",
+      "atCapUntil": "הגעתם למגבלה של החודש · מתחדשת {date}",
+      "heldCount": "{n} ממתינים עד {date}",
+      "paidOnly": "במסלולים בתשלום",
+      "senders": "הכתובות שלכם",
+      "sendersFor": "כתובות עבור «{profile}»",
+      "accountEmail": "דוא״ל החשבון",
+      "verified": "מאומת",
+      "pending": "ממתין לאישור",
+      "pendingHint": "קודם יש לאמת את הכתובת, ואז לשלוח שוב מ-Gmail.",
+      "expired": "תוקף הקישור פג",
+      "paused": "מושהה",
+      "pausedReadOnly": "«{profile}» לקריאה בלבד",
+      "pausedNoAccess": "אין גישה אל «{profile}»",
+      "chooseProfile": "בחירת פרופיל",
+      "profile": "פרופיל",
+      "addedBy": "נוסף על ידי {name}",
+      "resend": "שליחת הקישור שוב",
+      "resendLimited": "נסו שוב בעוד רגע",
+      "remove": "הסרה",
+      "removed": "{email} הוסר",
+      "undo": "ביטול פעולה",
+      "add": "הוספת כתובת",
+      "emailField": "דוא״ל",
+      "sendLink": "שליחת קישור",
+      "sending": "שולחים…",
+      "linkSent": "הקישור נשלח אל {email}",
+      "invalid": "בדקו את הכתובת.",
+      "alreadyListed": "הכתובת כבר ברשימה.",
+      "sendFailed": "השליחה נכשלה.",
+      "taken": "הכתובת הזו כבר שייכת לחשבון אחר.",
+      "refused": "יש להשתמש בכתובת שנקראת על ידיכם.",
+      "maxSenders": "עד {max} כתובות",
+      "cancel": "ביטול",
+      "recent": "הודעות אחרונות",
+      "recentEmpty": "עדיין אין הודעות.",
+      "autoTag": "אוטומטי",
+      "outcome": {
+        "to_review": "לבדיקה",
+        "processing": "מוסיפים…",
+        "duplicate": "כבר קיים",
+        "held": "ממתין עד {date}",
+        "hold_ended": "לא נוסף · ההמתנה הסתיימה",
+        "no_receipt": "אין בה קבלה",
+        "not_a_purchase": "לא קבלה"
+      },
+      "ignored": "{n} קבצים לא נוספו",
+      "gmailAsk": "Gmail מבקש לאשר העברה מ-{email}",
+      "gmailConfirm": "אישור ב-Gmail",
+      "loadFailed": "הטעינה נכשלה.",
+      "retry": "נסו שוב",
+      "fromEmail": "מהדוא״ל",
+      "fromLine": "מהדוא״ל · {date}",
+      "verify": {
+        "confirming": "מאמתים…",
+        "confirmed": "אומת · {email} ← {profile}",
+        "expired": "תוקף הקישור פג. בקשו קישור חדש באפליקציה.",
+        "already": "הכתובת הזו כבר אומתה.",
+        "inUse": "הכתובת הזו כבר שייכת לחשבון אחר.",
+        "notActive": "הקישור הזה כבר לא פעיל",
+        "failed": "האימות נכשל.",
+        "open": "פתיחת MTB3A",
+        "retry": "נסו שוב"
+      },
+      "cardClose": "סגירה"
+    },
+    "securityAlert": {
+      "locked_out": "החשבון ננעל אחרי כמה ניסיונות התחברות שגויים · {when}",
+      "two_factor_failed": "הסיסמה הוזנה עם כמה קודי אימות דו-שלבי שגויים · {when}",
+      "new_device": "התחברות חדשה: {device} · {when}",
+      "two_factor_off": "האימות הדו-שלבי כובה · {when}",
+      "two_factor_reset": "האימות הדו-שלבי אופס · {when}",
+      "tax_authority_connected": "«{profile}» חובר לרשות המסים · {when}",
+      "tax_authority_disconnected": "החיבור של «{profile}» לרשות המסים נותק · {when}",
+      "tax_authority_refresh_refused": "רשות המסים דחתה את החיבור של «{profile}» · {when}",
+      "unnamedDevice": "מכשיר חדש",
+      "unnamedProfile": "העסק שלכם",
+      "changePassword": "שינוי סיסמה",
+      "itWasMe": "זה הייתי אני"
     }
   }
 }

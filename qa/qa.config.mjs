@@ -128,7 +128,7 @@ export default {
         '!src/hosted/components/MonthlySummarySwitchRow.tsx', '!src/hosted/pages/mail-off/**',
         // MUT-759: the pilot needs a real pilot grant, its Welcome flag and the usage firsts on the live API: portal-selfservice's.
         '!src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx', '!src/hosted/data/{pilot,pilotQueries,usageLines}.ts', '!src/hosted/session/pilotWelcomeOffer.ts', '!src/hosted/shell/{PilotMilestones,PilotWelcomeOpener}.tsx'],
-      // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build leaves it unset until MUT-1033.
+      // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build sets it too (MUT-1033).
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
       baseURL: 'http://127.0.0.1:5175',
