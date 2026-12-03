@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.240.0-partner
+  version: 1.241.0-mut578
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12985,6 +12985,10 @@ components:
           type: string
           maxLength: 256
           description: "A share link’s download: the viewer token its ticket was minted with."
+        returnTo:
+          type: string
+          maxLength: 512
+          description: "Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path."
       required:
         - ticket
     StatementPdfRequest:
@@ -35053,6 +35057,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        "303":
+          description: "A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578)"
         "404":
           description: NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE
           content:
