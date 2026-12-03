@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.256.0-mut1103
+  version: 1.257.0-mut1103
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3393,6 +3393,12 @@ components:
               - sat
         timezone:
           type: string
+        enabled:
+          type: boolean
+        phones:
+          type: integer
+        offerDue:
+          type: boolean
       required:
         - push
         - email
@@ -25814,7 +25820,7 @@ paths:
       tags:
         - Reminders
       summary: Your daily check-in (MUT-1002)
-      description: "Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002."
+      description: "Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002. MUT-1004 (since 1.255.0): also `enabled` (the operator’s DAILY_CHECKIN_ENABLED) and `phones` (live phones) and `offerDue` (show the portal's one-time offer)."
       security:
         - session: []
         - deviceSession: []

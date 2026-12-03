@@ -204,3 +204,40 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     await expect(page.getByRole('link', { name: 'Compare months in Reports' })).toHaveAttribute('href', `/p/${OFFICE_A}/reports`);
   });
 });
+
+test('Home offers the daily check-in by email once, calmly: Turn on, or Not now (MUT-1004)', { tag: '@portal.home.checkin-offer' }, async ({ page, step }) => {
+  const api = world({ dailyCheckin: { offerDue: true, timesShown: 1 }, mailPrefs: {} });
+
+  await step('Open home when the server says the offer is due: one calm card, no totals', async () => {
+    await api.open(page, HOME);
+    const card = page.getByRole('region', { name: 'A daily check-in by email?' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Anything to log from today?');
+    await expect(card.getByRole('button', { name: 'Turn on' })).toBeVisible();
+  });
+
+  await step('Turn on: the email goes on at the default time, the ask is answered, the card is gone', async () => {
+    await page.getByRole('region', { name: 'A daily check-in by email?' }).getByRole('button', { name: 'Turn on' }).click();
+    await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
+    expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/).map((c) => c.body)).toEqual([{ email: true }]);
+    expect(api.last('POST', /^\/v1\/me\/prompts\/dailyCheckin\/answer$/)?.body).toEqual({ answer: 'accept' });
+  });
+});
+
+test('Not now hides the check-in offer; it is not asked for at all when it is not due (MUT-1004)', { tag: '@portal.home.checkin-not-now' }, async ({ page, step }) => {
+  await step('Press Not now: the ask is answered later and no setting changes', async () => {
+    const api = world({ dailyCheckin: { offerDue: true }, mailPrefs: {} });
+    await api.open(page, HOME);
+    await page.getByRole('region', { name: 'A daily check-in by email?' }).getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/me\/prompts\/dailyCheckin\/answer$/)?.body).toEqual({ answer: 'later' });
+    expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/)).toHaveLength(0);
+  });
+
+  await step('Not due (already on, or too early): no card', async () => {
+    await world({ dailyCheckin: { offerDue: false } }).open(page, HOME);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'A daily check-in by email?' })).toHaveCount(0);
+  });
+});
+

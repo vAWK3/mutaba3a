@@ -597,6 +597,8 @@ export interface FakeApiSeed {
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
    */
   receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
+  /** MUT-1004: GET|PUT /v1/me/reminders/daily-checkin and the soft ask; absent = a server without them (no group, no card). */
+  dailyCheckin?: { email?: boolean; time?: string; days?: string[]; phones?: number; offerDue?: boolean; enabled?: boolean; timesShown?: number };
   /** MUT-615: GET|PUT /v1/me/mail-prefs and the monthly summary switch; absent = a server without them (the Email group stays hidden). */
   mailPrefs?: { accountantNotices?: boolean; periodNotices?: boolean; dailyCheckin?: boolean; monthlySummary?: boolean };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
@@ -1025,6 +1027,7 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-740: the setup status's `countryLocked`. */
@@ -1109,6 +1112,7 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.countryLocked = seed.countryLocked ?? false;
@@ -1591,6 +1595,29 @@ export class FakeApi {
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
+    // MUT-1004: the daily check-in and its soft ask.
+    if (resource === 'me' && this.checkin && id === 'reminders' && sub === 'daily-checkin') {
+      const c = this.checkin;
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { email?: boolean; time?: string; days?: string[] };
+        if (patch.email !== undefined) c.email = patch.email;
+        if (patch.time !== undefined) c.time = patch.time;
+        if (patch.days !== undefined) c.days = patch.days;
+        if (c.email) c.offerDue = false;
+      }
+      return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
+    }
+    // a server without the check-in (no seed): the group and the card draw nothing
+    if (resource === 'me' && !this.checkin && ((id === 'reminders' && sub === 'daily-checkin') || id === 'prompts')) return notFound();
+    if (resource === 'me' && this.checkin && id === 'prompts') {
+      const c = this.checkin;
+      if (method === 'POST' && sub === 'dailyCheckin') {
+        c.timesShown += 1;
+        c.offerDue = false;
+        return json({ timesShown: c.timesShown, hiddenUntil: null, lastAnswer: ((e.body ?? {}) as { answer?: string }).answer ?? 'later', stoppedAt: null, due: false });
+      }
+      return json({ prompts: { dailyCheckin: { timesShown: c.timesShown, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: c.offerDue } } });
+    }
     // MUT-615: a reminder mail's mail-off page.
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
       const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };

@@ -541,7 +541,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.256.0-mut1103';
+export const API_VERSION = '1.257.0-mut1103';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -810,7 +810,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', promptRoutes({ store }));
   app.route('/', meReminderRoutes({ store }));
-  app.route('/', meDailyCheckinRoutes({ store }));
+  app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));

@@ -799,7 +799,7 @@ export const BillingPilotEndedSchema = z
  * time it saved (`minutesSaved`, rounded down; the formula and its inputs are in ADR-388). `from` is the pilot's start,
  * `to` now or the pilot's end. `rows` are the eleven counted things, zeros included, each with the seconds the estimate
  * credits per item. `starterDrops` lists only what the tester used beyond Starter's limits. Present with PILOT_END on,
- * while `pilot` or `pilotEnded` is. Additive since 1.256.0-mut1103.
+ * while `pilot` or `pilotEnded` is. Additive since 1.257.0-mut1103.
  */
 export const BillingPilotRecapSchema = z
   .object({
@@ -927,7 +927,7 @@ export const BillingOverviewSchema = z
     pilot: z.union([BillingPilotSchema, z.null()]).optional(),
     /** MUT-753 (ADR-330): the pilot that ended lately, else null. Additive since 1.213.0-mut753. */
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
-    /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.256.0-mut1103. */
+    /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
     pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
   })
   .openapi('BillingOverview');
@@ -7044,6 +7044,12 @@ export const DailyCheckinPrefsSchema = z
     time: CheckinTimeSchema,
     days: z.array(WeekdaySchema),
     timezone: z.string(),
+    /** MUT-1004 (since 1.255.0): DAILY_CHECKIN_ENABLED: the apps offer the check-in only when true. */
+    enabled: z.boolean().optional(),
+    /** MUT-1004 (since 1.255.0): how many live phones the person has, for the portal's read-only phone row. */
+    phones: z.number().int().optional(),
+    /** MUT-1004 (since 1.255.0): show the portal's one-time offer now: offered, both channels off, the soft ask due, 3 days with an expense. */
+    offerDue: z.boolean().optional(),
   })
   .openapi('DailyCheckinPrefs');
 

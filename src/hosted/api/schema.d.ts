@@ -5830,7 +5830,7 @@ export interface paths {
         };
         /**
          * Your daily check-in (MUT-1002)
-         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002.
+         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002. MUT-1004 (since 1.255.0): also `enabled` (the operator’s DAILY_CHECKIN_ENABLED) and `phones` (live phones) and `offerDue` (show the portal's one-time offer).
          */
         get: {
             parameters: {
@@ -37820,6 +37820,9 @@ export interface components {
             time: "17:00" | "17:30" | "18:00" | "18:30" | "19:00" | "19:30" | "20:00" | "20:30";
             days: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
             timezone: string;
+            enabled?: boolean;
+            phones?: number;
+            offerDue?: boolean;
         };
         UpdateDailyCheckinRequest: {
             push?: boolean;
