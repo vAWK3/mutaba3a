@@ -53,7 +53,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Then: release, and one switch stage per release
 
-- [ ] `make release server` and `make release web`, with every switch off.
+- [x] 2026-11-29 (api-v0.23.0 + web-v0.6.0, then the switch stages): `make release server` and `make release web`, with every switch off.
 - [ ] After that API is live (they read MUT-731's fields), from `server/`: `npm run billing:reconcile -- --url "$URL"` (Stage 1, step 6),
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
@@ -557,7 +557,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 
 ## MUT-1116: privacy policy for the consent engine
 
-- [ ] The new `usageAnalytics` paragraph, the push-token lines (`mobile`, `sharing`) and the "Last updated December 3, 2026" date wait for Basel's approval (Epic Inbox, MUT-1116). Web release first: this must be live (`web-v*`) before MUT-1112's API deploy (`GET/PUT /v1/me/consents`) reaches production.
+- [x] 2026-12-03: approved by Basel (merged with MUT-1116). The new `usageAnalytics` paragraph, the push-token lines (`mobile`, `sharing`) and the "Last updated December 3, 2026" date wait for Basel's approval (Epic Inbox, MUT-1116). Web release first: this must be live (`web-v*`) before MUT-1112's API deploy (`GET/PUT /v1/me/consents`) reaches production.
 
 ## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
 
