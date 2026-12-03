@@ -1,4 +1,5 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { Prisma} from '@prisma/client';
+import { type PrismaClient } from '@prisma/client';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { recordUsageManyTx } from './prisma-usage.js';

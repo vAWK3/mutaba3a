@@ -6566,6 +6566,807 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/messages/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who a message would go to (the Check step)
+         * @description MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month's use of your plan's limit. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MessageRecipientsRequest"];
+                };
+            };
+            responses: {
+                /** @description The recipients */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageRecipients"];
+                    };
+                };
+                /** @description Not an accountant with an active client, not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE, AMOUNT_NOT_ALLOWED, QUIET_HOURS or PAST */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your scheduled or sent messages
+         * @description MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.265.0-mut981.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description `scheduled`: soonest first; `sent`: everything else, newest first. */
+                    state?: "scheduled" | "sent";
+                    /** @description The previous page's `nextAfter`. */
+                    after?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sends */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSendList"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Send a message to client books, now or at a time
+         * @description MUT-981. Needs `Idempotency-Key`. The recipients are resolved again: if they are not exactly `confirmedIds`, 409 RECIPIENTS_CHANGED (`details.count`); check again. Client books missing a variable go only when in `sendAnyway`. Over your plan's monthly limit (used + scheduled this month + these): 409 PLAN_LIMIT (`limit: accountantMessages`). More than 20 sends a day: 429 RATE_LIMITED. A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMessageSendRequest"];
+                };
+            };
+            responses: {
+                /** @description The send (SCHEDULED; a send-now goes out within moments) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSend"];
+                    };
+                };
+                /** @description Not an accountant with an active client, not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECIPIENTS_CHANGED, PLAN_LIMIT, IDEMPOTENCY or OPERATION_IN_PROGRESS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (nothing to send to), EMPTY_BODY, UNKNOWN_VARIABLE, AMOUNT_NOT_ALLOWED, QUIET_HOURS, PAST or IDEMPOTENCY_KEY_REQUIRED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 20 sends a day */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One send, a row per client book
+         * @description MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel's state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else's send is 404. Additive since 1.265.0-mut981.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The send */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSendDetail"];
+                    };
+                };
+                /** @description Not your send, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a scheduled send
+         * @description MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The send, CANCELLED */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSend"];
+                    };
+                };
+                /** @description Not your send, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: not scheduled any more */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages/{id}/messages/{messageId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one client's failed deliveries again
+         * @description MUT-981. Only that client's FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can't be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Queued again */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your send or row, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: nothing to retry */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages from your accountants
+         * @description MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.265.0-mut981.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The previous page's `nextCursor`. */
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your messages */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedMessageList"];
+                    };
+                };
+                /** @description Accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a cursor that is not one */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One message from your accountant
+         * @description MUT-981. Yours only; anyone else's is 404. Reading it does not mark it read (POST …/read does). Additive since 1.265.0-mut981.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceivedMessage"];
+                    };
+                };
+                /** @description Not your message, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-messages/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a message read
+         * @description MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your message, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-message-mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your accountants and whether their messages reach you by email
+         * @description MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don't come by email (or WhatsApp); they still arrive in the app. Additive since 1.265.0-mut981.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The accountants */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageMuteList"];
+                    };
+                };
+                /** @description Accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-message-mutes/{accountantUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mute or unmute one accountant's messages by email
+         * @description MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.265.0-mut981.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountantUserId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetMessageMuteRequest"];
+                };
+            };
+            responses: {
+                /** @description The row now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageMute"];
+                    };
+                };
+                /** @description Not one of your accountants, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-preferences/accountant-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The mute page of an accountant's message (from its email link)
+         * @description MUT-981. The token from the link's fragment names you and one accountant. Without `muted`, it only reads: the accountant's name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MessageMuteByLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description The state now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageMuteByLink"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: the link no longer works, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-preferences/accountant-messages/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-click mute of one accountant's messages by email (RFC 8058)
+         * @description MUT-981. The List-Unsubscribe URL of an accountant's message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address's budget applies. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query: {
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Muted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageMuteByLink"];
+                    };
+                };
+                /** @description NOT_FOUND: the link no longer works */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/accountant-messages/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Every minute: send what is due and deliver push and email (Cloud Scheduler)
+         * @description MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client's message once, counts the plan's use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.265.0-mut981.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run's counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantMessageDispatchSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/reporting-rhythm": {
         parameters: {
             query?: never;
@@ -33318,7 +34119,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description What was deleted, and the cut-offs */
+                /** @description What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -38791,6 +39592,7 @@ export interface components {
                 soloTrialOffer: boolean;
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
+            unreadAccountantMessages?: number;
             consents?: components["schemas"]["ConsentState"][];
         };
         /** @enum {string} */
@@ -39915,6 +40717,200 @@ export interface components {
              * @enum {string}
              */
             locale?: "ar" | "en" | "he";
+        };
+        MessageRecipients: {
+            /** @description The client books it goes to (rows not excluded). The send compares its own list with the ids you confirm. */
+            count: number;
+            recipients: components["schemas"]["MessageRecipient"][];
+            cap: components["schemas"]["MessageCap"];
+        };
+        MessageRecipient: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            /**
+             * @description The language the (first) owner reads it in.
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+            missing: ("clientName" | "businessName" | "accountantName" | "officeName" | "vatPeriod" | "vatDueDate")[];
+            /** @description Where the (first) owner gets it: always the app; push with a phone; email with no phone or an unclaimed account, unless muted. */
+            channels: ("app" | "push" | "email")[];
+            /**
+             * @description Left out: you already message this client book once that day, or 3 times that week (Sunday to Saturday).
+             * @enum {string|null}
+             */
+            excluded: "CADENCE_DAY" | "CADENCE_WEEK" | null;
+        };
+        MessageCap: {
+            /** @description Client books your messages reached this month. */
+            used: number;
+            /** @description Client books your scheduled sends will reach this month. */
+            scheduledThisMonth: number;
+            /** @description Your plan's monthly limit; null = none. */
+            limit: number | null;
+            /** @description used + scheduledThisMonth + count. */
+            after: number;
+        };
+        MessageRecipientsRequest: {
+            filter: components["schemas"]["MessageFilter"];
+            message?: components["schemas"]["MessageContent"];
+            /**
+             * Format: date-time
+             * @description The time it would go out (default now): cadence and variables are read at it.
+             */
+            scheduledFor?: string;
+        };
+        /** @description MUT-981: who gets the message, from your readable client books (what GET /v1/clients lists as active and not locked): `all`; `pick` (these client books); `vatPeriod` (those filing monthly, two-monthly or yearly); `noReceipts` (those whose current VAT period is neither done by the client nor confirmed by you, MUT-782). Stored with the send as given. */
+        MessageFilter: {
+            /** @enum {string} */
+            kind: "all";
+        } | {
+            /** @enum {string} */
+            kind: "pick";
+            profileIds: string[];
+        } | {
+            /** @enum {string} */
+            kind: "vatPeriod";
+            /** @enum {string} */
+            periodKind: "MONTHLY" | "BIMONTHLY" | "YEARLY";
+        } | {
+            /** @enum {string} */
+            kind: "noReceipts";
+        };
+        /** @description With a message, each row lists the variables its client has no value for. */
+        MessageContent: {
+            /** Format: uuid */
+            templateId?: string;
+            /** @description With templateId: a past version (default: the current one). */
+            version?: number;
+            bodies?: components["schemas"]["MessageBodies"];
+        };
+        MessageSend: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "SENDING" | "SENT" | "CANCELLED" | "FAILED";
+            /** @enum {string|null} */
+            failedReason: "CAPPED" | null;
+            /** Format: uuid */
+            templateId: string | null;
+            templateVersion: number | null;
+            bodies: components["schemas"]["MessageBodies"];
+            filter: components["schemas"]["MessageFilter"];
+            /** Format: date-time */
+            scheduledFor: string;
+            whatsapp: boolean;
+            recipientCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+        };
+        CreateMessageSendRequest: {
+            message: components["schemas"]["MessageContent"] & unknown;
+            filter: components["schemas"]["MessageFilter"];
+            /** @description The client books Check showed (not excluded). If the list now differs: 409 RECIPIENTS_CHANGED. */
+            confirmedIds: string[];
+            /**
+             * @description Client books with a missing variable that go anyway; any other with one is left out.
+             * @default []
+             */
+            sendAnyway: string[];
+            /**
+             * Format: date-time
+             * @description Absent = now. 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS), not in the past (422 PAST).
+             */
+            scheduledFor?: string;
+            /**
+             * @description MUT-988 (not yet): also on WhatsApp. Stored; nothing is sent on it yet.
+             * @default false
+             */
+            whatsapp: boolean;
+        };
+        MessageSendList: {
+            items: components["schemas"]["MessageSend"][];
+            /** Format: uuid */
+            nextAfter: string | null;
+        };
+        MessageSendDetail: components["schemas"]["MessageSend"] & {
+            rows: {
+                /** Format: uuid */
+                messageId: string;
+                /** Format: uuid */
+                profileId: string;
+                /** @description The client book's name. */
+                name: string;
+                /** @enum {string} */
+                locale: "ar" | "en" | "he";
+                missing: ("clientName" | "businessName" | "accountantName" | "officeName" | "vatPeriod" | "vatDueDate")[];
+                read: boolean;
+                deliveries: components["schemas"]["MessageDelivery"][];
+                /** @description A FAILED delivery you may send again (POST …/retry); a suppressed address is not. */
+                retryable: boolean;
+            }[];
+        };
+        MessageDelivery: {
+            /** @enum {string} */
+            channel: "app" | "push" | "email" | "whatsapp";
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "FAILED" | "SKIPPED";
+            /** @enum {string|null} */
+            reason: "MUTED" | "NO_DEVICE" | "NO_EMAIL" | "HAS_PUSH" | "MAIL_OFF" | "INACTIVE" | "GRANT_ENDED" | "SUPPRESSED" | "PROVIDER_ERROR" | "INTERRUPTED" | "QUIET_HOURS_DEFERRED" | null;
+            /**
+             * Format: date-time
+             * @description A push or email held for quiet hours goes at this time (08:30).
+             */
+            notBefore: string | null;
+        };
+        ReceivedMessageList: {
+            items: components["schemas"]["ReceivedMessage"][];
+            nextCursor: string | null;
+            unread: number;
+        };
+        ReceivedMessage: {
+            /** Format: uuid */
+            id: string;
+            accountantName: string;
+            /** @description The message as written for you. Nothing here names anyone else who got it. */
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        MessageMuteList: {
+            items: components["schemas"]["MessageMute"][];
+        };
+        MessageMute: {
+            /** Format: uuid */
+            accountantUserId: string;
+            accountantName: string;
+            muted: boolean;
+        };
+        SetMessageMuteRequest: {
+            muted: boolean;
+        };
+        MessageMuteByLink: {
+            accountantName: string;
+            muted: boolean;
+        };
+        MessageMuteByLinkRequest: {
+            token: string;
+            /** @description Absent: only read the state (the page shows the accountant's name and asks first). */
+            muted?: boolean;
+        };
+        AccountantMessageDispatchSummary: {
+            sends: number;
+            messages: number;
+            capped: number;
+            delivered: {
+                sent: number;
+                failed: number;
+                skipped: number;
+            };
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -43815,8 +44811,11 @@ export interface components {
             shareOf?: string;
         };
         PlanLimitDetails: {
-            /** @enum {string} */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members";
+            /**
+             * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.265.0-mut981.
+             * @enum {string}
+             */
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -44357,7 +45356,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
             from: number;
             to: number;
             /** @enum {string} */
@@ -44402,6 +45401,8 @@ export interface components {
             aiReadsPerMonth?: number;
             /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
             emailReceiptsPerMonth?: number;
+            /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+            accountantMessagesPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
         };
@@ -44475,6 +45476,8 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
@@ -44664,6 +45667,7 @@ export interface components {
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
+                accountantMessagesPerMonth?: number;
                 members?: number;
             };
             offerEnds?: {
@@ -44684,6 +45688,7 @@ export interface components {
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
+                accountantMessagesPerMonth?: number;
                 members?: number;
             };
             cap: number;
@@ -44768,7 +45773,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -46032,7 +47037,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans" | "ai_reads" | "email_receipts";
+            meter: "documents" | "scans" | "ai_reads" | "email_receipts" | "acct_messages";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -46300,6 +47305,10 @@ export interface components {
                 counterMonths: number;
                 routeDays: number;
             };
+            accountantMessages?: {
+                sends: number;
+                deliveries: number;
+            };
         };
         UnclaimedSweepSummary: {
             looked: number;
@@ -46352,7 +47361,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -46363,7 +47372,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -46385,7 +47394,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -46410,7 +47419,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -46421,7 +47430,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -46446,6 +47455,8 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
@@ -46458,6 +47469,8 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
@@ -46470,6 +47483,8 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
@@ -46482,6 +47497,8 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };

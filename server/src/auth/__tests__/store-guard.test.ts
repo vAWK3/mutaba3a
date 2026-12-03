@@ -105,6 +105,12 @@ describe('STORE_ACCESS', () => {
       'accountantGrants.countActiveBefore',
       'accountantGrants.signupAndAccept',
       'accountantGrants.touchViewed',
+      // MUT-981: the accountant-message dispatcher (a job) and the retention prune, on the unguarded store.
+      'accountantMessages.claimDeliveries',
+      'accountantMessages.claimDue',
+      'accountantMessages.finishDelivery',
+      'accountantMessages.materialize',
+      'accountantMessages.prune',
       'apiKeys.create',
       'bankStatementReads.claim',
       'bankStatementReads.finish',

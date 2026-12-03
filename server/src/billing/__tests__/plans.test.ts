@@ -66,10 +66,10 @@ describe('plans', () => {
 
   it('holds the plan limits MUT-704 enforces (businesses exclude the personal profile)', () => {
     expect(PLAN_LIMITS).toEqual({
-      starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, members: 0 },
-      solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0 },
-      business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0 },
-      firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5 },
+      starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, members: 0 },
+      solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0 },
+      business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, members: 0 },
+      firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, members: 5 },
     });
     for (const [lower, higher] of [['starter', 'solo'], ['solo', 'business'], ['business', 'firm']] as const) {
       for (const key of ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth'] as const) {

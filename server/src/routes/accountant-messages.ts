@@ -20,11 +20,12 @@ import { ownedProfilesOf } from '../personal-profile.js';
 import type { PushService } from '../push/service.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { AccountantMessageBodies, AccountantMessageSendRecord, LedgerStore } from '../repositories/ports.js';
+import type {
+  MessageContentSchema} from '../schemas.js';
 import {
   AccountantMessageDispatchSummarySchema,
   CreateMessageSendRequestSchema,
   ErrorEnvelopeSchema,
-  MessageContentSchema,
   MessageMuteByLinkRequestSchema,
   MessageMuteByLinkSchema,
   MessageMuteListSchema,
