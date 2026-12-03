@@ -623,6 +623,21 @@ export const STORE_ACCESS: StoreAccess = {
     touchViewed: 'operator',
   },
   /**
+   * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
+   * check who may). /v1/me and the profile responses list a profile's invites. The public pair (decline, signup from
+   * the link) runs on the store beneath the guard, so those methods are refused to every principal.
+   */
+  ownerInvites: {
+    invite: 'sessionOnly',
+    findByDigest: 'sessionOnly',
+    // Read like memberships.listOwnersOf: GET /v1/me builds it for every principal that may read /v1/me.
+    listFor: 'read',
+    accept: 'sessionOnly',
+    end: 'sessionOnly',
+    signupAndAccept: 'operator',
+    decline: 'operator',
+  },
+  /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
    * profile); the accountant's two writes are session-only routes under /v1/clients on the store beneath the guard, so an
    * accountant principal on a profile (read-only, ADR-245) reaches none of them. The daily sweep is the operator's door.

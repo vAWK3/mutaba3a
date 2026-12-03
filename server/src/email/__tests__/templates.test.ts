@@ -34,6 +34,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
   'accountant-invite': { ownerName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/accountant-invite#tok_ABC123def', expiresOn: { year: 2026, month: 11, day: 20 } },
+  'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: LINK, validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
@@ -88,6 +90,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'offer-renewing-soon': ['₪290', mailDay({ year: 2027, month: 11, day: 12 }, 'en'), mailDay({ year: 2027, month: 11, day: 12 }, 'ar')],
   // MUT-559 (ADR-245): the last day an accountant invite works, a calendar day, never a money date.
   'accountant-invite': [mailDay({ year: 2026, month: 11, day: 20 }, 'en'), mailDay({ year: 2026, month: 11, day: 20 }, 'ar')],
+  // MUT-1098 (ADR-387): the last day an owner invite works, a calendar day, never a money date.
+  'owner-invite': [mailDay({ year: 2026, month: 12, day: 17 }, 'en'), mailDay({ year: 2026, month: 12, day: 17 }, 'ar')],
   'customer-setup': ['14'],
   // MUT-613: the period's name and two counts (never an amount).
   'period-ready': ['2026', '41', '38'],
@@ -320,6 +324,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
   'comeback-offer': { en: 'פרסומת: Come back to MTB3A for ₪9 your first month', ar: 'פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
+  'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» على متابعة' },
+  'owner-invite-accepted': { en: 'Lina Haddad joined Sader Studio', ar: 'انضم Lina Haddad إلى «Sader Studio»' },
   'sign-in-code': { en: '482913 is your MTB3A sign-in code', ar: 'رمز تسجيل الدخول إلى متابعة: 482913' },
   'monthly-summary': { en: 'Your November in MTB3A', ar: 'تشرين الثاني في متابعة' },
   'two-factor-code': { en: '482913 is your MTB3A two-step code', ar: 'رمز التحقق بخطوتين في متابعة: 482913' },

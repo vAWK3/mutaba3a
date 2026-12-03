@@ -143,6 +143,11 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'DELETE /v1/profiles/:profileId/accountants/:grantId': 'open',
   'POST /v1/profiles/:profileId/accountants': 'pathProfile',
   'POST /v1/accountant-invites/accept': 'open',
+  // MUT-1098 (ADR-387): who owns a profile is never a paid feature: cancelling frees a seat, and accepting needs no plan
+  // of the partner's (AC5). Inviting is a write on the profile in the path, gated by its state like accountants'.
+  'POST /v1/profiles/:profileId/owner-invites': 'pathProfile',
+  'DELETE /v1/profiles/:profileId/owner-invites/:inviteId': 'open',
+  'POST /v1/owner-invites/accept': 'open',
   'DELETE /v1/clients/:profileId': 'open',
   // MUT-762 (desk v2): a phone number is the person's own; billing never gates it.
   'PATCH /v1/clients/:profileId': 'open',

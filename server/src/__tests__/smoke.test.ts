@@ -6,7 +6,7 @@ import pino from 'pino';
 import { createApp } from '../app.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { ACCOUNTANT_INVITE_APPLINK, parseBaseUrl, runSmoke, type Fetch } from '../smoke.js';
+import { ACCOUNTANT_INVITE_APPLINK, OWNER_INVITE_APPLINK, parseBaseUrl, runSmoke, type Fetch } from '../smoke.js';
 
 const ADMIN_TOKEN = 'test-admin-token-with-at-least-32-characters';
 const BASE = 'https://mutaba3a-api.example';
@@ -123,7 +123,10 @@ describe('post-deploy smoke checks', () => {
         : appFetch()(input, init);
     const missing = await runSmoke({ baseUrl: BASE, fetch: stale });
     expect(missing.find((r) => r.name === name)).toMatchObject({ ok: false, detail: 'status 200, not listed' });
-    expect(missing.filter((r) => !r.ok)).toHaveLength(1);
+    // MUT-1098: the owner invite path is checked the same way, so a stale document fails both.
+    expect(missing.find((r) => r.name === `GET /.well-known/apple-app-site-association lists ${OWNER_INVITE_APPLINK}`)).toMatchObject({ ok: false, detail: 'status 200, not listed' });
+    expect(served.find((r) => r.name === `GET /.well-known/apple-app-site-association lists ${OWNER_INVITE_APPLINK}`)).toMatchObject({ ok: true });
+    expect(missing.filter((r) => !r.ok)).toHaveLength(2);
   });
 
   it('reports a failure, not a crash, when the service is unreachable or not JSON', async () => {

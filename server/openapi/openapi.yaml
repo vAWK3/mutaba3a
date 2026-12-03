@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.252.0-mut613
+  version: 1.253.0-mut1098
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -588,6 +588,14 @@ components:
           nullable: true
           items:
             $ref: "#/components/schemas/ProfileOwner"
+        ownerInvites:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/OwnerInvite"
+        ownerLimit:
+          type: integer
+          minimum: 1
         type:
           type: string
           nullable: true
@@ -699,6 +707,8 @@ components:
         - isPersonalDefault
         - owned
         - owners
+        - ownerInvites
+        - ownerLimit
         - type
         - version
         - firm
@@ -754,6 +764,43 @@ components:
         - name
         - email
         - creator
+    OwnerInvite:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        kind:
+          type: string
+          enum:
+            - CO_OWNER
+            - HANDOVER
+        state:
+          type: string
+          enum:
+            - pending
+            - declined
+            - ended
+        invitedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        targetUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - id
+        - email
+        - kind
+        - state
+        - invitedAt
+        - expiresAt
+        - targetUserId
     MembershipRole:
       type: string
       nullable: true
@@ -2531,6 +2578,134 @@ components:
       required:
         - contactPhone
       additionalProperties: false
+    InviteOwnerRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        locale:
+          $ref: "#/components/schemas/UserLocale"
+      required:
+        - email
+    EndOwnerInviteResult:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+            - cancelled
+            - dismissed
+      required:
+        - result
+    OwnerInviteCheck:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - CO_OWNER
+            - HANDOVER
+        profileName:
+          type: string
+        inviterName:
+          type: string
+          nullable: true
+        maskedEmail:
+          type: string
+        state:
+          type: string
+          enum:
+            - open
+            - expired
+        expiresAt:
+          type: string
+          format: date-time
+        termsVersion:
+          type: string
+      required:
+        - kind
+        - profileName
+        - inviterName
+        - maskedEmail
+        - state
+        - expiresAt
+        - termsVersion
+    OwnerInviteTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+        - token
+    OwnerInviteAccepted:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+      required:
+        - profileId
+        - profileName
+    OwnerInviteSignup:
+      type: object
+      properties:
+        email:
+          type: string
+        status:
+          type: string
+          enum:
+            - ACTIVE
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+      required:
+        - email
+        - status
+        - profileId
+        - profileName
+    OwnerInviteSignupRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        password:
+          $ref: "#/components/schemas/NewPassword"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        acceptedTermsVersion:
+          $ref: "#/components/schemas/TermsVersion"
+        termsLocale:
+          $ref: "#/components/schemas/UserLocale"
+        clientRelease:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[\x21-\x7E]+$
+          description: The client release that showed the terms, e.g. the portal’s `web-v<x>` tag (MUT-354). Stored as sent.
+          example: web-v0.1.16
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        defaultCurrency:
+          $ref: "#/components/schemas/Currency"
+        timezone:
+          type: string
+          minLength: 1
+      required:
+        - token
+        - password
+        - turnstileToken
     ProvisionExistingAddress:
       type: object
       properties:
@@ -24483,6 +24658,308 @@ paths:
           description: Left, or removed
         "404":
           description: "NOT_FOUND: no such client on your list"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/owner-invites:
+    post:
+      tags:
+        - Profiles
+      summary: Invite a partner to own this Business profile with you
+      description: "MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.253.0-mut1098."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteOwnerRequest"
+      responses:
+        "201":
+          description: Invited (pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerInvite"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you, or owner invites are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: not an address, or details.reason SELF_INVITE or INVITE_ADDRESS_REFUSED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many invites this hour"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/owner-invites/{inviteId}:
+    delete:
+      tags:
+        - Profiles
+      summary: Cancel a pending owner invite, or dismiss a declined or ended one
+      description: "MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). Answers `result: cancelled` or `dismissed`. A pending invite is cancelled (its seat frees and its link stops working); a declined or ended one leaves the Owners section. 404 for an invite that is neither (accepted, cancelled, dismissed, or on another profile)."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: inviteId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Cancelled, or dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EndOwnerInviteResult"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile or invite, or owner invites are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/check:
+    post:
+      tags:
+        - Sessions
+      summary: What an owner invite is for, before signing in or up
+      description: "MUT-1098 (ADR-387): the token from the link’s fragment, in the body. An expired invite answers 200 with `state: expired`; one that can’t be used answers 404 with details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (the token is the secret, so naming its state tells nothing new). The phone app may call it without a browser origin."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerInviteTokenRequest"
+      responses:
+        "200":
+          description: The invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerInviteCheck"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (or owner invites are off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/accept:
+    post:
+      tags:
+        - Sessions
+      summary: Accept an owner invite as the signed-in person
+      description: MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerInviteTokenRequest"
+      responses:
+        "200":
+          description: "Accepted: the profile is now among your own on /v1/me"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerInviteAccepted"
+        "403":
+          description: INVITE_EMAIL_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED, OWNER_LIMIT, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/decline:
+    post:
+      tags:
+        - Sessions
+      summary: Decline an owner invite, signed in or not
+      description: MUT-1098 (ADR-387). The token proves the mail arrived, so no sign-in is needed. The main owner sees the invite as declined until they dismiss it; its seat frees. A link that can’t be used answers 404 with its details.reason. The phone app may call it without a browser origin.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerInviteTokenRequest"
+      responses:
+        "204":
+          description: Declined
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/signup:
+    post:
+      tags:
+        - Sessions
+      summary: Create an account from an owner invite, and accept it
+      description: "MUT-1098 (ADR-387). The account takes the invited address, which the link proves: ACTIVE at once (no signup review), with its own personal profile (the shared profile’s currency and timezone unless given), the same free trial as any new account (none while Starter is on), and an owner of the shared profile, which needs no plan of theirs. Issues no session: sign in through POST /v1/sessions with the email and password. 409 CONFLICT ACCOUNT_EXISTS when the address already has an account (sign in and accept instead). The Turnstile check is the signup one (403 CHECK_FAILED). The phone signs up with its own emailed code and then calls accept."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerInviteSignupRequest"
+      responses:
+        "201":
+          description: Created and accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerInviteSignup"
+        "403":
+          description: CROSS_SITE_REQUEST or CHECK_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT (ACCOUNT_EXISTS or OWNER_LIMIT), or TERMS_VERSION_STALE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed (the password is 12 to 128 characters)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
           content:
             application/json:
               schema:

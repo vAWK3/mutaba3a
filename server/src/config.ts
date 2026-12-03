@@ -337,6 +337,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_ACCESS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1098 (ADR-387): the kill switch for co-owner invites. Off (default): every owner-invite route answers 404 and
+   * the profile responses carry `ownerInvites: null`, so clients hide Invite. Terraform sets it on at release.
+   */
+  OWNER_INVITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-764 (accountant channel, epic MUT-762): an operator-approved accountant creates a customer's account. Off,
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */

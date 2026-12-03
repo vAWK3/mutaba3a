@@ -640,6 +640,59 @@ const accountantInvite: Copy<'accountant-invite'> = {
 };
 
 /**
+ * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. Subject, one line, one button
+ * (ux.md §8); the line names the last day the link works (ADR-387 override log: a calendar day, never a money date).
+ */
+const ownerInvite: Copy<'owner-invite'> = {
+  ar: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `دعاك ${inviterName} إلى «${profileName}» على متابعة`,
+    preheader: `تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`,
+    headline: `دعاك ${inviterName} إلى «${profileName}»`,
+    intro: [[`تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`]],
+    action: { label: 'فتح الدعوة', href: link },
+  }),
+  en: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `${inviterName} invited you to ${profileName} on MTB3A`,
+    preheader: `The invitation ends ${mailDay(expiresOn, 'en')}.`,
+    headline: `${inviterName} invited you to ${profileName}`,
+    intro: [[`The invitation ends ${mailDay(expiresOn, 'en')}.`]],
+    action: { label: 'Open the invitation', href: link },
+  }),
+  he: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `${inviterName} הזמינו אותך אל ${profileName} ב-MTB3A`,
+    preheader: `ההזמנה בתוקף עד ${mailDay(expiresOn, 'he')}.`,
+    headline: `${inviterName} הזמינו אותך אל ${profileName}`,
+    intro: [[`ההזמנה בתוקף עד ${mailDay(expiresOn, 'he')}.`]],
+    action: { label: 'פתיחת ההזמנה', href: link },
+  }),
+};
+
+/** MUT-1098: to the main owner, once, when the partner accepts (ux.md §8: a subject and a button, no line). */
+const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
+  ar: ({ name, profileName, link }) => ({
+    subject: `انضم ${name} إلى «${profileName}»`,
+    preheader: `انضم ${name} إلى «${profileName}»`,
+    headline: `انضم ${name} إلى «${profileName}»`,
+    intro: [],
+    action: { label: `فتح «${profileName}»`, href: link },
+  }),
+  en: ({ name, profileName, link }) => ({
+    subject: `${name} joined ${profileName}`,
+    preheader: `${name} joined ${profileName}`,
+    headline: `${name} joined ${profileName}`,
+    intro: [],
+    action: { label: `Open ${profileName}`, href: link },
+  }),
+  he: ({ name, profileName, link }) => ({
+    subject: `${name} הצטרפו אל ${profileName}`,
+    preheader: `${name} הצטרפו אל ${profileName}`,
+    headline: `${name} הצטרפו אל ${profileName}`,
+    intro: [],
+    action: { label: `פתיחת ${profileName}`, href: link },
+  }),
+};
+
+/**
  * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
  * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
  * Counts only, never an amount (ADR-159). The footer is the accountant-notices category's way out.
@@ -1607,6 +1660,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
   'accountant-invite': accountantInvite,
+  'owner-invite': ownerInvite,
+  'owner-invite-accepted': ownerInviteAccepted,
   'sign-in-code': signInCode,
   'two-factor-code': twoFactorCode,
   'two-factor-changed': twoFactorChanged,

@@ -76,9 +76,14 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   }
 
   /** One profile as the profile routes return it (MUT-182 D1: the /v1/me builder), its owners included (outside voice OV4). */
-  async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null) {
-    const [owners, logoIds] = await Promise.all([store.memberships.listOwnersOf([organization.id]), store.issuing.logoOrganizationIds([organization.id])]);
-    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id));
+  async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null, invitesAt: Date | null) {
+    const [owners, logoIds, invites] = await Promise.all([
+      store.memberships.listOwnersOf([organization.id]),
+      store.issuing.logoOrganizationIds([organization.id]),
+      // MUT-1098: the profile's owner invites, only while OWNER_INVITES is on (`invitesAt` null = off).
+      invitesAt ? store.ownerInvites.listFor([organization.id]) : null,
+    ]);
+    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null);
   }
 
   /** How many people own the profile (the preview's early answer; PATCH decides under the row lock). */
@@ -131,7 +136,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
-      return c.json(await profileView(result.organization, user, result.membership), 201);
+      return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null), 201);
     },
   );
 
@@ -181,7 +186,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
       // MUT-300: an owned profile can have firm features on (eng review D4); its owner's role comes with it.
       const membership = await store.memberships.find(user.id, result.record.id);
-      return c.json({ profile: await profileView(result.record, user, membership), typeChange }, 200);
+      return c.json({ profile: await profileView(result.record, user, membership, c.get('ownerInvites') ? c.get('now')() : null), typeChange }, 200);
     },
   );
 

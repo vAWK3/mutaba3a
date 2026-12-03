@@ -11,7 +11,7 @@ import type { UserLocale } from '../repositories/ports.js';
  * mails may name the launch offer's percent and last day, and `offer-renewing-soon` names the subscription's own
  * yearly price and renewal day, because a renewal notice must state them. MUT-534 (ADR-243 override log):
  * `comeback-offer` names the come-back prices. MUT-559 (ADR-245 override log): `accountant-invite` names the last day
- * its link works, a calendar day and never a money date. MUT-535 (ADR-259 override log): `monthly-summary` names the
+ * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-387 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
  * person's own amounts, per profile and per currency (what came in last month, what is still owed and overdue) and the
  * yearly saving; never a client's name or a single entry. Money records still never appear in any other mail.
  */
@@ -35,6 +35,8 @@ export const TEMPLATE_IDS = [
   'card-failed-reminder',
   'comeback-offer',
   'accountant-invite',
+  'owner-invite',
+  'owner-invite-accepted',
   'sign-in-code',
   'monthly-summary',
   'two-factor-code',
@@ -187,6 +189,15 @@ export interface TemplateVars {
    * from the per-recipient cap: anyone with a profile can send it to any address.
    */
   'accountant-invite': { ownerName: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /**
+   * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. `link` is
+   * `{portal}/owner-invite#{token}` (the token in the fragment); `expiresOn` is the last day it works (14 days, in the
+   * profile's zone; ADR-387 override log: a calendar day, never a money date). Only ever sent to the invitee; not exempt
+   * from the per-recipient cap.
+   */
+  'owner-invite': { inviterName: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /** MUT-1098: to the main owner, once, when the partner accepts. `link` opens the profile in the portal. */
+  'owner-invite-accepted': { name: string; profileName: string; link: string };
   /**
    * MUT-765 (accountant channel, ADR-294): the setup link of an account an accountant created, naming him and the
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.

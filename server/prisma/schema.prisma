@@ -246,7 +246,9 @@ model Organization {
   entitlementGrants    EntitlementGrant[]
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
-  accountantGrants   AccountantGrant[]
+  accountantGrants AccountantGrant[]
+  /// MUT-1098 (ADR-387): invites to own this profile.
+  ownerInvites     OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks         ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
@@ -490,8 +492,12 @@ model User {
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
-  accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
-  accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
+  accountantGrants       AccountantGrant[]       @relation("AccountantGrants")
+  accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
+  /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
+  ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
+  ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
+  ownerHandoverOffers    OwnerInvite[]           @relation("OwnerHandoverOffers")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]              @relation("ShareLinksCreated")
   /// MUT-665: the statement links this person created as an owner.
@@ -2610,6 +2616,53 @@ model AccountantGrant {
   @@index([organizationId])
   @@index([accountantUserId, status])
   @@map("accountant_grants")
+}
+
+/// MUT-1098 (ADR-387): what an owner invite is. HANDOVER is reserved for MUT-834 (a main owner hands the profile over).
+enum OwnerInviteKind {
+  CO_OWNER
+  HANDOVER
+}
+
+enum OwnerInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// MUT-1098 (ADR-387): an invite to own a Business profile (epic MUT-1097). Never a pending Membership: accept makes
+/// one under the organization's row lock. A PENDING, unexpired CO_OWNER invite holds an owner seat (co-owner-invites.ts).
+model OwnerInvite {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            OwnerInviteKind   @default(CO_OWNER)
+  /// Normalised (trim, NFKC, lower-case), like users.email.
+  inviteEmail     String
+  /// 'en' | 'ar' | 'he': the inviter's app language at send time.
+  locale          String            @db.VarChar(5)
+  /// SET NULL when the main owner's account is deleted.
+  invitedByUserId String?           @db.Uuid
+  invitedBy       User?             @relation("OwnerInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  /// HANDOVER only (MUT-834): the co-owner asked to take over.
+  targetUserId    String?           @db.Uuid
+  target          User?             @relation("OwnerHandoverOffers", fields: [targetUserId], references: [id], onDelete: SetNull)
+  status          OwnerInviteStatus @default(PENDING)
+  /// HMAC of the invite token (sessionDigest); kept after the invite ends so a stale link says why (AC6).
+  tokenDigest     String?           @unique @db.VarChar(64)
+  /// createdAt + 14 days. Expiry is computed, never swept.
+  expiresAt       DateTime
+  acceptedUserId  String?           @db.Uuid
+  acceptedUser    User?             @relation("OwnerInvitesAccepted", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+  /// Accepted, declined or cancelled at.
+  endedAt         DateTime?
+  /// The main owner removed a declined or ended row from the Owners section.
+  dismissedAt     DateTime?
+  createdAt       DateTime
+
+  @@index([organizationId, status])
+  @@map("owner_invites")
 }
 
 /// MUT-560 (ADR-247): which money dates a share link shows. Resolved once at creation into periodFrom/periodTo

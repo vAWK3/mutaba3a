@@ -16,7 +16,9 @@ export interface AppAssociationConfig {
  */
 // MUT-575: the accountant invite link opens in the app. Never /share* or /client-books*: link visitors and the desk
 // stay on the web. MUT-580: a partner's /join/<code> link opens Create an account in the app (MUT-584 consumes it).
-export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*'];
+// MUT-1098: a co-owner invite (/owner-invite#token) opens in the app (MUT-1100). Apple's CDN caches this ~1 day: deploy
+// the API before the phone release that relies on it.
+export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*'];
 
 /**
  * iOS/Android app-association files (MUT-111, hosted-portal.md §9-adjacent):
