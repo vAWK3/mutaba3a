@@ -1,5 +1,5 @@
 import { canCoOwn, profileOwnerOf, profileTypeOf } from './personal-profile.js';
-import type { AuditEventInput, FirmAudit, MembershipRole, Organization, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
+import type { AuditEventInput, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
 
 /**
  * MUT-300 (ADR-099, amended by the eng review D3/D4/D6): the firm switch rules
@@ -76,15 +76,122 @@ export function setRoleRefusal(
   ownerCount: number,
 ): Extract<SetRoleResult, { kind: 'not_found' | 'not_firm' | 'managed_in_malafat' | 'creator' | 'last_owner' }> | null {
   if (!current) return { kind: 'not_found' };
-  if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
-  if (organization.firmEnabledAt === null) return { kind: 'not_firm' };
+  const team = teamRefusal(organization);
+  if (team) return team;
   if (current === next) return null;
   if (next !== 'OWNER' && profileOwnerOf(organization) === userId) return { kind: 'creator' };
   if (current === 'OWNER' && next !== 'OWNER' && ownerCount <= 1) return { kind: 'last_owner' };
   return null;
 }
 
-/** The audit row a role change commits with: the caller's row, carrying what changed. */
+/**
+ * The audit row a role change commits with: the caller's row, carrying what changed. The caller names the action: the
+ * operator's `membership.role_changed` (ROLE_CHANGED_ACTION), an owner's `member.role_changed` (MUT-306).
+ */
 export function roleChangedAudit(audit: AuditEventInput, from: MembershipRole, to: MembershipRole): AuditEventInput {
-  return { ...audit, action: ROLE_CHANGED_ACTION, metadata: { ...(audit.metadata ?? {}), from, to } };
+  return { ...audit, metadata: { ...(audit.metadata ?? {}), from, to } };
+}
+
+// ---- MUT-306: invitations, members and the staff seats (ADR-099 amendment "invites") ----------------------------
+
+type TeamOrganization = Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>;
+
+/**
+ * MUT-306 (MUT-298 plan, risk 1): the one test of whether a profile has team features (roles, invitations, members).
+ * Today: firm features are on, or Malafat syncs the firm's members (the `firmRoleOf` rule). MUT-960 (unify business and
+ * firm) changes this function and nothing else: every firm check MUT-306 adds goes through it.
+ */
+export function teamFeaturesOn(organization: TeamOrganization): boolean {
+  return organization.firmEnabledAt !== null || organization.memberSyncAt !== null;
+}
+
+/**
+ * MUT-306: why an owner can't manage this profile's members here, or null. Malafat's roster wins over everything
+ * (MANAGED_IN_MALAFAT, MUT-594); a profile without team features has no members to manage (NOT_FIRM).
+ */
+export function teamRefusal(organization: TeamOrganization): { kind: 'managed_in_malafat' } | { kind: 'not_firm' } | null {
+  if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
+  if (!teamFeaturesOn(organization)) return { kind: 'not_firm' };
+  return null;
+}
+
+/** MUT-306: an invitation's link works for 7 days from its sending (or its last resend). */
+export const FIRM_INVITATION_TTL_MS = 7 * 86_400_000;
+
+/** Invitations one owner may send per hour, and one firm per day (sent and resent alike; a refused one counts too). */
+export const FIRM_INVITE_POLICY = { perOwnerPerHour: 10, perFirmPerDay: 20 } as const;
+
+/** Basel, 2026-11-22: owners and co-owners never take a staff seat; bookkeepers and submitters do. */
+export function takesStaffSeat(role: MembershipRole): boolean {
+  return role !== 'OWNER';
+}
+
+/** A PENDING invitation still open at `at`: it holds a seat and its link works. */
+export function isLiveInvitation(invitation: Pick<FirmInvitationRecord, 'status' | 'expiresAt'>, at: Date): boolean {
+  return invitation.status === 'PENDING' && invitation.expiresAt.getTime() > at.getTime();
+}
+
+/**
+ * MUT-306 (Basel, 2026-11-22: owner + 5 staff on the Firm plan): the staff seats in use, counted under the firm's row
+ * lock: BOOKKEEPER and SUBMITTER members, plus live PENDING invitations for those roles. `exceptInvitationId`: the
+ * invitation being renewed or resent, whose own seat is the one it asks for.
+ */
+export function staffSeatsUsed(
+  memberRoles: readonly MembershipRole[],
+  invitations: ReadonlyArray<Pick<FirmInvitationRecord, 'id' | 'role' | 'status' | 'expiresAt'>>,
+  at: Date,
+  exceptInvitationId: string | null = null,
+): number {
+  const members = memberRoles.filter(takesStaffSeat).length;
+  const pending = invitations.filter((i) => i.id !== exceptInvitationId && isLiveInvitation(i, at) && takesStaffSeat(i.role)).length;
+  return members + pending;
+}
+
+/** A refusal at the seat limit, or null: one more staff seat for `role` would pass `maxStaff` (null = no limit). */
+export function seatRefusal(role: MembershipRole, used: number, maxStaff: number | null): { kind: 'seat_limit'; used: number; cap: number } | null {
+  if (maxStaff === null || !takesStaffSeat(role)) return null;
+  return used >= maxStaff ? { kind: 'seat_limit', used, cap: maxStaff } : null;
+}
+
+/** Why an invitation's link no longer works at `at`, or null while it does. Used and revoked win over expired. */
+export function invitationDeadState(invitation: Pick<FirmInvitationRecord, 'status' | 'expiresAt'>, at: Date): FirmInvitationDeadState | null {
+  switch (invitation.status) {
+    case 'ACCEPTED':
+    case 'DECLINED':
+      return 'used';
+    case 'REVOKED':
+      return 'revoked';
+    case 'EXPIRED':
+      return 'expired';
+    case 'PENDING':
+      return isLiveInvitation(invitation, at) ? null : 'expired';
+  }
+}
+
+type RemoveOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'firmEnabledAt' | 'memberSyncAt'>;
+
+/** MUT-306: why removing a member is refused, under the firm's lock, or null. The same rules as a role change away from OWNER. */
+export function removeMemberRefusal(organization: RemoveOrganization, userId: string, current: MembershipRole | null, ownerCount: number): Exclude<RemoveMemberResult, { kind: 'removed' }> | null {
+  if (!current) return { kind: 'not_found' };
+  const team = teamRefusal(organization);
+  if (team) return team;
+  if (profileOwnerOf(organization) === userId) return { kind: 'creator' };
+  if (current === 'OWNER' && ownerCount <= 1) return { kind: 'last_owner' };
+  return null;
+}
+
+/** MUT-306: the audit actions of the owner's member management (AC8). */
+export const MEMBER_ROLE_CHANGED_ACTION = 'member.role_changed';
+export const MEMBER_REMOVED_ACTION = 'member.removed';
+
+export type InvitationAuditAction = 'invitation.sent' | 'invitation.resent' | 'invitation.revoked' | 'invitation.accepted' | 'invitation.declined';
+
+/** MUT-306: an invitation's audit row, by the person who acted (the owner, or the invitee deciding). Never the address. */
+export function invitationAudit(
+  invitation: Pick<FirmInvitationRecord, 'id' | 'organizationId' | 'role'>,
+  action: InvitationAuditAction,
+  actorId: string,
+  requestId: string | null,
+): AuditEventInput {
+  return { organizationId: invitation.organizationId, actorType: 'USER', actorId, action, entityType: 'firm_invitation', entityId: invitation.id, metadata: { role: invitation.role }, requestId };
 }

@@ -22,6 +22,7 @@ import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
+import { teamRefusal } from '../firm.js';
 import { consentStatesFor } from '../consent/view.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
@@ -208,6 +209,7 @@ export async function buildMe(
   const planView = billingRead
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;
+  const invitations: Awaited<ReturnType<typeof invitationsFor>> | null = await invitationsFor(store, user, billingAt ?? new Date());
   return {
     user: {
       id: user.id,
@@ -248,7 +250,23 @@ export async function buildMe(
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
+    // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
+    // delegated Me (Malafat's token sees the tenant's profile alone).
+    ...(invitations ? { invitations } : {}),
   };
+}
+
+/** MUT-306: the live invitations to the person's address, on firms that still manage their members here; oldest first. */
+async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
+  const pending = await store.firmInvitations.listPendingForEmail(user.email, at);
+  const rows = await Promise.all(
+    pending.map(async (i) => {
+      const [organization, inviter] = await Promise.all([store.organizations.getById(i.organizationId), i.invitedByUserId ? store.users.getById(i.invitedByUserId) : null]);
+      if (!organization || teamRefusal(organization) !== null) return null;
+      return { id: i.id, firmName: organization.name, role: i.role, invitedByName: inviter?.displayName ?? null, expiresAt: i.expiresAt.toISOString() };
+    }),
+  );
+  return rows.filter((r) => r !== null);
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */
