@@ -28,7 +28,25 @@ const FORBIDDEN = /sign-?up|register|invite|forgot|reset/i;
  * default; config refuses it without SELF_SIGNUP_ENABLED and OPEN_SIGNUP). The account exists only once the code mailed
  * to the address comes back, as a SIGNUP link's redeem (ADR-175 §2). The last test here pins the default: off, it creates nothing.
  */
-const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set(['/v1/signups', '/oauth/register', '/v1/accountant-invites/check', '/v1/accountant-invites/accept', '/v1/accountant-invites/signup', '/v1/me/signup-choice']);
+const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
+  '/v1/signups',
+  '/oauth/register',
+  '/v1/accountant-invites/check',
+  '/v1/accountant-invites/accept',
+  '/v1/accountant-invites/signup',
+  '/v1/me/signup-choice',
+  // MUT-1098 (ADR-382), deliberately: a profile's main owner invites a partner (session), and the partner checks,
+  // accepts, declines or signs up from the mailed link. The signup creates an account only from a valid invite's token
+  // (the address the main owner typed, proved by the mailbox), with Turnstile and the terms, like the accountant's.
+  '/v1/profiles/:profileId/owner-invites',
+  '/v1/profiles/{profileId}/owner-invites',
+  '/v1/profiles/:profileId/owner-invites/:inviteId',
+  '/v1/profiles/{profileId}/owner-invites/{inviteId}',
+  '/v1/owner-invites/check',
+  '/v1/owner-invites/accept',
+  '/v1/owner-invites/decline',
+  '/v1/owner-invites/signup',
+]);
 /**
  * The operator surface: /admin/ (the token) and, since MUT-459 (ADR-212), /v1/operator/ (a signed-in operator; 404 for
  * everyone else). Its signup-review routes decide on someone else's signup; they open no door to anyone.
@@ -134,6 +152,11 @@ describe('no self-registration route exists (MUT-37)', () => {
       // ADR-279: promotional mail's opt-out page and the one-click unsubscribe. They only switch mail; no account.
       'POST /v1/mail-preferences/offers',
       'POST /v1/mail-preferences/unsubscribe',
+      // MUT-1098 (ADR-382): a co-owner invite's check, decline and signup (the token in the body). Signup creates an
+      // account only for the invited address a main owner typed, with Turnstile and the terms.
+      'POST /v1/owner-invites/check',
+      'POST /v1/owner-invites/decline',
+      'POST /v1/owner-invites/signup',
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',

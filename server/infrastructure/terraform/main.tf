@@ -101,6 +101,8 @@ locals {
     var.share_links_enabled ? { SHARE_LINKS = "true" } : {},
     var.period_downloads_enabled ? { PERIOD_DOWNLOADS = "true" } : {},
     var.accountant_plan_enabled ? { ACCOUNTANT_PLAN = "true" } : {},
+    # MUT-1098 (ADR-382): co-owner invites.
+    var.owner_invites_enabled ? { OWNER_INVITES = "true" } : {},
   )
 
   # MUT-569 (ADR-272): the uniform file's software fields (A000 1006/1009/1010), only those set. Unset, the API writes

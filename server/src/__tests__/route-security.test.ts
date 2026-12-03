@@ -173,7 +173,17 @@ const INBOX_OPERATIONS = [
 
 /** MUT-182: a person's own standalone profiles — session-only, naming no X-Mutaba3a-Profile (like /v1/me). MUT-300: the owner's firm request. */
 // MUT-373: a co-owner leaves, or the creator removes one, from their session.
-const PROFILE_OPERATIONS = ['POST /v1/profiles', 'PATCH /v1/profiles/{profileId}', 'GET /v1/profiles/{profileId}/type-change', 'POST /v1/profiles/{profileId}/firm-request', 'DELETE /v1/profiles/{profileId}/owners/{userId}'];
+// MUT-1098 (ADR-382): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
+const PROFILE_OPERATIONS = [
+  'POST /v1/profiles',
+  'PATCH /v1/profiles/{profileId}',
+  'GET /v1/profiles/{profileId}/type-change',
+  'POST /v1/profiles/{profileId}/firm-request',
+  'DELETE /v1/profiles/{profileId}/owners/{userId}',
+  'POST /v1/profiles/{profileId}/owner-invites',
+  'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
+  'POST /v1/owner-invites/accept',
+];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */
 const ACCOUNTANT_OPERATIONS = [
@@ -335,6 +345,7 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/entries',
   '/v1/summaries/verdict',
   '/v1/accountant-invites',
+  '/v1/owner-invites',
   '/v1/clients',
 ];
 
@@ -462,6 +473,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/account-setup/claim-code',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-1098: an owner invite's check, decline and signup (the token in the body).
+  'POST /v1/owner-invites/check', 'POST /v1/owner-invites/decline', 'POST /v1/owner-invites/signup',
   // MUT-560: a share link's visitor has no account; the token and the viewer token travel in the body.
   'POST /v1/share-links/check', 'POST /v1/share-links/unlock', 'POST /v1/share-links/entries', 'POST /v1/share-links/summary', 'POST /v1/share-links/expense-receipts',
   // MUT-314: the period download's stream (the ticket is its credential) and a share link's mint.
@@ -528,6 +541,8 @@ beforeAll(async () => {
     malafatDelegation: true,
     // MUT-560: and share links (SHARE_LINKS).
     shareLinks: true,
+    // MUT-1098: and owner invites (OWNER_INVITES), whose routes otherwise answer 404 first.
+    ownerInvites: true,
     // MUT-314: and period downloads (PERIOD_DOWNLOADS).
     periodDownloads: true,
     // MUT-791: and bank statements (BANK_STATEMENTS), which mount only with a reader and a bucket.

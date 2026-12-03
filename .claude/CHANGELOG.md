@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 — Co-owner invites, server (MUT-1098, epic MUT-1097, ADR-382, API 1.248.0-mut1098) — UNTESTED
+**Why (Basel, 2026-12-03):** most clients have partners; only the operator could add a co-owner (ADR-163 D3).
+- **Data:** table `owner_invites` (migration `20261203130000_mut1098_owner_invites`; kind CO_OWNER, HANDOVER reserved for MUT-834), purge catalog updated.
+- **Rules (`server/src/co-owner-invites.ts`):** a pending invite holds an owner seat; owners + held seats ≤ `ownerCapOf` (3) under the organization's row lock, for invites and the operator grant; an accept counts owners only; exact invited address only; 14-day computed expiry; `OWNER_INVITE_SIGNUP_TRIAL` (Q3).
+- **API (`routes/owner-invites.ts`, behind `OWNER_INVITES`):** `POST/DELETE /v1/profiles/{id}/owner-invites[/{inviteId}]`, `POST /v1/owner-invites/check|accept|decline|signup`; `ownerInvites` + `ownerLimit` on `/v1/me` and the profile responses. Accept ends the person's accountant grant on the profile; closure cancels their pending invites. Public invite guard shared with accountants (`routes/invite-shared.ts`).
+- **Mail:** `owner-invite`, `owner-invite-accepted` (ar/en/he). **AASA:** `/owner-invite*` (smoke checks it). **Terraform:** `owner_invites_enabled` (default false).
+- **Files.** `server/src/{co-owner-invites.ts,routes/{owner-invites,invite-shared,accountants,profiles,me,well-known}.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,middleware}.ts,serializers.ts,schemas.ts,app.ts,app-shell.ts,config.ts,index.ts,smoke.ts,billing/gate.ts,email/{ports.ts,templates/{copy,look}.ts},scripts/mail-preview.ts}`, `server/prisma/{schema.prisma,migrations/20261203130000_mut1098_owner_invites}`, Terraform.
+- **Tests (not run).** `co-owner-invites.test.ts`, `store-contract-owner-invites.ts` (memory + Postgres, concurrent on Postgres), `routes-owner-invites.test.ts`; updated route-security, no-self-registration, billing gate, well-known, smoke, mail templates, version pins.
+
 ## 2026-12-02 — The operator makes the partner terms final, no deploy (MUT-1065, epic MUT-579, API 1.240.0-partner) — UNTESTED
 **Why (Basel, 2026-12-02):** the partner program ships ON, but no accountant is a partner until his adviser approves the terms; after that meeting the operator must make the current terms final on the spot. **Migration `20261202170000_mut1065_partner_terms_status`** (additive). Code only: nothing run but `openapi:generate` and `hosted:types`.
 - **Status out of the hashed text:** the draft line (`updated`) left `partner-terms/2026-12-02.{ar,en,he}.json` (new pins); the status lives in `partner_terms_status_changes` (append-only, latest row per version; none = DRAFT; FINAL counts only for the fingerprints it recorded). Making it final never moves the pins; a new wording is a new version in a release (before-release.md).

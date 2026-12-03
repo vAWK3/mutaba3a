@@ -1315,6 +1315,21 @@ const AccessSchema = z.enum(['read-write', 'read', 'none']);
 /** MUT-182: an owned profile's kind. It only picks the expense categories; BUSINESS is not a firm or a Malafat tenant. */
 export const ProfileTypeSchema = z.enum(['PERSONAL', 'BUSINESS']).openapi('ProfileType');
 
+/** MUT-1098 (ADR-382): one owner invite as the profile responses list it. */
+export const OwnerInviteSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** The invited address (CO_OWNER), or the co-owner's (HANDOVER, MUT-834). */
+    email: z.string(),
+    kind: z.enum(['CO_OWNER', 'HANDOVER']),
+    state: z.enum(['pending', 'declined', 'ended']),
+    invitedAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    /** HANDOVER only (MUT-834): the co-owner asked to take over. */
+    targetUserId: z.string().uuid().nullable(),
+  })
+  .openapi('OwnerInvite');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1351,6 +1366,15 @@ export const HostedProfileSchema = z
     owners: z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
+    /**
+     * MUT-1098 (ADR-382): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
+     * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until
+     * dismissed. Null on a profile you don't own, one that can't be co-owned, and while the server's OWNER_INVITES is
+     * off (hide Invite). Additive since 1.248.0-mut1098.
+     */
+    ownerInvites: z.array(OwnerInviteSchema).nullable(),
+    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
+    ownerLimit: z.number().int().min(1),
     /** MUT-182: PERSONAL or BUSINESS on an owned profile (it picks the expense categories); null on a profile you don't own. Unnamed, so the request-side ProfileType component stays non-null. */
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
     /** MUT-182: send as If-Match on PATCH /v1/profiles/{id}. */
@@ -2231,6 +2255,65 @@ export const AccountantInviteSignupRequestSchema = z
 export const AccountantInviteSignupResponseSchema = z
   .object({ email: z.string(), status: z.literal('ACTIVE'), client: AccountantClientSchema })
   .openapi('AccountantInviteSignup');
+
+// ---- MUT-1098 (ADR-382): owner invites ------------------------------------------------------------------------------
+
+export const InviteOwnerRequestSchema = z
+  .object({
+    email: z.string().trim().max(254).email(),
+    /** The invite mail's language (and the account's, if the partner signs up from it). The inviter's when omitted. */
+    locale: UserLocaleSchema.optional(),
+  })
+  .openapi('InviteOwnerRequest');
+
+export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
+
+export const OwnerInviteParamSchema = ProfileIdParamSchema.extend({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
+
+/** The token from the link's fragment travels in the body, never a path (ADR-245 D3). */
+export const OwnerInviteTokenRequestSchema = z.object({ token: SetupTokenSchema }).openapi('OwnerInviteTokenRequest');
+
+export const OwnerInviteCheckResponseSchema = z
+  .object({
+    kind: z.enum(['CO_OWNER', 'HANDOVER']),
+    profileName: z.string(),
+    /** The main owner who invited; null once their account is gone. */
+    inviterName: z.string().nullable(),
+    /** The invited address with most of its local part hidden, so the right person signs in. */
+    maskedEmail: z.string(),
+    /** `expired`: past its 14 days; the main owner has to invite again. */
+    state: z.enum(['open', 'expired']),
+    expiresAt: z.string().datetime(),
+    /** Sent as `acceptedTermsVersion` when signing up from the invite. */
+    termsVersion: z.string(),
+  })
+  .openapi('OwnerInviteCheck');
+
+/** What an accept answers: the profile now among the person's own (refresh /v1/me for the full profile). */
+export const OwnerInviteAcceptResponseSchema = z.object({ profileId: z.string().uuid(), profileName: z.string() }).openapi('OwnerInviteAccepted');
+
+export const OwnerInviteSignupRequestSchema = z
+  .object({
+    token: SetupTokenSchema,
+    password: NewPasswordSchema,
+    /** The address's local part when omitted. */
+    displayName: z.string().trim().min(1).max(200).optional(),
+    /** The terms version the person agreed to; 409 TERMS_VERSION_STALE otherwise. */
+    acceptedTermsVersion: TermsVersionSchema.optional(),
+    termsLocale: UserLocaleSchema.optional(),
+    clientRelease: ClientReleaseSchema.optional(),
+    /** Cloudflare Turnstile, action "signup", as on POST /v1/signups. */
+    turnstileToken: z.string().min(1).max(2048),
+    /** The new account's own personal profile; the shared profile's currency and timezone when omitted. */
+    defaultCurrency: CurrencySchema.optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .openapi('OwnerInviteSignupRequest');
+
+/** No session: the portal then signs in through POST /v1/sessions with this email and password, as after /setup. */
+export const OwnerInviteSignupResponseSchema = z
+  .object({ email: z.string(), status: z.literal('ACTIVE'), profileId: z.string().uuid(), profileName: z.string() })
+  .openapi('OwnerInviteSignup');
 
 /** The portal signs in with this email and the password just set, through POST /v1/sessions. */
 export const SetupLinkRedeemResponseSchema = z

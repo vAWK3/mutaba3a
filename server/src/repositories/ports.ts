@@ -19,6 +19,7 @@ import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
+import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -3315,6 +3316,8 @@ export interface LedgerStore {
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
   accountantGrants: AccountantGrantRepository;
+  /** MUT-1098 (ADR-382): invites to own a profile; the main owner invites and cancels, the invitee accepts or declines. */
+  ownerInvites: OwnerInviteRepository;
   /** MUT-763: an approved accountant creates a customer's account (own guard class `provision`). */
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
@@ -3853,6 +3856,145 @@ export interface AccountantGrantRepository {
   dismiss(input: { organizationId: string; accountantUserId: string; at: Date }): Promise<number>;
   /** Stamps lastViewedAt and appends `audit` (the caller throttles); only on an ACTIVE grant, else nothing is written. */
   touchViewed(input: { grantId: string; at: Date; audit: AuditEventInput[] }): Promise<void>;
+}
+
+// ---- MUT-1098 (ADR-382): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------
+
+export type OwnerInviteKind = 'CO_OWNER' | 'HANDOVER';
+export type OwnerInviteStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+
+/** One invite to own a profile. Expiry is computed (`expiresAt`), never stored: a PENDING row past it is "ended". */
+export interface OwnerInviteRecord {
+  id: string;
+  organizationId: string;
+  kind: OwnerInviteKind;
+  /** Normalised (normalizeEmail). */
+  inviteEmail: string;
+  /** The inviter's app language at send time: the invite mail's, the accepted note's and a signup's. */
+  locale: UserLocale;
+  /** The main owner who invited; null once their account is deleted. */
+  invitedByUserId: string | null;
+  /** HANDOVER only (MUT-834): the co-owner asked to take over. */
+  targetUserId: string | null;
+  status: OwnerInviteStatus;
+  /**
+   * HMAC of the invite token (sessionDigest). Kept after the invite ends, so a used, declined or cancelled link answers
+   * with its own reason (AC6); no state but PENDING lets it do anything.
+   */
+  tokenDigest: string | null;
+  expiresAt: Date;
+  acceptedUserId: string | null;
+  /** When it was accepted, declined or cancelled. */
+  endedAt: Date | null;
+  /** When the main owner dismissed a declined or ended row (ux A1); null = still listed. */
+  dismissedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface CreateOwnerInviteInput {
+  organizationId: string;
+  /** The main owner inviting (re-checked under the row lock: `ownerInviteRefusal`). */
+  actorId: string;
+  actorEmail: string;
+  /** Normalised. */
+  inviteEmail: string;
+  locale: UserLocale;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  /** Written in the invite's transaction. */
+  auditFor(invite: OwnerInviteRecord): AuditEventInput[];
+}
+
+export type CreateOwnerInviteResult = { kind: 'created'; invite: OwnerInviteRecord } | { kind: 'not_found' } | OwnerInviteRefusal;
+
+/** Why an accept, a signup or a decline can't use its token (AC6). */
+export type OwnerInviteUnusable = { kind: 'unusable'; reason: UnusableReason };
+
+/** Refusals at accept beyond the token itself (the grantOwner rules, checked under the row lock). */
+export type OwnerInviteAcceptRefusal =
+  | { kind: 'email_mismatch'; inviteEmail: string }
+  | { kind: 'already_owner' }
+  | { kind: 'role_conflict'; role: MembershipRole }
+  | { kind: 'personal_profile' }
+  | { kind: 'not_business' }
+  | { kind: 'not_co_ownable' }
+  | { kind: 'limit'; count: number };
+
+export interface AcceptOwnerInviteInput {
+  tokenDigest: string;
+  userId: string;
+  /** The accepter's address: only the exact invited address may accept (AC5). */
+  userEmail: string;
+  at: Date;
+  requestId: string | null;
+}
+
+export type AcceptOwnerInviteResult =
+  | { kind: 'accepted'; invite: OwnerInviteRecord; membership: MembershipRecord; endedAccountantGrantId: string | null }
+  /** This person already accepted this very invite: a retry answers as the first accept did. */
+  | { kind: 'already_accepted'; invite: OwnerInviteRecord }
+  | OwnerInviteUnusable
+  | OwnerInviteAcceptRefusal;
+
+export interface SignupOwnerInviteInput {
+  tokenDigest: string;
+  at: Date;
+  passwordHash: string;
+  displayName: string;
+  personal: CreateUserInput['personal'];
+  terms: TermsAcceptanceInput;
+  /** OWNER_INVITE_SIGNUP_TRIAL (MUT-1097 Q3): when the new account's trial starts; null = no trial. */
+  trialStartsAt: Date | null;
+  requestId: string | null;
+}
+
+export type SignupOwnerInviteResult =
+  | { kind: 'created'; user: UserRecord; personalOrganization: Organization; invite: OwnerInviteRecord }
+  | { kind: 'account_exists' }
+  | OwnerInviteUnusable
+  | { kind: 'personal_profile' }
+  | { kind: 'not_business' }
+  | { kind: 'not_co_ownable' }
+  | { kind: 'limit'; count: number };
+
+export type DeclineOwnerInviteResult = { kind: 'declined'; invite: OwnerInviteRecord } | OwnerInviteUnusable;
+
+export type EndOwnerInviteResult = { kind: 'cancelled'; invite: OwnerInviteRecord } | { kind: 'dismissed'; invite: OwnerInviteRecord } | { kind: 'not_found' };
+
+export interface OwnerInviteRepository {
+  /**
+   * One transaction under the organization's row lock (AC2): the profile, its owners, the address's account and role,
+   * and the profile's invites are read, `ownerInviteRefusal` decides, then an expired PENDING invite to the same
+   * address is closed (CANCELLED and dismissed: the new row replaces it) and a PENDING invite is written with
+   * `auditFor`. The partial unique index backs `already_invited` against a race.
+   */
+  invite(input: CreateOwnerInviteInput): Promise<CreateOwnerInviteResult>;
+  findByDigest(tokenDigest: string): Promise<OwnerInviteRecord | null>;
+  /** The listed rows of these profiles (PENDING or DECLINED, not dismissed), one read; state is computed by the caller. */
+  listFor(organizationIds: readonly string[]): Promise<OwnerInviteRecord[]>;
+  /**
+   * One transaction under the organization's row lock (AC5): a PENDING, unexpired CO_OWNER invite for this digest,
+   * the exact address, then the grantOwner rules counting owners only (the invite already holds its seat, so an accept
+   * at a full table succeeds); then the OWNER membership, the invite ACCEPTED, an ACTIVE accountant grant of the person on the
+   * profile LEFT, and the audit rows (`membership.granted` via invite, `owner_invite.accepted`, `accountant.left`).
+   * Of two accepts at the last seat, one wins (the lock queues them; the second sees the seat taken). A retry by the
+   * person who already accepted answers `already_accepted`.
+   */
+  accept(input: AcceptOwnerInviteInput): Promise<AcceptOwnerInviteResult>;
+  /**
+   * One transaction, serialised per address and under the organization's row lock: no account may hold the address
+   * (`account_exists`); the invite is claimed as `accept` claims it; the user (ACTIVE, email verified, no signup
+   * review, the trial `trialStartsAt` says), their personal profile, the terms and the OWNER membership are written.
+   */
+  signupAndAccept(input: SignupOwnerInviteInput): Promise<SignupOwnerInviteResult>;
+  /** The invitee says no, signed in or not (the token proves the mail arrived): DECLINED, audited. */
+  decline(input: { tokenDigest: string; at: Date; requestId: string | null }): Promise<DeclineOwnerInviteResult>;
+  /**
+   * The main owner's DELETE (the route checks who asks): a live PENDING invite is CANCELLED (`owner_invite.cancelled`);
+   * a DECLINED or ended one is dismissed. Anything else (accepted, cancelled, dismissed, another profile's) is not_found.
+   */
+  end(input: { organizationId: string; inviteId: string; actorId: string; at: Date; requestId: string | null }): Promise<EndOwnerInviteResult>;
 }
 
 // ---- MUT-433: per-user feature flags (ADR-196) -----------------------------

@@ -1,0 +1,454 @@
+import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import { randomUUID } from 'node:crypto';
+import { maskEmail } from '../accountants/grants.js';
+import { generateSetupToken, setupLinkOrigin } from '../auth/account-setup.js';
+import type { AppEnv, SessionSettings } from '../auth/middleware.js';
+import { defaultDisplayName } from '../auth/self-service.js';
+import { requestClientIp, sessionDigest } from '../auth/sessions.js';
+import type { TurnstileVerifier } from '../auth/turnstile.js';
+import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
+import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import {
+  OWNER_INVITE_SIGNUP_TRIAL,
+  OWNER_INVITE_TTL_MS,
+  ownerInviteAudit,
+  ownerInviteUrl,
+  ownerInviteView,
+  unusableReasonOf,
+  type OwnerInviteRefusal,
+  type UnusableReason,
+} from '../co-owner-invites.js';
+import { domainOf } from '../email/domains/screen.js';
+import type { Mailer } from '../email/ports.js';
+import { ApiError } from '../errors.js';
+import { identityIdempotent } from '../idempotency.js';
+import type { CurrentTerms } from '../legal.js';
+import type { Logger } from '../logger.js';
+import { isMalafatFirm, ownedProfileOf, personalProfileFor, profileOwnerOf } from '../personal-profile.js';
+import type { RateLimiter } from '../rate-limit.js';
+import type { LedgerStore, Organization, OwnerInviteAcceptRefusal, OwnerInviteRecord, UserRecord } from '../repositories/ports.js';
+import {
+  EndOwnerInviteResponseSchema,
+  ErrorEnvelopeSchema,
+  InviteOwnerRequestSchema,
+  OwnerInviteAcceptResponseSchema,
+  OwnerInviteCheckResponseSchema,
+  OwnerInviteParamSchema,
+  OwnerInviteSchema,
+  OwnerInviteSignupRequestSchema,
+  OwnerInviteSignupResponseSchema,
+  OwnerInviteTokenRequestSchema,
+  ProfileIdParamSchema,
+} from '../schemas.js';
+import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
+import { isRefusedInviteDomain } from './accountants.js';
+import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
+import { PERSON } from './security.js';
+import { IdempotencyHeaderSchema } from './shared.js';
+
+/**
+ * MUT-1098 (ADR-382, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
+ *
+ *   Main owner (session; owns the profile, else 404/403 NOT_OWNER; a co-owner gets 403 NOT_CREATOR):
+ *     POST   /v1/profiles/{profileId}/owner-invites             invite (mails the invitee, only them)
+ *     DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}  cancel a pending invite, or dismiss a declined/ended one
+ *   Invitee:
+ *     POST   /v1/owner-invites/check     public: what the invite is for (the token is the secret)
+ *     POST   /v1/owner-invites/accept    session: only the exact invited address
+ *     POST   /v1/owner-invites/decline   public: the token proves the mail arrived; no sign-in needed
+ *     POST   /v1/owner-invites/signup    public, portal only: a new account from the link, accepted at once
+ *
+ * Every route answers 404 while OWNER_INVITES is off (app.ts's dark-launch table). Owners see the invites on /v1/me and
+ * the profile responses (`ownerInvites`), so there is no list route. Never callable by Malafat's delegated token.
+ */
+
+/** These act on the person (the profile, where there is one, is in the path), like GET /v1/me: no X-Mutaba3a-Profile. */
+export const OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
+  'POST /v1/profiles/:profileId/owner-invites',
+  'DELETE /v1/profiles/:profileId/owner-invites/:inviteId',
+  'POST /v1/owner-invites/accept',
+]);
+
+/** Every endpoint this file adds: the dark-launch switch (OWNER_INVITES off) answers 404 for each. */
+export const OWNER_INVITE_ENDPOINTS: ReadonlySet<string> = new Set([
+  ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES,
+  'POST /v1/owner-invites/check',
+  'POST /v1/owner-invites/decline',
+  'POST /v1/owner-invites/signup',
+]);
+
+export interface OwnerInviteRouteOptions {
+  store: LedgerStore;
+  settings: SessionSettings;
+  passwordHasher: PasswordHasher;
+  /** The sign-in IP limiter, shared under its own key by the public routes. */
+  ipLimiter: RateLimiter;
+  /** Invites per main owner (OWNER_INVITE_POLICY). */
+  inviteLimiter: RateLimiter;
+  terms: CurrentTerms;
+  mailer: Mailer;
+  logger: Logger;
+  /** The signup bot check (the self-service verifier), action "signup". */
+  turnstile: TurnstileVerifier;
+}
+
+const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+
+/** AC6: the 404 a token that can't be used answers, with what became of its invite. */
+const UNUSABLE_REASON: Record<UnusableReason, string> = {
+  not_found: 'INVITE_NOT_FOUND',
+  used: 'INVITE_USED',
+  cancelled: 'INVITE_CANCELLED',
+  declined: 'INVITE_DECLINED',
+  expired: 'INVITE_EXPIRED',
+};
+
+function inviteUnusable(reason: UnusableReason): ApiError {
+  return new ApiError('NOT_FOUND', 'This invite can’t be used; ask for a new one', { reason: UNUSABLE_REASON[reason] });
+}
+
+function notCreator(): ApiError {
+  return new ApiError('READ_ONLY_PROFILE', 'Only the profile’s main owner can invite or cancel', { reason: 'NOT_CREATOR' });
+}
+
+function managedInMalafat(): ApiError {
+  return new ApiError('READ_ONLY_PROFILE', 'This firm’s settings and members are managed in Malafat', { reason: 'MANAGED_IN_MALAFAT' });
+}
+
+/** One answer per refusal (AC1–AC3). */
+export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInviteAcceptRefusal): ApiError {
+  switch (refusal.kind) {
+    case 'managed_in_malafat':
+      return managedInMalafat();
+    case 'not_creator':
+      return notCreator();
+    case 'not_co_ownable':
+      return new ApiError('CONFLICT', 'This profile can’t have co-owners', { reason: 'NOT_CO_OWNABLE' });
+    case 'personal_profile':
+      return new ApiError('CONFLICT', 'Your personal profile is yours alone; invite partners to a Business profile', { reason: 'PERSONAL_PROFILE' });
+    case 'not_business':
+      return new ApiError('CONFLICT', 'Only a Business profile can have co-owners', { reason: 'NOT_BUSINESS' });
+    case 'self_invite':
+      return new ApiError('VALIDATION_FAILED', 'You already own this profile; invite your partner’s address', { reason: 'SELF_INVITE' });
+    case 'already_owner':
+      return new ApiError('CONFLICT', 'This person already owns this profile', { reason: 'ALREADY_OWNER' });
+    case 'role_conflict':
+      return new ApiError('CONFLICT', 'This person is already on this profile with another role', { reason: 'ROLE_CHANGE_NOT_SUPPORTED', role: refusal.role });
+    case 'user_disabled':
+      return new ApiError('CONFLICT', 'This account is disabled', { reason: 'USER_DISABLED' });
+    case 'already_invited':
+      return new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
+    case 'limit':
+      return new ApiError('CONFLICT', 'This profile has all the owners it can', { reason: 'OWNER_LIMIT', limit: 'limit' in refusal ? refusal.limit : MAX_PROFILE_OWNERS });
+    case 'email_mismatch':
+      return new ApiError('INVITE_EMAIL_MISMATCH', 'This invite is for another address; sign in with it to accept', { maskedEmail: maskEmail(refusal.inviteEmail) });
+  }
+}
+
+export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono<AppEnv> {
+  const { store, settings, passwordHasher, ipLimiter, inviteLimiter, terms, mailer, logger, turnstile } = options;
+  const app = new OpenAPIHono<AppEnv>();
+
+  const publicGuard = (c: Context<AppEnv>, nativeToo = false): Promise<Date> => publicInviteGuard(c, { settings, ipLimiter, keyPrefix: 'owner-invite', nativeToo });
+  const portalOrigin = (c: Context<AppEnv>) => setupLinkOrigin(settings.portalOrigin, c.req.url);
+
+  /** The profile at `profileId` if the caller is its main owner: 404 when they can't see it, 403 NOT_OWNER / NOT_CREATOR. */
+  async function mainOwnerOf(user: UserRecord, profileId: string): Promise<Organization> {
+    const organization = await ownedProfileOf(store, user.id, profileId);
+    if (isMalafatFirm(organization)) throw managedInMalafat();
+    if (profileOwnerOf(organization) !== user.id) throw notCreator();
+    return organization;
+  }
+
+  /** Never throws and never changes the answer: a failed send leaves the invite PENDING (the row shows; cancel and invite again). */
+  async function sendInvite(c: Context<AppEnv>, invite: OwnerInviteRecord, token: string, inviter: UserRecord, organization: Organization): Promise<void> {
+    try {
+      const result = await mailer.send({
+        to: invite.inviteEmail,
+        template: 'owner-invite',
+        locale: invite.locale,
+        vars: {
+          inviterName: inviter.displayName.trim() || inviter.email,
+          profileName: organization.name,
+          link: ownerInviteUrl(portalOrigin(c), token),
+          expiresOn: calendarDayOf(invite.expiresAt, organization.timezone),
+        },
+        idempotencyKey: `owner-invite:${invite.id}`,
+      });
+      if (result.status !== 'sent') logger.info({ template: 'owner-invite', outcome: result.status }, 'owner invite not sent');
+    } catch (err) {
+      logger.error({ err, template: 'owner-invite' }, 'owner invite failed');
+    }
+  }
+
+  /** AC4: the main owner gets one mail when an invite is accepted, in the language the invite was sent in. Never throws. */
+  async function sendAccepted(c: Context<AppEnv>, invite: OwnerInviteRecord, accepter: Pick<UserRecord, 'displayName' | 'email'>): Promise<void> {
+    try {
+      const [organization, inviter] = await Promise.all([store.organizations.getById(invite.organizationId), invite.invitedByUserId ? store.users.getById(invite.invitedByUserId) : null]);
+      if (!organization || !inviter) return;
+      const result = await mailer.send({
+        to: inviter.email,
+        template: 'owner-invite-accepted',
+        locale: invite.locale,
+        vars: { name: accepter.displayName.trim() || accepter.email, profileName: organization.name, link: `${portalOrigin(c).replace(/\/+$/, '')}/p/${organization.id}` },
+        idempotencyKey: `owner-invite-accepted:${invite.id}`,
+      });
+      if (result.status !== 'sent') logger.info({ template: 'owner-invite-accepted', outcome: result.status }, 'owner invite accepted note not sent');
+    } catch (err) {
+      logger.error({ err, template: 'owner-invite-accepted' }, 'owner invite accepted note failed');
+    }
+  }
+
+  // ---- The main owner -------------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/profiles/{profileId}/owner-invites',
+      tags: ['Profiles'],
+      summary: 'Invite a partner to own this Business profile with you',
+      description:
+        'MUT-1098 (ADR-382). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. ' +
+        'Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.248.0-mut1098.',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'ownerInvites.invite')] as const,
+      request: { params: ProfileIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(InviteOwnerRequestSchema) },
+      responses: {
+        201: { description: 'Invited (pending)', content: { 'application/json': { schema: OwnerInviteSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT'),
+        404: errorResponse('No such profile for you, or owner invites are off on this server'),
+        409: errorResponse('CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE'),
+        422: errorResponse('VALIDATION_FAILED: not an address, or details.reason SELF_INVITE or INVITE_ADDRESS_REFUSED'),
+        429: errorResponse('RATE_LIMITED: too many invites this hour'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const organization = await mainOwnerOf(user, profileId);
+      const now = c.get('now')();
+      const budget = await inviteLimiter.check(`owner-invite:${user.id}`, now);
+      if (!budget.allowed) {
+        c.header('Retry-After', String(budget.retryAfterSeconds));
+        throw new ApiError('RATE_LIMITED', 'Too many invites; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+      }
+      const email = normalizeEmail(body.email);
+      if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your partner’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
+      const token = generateSetupToken();
+      const requestId = c.get('requestId');
+      const result = await store.ownerInvites.invite({
+        organizationId: organization.id,
+        actorId: user.id,
+        actorEmail: user.email,
+        inviteEmail: email,
+        locale: body.locale ?? user.locale,
+        tokenDigest: sessionDigest(settings.pepper, token),
+        at: now,
+        expiresAt: new Date(now.getTime() + OWNER_INVITE_TTL_MS),
+        auditFor: (invite) => [ownerInviteAudit(invite, 'owner_invite.invited', user.id, requestId)],
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
+      if (result.kind !== 'created') throw ownerInviteRefusalError(result);
+      await sendInvite(c, result.invite, token, user, organization);
+      return c.json(ownerInviteView(result.invite, now)!, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/profiles/{profileId}/owner-invites/{inviteId}',
+      tags: ['Profiles'],
+      summary: 'Cancel a pending owner invite, or dismiss a declined or ended one',
+      description:
+        'MUT-1098 (ADR-382). The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). Answers `result: cancelled` or `dismissed`. A pending invite is cancelled (its seat frees and its link stops working); a declined or ended one leaves the Owners section. 404 for an invite that is neither (accepted, cancelled, dismissed, or on another profile).',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'ownerInvites.end')] as const,
+      request: { params: OwnerInviteParamSchema, headers: IdempotencyHeaderSchema },
+      responses: {
+        200: { description: 'Cancelled, or dismissed', content: { 'application/json': { schema: EndOwnerInviteResponseSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT'),
+        404: errorResponse('No such profile or invite, or owner invites are off on this server'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId, inviteId } = c.req.valid('param');
+      const organization = await mainOwnerOf(user, profileId);
+      const result = await store.ownerInvites.end({ organizationId: organization.id, inviteId, actorId: user.id, at: c.get('now')(), requestId: c.get('requestId') });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Invite not found');
+      // 200 with a body, not 204: the Idempotency-Key replay answers with the stored JSON.
+      return c.json({ result: result.kind }, 200);
+    },
+  );
+
+  // ---- The invitee ------------------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/owner-invites/check',
+      tags: ['Sessions'],
+      summary: 'What an owner invite is for, before signing in or up',
+      description:
+        'MUT-1098 (ADR-382): the token from the link’s fragment, in the body. An expired invite answers 200 with `state: expired`; one that can’t be used answers 404 with details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (the token is the secret, so naming its state tells nothing new). The phone app may call it without a browser origin.',
+      security: [],
+      request: { body: jsonBody(OwnerInviteTokenRequestSchema) },
+      responses: {
+        200: { description: 'The invite', content: { 'application/json': { schema: OwnerInviteCheckResponseSchema } } },
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: errorResponse('NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (or owner invites are off)'),
+        422: errorResponse('Validation failed'),
+        429: errorResponse('Too many attempts from this address'),
+      },
+    }),
+    async (c) => {
+      const now = await publicGuard(c, true);
+      const invite = await store.ownerInvites.findByDigest(sessionDigest(settings.pepper, c.req.valid('json').token));
+      const reason = unusableReasonOf(invite, now);
+      if (!invite || (reason && reason !== 'expired')) throw inviteUnusable(reason ?? 'not_found');
+      const [organization, inviter] = await Promise.all([store.organizations.getById(invite.organizationId), invite.invitedByUserId ? store.users.getById(invite.invitedByUserId) : null]);
+      if (!organization) throw inviteUnusable('not_found');
+      return c.json(
+        {
+          kind: invite.kind,
+          profileName: organization.name,
+          inviterName: inviter ? inviter.displayName.trim() || inviter.email : null,
+          maskedEmail: maskEmail(invite.inviteEmail),
+          state: reason === 'expired' ? ('expired' as const) : ('open' as const),
+          expiresAt: invite.expiresAt.toISOString(),
+          termsVersion: terms.version,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/owner-invites/accept',
+      tags: ['Sessions'],
+      summary: 'Accept an owner invite as the signed-in person',
+      description:
+        'MUT-1098 (ADR-382). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'ownerInvites.accept')] as const,
+      request: { headers: IdempotencyHeaderSchema, body: jsonBody(OwnerInviteTokenRequestSchema) },
+      responses: {
+        200: { description: 'Accepted: the profile is now among your own on /v1/me', content: { 'application/json': { schema: OwnerInviteAcceptResponseSchema } } },
+        403: errorResponse('INVITE_EMAIL_MISMATCH'),
+        404: errorResponse('NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED'),
+        409: errorResponse('CONFLICT, details.reason ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED, OWNER_LIMIT, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const result = await store.ownerInvites.accept({
+        tokenDigest: sessionDigest(settings.pepper, c.req.valid('json').token),
+        userId: user.id,
+        userEmail: user.email,
+        at: c.get('now')(),
+        requestId: c.get('requestId'),
+      });
+      if (result.kind === 'unusable') throw inviteUnusable(result.reason);
+      if (result.kind !== 'accepted' && result.kind !== 'already_accepted') throw ownerInviteRefusalError(result);
+      if (result.kind === 'accepted') await sendAccepted(c, result.invite, user);
+      const organization = await store.organizations.getById(result.invite.organizationId);
+      return c.json({ profileId: result.invite.organizationId, profileName: organization?.name ?? '' }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/owner-invites/decline',
+      tags: ['Sessions'],
+      summary: 'Decline an owner invite, signed in or not',
+      description:
+        'MUT-1098 (ADR-382). The token proves the mail arrived, so no sign-in is needed. The main owner sees the invite as declined until they dismiss it; its seat frees. A link that can’t be used answers 404 with its details.reason. The phone app may call it without a browser origin.',
+      security: [],
+      request: { body: jsonBody(OwnerInviteTokenRequestSchema) },
+      responses: {
+        204: { description: 'Declined' },
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: errorResponse('NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED'),
+        422: errorResponse('Validation failed'),
+        429: errorResponse('Too many attempts from this address'),
+      },
+    }),
+    async (c) => {
+      const now = await publicGuard(c, true);
+      const result = await store.ownerInvites.decline({ tokenDigest: sessionDigest(settings.pepper, c.req.valid('json').token), at: now, requestId: c.get('requestId') });
+      if (result.kind === 'unusable') throw inviteUnusable(result.reason);
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/owner-invites/signup',
+      tags: ['Sessions'],
+      summary: 'Create an account from an owner invite, and accept it',
+      description:
+        'MUT-1098 (ADR-382). The account takes the invited address, which the link proves: ACTIVE at once (no signup review), with its own personal profile (the shared profile’s currency and timezone unless given), the same free trial as any new account (none while Starter is on), and an owner of the shared profile, which needs no plan of theirs. Issues no session: sign in through POST /v1/sessions with the email and password. 409 CONFLICT ACCOUNT_EXISTS when the address already has an account (sign in and accept instead). The Turnstile check is the signup one (403 CHECK_FAILED). The phone signs up with its own emailed code and then calls accept.',
+      security: [],
+      request: { body: jsonBody(OwnerInviteSignupRequestSchema) },
+      responses: {
+        201: { description: 'Created and accepted', content: { 'application/json': { schema: OwnerInviteSignupResponseSchema } } },
+        403: errorResponse('CROSS_SITE_REQUEST or CHECK_FAILED'),
+        404: errorResponse('NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED'),
+        409: errorResponse('CONFLICT (ACCOUNT_EXISTS or OWNER_LIMIT), or TERMS_VERSION_STALE'),
+        422: errorResponse('Validation failed (the password is 12 to 128 characters)'),
+        429: errorResponse('Too many attempts from this address'),
+      },
+    }),
+    async (c) => {
+      const now = await publicGuard(c);
+      const body = c.req.valid('json');
+      const ip = requestClientIp((name) => c.req.header(name), settings);
+      // Our own idempotency key, never the client's (self-service review #1).
+      if (!(await turnstile.verify(body.turnstileToken, { ip: ip === 'unknown' ? null : ip, action: 'signup', idempotencyKey: randomUUID() }))) {
+        throw new ApiError('CHECK_FAILED', 'The check didn’t pass; try again');
+      }
+      const tokenDigest = sessionDigest(settings.pepper, body.token);
+      const invite = await store.ownerInvites.findByDigest(tokenDigest);
+      const reason = unusableReasonOf(invite, now);
+      if (!invite || reason) throw inviteUnusable(reason ?? 'not_found');
+      if (body.acceptedTermsVersion !== terms.version) throw staleTerms(terms);
+      if (await store.users.findByEmail(invite.inviteEmail)) throw accountExists();
+      const organization = await store.organizations.getById(invite.organizationId);
+      if (!organization) throw inviteUnusable('not_found');
+      const passwordHash = await passwordHasher.hash(body.password);
+      // A fresh instant after the slow hash, as the setup redeem takes.
+      const at = c.get('now')();
+      const displayName = body.displayName ?? defaultDisplayName(invite.inviteEmail);
+      const result = await store.ownerInvites.signupAndAccept({
+        tokenDigest,
+        at,
+        passwordHash,
+        displayName,
+        personal: personalProfileFor(invite.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
+        terms: termsAcceptanceOf(terms, body.termsLocale ?? invite.locale, 'cookie', body.clientRelease),
+        // MUT-1097 Q3 (recommended, pending Basel): the self-service trial, behind one constant.
+        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL && !store.billing.starterPlan ? at : null,
+        requestId: c.get('requestId'),
+      });
+      if (result.kind === 'account_exists') throw accountExists();
+      if (result.kind === 'unusable') throw inviteUnusable(result.reason);
+      if (result.kind !== 'created') throw ownerInviteRefusalError(result);
+      await sendAccepted(c, result.invite, result.user);
+      return c.json({ email: result.user.email, status: 'ACTIVE' as const, profileId: organization.id, profileName: organization.name }, 201);
+    },
+  );
+
+  return app;
+}
+
+function accountExists(): ApiError {
+  return new ApiError('CONFLICT', 'This address already has an MTB3A account; sign in and accept the invite', { reason: 'ACCOUNT_EXISTS' });
+}

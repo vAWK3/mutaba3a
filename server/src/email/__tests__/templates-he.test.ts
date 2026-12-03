@@ -40,6 +40,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
   },
   'accountant-invite': { ownerName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 } },
+  'owner-invite': { inviterName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-invite-accepted': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
   'sign-in-code': { code: '123456', validMinutes: 10 },
   'two-factor-code': { code: '123456', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
