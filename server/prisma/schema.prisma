@@ -3346,6 +3346,9 @@ model VatPeriodRecord {
   reviewedByUserId String?        @db.Uuid
   /// The accountant's note on Ask for more.
   note             String?        @db.VarChar(200)
+  /// MUT-614: how many times the accountant asked on this period (at most 2), and how many receipts the last ask named.
+  askedCount       Int            @default(0)
+  missingCount     Int?
 
   @@unique([organizationId, periodKey])
   @@index([state, followUpDueAt])

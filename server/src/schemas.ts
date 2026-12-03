@@ -464,7 +464,7 @@ export const BillingStatusSchema = z
     /** Each profile the person owns: `billing` as /v1/me reports it, `billingWithoutGrants` with operator grants left out. */
     /**
      * MUT-1102 (ADR-388): `pilotGraceUntil` is set while the profile is in the pilot grace (`billing.source` says OPERATOR
-     * on the wire), so `billing:status` can print PILOT_GRACE with its end. Additive since 1.254.0-mut1102.
+     * on the wire), so `billing:status` can print PILOT_GRACE with its end. Additive since 1.255.0-mut1102.
      */
     profiles: z.array(
       z.object({ id: z.string().uuid(), name: z.string(), billing: BillingEntitlementSchema, billingWithoutGrants: BillingEntitlementSchema, pilotGraceUntil: z.string().datetime().nullable().optional() }),
@@ -762,7 +762,7 @@ export const BillingPilotSchema = z
     /**
      * MUT-1102 (ADR-388): the countdown stage (d30, d14, d7, d1, end); null more than 30 days out, or for a stage longer
      * than the grant had when it was created (a short extension never says "30 days"). Absent while PILOT_END is off.
-     * Additive since 1.254.0-mut1102.
+     * Additive since 1.255.0-mut1102.
      */
     stage: PilotStageSchema.nullable().optional(),
     plans: z.array(
@@ -786,10 +786,10 @@ export const BillingPilotEndedSchema = z
     /**
      * MUT-1102 (ADR-388): a pilot that ended by expiry keeps its tier until this instant (23:59:59 Asia/Jerusalem, 7
      * days after the last day); `billing.source` still says OPERATOR meanwhile. Absent for a revoked pilot (no grace)
-     * and while PILOT_END is off. Additive since 1.254.0-mut1102.
+     * and while PILOT_END is off. Additive since 1.255.0-mut1102.
      */
     graceEndsAt: z.string().datetime().optional(),
-    /** MUT-1102: `grace` until `graceEndsAt`, then `grace_over`. Absent like `graceEndsAt`. Additive since 1.254.0-mut1102. */
+    /** MUT-1102: `grace` until `graceEndsAt`, then `grace_over`. Absent like `graceEndsAt`. Additive since 1.255.0-mut1102. */
     stage: PilotStageSchema.nullable().optional(),
   })
   .openapi('BillingPilotEnded');
@@ -6838,6 +6838,9 @@ export const VatPeriodViewSchema = z
     note: z.string().nullable(),
     announcedAt: z.string().datetime(),
     doneAt: z.string().datetime().nullable(),
+    /** MUT-614 (since 1.249.0): asks made on this period (at most 2), and how many receipts the last one named. */
+    askedCount: z.number().int().optional(),
+    missingCount: z.number().int().nullable().optional(),
   })
   .openapi('VatPeriodView');
 
@@ -6854,8 +6857,13 @@ export const ReviewVatPeriodRequestSchema = z
     decision: z.enum(['CONFIRMED', 'MORE_NEEDED']),
     /** Only read with MORE_NEEDED. */
     note: z.string().trim().max(VAT_PERIOD_NOTE_MAX).optional(),
+    /** MUT-614: the receipts the ask names; absent = the period's expenses without a receipt. Only read with MORE_NEEDED. */
+    missingCount: z.number().int().min(0).max(9999).optional(),
   })
   .openapi('ReviewVatPeriodRequest');
+
+/** MUT-614: how many of a client's expenses in a period lack a receipt: the default of Ask for missing receipts. */
+export const MissingReceiptsSchema = z.object({ count: z.number().int() }).openapi('MissingReceipts');
 
 export const ClientVatPeriodsResponseSchema = z
   .object({
@@ -6942,8 +6950,10 @@ export const PeriodStatusPeriodSchema = z
     state: VatPeriodStateSchema.nullable(),
     /** The accountant's note on Ask for more. */
     note: z.string().nullable(),
-    /** How many times the accountant asked for more on this period (MUT-614 counts each ask; until then 1 while MORE_NEEDED). */
+    /** How many times the accountant asked for more on this period (MUT-614: each ask counts, at most 2). */
     askedCount: z.number().int(),
+    /** MUT-614: how many receipts the last ask named; null before any ask. */
+    missingCount: z.number().int().nullable(),
     counts: PeriodCountsSchema,
   })
   .openapi('PeriodStatusPeriod');

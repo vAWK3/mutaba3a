@@ -43,11 +43,11 @@ features:
     tier: secondary
     tickets: [MUT-783]
     steps:
-      - Open a client's VAT drawer and choose Ask for more
+      - Open a client's VAT drawer and choose Ask for missing receipts
       - Write a note and send it
       - Choose "Monthly" for the client
     expect:
-      - Ask for more has its own pane with a 200-character note; the footer sends or cancels
+      - Ask for missing receipts has its own pane with the count (the client's three missing receipts), a 200-character note and a preview of what the owner receives; the footer sends or cancels
       - The review posts MORE_NEEDED with the note, and the row reads More needed
       - The period select posts the chosen kind
   - id: client-result

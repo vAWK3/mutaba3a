@@ -8132,7 +8132,7 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 6. **Notices (T5).** `pilot_end_notices` (userId, grantId, stage, channel MAIL|PUSH, outcome, reason, at), unique per (userId, grantId, stage, channel), CHECKed text columns; `sent` is final, other outcomes are replaced by a later run. Written by MUT-1104/1107, read by MUT-1108. Cascade with the person and the grant; in the purge catalog.
 7. **One switch (T16).** `PILOT_END` (server env, Terraform `pilot_end`, default off). Off resolves and answers exactly as before.
 
-**Consequences:** an ended pilot's tester keeps working for a week; nothing to migrate back when the switch goes off (the grace is computed). The API is 1.254.0-mut1102 (the highest in flight was 1.245.0-mut1072).
+**Consequences:** an ended pilot's tester keeps working for a week; nothing to migrate back when the switch goes off (the grace is computed). The API is 1.255.0-mut1102 (the highest in flight was 1.245.0-mut1072).
 
 ## ADR-377: The Website Ships Prerendered HTML per Language, With a Real 404 (MUT-691, epic MUT-690)
 

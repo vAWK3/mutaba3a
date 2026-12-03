@@ -4350,7 +4350,7 @@
       "title": "VAT · {period}",
       "done": "Done",
       "confirm": "Confirm",
-      "ask": "Ask for more",
+      "ask": "Ask for missing receipts",
       "note": "Note",
       "col": "VAT",
       "unset": "VAT period",
@@ -4381,7 +4381,10 @@
         "MONTHLY": "Monthly",
         "YEARLY": "Yearly",
         "NONE": "None"
-      }
+      },
+      "count": "Receipts asked for",
+      "preview": "What the owner receives",
+      "askLimit": "You have already asked twice for this period."
     },
     "bills": {
       "tab": "Bills",

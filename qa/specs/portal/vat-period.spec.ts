@@ -100,17 +100,19 @@ test('An accountant asks a client for more receipts with a note, and chooses how
   await api.open(page, `/client-books?vat=${CARD_PROFILE}`);
   const drawer = page.getByRole('dialog', { name: 'Bakery' });
 
-  await step('Open a client\'s VAT drawer and choose Ask for more', async () => {
+  await step('Open a client\'s VAT drawer and choose Ask for missing receipts', async () => {
     await expect(drawer.getByText('Ready')).toBeVisible();
-    await drawer.getByRole('button', { name: 'Ask for more' }).click();
+    await drawer.getByRole('button', { name: 'Ask for missing receipts' }).click();
     const note = drawer.getByRole('textbox', { name: 'Note' });
     await expect(note).toBeVisible();
     await expect(note).toHaveAttribute('maxlength', '200');
+    await expect(drawer.getByRole('spinbutton', { name: 'Receipts asked for' })).toHaveValue('3');
+    await expect(drawer.getByRole('region', { name: 'What the owner receives' })).toContainText('3 receipts');
   });
 
   await step('Write a note and send it', async () => {
     await drawer.getByRole('textbox', { name: 'Note' }).fill('October fuel');
-    await drawer.getByRole('button', { name: 'Ask for more' }).click();
+    await drawer.getByRole('button', { name: 'Ask for missing receipts' }).click();
     await expect(drawer.getByRole('textbox', { name: 'Note' })).toHaveCount(0);
     await expect(drawer.getByText('More needed')).toBeVisible();
     await expect(drawer.getByText('October fuel')).toBeVisible();

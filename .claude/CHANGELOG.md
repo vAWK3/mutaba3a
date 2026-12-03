@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.254.0-mut1102, ADR-388) — UNTESTED
+## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.255.0-mut1102, ADR-388) — UNTESTED
 **Why:** at a pilot grant's expiry the tester fell straight to Starter, with no grace and no record of where each tester stood; the first 30-day notices are due 28 Jan 2027.
 - **Entitlement:** a new rule after a covering subscription: a pilot that ended by expiry keeps its tier for 7 Asia/Jerusalem days (internal source `PILOT_GRACE`, on the wire `OPERATOR`). A revoke, a live grant or a subscription that took money means no grace. Co-owned businesses follow the creator.
 - **API:** `pilot.stage` (d30…end), `pilotEnded.graceEndsAt` and `.stage` (grace, grace_over) on GET /v1/billing, only with `PILOT_END` on; admin status `pilotGraceUntil`; `billing:status` prints `PILOT_GRACE until …`.
