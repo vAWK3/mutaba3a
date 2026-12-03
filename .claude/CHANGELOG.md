@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-04 — QA seed for the phone Employees flow: `npm run qa:payroll-seed` (MUT-1207, follow-up to MUT-999)
+**Why:** ios.profiles.employees was a manual entry: the local QA API had no payroll data. Tooling only, no API or schema change.
+- `server/src/scripts/qa-payroll-seed.ts` (local dev databases only: `mutaba3a_dev` or `mutaba3a_test`): leaves a Business profile with exactly two employees (Samer: ID card received, Form 101 confirmed, one clean 2026-11 payslip; Amal: bank letter received), their files written where the local attachments driver reads them (rows READY and CLEAN), no upload link, and removes what the flow added before. Idempotent. The phone repo's `qa/scripts/qa-payroll-state.sh` makes `qa-payroll@` and "QA Payroll Co" and runs it. The API needs `PAYROLL=true` and `ATTACHMENTS_DRIVER=local`.
+
 ## 2026-12-04 — Portal and Hebrew glossary: the business-seat vocabulary (MUT-1202, MUT-1205, epic MUT-1201, ADR-426) — TESTED (typecheck, lint, hosted unit tests 4,085 pass, `release-qa lint` clean); QA flows NOT re-recorded
 **Why:** "Paid", "Payments" and "Conversions" had no direction; Income had no destination (Basel, 2026-12-04).
 - Portal: destinations `owed`/`paid` become `income`/`received` (`shell/destinations.ts`, `hosted.destinations.*`); every URL keeps its path (E1), so `/owed` is Income's overview, `/receivables` its list, `/payments` is Money in, `/conversions` is Currency exchange. Page titles: Overview header Income, Payments header Money in (`hosted.payments.title`), Conversions page Currency exchange. Columns Paid → Received, Amount → Billed on income rows; badge Paid → Settled; settle drawer "Received on" / "Received in full"; the conversion strings say exchange. en, ar, he together.
