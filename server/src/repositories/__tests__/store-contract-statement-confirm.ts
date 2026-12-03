@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import type { StatementReading } from '../../bank-statements/types.js';
+import type { AuditEventInput, ConfirmStatementInput, LedgerStore, Organization, StatementConfirmEntry } from '../ports.js';
+import { CAPTURE_UNDO_REASON } from '../ports.js';
+
+/**
+ * MUT-1135 storage contract: a statement's Confirm writes every row in one transaction (or nothing), a retry finds the
+ * read CONFIRMED, Undo takes back exactly what Confirm wrote and only while it is untouched, and Needs receipt lists
+ * what is left to finish. Memory and Postgres must agree.
+ */
+export function describeLedgerStoreStatementConfirmContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  const unique = () => Math.random().toString(36).slice(2, 10);
+  const at = (ms: number) => new Date(Date.UTC(2026, 11, 3, 10, 0, 0, ms));
+  const org = (store: LedgerStore, label: string): Promise<Organization> =>
+    store.organizations.create({ name: label, slug: `${label.toLowerCase()}-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+  const hash = (c: string) => c.repeat(64);
+  const reading: StatementReading = { kind: 'card', accountTail: '1234', statementDate: '2026-11-30', currency: 'ILS', transactions: [], unreadable: [], undecided: [], checks: [] };
+
+  async function person(store: LedgerStore, organizationId: string) {
+    const { user } = await store.users.create({ email: `nour-${unique()}@firm.ps`, displayName: 'Nour', passwordHash: 'x', locale: 'en', organizationId, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+    return user;
+  }
+
+  /** A profile, its person, a category, a client, and a DONE read. */
+  async function setup(store: LedgerStore) {
+    const a = await org(store, 'A');
+    const user = await person(store, a.id);
+    const category = await store.expenseCategories.create(a.id, { name: `Food ${unique()}`, color: null }, at(1));
+    const customer = await store.customers.create({ organizationId: a.id, name: 'Acme', email: null, phone: null, notes: null, vatTreatment: 'EXEMPT' }, at(1));
+    const id = crypto.randomUUID();
+    const created = await store.bankStatementReads.create({ id, organizationId: a.id, uploadedByUserId: user.id, storageKey: `k/${id}`, fileSha256: unique().padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: new Date(Date.UTC(2026, 11, 10)), at: at(2) });
+    if (created.kind !== 'created') throw new Error('not created');
+    expect(await store.bankStatementReads.finish(id, created.record.version, { status: 'DONE', result: reading, pagesDone: 1, pagesTotal: 1 }, at(3))).toBe('saved');
+    const read = (await store.bankStatementReads.get(a.id, id))!;
+    return { a, user, category, customer, read };
+  }
+
+  const expenseEntry = (key: string, over: Partial<Extract<StatementConfirmEntry, { kind: 'expense' }>['expense']> = {}): StatementConfirmEntry => ({
+    kind: 'expense',
+    rowKeySha256: hash(key),
+    expense: {
+      occurredOn: '2026-11-03', amountMinor: 450n, currency: 'USD', title: null, vendor: 'Coffee shop', categoryId: null, customerId: null, projectId: null, notes: '4.50 USD',
+      vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, ...over,
+    },
+  });
+  const incomeEntry = (key: string, customerId: string | null): StatementConfirmEntry => ({
+    kind: 'income',
+    rowKeySha256: hash(key),
+    income: { customerId, projectId: null, currency: 'ILS', amountMinor: 120000n, receivedOn: '2026-11-05', method: 'BANK', notes: 'Acme transfer', requestId: null },
+  });
+
+  const counts = { addedExpense: 1, addedIncome: 1, linked: 0, skipped: 1, duplicates: 0 };
+  const input = (s: Awaited<ReturnType<typeof setup>>, entries: StatementConfirmEntry[], over: Partial<ConfirmStatementInput> = {}): ConfirmStatementInput => ({
+    organizationId: s.a.id, readId: s.read.id, expectedVersion: s.read.version, confirmId: crypto.randomUUID(), statementMonth: '2026-11', requestKey: 'rk-1', userId: s.user.id, at: at(10),
+    entries, counts, audit: (made): AuditEventInput[] => [{ organizationId: s.a.id, actorType: 'USER', actorId: s.user.id, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: s.read.id, metadata: { confirmId: made.confirmId, expenses: made.expenseIds.length }, requestId: null }],
+    ...over,
+  });
+
+  const liveExpenses = async (store: LedgerStore, organizationId: string) => (await store.expenses.list(organizationId, {}, { limit: 100, cursor: null })).items;
+  const postedPayments = async (store: LedgerStore, organizationId: string) => (await store.payments.list(organizationId, { status: 'POSTED' }, { limit: 100, cursor: null })).items;
+
+  describe(`${name} LedgerStore statement confirm contract (MUT-1135)`, () => {
+    it('confirm writes every row at once: the expense and the income from the statement, the LINK mark, every row key, the read CONFIRMED, the audit row', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const existing = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+      const result = await store.bankStatementReads.confirm(
+        input(s, [expenseEntry('a', { categoryId: s.category.id }), incomeEntry('b', s.customer.id), { kind: 'link', rowKeySha256: hash('c'), expenseId: existing.id }, { kind: 'skip', rowKeySha256: hash('d') }], { counts: { ...counts, linked: 1 } }),
+      );
+      expect(result.kind).toBe('confirmed');
+      if (result.kind !== 'confirmed') return;
+      expect(result.record).toMatchObject({ status: 'CONFIRMED', confirmId: result.confirm.id, version: s.read.version + 1 });
+      expect(result.confirm).toMatchObject({ readId: s.read.id, statementMonth: '2026-11', requestKey: 'rk-1', confirmedByUserId: s.user.id, undoneAt: null, counts: { ...counts, linked: 1 } });
+      expect(result.made).toMatchObject({ expenseIds: [expect.any(String)], paymentIds: [expect.any(String)], linkedExpenseIds: [existing.id] });
+
+      const expense = (await store.expenses.getById(s.a.id, result.made.expenseIds[0]!))!;
+      // The bank's amount and currency (ADR-004), the original noted, made by the person, from the statement.
+      expect(expense).toMatchObject({ amountMinor: 450n, currency: 'USD', vendor: 'Coffee shop', notes: '4.50 USD', categoryId: s.category.id, captureSource: 'statement', statementConfirmId: result.confirm.id, createdByUserId: s.user.id, version: 1 });
+      const payment = (await store.payments.getById(s.a.id, result.made.paymentIds[0]!))!;
+      expect(payment).toMatchObject({ amountMinor: 120000n, currency: 'ILS', receivedOn: '2026-11-05', method: 'BANK', origin: 'CAPTURE', captureSource: 'statement', statementConfirmId: result.confirm.id, customerId: s.customer.id, status: 'POSTED', allocatedMinor: 0n, version: 1, createdByUserId: s.user.id });
+      // LINK: a mark on the existing expense, not an edit.
+      const linked = (await store.expenses.getById(s.a.id, existing.id))!;
+      expect(linked).toMatchObject({ statementLinkConfirmId: result.confirm.id, version: 1 });
+      expect(linked.statementConfirmId ?? null).toBeNull();
+      const keys = await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b'), hash('c'), hash('d')]);
+      expect(keys.map((k) => [k.rowKeySha256[0], k.entryKind, k.statementMonth]).sort()).toEqual([['a', 'expense', '2026-11'], ['b', 'income', '2026-11'], ['c', 'link', '2026-11'], ['d', 'skip', '2026-11']]);
+      const audit = await store.audit.listByOrganization(s.a.id, 10);
+      expect(audit.find((e) => e.action === 'bank_statement.confirmed')).toMatchObject({ actorId: s.user.id, entityId: s.read.id, metadata: { confirmId: result.confirm.id, expenses: 1 } });
+      expect(await store.bankStatementReads.confirmOf(s.a.id, result.confirm.id)).toMatchObject({ id: result.confirm.id, counts: { ...counts, linked: 1 } });
+    });
+
+    it('a failure mid-way writes nothing: no expense, no income, no row key, no Confirm, the read as it was', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const confirmId = crypto.randomUUID();
+      // The third entry names a category that does not exist: the foreign key refuses it after two rows were written.
+      await expect(store.bankStatementReads.confirm(input(s, [expenseEntry('a'), incomeEntry('b', s.customer.id), expenseEntry('c', { categoryId: '00000000-0000-4000-8000-00000000dead' })], { confirmId }))).rejects.toThrow();
+      expect(await liveExpenses(store, s.a.id)).toEqual([]);
+      expect(await postedPayments(store, s.a.id)).toEqual([]);
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b'), hash('c')])).toEqual([]);
+      expect(await store.bankStatementReads.confirmOf(s.a.id, confirmId)).toBeNull();
+      expect(await store.bankStatementReads.get(s.a.id, s.read.id)).toMatchObject({ status: 'DONE', version: s.read.version });
+      expect((await store.audit.listByOrganization(s.a.id, 10)).some((e) => e.action === 'bank_statement.confirmed')).toBe(false);
+    });
+
+    it('a LINK to an expense deleted meanwhile is link_gone and writes nothing', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const gone = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+      await store.expenses.softDelete(s.a.id, gone.id, at(5), 'remove');
+      const result = await store.bankStatementReads.confirm(input(s, [expenseEntry('a'), { kind: 'link', rowKeySha256: hash('c'), expenseId: gone.id }]));
+      expect(result).toEqual({ kind: 'link_gone', expenseId: gone.id });
+      expect(await liveExpenses(store, s.a.id)).toEqual([]);
+      expect((await store.bankStatementReads.get(s.a.id, s.read.id))!.status).toBe('DONE');
+    });
+
+    it('a second confirm finds the read CONFIRMED with the first Confirm, and writes nothing; a stale version or another profile writes nothing either', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const stale = await store.bankStatementReads.confirm(input(s, [expenseEntry('a')], { expectedVersion: s.read.version + 3 }));
+      expect(stale).toMatchObject({ kind: 'stale', record: { version: s.read.version } });
+      const b = await org(store, 'B');
+      expect((await store.bankStatementReads.confirm(input(s, [expenseEntry('a')], { organizationId: b.id }))).kind).toBe('not_found');
+      const first = await store.bankStatementReads.confirm(input(s, [expenseEntry('a')]));
+      expect(first.kind).toBe('confirmed');
+      if (first.kind !== 'confirmed') return;
+      const again = await store.bankStatementReads.confirm(input(s, [expenseEntry('a')], { requestKey: 'rk-2' }));
+      expect(again).toMatchObject({ kind: 'already_confirmed', confirm: { id: first.confirm.id, requestKey: 'rk-1' } });
+      expect(await liveExpenses(store, s.a.id)).toHaveLength(1);
+      // Two confirms at once: one wins, the other finds it CONFIRMED (the read's row lock).
+      const t = await setup(store);
+      const both = await Promise.all([store.bankStatementReads.confirm(input(t, [expenseEntry('x')])), store.bankStatementReads.confirm(input(t, [expenseEntry('x')], { requestKey: 'rk-other' }))]);
+      expect(both.map((r) => r.kind).sort()).toEqual(['already_confirmed', 'confirmed']);
+      expect(await liveExpenses(store, t.a.id)).toHaveLength(1);
+    });
+
+    it('a row key already recorded by an earlier statement stays that statement’s; Undo removes only this Confirm’s own keys', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      await store.bankStatementReads.recordRowKeys(s.a.id, [{ rowKeySha256: hash('a'), statementMonth: '2026-10', entryKind: 'skip', entryId: null }], at(5));
+      const result = await store.bankStatementReads.confirm(input(s, [{ kind: 'skip', rowKeySha256: hash('a') }, expenseEntry('b')]));
+      expect(result.kind).toBe('confirmed');
+      expect((await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a')]))[0]).toMatchObject({ statementMonth: '2026-10', entryKind: 'skip' });
+      expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(20), audit: () => [] })).kind).toBe('undone');
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b')])).toEqual([{ rowKeySha256: hash('a'), statementMonth: '2026-10', entryKind: 'skip' }]);
+    });
+
+    it('undo takes back exactly what confirm wrote while it is untouched: expenses deleted, income undone, LINK mark and row keys gone, the read REVIEW with its choices', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      await store.bankStatementReads.saveChoices(s.a.id, s.read.id, s.read.version, [{ rowKey: 'r1', value: { choice: 'SKIP', categoryId: null, customerId: null, link: null, description: null, occurredOn: null, sign: null } }], s.user.id, at(4));
+      const read = (await store.bankStatementReads.get(s.a.id, s.read.id))!;
+      const mine = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Mine', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+      const confirmed = await store.bankStatementReads.confirm(input({ ...s, read }, [expenseEntry('a'), incomeEntry('b', null), { kind: 'link', rowKeySha256: hash('c'), expenseId: mine.id }]));
+      if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+      const undone = await store.bankStatementReads.undoConfirm({
+        organizationId: s.a.id, readId: s.read.id, at: at(20),
+        audit: (made) => [{ organizationId: s.a.id, actorType: 'USER', actorId: s.user.id, action: 'bank_statement.confirm_undone', entityType: 'bank_statement_read', entityId: s.read.id, metadata: { confirmId: made.confirmId }, requestId: null }],
+      });
+      expect(undone.kind).toBe('undone');
+      if (undone.kind !== 'undone') return;
+      expect(undone.made).toEqual({ confirmId: confirmed.confirm.id, expenseIds: confirmed.made.expenseIds, paymentIds: confirmed.made.paymentIds, linkedExpenseIds: [mine.id] });
+      expect(undone.record).toMatchObject({ status: 'REVIEW', confirmId: null });
+      expect(undone.confirm.undoneAt).toEqual(at(20));
+      expect((await liveExpenses(store, s.a.id)).map((e) => e.id)).toEqual([mine.id]);
+      expect(await store.expenses.getById(s.a.id, mine.id)).toMatchObject({ statementLinkConfirmId: null, version: 1 });
+      expect(await store.payments.getById(s.a.id, confirmed.made.paymentIds[0]!)).toMatchObject({ status: 'REVERSED', reversalReason: CAPTURE_UNDO_REASON });
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b'), hash('c')])).toEqual([]);
+      expect((await store.bankStatementReads.choices(s.read.id)).map((c) => c.rowKey)).toEqual(['r1']);
+      expect((await store.audit.listByOrganization(s.a.id, 20)).find((e) => e.action === 'bank_statement.confirm_undone')).toMatchObject({ actorId: s.user.id });
+      // Undone, it can be confirmed again; a second undo of nothing is not_confirmed.
+      const again = await store.bankStatementReads.confirm(input({ ...s, read: undone.record }, [expenseEntry('a')]));
+      expect(again.kind).toBe('confirmed');
+      const notConfirmed = await setup(store);
+      expect((await store.bankStatementReads.undoConfirm({ organizationId: notConfirmed.a.id, readId: notConfirmed.read.id, at: at(30), audit: () => [] })).kind).toBe('not_confirmed');
+    });
+
+    it('undo is refused, writing nothing, once an entry was edited, deleted, marked No receipt, given a receipt, or the income allocated', async () => {
+      const touches: Array<(store: LedgerStore, s: Awaited<ReturnType<typeof setup>>, made: { expenseIds: string[]; paymentIds: string[] }) => Promise<unknown>> = [
+        (store, s, made) => store.expenses.update(s.a.id, made.expenseIds[0]!, 1, { title: 'Edited' }, at(15)),
+        (store, s, made) => store.expenses.softDelete(s.a.id, made.expenseIds[0]!, at(15), 'remove'),
+        (store, s, made) => store.expenses.setReceiptWaived(s.a.id, made.expenseIds[0]!, true, at(15)),
+        async (store, s, made) => {
+          const receipt = await store.expenseReceipts.create({ organizationId: s.a.id, expenseId: made.expenseIds[0]!, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-11-03', uploadedByUserId: s.user.id, requestId: null }, at(15));
+          return store.expenseReceipts.complete(s.a.id, receipt.id, at(16));
+        },
+        (store, s, made) => store.payments.setReceiptNumber(s.a.id, made.paymentIds[0]!, 1, 'R-1', at(15)),
+      ];
+      for (const touch of touches) {
+        const store = await makeStore();
+        const s = await setup(store);
+        const confirmed = await store.bankStatementReads.confirm(input(s, [expenseEntry('a'), incomeEntry('b', null)]));
+        if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+        await touch(store, s, confirmed.made);
+        const refused = await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(20), audit: () => [] });
+        expect(refused.kind).toBe('too_late');
+        expect((await store.bankStatementReads.get(s.a.id, s.read.id))!.status).toBe('CONFIRMED');
+        expect(await store.payments.getById(s.a.id, confirmed.made.paymentIds[0]!)).toMatchObject({ status: 'POSTED' });
+        expect((await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b')])).length).toBe(2);
+      }
+    });
+
+    it('needs receipt: the statement’s live expenses with no receipt and not waived, by statement month then date; a receipt or the mark takes one off', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const first = await store.bankStatementReads.confirm(input(s, [expenseEntry('a', { occurredOn: '2026-10-03' }), expenseEntry('b', { occurredOn: '2026-10-20' })], { statementMonth: '2026-10' }));
+      const t = await (async () => {
+        const id = crypto.randomUUID();
+        const created = await store.bankStatementReads.create({ id, organizationId: s.a.id, uploadedByUserId: s.user.id, storageKey: `k/${id}`, fileSha256: unique().padEnd(64, '1'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: new Date(Date.UTC(2026, 11, 10)), at: at(30) });
+        if (created.kind !== 'created') throw new Error('not created');
+        await store.bankStatementReads.finish(id, created.record.version, { status: 'DONE', result: reading, pagesDone: 1, pagesTotal: 1 }, at(31));
+        return (await store.bankStatementReads.get(s.a.id, id))!;
+      })();
+      const second = await store.bankStatementReads.confirm(input({ ...s, read: t }, [expenseEntry('c', { occurredOn: '2026-11-01' }), expenseEntry('d', { occurredOn: '2026-11-04' }), incomeEntry('e', null)], { statementMonth: '2026-11' }));
+      if (first.kind !== 'confirmed' || second.kind !== 'confirmed') throw new Error('not confirmed');
+      // A hand-entered expense is never on the list.
+      await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-05', amountMinor: 900n, currency: 'ILS', title: 'Mine', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(40));
+      const [a, b] = first.made.expenseIds;
+      const [c, d] = second.made.expenseIds;
+      const all = await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null });
+      expect(all.items.map((x) => [x.statementMonth, x.expense.id])).toEqual([['2026-11', d], ['2026-11', c], ['2026-10', b], ['2026-10', a]]);
+      // Paged: the cursor carries the month across pages.
+      const p1 = await store.expenses.needsReceipt(s.a.id, { limit: 3, cursor: null });
+      expect(p1.items.map((x) => x.expense.id)).toEqual([d, c, b]);
+      const p2 = await store.expenses.needsReceipt(s.a.id, { limit: 3, cursor: p1.nextCursor });
+      expect(p2).toEqual({ items: [expect.objectContaining({ statementMonth: '2026-10', expense: expect.objectContaining({ id: a }) })], nextCursor: null });
+      // Attached (READY), waived, deleted: off. A receipt still uploading leaves it on.
+      const uploading = await store.expenseReceipts.create({ organizationId: s.a.id, expenseId: d!, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-11-04', uploadedByUserId: s.user.id, requestId: null }, at(41));
+      expect((await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null })).items.map((x) => x.expense.id)).toContain(d);
+      await store.expenseReceipts.complete(s.a.id, uploading.id, at(42));
+      expect(await store.expenses.setReceiptWaived(s.a.id, c!, true, at(43))).toMatchObject({ changed: true, record: { receiptWaived: true, version: 2 } });
+      expect(await store.expenses.setReceiptWaived(s.a.id, c!, true, at(44))).toMatchObject({ changed: false, record: { version: 2 } });
+      await store.expenses.softDelete(s.a.id, b!, at(45), 'remove');
+      expect((await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null })).items.map((x) => x.expense.id)).toEqual([a]);
+      // Cleared, it comes back.
+      await store.expenses.setReceiptWaived(s.a.id, c!, false, at(46));
+      expect((await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null })).items.map((x) => x.expense.id)).toEqual([c, a]);
+      expect(await store.expenses.setReceiptWaived(s.a.id, '00000000-0000-4000-8000-000000000001', true, at(47))).toBeNull();
+      // The statement's income with no invoice, with its month.
+      expect(await store.payments.statementIncomeWithoutInvoice(s.a.id, 10)).toEqual([{ payment: expect.objectContaining({ id: second.made.paymentIds[0] }), statementMonth: '2026-11' }]);
+      const b2 = await org(store, 'B');
+      expect((await store.expenses.needsReceipt(b2.id, { limit: 10, cursor: null })).items).toEqual([]);
+    });
+
+    it('the read’s sweep removes it and its choices; the Confirm, its entries and its row keys stay', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      await store.bankStatementReads.saveChoices(s.a.id, s.read.id, s.read.version, [{ rowKey: 'r1', value: { choice: 'SKIP', categoryId: null, customerId: null, link: null, description: null, occurredOn: null, sign: null } }], s.user.id, at(4));
+      const read = (await store.bankStatementReads.get(s.a.id, s.read.id))!;
+      const confirmed = await store.bankStatementReads.confirm(input({ ...s, read }, [expenseEntry('a')]));
+      if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+      await store.bankStatementReads.fileRemoved(s.a.id, s.read.id, `k/${s.read.id}`);
+      expect((await store.bankStatementReads.get(s.a.id, s.read.id))!.storageKey).toBeNull();
+      await store.bankStatementReads.remove(s.a.id, s.read.id);
+      expect(await store.bankStatementReads.choices(s.read.id)).toEqual([]);
+      expect(await store.bankStatementReads.confirmOf(s.a.id, confirmed.confirm.id)).toMatchObject({ readId: s.read.id });
+      expect(await liveExpenses(store, s.a.id)).toHaveLength(1);
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a')])).toHaveLength(1);
+      expect((await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null })).items[0]).toMatchObject({ statementMonth: '2026-11' });
+      // Undo is no longer possible: the read is gone.
+      expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(50), audit: () => [] })).kind).toBe('not_found');
+    });
+  });
+}

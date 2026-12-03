@@ -262,6 +262,8 @@ model Organization {
   bankStatementReads BankStatementRead[]
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
   bankStatementRowKeys BankStatementRowKey[]
+  /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
+  bankStatementConfirms BankStatementConfirm[]
   /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
   receiptEmailSenders ReceiptEmailSender[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
@@ -1427,11 +1429,16 @@ model Payment {
   /// MUT-709: sha256 of the recording request's Idempotency-Key. A retry after a 5xx (which releases the key) finds
   /// this payment instead of recording it again. Null for payments recorded before it and for writers with no key.
   clientRequestKey   String?       @db.VarChar(64)
+  /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
+  /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
+  statementConfirmId String?       @db.Uuid
 
   allocations PaymentAllocation[]
 
   @@unique([organizationId, number])
   @@unique([organizationId, clientRequestKey])
+  /// MUT-1135: a Confirm's income (Undo, Needs invoice).
+  @@index([organizationId, statementConfirmId])
   @@index([organizationId, customerId])
   @@index([organizationId, projectId])
   /// MUT-481: GET /v1/payments?receiptNumber= (exact match).
@@ -1705,6 +1712,14 @@ model Expense {
   billPayment        BillPayment?     @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
   billId             String?          @db.Uuid
   bill               Bill?            @relation("PostedExpenses", fields: [billId], references: [id], onDelete: Restrict)
+  /// MUT-1135 (epic MUT-790): the statement Confirm that made this expense (captureSource 'statement'); Undo deletes
+  /// exactly these, and they list on Needs receipt until a receipt is attached or waived.
+  statementConfirmId     String?               @db.Uuid
+  statementConfirm       BankStatementConfirm? @relation(fields: [statementConfirmId], references: [id], onDelete: SetNull)
+  /// MUT-1135: the statement Confirm that matched this existing expense to a statement row (LINK); a mark, not an edit.
+  statementLinkConfirmId String?               @db.Uuid
+  /// MUT-1135: "No receipt": the person said this expense has none; it leaves Needs receipt.
+  receiptWaived          Boolean               @default(false)
   version            Int              @default(1)
   createdAt          DateTime
   updatedAt          DateTime
@@ -1733,6 +1748,8 @@ model Expense {
   @@index([organizationId, occurredOn(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   /// MUT-308: a bill payment's posted expenses (reversal).
   @@index([billPaymentId])
+  /// MUT-1135: a Confirm's expenses (Undo) and Needs receipt.
+  @@index([organizationId, statementConfirmId])
   @@map("expenses")
 }
 
@@ -3457,6 +3474,9 @@ model BankStatementRead {
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
+  confirmId        String?      @db.Uuid
+  confirmedAt      DateTime?
   /// MUT-792: the person's per-row choices; deleted with the read.
   choices          BankStatementChoice[]
 
@@ -3506,9 +3526,37 @@ model BankStatementRowKey {
   entryKind      String       @db.VarChar(16)
   entryId        String?      @db.Uuid
   confirmedAt    DateTime
+  /// MUT-1135: the Confirm that took the row first; Undo deletes only its own keys (a key already there stays its first Confirm's).
+  confirmId      String?      @db.Uuid
 
   @@id([organizationId, rowKeySha256])
+  @@index([organizationId, confirmId])
   @@map("bank_statement_row_keys")
+}
+
+/// MUT-1135 (epic MUT-790): one Confirm of a statement read. Outlives the read (deleted on day 7), so Needs receipt can
+/// group by statement month and an Idempotency-Key retry answers the same counts. Counts and ids only, never text.
+model BankStatementConfirm {
+  id                String       @id @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The read it confirmed (no foreign key: the read is deleted after 7 days).
+  readId            String?      @db.Uuid
+  /// YYYY-MM of the statement.
+  statementMonth    String       @db.VarChar(7)
+  /// SHA-256 of the request's Idempotency-Key claim (idempotency.ts), so a retry of the same Confirm is told apart.
+  requestKey        String?      @db.VarChar(64)
+  /// { addedExpense, addedIncome, linked, skipped, duplicates }
+  counts            Json
+  /// Who confirmed (no foreign key; anonymized on account deletion).
+  confirmedByUserId String?      @db.Uuid
+  confirmedAt       DateTime
+  /// Set by Undo; the entries it made are gone (expenses deleted, income reversed).
+  undoneAt          DateTime?
+  expenses          Expense[]
+
+  @@index([organizationId, readId])
+  @@map("bank_statement_confirms")
 }
 
 /// MUT-950 (epic MUT-949): one change to a plan's limit, append-only. `plan` is starter|solo|business|firm and `field`
