@@ -95,7 +95,7 @@ export interface UniformFileInput {
   primaryId: string;
   software: UniformFileSoftware;
   /** MUT-1156: set = the bookkeeping module (B100); absent = documents only. */
-  books?: UniformFileBooks | null;
+  books?: UniformFileBooks | null | undefined;
 }
 
 /** An expense or entry the file can't hold (an amount over its field's 12 digits of shekels). */
