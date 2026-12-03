@@ -24,6 +24,11 @@ import { CustomerDrawer } from './CustomerDrawer';
 import { DeskActivating } from './DeskActivating';
 import { DeskBadge, ViaLinkBadge } from './DeskBadge';
 import { PartnerTab } from './PartnerTab';
+import { MessagesTab } from './messages/MessagesTab';
+import { TemplateEditor } from './messages/TemplateEditor';
+import { SendFlow } from './messages/SendFlow';
+import { SendDetail } from './messages/SendLists';
+import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
@@ -35,6 +40,8 @@ import { buildDeskRows, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow,
 import { ClientContactDrawer } from './ClientContactDrawer';
 import { DeskList } from './DeskList';
 import { CountCell } from './DeskCells';
+import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
+import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**
@@ -107,6 +114,9 @@ export function ClientBooksPage() {
   // deep links. Anyone else (or the program off) has no tab, and `?view=partner` falls back to Clients.
   const isPartner = me.user.partner === true;
   const partnerView = isPartner && search.view === 'partner';
+  // MUT-982 (design A): the Messages tab, only while the server's switch is on and this person is an accountant.
+  const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
+  const messagesView = messagesOn && search.view === 'messages';
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -183,15 +193,44 @@ export function ClientBooksPage() {
   return (
     <div className="hp-desk">
       <PageHeader title={t('hosted.clientBooks.title')}>
-        {!partnerView && rows.length > 0 && (
+        {!partnerView && !messagesView && rows.length > 0 && (
           <div className="hp-search">
             <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
           </div>
         )}
-        {!partnerView && addButton}
+        {!partnerView && messagesOn && (
+          <Button type="button" variant={messagesView ? 'primary' : 'secondary'} onClick={() => goTo({ ...(messagesView ? { view: 'messages' as const, tab: search.tab ?? 'sent' } : {}), send: true })} data-testid="send-message-button">
+            {t('hosted.msg.send.cta')}
+          </Button>
+        )}
+        {!partnerView && !messagesView && addButton}
       </PageHeader>
-      {isPartner && <ClientBooksTabs partner={partnerView} clients={books.data ? rows.length : null} onPick={(partner) => goTo(partner ? { view: 'partner' } : {})} />}
-      {partnerView ? <PartnerTab /> : clientsView}
+      {(isPartner || messagesOn) && (
+        <ClientBooksTabs
+          view={partnerView ? 'partner' : messagesView ? 'messages' : 'clients'}
+          partner={isPartner}
+          messages={messagesOn}
+          clients={books.data ? rows.length : null}
+          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'messages', tab: 'templates' })}
+        />
+      )}
+      {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab ?? 'templates'} goTo={goTo} /> : clientsView}
+      {messagesOn && search.send && (
+        <SendFlow
+          tpl={search.tpl}
+          onClose={() => goTo(messagesView ? { view: 'messages', tab: search.tab ?? 'sent' } : {}, true)}
+          onSent={(scheduled) => goTo({ view: 'messages', tab: scheduled ? 'scheduled' : 'sent' }, true)}
+        />
+      )}
+      {messagesView && search.msg && <SendDetail key={search.msg} id={search.msg} onClose={() => goTo({ view: 'messages', tab: 'sent' }, true)} />}
+      {messagesView && search.template && (
+        <TemplateEditor
+          key={search.template}
+          id={search.template}
+          onClose={() => goTo({ view: 'messages', tab: search.tab ?? 'templates' }, true)}
+          onSaved={(saved) => goTo({ view: 'messages', tab: 'templates', template: saved }, true)}
+        />
+      )}
     </div>
   );
 }
@@ -200,17 +239,36 @@ export function ClientBooksPage() {
  * MUT-583 (design A): Clients · {n} | Partner under the title, for partners only. Tabs that change the URL
  * (`?view=partner`), 44 px tall, with press feedback; the selected one is `aria-selected`.
  */
-function ClientBooksTabs({ partner, clients, onPick }: { partner: boolean; clients: number | null; onPick: (partner: boolean) => void }) {
+function ClientBooksTabs({
+  view,
+  partner,
+  messages,
+  clients,
+  onPick,
+}: {
+  view: 'clients' | 'messages' | 'partner';
+  partner: boolean;
+  messages: boolean;
+  clients: number | null;
+  onPick: (view: 'clients' | 'messages' | 'partner') => void;
+}) {
   const { t } = useLanguage();
   return (
     <div className="hp-tabs hp-client-books-tabs" role="tablist" aria-label={t('hosted.clientBooks.title')}>
-      <button type="button" role="tab" className="hp-tab press" aria-selected={!partner} onClick={() => onPick(false)}>
+      <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'clients'} onClick={() => onPick('clients')}>
         {t('hosted.clientBooks.tabs.clients')}
         {clients !== null && <span className="hp-tab-count"> · {clients}</span>}
       </button>
-      <button type="button" role="tab" className="hp-tab press" aria-selected={partner} onClick={() => onPick(true)} data-testid="partner-tab-button">
-        {t('hosted.clientBooks.tabs.partner')}
-      </button>
+      {messages && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'messages'} onClick={() => onPick('messages')} data-testid="messages-tab-button">
+          {t('hosted.msg.title')}
+        </button>
+      )}
+      {partner && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'partner'} onClick={() => onPick('partner')} data-testid="partner-tab-button">
+          {t('hosted.clientBooks.tabs.partner')}
+        </button>
+      )}
     </div>
   );
 }
@@ -305,6 +363,14 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
     return sortByUrgency(shown, vatBy, now);
   }, [items, query, filter, vatBy, vatFilter, filing, now]);
   const itemOf = (row: DeskRow) => (row.client ? vatBy?.get(row.client.profileId) : undefined);
+  // MUT-996: the payslip column, where payroll is on for this accountant and at least one client has an employee that month
+  const payrollOn = useMe().user.features.includes(PAYROLL_FEATURE);
+  const payrollStatus = useMonthStatus(undefined, payrollOn);
+  const payslips = useMemo(() => {
+    const data = payrollStatus.data;
+    if (!data || !data.items.some((item) => item.active > 0)) return null;
+    return { month: data.month, by: new Map(data.items.map((item) => [item.profileId, item])) };
+  }, [payrollStatus.data]);
   const columns = useMemo<Column<DeskRow>[]>(
     () => [
       {
@@ -432,6 +498,24 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
           );
         },
       },
+      ...(payslips
+        ? [
+            {
+              key: 'payslips',
+              header: t('hosted.desk.cols.payslips', { month: monthName(payslips.month, language) }),
+              numeric: true,
+              cell: (row) => {
+                const count = row.client && row.state !== 'ended' && !needsPlan(row.client) ? monthCount(payslips.by.get(row.client.profileId)) : null;
+                if (!row.client || !count) return '—';
+                return (
+                  <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} search={{ view: 'payroll', month: payslips.month } as never} className="hp-desk-payslips" data-complete={count.done >= count.of || undefined}>
+                    {t('hosted.employees.payroll.count', { n: String(count.done), total: String(count.of) })}
+                  </Link>
+                );
+              },
+            } satisfies Column<DeskRow>,
+          ]
+        : []),
       {
         key: 'action',
         header: t('hosted.clientBooks.cols.action'),
@@ -458,10 +542,10 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips],
   );
   if (rows.length === 0) return <p className="hp-muted">{query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
-  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} />;
+  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} />;
   return (
     <HostedTable
       columns={columns}

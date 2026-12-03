@@ -137,6 +137,7 @@ describe('STORE_ACCESS', () => {
       'billing.offerRenewalCandidates',
       'billing.pastDueCandidates',
       // MUT-1102: the pilot-end notice log (the sweep, unguarded).
+      'billing.pilotEndCandidates',
       'billing.pilotEndNoticesOf',
       'billing.pruneStripeEvents',
       'billing.recordPilotEndNotice',
@@ -151,6 +152,10 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
+      // MUT-1061: the read sweep acts for no principal. MUT-1094: the daily prune of the files of deleted receipts.
+      'booksCheck.markReceiptPurged',
+      'booksCheck.receiptsDuePurge',
+      'booksCheck.settledBatchesWithoutRun',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
@@ -161,6 +166,7 @@ describe('STORE_ACCESS', () => {
       'dailyCheckin.sendsOf',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
+      'email.countDeliveries',
       'email.finishDelivery',
       'email.isSuppressed',
       'email.pruneDeliveries',
@@ -241,6 +247,8 @@ describe('STORE_ACCESS', () => {
       'memberships.grant',
       // MUT-373: co-owners are added by the operator only (the pilot path; invites are MUT-306).
       'memberships.grantOwner',
+      // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
+      'memberships.handOver',
       'memberships.revoke',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
@@ -285,8 +293,13 @@ describe('STORE_ACCESS', () => {
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',
       'passkeys.recordUse',
+      // MUT-1147: the payroll retention sweep is a job on the store beneath the guard.
+      'payroll.claimForPurge',
       // MUT-993: an upload link's public routes look its token up beneath the guard (the token is the credential).
       'payroll.findUploadLinkByDigest',
+      'payroll.listFileKeys',
+      'payroll.listPurgeable',
+      'payroll.purgeEmployee',
       // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).

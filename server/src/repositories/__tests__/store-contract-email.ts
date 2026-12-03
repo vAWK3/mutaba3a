@@ -30,6 +30,19 @@ export function describeLedgerStoreEmailContract(name: string, makeStore: () => 
   }
 
   describe(`${name} LedgerStore email contract (MUT-359)`, () => {
+    it('countDeliveries counts the window’s rows other than FAILED (MUT-1104: the pilot-end job’s headroom)', async () => {
+      const store = await makeStore();
+      const at = base();
+      const sent = await store.email.claimDelivery(claim(at));
+      const failed = await store.email.claimDelivery(claim(minutes(at, 1)));
+      await store.email.claimDelivery(claim(minutes(at, 2)));
+      await store.email.claimDelivery(claim(minutes(at, -3 * DAY)));
+      if (sent.status === 'claimed') await store.email.finishDelivery(sent.id, { providerId: 'p1', at: minutes(at, 3) });
+      if (failed.status === 'claimed') await store.email.finishDelivery(failed.id, { error: 'x', uncertain: false, at: minutes(at, 3) });
+      // The sent and the still-pending row count; the failed one and the one outside the window don't.
+      expect(await store.email.countDeliveries({ since: minutes(at, -DAY), until: minutes(at, 10) })).toBe(2);
+    });
+
     it('suppresses an address once and keeps the first reason', async () => {
       const store = await makeStore();
       const email = `bounce-${unique()}@example.test`;

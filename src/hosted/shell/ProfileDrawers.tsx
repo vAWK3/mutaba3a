@@ -5,6 +5,7 @@ import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, 
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
 import { ProfilesManageDrawer } from '../components/ProfilesManageDrawer';
 import { CategoriesDrawer } from '../components/CategoriesDrawer';
+import { ScheduleDrawer } from '../components/ScheduleDrawer';
 import { usePersonWritable, useWritableFor } from '../session/me';
 
 /**
@@ -28,6 +29,8 @@ export function useProfileDrawers() {
     /** Within the Manage drawer: swap panes in place, no extra history entry. */
     showEdit: (profileId: string) => go({ editProfile: profileId }, true),
     showList: () => go({ manageProfiles: true }, true),
+    /** MUT-604: the accountant's schedule of one profile (`?schedule=<id>`). */
+    openSchedule: (profileId: string) => go({ schedule: profileId }, false),
     /** MUT-964: the expense category editor, beside the Expenses title. */
     openCategories: () => go({ categories: CATEGORIES_LIST }, false),
     showCategoryPane: (pane: string) => go({ categories: pane }, true),
@@ -41,6 +44,7 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   // MUT-361 (review R4): a `?newProfile` link opens nothing while the lapse gate holds every profile the person has.
   const mayCreate = usePersonWritable();
   if (state.newProfile && mayCreate) return <ProfileCreateDrawer active={active} onClose={drawers.close} />;
+  if (state.schedule) return <ScheduleDrawer profileId={state.schedule} onClose={drawers.close} />;
   if (state.categories && active) {
     return <CategoriesHost profile={active} pane={state.categories} drawers={drawers} />;
   }

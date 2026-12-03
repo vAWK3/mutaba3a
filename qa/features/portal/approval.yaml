@@ -1,0 +1,38 @@
+app: portal
+area: approval
+title: Expense approval on a firm (MUT-307)
+tier: secondary
+# MUT-307 (firm-books §5, DR7–DR9, DR11; MUT-298 ux §3.2): the owner's switch on Firm › Members, Spent › To approve for an
+# owner or a bookkeeper, the waiting and rejected pills, and a submitter's resubmit. In-memory API (qa/support/approvalApi.ts).
+# The phone's pills and resubmit are the Flutter follow-up's.
+paths:
+  - src/hosted/pages/views/ApprovalQueue.tsx
+  - src/hosted/pages/home/ToApproveGroup.tsx
+  - src/hosted/data/approvalQueries.ts
+features:
+  - id: flow
+    title: An owner turns approval on; a bookkeeper approves a waiting expense from To approve and Home's count
+    tier: secondary
+    tickets: [MUT-307]
+    steps:
+      - As the firm owner, open Firm and turn on "Approve submitters' expenses"
+      - As the bookkeeper, open Home and follow "Expenses to approve"
+      - Approve the first waiting expense
+      - Open the same queue in Arabic at 375 px
+    expect:
+      - The switch saves at once
+      - Home shows the count with no amount; To approve lists the waiting rows oldest first, with who and when
+      - After Approve the row leaves the queue, focus moves to the next row's Approve and "Approved. 1 left." is announced
+      - Arabic opens right to left with full-width buttons and no horizontal overflow
+  - id: reject-resubmit
+    title: A rejection needs a reason; the submitter sees it on the expense and resubmits
+    tier: secondary
+    tickets: [MUT-307]
+    steps:
+      - As the bookkeeper, press Reject on a waiting expense and Save rejection with no reason
+      - Type a reason and save
+      - As the submitter, open Spent, then the rejected expense, and press Resubmit
+    expect:
+      - Without a reason the field says "Say why" and nothing is sent
+      - The submitter's row reads "Rejected" and the drawer shows "Rejected:" with the reason
+      - Resubmit sends the expense back to "Waiting for approval"
