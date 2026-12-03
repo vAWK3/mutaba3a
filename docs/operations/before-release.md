@@ -408,7 +408,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
-## MUT-1092: receipt content hash and upload batch id (API 1.244.0-mut1092, epic MUT-1055)
+## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
 - **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
 - **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
@@ -431,3 +431,9 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-1005: daily check-in dashboard
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
+
+## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
+
+- Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
+- New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
+- Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.

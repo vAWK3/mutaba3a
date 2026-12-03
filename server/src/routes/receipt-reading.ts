@@ -30,7 +30,7 @@ export interface ReceiptReadRouteOptions {
 const ReadJobRequestSchema = z
   .object({
     receiptId: z.string().uuid(),
-    phase: z.enum(['ocr', 'ai', 'hash']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.244.0-mut1092); absent or 'ocr' the OCR read." }),
+    phase: z.enum(['ocr', 'ai', 'hash']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read." }),
   })
   .openapi('ReceiptReadJobRequest');
 const ReadJobResultSchema = z

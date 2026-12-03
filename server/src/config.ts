@@ -353,6 +353,17 @@ const envSchema = z.object({
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
+   * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
+   * The routes stay on either way (they only store answers and preferences).
+   */
+  REMINDERS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-603: the slot a phone starts on before it has learned one; tuned here without an app release. */
+  REMINDER_DEFAULT_SLOT: z.enum(['morning', 'afternoon', 'evening']).default('morning'),
+  /** MUT-603 (Basel, MUT-601): system reminders per person, at most this many a day and a week. */
+  REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  /**
    * MUT-780 (ADR-350): phone push through Firebase Cloud Messaging. `FCM_PROJECT_ID` turns it on; unset = push is dark
    * (POST /v1/push-devices answers 404, the sweep sends no push). Sending uses the runtime's own identity (Cloud Run's
    * service account, granted `roles/firebasecloudmessaging.admin` on the Firebase project); `FCM_SERVICE_ACCOUNT_JSON`
