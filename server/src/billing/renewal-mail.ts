@@ -85,7 +85,8 @@ export async function runRenewalMail(options: RenewalMailRunOptions): Promise<{ 
   const budget = options.budgetMs ?? RENEWAL_MAIL_TIME_BUDGET_MS;
   // MUT-534 (review): a come-back subscription carries an offer id too, but its first invoice, not a first year, was
   // discounted: only launch-offer subscriptions are told their offer year ends.
-  const launchIds = new Set((options.offers ?? OFFERS).filter((e) => e.kind === 'launch').map((e) => e.id));
+  // MUT-1105: the pilot offer is the same discounted first year, so its subscriptions are told too.
+  const launchIds = new Set((options.offers ?? OFFERS).filter((e) => e.kind === 'launch' || e.kind === 'pilot').map((e) => e.id));
   const candidates = (await store.billing.offerRenewalCandidates({ endsAfter: now, endsUpTo: new Date(now.getTime() + RENEWAL_NOTICE_DAYS * DAY_MS) })).filter((c) => launchIds.has(c.offerId));
 
   const rows: RenewalMailRow[] = [];

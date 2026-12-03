@@ -39,6 +39,8 @@ const PLANS = ['solo', 'business', 'firm'] as const;
 const PLAN_LAUNCH: IntervalOfferEntry = { id: 'launch-plans-2026', couponId: 'mtb3a_launch_yearly_plans_2026', kind: 'launch', interval: 'year', plans: [...PLANS] };
 const PLAN_STAY: OfferEntry = { id: 'stay-plans-2026', couponId: 'mtb3a_stay_monthly_plans_50', kind: 'stay', interval: 'month', plans: [...PLANS] };
 const PLAN_COMEBACK: OfferEntry = { id: 'comeback-plans-2026', couponId: 'mtb3a_comeback_first_month_plans_67', kind: 'comeback', interval: 'month', plans: [...PLANS] };
+/** MUT-1105: the pilot testers' offer (pilot-offer.test.ts covers its window). */
+const PLAN_PILOT: IntervalOfferEntry = { id: 'pilot-plans-2026', couponId: 'mtb3a_pilot_yearly_plans_50', kind: 'pilot', interval: 'year', plans: [...PLANS] };
 const PRODUCTS = new Set(['prod_FREELANCER']);
 const CATALOG: Catalog = {
   ILS: { month: { id: 'price_ils_m', unitAmount: 2900, productId: 'prod_FREELANCER' }, year: { id: 'price_ils_y', unitAmount: 29000, productId: 'prod_FREELANCER' } },
@@ -67,7 +69,7 @@ const coupon = (over: Partial<CouponFact> = {}): CouponFact => ({
 
 describe('offers.json (D12)', () => {
   it('ships the legacy Freelancer offers unchanged and one entry per kind for Solo, Business and Firm (MUT-703)', () => {
-    expect(OFFERS).toEqual([ENTRY, STAY, COMEBACK, PLAN_LAUNCH, PLAN_STAY, PLAN_COMEBACK]);
+    expect(OFFERS).toEqual([ENTRY, STAY, COMEBACK, PLAN_LAUNCH, PLAN_STAY, PLAN_COMEBACK, PLAN_PILOT]);
     expect(comebackEntryFor(OFFERS, 'freelancer')).toEqual(COMEBACK);
     expect(comebackEntryFor(OFFERS, 'firm')).toEqual(PLAN_COMEBACK);
     expect(comebackEntryFor([ENTRY, STAY], 'freelancer')).toBeNull();
@@ -82,7 +84,11 @@ describe('offers.json (D12)', () => {
       expect(entryFor(OFFERS, 'comeback', plan, 'month')).toEqual(PLAN_COMEBACK);
       // §13 Q4: the plans' come-back is monthly only.
       expect(entryFor(OFFERS, 'comeback', plan, 'year')).toBeNull();
+      // MUT-1105: the pilot offer is yearly only, and never the launch entry.
+      expect(entryFor(OFFERS, 'pilot', plan, 'year')).toEqual(PLAN_PILOT);
+      expect(entryFor(OFFERS, 'pilot', plan, 'month')).toBeNull();
     }
+    expect(entryFor(OFFERS, 'pilot', 'freelancer', 'year')).toBeNull();
     expect(entryFor(OFFERS, 'launch', 'freelancer', 'year')).toEqual(ENTRY);
     expect(stayEntryFor(OFFERS, 'freelancer')).toEqual(STAY);
     // The legacy come-back has no interval: both.
@@ -141,10 +147,12 @@ describe('offers.json (D12)', () => {
 
   it('a non-production coupon id replaces the coupon of its kind’s entries, keeping ids and plans (R6, MUT-534, MUT-703)', () => {
     expect(offersFor({})).toBe(OFFERS);
-    expect(offersFor({ launch: 'qa_offer_abc' })).toEqual([{ ...ENTRY, couponId: 'qa_offer_abc' }, STAY, COMEBACK, { ...PLAN_LAUNCH, couponId: 'qa_offer_abc' }, PLAN_STAY, PLAN_COMEBACK]);
-    expect(offersFor({ stay: 'qa_stay_abc' })).toEqual([ENTRY, { ...STAY, couponId: 'qa_stay_abc' }, COMEBACK, PLAN_LAUNCH, { ...PLAN_STAY, couponId: 'qa_stay_abc' }, PLAN_COMEBACK]);
+    expect(offersFor({ launch: 'qa_offer_abc' })).toEqual([{ ...ENTRY, couponId: 'qa_offer_abc' }, STAY, COMEBACK, { ...PLAN_LAUNCH, couponId: 'qa_offer_abc' }, PLAN_STAY, PLAN_COMEBACK, PLAN_PILOT]);
+    expect(offersFor({ stay: 'qa_stay_abc' })).toEqual([ENTRY, { ...STAY, couponId: 'qa_stay_abc' }, COMEBACK, PLAN_LAUNCH, { ...PLAN_STAY, couponId: 'qa_stay_abc' }, PLAN_COMEBACK, PLAN_PILOT]);
     // The per-currency pair replaces the legacy amount-off coupons only.
-    expect(offersFor({ comeback: { ILS: 'qa_back_ils', USD: 'qa_back_usd' } })).toEqual([ENTRY, STAY, { ...COMEBACK, couponIds: { ILS: 'qa_back_ils', USD: 'qa_back_usd' } }, PLAN_LAUNCH, PLAN_STAY, PLAN_COMEBACK]);
+    expect(offersFor({ comeback: { ILS: 'qa_back_ils', USD: 'qa_back_usd' } })).toEqual([ENTRY, STAY, { ...COMEBACK, couponIds: { ILS: 'qa_back_ils', USD: 'qa_back_usd' } }, PLAN_LAUNCH, PLAN_STAY, PLAN_COMEBACK, PLAN_PILOT]);
+    // MUT-1105: BILLING_PILOT_COUPON_ID replaces the pilot entry's coupon only; the launch keeps its own.
+    expect(offersFor({ pilot: 'qa_pilot_abc' })).toEqual([ENTRY, STAY, COMEBACK, PLAN_LAUNCH, PLAN_STAY, PLAN_COMEBACK, { ...PLAN_PILOT, couponId: 'qa_pilot_abc' }]);
   });
 
   it('never takes a stay coupon for the launch offer of a monthly Checkout (MUT-532)', async () => {
