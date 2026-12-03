@@ -10,6 +10,9 @@
 - Server: migration `20261205090000_mut307_expense_approval`; `expenses/approval.ts`; `POST /v1/expenses/{id}/decision`, `PUT /v1/firm/approval`, `GET /v1/expenses?approval=`; `approval`, `rejectionReason`, `decidedAt` on Expense and `requireApproval` on the hosted profile; every money total counts approved rows only; a submitter's approved row is read-only while approval is on; rejected → edit → waiting (DR9).
 - Portal: Spent › To approve (`pages/views/ApprovalQueue.tsx`, DR8 focus and live region, no bulk), Home's "Expenses to approve" count (`pages/home/ToApproveGroup.tsx`), the owner's switch on Firm › Members, waiting/rejected pills on Expenses, the rejected banner and Resubmit in the drawer. Analytics contract 2.26.0 (`expense_decided`). Arabic operator role label BOOKKEEPER → مسؤول الحسابات (Q2).
 - Tests: `routes-expense-approval.test.ts`, `expenses/__tests__/approval.test.ts`, `store-contract-expense-approval.ts` (memory + Postgres); QA `qa/features/portal/approval.yaml`, `qa/specs/portal/approval.spec.ts`.
+## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
+**Why:** Basel chose to send the three help clusters to the accountant before they publish.
+- `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.
 
 ## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
