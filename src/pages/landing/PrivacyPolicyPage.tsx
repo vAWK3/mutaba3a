@@ -25,6 +25,8 @@ const SECTION_KEYS = [
   'security',
   'noTracking',
   'usageAnalytics',
+  // MUT-616 (epic MUT-601): reminders, the reporting rhythm, push tokens for reminders, the daily check-in. Basel approves the wording.
+  'reminders',
   'errorReports',
   'mobileDeletion',
   'children',

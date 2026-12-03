@@ -419,3 +419,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Cost:** estimates only (about $2 a month at pilot volume, $10-40 at GA, scale to zero). Confirm against the project's region price sheet after the first month.
 - **Not in this release:** the phone's receipt states (a follow-up blocked by this ticket: opening an original during PENDING gets a 422 the phone must treat as "checking").
 
+
+## MUT-616: privacy policy for reminders (Basel approves the wording)
+
+- [ ] Basel's approval comment on MUT-616 before `web-v*` carries the new "Reminders and the daily check-in" section and the longer email section. The email text says people choose mails in You › Notifications with one-click unsubscribe (MUT-615): release the policy with or after MUT-615, and before any reminder, new mail or check-in ships.

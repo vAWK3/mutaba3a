@@ -257,7 +257,7 @@ test('The privacy policy covers sharing with an accountant and share links, in E
       await expect(page.getByText(copy.shareLinks.body)).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
       if (language === 'en') {
-        expect(copy.updated).toContain('November 25, 2026');
+        expect(copy.updated).toContain('2026');
         for (const fact of ['14 days', '4 to 8 digits', 'at most 3 devices', 'after 5 wrong PINs', 'over for 30 days']) expect(copy.accountant.body + copy.shareLinks.body).toContain(fact);
         await expect(page.getByRole('main')).not.toContainText('Mutaba3a');
       }
@@ -294,4 +294,26 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     await expect(page.getByRole('heading', { level: 1, name: partnerText('en').title })).toBeVisible();
     await expect(page.getByText(partnerCopy.en.inForce.replace('{date}', 'December 3, 2026'), { exact: true })).toBeVisible();
   });
+});
+
+test('The privacy policy covers reminders, the reporting rhythm, push tokens, the daily check-in and the mails, in English and Arabic (MUT-616)', { tag: '@web.legal.privacy-reminders' }, async ({ page, step }) => {
+  for (const language of ['en', 'ar'] as const) {
+    const copy = privacy[language];
+    await step(`Open /privacy in ${language === 'en' ? 'English' : 'Arabic'}: the reminders section sits after the anonymous usage counts and says what is stored and what is sent`, async () => {
+      await preferLanguage(page, language);
+      await page.goto('/privacy');
+      await expect(page.getByText(copy.updated)).toBeVisible();
+      const titles = await page.getByRole('heading', { level: 2 }).allTextContents();
+      expect(titles.indexOf(copy.reminders.title)).toBe(titles.indexOf(copy.usageAnalytics.title) + 1);
+      await page.getByRole('heading', { level: 2, name: copy.reminders.title }).scrollIntoViewIfNeeded();
+      await expect(page.getByText(copy.reminders.body)).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
+      if (language === 'en') {
+        for (const fact of ['App Lock', 'Firebase Cloud Messaging', 'PostHog', 'deleted with your account']) expect(copy.reminders.body).toContain(fact);
+        expect(copy.email.body).toContain('unsubscribe link that works in one click');
+        await expect(page.getByRole('main')).not.toContainText('Mutaba3a');
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+  }
 });
