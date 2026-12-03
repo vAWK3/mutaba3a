@@ -14829,6 +14829,7 @@ components:
             - documentsPerMonth
             - scansPerMonth
             - aiReadsPerMonth
+            - emailReceiptsPerMonth
             - members
         from:
           type: integer
@@ -14927,6 +14928,9 @@ components:
         aiReadsPerMonth:
           type: integer
           description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+        emailReceiptsPerMonth:
+          type: integer
+          description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
         members:
           type: integer
           description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -15128,6 +15132,9 @@ components:
                   aiReadsPerMonth:
                     type: integer
                     description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  emailReceiptsPerMonth:
+                    type: integer
+                    description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
                   members:
                     type: integer
                     description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -15680,6 +15687,8 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
+                emailReceiptsPerMonth:
+                  type: integer
                 members:
                   type: integer
               required:
@@ -15733,6 +15742,8 @@ components:
                 scansPerMonth:
                   type: integer
                 aiReadsPerMonth:
+                  type: integer
+                emailReceiptsPerMonth:
                   type: integer
                 members:
                   type: integer
@@ -15975,6 +15986,7 @@ components:
                         - documentsPerMonth
                         - scansPerMonth
                         - aiReadsPerMonth
+                        - emailReceiptsPerMonth
                         - members
                     value:
                       type: integer
@@ -19868,6 +19880,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - emailReceiptsPerMonth
                   - members
               value:
                 type: integer
@@ -19902,6 +19915,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - emailReceiptsPerMonth
                   - members
               value:
                 type: integer
@@ -19963,6 +19977,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - emailReceiptsPerMonth
                   - members
               value:
                 type: integer
@@ -20034,6 +20049,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - emailReceiptsPerMonth
                   - members
               value:
                 type: integer
@@ -20068,6 +20084,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - emailReceiptsPerMonth
                   - members
               value:
                 type: integer
@@ -20125,6 +20142,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                emailReceiptsPerMonth:
+                  type: integer
+                  description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -20143,6 +20163,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                emailReceiptsPerMonth:
+                  type: integer
+                  description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -20161,6 +20184,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                emailReceiptsPerMonth:
+                  type: integer
+                  description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -20179,6 +20205,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                emailReceiptsPerMonth:
+                  type: integer
+                  description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
