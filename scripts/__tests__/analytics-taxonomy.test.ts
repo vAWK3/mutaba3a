@@ -76,8 +76,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.24.0': '8f1d6f4e6578004cb318354284b806e29aac442eeae04e50ad927371c2d7126e',
   // MUT-1077: receipt_email_* (sheet opened, address copied, sender added, onboarding seen and dismissed), before any code sends them.
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
+  // MUT-1099: co_owner_* and handover_* (portal, ios, android), profile_handed_over (mode).
+  '2.26.0': '75e15b9b1374f8c36af0fff5bb5939994d6ca3f40872836c6fab868b2de680e0',
   // MUT-995 (epic MUT-989): payroll_* (employee added and ended, document uploaded, upload link made and revoked, payslip uploaded and bulk confirmed, payslip shared), before any code sends them.
-  '2.26.0': 'b27b1efb02cde7639b08236c915a56ac90769ace1e1507270bf65f9ac7e643c1',
+  '2.27.0': '494de27d10ad9b3e8f243961d97f1921ae6c4e0a39aefe5e29ad7b9c27deee53',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -278,6 +280,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
+      // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).
+      co_owner_invited: ['portal', 'ios', 'android'],
+      co_owner_invite_cancelled: ['portal', 'ios', 'android'],
+      co_owner_accepted: ['portal', 'ios', 'android'],
+      co_owner_declined: ['portal', 'ios', 'android'],
+      co_owner_removed: ['portal', 'ios', 'android'],
+      co_owner_left: ['portal', 'ios', 'android'],
+      handover_requested: ['portal', 'ios', 'android'],
+      handover_cancelled: ['portal', 'ios', 'android'],
+      handover_declined: ['portal', 'ios', 'android'],
+      handover_accepted: ['portal', 'ios', 'android'],
+      profile_handed_over: ['portal', 'ios', 'android'],
       accountant_invited: ['portal'],
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],

@@ -2909,6 +2909,14 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-emp-link-state { margin: 0; color: var(--muted); }
 .hp-emp-empty { color: var(--muted); }
 
+/* MUT-1099: the Owners section's invitation form, closed rows and the receiver's take-over card (layout A, in place). */
+.hp-owner-invite { display: grid; gap: var(--space-2); }
+.hp-owner-row-actions { display: flex; gap: var(--space-1); flex: none; }
+.hp-owner-closed .hp-option-sub { color: var(--muted); }
+.hp-owner-takeover { margin-block: var(--space-2); }
+.hp-owner-handover { align-items: center; }
+.hp-owner-seats { margin: 0; }
+
 /* MUT-604: the rhythm card and form, the period card's actions */
 .hp-rhythm-form { display: grid; gap: var(--space-3); }
 .hp-rhythm-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }

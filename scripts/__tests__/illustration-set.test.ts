@@ -63,10 +63,14 @@ describe('generateSceneComponent: size', () => {
 
 describe('sceneFromSvg', () => {
   it('maps exactly the three art colours to the brand tokens', () => {
-    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#795dba', '#e89960', '#f4f2fb']);
+    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#795dba', '#baebd4', '#e0d7ff', '#e89960', '#f4f2fb', '#fed4b9']);
     expect(SCENE_PALETTE['#f4f2fb']).toBe('var(--m-field-bg)');
     expect(SCENE_PALETTE['#795dba']).toBe('var(--m-primary)');
     expect(SCENE_PALETTE['#e89960']).toBe('var(--m-peach-strong)');
+    // MUT-1099: the avatar tints of the owner-invite scene.
+    expect(SCENE_PALETTE['#e0d7ff']).toBe('var(--m-lavender)');
+    expect(SCENE_PALETTE['#baebd4']).toBe('var(--m-mint)');
+    expect(SCENE_PALETTE['#fed4b9']).toBe('var(--m-peach)');
   });
 
   it('rewrites every fill and stroke to its token, case-insensitively, and keeps none', () => {

@@ -1,5 +1,5 @@
 {
-  "version": "2.26.0",
+  "version": "2.27.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -632,6 +632,56 @@
     "payroll_payslip_shared": {
       "emitters": ["ios", "android"],
       "description": "MUT-999: the owner shared a payslip file from the phone's share sheet. Never the month, the employee or the file."
+    },
+    "co_owner_invited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner invited a partner to co-own a profile; sent after the invite answers 201. Never the address, the name or the profile."
+    },
+    "co_owner_invite_cancelled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner cancelled a pending invitation; sent after the cancel answers. Never the address."
+    },
+    "co_owner_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a person accepted an invitation to co-own a profile; sent by the invitee's client after the accept (or the signup from the invitation) answers.",
+      "properties": {
+        "via": { "type": "enum", "values": ["signed_in", "signup"], "description": "signed_in = accepted while signed in to an existing account; signup = a new account made from the invitation." }
+      }
+    },
+    "co_owner_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a person declined an invitation to co-own a profile; sent after the decline answers."
+    },
+    "co_owner_removed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner removed a co-owner; sent after the removal answers."
+    },
+    "co_owner_left": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a co-owner left a profile (including the old main owner after a handover); sent after the leave answers."
+    },
+    "handover_requested": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the main owner asked a co-owner to take the profile over; sent after the request answers 201."
+    },
+    "handover_cancelled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the main owner withdrew a pending handover request."
+    },
+    "handover_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the co-owner declined a handover request."
+    },
+    "handover_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the co-owner took the profile over; sent by the receiver's client after the accept answers."
+    },
+    "profile_handed_over": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: a profile's main owner changed through the app or the portal; sent by whoever completed it.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["immediate", "accepted"], "description": "immediate = the main owner handed it over at once; accepted = the co-owner accepted a request." }
+      }
     }
   }
 }
