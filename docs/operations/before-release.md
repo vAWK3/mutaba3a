@@ -460,14 +460,6 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-1005: daily check-in dashboard
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
-## MUT-1073: receipts-by-email intake (API 1.261.0-mut1073, ADR-390)
-- Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
-- Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the apex MX/SPF of spike-1068.md §3.
-- Cloud Scheduler: `POST /jobs/v1/receipt-email/maintenance` daily (X-Job-Token), e.g. 00:10 Asia/Jerusalem so held mail files right after the month turns.
-- The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5).
-- Replace the synthetic fixtures with the live samples (spike §7) before release.
-
-
 ## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
 
 - Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.

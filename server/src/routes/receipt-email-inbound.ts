@@ -88,7 +88,7 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 
 const JobRequestSchema = z.object({ inboundId: z.string().uuid() }).openapi('InboundEmailJobRequest');
 const JobResultSchema = z
-  .object({ status: z.enum(['done', 'none', 'off']), outcome: z.string().optional() })
+  .object({ status: z.enum(['done', 'none', 'off', 'retry']), outcome: z.string().optional() })
   .openapi('InboundEmailJobResult', { description: 'done: the email reached an end state (`outcome`, lower-case). none: nothing stored under that id (already handled). off: the intake is not configured. retry (503): try again.' });
 const MaintenanceResultSchema = z
   .object({ filed: z.number().int(), stillHeld: z.number().int(), expired: z.number().int(), duplicates: z.number().int(), retried: z.number().int(), rowsDeleted: z.number().int() })

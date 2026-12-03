@@ -43361,7 +43361,7 @@ export interface components {
         /** @description done: the email reached an end state (`outcome`, lower-case). none: nothing stored under that id (already handled). off: the intake is not configured. retry (503): try again. */
         InboundEmailJobResult: {
             /** @enum {string} */
-            status: "done" | "none" | "off";
+            status: "done" | "none" | "off" | "retry";
             outcome?: string;
         };
         InboundEmailJobRequest: {

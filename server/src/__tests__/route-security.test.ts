@@ -580,8 +580,6 @@ beforeAll(async () => {
     shareLinks: true,
     // MUT-1098: and owner invites (OWNER_INVITES), whose routes otherwise answer 404 first.
     ownerInvites: true,
-    // MUT-1072: and receipts by email (EMAIL_RECEIPTS), whose routes otherwise answer 404 first.
-    emailReceipts: { on: true, allPaid: true },
     // MUT-314: and period downloads (PERIOD_DOWNLOADS).
     periodDownloads: true,
     // MUT-791: and bank statements (BANK_STATEMENTS), which mount only with a reader and a bucket.

@@ -15849,6 +15849,7 @@ components:
             - done
             - none
             - off
+            - retry
         outcome:
           type: string
       required:
