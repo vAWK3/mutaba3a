@@ -5655,6 +5655,38 @@
       },
       "reasonRequired": "Say why"
     },
+    "vatSummary": {
+      "tab": "VAT",
+      "title": "VAT for your accountant",
+      "onSales": "On sales",
+      "onPurchases": "On purchases",
+      "difference": "Difference",
+      "noVat": {
+        "one": "{count} with no VAT recorded",
+        "other": "{count} with no VAT recorded"
+      },
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      },
+      "closed": "Closed",
+      "mayChange": "May still change",
+      "empty": "No VAT in this period",
+      "rows": "Rows",
+      "net": "Net",
+      "vat": "VAT",
+      "matter": "Matter",
+      "previous": "Previous period",
+      "next": "Next period",
+      "loadMore": "Show more",
+      "date": "Date",
+      "party": "Client or vendor",
+      "amount": "Amount",
+      "sideLabel": "Rows behind",
+      "sales": "Sales",
+      "purchases": "Purchases",
+      "noVatTab": "No VAT recorded"
+    },
     "close": {
       "tab": "Month close",
       "closeMonth": "Close {month}",

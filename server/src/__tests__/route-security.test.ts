@@ -107,6 +107,9 @@ const BILL_OPERATIONS = [
   'GET /v1/bill-payments/{billPaymentId}',
   'POST /v1/bill-payments/{billPaymentId}/reverse',
   'GET /v1/summaries/payables',
+  // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
+  'GET /v1/summaries/vat',
+  'GET /v1/summaries/vat/rows',
 ];
 /** MUT-642: the company/nonprofit lookup — session-only, hosted only. */
 const BUSINESS_LOOKUP_OPERATIONS = ['GET /v1/business-lookup'];
