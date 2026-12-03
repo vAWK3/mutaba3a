@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — TESTED (QA: unit, Postgres)
+**Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.
+- Server: `bills` joins `ACCOUNTANT_DOMAINS`, so an accountant's session holds `bills:read` only: `GET /v1/bills`, `/v1/bills/{billId}`, `/v1/bill-payments`, `/v1/bill-payments/{billPaymentId}` and `/v1/summaries/payables` answer on a shared firm profile (409 on a profile that is not a firm, as for the owner), carry only that profile's rows, and every bills write stays 403 `ACCOUNTANT_READ_ONLY`.
+- Portal: the client's book shows We owe and Overdue per currency in the side pane (`ClientPayables.tsx`), reusing the Bills strip's words; nothing where the client is not a firm. The desk's rows carry no amounts.
+- Tests: `accountant-route-matrix.test.ts` (the shared profile is a firm with a bill and a payment; the five GETs on the allowlist; list isolation across two firm profiles), `accountant-store-guard.test.ts`, `ClientPayables.test.tsx`; QA `client-books.payables`.
+- Not done: the overdue-bills count on a desk row (needs a `clients` stats field and a store query; follow-up ticket).
+
 ## 2026-12-05 — Month close covers bills (MUT-800, epic MUT-298, no API change, closes TD-392) — TESTED (QA: unit, Postgres)
 **Why:** a closed month refused expenses but not bills; a bill or its payment could still change a month the accountant already has (§9.2).
 - Server: `bills.create` (issue date), `update` (old and new issue date), `softDelete`, `recordPayment` (paid-on date, which dates the expenses it posts) and `reversePayment` (the payment's own date, D2) refuse a closed month with 409 `PERIOD_CLOSED` inside the write's transaction on both stores. Create, update and delete take `lockOpenPeriod` (org row `FOR SHARE`); the two payment writes already hold the org row (`lockOrganization`), so they read the watermark under it (`assertOpenUnderOrgLock`; a `FOR SHARE` first would deadlock two payments). A repeated reversal and an already deleted bill answer as before.
