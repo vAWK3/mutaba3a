@@ -518,7 +518,7 @@ test('A signed-in partner opens the invitation, accepts, and lands on the shared
   await step('Open the link: the token leaves the address bar; the page names the profile and the address', async () => {
     await api.open(page, `/owner-invite#${OWNER_TOKEN}`);
     await expect(page.getByRole('heading', { name: 'Join Sader Studio?' })).toBeVisible();
-    await expect(page.getByText(/For r\*\*\*@studio\.ps · ends/)).toBeVisible();
+    await expect(page.getByText(/For \u2068?r\*\*\*@studio\.ps\u2069? · ends/)).toBeVisible();
     await expect(page).toHaveURL(/\/owner-invite$/);
   });
 
