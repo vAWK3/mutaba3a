@@ -330,6 +330,15 @@ function addSignedUpVia(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, signedUpVia: null }])) } };
 }
 
+/**
+ * MUT-1059, 28 → 29: an expense gains `occurredTime`, the time its receipt printed beside the date. Nothing on a device read one: null,
+ * so a snapshot from 28 never reads `undefined`.
+ */
+function addOccurredTime(snapshot: StoredSnapshot): StoredSnapshot {
+  const exps = snapshot.maps.exps as Map<string, Omit<ExpenseRecord, 'occurredTime'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, exps: new Map([...exps].map(([id, e]) => [id, { ...e, occurredTime: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -392,6 +401,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 25, to: 26, migrate: addPrivateChosenAt },
   { from: 26, to: 27, migrate: addPhone },
   { from: 27, to: 28, migrate: addSignedUpVia },
+  { from: 28, to: 29, migrate: addOccurredTime },
 ];
 
 /**
