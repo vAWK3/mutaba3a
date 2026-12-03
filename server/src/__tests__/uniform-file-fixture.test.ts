@@ -112,7 +112,7 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
 
     expect(records.length).toBeGreaterThanOrEqual(2_000);
     expect(bkmv.length).toBeLessThan(4 * 1024 * 1024);
-    expect([...codes].sort()).toEqual(['A100', 'C100', 'D110', 'D120', 'Z900']);
+    expect([...codes].sort()).toEqual(['A100', 'B110', 'C100', 'D110', 'D120', 'M100', 'Z900']);
     expect([...types].sort()).toEqual(['300', '305', '320', '330', '400']);
     // Hebrew letters (0xE0–0xFA) in the names and lines, Arabic ones written in them.
     expect([...bkmv].some((b) => b >= 0xe0 && b <= 0xfa)).toBe(true);

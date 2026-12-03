@@ -39,7 +39,7 @@ const LABELS = {
     docType: 'المستند',
     amount: 'المجموع (₪)',
     none: 'لا مستندات في هذه التواريخ.',
-    recordNames: { A100: 'سجل الافتتاح', C100: 'رأس مستند', D110: 'سطر مستند', D120: 'تفاصيل دفعة', Z900: 'سجل الإغلاق' },
+    recordNames: { A100: 'سجل الافتتاح', C100: 'رأس مستند', D110: 'سطر مستند', D120: 'تفاصيل دفعة', B110: 'حساب', M100: 'صنف', Z900: 'سجل الإغلاق' },
   },
   en: {
     title: 'Uniform file production (מבנה אחיד 1.31)',
@@ -61,7 +61,7 @@ const LABELS = {
     docType: 'Document',
     amount: 'Total (₪)',
     none: 'No documents in these dates.',
-    recordNames: { A100: 'Opening record', C100: 'Document header', D110: 'Document line', D120: 'Payment details', Z900: 'Closing record' },
+    recordNames: { A100: 'Opening record', C100: 'Document header', D110: 'Document line', D120: 'Payment details', B110: 'Account', M100: 'Item', Z900: 'Closing record' },
   },
   he: {
     title: 'הפקת הקובץ במבנה אחיד (מבנה אחיד 1.31)',
@@ -83,7 +83,7 @@ const LABELS = {
     docType: 'מסמך',
     amount: 'סה״כ (₪)',
     none: 'אין מסמכים בתאריכים אלה.',
-    recordNames: { A100: 'רשומת פתיחה', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', Z900: 'רשומת סגירה' },
+    recordNames: { A100: 'רשומת פתיחה', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', B110: 'חשבון בהנהלת חשבונות', M100: 'פריט', Z900: 'רשומת סגירה' },
   },
 } as const;
 
