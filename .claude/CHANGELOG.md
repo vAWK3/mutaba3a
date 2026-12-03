@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-03 — Books check: the engine, its rules, the stored report (MUT-1060, epic MUT-1055, API 1.282.0-mut1060, ADR-422) — TESTED
+**Why:** after a batch of receipts, nobody could tell which were copies, which belonged to expenses already typed, and which expenses lack a receipt (Basel's نال batch of 2026-12-02).
+- Server: `server/src/books-check/` (pure `runBooksCheck`, rules R1–R7, matching with typing slips, recorded conversions, notes' original amounts and FX at ±2%; `snapshot.ts`, `run.ts`, `access.ts`); repository `booksCheck` (memory + Prisma); routes `POST /v1/books-check/runs`, `GET /v1/books-check/latest`, `GET /v1/books-check/counts`; `checks` on `GET /v1/receipts/{id}` and the library list; `Me.booksCheck`; `PLAN_FEATURES.booksCheck`; `payerPlanOf(…, { paidOnly })`. Switch `BOOKS_CHECK` (off by default). Migration `20261205010000_mut1060_books_check`.
+- Analytics contract 2.26.0: `books_check_*` events (no code sends them yet; MUT-1062/1063/1094 do).
+- Tests: `books-check/__tests__/engine.test.ts` (the synthetic batch, the hostile set, determinism, 5k/500 benchmark), `match.test.ts`, `store-contract-books-check.ts` (memory + Postgres), `migration-mut1060.test.ts`, `routes-books-check.test.ts`.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.

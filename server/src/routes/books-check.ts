@@ -10,7 +10,7 @@ import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, ReceiptCheckSchema } from '../schemas.js';
+import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { PERSON } from './security.js';
 import { errorResponses, validationResponse } from './shared.js';
 

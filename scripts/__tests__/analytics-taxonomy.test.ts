@@ -76,6 +76,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.24.0': '8f1d6f4e6578004cb318354284b806e29aac442eeae04e50ad927371c2d7126e',
   // MUT-1077: receipt_email_* (sheet opened, address copied, sender added, onboarding seen and dismissed), before any code sends them.
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
+  // MUT-1060 (epic MUT-1055): books_check_* (run asked, report opened, fixes, dismissals, teaser, return), before any code sends them.
+  '2.26.0': 'ddcfc994444561ad62fa1e0ef36ae6bab2546ed8d93b481ac56fd480e318f4a2',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -341,6 +343,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       partner_signup_attributed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
+      // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
+      ...Object.fromEntries(
+        ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
+      ),
     });
   });
 

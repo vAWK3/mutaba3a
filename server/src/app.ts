@@ -620,7 +620,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.281.0-mut835';
+export const API_VERSION = '1.282.0-mut1060';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -985,8 +985,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   };
   // MUT-1135 (BANK_STATEMENTS): Needs receipt, before the expenses routes so `needs-receipt` is never read as an expense id.
   if (deps.bankStatements && deps.receiptReading && deps.attachments) app.route('/', needsReceiptRoutes(store));
-  // MUT-1060 (BOOKS_CHECK): the books check's report. FX rates are read and cached on the store beneath the guard.
-  if (deps.booksCheck) app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger }));
+  // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
+  // FX rates are read and cached on the store beneath the guard.
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
