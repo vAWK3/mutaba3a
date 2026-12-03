@@ -279,7 +279,7 @@ test('You › Notifications: the Email group switches each mail category, and a 
     await expect(page.getByRole('heading', { name: 'Email' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Accountant notices' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('switch', { name: /^Periods/ })).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText('Unsubscribed')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Unsubscribed')).toBeVisible();
     await expect(page.getByRole('switch', { name: /Monthly summary email/ })).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -323,6 +323,6 @@ test('A reminder mail’s mail-off page asks first, turns that category off, and
   await step('A link that no longer works points at You › Notifications', async () => {
     await api.open(page, '/mail-off?mail=accountant-notices#dead.token');
     await page.getByRole('button', { name: 'Turn it off' }).click();
-    await expect(page.getByText(/You › Notifications/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/You › Notifications/)).toBeVisible();
   });
 });
