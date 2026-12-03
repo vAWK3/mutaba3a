@@ -5251,6 +5251,20 @@
         "open": "Open MTB3A",
         "retry": "Try again"
       }
+    },
+    "securityAlert": {
+      "locked_out": "Your account was locked after several wrong sign-in tries · {when}",
+      "two_factor_failed": "Your password was entered with several wrong two-step codes · {when}",
+      "new_device": "New sign-in: {device} · {when}",
+      "two_factor_off": "Two-step sign-in was turned off · {when}",
+      "two_factor_reset": "Two-step sign-in was reset · {when}",
+      "tax_authority_connected": "{profile} was connected to the Tax Authority · {when}",
+      "tax_authority_disconnected": "{profile} was disconnected from the Tax Authority · {when}",
+      "tax_authority_refresh_refused": "The Tax Authority refused {profile}’s connection · {when}",
+      "unnamedDevice": "a new device",
+      "unnamedProfile": "Your business",
+      "changePassword": "Change password",
+      "itWasMe": "It was me"
     }
   }
 }
