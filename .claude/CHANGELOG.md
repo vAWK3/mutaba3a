@@ -5,15 +5,6 @@
 
 ---
 
-## 2026-12-03 — Statements: suggestions, matches, duplicates, per-row choices and the `undecided` list (MUT-792, epic MUT-790, API 1.262.0-mut792, ADR-362 amended) — dark, `BANK_STATEMENTS`
-**Why:** every statement row must become an Expense, an Income, a link to an entry, or a skip, with the person's call stored on the server; nothing is written to the books here.
-- **API:** `GET /v1/bank-statements/reads/{id}` (and the upload's 200/202) now carry `version`, status `REVIEW`/`CONFIRMED`, and per row `suggestion {choice, reason, categoryId?, customerId?, link?, statementMonth?}`, `matches[]` (MUT-437's matcher, best first, at most 5) and the stored `choice`. `PUT …/choices` (If-Match on `version`; same batch again answers 200; `choice: null` clears; 409 VERSION_MISMATCH / STATEMENT_NOT_READY; 422 with a `reason` per refusal). SUBMITTER 403 ROLE_NOT_PERMITTED on read and write; accountant read-only.
-- **Rules, in order:** dup (row key taken from an earlier statement, with its month), cardTotal, own, sign, LINK (matcher), refund, malafat, EXPENSE (category from the vendor's last), INCOME (client from an earlier payment's reference or the client's name). `server/src/bank-statements/suggest.ts` is pure.
-- **Reader:** `sign_unknown` rows with a date and an amount go to the new `undecided` list (additive); ADR-362 d5 amended.
-- **Data:** migration `20261203190000_mut792_statement_choices` (`bank_statement_choices`, `bank_statement_row_keys`; additive, no flag needed: nothing reads them until `BANK_STATEMENTS`). Store: `choices`, `saveChoices`, `priorRowKeys`, `recordRowKeys` (MUT-1135's Confirm writes the keys), `accountTails`.
-- **Files.** `server/src/{bank-statements/{suggest,read,types,job}.ts,routes/bank-statements.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,firm-roles}.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
-- **Tests:** `bank-statements/__tests__/suggest.test.ts`, `read.test.ts`, `__tests__/routes-bank-statement-choices.test.ts`, the choices store contract (memory and Postgres), purge catalog, route-security list, version pins.
-
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
@@ -36,6 +27,15 @@
 - **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
 - **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
 - **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
+
+## 2026-12-03 — Statements: suggestions, matches, duplicates, per-row choices and the `undecided` list (MUT-792, epic MUT-790, API 1.263.0-mut792, ADR-362 amended) — dark, `BANK_STATEMENTS`
+**Why:** every statement row must become an Expense, an Income, a link to an entry, or a skip, with the person's call stored on the server; nothing is written to the books here.
+- **API:** `GET /v1/bank-statements/reads/{id}` (and the upload's 200/202) now carry `version`, status `REVIEW`/`CONFIRMED`, and per row `suggestion {choice, reason, categoryId?, customerId?, link?, statementMonth?}`, `matches[]` (MUT-437's matcher, best first, at most 5) and the stored `choice`. `PUT …/choices` (If-Match on `version`; same batch again answers 200; `choice: null` clears; 409 VERSION_MISMATCH / STATEMENT_NOT_READY; 422 with a `reason` per refusal). SUBMITTER 403 ROLE_NOT_PERMITTED on read and write; accountant read-only.
+- **Rules, in order:** dup (row key taken from an earlier statement, with its month), cardTotal, own, sign, LINK (matcher), refund, malafat, EXPENSE (category from the vendor's last), INCOME (client from an earlier payment's reference or the client's name). `server/src/bank-statements/suggest.ts` is pure.
+- **Reader:** `sign_unknown` rows with a date and an amount go to the new `undecided` list (additive); ADR-362 d5 amended.
+- **Data:** migration `20261203200000_mut792_statement_choices` (`bank_statement_choices`, `bank_statement_row_keys`; additive, no flag needed: nothing reads them until `BANK_STATEMENTS`). Store: `choices`, `saveChoices`, `priorRowKeys`, `recordRowKeys` (MUT-1135's Confirm writes the keys), `accountTails`.
+- **Files.** `server/src/{bank-statements/{suggest,read,types,job}.ts,routes/bank-statements.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,firm-roles}.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+- **Tests:** `bank-statements/__tests__/suggest.test.ts`, `read.test.ts`, `__tests__/routes-bank-statement-choices.test.ts`, the choices store contract (memory and Postgres), purge catalog, route-security list, version pins.
 
 ## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
 **Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
