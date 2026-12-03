@@ -120,3 +120,19 @@ features:
     expect:
       - Client books opens both times, with no tabs
       - No tab and no Partner content; the API answers 404
+  - id: device-check
+    title: The phone's Turnstile check for Create an account hands its token back to the app, and the live API takes it with the create ask
+    tier: secondary
+    tickets: [MUT-1045]
+    paths:
+      - src/hosted/pages/device-check/**
+      - src/hosted/components/turnstile/useTurnstile.ts
+      - src/hosted/session/SessionBridge.tsx
+      - server/src/routes/self-service.ts
+      - server/src/auth/turnstile.ts
+    steps:
+      - Open /device-check?lang=en signed out on a 375 px phone
+      - Send the create ask the phone sends, with the token
+    expect:
+      - The check runs and "Back to the app" points at mutaba3a://auth/captcha with the token; no cookie, no token stored, no horizontal scroll
+      - POST /v1/device-sign-in-codes with partnerCode and turnstileToken answers 202

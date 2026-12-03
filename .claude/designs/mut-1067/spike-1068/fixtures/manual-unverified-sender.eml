@@ -1,0 +1,11 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=s14J+iztnrytnRYzb7lhFG/jS/vrxWJnnahfijFMnco=; b=mI2vOF40v56QmQaYFGaDgTTxLXMWfHuxWKg77wa67V8KPvbpYU+51LaxRwTAQQeQSoVoe0OUAgM8HlQcBBhCDeifvTeypdFioh8WNqjooQxD2kD76lND/me9WahGXtRNKabVvMX5QV9LiTYAqk7etyDrzVjQTovMk1GJf62TlfWpfk5z07exfhG9buHpvWj7KSrqYQlWhZ96wglgRTfI2hkmspwIMJD7Pi1xaD0aeIVLebwBETfiN5RtN8rkxyfzgPH78uQ5Au3OG45Nc5sjaUcwlcrcz8NQU/NMrHzCrjU1ix9gah88uTDS+gIlmkwjLgW6Pd2DtnBLheybh9KLtg==
+From: Carol <carol@gmail.com>
+To: receipts@mtb3a.com
+Subject: Fwd: receipt
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <82808d89-c356-4537-8baa-70fbb4845041@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+x

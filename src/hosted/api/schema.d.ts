@@ -2925,7 +2925,7 @@ export interface paths {
         put?: never;
         /**
          * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
          */
         post: {
             parameters: {
@@ -2958,6 +2958,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Validation failed */
                 422: {
                     headers: {
@@ -2967,7 +2976,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds */
+                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4863,7 +4872,7 @@ export interface paths {
         get?: never;
         /**
          * Say how often your accountant wants your records (MUT-603)
-         * @description MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.243.0-mut603.
+         * @description MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.
          */
         put: {
             parameters: {
@@ -4943,7 +4952,7 @@ export interface paths {
         };
         /**
          * The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)
-         * @description Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.243.0-mut603.
+         * @description Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5002,7 +5011,7 @@ export interface paths {
         };
         /**
          * Your soft asks and whether each is due (MUT-603)
-         * @description Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.243.0-mut603.
+         * @description Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5052,7 +5061,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.243.0-mut603.
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -5124,7 +5133,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of this profile’s soft asks (MUT-603)
-         * @description rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.243.0-mut603.
+         * @description rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -5195,7 +5204,7 @@ export interface paths {
         };
         /**
          * Your reminder preferences (MUT-603)
-         * @description Defaults until changed: every kind on, best time learn, no days off. Additive since 1.243.0-mut603.
+         * @description Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5228,7 +5237,7 @@ export interface paths {
         };
         /**
          * Change your reminder preferences (MUT-603)
-         * @description Only the fields named change; a kind not named keeps its switch. Additive since 1.243.0-mut603.
+         * @description Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.
          */
         put: {
             parameters: {
@@ -36121,6 +36130,7 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */
@@ -36150,6 +36160,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
+            turnstileToken?: string;
         };
         PartnerView: {
             termsAccepted: boolean;

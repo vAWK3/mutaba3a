@@ -1784,6 +1784,9 @@
       "haveAccount": "Already have an account?",
       "signIn": "Sign in"
     },
+    "deviceCheck": {
+      "back": "Back to the app"
+    },
     "join": {
       "invited": "Invited by your accountant",
       "apps": "Apps"

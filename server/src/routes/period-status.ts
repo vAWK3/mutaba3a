@@ -43,7 +43,7 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
       tags: ['Reminders'],
       summary: 'The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)',
       description:
-        'Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.243.0-mut603.',
+        'Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema },
       responses: {
