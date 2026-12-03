@@ -13,6 +13,7 @@ import { YourDataDrawer } from '../components/YourDataDrawer';
 import { useIsLocalMode } from '../session/mode';
 import { TwoFactorDrawer } from '../twoFactor/TwoFactorDrawer';
 import { PhoneDrawer } from '../components/PhoneDrawer';
+import { ReceiptEmailDrawer } from '../components/ReceiptEmailDrawer';
 import { PilotWelcomeDrawer } from '../components/PilotWelcomeDrawer';
 import { GuideDrawer } from '../components/GuideDrawer';
 
@@ -56,6 +57,8 @@ export function useAccountDrawers() {
     openTwoFactor: () => go({ twoFactor: true }, false),
     /** MUT-762: You › Account › Phone (`?phone=true`). */
     openPhone: () => go({ phone: true }, false),
+    /** MUT-1075: Receipts by email (`?emailReceipts=true`), from the Receipts strip and You › Account. */
+    openEmailReceipts: () => go({ emailReceipts: true }, false),
     /** MUT-755: the pilot Welcome; it takes the page's entry, so Back never reopens it. */
     openPilotWelcome: () => go({ pilotWelcome: true }, true),
     /** MUT-674: a guide in its drawer (`?guide=<id>`), on any page. Its own history entry, so Back closes it and the page is as it was. */
@@ -86,6 +89,8 @@ export function AccountDrawers() {
   if (drawers.state.twoFactor && !local) return <TwoFactorDrawer onClose={drawers.close} />;
   // MUT-762: an account's.
   if (drawers.state.phone && !local) return <PhoneDrawer onClose={drawers.close} />;
+  // MUT-1075: an account's; the drawer closes itself where the server says receipts by email is off for the person.
+  if (drawers.state.emailReceipts && !local) return <ReceiptEmailDrawer onClose={drawers.close} />;
   // MUT-755: an account's, on a pilot (the drawer closes itself otherwise).
   if (drawers.state.pilotWelcome && !local) return <PilotWelcomeDrawer onClose={drawers.close} />;
   if (drawers.state.billing && !local) {

@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 test('Before Stripe or the GA prices are set, Billing says subscriptions open soon and offers no Subscribe', { tag: '@portal.billing.open-soon' }, async ({ page, step }) => {
   const trialEnds = new Date(Date.now() + 9 * DAY).toISOString();
-  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'FREELANCER', until: trialEnds } }] });
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'SOLO', until: trialEnds } }] });
   await api.open(page, `/p/${OFFICE_A}`);
   // After open: the later route wins over the fake's catch-all.
   await page.route('**/v1/billing', (route) =>
@@ -49,7 +49,7 @@ test('Before Stripe or the GA prices are set, Billing says subscriptions open so
  * MUT-361 (ADR-181): the lapse gate as the portal shows it. /v1/me carries each profile's billing and the person's
  * standing; Settings › Billing is stubbed so Subscribe can be offered. The server's own refusals run in portal-live.
  */
-type Billing = { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'FREELANCER' | null; until: string | null; paused?: boolean };
+type Billing = { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | null; until: string | null; paused?: boolean };
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 const PHONE = { width: 375, height: 812 };
 
@@ -60,7 +60,7 @@ function billingOverview(coveredProfileIds: string[]) {
     subscription: null,
     canManage: false,
     trial: { startedAt: inDays(-20), endsAt: inDays(-6), lockAt: inDays(10) },
-    catalog: { ILS: { month: 2900, year: 29000 }, USD: { month: 900, year: 9000 } },
+    catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } },
     countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
     coveredProfileIds,
   };
@@ -72,7 +72,7 @@ function withReceipt() {
 }
 
 test('A profile whose trial ended is read-only, with Subscribe, the lock date and Download my records', { tag: '@portal.billing.read-only' }, async ({ page, step }) => {
-  const billing: Billing = { state: 'READ_ONLY', source: 'TRIAL', tier: 'FREELANCER', until: inDays(10) };
+  const billing: Billing = { state: 'READ_ONLY', source: 'TRIAL', tier: 'SOLO', until: inDays(10) };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], expenses: [withReceipt()], billingStanding: 'read-only', billing: billingOverview([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}/expenses`);
 
@@ -102,7 +102,7 @@ test('A profile whose trial ended is read-only, with Subscribe, the lock date an
 });
 
 test('From day 30 an unpaid trial is locked to one page, Subscribe or download your records', { tag: '@portal.billing.locked' }, async ({ page, step }) => {
-  const billing: Billing = { state: 'LOCKED', source: 'TRIAL', tier: 'FREELANCER', until: null };
+  const billing: Billing = { state: 'LOCKED', source: 'TRIAL', tier: 'SOLO', until: null };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], expenses: [withReceipt()], billingStanding: 'locked', billing: billingOverview([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}/expenses`);
 
@@ -125,7 +125,7 @@ test('From day 30 an unpaid trial is locked to one page, Subscribe or download y
 
 test('The locked screen and the read-only banner read right to left in Arabic on a 375px phone', { tag: '@portal.billing.locked-arabic-phone' }, async ({ page, step }) => {
   await page.setViewportSize(PHONE);
-  const locked: Billing = { state: 'LOCKED', source: 'TRIAL', tier: 'FREELANCER', until: null };
+  const locked: Billing = { state: 'LOCKED', source: 'TRIAL', tier: 'SOLO', until: null };
   const readOnly: Billing = { state: 'READ_ONLY', source: 'NONE', tier: null, until: null };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'استوديو نور'), billing: locked }, { ...office(OFFICE_B, 'مكتب المحاماة'), billing: readOnly }], billingStanding: 'read-only', billing: billingOverview([OFFICE_A, OFFICE_B]) });
   await api.open(page, `/p/${OFFICE_A}`, 'ar');
@@ -150,7 +150,7 @@ test('The locked screen and the read-only banner read right to left in Arabic on
 });
 
 test('A failed payment shows a warning with Update your card, and nothing is refused', { tag: '@portal.billing.grace' }, async ({ page, step }) => {
-  const billing: Billing = { state: 'GRACE', source: 'STRIPE', tier: 'FREELANCER', until: inDays(3) };
+  const billing: Billing = { state: 'GRACE', source: 'STRIPE', tier: 'SOLO', until: inDays(3) };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'open', billing: billingOverview([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}/expenses`);
   const banner = page.getByRole('region', { name: 'Your plan' });
@@ -166,7 +166,7 @@ test('A failed payment shows a warning with Update your card, and nothing is ref
 });
 
 test('A cancelled subscription leaves the profile read-only for good, and says it never locks', { tag: '@portal.billing.paid-lapse' }, async ({ page, step }) => {
-  const billing: Billing = { state: 'READ_ONLY', source: 'STRIPE', tier: 'FREELANCER', until: null };
+  const billing: Billing = { state: 'READ_ONLY', source: 'STRIPE', tier: 'SOLO', until: null };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'read-only', billing: billingOverview([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}/receivables`);
 
@@ -180,7 +180,7 @@ test('A cancelled subscription leaves the profile read-only for good, and says i
 
 test('On Owed, a running trial is one quiet line: the days left, Add a card and Hide for 3 days', { tag: '@portal.billing.trial-line' }, async ({ page, step }) => {
   const trialEnds = new Date(Date.now() + 9.5 * DAY).toISOString();
-  const personal = { ...office(OFFICE_A, 'Personal'), personalDefault: true, type: 'PERSONAL' as const, billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'FREELANCER', until: trialEnds } as Billing };
+  const personal = { ...office(OFFICE_A, 'Personal'), personalDefault: true, type: 'PERSONAL' as const, billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'SOLO', until: trialEnds } as Billing };
   const api = new FakeApi({ profiles: [personal] });
   const routeBilling = () =>
     page.route('**/v1/billing', (route) =>
@@ -192,7 +192,7 @@ test('On Owed, a running trial is one quiet line: the days left, Add a card and 
           subscription: null,
           canManage: false,
           trial: { startedAt: new Date(Date.now() - 4 * DAY).toISOString(), endsAt: trialEnds, lockAt: new Date(Date.now() + 24 * DAY).toISOString() },
-          catalog: { ILS: { month: 2900, year: 29000 }, USD: { month: 900, year: 9000 } },
+          catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } },
           countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
           coveredProfileIds: [],
         }),
@@ -237,12 +237,12 @@ function monthlyPlan(coveredProfileIds: string[], pause: { from: string; until: 
     ...billingOverview(coveredProfileIds),
     trial: null,
     canManage: true,
-    subscription: { tier: 'FREELANCER', status: 'active', interval: 'month', currency: 'ILS', currentPeriodEnd: inDays(12), cancelAtPeriodEnd: false, renewsAtListPrice: true, offer: null, pause },
+    subscription: { tier: 'SOLO', status: 'active', interval: 'month', currency: 'ILS', currentPeriodEnd: inDays(12), cancelAtPeriodEnd: false, renewsAtListPrice: true, offer: null, pause },
   };
 }
 
 test('A paused plan’s profile says it is paused until it restarts, with Resume now, never “ended”', { tag: '@portal.billing.paused-banner' }, async ({ page, step }) => {
-  const billing: Billing = { state: 'READ_ONLY', source: 'STRIPE', tier: 'FREELANCER', until: inDays(40), paused: true };
+  const billing: Billing = { state: 'READ_ONLY', source: 'STRIPE', tier: 'SOLO', until: inDays(40), paused: true };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'read-only', billing: monthlyPlan([OFFICE_A], { from: inDays(-3), until: inDays(40) }) });
   await api.open(page, `/p/${OFFICE_A}/expenses`);
   const banner = page.getByRole('region', { name: 'Your plan' });
@@ -266,13 +266,13 @@ test('A paused plan’s profile says it is paused until it restarts, with Resume
 
 test('The cancel flow reads right to left in Arabic on a 375px phone, every step', { tag: '@portal.billing.cancel-rtl-375' }, async ({ page, step }) => {
   await page.setViewportSize(PHONE);
-  const billing: Billing = { state: 'ACTIVE', source: 'STRIPE', tier: 'FREELANCER', until: inDays(12) };
+  const billing: Billing = { state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO', until: inDays(12) };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'استوديو نور'), billing }], billingStanding: 'open', billing: monthlyPlan([OFFICE_A]) });
   await api.open(page, `/p/${OFFICE_A}?billing=true`, 'ar');
   const offers = {
     endsOn: inDays(12),
     pause: { options: [1, 2, 3].map((months) => ({ months, from: inDays(12), until: inDays(12 + 30 * months) })) },
-    stayOffer: { percentOff: 50, months: 2, currency: 'ILS', monthlyAmount: 1450, listAmount: 2900 },
+    stayOffer: { percentOff: 50, months: 2, currency: 'ILS', monthlyAmount: 1950, listAmount: 3900 },
   };
   let retention: unknown = offers;
   await page.route('**/v1/billing/retention', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(retention) }));
@@ -297,7 +297,7 @@ test('The cancel flow reads right to left in Arabic on a 375px phone, every step
   await step('Press لا، أكمل الإلغاء: the stay offer, amounts as ₪ figures', async () => {
     await page.getByRole('button', { name: 'لا، أكمل الإلغاء' }).click();
     await expect(flow.getByRole('heading', { name: 'ابقَ معنا بخصم 50% لمدة شهرين' })).toBeVisible();
-    await expect(flow.locator('bdi.hp-amount', { hasText: '14.50' }).first()).toBeVisible();
+    await expect(flow.locator('bdi.hp-amount', { hasText: '19.50' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^أبقِ اشتراكي بسعر / })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
     await attachScreenshot(page, 'portal-cancel-stay-ar-375');

@@ -1,3 +1,9 @@
+/**
+ * MUT-708: these flows buy the LEGACY Freelancer plan (`freelancer_list_*`, ₪29 / $9, ADR-235), which the sandbox keeps
+ * until MUT-707 has moved every subscription. The three sold plans (Solo ₪39, Business ₪89, Firm ₪249) are in the same
+ * sandbox catalog (support/billing-live.mjs); a Solo flow is written beside these when a ticket changes that path, not
+ * by rewriting the amounts here. Sandbox only: nothing in this file writes to live Stripe.
+ */
 import { test, expect } from '../../support/qa';
 import {
   advanceClock,

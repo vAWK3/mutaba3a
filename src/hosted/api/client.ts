@@ -16,6 +16,11 @@ import type { Language } from '../../lib/i18n/types';
 
 export type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
+/** MUT-1075 (epic MUT-1067): receipts by email. */
+export type ReceiptEmail = Schemas['ReceiptEmail'];
+export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
+export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
+export type VerifyReceiptEmailSenderResponse = Schemas['VerifyReceiptEmailSenderResponse'];
 /** MUT-324: Me.terms is null where no terms apply (signed out); the generated type must keep that null, or callers lose the check. */
 export type MeTermsMayBeNull = AssertTrue<null extends Me['terms'] ? true : false>;
 type AssertTrue<T extends true> = T;
@@ -502,7 +507,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -930,6 +935,15 @@ export const api = {
   answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
+  /** MUT-1075: the address, your addresses and this month's count; `profileId` (an accountant's client) shows only that profile's. 404: receipts by email is off for you. */
+  receiptEmail: (profileId?: string, signal?: AbortSignal) => request<ReceiptEmail>('GET', '/v1/receipt-email', { query: { profileId }, signal }),
+  receiptEmailArrivals: (signal?: AbortSignal) => request<Schemas['ReceiptEmailArrivals']>('GET', '/v1/receipt-email/arrivals', { signal }),
+  addReceiptEmailSender: (body: Schemas['AddReceiptEmailSenderRequest'], idempotencyKey: string) => request<ReceiptEmailSender>('POST', '/v1/receipt-email/senders', { body, idempotencyKey }),
+  resendReceiptEmailSender: (senderId: string) => request<ReceiptEmailSender>('POST', `/v1/receipt-email/senders/${encodeURIComponent(senderId)}/resend`),
+  moveReceiptEmailSender: (senderId: string, profileId: string) => request<ReceiptEmailSender>('PATCH', `/v1/receipt-email/senders/${encodeURIComponent(senderId)}`, { body: { profileId } }),
+  removeReceiptEmailSender: (senderId: string) => request<void>('DELETE', `/v1/receipt-email/senders/${encodeURIComponent(senderId)}`),
+  /** MUT-1075: the verification link's token (its #fragment), signed in or out. */
+  verifyReceiptEmailSender: (token: string) => request<VerifyReceiptEmailSenderResponse>('POST', '/v1/receipt-email/verify', { body: { token } }),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
   /** MUT-1004 (MUT-1002): the daily check-in: email, time, days, whether it is offered, live phones, whether to show the offer. */

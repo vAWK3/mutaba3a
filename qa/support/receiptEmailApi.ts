@@ -1,0 +1,164 @@
+import type { Page, Request, Route } from '@playwright/test';
+import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
+
+const STAMP = '2026-10-01T09:00:00.000Z';
+
+/**
+ * MUT-1075 (MUT-1072/1073's routes): an in-memory API for receipts by email: GET /v1/receipt-email and its arrivals, add,
+ * resend, move, remove and the public verify, plus the receipts library's counts and list (two receipts, one from an
+ * email). It answers the way the server does for the cases the flows need (an address on another account, the month's
+ * cap, held mail, Starter) and logs every /v1 call. Nothing reaches a real server.
+ */
+
+export const PROFILE = OFFICE_A;
+export const ADDRESS = 'receipts@mtb3a.com';
+const SENDER_ID = (n: number) => `5555555${n}-5555-4555-8555-555555555555`;
+const RECEIPT_ID = (n: number) => `6666666${n}-6666-4666-8666-666666666666`;
+
+export interface Sender {
+  id: string;
+  email: string;
+  profileId: string;
+  status: 'pending' | 'expired' | 'verified' | 'paused';
+  pausedReason: 'no_access' | 'read_only' | null;
+  verifiedAt: string | null;
+  isAccountEmail: boolean;
+  mine: boolean;
+  addedBy: { name: string } | null;
+}
+
+export interface Arrival {
+  id: string;
+  receivedAt: string;
+  subject: string | null;
+  outcome: 'to_review' | 'duplicate' | 'held' | 'hold_ended' | 'no_receipt' | 'not_a_purchase' | 'processing';
+  mode: 'manual' | 'auto';
+  profileId: string;
+  receiptIds: string[];
+  ignored: number;
+  releasesOn: string | null;
+}
+
+export interface ReceiptEmailOptions {
+  /** Starter: the feature is on but the plan doesn't include it. */
+  starter?: boolean;
+  /** The feature is off for this person: every route answers 404. */
+  off?: boolean;
+  used?: number;
+  cap?: number;
+  lastReceivedAt?: string | null;
+  senders?: Sender[];
+  arrivals?: Arrival[];
+  /** What the verify link answers. */
+  verify?: 'confirmed' | 'already' | 'expired' | 'in_use' | 'dead';
+  /** Addresses that belong to another account (an add answers 409 SENDER_TAKEN). */
+  taken?: string[];
+}
+
+export interface Logged {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+}
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const error = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
+
+export const accountEmail = (): Sender => ({ id: SENDER_ID(1), email: 'nour@office.ps', profileId: PROFILE, status: 'verified', pausedReason: null, verifiedAt: STAMP, isAccountEmail: true, mine: true, addedBy: null });
+export const verifiedSender = (n: number, email: string): Sender => ({ id: SENDER_ID(n), email, profileId: PROFILE, status: 'verified', pausedReason: null, verifiedAt: STAMP, isAccountEmail: false, mine: true, addedBy: null });
+export const arrival = (n: number, over: Partial<Arrival> = {}): Arrival => ({ id: `7777777${n}-7777-4777-8777-777777777777`, receivedAt: '2026-12-02T10:00:00.000Z', subject: `Order ${n}`, outcome: 'to_review', mode: 'manual', profileId: PROFILE, receiptIds: [], ignored: 0, releasesOn: null, ...over });
+
+export class ReceiptEmailApi {
+  readonly log: Logged[] = [];
+  senders: Sender[];
+  private serial = 2;
+
+  constructor(readonly options: ReceiptEmailOptions = {}) {
+    this.senders = (options.senders ?? [accountEmail()]).map((s) => ({ ...s }));
+  }
+
+  calls(method: string, path: string): Logged[] {
+    return this.log.filter((call) => call.method === method && call.path === path);
+  }
+
+  private profiles(): StubProfile[] {
+    return [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+  }
+
+  async open(page: Page, path: string, language: 'en' | 'ar' = 'en', signedIn = true) {
+    return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: signedIn ? 'remote' : null, handle: (route, request, url) => this.handle(route, request, url) });
+  }
+
+  private async handle(route: Route, request: Request, url: URL): Promise<boolean> {
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = request.postDataJSON() as Record<string, unknown> | null;
+    } catch {
+      body = null;
+    }
+    const method = request.method();
+    const path = url.pathname;
+    this.log.push({ method, path, body });
+    const answer = this.answer(method, path, body);
+    if (!answer) return false;
+    await route.fulfill(answer);
+    return true;
+  }
+
+  private state() {
+    const { used = 12, cap = 50, lastReceivedAt = '2026-12-02T10:00:00.000Z' } = this.options;
+    return {
+      address: ADDRESS,
+      senders: this.senders,
+      maxSenders: 10,
+      available: !this.options.starter,
+      month: { used, cap: this.options.starter ? 0 : cap, resetsOn: '2027-01-01' },
+      lastReceivedAt,
+      gmailConfirmations: [],
+    };
+  }
+
+  private answer(method: string, path: string, body: Record<string, unknown> | null) {
+    const key = `${method} ${path}`;
+    // The public verify answers whether or not the feature is on for the person.
+    if (key === 'POST /v1/receipt-email/verify') {
+      const verify = this.options.verify ?? 'confirmed';
+      if (verify === 'dead') return error(404, 'NOT_FOUND');
+      return json({ state: verify, email: verify === 'confirmed' ? 'shop@example.com' : null, profileName: verify === 'confirmed' ? 'Nour Studio' : null });
+    }
+    if (path.startsWith('/v1/receipt-email') && this.options.off) return error(404, 'NOT_FOUND');
+    if (key === 'GET /v1/receipt-email') return json(this.state());
+    if (key === 'GET /v1/receipt-email/arrivals') return json({ arrivals: this.options.arrivals ?? [] });
+    if (key === 'POST /v1/receipt-email/senders') {
+      const email = String(body?.email ?? '');
+      if ((this.options.taken ?? []).includes(email.toLowerCase())) return error(409, 'SENDER_TAKEN');
+      const sender: Sender = { id: SENDER_ID(this.serial++), email, profileId: String(body?.profileId ?? PROFILE), status: 'pending', pausedReason: null, verifiedAt: null, isAccountEmail: false, mine: true, addedBy: null };
+      this.senders.push(sender);
+      return json(sender, 201);
+    }
+    const one = /^\/v1\/receipt-email\/senders\/([^/]+)(\/resend)?$/.exec(path);
+    if (one) {
+      const sender = this.senders.find((s) => s.id === one[1]);
+      if (!sender) return error(404, 'NOT_FOUND');
+      if (method === 'DELETE') {
+        this.senders = this.senders.filter((s) => s !== sender);
+        return { status: 204, body: '' };
+      }
+      if (method === 'POST' && one[2]) {
+        sender.status = 'pending';
+        return json(sender);
+      }
+      if (method === 'PATCH') {
+        sender.profileId = String(body?.profileId ?? sender.profileId);
+        return json(sender);
+      }
+    }
+    // The receipts library: one upload and one that came by email.
+    if (key === 'GET /v1/receipts/counts') return json({ toReview: 2, filed: 0 });
+    if (key === 'GET /v1/receipts') {
+      const base = { expenseId: null, billId: null, mimeType: 'application/pdf', sizeBytes: 2048, status: 'READY', filingStatus: 'TO_REVIEW', receivedOn: '2026-12-02', suggested: null, approved: null, approvedAt: null, version: 1, uploadedByUserId: null, createdAt: '2026-12-02T10:00:00.000Z', completedAt: '2026-12-02T10:00:00.000Z', uploadBatchId: null, reading: null, expense: null };
+      return json({ items: [{ ...base, id: RECEIPT_ID(1), filename: 'invoice-1182.pdf', source: 'email' }, { ...base, id: RECEIPT_ID(2), filename: 'scan.pdf', source: 'upload' }], nextCursor: null });
+    }
+    return null;
+  }
+}

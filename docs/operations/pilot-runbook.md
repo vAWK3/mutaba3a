@@ -221,18 +221,26 @@ Do each step only when the one before it checks out. Nothing changes for anyone 
    off only once the web release is live, or nobody can cancel in between. A founder price runs on a subscription
    schedule, which neither MTB3A nor Stripe's portal can cancel: a founder who asks is cancelled by hand (Stripe ›
    the subscription › Cancel › at the end of the period).
-3b. **GA prices (MUT-362).** When Basel sets the GA list prices, add four Prices on the Freelancer product with lookup
-   keys `freelancer_list_monthly_ils`, `freelancer_list_yearly_ils`, `freelancer_list_monthly_usd` and
-   `freelancer_list_yearly_usd` (each in its own currency and interval: a mismatch keeps that currency unsold). Each
-   price must be **tax behaviour: exclusive** (Billing promises "Prices exclude VAT") and bill every 1 month or every
-   1 year, on the product tagged `tier: freelancer`; a price that isn't is never sold (MUT-362 review: it would be paid
-   but never mirrored, or break the VAT promise). Don't turn on Adaptive Pricing or add currency options to them: the
-   server pins Checkout to the price's own currency. Until both of a currency's prices exist, Billing says
-   "Subscriptions open soon". A changed price shows within 10 minutes. **MUT-529 (Basel, 2026-10-31, ADR-235):** the GA list
-   prices are ₪29.00 / $9.00 a month and ₪290.00 / $90.00 a year, VAT-exclusive (they were ₪49 / $16 under MUT-418). To change an amount later, create
-   a new Price with the same lookup key and **Transfer lookup key** ticked (the API's `transfer_lookup_key=true`); the
-   old Price keeps the subscriptions already on it. The sandbox holds the same amounts
-   (`node qa/support/billing-live.mjs --catalog-only` sets them).
+3b. **List prices (MUT-362, MUT-529; three plans since MUT-701, ADR-275).** Don't make prices by hand. The three plan
+   products (`tier` and `mtb3a_plan` metadata `solo`, `business`, `firm`) and their twelve list Prices,
+   `{solo,business,firm}_list_{monthly,yearly}_{ils,usd}`, are made by the catalog script, the only place the amounts are
+   written (`server/src/scripts/stripe-plans.ts`: Solo ₪39 / $12, Business ₪89 / $27, Firm ₪249 / $75 a month, a year
+   10× the month, VAT-exclusive). Run it against the sandbox first, then live, each time first as a dry run:
+
+   ```bash
+   npm --prefix server run billing:plans                         # sandbox key from the Keychain: a dry run (exit 1 = something to do)
+   npm --prefix server run billing:plans -- --apply              # sandbox: make it
+   STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live             # live dry run (Basel runs the live steps himself)
+   STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --apply --live     # live, then the dry run again must say nothing to do
+   ```
+
+   It is idempotent (a second run says nothing to change). A key on a wrong amount moves to a new Price by lookup-key
+   transfer; the old Price keeps the subscriptions already on it. Each Price must be **tax behaviour: exclusive** and bill
+   every 1 month or 1 year; one that isn't is never sold (MUT-362 review). Don't turn on Adaptive Pricing or add currency
+   options: the server pins Checkout to the Price's own currency. A changed Price shows within 10 minutes. The old
+   `freelancer_list_*` Prices (₪29 / $9, MUT-529) are **legacy**: they stay active until MUT-707 has moved every
+   subscription, and the script archives nothing a live subscription still uses. The QA sandbox holds the same catalog
+   (`node qa/support/billing-live.mjs --catalog-only` makes the plan products and prices there).
 4. **Webhook endpoint.** In the Mutaba3a Stripe account, add the endpoint `https://<api host>/v1/billing/stripe/webhook`
    with exactly these 11 events (`HANDLED_EVENT_TYPES` in `server/src/billing/stripe/sync.ts`):
    `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
@@ -283,7 +291,7 @@ and the stay offer (once per person, ever). Founders, yearly payers and Malafat-
 
 - **The stay coupon.** Create it once (Products › Coupons › New, in the Mutaba3a account), after before-release.md's
   MUT-532 step 1: **ID** `mtb3a_stay_monthly_50`; **Name** `Stay offer · عرض البقاء`; **Percentage discount** 50%;
-  **Duration** Repeating, **2 months**; **Apply to specific products:** the Freelancer product only; no date range and
+  **Duration** Repeating, **2 months**; **Apply to specific products:** the plan products (Solo, Business, Firm); since MUT-703 the catalog script makes it (`mtb3a_stay_monthly_plans_50`, `COUPON_SPEC`), so by hand only for a legacy Freelancer; no date range and
   no usage limit (each person can take it once; the server enforces that). Until it exists the flow has no stay step
   and nothing breaks; a coupon of another shape is ignored and logged. The sandbox spike: 1450, 1450, then 2900
   (`.claude/designs/mut-532-pause-spike-result.md`).
@@ -312,7 +320,7 @@ The campaign is one Stripe coupon; the server names its id (`server/src/billing/
   - **ID** `mtb3a_launch_yearly_2026`; **Name** `Launch offer · عرض الإطلاق` (Stripe's page shows it).
   - **Percentage discount** 50%; **Duration** Once (the D5 spike: a `once` coupon skips the ₪0 trial invoice and
     discounts the first paid one, `.claude/designs/mut-525-d5-spike-result.md`).
-  - **Apply to specific products:** the Freelancer product only. A coupon on any other product, or none, is no offer.
+  - **Apply to specific products:** the plan products (Solo, Business, Firm; since MUT-703 `npm --prefix server run billing:plans` makes the coupon `mtb3a_launch_yearly_plans_2026` on all three). A coupon on any other product, or none, is no offer. The steps here are the legacy single-product campaign (`mtb3a_launch_yearly_2026`, Freelancer product).
   - **Redemption limits › Limit the date range:** Basel's end date. Set it to **00:59 Asia/Jerusalem on the day
     after the last day**: the portal ends the offer an hour before `redeem_by` (a Checkout stays payable for an
     hour), so it shows "until <last day>" and stops at 23:59 that day. No usage limit; reaching one would end it.
