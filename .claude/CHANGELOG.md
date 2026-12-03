@@ -12,6 +12,12 @@
 - **Portal:** Documents and the expense drawer's receipts read Checking, Blocked or Couldn't check instead of Download until CLEAN (polling while PENDING); "Download my records" names unchecked and blocked receipts apart from missing ones. Release-QA features `documents-checking`, `documents-blocked`, `documents-check-failed`, `receipt-scan-states`.
 - **Not done here:** Malafat's side (MAL-939, another repo); the phone's receipt states; the live spike of pinned downloads against a real bucket and the first Scheduler-OIDC call to the scanner (both need the first apply).
 
+## 2026-12-03 — Sentry proof note and a request id on the API smoke event (MUT-1024, epic MUT-146)
+
+**What:** INFRA §1 records the verification results and the alert routing; `sentry:smoke` sets a request id so the proof checks the `request_id` tag.
+**Why:** MUT-1024's acceptance criteria 3 and 5.
+**Files:** `server/src/scripts/sentry-smoke.ts`, `.claude/INFRA.md`.
+
 ## 2026-12-03 — Immutable cache headers for the website's hashed /assets/* (MUT-108)
 - `netlify.toml`: `[[headers]] for = "/assets/*"` with `Cache-Control = "public, max-age=31536000, immutable"`; nothing else gets a Cache-Control, so `index.html`, `sw.js`, `manifest.webmanifest` and the prerendered pages keep revalidating, and a deploy is picked up through the new hashed names. The portal already did this (`server/src/app.ts`).
 - Test: `scripts/__tests__/netlify-asset-cache.test.ts`. Not checked: the live `curl -I` on a deploy preview (no deploys here; Basel's).
