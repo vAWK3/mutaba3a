@@ -8164,7 +8164,7 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 4. The owner's due date is `recordsDueDay` of the month after the period, in the profile's zone; a yearly period has none (no tax-law claims, Basel 2026-11-14). The VAT filing day in the accountant's mail stays the pack's (`vatFilingDueDate`).
 5. `GET /v1/profiles/{id}/period-status` is the apps' one read: rhythm, current and previous period with counts (never an amount), accountant state, profile prompts, `schedulesReminders` (true only on the person's most recently **signed-in** live phone session; last-seen would always be the caller) and the operator's `reminderDefaults` (`REMINDERS_ENABLED`, `REMINDER_DEFAULT_SLOT`, `REMINDER_CAP_PER_DAY/WEEK`).
 
-**Consequences.** Owner-only records need `VAT_PERIOD_REMINDERS` on (the sweep's switch). The desk list (`GET /v1/clients/vat-periods`) also reports `setBy` and `recordsDueDay`. API 1.247.0-mut613, additive migration `20261203120000_mut603_reporting_rhythm`.
+**Consequences.** Owner-only records need `VAT_PERIOD_REMINDERS` on (the sweep's switch). The desk list (`GET /v1/clients/vat-periods`) also reports `setBy` and `recordsDueDay`. API 1.244.0-mut603, additive migration `20261203120000_mut603_reporting_rhythm`.
 
 ## ADR-383: One Prompt-State Helper for Every Soft Ask (MUT-603, epic MUT-601; generalises ADR-191's passkey prompt)
 
@@ -8175,6 +8175,7 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 **Decision.** One JSON shape, `{ [key]: { timesShown, hiddenUntil, lastAnswer, stoppedAt } }`, on the person (`users.prompts`: `notifications`, `dailyCheckin`, `backoff.<kind>`, `feature.<id>`) or the profile (`organizations.prompts`: `rhythm`, `inviteAccountant`), and one policy table (`server/src/prompts/policy.ts`): each key's scope, its `later` days, its maximum answers and the answers that end it (rhythm 30 d × 3; inviteAccountant 30 d × 3, "I don't have an accountant" stops it for good; notifications and dailyCheckin 14 d × 3; feature 30 d × 3; back-off records every Keep / Fewer / Turn off). Answers go through `POST /v1/me/prompts/{key}/answer` and `POST /v1/profiles/{id}/prompts/{key}/answer` under a row lock; an answer to an ask that isn't due changes nothing (two devices spend one show). One ask per session is the client's rule. The passkey prompt keeps its own column (no migration of a shipped contract).
 
 **Consequences.** New asks add a policy row, not a column. Reminder preferences (`users.reminderPrefs`, `GET/PUT /v1/me/reminders`) sit beside them on the person; open rates and the learned slot stay on the phone (MUT-606).
+
 ## ADR-384: Mail Categories and One-Click Unsubscribe for the Reminder Mail: Three Categories on `User.mailPrefs`, the Existing Opt-Out Machinery Extended (MUT-615, epic MUT-601; extends ADR-279)
 
 **Status:** Accepted (2026-12-03; planner's technical decision TD-9, taken by the builder per RULES §3).
