@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
@@ -157,18 +157,21 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.finishAiRead',
       'expenseReceipts.finishRead',
       // MUT-1013: the AI opt-in's backfill and `readFirst`, across the person's profiles on the unguarded store.
+      'expenseReceipts.getForJob',
       'expenseReceipts.getUploadedBy',
       'expenseReceipts.listAiBackfillCandidates',
       'expenseReceipts.listAiPendingForSweep',
       'expenseReceipts.listPendingForSweep',
       // MUT-514: the operator's re-read command.
       'expenseReceipts.listServerReadToReview',
+      'expenseReceipts.listUnhashed',
       'expenseReceipts.markAiPending',
       'expenseReceipts.markBacklogPending',
       'expenseReceipts.releaseAiRead',
       'expenseReceipts.releaseMovedRead',
       'expenseReceipts.releaseRead',
       'expenseReceipts.resetForReread',
+      'expenseReceipts.setContentHash',
       // MUT-594/595: a seat's claim and lookup run in Sign in with Malafat, unguarded.
       'externalIdentities.claim',
       'externalIdentities.findBySubject',
@@ -177,6 +180,9 @@ describe('STORE_ACCESS', () => {
       'features.grant',
       'features.holders',
       'features.revoke',
+      // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
+      'fxDaily.get',
+      'fxDaily.put',
       // MUT-593: the operator's per-firm Malafat switch.
       'integrations.setDelegation',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
