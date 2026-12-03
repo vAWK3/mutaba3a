@@ -8651,7 +8651,25 @@ export interface PayrollRepository {
    */
   monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number }>>;
   /** The profile's live employees whose ID digest is one of `digests`: id and digest only. */
-  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;
+  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;  /**
+   * MUT-1147 (ADR-396 d7): the retention sweep, on the unguarded store. Employees, live or already soft-deleted, whose end
+   * day is on or before `endedOnOrBefore` (an end day of null never is), oldest first, at most `limit`: ids only.
+   */
+  listPurgeable(input: { endedOnOrBefore: IsoDate; limit: number }): Promise<Array<{ id: string; organizationId: string }>>;
+  /**
+   * Step 1 of a purge, in one transaction that re-checks the end day (a re-hire that lands first wins): the employee is
+   * soft-deleted and their ID number's columns cleared, so nothing can reopen or change them. True when the employee is
+   * purgeable and claimed (also when an earlier run already claimed them); false when re-hired, ended later or gone.
+   */
+  claimForPurge(input: { organizationId: string; employeeId: string; endedOnOrBefore: IsoDate; at: Date }): Promise<boolean>;
+  /** The storage keys of every file row of the employee, soft-deleted ones included. */
+  listFileKeys(organizationId: string, employeeId: string): Promise<string[]>;
+  /**
+   * Step 3: after the objects are gone, one transaction deletes the employee row (items, upload links and payslips go with
+   * it), their file rows and writes `audit` once. Only a claimed employee whose end day is still old; null otherwise
+   * (nothing changes), so a repeat answers null.
+   */
+  purgeEmployee(input: { organizationId: string; employeeId: string; endedOnOrBefore: IsoDate; at: Date; audit: AuditEventInput }): Promise<{ files: number; payslips: number } | null>;
 }
 
 /** MUT-994 (ADR-396): one payslip filed for an employee and a month. Its id is its file's id. */
