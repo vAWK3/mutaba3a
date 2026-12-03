@@ -11,6 +11,7 @@
 - `variables.tf`: `email_receipts` (false), `email_receipts_all_paid` (false), `email_receipts_auto_forward` (true; false sets the kill switch). `main.tf`: the env, `INBOUND_HMAC_SECRET` mounted only while on, preconditions (`email_receipts` needs `server_ocr_enabled`, so config.ts gets READ_QUEUE, API_ORIGIN, READ_INVOKER_SA; `email_receipts_all_paid` needs `email_receipts`).
 - `docs/operations/before-release.md` MUT-1080: Basel's go-live order, the Cloudflare Worker (`wrangler`), Email Routing rule and catch-all, apex MX/SPF, the turn-off, and the 25 MiB `dev-inbound` check.
 - Tests: `tests/email_receipts.tftest.hcl` (off by default, on, stage 3 and kill switch, both preconditions).
+- Fixed `tests/scanner.tftest.hcl` (MUT-56), red on HEAD: three runs read overridden values only known after apply (now mocked `apply`; `override_during` needs Terraform 1.11, CI runs 1.9.8), and the quarantine lifecycle assertion indexed a set. Full `terraform test`: 171 passed.
 
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
