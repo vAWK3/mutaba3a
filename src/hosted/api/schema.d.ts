@@ -13030,6 +13030,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/books-check/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An upload batch’s check: N matched · M need you (MUT-1061)
+         * @description Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The batch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckBatch"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -26823,6 +26909,85 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ReceiptReadJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/books-check/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an upload batch's books-check run (Cloud Tasks) (MUT-1061)
+         * @description Runs the engine for a RUNNING batch run and stores its report. A run already DONE or FAILED answers `none`. Google OIDC only. 404 while BOOKS_CHECK is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckJobRequest"];
+                };
+            };
+            responses: {
+                /** @description Checked, or nothing to do */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BOOKS_CHECK is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
             };
@@ -46710,6 +46875,18 @@ export interface components {
             run: components["schemas"]["BooksCheckRun"] & unknown;
             counts: components["schemas"]["BooksCheckCountsByRule"];
         };
+        BooksCheckBatch: {
+            /**
+             * @description `reading`: a receipt is still being read or the check is running; `none`: fewer than 3 receipts, not checked by itself.
+             * @enum {string}
+             */
+            state: "reading" | "done" | "none";
+            total: number;
+            /** @description Receipts the check matched to an expense or to another document of one payment (sure or suggested). */
+            matched: number;
+            /** @description The rest: copies, receipts nothing matched, read failures. */
+            needYou: number;
+        };
         Customer: {
             /** Format: uuid */
             id: string;
@@ -49951,6 +50128,14 @@ export interface components {
              * @enum {string}
              */
             phase?: "ocr" | "ai" | "hash";
+        };
+        BooksCheckJobResult: {
+            /** @enum {string} */
+            status: "done" | "none";
+        };
+        BooksCheckJobRequest: {
+            /** Format: uuid */
+            runId: string;
         };
         InboundEmailAccepted: {
             /** @enum {boolean} */

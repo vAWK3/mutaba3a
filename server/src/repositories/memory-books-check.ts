@@ -57,7 +57,11 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     }
     for (const r of own) {
       if (r.status !== 'RUNNING') continue;
-      if (r.startedAt >= staleBefore) return { run: { ...r }, created: false };
+      // MUT-1061: a batch's run never waits for another: its receipts must be checked once they are read.
+      if (r.startedAt >= staleBefore) {
+        if (!input.uploadBatchId) return { run: { ...r }, created: false };
+        continue;
+      }
       r.status = 'FAILED';
       r.finishedAt = input.startedAt;
     }
@@ -112,6 +116,51 @@ export class MemoryBooksCheck implements BooksCheckRepository {
       .filter((f) => f.runId === run.id && f.status === 'OPEN' && f.refs.receiptIds.some((id) => wanted.has(id)))
       .sort(byRuleThenKey)
       .map((f) => structuredClone(f));
+  };
+
+  getRun: BooksCheckRepository['getRun'] = async (runId) => {
+    const run = this.#runs.get(runId);
+    return run ? { ...run } : null;
+  };
+
+  findingsOfRun: BooksCheckRepository['findingsOfRun'] = async (organizationId, runId) =>
+    [...this.#findings.values()].filter((f) => f.organizationId === organizationId && f.runId === runId).sort(byRuleThenKey).map((f) => structuredClone(f));
+
+  runForBatch: BooksCheckRepository['runForBatch'] = async (organizationId, uploadBatchId) => {
+    const run = [...this.#runs.values()].find((r) => r.organizationId === organizationId && r.uploadBatchId === uploadBatchId);
+    return run ? { ...run } : null;
+  };
+
+  #batch(organizationId: string, uploadBatchId: string): ExpenseReceiptRecord[] {
+    return [...this.sources.receipts()].filter((r) => r.organizationId === organizationId && r.uploadBatchId === uploadBatchId && r.deletedAt === null && r.status === 'READY');
+  }
+
+  batchReceipts: BooksCheckRepository['batchReceipts'] = async (organizationId, uploadBatchId) => {
+    const rows = this.#batch(organizationId, uploadBatchId);
+    return {
+      receiptIds: rows.map((r) => r.id).sort(),
+      pending: rows.filter((r) => r.readStatus === 'PENDING' || r.aiReadStatus === 'PENDING').length,
+      failed: rows.filter((r) => r.readStatus === 'FAILED').length,
+    };
+  };
+
+  settledBatchesWithoutRun: BooksCheckRepository['settledBatchesWithoutRun'] = async (since, minSize, limit) => {
+    const groups = new Map<string, ExpenseReceiptRecord[]>();
+    for (const r of this.sources.receipts()) {
+      if (!r.uploadBatchId || r.deletedAt !== null || r.status !== 'READY') continue;
+      const key = `${r.organizationId}\n${r.uploadBatchId}`;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+    const ran = new Set([...this.#runs.values()].filter((r) => r.uploadBatchId).map((r) => `${r.organizationId}\n${r.uploadBatchId}`));
+    return [...groups.entries()]
+      .filter(([key, rows]) => !ran.has(key) && rows.length >= minSize && rows.every((r) => r.readStatus !== 'PENDING' && r.aiReadStatus !== 'PENDING') && rows.some((r) => r.createdAt >= since))
+      .map(([key, rows]) => ({ key, newest: Math.max(...rows.map((r) => r.createdAt.getTime())) }))
+      .sort((a, b) => a.newest - b.newest || a.key.localeCompare(b.key))
+      .slice(0, limit)
+      .map(({ key }) => {
+        const [organizationId, uploadBatchId] = key.split('\n') as [string, string];
+        return { organizationId, uploadBatchId };
+      });
   };
 
   /** Test seam until MUT-1094's dismiss route: a dismissal as the route will write it. */

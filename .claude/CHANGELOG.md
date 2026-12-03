@@ -17,6 +17,11 @@
 - Analytics contract 2.27.0: `books_check_*` events (no code sends them yet; MUT-1062/1063/1094 do).
 - Tests: `books-check/__tests__/engine.test.ts` (the synthetic batch, the hostile set, determinism, 5k/500 benchmark), `match.test.ts`, `store-contract-books-check.ts` (memory + Postgres), `migration-mut1060.test.ts`, `routes-books-check.test.ts`.
 
+## 2026-12-03 — Books check after a batch finishes reading (MUT-1061, epic MUT-1055, API 1.287.0-mut1061) — TESTED
+**Why:** after a multi-drop, a scan batch or a multi-share, the person should be told "N matched · M need you" without asking.
+- Server: `server/src/books-check/batch.ts` (`maybeStartBatchRun`: ≥3 live READY receipts in the batch, none with an OCR or AI read PENDING; one run per batch; the job asked for on the read queue, checked at once when the ask fails; `sweepBatches` closes batches a missed trigger left open, after the read sweep); `run.ts` split into `beginRun`/`executeRun`; the reader settles a receipt after every ended read (OCR, AI, hash job, or no read needed); `POST /jobs/v1/books-check/run` (Google OIDC, 404 while BOOKS_CHECK is off); `GET /v1/books-check/batches/{batchId}`; repository `getRun`, `findingsOfRun`, `runForBatch`, `batchReceipts`, `settledBatchesWithoutRun`. A batch's run never waits for an on-demand run.
+- Tests: `books-check/__tests__/batch.test.ts` (3 with a failure, 2, two at once, AI pending, the 30-minute give-up, no batch, dead queue), store contract (memory + Postgres), routes (summary, job OIDC, redelivery, off).
+
 
 ## 2026-12-04 — Portal: invite a partner, pending invitations, Hand over, and the /owner-invite page (MUT-1099, epic MUT-1097, contract 2.26.0) — TESTED (unit; QA specs written, not run)
 **Why:** the main owner manages partners on the portal; an invitee accepts on `/owner-invite` (layout A "Owners, in place", Q2 = B).
