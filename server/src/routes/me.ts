@@ -189,7 +189,7 @@ export async function buildMe(
   // the caller created (MUT-182), then the caller's personal profile last. The portal opens profiles[0].
   const rank = (p: { isPersonalDefault: boolean; owned: boolean }) => (p.isPersonalDefault ? 2 : p.owned ? 1 : 0);
   profiles.sort((a, b) => rank(a) - rank(b));
-  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents] = await Promise.all([
+  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents, unreadAccountantMessages] = await Promise.all([
     store.organizations.countOwnedBy(user.id),
     terms && termsStatus(store, user.id, terms),
     passkeysAt ? store.passkeys.promptOf(user.id) : null,
@@ -203,6 +203,8 @@ export async function buildMe(
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
+    // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
+    store.accountantMessages.unreadCount(user.id),
   ]);
   // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
@@ -259,6 +261,8 @@ export async function buildMe(
     ...(receiptAi ? { receiptAi } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
+    // MUT-981: only when there are some (absent = 0); never in a delegated Me.
+    ...(unreadAccountantMessages > 0 ? { unreadAccountantMessages } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
     // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
     // delegated Me (Malafat's token sees the tenant's profile alone).

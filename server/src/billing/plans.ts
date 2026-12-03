@@ -85,6 +85,11 @@ export interface PlanLimits {
    */
   emailReceiptsPerMonth: number;
   /**
+   * MUT-981 (epic MUT-977, values pending Basel: inbox mut-977-1203092751-mac-2): client books an accountant's messages
+   * reach a month (40 client books = 40, however many owners each has). A hard cap, counted at dispatch.
+   */
+  accountantMessagesPerMonth: number;
+  /**
    * MUT-992 (epic MUT-989): active employees on one business profile (no end day, or one not yet passed), read live
    * like `businesses`. Every plan's is LIMIT_MAX for now (open to all); a number here is all it takes to cap it.
    */
@@ -99,10 +104,10 @@ export interface PlanLimits {
 const EMPLOYEES_OPEN = 1_000_000;
 
 export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName, Readonly<PlanLimits>>> = {
-  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
-  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0, employees: EMPLOYEES_OPEN },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0, employees: EMPLOYEES_OPEN },
-  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5, employees: EMPLOYEES_OPEN },
+  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, members: 0, employees: EMPLOYEES_OPEN },
+  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0, employees: EMPLOYEES_OPEN },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, members: 0, employees: EMPLOYEES_OPEN },
+  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, members: 5, employees: EMPLOYEES_OPEN },
 };
 
 /** What a plan includes beyond its limits. */

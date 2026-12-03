@@ -687,7 +687,7 @@ variable "vat_period_reminders" {
 }
 
 variable "accountant_messages" {
-  description = "MUT-980 (epic MUT-977): sets ACCOUNTANT_MESSAGES=true: accountants write message templates and preview them for a client (sending arrives with MUT-981). false (default) = every route answers 404. Needs the MUT-980 migration applied first. Basel signs off the starter copy (MUT-979) before this is turned on."
+  description = "MUT-980/981 (epic MUT-977): sets ACCOUNTANT_MESSAGES=true: accountants write message templates, preview them, and send or schedule them to client books (app, push, email); clients read and mute them; adds the every-minute dispatch job (POST /jobs/v1/accountant-messages/dispatch). false (default) = every route and the job answer 404. Needs the MUT-980 and MUT-981 migrations applied first. Basel signs off the starter copy (MUT-979) and the cadence and caps (MUT-977) before this is turned on."
   type        = bool
   default     = false
 }

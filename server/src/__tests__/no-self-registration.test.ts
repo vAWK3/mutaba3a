@@ -173,6 +173,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/invitations/check',
       'POST /v1/invitations/redeem',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
+      'POST /v1/mail-preferences/accountant-messages',
+      'POST /v1/mail-preferences/accountant-messages/unsubscribe',
       'POST /v1/mail-preferences/category',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
       'POST /v1/mail-preferences/monthly-summary',

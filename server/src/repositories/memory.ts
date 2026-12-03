@@ -9,6 +9,7 @@ import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
+import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
@@ -5864,6 +5865,13 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-980 (epic MUT-977): accountant message templates ----
   readonly accountantMessageTemplates: MemoryAccountantMessageTemplates = new MemoryAccountantMessageTemplates((userId) => this.people.has(userId));
 
+  // ---- MUT-981 (epic MUT-977): accountant messages: sends, what clients read, deliveries, mutes ----
+  readonly accountantMessages: MemoryAccountantMessages = new MemoryAccountantMessages({
+    usage: this.usage,
+    personExists: (userId) => this.people.has(userId),
+    organizationExists: (organizationId) => this.orgs.has(organizationId),
+  });
+
   // ---- MUT-992 (epic MUT-989): employees, their checklist and their files (in `files`, like Postgres's attachments) ----
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
@@ -6286,6 +6294,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptEmailSenders.forget(userId, deleted);
       // MUT-980: their message templates and office name.
       this.accountantMessageTemplates.forget(userId);
+      // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
+      this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
       this.payroll.forgetUser(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.

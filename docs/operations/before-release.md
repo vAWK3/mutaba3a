@@ -518,7 +518,7 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
 
-## MUT-992: payroll, server (API 1.266.0-mut992, epic MUT-989, ADR-395, ADR-396)
+## MUT-992: payroll, server (API 1.267.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
 - [ ] Server release applies migrations `20261203230000_mut992_payroll_enums` (enum values alone) then `20261203230100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
 - [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.
@@ -527,3 +527,11 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 ## MUT-980: accountant message templates (API 1.264.0-mut980, epic MUT-977)
 
 - [ ] Server release applies migration `20261203210000_mut980_message_templates` (additive: `accountant_message_templates`, `accountant_message_template_bodies`, `accountant_message_settings`). Dark: Terraform `accountant_messages` (env `ACCOUNTANT_MESSAGES`), default false, every route 404. Turn it on only after Basel signs off the starter copy (MUT-979, `docs/accountant-messages/starters.md`) and the sending story (MUT-981) is released.
+
+## MUT-981: sending accountant messages (API 1.266.0-mut981, epic MUT-977)
+
+- [ ] Server release applies migration `20261203230000_mut981_accountant_messages` (additive: `accountant_message_sends`, `accountant_messages`, `accountant_message_deliveries`, `accountant_message_mutes`; `plan_limit_changes.field` widened to VARCHAR(40), metadata only). Apply after MUT-980's.
+- [ ] Same switch as MUT-980: Terraform `accountant_messages` (env `ACCOUNTANT_MESSAGES`), default false. On, it also creates the every-minute Cloud Scheduler job `accountant_message_dispatch` (`POST /jobs/v1/accountant-messages/dispatch`, job token). Push needs `fcm_project_id`; without it the push channel is skipped and email covers those clients.
+- [ ] Basel: answer decision mut-977-1203092751-mac-2 (cadence 1/day 3/week, quiet hours, caps Starter 100 / Solo 300 / Business 1,000 / Firm 3,000) before turning it on. Changing the caps is a plan-limits change in the operator console; the cadence is `accountant-messages/rules.ts`.
+- [ ] Dev and QA: there is no local scheduler. A send-now dispatches at once; a scheduled send or a quiet-hours delivery needs `POST /jobs/v1/accountant-messages/dispatch` with the job token (or a later send-now).
+

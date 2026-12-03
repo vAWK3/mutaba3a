@@ -174,6 +174,12 @@ export const ERROR_CODES = {
   EMPTY_BODY: 422,
   /** MUT-980: a body names a variable outside the six fixed ones; `details.names`. */
   UNKNOWN_VARIABLE: 422,
+  /** MUT-981: a scheduled time outside 08:30 to 20:30 in Jerusalem (push and email never go 21:00 to 08:30). */
+  QUIET_HOURS: 422,
+  /** MUT-981: a scheduled time in the past. */
+  PAST: 422,
+  /** MUT-981: the recipients are not the ones the accountant confirmed any more; `details.count` is the list now. Check again. */
+  RECIPIENTS_CHANGED: 409,
   /** MUT-1072: a disposable, relay or MTB3A address can't be a receipts sender. */
   SENDER_ADDRESS_REFUSED: 422,
   /** MUT-1072: the account already has SENDERS_PER_ACCOUNT_MAX live senders; `details.max`. */

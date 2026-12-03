@@ -66,9 +66,9 @@ describe('GET /v1/billing plans (MUT-702 Part B)', () => {
     const u = await person(h);
     const billing = await read(await u.get());
     expect(billing.plans).toEqual([
-      { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0, employees: 1_000_000 }, launch: null, comeback: null },
-      { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0, employees: 1_000_000 }, launch: null, comeback: null },
-      { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5, employees: 1_000_000 }, launch: null, comeback: null },
+      { plan: 'solo', catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, accountantMessagesPerMonth: 300, emailReceiptsPerMonth: 50, members: 0, employees: 1_000_000 }, launch: null, comeback: null },
+      { plan: 'business', catalog: { ILS: { month: 8900, year: 89000 }, USD: { month: 2700, year: 27000 } }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, accountantMessagesPerMonth: 1000, emailReceiptsPerMonth: 200, members: 0, employees: 1_000_000 }, launch: null, comeback: null },
+      { plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, accountantMessagesPerMonth: 3000, emailReceiptsPerMonth: 1000, members: 5, employees: 1_000_000 }, launch: null, comeback: null },
     ]);
     expect(billing.billingAddress).toBeNull();
     expect(billing.currentPlan).toBe('starter');

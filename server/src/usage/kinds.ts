@@ -24,6 +24,8 @@ export const USAGE_KINDS = [
   'AI_CATEGORY',
   // MUT-1072 (epic MUT-1067): a receipt filed from a forwarded email (MUT-1073 records it; capped, separate from SCAN).
   'EMAIL_RECEIPT',
+  // MUT-981 (epic MUT-977): one client book an accountant's message went to (counted at dispatch; capped).
+  'ACCOUNTANT_MESSAGE',
   // MUT-992 (epic MUT-989): a file on an employee's checklist; MUT-994's payslips (reserved here). Metered, never capped.
   'EMPLOYEE_DOCUMENT_UPLOADED',
   'PAYSLIP_UPLOADED',
@@ -34,13 +36,15 @@ export type UsageKind = (typeof USAGE_KINDS)[number];
  * The capped monthly meters (MUT-731/733 read them). Businesses and partners are stock counts, read live (§2.5).
  * MUT-1013: AI_READS, always hard-capped, never lifted by the over-cap gift (caps.ts `hardCapOf`).
  */
-export const USAGE_METERS = ['DOCUMENTS', 'SCANS', 'AI_READS', 'EMAIL_RECEIPTS'] as const;
+export const USAGE_METERS = ['DOCUMENTS', 'SCANS', 'AI_READS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES'] as const;
 export type UsageMeter = (typeof USAGE_METERS)[number];
 /**
  * MUT-1013: the meters the plan's usage lines and the over-cap gift know (AI reads are never gifted). MUT-1072: nor are
- * emailed receipts (Basel 2026-12-02: a hard cap; over it the email is held, never refused or gifted).
+ * emailed receipts (Basel 2026-12-02: a hard cap; over it the email is held, never refused or gifted). MUT-981: nor are
+ * accountant messages (a hard cap: messages go to other people, so the cap is also an abuse limit). The meter's name
+ * is short because usage_counters.meter is 16 characters.
  */
-export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS' | 'EMAIL_RECEIPTS'>;
+export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS' | 'EMAIL_RECEIPTS' | 'ACCT_MESSAGES'>;
 
 /** How the action reached the server. */
 export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JOB'] as const;
@@ -72,6 +76,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   AI_CATEGORY: null,
   // MUT-1072: MANUAL = forwarded by the person; AUTO = a Gmail filter forward (MUT-1088).
   EMAIL_RECEIPT: ['MANUAL', 'AUTO'],
+  ACCOUNTANT_MESSAGE: null,
   // MUT-992: who uploaded: the owner, the accountant, or the employee through an upload link (MUT-993).
   EMPLOYEE_DOCUMENT_UPLOADED: ['OWNER', 'ACCOUNTANT', 'LINK'],
   // MUT-994/997: one payslip, or one of a bulk upload.
@@ -94,6 +99,7 @@ export function meterOf(kind: UsageKind): UsageMeter | null {
   if (kind === 'SCAN') return 'SCANS';
   if (kind === 'AI_READ') return 'AI_READS';
   if (kind === 'EMAIL_RECEIPT') return 'EMAIL_RECEIPTS';
+  if (kind === 'ACCOUNTANT_MESSAGE') return 'ACCT_MESSAGES';
   return null;
 }
 

@@ -723,6 +723,32 @@ export const STORE_ACCESS: StoreAccess = {
     getOfficeName: 'sessionOnly',
     setOfficeName: 'sessionOnly',
   },
+  // MUT-981 (epic MUT-977): accountant messages. The accountant's sends and the client's own messages and mutes go through
+  // their own session, each call keyed by the caller's id (someone else's reads as not found). The dispatcher (a job)
+  // and the retention prune run on the store beneath the guard. GET /v1/me reads the unread count for any principal
+  // that may read /v1/me, keyed by the person's own id.
+  accountantMessages: {
+    createSend: 'sessionOnly',
+    getSend: 'sessionOnly',
+    listSends: 'sessionOnly',
+    rowsOf: 'sessionOnly',
+    cancel: 'sessionOnly',
+    cadenceOf: 'sessionOnly',
+    pendingOf: 'sessionOnly',
+    claimDue: 'operator',
+    materialize: 'operator',
+    claimDeliveries: 'operator',
+    finishDelivery: 'operator',
+    retry: 'sessionOnly',
+    listReceived: 'sessionOnly',
+    getReceived: 'sessionOnly',
+    markRead: 'sessionOnly',
+    unreadCount: 'read',
+    listMutes: 'sessionOnly',
+    setMute: 'sessionOnly',
+    mutedAmong: 'sessionOnly',
+    prune: 'operator',
+  },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
   // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)
   // check who may act before any call. An API key, an MCP agent, and every read-only guard (an accountant or a share

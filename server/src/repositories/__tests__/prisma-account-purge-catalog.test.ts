@@ -41,6 +41,8 @@ if (!url) {
     'push_devices',
     // MUT-980: an accountant's message templates, their bodies and office name go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE).
     'accountant_message_templates', 'accountant_message_template_bodies', 'accountant_message_settings',
+    // MUT-981: the person's sends, their deliveries and messages, and mutes (PURGE_USER_COLUMNS, ON DELETE CASCADE).
+    'accountant_message_sends', 'accountant_message_deliveries', 'accountant_message_mutes',
     // MUT-1002: the daily check-in send log, the person's own (PURGE_USER_COLUMNS).
     'daily_checkin_sends',
     // MUT-710: a person's two-step sign-in, recovery codes and challenges go with them (PURGE_USER_COLUMNS).

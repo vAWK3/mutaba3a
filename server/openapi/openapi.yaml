@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.266.0-mut992
+  version: 1.267.0-mut992
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -427,6 +427,8 @@ components:
             - soloTrialOffer
         receiptAi:
           $ref: "#/components/schemas/ReceiptAi"
+        unreadAccountantMessages:
+          type: integer
         consents:
           type: array
           items:
@@ -1112,6 +1114,9 @@ components:
                 - AMOUNT_NOT_ALLOWED
                 - EMPTY_BODY
                 - UNKNOWN_VARIABLE
+                - QUIET_HOURS
+                - PAST
+                - RECIPIENTS_CHANGED
                 - SENDER_ADDRESS_REFUSED
                 - SENDER_LIMIT
                 - IDEMPOTENCY_KEY_REUSED
@@ -3397,6 +3402,502 @@ components:
           description: "Default: the client owner's language."
       required:
         - profileId
+    MessageRecipients:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: The client books it goes to (rows not excluded). The send compares its own list with the ids you confirm.
+        recipients:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageRecipient"
+        cap:
+          $ref: "#/components/schemas/MessageCap"
+      required:
+        - count
+        - recipients
+        - cap
+    MessageRecipient:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          description: The language the (first) owner reads it in.
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - clientName
+              - businessName
+              - accountantName
+              - officeName
+              - vatPeriod
+              - vatDueDate
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - app
+              - push
+              - email
+          description: "Where the (first) owner gets it: always the app; push with a phone; email with no phone or an unclaimed account, unless muted."
+        excluded:
+          type: string
+          nullable: true
+          enum:
+            - CADENCE_DAY
+            - CADENCE_WEEK
+            - null
+          description: "Left out: you already message this client book once that day, or 3 times that week (Sunday to Saturday)."
+      required:
+        - profileId
+        - name
+        - locale
+        - missing
+        - channels
+        - excluded
+    MessageCap:
+      type: object
+      properties:
+        used:
+          type: integer
+          description: Client books your messages reached this month.
+        scheduledThisMonth:
+          type: integer
+          description: Client books your scheduled sends will reach this month.
+        limit:
+          type: integer
+          nullable: true
+          description: Your plan's monthly limit; null = none.
+        after:
+          type: integer
+          description: used + scheduledThisMonth + count.
+      required:
+        - used
+        - scheduledThisMonth
+        - limit
+        - after
+    MessageRecipientsRequest:
+      type: object
+      properties:
+        filter:
+          $ref: "#/components/schemas/MessageFilter"
+        message:
+          $ref: "#/components/schemas/MessageContent"
+        scheduledFor:
+          type: string
+          format: date-time
+          description: "The time it would go out (default now): cadence and variables are read at it."
+      required:
+        - filter
+    MessageFilter:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - all
+          required:
+            - kind
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - pick
+            profileIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 1
+              maxItems: 500
+          required:
+            - kind
+            - profileIds
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - vatPeriod
+            periodKind:
+              type: string
+              enum:
+                - MONTHLY
+                - BIMONTHLY
+                - YEARLY
+          required:
+            - kind
+            - periodKind
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - noReceipts
+          required:
+            - kind
+      description: "MUT-981: who gets the message, from your readable client books (what GET /v1/clients lists as active and not locked): `all`; `pick` (these client books); `vatPeriod` (those filing monthly, two-monthly or yearly); `noReceipts` (those whose current VAT period is neither done by the client nor confirmed by you, MUT-782). Stored with the send as given."
+    MessageContent:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: "With templateId: a past version (default: the current one)."
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+      description: With a message, each row lists the variables its client has no value for.
+    MessageSend:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - SCHEDULED
+            - SENDING
+            - SENT
+            - CANCELLED
+            - FAILED
+        failedReason:
+          type: string
+          nullable: true
+          enum:
+            - CAPPED
+            - null
+        templateId:
+          type: string
+          nullable: true
+          format: uuid
+        templateVersion:
+          type: integer
+          nullable: true
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+        filter:
+          $ref: "#/components/schemas/MessageFilter"
+        scheduledFor:
+          type: string
+          format: date-time
+        whatsapp:
+          type: boolean
+        recipientCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          nullable: true
+          format: date-time
+        cancelledAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - status
+        - failedReason
+        - templateId
+        - templateVersion
+        - bodies
+        - filter
+        - scheduledFor
+        - whatsapp
+        - recipientCount
+        - createdAt
+        - sentAt
+        - cancelledAt
+    CreateMessageSendRequest:
+      type: object
+      properties:
+        message:
+          allOf:
+            - $ref: "#/components/schemas/MessageContent"
+            - description: "MUT-981: one of your templates (`templateId`, `version`) or a one-off message (`bodies`); exactly one of the two."
+        filter:
+          $ref: "#/components/schemas/MessageFilter"
+        confirmedIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          description: "The client books Check showed (not excluded). If the list now differs: 409 RECIPIENTS_CHANGED."
+        sendAnyway:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          default: []
+          description: Client books with a missing variable that go anyway; any other with one is left out.
+        scheduledFor:
+          type: string
+          format: date-time
+          description: Absent = now. 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS), not in the past (422 PAST).
+        whatsapp:
+          type: boolean
+          default: false
+          description: "MUT-988 (not yet): also on WhatsApp. Stored; nothing is sent on it yet."
+      required:
+        - message
+        - filter
+        - confirmedIds
+    MessageSendList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageSend"
+        nextAfter:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - items
+        - nextAfter
+    MessageSendDetail:
+      allOf:
+        - $ref: "#/components/schemas/MessageSend"
+        - type: object
+          properties:
+            rows:
+              type: array
+              items:
+                type: object
+                properties:
+                  messageId:
+                    type: string
+                    format: uuid
+                  profileId:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                    description: The client book's name.
+                  locale:
+                    type: string
+                    enum:
+                      - ar
+                      - en
+                      - he
+                  missing:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - clientName
+                        - businessName
+                        - accountantName
+                        - officeName
+                        - vatPeriod
+                        - vatDueDate
+                  read:
+                    type: boolean
+                  deliveries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MessageDelivery"
+                  retryable:
+                    type: boolean
+                    description: A FAILED delivery you may send again (POST …/retry); a suppressed address is not.
+                required:
+                  - messageId
+                  - profileId
+                  - name
+                  - locale
+                  - missing
+                  - read
+                  - deliveries
+                  - retryable
+          required:
+            - rows
+    MessageDelivery:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+            - app
+            - push
+            - email
+            - whatsapp
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SENT
+            - FAILED
+            - SKIPPED
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - MUTED
+            - NO_DEVICE
+            - NO_EMAIL
+            - HAS_PUSH
+            - MAIL_OFF
+            - INACTIVE
+            - GRANT_ENDED
+            - SUPPRESSED
+            - PROVIDER_ERROR
+            - INTERRUPTED
+            - QUIET_HOURS_DEFERRED
+            - null
+        notBefore:
+          type: string
+          nullable: true
+          format: date-time
+          description: A push or email held for quiet hours goes at this time (08:30).
+      required:
+        - channel
+        - status
+        - reason
+        - notBefore
+    ReceivedMessageList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceivedMessage"
+        nextCursor:
+          type: string
+          nullable: true
+        unread:
+          type: integer
+      required:
+        - items
+        - nextCursor
+        - unread
+    ReceivedMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountantName:
+          type: string
+        body:
+          type: string
+          description: The message as written for you. Nothing here names anyone else who got it.
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - accountantName
+        - body
+        - createdAt
+        - readAt
+    MessageMuteList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageMute"
+      required:
+        - items
+    MessageMute:
+      type: object
+      properties:
+        accountantUserId:
+          type: string
+          format: uuid
+        accountantName:
+          type: string
+        muted:
+          type: boolean
+      required:
+        - accountantUserId
+        - accountantName
+        - muted
+    SetMessageMuteRequest:
+      type: object
+      properties:
+        muted:
+          type: boolean
+      required:
+        - muted
+      additionalProperties: false
+    MessageMuteByLink:
+      type: object
+      properties:
+        accountantName:
+          type: string
+        muted:
+          type: boolean
+      required:
+        - accountantName
+        - muted
+    MessageMuteByLinkRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 300
+        muted:
+          type: boolean
+          description: "Absent: only read the state (the page shows the accountant's name and asks first)."
+      required:
+        - token
+      additionalProperties: false
+    AccountantMessageDispatchSummary:
+      type: object
+      properties:
+        sends:
+          type: integer
+        messages:
+          type: integer
+        capped:
+          type: integer
+        delivered:
+          type: object
+          properties:
+            sent:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+          required:
+            - sent
+            - failed
+            - skipped
+      required:
+        - sends
+        - messages
+        - capped
+        - delivered
     ReportingRhythm:
       type: object
       properties:
@@ -13712,7 +14213,9 @@ components:
             - partners
             - taxAuthority
             - members
+            - accountantMessages
             - employees
+          description: "MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
         nextPlan:
@@ -15127,6 +15630,7 @@ components:
             - scansPerMonth
             - aiReadsPerMonth
             - emailReceiptsPerMonth
+            - accountantMessagesPerMonth
             - members
             - employees
         from:
@@ -15229,12 +15733,15 @@ components:
         emailReceiptsPerMonth:
           type: integer
           description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+        accountantMessagesPerMonth:
+          type: integer
+          description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
         members:
           type: integer
           description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
         employees:
           type: integer
-          description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+          description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
       required:
         - businesses
         - partners
@@ -15436,12 +15943,15 @@ components:
                   emailReceiptsPerMonth:
                     type: integer
                     description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+                  accountantMessagesPerMonth:
+                    type: integer
+                    description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
                   members:
                     type: integer
                     description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
                   employees:
                     type: integer
-                    description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+                    description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
                 required:
                   - businesses
                   - partners
@@ -15993,6 +16503,8 @@ components:
                   type: integer
                 emailReceiptsPerMonth:
                   type: integer
+                accountantMessagesPerMonth:
+                  type: integer
                 members:
                   type: integer
                 employees:
@@ -16050,6 +16562,8 @@ components:
                 aiReadsPerMonth:
                   type: integer
                 emailReceiptsPerMonth:
+                  type: integer
+                accountantMessagesPerMonth:
                   type: integer
                 members:
                   type: integer
@@ -16295,6 +16809,7 @@ components:
                         - scansPerMonth
                         - aiReadsPerMonth
                         - emailReceiptsPerMonth
+                        - accountantMessagesPerMonth
                         - members
                         - employees
                     value:
@@ -19634,6 +20149,7 @@ components:
             - scans
             - ai_reads
             - email_receipts
+            - acct_messages
         used:
           type: integer
           minimum: 0
@@ -20416,6 +20932,16 @@ components:
             - eventMonths
             - counterMonths
             - routeDays
+        accountantMessages:
+          type: object
+          properties:
+            sends:
+              type: integer
+            deliveries:
+              type: integer
+          required:
+            - sends
+            - deliveries
       required:
         - deleted
         - before
@@ -20572,6 +21098,7 @@ components:
                   - scansPerMonth
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
+                  - accountantMessagesPerMonth
                   - members
                   - employees
               value:
@@ -20608,6 +21135,7 @@ components:
                   - scansPerMonth
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
+                  - accountantMessagesPerMonth
                   - members
                   - employees
               value:
@@ -20671,6 +21199,7 @@ components:
                   - scansPerMonth
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
+                  - accountantMessagesPerMonth
                   - members
                   - employees
               value:
@@ -20744,6 +21273,7 @@ components:
                   - scansPerMonth
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
+                  - accountantMessagesPerMonth
                   - members
                   - employees
               value:
@@ -20780,6 +21310,7 @@ components:
                   - scansPerMonth
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
+                  - accountantMessagesPerMonth
                   - members
                   - employees
               value:
@@ -20841,12 +21372,15 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+                accountantMessagesPerMonth:
+                  type: integer
+                  description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
                 employees:
                   type: integer
-                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
               additionalProperties: false
             solo:
               type: object
@@ -20865,12 +21399,15 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+                accountantMessagesPerMonth:
+                  type: integer
+                  description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
                 employees:
                   type: integer
-                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
               additionalProperties: false
             business:
               type: object
@@ -20889,12 +21426,15 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+                accountantMessagesPerMonth:
+                  type: integer
+                  description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
                 employees:
                   type: integer
-                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
               additionalProperties: false
             firm:
               type: object
@@ -20913,12 +21453,15 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                   description: "MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072."
+                accountantMessagesPerMonth:
+                  type: integer
+                  description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
                 employees:
                   type: integer
-                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -27899,6 +28442,497 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED (neither or both of bodies and templateId), EMPTY_BODY or UNKNOWN_VARIABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/recipients:
+    post:
+      tags:
+        - Accountant messages
+      summary: Who a message would go to (the Check step)
+      description: "MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month's use of your plan's limit. Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageRecipientsRequest"
+      responses:
+        "200":
+          description: The recipients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageRecipients"
+        "404":
+          description: Not an accountant with an active client, not your template, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE, AMOUNT_NOT_ALLOWED, QUIET_HOURS or PAST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages:
+    post:
+      tags:
+        - Accountant messages
+      summary: Send a message to client books, now or at a time
+      description: "MUT-981. Needs `Idempotency-Key`. The recipients are resolved again: if they are not exactly `confirmedIds`, 409 RECIPIENTS_CHANGED (`details.count`); check again. Client books missing a variable go only when in `sendAnyway`. Over your plan's monthly limit (used + scheduled this month + these): 409 PLAN_LIMIT (`limit: accountantMessages`). More than 20 sends a day: 429 RATE_LIMITED. A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMessageSendRequest"
+      responses:
+        "201":
+          description: The send (SCHEDULED; a send-now goes out within moments)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSend"
+        "404":
+          description: Not an accountant with an active client, not your template, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: RECIPIENTS_CHANGED, PLAN_LIMIT, IDEMPOTENCY or OPERATION_IN_PROGRESS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (nothing to send to), EMPTY_BODY, UNKNOWN_VARIABLE, AMOUNT_NOT_ALLOWED, QUIET_HOURS, PAST or IDEMPOTENCY_KEY_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 20 sends a day"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Accountant messages
+      summary: Your scheduled or sent messages
+      description: "MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - scheduled
+              - sent
+            default: sent
+            description: "`scheduled`: soonest first; `sent`: everything else, newest first."
+          required: false
+          description: "`scheduled`: soonest first; `sent`: everything else, newest first."
+          name: state
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The previous page's `nextAfter`.
+          required: false
+          description: The previous page's `nextAfter`.
+          name: after
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The sends
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSendList"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/{id}:
+    get:
+      tags:
+        - Accountant messages
+      summary: One send, a row per client book
+      description: "MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel's state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else's send is 404. Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSendDetail"
+        "404":
+          description: Not your send, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/{id}/cancel:
+    post:
+      tags:
+        - Accountant messages
+      summary: Cancel a scheduled send
+      description: MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.266.0-mut981.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The send, CANCELLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSend"
+        "404":
+          description: Not your send, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: not scheduled any more"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/{id}/messages/{messageId}/retry:
+    post:
+      tags:
+        - Accountant messages
+      summary: Send one client's failed deliveries again
+      description: "MUT-981. Only that client's FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can't be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: messageId
+          in: path
+      responses:
+        "204":
+          description: Queued again
+        "404":
+          description: Not your send or row, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: nothing to retry"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-messages:
+    get:
+      tags:
+        - Accountant messages
+      summary: Messages from your accountants
+      description: MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.266.0-mut981.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+            description: The previous page's `nextCursor`.
+          required: false
+          description: The previous page's `nextCursor`.
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: Your messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivedMessageList"
+        "404":
+          description: Accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: a cursor that is not one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-messages/{id}:
+    get:
+      tags:
+        - Accountant messages
+      summary: One message from your accountant
+      description: MUT-981. Yours only; anyone else's is 404. Reading it does not mark it read (POST …/read does). Additive since 1.266.0-mut981.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceivedMessage"
+        "404":
+          description: Not your message, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-messages/{id}/read:
+    post:
+      tags:
+        - Accountant messages
+      summary: Mark a message read
+      description: MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.266.0-mut981.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Read
+        "404":
+          description: Not your message, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-message-mutes:
+    get:
+      tags:
+        - Accountant messages
+      summary: Your accountants and whether their messages reach you by email
+      description: "MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don't come by email (or WhatsApp); they still arrive in the app. Additive since 1.266.0-mut981."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The accountants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageMuteList"
+        "404":
+          description: Accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-message-mutes/{accountantUserId}:
+    put:
+      tags:
+        - Accountant messages
+      summary: Mute or unmute one accountant's messages by email
+      description: MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.266.0-mut981.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountantUserId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMessageMuteRequest"
+      responses:
+        "200":
+          description: The row now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageMute"
+        "404":
+          description: Not one of your accountants, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-preferences/accountant-messages:
+    post:
+      tags:
+        - Accountant messages
+      summary: The mute page of an accountant's message (from its email link)
+      description: "MUT-981. The token from the link's fragment names you and one accountant. Without `muted`, it only reads: the accountant's name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.266.0-mut981."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageMuteByLinkRequest"
+      responses:
+        "200":
+          description: The state now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageMuteByLink"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: the link no longer works, or accountant messages are off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-preferences/accountant-messages/unsubscribe:
+    post:
+      tags:
+        - Accountant messages
+      summary: One-click mute of one accountant's messages by email (RFC 8058)
+      description: MUT-981. The List-Unsubscribe URL of an accountant's message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address's budget applies. Additive since 1.266.0-mut981.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 300
+          required: true
+          name: token
+          in: query
+      responses:
+        "200":
+          description: Muted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageMuteByLink"
+        "404":
+          description: "NOT_FOUND: the link no longer works"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/accountant-messages/dispatch:
+    post:
+      tags:
+        - Accountant messages
+      summary: "Every minute: send what is due and deliver push and email (Cloud Scheduler)"
+      description: MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client's message once, counts the plan's use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.266.0-mut981.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run's counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantMessageDispatchSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -46704,7 +47738,7 @@ paths:
         - jobToken: []
       responses:
         "200":
-          description: What was deleted, and the cut-offs
+          description: "What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months)"
           content:
             application/json:
               schema:
@@ -49774,7 +50808,7 @@ paths:
       tags:
         - Payroll
       summary: The business’s employees, with their checklist progress
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -49808,7 +50842,7 @@ paths:
       tags:
         - Payroll
       summary: Add an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49861,7 +50895,7 @@ paths:
       tags:
         - Payroll
       summary: One employee, with the full ID number and the checklist
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -49901,7 +50935,7 @@ paths:
       tags:
         - Payroll
       summary: Edit, end or reopen an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49959,7 +50993,7 @@ paths:
       tags:
         - Payroll
       summary: Delete an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49996,7 +51030,7 @@ paths:
       tags:
         - Payroll
       summary: Mark a checklist item Confirmed or Not applicable, or reopen it
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50056,7 +51090,7 @@ paths:
       tags:
         - Payroll
       summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50122,7 +51156,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish an upload: the item is Uploaded with this file"
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50188,7 +51222,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to the item’s file
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50256,7 +51290,7 @@ paths:
       tags:
         - Payroll
       summary: The business’s employees, with their checklist progress
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50290,7 +51324,7 @@ paths:
       tags:
         - Payroll
       summary: Add an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50343,7 +51377,7 @@ paths:
       tags:
         - Payroll
       summary: One employee, with the full ID number and the checklist
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50383,7 +51417,7 @@ paths:
       tags:
         - Payroll
       summary: Edit, end or reopen an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50441,7 +51475,7 @@ paths:
       tags:
         - Payroll
       summary: Delete an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50478,7 +51512,7 @@ paths:
       tags:
         - Payroll
       summary: Mark a checklist item Confirmed or Not applicable, or reopen it
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50538,7 +51572,7 @@ paths:
       tags:
         - Payroll
       summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50604,7 +51638,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish an upload: the item is Uploaded with this file"
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50670,7 +51704,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to the item’s file
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992."
       security:
         - session: []
         - deviceSession: []
