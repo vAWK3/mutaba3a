@@ -288,6 +288,7 @@ describe('POST /v1/receipts/{id}/approve (AC2, AC3)', () => {
         ocr: { date: { suggested: 1, edited: 0 }, amount: { suggested: 1, edited: 1 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
         vendor: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
         ai: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
+        fingerprint: { date: { suggested: 0, edited: 0 }, amount: { suggested: 0, edited: 0 }, currency: { suggested: 0, edited: 0 }, vendor: { suggested: 0, edited: 0 } },
       },
       recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
     });

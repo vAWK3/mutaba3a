@@ -1946,7 +1946,7 @@ export const MeSchema = z
     /**
      * MUT-834 (Q2 = B): the handovers waiting on this person's answer, oldest first: a main owner asked them, a co-owner,
      * to take a profile over (POST /v1/owner-invites/{inviteId}/accept-handover or decline-handover). Absent when there
-     * are none or owner invites are off; never in a delegated Me. Additive since 1.282.0-mut834.
+     * are none or owner invites are off; never in a delegated Me. Additive since 1.284.0-mut834.
      */
     handoverOffers: z.array(HandoverOfferSchema).optional(),
     /**
@@ -5162,7 +5162,7 @@ export const ReceiptFilingStatusSchema = z
   .openapi('ReceiptFilingStatus', { description: 'MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.' });
 
 /** MUT-1009: `ai`, a field the AI fallback read (additive since 1.233.0-mut1009). */
-const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai']);
+const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'fingerprint']);
 const suggestedField = <T extends z.ZodTypeAny>(value: T) => z.object({ value, source: suggestionSource, confidence: z.number().min(0).max(1) });
 const minorUnits = z.string().regex(/^(0|[1-9]\d{0,17})$/, 'minor units, digits only, no leading zeros');
 
@@ -5571,7 +5571,7 @@ export const ReceiptEditRatesSchema = z
     fields: fieldEditRates,
     amountAndDate: z.object({ suggested: z.number().int(), unedited: z.number().int() }),
     bySource: z
-      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates })
+      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates, fingerprint: fieldEditRates })
       .openapi({ description: 'MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009).' }),
     recheck: z
       .object({ replaced: fieldEditRate, agreed: fieldEditRate, aiEmpty: z.number().int() })

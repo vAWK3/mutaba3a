@@ -28,38 +28,46 @@ function isArabicSingular(path: string, en: string, arVars: string[]): boolean {
   return vars(en).filter((v) => v !== 'count').join() === arVars.join();
 }
 
-function comparePlural(a: Node, b: Node, path: string, problems: string[]) {
+/** The second dictionary's name in messages and the plural forms it must give (CLDR): Arabic all six, Hebrew one, two, other. */
+export interface ParityTarget {
+  name: string;
+  pluralForms: readonly string[];
+}
+const ARABIC: ParityTarget = { name: 'ar', pluralForms: PLURAL_FORMS };
+export const HEBREW: ParityTarget = { name: 'he', pluralForms: ['one', 'two', 'other'] };
+
+function comparePlural(a: Node, b: Node, path: string, problems: string[], target: ParityTarget) {
   if (!isPlural(a) || !isPlural(b)) return void problems.push(`${path}: plural in one language only`);
   if (!('one' in a && 'other' in a)) problems.push(`${path}: en plural needs one and other`);
-  const missing = PLURAL_FORMS.filter((f) => !(f in b));
-  if (missing.length) problems.push(`${path}: ar plural missing ${missing.join(', ')}`);
+  const missing = target.pluralForms.filter((f) => !(f in b));
+  if (missing.length) problems.push(`${path}: ${target.name} plural missing ${missing.join(', ')}`);
   const named = (forms: Record<string, string>) => [...new Set(Object.values(forms).flatMap(vars))].filter((v) => v !== 'count').sort();
   if (named(a).join() !== named(b).join()) problems.push(`${path}: plural vars differ`);
 }
 
-function compare(a: Node, b: Node, path: string, problems: string[]) {
-  if (isPlural(a) || isPlural(b)) return comparePlural(a, b, path, problems);
+function compare(a: Node, b: Node, path: string, problems: string[], target: ParityTarget) {
+  if (isPlural(a) || isPlural(b)) return comparePlural(a, b, path, problems, target);
   if (typeof a !== typeof b) return void problems.push(`${path}: ${typeof a} vs ${typeof b}`);
   if (typeof a === 'string') {
     const arVars = vars(b as string);
     if (vars(a).join() !== arVars.join() && !isArabicSingular(path, a, arVars)) {
       problems.push(`${path}: vars ${vars(a)} vs ${arVars}`);
     }
-    if (!(b as string).trim() && !EMPTY_BY_DESIGN.includes(path)) problems.push(`${path}: empty in ar`);
+    if (!(b as string).trim() && !EMPTY_BY_DESIGN.includes(path)) problems.push(`${path}: empty in ${target.name}`);
     return;
   }
   const bObj = b as Record<string, Node>;
   const keys = new Set([...Object.keys(a), ...Object.keys(bObj)]);
   for (const key of keys) {
-    if (!(key in a)) problems.push(`${path}.${key}: only in ar`);
+    if (!(key in a)) problems.push(`${path}.${key}: only in ${target.name}`);
     else if (!(key in bObj)) problems.push(`${path}.${key}: only in en`);
-    else compare(a[key], bObj[key], `${path}.${key}`, problems);
+    else compare(a[key], bObj[key], `${path}.${key}`, problems, target);
   }
 }
 
-/** Every way `ar` differs from `en`; empty when the two are in parity. */
-export function parityProblems(en: object, ar: object): string[] {
+/** Every way `ar` (or another dictionary, MUT-1033) differs from `en`; empty when the two are in parity. */
+export function parityProblems(en: object, ar: object, target: ParityTarget = ARABIC): string[] {
   const problems: string[] = [];
-  compare(en as Node, ar as Node, '', problems);
+  compare(en as Node, ar as Node, '', problems, target);
   return problems;
 }

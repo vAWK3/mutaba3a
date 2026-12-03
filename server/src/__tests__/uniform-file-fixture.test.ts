@@ -40,7 +40,8 @@ const line = (i: number, over: Record<string, unknown> = {}) => ({ description: 
 async function business(h: AccountantHarness) {
   const owner = await person(h);
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
-  const on = owner.on(await businessOf(h, owner, 'Sample Studio'));
+  const profileId = await businessOf(h, owner, 'Sample Studio');
+  const on = owner.on(profileId);
   expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const customers: string[] = [];
@@ -49,14 +50,14 @@ async function business(h: AccountantHarness) {
     expect(res.status, await res.clone().text()).toBe(201);
     customers.push((await read(res)).id);
   }
-  return { on, customers };
+  return { on, customers, profileId, userId: owner.userId as string };
 }
 
 describe('uniform file simulator fixture (MUT-569, AC1)', () => {
   it('a year of every document type passes 2,000 records and stays under 4 MB', { timeout: 120_000 }, async () => {
     const h = accountantHarness({ uniformFileSoftware: HOUSE });
     h.setNow(new Date('2026-11-06T09:00:00Z'));
-    const { on, customers } = await business(h);
+    const { on, customers, profileId, userId } = await business(h);
     const issue = async (body: Record<string, unknown>) => {
       const res = await h.app.request('/v1/issued-documents', json({ currency: 'ILS', language: 'he', ...body }, { ...on, ...idem() }));
       expect(res.status, await res.clone().text()).toBe(201);
@@ -99,6 +100,17 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
       }
     }
 
+    // MUT-1156: a year of expenses (about 300, some with VAT, some uncategorised, a few in dollars) for the journal.
+    const categories = await Promise.all(['משרד', 'נסיעות', 'استضافة وخوادم'].map((name) => h.store.expenseCategories.create(profileId, { name, color: null }, h.now())));
+    for (let i = 0; i < 300; i += 1) {
+      const gross = BigInt(5_000 + (i % 11) * 1_300);
+      const vat = i % 3 === 0 ? null : (gross * 18n) / 118n;
+      await h.store.expenses.create(
+        { organizationId: profileId, occurredOn: day(i + 5), amountMinor: gross, currency: i % 40 === 0 ? 'USD' : 'ILS', title: `Expense ${i}`, vendor: i % 2 ? 'ספק א' : 'مورد ب', categoryId: i % 4 === 3 ? null : categories[i % 3]!.id, customerId: null, projectId: null, notes: null, createdByUserId: userId, vatTreatment: vat === null ? null : 'STANDARD_RATED', vatRateBasisPoints: vat === null ? null : 1800, netMinor: vat === null ? null : gross - vat, vatMinor: vat, allocationNumber: null },
+        h.now(),
+      );
+    }
+
     const res = await h.app.request(`/v1/issuing/uniform-file?from=${day(0)}&to=${day(DAYS - 1)}&lang=ar`, { headers: on });
     expect(res.status, await res.clone().text()).toBe(200);
     const zip = new Uint8Array(await res.arrayBuffer());
@@ -112,7 +124,7 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
 
     expect(records.length).toBeGreaterThanOrEqual(2_000);
     expect(bkmv.length).toBeLessThan(4 * 1024 * 1024);
-    expect([...codes].sort()).toEqual(['A100', 'B110', 'C100', 'D110', 'D120', 'M100', 'Z900']);
+    expect([...codes].sort()).toEqual(['A100', 'B100', 'B110', 'C100', 'D110', 'D120', 'M100', 'Z900']);
     expect([...types].sort()).toEqual(['300', '305', '320', '330', '400']);
     // Hebrew letters (0xE0–0xFA) in the names and lines, Arabic ones written in them.
     expect([...bkmv].some((b) => b >= 0xe0 && b <= 0xfa)).toBe(true);
@@ -122,6 +134,22 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
       const n = (start: number, width: number) => BigInt(r.slice(start - 1, start - 1 + width));
       expect((n(224, 17) * n(241, 15) + 5_000n) / 10_000n + n(256, 15), r.slice(0, 50)).toBe(n(271, 15));
     }
+
+    // MUT-1156: double-entry books that balance, per transaction and in the trial balance.
+    expect(ini.toString('latin1').slice(184, 186)).toBe('21');
+    const b100 = records.filter((r) => r.startsWith('B100'));
+    const b110 = records.filter((r) => r.startsWith('B110'));
+    expect(b100.length).toBeGreaterThan(1_000);
+    const perTransaction = new Map<string, bigint>();
+    for (const r of b100) {
+      expect(r.length).toBe(317);
+      const amount = BigInt(r.slice(206, 221));
+      perTransaction.set(r.slice(22, 32), (perTransaction.get(r.slice(22, 32)) ?? 0n) + (r[202] === '1' ? amount : -amount));
+    }
+    for (const [transaction, balance] of perTransaction) expect(balance, transaction).toBe(0n);
+    const total = (start: number) => b110.reduce((sum, r) => sum + BigInt(r.slice(start, start + 15)), 0n);
+    expect(total(292)).toBe(total(307));
+    expect(total(277)).toBe(0n);
 
     if (OUT) {
       mkdirSync(OUT, { recursive: true });

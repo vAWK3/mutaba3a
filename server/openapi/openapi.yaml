@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.282.0-mut834
+  version: 1.284.0-mut834
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11590,6 +11590,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11612,6 +11613,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11634,6 +11636,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11656,6 +11659,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11679,6 +11683,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11702,6 +11707,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11725,6 +11731,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11748,6 +11755,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11771,6 +11779,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11793,6 +11802,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11815,6 +11825,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11837,6 +11848,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11860,6 +11872,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11883,6 +11896,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -18994,12 +19008,61 @@ components:
                 - amount
                 - currency
                 - vendor
+            fingerprint:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
           required:
             - qr
             - pdf-text
             - ocr
             - vendor
             - ai
+            - fingerprint
           description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
         recheck:
           type: object
@@ -28309,7 +28372,7 @@ paths:
       tags:
         - Profiles
       summary: Ask a co-owner to take this profile over as its main owner
-      description: "MUT-834 (ADR-387 amendment). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR), to a current co-owner (404 NOT_FOUND, details.reason NOT_CO_OWNER). Writes a pending request (`ownerInvites` row, kind HANDOVER, `targetUserId`) that the co-owner accepts within 14 days, and mails them a link (`/owner-invite#token`). The main owner keeps every right until then. One at a time (409 CONFLICT HANDOVER_PENDING). The receiver’s caps are checked when they accept: 409 PROFILE_LIMIT, or 409 PLAN_LIMIT (limit businesses). On accept, the receiver becomes the main owner and billing follows them; the old main owner stays a co-owner and may leave. Since 1.282.0-mut834."
+      description: "MUT-834 (ADR-387 amendment). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR), to a current co-owner (404 NOT_FOUND, details.reason NOT_CO_OWNER). Writes a pending request (`ownerInvites` row, kind HANDOVER, `targetUserId`) that the co-owner accepts within 14 days, and mails them a link (`/owner-invite#token`). The main owner keeps every right until then. One at a time (409 CONFLICT HANDOVER_PENDING). The receiver’s caps are checked when they accept: 409 PROFILE_LIMIT, or 409 PLAN_LIMIT (limit businesses). On accept, the receiver becomes the main owner and billing follows them; the old main owner stays a co-owner and may leave. Since 1.284.0-mut834."
       security:
         - session: []
         - deviceSession: []
@@ -39829,7 +39892,7 @@ paths:
       tags:
         - Issuing
       summary: Download the uniform file (מבנה אחיד 1.31) for a date range
-      description: "MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents only (C100, D110, D120); no journal records. `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts."
+      description: "MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents (C100, D110, D120) and, MUT-1156, the double-entry journal on a cash basis (B100, B110 balances; the report carries the trial balance). `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts."
       security:
         - session: []
         - deviceSession: []

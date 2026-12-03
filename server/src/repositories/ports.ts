@@ -5629,7 +5629,8 @@ export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
 /** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai';
+/** MUT-1078: `fingerprint` is a field filled from the profile's last approved receipt of the same sender and layout. */
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -5743,6 +5744,9 @@ export interface ReceiptReadState {
   aiRecheck?: AiRecheck | null;
   /** MUT-1092: SHA-256 (lowercase hex) of the stored bytes, set by the server's read job; null before. Never on the wire. */
   contentSha256?: string | null;
+  /** MUT-1078: the original sender's domain (`upload` for a file the person sent) and the layout hash; null until known. Never on the wire. */
+  fingerprintDomain?: string | null;
+  layoutHash?: string | null;
   /** MUT-1092: the client's upload batch id; null for an upload sent without one. */
   uploadBatchId?: string | null;
   /** MUT-1073: how it arrived; absent = UPLOAD (a local-mode record keeps the local records format). */
@@ -5939,6 +5943,10 @@ export interface ExpenseReceiptRepository {
    * so a re-read never rewrites it). Never bumps `version` (a person's open edit stays current). True when written.
    */
   setContentHash(id: string, sha256: string): Promise<boolean>;
+  /** MUT-1078: stores the fingerprint's parts that are not set yet (a domain or a layout hash already there stays). */
+  setFingerprint(id: string, parts: { domain?: string | null; layoutHash?: string | null }): Promise<void>;
+  /** MUT-1078: what the profile's latest approved, live receipt (not `exceptId`) with this fingerprint was approved with; null when none. Scoped to the profile. */
+  findApprovedByFingerprint(organizationId: string, domain: string, layoutHash: string, exceptId: string): Promise<ApprovedReceiptFields | null>;
   /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
   getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
   /**

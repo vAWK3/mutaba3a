@@ -442,6 +442,9 @@ export const STORE_ACCESS: StoreAccess = {
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
     existingContentHashes: 'operator',
+    // MUT-1078: the fingerprint of a receipt, written and looked up by the read job and the email intake (jobs, not a person).
+    setFingerprint: 'operator',
+    findApprovedByFingerprint: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',

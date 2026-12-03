@@ -808,10 +808,10 @@ const periodReady: Copy<'period-ready'> = {
   he: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
     const label = vatPeriodLabel(period, 'he');
     return {
-      subject: `${profileName} שלח את ${label}`,
+      subject: `התקופה ${label} התקבלה מ-${profileName}`,
       preheader: 'ניתן לפתוח אותה או להוריד את דוח האקסל והקבלות.',
-      headline: `${profileName} שלח את ${label}`,
-      intro: [[`${profileName} שלח את ${label}, והיא מוכנה לעיון.`]],
+      headline: `התקופה ${label} התקבלה מ-${profileName}`,
+      intro: [[`התקופה ${label} התקבלה מ-${profileName}, והיא מוכנה לעיון.`]],
       details: [
         { label: 'הוצאות', value: String(expenses) },
         { label: 'עם קבלה', value: String(withReceipt) },

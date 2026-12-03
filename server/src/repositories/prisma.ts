@@ -5000,6 +5000,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, contentSha256: null }, data: { contentSha256: sha256 } });
       return count === 1;
     },
+    // MUT-1078: raw SQL on purpose (two nullable columns), so the lookup is one indexed query scoped to the profile.
+    setFingerprint: async (id, parts) => {
+      if (!parts.domain && !parts.layoutHash) return;
+      await this.prisma.$executeRaw`UPDATE expense_receipts SET "fingerprintDomain" = COALESCE("fingerprintDomain", ${parts.domain ?? null}), "layoutHash" = COALESCE("layoutHash", ${parts.layoutHash ?? null}) WHERE id = ${id}::uuid`;
+    },
+    findApprovedByFingerprint: async (organizationId, domain, layoutHash, exceptId) => {
+      const rows = await this.prisma.$queryRaw<Array<{ approved: unknown }>>`SELECT approved FROM expense_receipts WHERE "organizationId" = ${organizationId}::uuid AND "fingerprintDomain" = ${domain} AND "layoutHash" = ${layoutHash} AND id <> ${exceptId}::uuid AND "deletedAt" IS NULL AND "approvedAt" IS NOT NULL AND approved IS NOT NULL ORDER BY "approvedAt" DESC LIMIT 1`;
+      return (rows[0]?.approved as ApprovedReceiptFields | undefined) ?? null;
+    },
     getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
     existingContentHashes: async (organizationId, hashes, since) => {
       if (hashes.length === 0) return new Set<string>();

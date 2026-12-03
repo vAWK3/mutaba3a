@@ -5,6 +5,7 @@ import type { ExpenseReceiptRecord, FinishReadOutcome, LedgerStore, ReadIdentifi
 import { learnedBuyerIds } from '../extract/buyer.js';
 import { readReceipt } from '../extract/extract.js';
 import { fillAbsent, isCompleteSuggestion } from '../extract/merge.js';
+import { applyFingerprint, layoutHashOfPdfText, UPLOAD_DOMAIN } from '../fingerprint.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../ocr-client.js';
 import type { ReceiptAiReader } from '../ai/ai-reader.js';
 import type { ReadDispatcher } from './dispatcher.js';
@@ -202,10 +203,11 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * Fill-absent onto what is stored now; a person's edit in between means merging again onto theirs. The vendor is
    * looked up on the profile the receipt is on now (MUT-503: it may have moved during the read).
    */
-  async function save(claimed: ExpenseReceiptRecord, raw: ReceiptSuggestion, identifiers: ReadIdentifiers): Promise<Finished & { added: number }> {
+  async function save(claimed: ExpenseReceiptRecord, raw: ReceiptSuggestion, identifiers: ReadIdentifiers, layoutHash: string | null): Promise<Finished & { added: number }> {
     let current = claimed;
     for (let i = 0; i < STALE_RETRIES; i += 1) {
-      const read = await withVendor(current, raw);
+      // MUT-1078: what the profile approved last time for this sender and layout fills only what the reading left empty.
+      const read = await scrubbed('store_failed', async () => applyFingerprint(store, current, await withVendor(current, raw), layoutHash));
       const { merged, added } = fillAbsent(current.suggested, read);
       const outcome: FinishReadOutcome =
         added.length > 0 ? { status: 'DONE', suggested: merged, identifiers } : isCompleteSuggestion(current.suggested) ? { status: 'SKIPPED' } : { status: 'DONE', identifiers };
@@ -237,7 +239,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     chars?: number;
   }
 
-  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string }> {
+  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
     const bytes = await bytesOf(body);
@@ -251,7 +253,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     const stats: FileStats = { engine: result.engine, lines: result.lines.length, ...(result.pdfText !== undefined ? { chars: result.pdfText.length } : {}) };
     // The receipt's text stays in memory for the category pick (MUT-1010); it is never logged or stored.
     const text = result.pdfText?.trim() ? result.pdfText : result.lines.map((line) => line.text).join('\n');
-    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text };
+    // MUT-1078: an email body's layout hash is set at intake; a file's comes from its text. Stored best effort.
+    const layoutHash = receipt.layoutHash ?? layoutHashOfPdfText(text);
+    await receipts.setFingerprint(receipt.id, { domain: receipt.fingerprintDomain ?? UPLOAD_DOMAIN, layoutHash }).catch(() => undefined);
+    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text, layoutHash };
   }
 
   /**
@@ -299,8 +304,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     if (receipt.uploadedByUserId === null) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'uploader_gone'));
     if (isCompleteSuggestion(receipt.suggested)) return done(await handOver(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete')));
     try {
-      const { read, identifiers, stats, text } = await readFile(receipt);
-      const saved = await handOver(await save(receipt, read, identifiers), text);
+      const { read, identifiers, stats, text, layoutHash } = await readFile(receipt);
+      const saved = await handOver(await save(receipt, read, identifiers, layoutHash), text);
       return done({ ...saved, ...stats });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');
