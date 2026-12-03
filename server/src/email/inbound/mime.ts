@@ -1,15 +1,18 @@
 /**
- * MUT-1073 (epic MUT-1067, spike MUT-1068): a small MIME reader for inbound mail, dependency-free (node:buffer only).
+ * MUT-1073 (epic MUT-1067, spike MUT-1068): a small MIME reader for inbound mail. MUT-1129: header decoding (RFC 2047 words,
+ * RFC 2231 parameters) is libmime's, mailparser's own decoder; the tree walk stays here (sync, bounded, byte-exact).
  *
  * The message is held as a latin1 ("binary") string: one char per byte, so the DKIM body hash and header
  * canonicalisation in auth.ts see the exact bytes that were signed, and attachments decode back to the same bytes.
  * Text is turned into Unicode only where a person's words are read (subjects, filenames, the body text), by charset.
  *
- * Production plan (plan.md) named mailparser + mailauth; neither is installed in server/ yet, so this ports the spike's
- * prototype instead (deviation noted on MUT-1073). It reads what the intake needs and refuses the rest: headers in
+ * Not mailparser: the intake and its tests are synchronous and byte-exact (DKIM needs the bytes), mailparser is async.
+ * It reads what the intake needs and refuses the rest: headers in
  * order with their raw form, multipart trees (bounded depth and part count), base64 / quoted-printable / 7bit / 8bit
  * bodies, RFC 2047 encoded words, RFC 2231 parameters, and message/rfc822 parts (a forward as attachment).
  */
+
+import { Libmime } from 'libmime';
 
 export interface Header {
   /** The header as received, folded lines included, with its trailing CRLF. */
@@ -94,17 +97,11 @@ export function decodeCharset(binary: string, charset: string | undefined): stri
   }
 }
 
-function decodeQ(text: string): string {
-  return text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-}
+const libmime = new Libmime();
 
-/** RFC 2047: `=?charset?B|Q?text?=`; whitespace between two encoded words is dropped. */
+/** RFC 2047 encoded words (`=?charset?B|Q?text?=`), by libmime (mailparser's own header decoder). */
 export function decodeWords(value: string): string {
-  const joined = value.replace(/(\?=)\s+(=\?)/g, '$1$2');
-  return joined.replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, charset: string, enc: string, text: string) => {
-    const binary = enc.toUpperCase() === 'B' ? Buffer.from(text, 'base64').toString('latin1') : decodeQ(text);
-    return decodeCharset(binary, charset.split('*')[0]);
-  });
+  return libmime.decodeWords(value);
 }
 
 /** A header's own text, unfolded, encoded words decoded (raw 8-bit UTF-8 headers decoded as UTF-8). */
@@ -123,60 +120,12 @@ export interface HeaderValue {
   params: Record<string, string>;
 }
 
-/** `type/sub; a=b; c="d"` with RFC 2231 continuations (`name*0*=`, `name*1=`) and charsets (`name*=utf-8''…`). */
+/** `type/sub; a=b; c="d"` with RFC 2231 continuations (`name*0*=`, `name*1=`) and charsets (`name*=utf-8''…`), by libmime. */
 export function parseHeaderValue(raw: string): HeaderValue {
-  const text = unfold(raw);
-  const parts: string[] = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (ch === '"' && text[i - 1] !== '\\') quoted = !quoted;
-    if (ch === ';' && !quoted) {
-      parts.push(cur);
-      cur = '';
-      continue;
-    }
-    cur += ch;
-  }
-  parts.push(cur);
-  const value = (parts.shift() ?? '').trim().toLowerCase();
-  const plain: Record<string, string> = {};
-  const continued: Record<string, { index: number; text: string; encoded: boolean }[]> = {};
-  for (const p of parts) {
-    const eq = p.indexOf('=');
-    if (eq === -1) continue;
-    const name = p.slice(0, eq).trim().toLowerCase();
-    let v = p.slice(eq + 1).trim();
-    if (v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1).replace(/\\(.)/g, '$1');
-    const m = /^([^*]+)\*(\d+)?(\*)?$/.exec(name);
-    if (m) {
-      (continued[m[1]!] ??= []).push({ index: Number(m[2] ?? 0), text: v, encoded: Boolean(m[3]) || m[2] === undefined });
-    } else {
-      plain[name] = v;
-    }
-  }
-  for (const [name, pieces] of Object.entries(continued)) {
-    pieces.sort((a, b) => a.index - b.index);
-    let charset: string | undefined;
-    let binary = '';
-    pieces.forEach((piece, i) => {
-      let t = piece.text;
-      if (piece.encoded) {
-        if (i === 0) {
-          const q = /^([^']*)'[^']*'(.*)$/.exec(t);
-          if (q) {
-            charset = q[1] || undefined;
-            t = q[2]!;
-          }
-        }
-        t = t.replace(/%([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-      }
-      binary += t;
-    });
-    plain[name] = decodeCharset(binary, charset);
-  }
-  return { value, params: plain };
+  const parsed = libmime.parseHeaderValue(unfold(raw));
+  const params: Record<string, string> = {};
+  for (const [name, v] of Object.entries(parsed.params)) params[name.toLowerCase()] = v;
+  return { value: parsed.value.trim().toLowerCase(), params };
 }
 
 // ---------- the MIME tree ----------

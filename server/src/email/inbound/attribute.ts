@@ -1,5 +1,5 @@
 import { RECEIPTS_ADDRESS, senderEmailKey } from '../../receipt-email/senders.js';
-import { cloudflareVerdict, dmarc, fromAddress, orgDomain, verifyArc, verifyDkim, type ResolveTxt } from './auth.js';
+import { authenticateMessage, cloudflareVerdict, dmarc, fromAddress, orgDomain, type ResolveTxt } from './auth.js';
 import { allHeaders, firstHeader, headerText, type Message } from './mime.js';
 
 /**
@@ -72,8 +72,7 @@ export async function attribute<S>(msg: Message, envelope: Envelope, ctx: Attrib
   const cf = cloudflareVerdict(msg);
   if (!cf) return { outcome: 'REFUSED', reason: 'no_cloudflare_verdict' };
   if (envelope.to.trim().toLowerCase() !== RECEIPTS_ADDRESS) return { outcome: 'REFUSED', reason: 'not_our_address' };
-  const dkim = await verifyDkim(msg, ctx.resolveTxt);
-  const arc = await verifyArc(msg, ctx.resolveTxt);
+  const { dkim, arc } = await authenticateMessage(msg, ctx.resolveTxt);
   const dm = await dmarc(msg, dkim, cf.spf, ctx.resolveTxt);
   const checks: AttributionChecks = { dkim: dkim.map((d) => d.result), arc: arc.result, dmarc: dm.result, cfDmarc: cf.dmarc };
   const dmarcPass = dm.result === 'pass' && cf.dmarc === 'pass';
