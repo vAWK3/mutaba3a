@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.258.0-mut1105
+  version: 1.259.0-mut611
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3262,6 +3262,34 @@ components:
             $ref: "#/components/schemas/PromptState"
       required:
         - prompts
+    NextPromptResponse:
+      type: object
+      properties:
+        prompt:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              enum:
+                - scan
+                - bankTexts
+                - portal
+              description: "Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only)."
+            key:
+              type: string
+              description: "The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop."
+              example: feature.scan
+            guideId:
+              type: string
+              nullable: true
+              description: The guide Show me how opens, when one exists; null = show the tip without Show me how.
+          required:
+            - id
+            - key
+            - guideId
+      required:
+        - prompt
     AnswerPromptRequest:
       type: object
       properties:
@@ -3318,10 +3346,14 @@ components:
               - thu
               - fri
               - sat
+        tips:
+          type: boolean
+          description: "MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null)."
       required:
         - kinds
         - bestTime
         - daysOff
+        - tips
     UpdateReminderPrefsRequest:
       type: object
       properties:
@@ -3359,6 +3391,8 @@ components:
               - fri
               - sat
           maxItems: 7
+        tips:
+          type: boolean
       additionalProperties: false
       description: Only the fields named change; a kind not named keeps its switch.
     DailyCheckinPrefs:
@@ -25672,6 +25706,65 @@ paths:
                 $ref: "#/components/schemas/UserPromptsResponse"
         "401":
           description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/prompts/next:
+    get:
+      tags:
+        - Reminders
+      summary: The one feature prompt to offer now (MUT-611)
+      description: "At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - portal
+              - phone
+            description: "Which client is asking: the portal, or the phone app."
+          required: true
+          description: "Which client is asking: the portal, or the phone app."
+          name: surface
+          in: query
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+            maximum: 1000000
+            description: The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored.
+          required: false
+          description: The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored.
+          name: inAppCaptures
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: The phone says the person reviewed a period on the phone (the portal prompt). Default false.
+          required: false
+          description: The phone says the person reviewed a period on the phone (the portal prompt). Default false.
+          name: periodReviewedOnPhone
+          in: query
+      responses:
+        "200":
+          description: The prompt, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextPromptResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: surface missing or unknown"
           content:
             application/json:
               schema:

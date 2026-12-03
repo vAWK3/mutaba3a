@@ -68,6 +68,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.20.0': 'c4a32f233904af3f8c0fd76640204290d1cc69b46b688d8963996272e0f550c8',
   // MUT-1005: the daily check-in and reminder events (prompt, permission, opened, setting, mail prefs, reminder, rhythm, invite offer), before any code sends them.
   '2.21.0': '3572c27da73023da4530379002bb343238ff00528d1da1f98defbb33b3a50d5c',
+  // MUT-611: prompt_shown and prompt_answered (the one well-timed feature prompt), before any code sends them.
+  '2.22.0': '8ece3f094475ca77f48fa6274e796963c04ccd824edc87c84c4ba73506eec52e',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -314,6 +316,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       reporting_rhythm_set: ['portal', 'ios', 'android'],
       invite_offer_shown: ['portal', 'ios', 'android'],
       invite_offer_answered: ['portal', 'ios', 'android'],
+      prompt_shown: ['portal', 'ios', 'android'],
+      prompt_answered: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],

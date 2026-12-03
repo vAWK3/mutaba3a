@@ -62,6 +62,13 @@
 - `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
 - Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
 
+## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.259.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
+- **Why:** one prompt about a feature the person would use, at a fitting time (Basel's pick of 2026-11-27: the page-notice banner, one line, Show me how and Not now).
+- **Server:** `GET /v1/me/prompts/next?surface=portal|phone` (ids only), `server/src/prompts/{feature-catalog,feature-facts}.ts`, the Tips switch `tips` on `GET/PUT /v1/me/reminders`, `reminders.expenseEntryCounts`. Catalog: scan, bankTexts, portal; the other six wait for copy.
+- **Portal:** `FeaturePromptBanner` on Home (under the setup notices), `featurePromptQueries.ts`, `prompt_shown` and `prompt_answered`. No Tips switch yet: the portal has no reminder settings page on this branch.
+- **QA:** `portal.guides.prompt-scan-banner` (spec compiles; not recorded).
+- **Files:** server (routes/prompts, schemas, repositories, store-guard, app), OpenAPI and `src/hosted/api/schema.d.ts`, `docs/analytics/events.json` + taxonomy pin, `qa/{features,specs,support}`.
+
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 
 ## 2026-12-03 — The opt-in daily check-in on the server (MUT-1002, epic MUT-601, API 1.249.0-mut1002, ADR-385) — targeted checks only; no QA run

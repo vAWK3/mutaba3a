@@ -6963,6 +6963,35 @@ export const PromptStateSchema = z
   })
   .openapi('PromptState');
 
+/** MUT-611: the one feature prompt to offer now (`GET /v1/me/prompts/next`). Counts and switches in, ids out: no copy. */
+export const NextPromptQuerySchema = z
+  .object({
+    surface: z.enum(['portal', 'phone']).openapi({ param: { name: 'surface', in: 'query' }, description: 'Which client is asking: the portal, or the phone app.' }),
+    inAppCaptures: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .optional()
+      .openapi({ param: { name: 'inAppCaptures', in: 'query' }, description: 'The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored.' }),
+    periodReviewedOnPhone: z
+      .enum(['true', 'false'])
+      .optional()
+      .openapi({ param: { name: 'periodReviewedOnPhone', in: 'query' }, description: 'The phone says the person reviewed a period on the phone (the portal prompt). Default false.' }),
+  })
+  .openapi('NextPromptQuery');
+export const NextPromptResponseSchema = z
+  .object({
+    prompt: z
+      .object({
+        id: z.enum(['scan', 'bankTexts', 'portal']).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).' }),
+        key: z.string().openapi({ description: 'The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.', example: 'feature.scan' }),
+        guideId: z.string().nullable().openapi({ description: 'The guide Show me how opens, when one exists; null = show the tip without Show me how.' }),
+      })
+      .nullable(),
+  })
+  .openapi('NextPromptResponse');
+
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
@@ -7032,6 +7061,7 @@ export const ReminderPrefsSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
+    tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
   })
   .openapi('ReminderPrefs');
 
@@ -7040,6 +7070,7 @@ export const UpdateReminderPrefsRequestSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
+    tips: z.boolean().optional(),
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });

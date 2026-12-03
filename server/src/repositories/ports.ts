@@ -6802,6 +6802,12 @@ export interface ReminderRepository {
   updatePrefs(input: { userId: string; patch: ReminderPrefsPatch; at: Date }): Promise<ReminderPrefs | null>;
   /** Counts for each period (by its bounds, inclusive): two counts per period. */
   periodCounts(organizationId: string, periods: ReadonlyArray<{ startDate: IsoDate; endDate: IsoDate }>): Promise<ReminderPeriodCounts[]>;
+  /**
+   * MUT-611: how the person's own expenses on `organizationIds` entered since `since`, as two counts, never an amount.
+   * `byHand`: typed in (capture source app or none) with no receipt filed to them; `shared`: arrived through the phone's share sheet.
+   * The store has no payment method, so a card payment cannot be told from cash: this is the closest honest signal for the bank-texts tip.
+   */
+  expenseEntryCounts(userId: string, organizationIds: readonly string[], since: Date): Promise<{ byHand: number; shared: number }>;
   /** The person's own unsorted captures (MUT-66 inbox). */
   unsortedCount(userId: string): Promise<number>;
   /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
