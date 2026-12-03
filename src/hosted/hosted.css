@@ -152,7 +152,7 @@
 
 /* MUT-1115: the consent ask (wireframe B): a non-modal panel from the inline-end edge, no scrim, under the chrome on a
    desktop and a bottom panel on a phone. Home makes room beside it; only an answer closes it. */
-.hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: 390px; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+.hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: var(--consent-width); display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
 .hp-consent-body { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5) var(--space-5) var(--space-3); overflow-y: auto; min-height: 0; }
 .hp-consent-art { justify-self: center; max-width: 100%; }
 .hp-consent-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); color: var(--text); }
@@ -170,9 +170,9 @@
 [dir="rtl"] .hp-consent { animation-name: hp-consent-in-rtl; }
 @keyframes hp-consent-in-rtl { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes hp-consent-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (min-width: 901px) { .hp-shell-consent .hp-page { margin-inline-end: 390px; } }
+@media (min-width: 901px) { .hp-shell-consent .hp-page { margin-inline-end: var(--consent-width); } }
 @media (max-width: 600px) {
-  .hp-consent { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; border-inline-start: 0; border-top: 1px solid var(--border); border-start-start-radius: var(--radius-xl, 24px); border-start-end-radius: var(--radius-xl, 24px); animation-name: hp-consent-up; }
+  .hp-consent { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; border-inline-start: 0; border-top: 1px solid var(--border); border-start-start-radius: var(--radius-card); border-start-end-radius: var(--radius-card); animation-name: hp-consent-up; }
   [dir="rtl"] .hp-consent { animation-name: hp-consent-up; }
   .hp-consent-body { padding: var(--space-4) var(--space-4) var(--space-2); }
   .hp-consent-actions { flex-direction: column; padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
