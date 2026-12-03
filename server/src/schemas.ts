@@ -4794,10 +4794,14 @@ export const ExpenseVatSchema = z
   })
   .openapi('ExpenseVat');
 
+/** MUT-1059: the time of day a receipt printed, 24h `HH:MM` (00:00–23:59). */
+export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
     occurredOn: IsoDateSchema,
+    occurredTime: OccurredTimeSchema.nullable().openapi({ description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059." }),
     /** The original amount, in `currency`; never converted. */
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -4863,6 +4867,10 @@ export const ReceiptSuggestionSchema = z
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
     /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
     categoryId: suggestedField(uuid).optional(),
+    /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. Since 1.247.0-mut1059. */
+    time: suggestedField(OccurredTimeSchema).optional(),
+    /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
+    documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4896,6 +4904,7 @@ export const ExpenseReceiptSchema = z
     uploadedByUserId: uuid.nullable().openapi({ description: 'Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.' }),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
+    uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -4978,6 +4987,7 @@ export const CreateExpenseRequestSchema = z
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -5010,6 +5020,7 @@ export const UpdateExpenseRequestSchema = z
     notes: expenseNotes.nullable().optional(),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -5115,6 +5126,7 @@ export const ReceiptIdParamSchema = z.object({ receiptId: uuid });
 
 export const CreateLibraryReceiptUploadRequestSchema = CreateReceiptUploadRequestSchema.extend({
   suggested: ReceiptSuggestionSchema.optional().openapi({ description: 'What the device already read, when it read before uploading' }),
+  batchId: z.string().uuid().optional().openapi({ description: 'MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.' }),
   capture: ReceiptCaptureSchema.optional().openapi({ description: "MUT-441: 'scanned' from the phone's Scan (already cropped and cleaned, so the server's reader only normalises it); 'photo' (the default) for anything else. Since 1.84.0-mut441." }),
 })
   .strict()

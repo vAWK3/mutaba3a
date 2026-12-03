@@ -56,7 +56,7 @@ export class CloudTasksDispatcher implements ReadDispatcher {
 
   async enqueue(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): Promise<void> {
     const idField = this.options.idField ?? 'receiptId';
-    const body = phase === 'ai' ? { [idField]: receiptId, phase } : { [idField]: receiptId };
+    const body = phase !== 'ocr' ? { [idField]: receiptId, phase } : { [idField]: receiptId };
     try {
       await this.client.createTask({
         parent: this.options.queue,

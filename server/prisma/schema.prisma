@@ -1642,6 +1642,8 @@ model Expense {
   organization       Organization     @relation(fields: [organizationId], references: [id])
   /// Calendar date in the organization timezone, YYYY-MM-DD.
   occurredOn         String           @db.VarChar(10)
+  /// MUT-1059 (epic MUT-1055): the time printed on the receipt it was approved from, HH:MM (24h); null = none. CHECK (raw SQL).
+  occurredTime       String?          @db.VarChar(5)
   amountMinor        BigInt
   currency           String           @db.VarChar(3)
   title              String?
@@ -1886,6 +1888,12 @@ model ExpenseReceipt {
   /// The totals re-check, `{ ocrTotalMinor, ocrConfidence, aiTotalMinor, outcome: replaced | agreed | ai_empty }`, for
   /// the edit rate by source. Amounts only, never on the wire.
   aiRecheck          Json?
+  /// MUT-1092 (epic MUT-1055; the same column MUT-1067 plans): SHA-256 of the stored bytes, lowercase hex. Computed by the
+  /// server (the read job, or its hash-only phase), never taken from a client; null until then. Never on the wire or a log.
+  contentSha256      String?             @db.Char(64)
+  /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
+  uploadBatchId      String?             @db.Uuid
+
   /// MUT-56: the malware scan (see Attachment). Served only when READY and CLEAN.
   scanStatus         ScanStatus          @default(PENDING)
   objectGeneration   String?
@@ -1898,6 +1906,10 @@ model ExpenseReceipt {
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
+  /// MUT-1092: copies of one file within a profile (the books check's R1).
+  @@index([organizationId, contentSha256])
+  /// MUT-1092: the receipts of one upload batch.
+  @@index([organizationId, uploadBatchId])
   /// MUT-308: the receipts of one bill.
   @@index([billId])
   /// MUT-255: the library list and its counts.
@@ -3292,4 +3304,23 @@ model PlanLimitChange {
 
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
+}
+
+/// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),
+/// so the books check never asks the provider twice. Stored per 1 EUR (`base` is always EUR, `quote` USD or ILS); any
+/// pair, and JOD through its USD peg, is derived in code (fx-history.ts). `date` is the day asked for, `publishedOn` the
+/// day the ECB published the rate (they differ on weekends and TARGET holidays); both days are stored, so a Saturday is
+/// one lookup. Public market data: no profile, no person.
+model FxDailyRate {
+  date        String   @db.VarChar(10)
+  base        String   @db.VarChar(3)
+  quote       String   @db.VarChar(3)
+  rate        Decimal  @db.Decimal(18, 8)
+  publishedOn String   @db.VarChar(10)
+  /// `ECB`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([date, base, quote])
+  @@map("fx_daily_rates")
 }

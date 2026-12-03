@@ -49,6 +49,8 @@ import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type {
   VatClientView,
+  FxDailyRateRepository,
+
   ReminderRepository,
   PlanLimitsRepository,
   VatPeriodRecord,
@@ -965,6 +967,18 @@ export class PrismaLedgerStore implements LedgerStore {
    */
   /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
   private readonly planLimitRows: CachedRows;
+
+  /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
+  readonly fxDaily: FxDailyRateRepository = {
+    get: async (date, base, quote) => {
+      const row = await this.prisma.fxDailyRate.findUnique({ where: { date_base_quote: { date, base, quote } } });
+      return row ? { date: row.date, base: row.base, quote: row.quote, rate: row.rate.toFixed(8), publishedOn: row.publishedOn, source: 'ECB', fetchedAt: row.fetchedAt } : null;
+    },
+    put: async (record) => {
+      const data = { rate: record.rate, publishedOn: record.publishedOn, source: record.source, fetchedAt: record.fetchedAt };
+      await this.prisma.fxDailyRate.upsert({ where: { date_base_quote: { date: record.date, base: record.base, quote: record.quote } }, create: { date: record.date, base: record.base, quote: record.quote, ...data }, update: data });
+    },
+  };
 
   /** MUT-950: plan-limit changes. The appended rows and the cancellations go in one transaction. */
   readonly planLimits: PlanLimitsRepository = {
@@ -4349,6 +4363,7 @@ export class PrismaLedgerStore implements LedgerStore {
               filingStatus: input.expenseId ? 'FILED' : 'TO_REVIEW',
               suggested: input.suggested ? (input.suggested as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
               ...(input.captureHint ? { captureHint: input.captureHint } : {}),
+              ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
               storageKey: '',
               status: 'PENDING_UPLOAD',
               createdAt: at,
@@ -4394,6 +4409,19 @@ export class PrismaLedgerStore implements LedgerStore {
     releaseRead: async (id) => {
       await this.prisma.expenseReceipt.updateMany({ where: { id, readStatus: 'PENDING' }, data: { readLeaseUntil: null } });
     },
+    setContentHash: async (id, sha256) => {
+      const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, contentSha256: null }, data: { contentSha256: sha256 } });
+      return count === 1;
+    },
+    getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
+    listUnhashed: async (limit, afterId) =>
+      (
+        await this.prisma.expenseReceipt.findMany({
+          where: { contentSha256: null, status: 'READY', deletedAt: null, ...(afterId ? { id: { gt: afterId } } : {}) },
+          orderBy: { id: 'asc' },
+          take: limit,
+        })
+      ).map(toExpenseReceipt),
     releaseMovedRead: async (id, claimedKey) => {
       // One conditional UPDATE: only a receipt whose key moved on since the claim, still PENDING, gets its try back.
       const { count } = await this.prisma.expenseReceipt.updateMany({

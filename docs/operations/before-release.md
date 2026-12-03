@@ -408,6 +408,23 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
+- **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
+- **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
+- **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
+- **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
+
+## MUT-1059: the reader reads the printed time and the document number (API 1.247.0-mut1059, epic MUT-1055)
+- **Migration** `20261203101000_mut1059_expense_occurred_time` (additive: nullable `expenses.occurredTime` VARCHAR(5) and a shape CHECK, `HH:MM` 24h or NULL). Deploys with the API; an old revision neither reads nor writes it.
+- **Reader:** `ReceiptSuggestion` gains `time` and `documentNumber` (fill-absent, like every field); the OCR extractor and the AI fallback both fill them. Receipts read before the deploy keep none: they are not re-read automatically. A re-read of a chosen set is `npm --prefix server run receipts:reread` (it only fills absent fields).
+- **Approve** copies the read time into `expense.occurredTime` when the body sends none and the suggestion's date is the expense's date; changing an expense's date without a new time clears it.
+- **Exports:** the period pack's Expenses sheet gains a `Receipt time` column before `Id`.
+- **Clients:** `Expense.occurredTime` (nullable, always present) and `occurredTime` on create, update and approve; the phone model is MUT-1063.
+
+## MUT-1093: past ECB rates for the books check (API 1.246.0-mut1093, epic MUT-1055)
+- **Migration** `20261203100000_mut1093_fx_daily_rate` (additive: one new table `fx_daily_rates`, no profile or person columns). Deploys with the API; an old revision ignores it. Stacked on MUT-1092's branch (the API version pins): merge 1092 first.
+- **No route, no flag, no env.** `server/src/fx-history.ts` is internal to the books check (MUT-1060); it reads the same provider as `/v1/fx-rates` (`FX_RATES_URL`, its `…/latest` path becomes `…/{date}`), so the API must be able to reach it. A failed or slow provider only means no FX-based suggestions.
+
 ## MUT-56: every stored file is scanned for malware before it can be served (API 1.242.0-mut56, ADR-381)
 - **Production infrastructure, in this order (code and Terraform only here; nothing was applied):**
   1. `scripts/deploy.sh` builds and pushes `mutaba3a-scanner:<sha>` from `server/scanner` (step 2c) before the apply.
@@ -432,6 +449,6 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
 - Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.
 
-## MUT-615: mail preferences (API 1.245.0-mut615)
+## MUT-615: mail preferences (API 1.248.0-mut615)
 
 - [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.

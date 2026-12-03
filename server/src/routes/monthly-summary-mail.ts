@@ -276,7 +276,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       path: '/v1/me/mail-prefs',
       tags: ['Sessions'],
       summary: 'Which reminder mail categories reach you (MUT-615)',
-      description: 'Since 1.245.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.',
+      description: 'Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.',
       security: SESSION,
       responses: {
         200: { description: 'The categories', content: { 'application/json': { schema: MailPrefsSchema } } },
@@ -293,7 +293,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       path: '/v1/me/mail-prefs',
       tags: ['Sessions'],
       summary: 'Turn a reminder mail category on or off (MUT-615)',
-      description: 'Since 1.245.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.',
+      description: 'Since 1.248.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.',
       security: SESSION,
       request: { body: { required: true, content: { 'application/json': { schema: MailPrefChangeSchema } } } },
       responses: {
@@ -316,7 +316,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       tags: ['Sessions'],
       summary: 'Turn a reminder mail category off (or back on) from its link (MUT-615)',
       description:
-        'Since 1.245.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment ' +
+        'Since 1.248.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment ' +
         '(the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. ' +
         'The page asks for a press first. An unknown or voided token answers 404.',
       security: [],

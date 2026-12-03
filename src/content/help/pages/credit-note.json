@@ -70,6 +70,16 @@
           "ar": "لا يطلب إشعار الدائن رقم تخصيص.",
           "en": "A credit note requests no allocation number.",
           "he": "חשבונית זיכוי אינה מבקשת מספר הקצאה."
+        },
+        {
+          "ar": "لا يُرد مبلغ قبل تاريخ الإشعار الذي يخصه.",
+          "en": "A refund can't be dated before its credit note.",
+          "he": "אי אפשר לתארך החזר לפני חשבונית הזיכוי שלו."
+        },
+        {
+          "ar": "إن كان عن دفعة صدر عنها إيصال، فأصدر إشعار الدائن قبل إلغاء الدفعة.",
+          "en": "If a payment already has a receipt, issue the credit note before reversing the payment.",
+          "he": "אם לתשלום כבר הוצאה קבלה, מוציאים חשבונית זיכוי לפני ביטול התשלום."
         }
       ]
     }

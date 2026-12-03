@@ -3408,6 +3408,8 @@ export interface LedgerStore {
   reminders: ReminderRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
+  /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
+  fxDaily: FxDailyRateRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -4527,6 +4529,8 @@ export interface ExpenseRecord {
   vatMinor: bigint | null;
   /** MUT-557 (ADR-246): the supplier invoice's Israeli allocation number, nine digits; null = none recorded. */
   allocationNumber: string | null;
+  /** MUT-1059: the time printed on the receipt it was approved from, `HH:MM` (24h); null/absent = none. Optional: an older row or a device's record has none. */
+  occurredTime?: string | null;
   /**
    * MUT-308 (ADR-360, D7): set on an expense a bill payment posted, which is read-only; both or neither. Optional: the
    * memory store sets them only on posted rows, so a device's records (never a firm, B308-16) keep their shape.
@@ -4562,10 +4566,12 @@ export interface CreateExpenseInput {
   vatMinor: bigint | null;
   /** MUT-557: required like the VAT, so every caller states it (null for none); normalized by `normalizeAllocationNumber`. */
   allocationNumber: string | null;
+  /** MUT-1059: `HH:MM` (24h), null/absent = none recorded. */
+  occurredTime?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber'>>;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>>;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5003,6 +5009,10 @@ export interface ReceiptSuggestion {
   unsupportedCurrency?: SuggestedField<string> | undefined;
   /** MUT-1010: the id of one of the profile's categories the AI picked (source `ai`); never invented, checked live when read. */
   categoryId?: SuggestedField<string> | undefined;
+  /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. */
+  time?: SuggestedField<string> | undefined;
+  /** MUT-1059: the receipt's or invoice's own number as printed. */
+  documentNumber?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -5082,6 +5092,10 @@ export interface ReceiptReadState {
   aiReadFailReason?: string | null;
   /** MUT-1009: the totals re-check's amounts and outcome (the edit rate by source); null when there was none. */
   aiRecheck?: AiRecheck | null;
+  /** MUT-1092: SHA-256 (lowercase hex) of the stored bytes, set by the server's read job; null before. Never on the wire. */
+  contentSha256?: string | null;
+  /** MUT-1092: the client's upload batch id; null for an upload sent without one. */
+  uploadBatchId?: string | null;
 }
 
 /**
@@ -5147,6 +5161,8 @@ export interface CreateExpenseReceiptInput {
   requestId: string | null;
   /** MUT-441: absent = PHOTO. */
   captureHint?: ReceiptCaptureHint;
+  /** MUT-1092: the upload batch the client says this belongs to. */
+  uploadBatchId?: string | null;
 }
 
 export interface ReceiptLibraryFilter {
@@ -5262,6 +5278,17 @@ export interface ExpenseReceiptRepository {
   claimRead(id: string, now: Date, leaseMs: number): Promise<ClaimReadResult>;
   /** MUT-441: give a PENDING receipt's lease back after a failure worth retrying, so the next try may claim at once. */
   releaseRead(id: string): Promise<void>;
+  /**
+   * MUT-1092: store a receipt's content hash, once: only while it is null (a second hash of the same bytes is a no-op,
+   * so a re-read never rewrites it). Never bumps `version` (a person's open edit stays current). True when written.
+   */
+  setContentHash(id: string, sha256: string): Promise<boolean>;
+  /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
+  getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
+  /**
+   * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
+   */
+  listUnhashed(limit: number, afterId?: string): Promise<ExpenseReceiptRecord[]>;
   /**
    * MUT-503 (D6): a read that found no file at `claimedKey` because the receipt moved since (its key is another now):
    * give the lease back and the attempt too, so the move costs no try. False, changing nothing, when the receipt still
@@ -6786,4 +6813,23 @@ export interface PlanLimitsRepository {
   /** The instant the person last saw plan-limit changes, or null (never). */
   seenAtOf(userId: string): Promise<Date | null>;
   markSeen(userId: string, at: Date): Promise<void>;
+}
+
+/** MUT-1093: one ECB reference rate on one day, per 1 `base` (EUR). `rate` is a canonical decimal string, never a float. */
+export interface FxDailyRateRecord {
+  /** The day asked for (YYYY-MM-DD). */
+  date: string;
+  base: string;
+  quote: string;
+  rate: string;
+  /** The day the ECB published it: the last business day on or before `date`. */
+  publishedOn: string;
+  source: 'ECB';
+  fetchedAt: Date;
+}
+
+export interface FxDailyRateRepository {
+  get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
+  /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
+  put(record: FxDailyRateRecord): Promise<void>;
 }

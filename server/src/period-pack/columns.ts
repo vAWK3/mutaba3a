@@ -41,6 +41,8 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
   col('receiptFiles', 'Receipt files', 'ملفات الإيصالات', 'קבצי קבלות', 30),
   col('loggedBy', 'Logged by', 'سجّله', 'נרשם על ידי', 20),
   col('loggedAt', 'Logged at', 'وقت التسجيل', 'זמן הרישום', 17),
+  // MUT-1059: the time the receipt printed (HH:MM), blank when none was read.
+  col('receiptTime', 'Receipt time', 'وقت الإيصال', 'שעת הקבלה', 12),
   col('id', 'Id', 'المعرّف', 'מזהה', 38),
 ];
 

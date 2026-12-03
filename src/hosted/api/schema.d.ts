@@ -33359,7 +33359,7 @@ export interface paths {
         };
         /**
          * Which reminder mail categories reach you (MUT-615)
-         * @description Since 1.245.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.
+         * @description Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.
          */
         get: {
             parameters: {
@@ -33401,7 +33401,7 @@ export interface paths {
         };
         /**
          * Turn a reminder mail category on or off (MUT-615)
-         * @description Since 1.245.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+         * @description Since 1.248.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
          */
         put: {
             parameters: {
@@ -33472,7 +33472,7 @@ export interface paths {
         put?: never;
         /**
          * Turn a reminder mail category off (or back on) from its link (MUT-615)
-         * @description Since 1.245.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404.
+         * @description Since 1.248.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404.
          */
         post: {
             parameters: {
@@ -38115,6 +38115,11 @@ export interface components {
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             occurredOn: string;
+            /**
+             * @description MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime: string | null;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
             currency: components["schemas"]["Currency"];
@@ -39431,6 +39436,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.
+             */
+            uploadBatchId: string | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         /**
@@ -39514,6 +39524,19 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
+            time?: {
+                /** @example 14:32 */
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                confidence: number;
+            };
+            documentNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -39563,6 +39586,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
         };
         UpdateExpenseRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. Checked only when it differs from the stored date. */
@@ -39588,6 +39616,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
         };
         ExpenseMovePreview: {
             changes: components["schemas"]["ExpenseMoveChange"][];
@@ -41439,10 +41472,10 @@ export interface components {
             /** Format: uuid */
             receiptId: string;
             /**
-             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read.
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read.
              * @enum {string}
              */
-            phase?: "ocr" | "ai";
+            phase?: "ocr" | "ai" | "hash";
         };
         StatementRead: {
             /** Format: uuid */
@@ -41752,6 +41785,11 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
+            /**
+             * Format: uuid
+             * @description MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.
+             */
+            batchId?: string;
             capture?: components["schemas"]["ReceiptCapture"];
         };
         /**
@@ -41833,6 +41871,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
         };
         /** @description The expense with its READY receipts (the filed one among them), and the filed receipt */

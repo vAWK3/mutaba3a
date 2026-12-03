@@ -184,7 +184,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   await store.vendors.resolve({ organizationId: org, name: 'Yellow Taxi', registrationNo: '51-666-7276' }, AT);
   await store.vendors.resolve({ organizationId: org, name: 'Corner Shop' }, AT);
   const expense = await store.expenses.create(
-    { organizationId: org, occurredOn: '2026-10-02', amountMinor: 4_500n, currency: 'ILS', title: 'Taxi', vendor: 'Yellow Cab', vendorId: vendor.id, categoryId: category.id, customerId: customer.id, projectId: project.id, notes: null, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, netMinor: 3_846n, vatMinor: 654n, allocationNumber: '304512876', createdByUserId: user.id },
+    { organizationId: org, occurredOn: '2026-10-02', amountMinor: 4_500n, currency: 'ILS', title: 'Taxi', vendor: 'Yellow Cab', vendorId: vendor.id, categoryId: category.id, customerId: customer.id, projectId: project.id, notes: null, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, netMinor: 3_846n, vatMinor: 654n, allocationNumber: '304512876', occurredTime: '14:32', createdByUserId: user.id },
     AT,
   );
   // MUT-303: the vendor remembers the expense's currency and VAT.
