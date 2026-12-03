@@ -154,7 +154,8 @@ describe('GET /v1/billing: the tester’s own offer (MUT-1105)', () => {
     const h = harness();
     const t = await tester(h, new Date(ENDS.getTime() + 2 * DAY));
     const plan = businessPlan(await t.billing());
-    expect(plan.pilotOffer).toBeNull();
+    // The field is nullable and optional: no offer reads as absent or null.
+    expect(plan.pilotOffer ?? null).toBeNull();
     expect(plan.launch).toBeNull();
   });
 });
@@ -227,7 +228,7 @@ describe('POST /v1/billing/checkout-session with the pilot offer (MUT-1105)', ()
     expect((await h.store.memberships.grantOwner(partner.userId, studioId, h.clock.now, 3, audit)).kind).toBe('granted');
     await grantPilot(h, t.userId);
     h.clock.now = LAST_EVENING;
-    expect(businessPlan(await partner.billing()).pilotOffer).toBeNull();
+    expect(businessPlan(await partner.billing()).pilotOffer ?? null).toBeNull();
     expect((await partner.send('POST', CHECKOUT, checkoutBody({ expectedOffer: PILOT_OFFER }))).status).toBe(409);
     // The creator still gets theirs.
     expect(businessPlan(await t.billing()).pilotOffer?.id).toBe(PILOT_OFFER);
