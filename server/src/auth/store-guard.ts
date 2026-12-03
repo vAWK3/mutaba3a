@@ -714,6 +714,8 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },
+    // MUT-1197: the accountant's desk counts, read from his own session like entries.clientDeskCounts.
+    overdueCounts: 'sessionOnly',
     update: { write: 'bills' },
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },
@@ -989,6 +991,7 @@ export const STORE_ACCESS: StoreAccess = {
   bankStatementReads: {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
+    listFor: { read: 'expenses' },
     remove: { write: 'expenses' },
     // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
     choices: { read: 'expenses' },

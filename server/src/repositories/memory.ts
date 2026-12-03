@@ -5142,6 +5142,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    overdueCounts: async (windows) =>
+      new Map(windows.map((w) => [w.organizationId, [...this.billMap.values()].filter((b) => b.organizationId === w.organizationId && !b.deletedAt && b.status === 'OPEN' && b.dueDate < w.asOf).length])),
     openBills: async (organizationId) => [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && b.status === 'OPEN').sort(compareBillOrder).map((b) => ({ ...b })),
     update: async (organizationId, id, expectedVersion, patch, at, audit) => {
       const b = this.liveBill(organizationId, id);
@@ -6360,6 +6362,12 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.statementReadMap.values()]
         .filter((r) => r.status === 'PENDING' && (r.leaseUntil === null || r.leaseUntil <= at))
         .sort(compareByCreatedAtThenId)
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
+    listFor: async (organizationId, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId)
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
     listExpired: async (at, limit) =>

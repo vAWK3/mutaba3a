@@ -5,6 +5,28 @@
 
 ---
 
+## 2026-12-04 — Portal and Hebrew glossary: the business-seat vocabulary (MUT-1202, MUT-1205, epic MUT-1201, ADR-426) — TESTED (typecheck, lint, hosted unit tests 4,085 pass, `release-qa lint` clean); QA flows NOT re-recorded
+**Why:** "Paid", "Payments" and "Conversions" had no direction; Income had no destination (Basel, 2026-12-04).
+- Portal: destinations `owed`/`paid` become `income`/`received` (`shell/destinations.ts`, `hosted.destinations.*`); every URL keeps its path (E1), so `/owed` is Income's overview, `/receivables` its list, `/payments` is Money in, `/conversions` is Currency exchange. Page titles: Overview header Income, Payments header Money in (`hosted.payments.title`), Conversions page Currency exchange. Columns Paid → Received, Amount → Billed on income rows; badge Paid → Settled; settle drawer "Received on" / "Received in full"; the conversion strings say exchange. en, ar, he together.
+- Hebrew glossary (`docs/i18n/he-glossary.md` and `.json`): Money in כסף נכנס, Settled מסולק (the word the Open/Settled tab already used), Billed חויב, Currency exchange החלפת מטבע (המרות retired; המרה stays for the base-currency display), the Received row's Arabic is المستلَم, two registers noted. Glossary CLI test 12 already failed at the base on unrelated `he.json` terms (משרד, בטל, עלות, ניסיון חוזר): not touched.
+- Not changed: bills ("Paid" there is the owner paying a supplier), payment as a noun (a Payment, Payment request, Payment method), API field names, analytics events, the phone, landing, emails and exports (MUT-1203, 1204, 1206).
+- Tests: `i18n/__tests__/vocabulary.test.ts`, `shell/__tests__/destinations.test.ts`, `glossary-lint.test.mjs`; QA spec words updated in `qa/specs/portal/{shell,conversions,income,local-mode}.spec.ts` and `qa/features/portal/{shell,conversions}.yaml` (not run). Flows to re-record: portal.shell (several), conversions, income settle, local-mode; skipped: bills ("Paid" there is the owner paying a supplier), client, documents, desk.
+- Open: what Income lists. A direct "received" entry is stored as a payment, so it appears under Received, not in the Owed list; whether Income should show both is Basel's call.
+
+## 2026-12-04 — Decision: the business-seat vocabulary (MUT-1201, ADR-426) — DOCS ONLY, no code
+**Why:** "Paid", "Payments" and "Conversions" have no direction, and Income has no section (Basel, 2026-12-04).
+- Decided: Income is a nav section with Owed inside it; nav Received, page Money in; Paid becomes Received/Settled; Amount becomes Billed on income rows; Conversions becomes Currency exchange; accounting words only in official exports, ordinary words everywhere in-app.
+- Files: `.claude/DECISIONS.md` (ADR-426), `.claude/designs/vocabulary-income-money-in.md`. Tickets MUT-1202 to MUT-1206. Arabic confirmed by Basel; Hebrew awaits his confirmation (MUT-1205).
+
+## 2026-12-04 — Portal: statements review, one Confirm, Undo; Needs receipt list and Home groups (MUT-793, MUT-794, epic MUT-790) — NOT YET QA'd
+**Why:** layout A of the epic ("Review table in Spent, one Confirm"), Basel 2026-12-03: income may have no client, portal Arabic and English, full review on the phone.
+- Server (small, additive): `GET /v1/bank-statements/reads` lists the profile's stored reads (status, kind, tail, row count; at most 50). The portal reads it as the feature switch: 404 (BANK_STATEMENTS off) or 403 (a firm's submitter) hides every statement entry point. No migration, no `/v1/me` change.
+- Portal: Spent › Statements (`/p/:id/expenses/statements`: PDF drop zone, list with status and deletion day), the statement page (`…/statements/:readId`: reading, failure, review table with To decide · To add · Already in your books · Skipped · Couldn't read, per-row choice and category/client/entry, bulk set, keyboard ↑↓ E I L S, sticky counts and Confirm, summary with Undo), Spent › Needs receipt (`…/needs-receipt`: Attach to the existing expense, No receipt with Undo, income needing an invoice), Home: Add statement link, Statement to review and Needs receipt groups (no amounts).
+- Choices save per row through `PUT …/choices` (If-Match; on VERSION_MISMATCH the read reloads and the person's change is sent again). Offline disables choices and Confirm.
+- Events sent: `statement_confirmed` (counts), `statement_confirm_undone`, `needs_receipt_waived`. `statement_uploaded` and `statement_review_opened` are not in the analytics contract (2.24.0) and are not sent.
+- Hebrew: the Hebrew UI does not show statements (Basel: ar + en); `he.json` carries the drafted strings only because the parity test needs the keys.
+- Tests: `Statements.test.tsx`, `statementReview.test.ts`, the list in `routes-bank-statements.test.ts`; QA: `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
+
 ## 2026-12-05 — VAT for your accountant: Firm › VAT (MUT-313, epic MUT-298, API 1.293.0-mut313, ADR-099 amendment "VAT summary") — TESTED (QA: unit, Postgres)
 **Why:** an owner or bookkeeper hands the accountant one summary per VAT period, with the rows behind each figure (Basel picked layout B, 2026-12-03).
 - Server: `GET /v1/summaries/vat` and `GET /v1/summaries/vat/rows` (`routes/vat-summary.ts`, `summaries/vat-summary.ts`); store windows `receivables.list` `postedFrom/postedTo` and `bills.list` `issuedFrom/issuedTo`. Invoice basis (D9): a half-paid bill's VAT counts once; no-VAT rows counted apart; waiting and rejected expenses left out. Amounts are decimal strings.
@@ -93,6 +115,12 @@
 - Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
 - Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
 - No API change (contract 1.281.0 already carries `consents` and the PUT).
+## 2026-12-03 — Web 0.9.0 names no receipts-by-email address: the MUT-1079 privacy paragraph is pulled (MUT-1080) — TESTED
+**Why:** receipts by email waits for the next release (Basel, 2026-12-03): Cloudflare can't route a subdomain without onboarding the apex, whose mail is Microsoft 365, so `receipts@mtb3a.com` won't be used. The published policy must not name an address that doesn't exist.
+- `PrivacyPolicyPage.tsx` drops the `receiptsByEmail` section; its en/ar keys leave `landing.json` (the reverse of 3f89bce2d's src part).
+- The approved text stays in `docs/legal/drafts/privacy-receipts-by-email.md` (identical en/ar), with how to restore it and a note to change the address and provider first.
+- Nothing else user-visible names it: the help page `forward-receipts-by-email` is `status: draft` (QA build only), and every portal surface (strip, empty-state address, You › Account row, client book button, drawer) renders only from `GET /v1/receipt-email`, which answers 404 while `EMAIL_RECEIPTS` is off.
+- Test: `PrivacyPolicyPage.test.tsx` checks the policy names no `receipts@` (en, ar); drop it when the paragraph returns.
 
 ## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
 **Why:** Basel chose to send the three help clusters to the accountant before they publish.

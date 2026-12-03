@@ -251,8 +251,8 @@
     },
     "destinations": {
       "home": "الرئيسية",
-      "owed": "المستحق",
-      "paid": "المدفوع",
+      "income": "الدخل",
+      "received": "المستلَم",
       "spent": "المصروف",
       "clients": "العملاء",
       "firm": "المكتب"
@@ -263,7 +263,7 @@
         "label": "المستحق"
       },
       "conversions": {
-        "label": "تحويلات العملات"
+        "label": "صرف العملات"
       },
       "documents": {
         "label": "المستندات"
@@ -319,7 +319,7 @@
         "DUE": "مستحق",
         "OVERDUE": "متأخر",
         "PARTIALLY_PAID": "مدفوع جزئياً",
-        "PAID": "مدفوع",
+        "PAID": "مسدّد",
         "VOID": "ملغى",
         "CANCELLED": "ملغى"
       },
@@ -407,7 +407,7 @@
         "matter": "الملف",
         "agreed": "المتفق عليه",
         "posted": "المفوتر",
-        "paid": "المدفوع",
+        "paid": "المستلَم",
         "outstanding": "المستحق",
         "status": "الحالة"
       },
@@ -475,8 +475,8 @@
         "client": "العميل",
         "matter": "الملف",
         "due": "الاستحقاق",
-        "gross": "المبلغ",
-        "paid": "المدفوع",
+        "gross": "المفوتَر",
+        "paid": "المستلَم",
         "outstanding": "المتبقي",
         "status": "الحالة",
         "date": "التاريخ"
@@ -488,7 +488,7 @@
       }
     },
     "payments": {
-      "title": "الدفعات",
+      "title": "الداخل",
       "columns": {
         "number": "الرقم",
         "client": "العميل",
@@ -692,8 +692,8 @@
       }
     },
     "conversions": {
-      "title": "تحويلات العملات",
-      "record": "تسجيل تحويل",
+      "title": "صرف العملات",
+      "record": "تسجيل عملية صرف",
       "columns": {
         "date": "التاريخ",
         "from": "من",
@@ -701,11 +701,11 @@
         "notes": "ملاحظة"
       },
       "empty": {
-        "title": "لا توجد تحويلات مسجّلة على هذا الملف بعد"
+        "title": "لا توجد عمليات صرف مسجّلة على هذا الملف بعد"
       },
       "drawer": {
-        "newTitle": "تسجيل تحويل",
-        "editTitle": "تعديل التحويل",
+        "newTitle": "تسجيل عملية صرف",
+        "editTitle": "تعديل عملية الصرف",
         "fromAmount": "المبلغ المحوَّل منه",
         "fromCurrency": "العملة المحوَّلة منها",
         "toAmount": "المبلغ المحوَّل إليه",
@@ -715,16 +715,16 @@
         "notes": "ملاحظة",
         "notesPlaceholder": "ملاحظة اختيارية",
         "impliedRate": "السعر: 1 {from} = {rate} {to}",
-        "deleteConfirm": "حذف هذا التحويل ({from} ← {to})؟ لا يمكن التراجع عن ذلك.",
-        "gone": "لم يعد هذا التحويل موجوداً"
+        "deleteConfirm": "حذف عملية الصرف هذه ({from} ← {to})؟ لا يمكن التراجع عن ذلك.",
+        "gone": "لم تعد عملية الصرف هذه موجودة"
       },
       "errors": {
         "amountInvalid": "أدخل مبلغاً صالحاً",
         "toAmountInvalid": "أدخل مبلغاً صالحاً",
         "dateInvalid": "أدخل تاريخاً صالحاً",
         "dateTooOld": "لا يمكن أن يكون التاريخ قبل أكثر من عشر سنوات",
-        "sameCurrency": "اختر عملة مختلفة للتحويل إليها",
-        "conflict": "تغيّر هذا التحويل في مكان آخر — يُعرض الآن أحدث إصدار",
+        "sameCurrency": "اختر عملة مختلفة للصرف إليها",
+        "conflict": "تغيّرت عملية الصرف هذه في مكان آخر — يُعرض الآن أحدث إصدار",
         "network": "تعذّر الاتصال. حاول مجدداً."
       }
     },
@@ -792,9 +792,9 @@
       "actions": "إجراءات",
       "due": "الاستحقاق {date}",
       "amount": "المبلغ ({currency})",
-      "paidOn": "تاريخ الدفع",
+      "paidOn": "تاريخ الاستلام",
       "method": "طريقة الدفع",
-      "paidInFull": "مدفوع بالكامل",
+      "paidInFull": "مستلَم بالكامل",
       "stillOwed": "{amount} ما زالت مستحقة",
       "exceeds": "يتجاوز المتبقي ({amount})",
       "nothingLeft": "لا شيء متبقٍ للدفع على هذا القيد",
@@ -899,7 +899,7 @@
     "savedFlash": {
       "saved": "تم الحفظ",
       "expenseSaved": "تم حفظ المصروف",
-      "conversionSaved": "تم حفظ التحويل",
+      "conversionSaved": "تم حفظ عملية الصرف",
       "show": "عرض",
       "anchored": "عرض ابتداءً من القيد المحفوظ",
       "showLatest": "عرض الأحدث"
@@ -1087,23 +1087,6 @@
     },
     "usage": {
       "toggle": "مشاركة إحصاءات الاستخدام"
-    },
-    "consentAsk": {
-      "included": "يشمل",
-      "neverIncluded": "لا يشمل أبدًا",
-      "usage": {
-        "title": "هل تشارك إحصاءات الاستخدام؟",
-        "taken1": "متى تحفظ قيدًا",
-        "taken2": "عملة القيد",
-        "taken3": "إصدار التطبيق ولغته",
-        "taken4": "نوع الجهاز ونظامه",
-        "notTaken1": "أي شيء تكتبه",
-        "notTaken2": "المبالغ والأسماء وجهات الاتصال",
-        "notTaken3": "موقعك",
-        "notTaken4": "هويتك",
-        "accept": "مشاركة",
-        "decline": "عدم المشاركة"
-      }
     },
     "receiptAi": {
       "toggle": "قراءة الإيصالات بالذكاء الاصطناعي",
@@ -2079,7 +2062,7 @@
           "payments": "الدفعات",
           "expenses": "المصروفات",
           "receipts": "الإيصالات",
-          "conversions": "التحويلات"
+          "conversions": "عمليات الصرف"
         },
         "totalsTitle": "المجاميع حسب العملة",
         "totals": {
@@ -2157,8 +2140,8 @@
         "archived-entry": "القيود المؤرشفة",
         "currency": "قيود بعملة لا تدعمها متابعة",
         "amount": "قيود بمبلغ صفر أو سالب",
-        "conversion-incomplete": "تحويلات تنقصها العملة الثانية",
-        "conversion-same-currency": "تحويلات إلى العملة نفسها",
+        "conversion-incomplete": "عمليات صرف تنقصها العملة الثانية",
+        "conversion-same-currency": "عمليات صرف إلى العملة نفسها",
         "receipt-unattached": "إيصالات غير مرفقة بمصروف",
         "vendors": "قائمة المورّدين المحفوظة (أسماء المورّدين على المصروفات محفوظة)",
         "recurring-rules": "قواعد المصروفات المتكررة",
@@ -3660,24 +3643,6 @@
       "signInAgain": "ادخل عبر Malafat مرة أخرى، ثم أضف مفتاح المرور.",
       "signInAgainPassword": "ادخل عبر Malafat مرة أخرى، ثم عيّن كلمة المرور."
     },
-    "guestUpload": {
-      "hello": "أهلاً {firstName}",
-      "progress": "{n} من {total}",
-      "takePhoto": "التقاط صورة",
-      "chooseFile": "اختيار ملف",
-      "next": "التالي",
-      "sending": "جارٍ الإرسال",
-      "done": "تم الإرسال",
-      "dead": "انتهت صلاحية الرابط",
-      "loading": "جارٍ التحميل",
-      "retry": "حاول مرة أخرى",
-      "unreachable": "تعذّر الاتصال",
-      "errors": {
-        "type": "PDF أو JPG أو PNG أو HEIC فقط",
-        "size": "الملف أكبر من 15 ميغابايت",
-        "failed": "لم يتم الإرسال"
-      }
-    },
     "signInCode": {
       "link": "أرسل لي رمز دخول بالبريد",
       "title": "تفقّد بريدك الإلكتروني",
@@ -4731,6 +4696,14 @@
         "YEARLY": "سنوي"
       },
       "cantClaim": "{count} غير قابلة للخصم",
+      "overdueBills": {
+        "zero": "{count} فاتورة متأخرة",
+        "one": "فاتورة متأخرة",
+        "two": "فاتورتان متأخرتان",
+        "few": "{count} فواتير متأخرة",
+        "many": "{count} فاتورةً متأخرة",
+        "other": "{count} فاتورة متأخرة"
+      },
       "contact": {
         "title": "التواصل",
         "email": "البريد الإلكتروني",
@@ -5890,6 +5863,380 @@
       "changePassword": "تغيير كلمة المرور",
       "itWasMe": "كنت أنا"
     },
+    "statements": {
+      "tab": "كشوفات الحساب",
+      "title": "كشوفات الحساب",
+      "add": "إضافة كشف",
+      "listLabel": "كشوفات الحساب",
+      "drop": "أفلت كشف الحساب هنا",
+      "dropHint": "PDF، حتى 20 صفحة",
+      "chooseFile": "اختيار ملف",
+      "uploading": "جارٍ الرفع…",
+      "reading": "جارٍ القراءة…",
+      "pages": "{done} من {total} صفحات",
+      "kindCard": "بطاقة ••{last4}",
+      "kindBank": "حساب ••{last4}",
+      "untitled": "كشف حساب",
+      "deletesOn": "يُحذف في {date}",
+      "rowsToReview": {
+        "zero": "لا أسطر للمراجعة",
+        "one": "سطر واحد للمراجعة",
+        "two": "سطران للمراجعة",
+        "few": "{count} أسطر للمراجعة",
+        "many": "{count} سطرًا للمراجعة",
+        "other": "{count} سطر للمراجعة"
+      },
+      "confirmed": "مؤكَّد",
+      "failed": "تعذّرت قراءته",
+      "offline": "غير متصل",
+      "errors": {
+        "type": "{name} ليس PDF",
+        "size": "{name} أكبر من 10 ميغابايت",
+        "upload": "تعذّر رفع {name}"
+      },
+      "sections": {
+        "decide": "لتقرّر",
+        "add": "للإضافة",
+        "inBooks": "موجودة في دفاترك",
+        "skipped": "متروكة",
+        "unreadable": "تعذّرت قراءتها"
+      },
+      "choice": {
+        "label": "الاختيار",
+        "expense": "مصروف",
+        "income": "دخل",
+        "link": "ربط بقيد موجود",
+        "skip": "تخطٍّ"
+      },
+      "why": {
+        "sign": "داخل أم خارج؟",
+        "own": "بين حساباتك",
+        "cardTotal": "مجموع البطاقة",
+        "dup": "أُضيف من كشف {month}",
+        "refund": "استرجاع",
+        "malafat": "الدخل يأتي من ملفات",
+        "match": "المشتريات نفسها"
+      },
+      "noClient": "بلا عميل",
+      "clientLabel": "العميل",
+      "categoryLabel": "الفئة",
+      "noCategory": "بلا فئة",
+      "entryLabel": "القيد",
+      "descriptionLabel": "الوصف",
+      "dateLabel": "التاريخ",
+      "moneyIn": "داخل",
+      "moneyOut": "خارج",
+      "addByHand": "إضافة يدويًا",
+      "reviewLabel": "أسطر الكشف",
+      "totalMismatch": "الأسطر المقروءة: {read} · في الكشف: {printed}",
+      "counts": "{e} مصاريف · {i} دخل · {l} مربوطة · {s} متروكة",
+      "confirm": "تأكيد",
+      "confirmFailed": "لم يُضف شيء. حاول مجددًا.",
+      "doneTitle": "تمّ",
+      "fileDeleted": "حُذف ملف الكشف.",
+      "undo": "تراجع",
+      "undoTooLate": "لا يمكن التراجع الآن",
+      "back": "العودة إلى الكشوفات",
+      "needsReceiptN": {
+        "zero": "لا شيء ينقصه إيصال",
+        "one": "ينقص إيصال واحد",
+        "two": "ينقص إيصالان",
+        "few": "تنقص {count} إيصالات",
+        "many": "ينقص {count} إيصالًا",
+        "other": "ينقص {count} إيصال"
+      },
+      "select": {
+        "all": "تحديد الكل",
+        "row": "تحديد السطر",
+        "count": "{count} محدد"
+      },
+      "bulk": {
+        "choice": "تعيين الاختيار",
+        "category": "تعيين الفئة"
+      },
+      "failure": {
+        "title": "تعذّرت قراءة هذا الكشف",
+        "unreadable": "الملف غير واضح",
+        "too_large": "أكثر من 20 صفحة",
+        "too_many_rows": "أكثر من 2000 سطر",
+        "generic": "تعذّرت قراءة الملف",
+        "anotherFile": "ملف آخر"
+      },
+      "gone": "الكشف غير موجود",
+      "homeToReview": {
+        "zero": "لا أسطر للمراجعة",
+        "one": "كشف للمراجعة · سطر واحد",
+        "two": "كشف للمراجعة · سطران",
+        "few": "كشف للمراجعة · {count} أسطر",
+        "many": "كشف للمراجعة · {count} سطرًا",
+        "other": "كشف للمراجعة · {count} سطر"
+      },
+      "needs": {
+        "tab": "ينقصها إيصال",
+        "tabCount": "ينقصها إيصال · {count}",
+        "title": "ينقصها إيصال",
+        "empty": "لا شيء ينقصه إيصال.",
+        "invoiceTitle": "ينقصها فاتورة",
+        "attach": "إرفاق",
+        "noReceipt": "لا إيصال لها",
+        "attached": "أُرفق الإيصال",
+        "waived": "وُسم «لا إيصال لها»",
+        "attachFailed": "تعذّر إرفاق {name}",
+        "listLabel": "قيود من الكشوفات",
+        "fromStatement": "من الكشف",
+        "homeGroup": "ينقصها إيصال · {count}",
+        "toReceived": "فتح المقبوضات"
+      }
+    },
+    "consentAsk": {
+      "included": "يشمل",
+      "neverIncluded": "لا يشمل أبدًا",
+      "usage": {
+        "title": "هل تشارك إحصاءات الاستخدام؟",
+        "taken1": "متى تحفظ قيدًا",
+        "taken2": "عملة القيد",
+        "taken3": "إصدار التطبيق ولغته",
+        "taken4": "نوع الجهاز ونظامه",
+        "notTaken1": "أي شيء تكتبه",
+        "notTaken2": "المبالغ والأسماء وجهات الاتصال",
+        "notTaken3": "موقعك",
+        "notTaken4": "هويتك",
+        "accept": "مشاركة",
+        "decline": "عدم المشاركة"
+      }
+    },
+    "guestUpload": {
+      "hello": "أهلاً {firstName}",
+      "progress": "{n} من {total}",
+      "takePhoto": "التقاط صورة",
+      "chooseFile": "اختيار ملف",
+      "next": "التالي",
+      "sending": "جارٍ الإرسال",
+      "done": "تم الإرسال",
+      "dead": "انتهت صلاحية الرابط",
+      "loading": "جارٍ التحميل",
+      "retry": "حاول مرة أخرى",
+      "unreachable": "تعذّر الاتصال",
+      "errors": {
+        "type": "PDF أو JPG أو PNG أو HEIC فقط",
+        "size": "الملف أكبر من 15 ميغابايت",
+        "failed": "لم يتم الإرسال"
+      }
+    },
+    "approval": {
+      "tab": "للموافقة",
+      "tabCount": "للموافقة · {count}",
+      "title": "للموافقة",
+      "waiting": "بانتظار الموافقة",
+      "rejected": "مرفوض",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "reason": "السبب",
+      "saveRejection": "احفظ الرفض",
+      "cancel": "إلغاء",
+      "approvedLeft": {
+        "zero": "تمت الموافقة. بقي {count}.",
+        "one": "تمت الموافقة. بقي {count}.",
+        "two": "تمت الموافقة. بقي {count}.",
+        "few": "تمت الموافقة. بقي {count}.",
+        "many": "تمت الموافقة. بقي {count}.",
+        "other": "تمت الموافقة. بقي {count}."
+      },
+      "rejectedLeft": {
+        "zero": "رُفض. بقي {count}.",
+        "one": "رُفض. بقي {count}.",
+        "two": "رُفض. بقي {count}.",
+        "few": "رُفض. بقي {count}.",
+        "many": "رُفض. بقي {count}.",
+        "other": "رُفض. بقي {count}."
+      },
+      "empty": "لا شيء بانتظار الموافقة",
+      "rejectedBanner": "مرفوض: {reason}",
+      "resubmit": "إعادة الإرسال",
+      "switch": "الموافقة على مصاريف مقدّمي المصاريف",
+      "refreshed": "يُعرض الأحدث",
+      "by": "{name}",
+      "home": {
+        "title": "مصاريف بانتظار الموافقة",
+        "seeAll": "المصاريف بانتظار الموافقة",
+        "count": {
+          "zero": "{count} مصروف",
+          "one": "مصروف واحد",
+          "two": "مصروفان",
+          "few": "{count} مصاريف",
+          "many": "{count} مصروفًا",
+          "other": "{count} مصروف"
+        }
+      },
+      "columns": {
+        "what": "البند",
+        "who": "مَن",
+        "date": "التاريخ",
+        "amount": "المبلغ",
+        "actions": "القرار"
+      },
+      "reasonRequired": "اذكر السبب"
+    },
+    "close": {
+      "tab": "إقفال الشهر",
+      "closeMonth": "إقفال {month}",
+      "closeAsk": "إقفال {month}؟",
+      "closedFlash": "أُقفل {month}",
+      "closed": "مقفل",
+      "reopen": "إعادة فتح",
+      "reason": "السبب",
+      "reopenMonth": "إعادة فتح {month}",
+      "review": "مراجعة",
+      "nothing": "لا شهر للإقفال بعد",
+      "refused": "{month} مقفل. اطلب من المالك إعادة فتحه.",
+      "refusedOwner": "{month} مقفل.",
+      "home": "لم يُقفل {month}",
+      "waiting": {
+        "zero": "{count} بانتظار الموافقة",
+        "one": "{count} بانتظار الموافقة",
+        "two": "{count} بانتظار الموافقة",
+        "few": "{count} بانتظار الموافقة",
+        "many": "{count} بانتظار الموافقة",
+        "other": "{count} بانتظار الموافقة"
+      }
+    },
+    "employees": {
+      "title": "الموظفون",
+      "add": "إضافة موظف",
+      "empty": "لا يوجد موظفون بعد",
+      "close": "إغلاق",
+      "back": "الملفات الشخصية",
+      "columns": {
+        "name": "الاسم",
+        "position": "المنصب",
+        "documents": "المستندات",
+        "status": "الحالة"
+      },
+      "progress": "{n} من {total}",
+      "status": {
+        "active": "على رأس العمل",
+        "left": "ترك العمل"
+      },
+      "newTitle": "موظف جديد",
+      "parts": {
+        "label": "أقسام الموظف",
+        "documents": "المستندات",
+        "payslips": "قسائم الرواتب",
+        "details": "التفاصيل"
+      },
+      "field": {
+        "firstName": "الاسم الأول",
+        "lastName": "اسم العائلة",
+        "idNumber": "رقم الهوية أو جواز السفر",
+        "position": "المنصب",
+        "startOn": "تاريخ البدء",
+        "endOn": "تاريخ الترك"
+      },
+      "save": "حفظ",
+      "saved": "تم الحفظ",
+      "errors": {
+        "required": "مطلوب",
+        "date": "تاريخ غير صالح",
+        "endBeforeStart": "قبل تاريخ البدء",
+        "idInvalid": "رقم غير صالح",
+        "idTaken": "موجود لموظف آخر",
+        "unreachable": "تعذّر الاتصال. حاول مرة أخرى",
+        "refused": "لم يتم الحفظ",
+        "limit": "بلغت الحد الأقصى للموظفين",
+        "fileType": "PDF أو JPG أو PNG أو HEIC فقط",
+        "fileSize": "الملف أكبر من 15 ميغابايت",
+        "payslipType": "PDF فقط",
+        "payslipSize": "الملف أكبر من 5 ميغابايت",
+        "payslipMonth": "الشهر غير مقبول"
+      },
+      "group": {
+        "start": "بداية العمل",
+        "leaving": "ترك العمل"
+      },
+      "item": {
+        "pending": "ناقص",
+        "uploaded": "وصل",
+        "confirmed": "مؤكَّد",
+        "na": "غير مطلوب",
+        "checking": "جارٍ فحص الملف",
+        "refused": "رُفض الملف",
+        "required": "مطلوب"
+      },
+      "action": {
+        "upload": "رفع",
+        "replace": "استبدال",
+        "view": "عرض",
+        "confirm": "تأكيد",
+        "notNeeded": "غير مطلوب",
+        "reopen": "إعادة فتح"
+      },
+      "by": "أضافها {name}",
+      "byAccountant": "أضافها محاسبك",
+      "link": {
+        "send": "إرسال رابط رفع",
+        "new": "رابط جديد",
+        "field": "رابط الرفع",
+        "share": "مشاركة",
+        "live": "الرابط فعّال حتى {date}",
+        "expired": "انتهت صلاحية الرابط",
+        "revoke": "إلغاء الرابط",
+        "revoked": "تم إلغاء الرابط"
+      },
+      "payslips": {
+        "empty": "لا توجد قسائم بعد",
+        "download": "تنزيل",
+        "checking": "جارٍ فحص الملف",
+        "upload": "رفع قسيمة",
+        "withdraw": "سحب",
+        "month": "الشهر"
+      },
+      "payroll": {
+        "tab": "الرواتب",
+        "month": "الشهر",
+        "monthPrev": "الشهر السابق",
+        "monthNext": "الشهر التالي",
+        "count": "{n} من {total}",
+        "filed": "مرفوعة",
+        "missing": "ناقصة",
+        "notActive": "غير على رأس العمل",
+        "empty": "لا يوجد موظفون بعد"
+      }
+    },
+    "ownerInvite": {
+      "checking": "جارٍ فتح الدعوة…",
+      "invited": "دعاك {inviter} إلى «{profile}»",
+      "handoverInvited": "يطلب {inviter} نقل ملكية «{profile}» إليك",
+      "forAddress": "الدعوة لـ {masked} · تنتهي {date}",
+      "signIn": "تسجيل الدخول للقبول",
+      "create": "إنشاء حساب",
+      "createJoin": "إنشاء الحساب والانضمام",
+      "nameLabel": "اسمك",
+      "passwordLabel": "كلمة المرور",
+      "title": "الانضمام إلى «{profile}»؟",
+      "handoverTitle": "قبول نقل ملكية «{profile}»؟",
+      "handoverFact": "تنتقل الفوترة إليك.",
+      "signedInAs": "أنت مسجّل باسم {email}.",
+      "accept": "قبول",
+      "takeOver": "قبول نقل الملكية",
+      "decline": "رفض",
+      "accepting": "جارٍ القبول…",
+      "declined": "رُفضت الدعوة",
+      "mismatchTitle": "أُرسلت هذه الدعوة إلى بريد آخر",
+      "mismatchBody": "أُرسلت إلى {masked}، وأنت مسجّل باسم {email}.",
+      "signOut": "تسجيل الخروج والدخول بحساب آخر",
+      "back": "العودة إلى متابعة",
+      "alreadyTitle": "أنت من مالكي «{profile}»",
+      "endedTitle": "انتهت هذه الدعوة",
+      "goneTitle": "لم تعد هذه الدعوة متاحة",
+      "askAgain": "اطلب من {inviter} دعوة جديدة.",
+      "askAgainNoName": "اطلب دعوة جديدة.",
+      "failed": "تعذّر فتح الدعوة.",
+      "retry": "حاول مجددًا",
+      "exists": "لهذا العنوان حساب. سجّل الدخول للقبول.",
+      "planLimit": "يتسع برنامج اشتراكك لـ {n} أنشطة تجارية.",
+      "plans": "برامج الاشتراك",
+      "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
+    },
     "msg": {
       "title": "الرسائل",
       "tabs": {
@@ -6062,60 +6409,6 @@
         "broken": "هذا الرابط لم يعد يعمل"
       }
     },
-    "approval": {
-      "tab": "للموافقة",
-      "tabCount": "للموافقة · {count}",
-      "title": "للموافقة",
-      "waiting": "بانتظار الموافقة",
-      "rejected": "مرفوض",
-      "approve": "موافقة",
-      "reject": "رفض",
-      "reason": "السبب",
-      "saveRejection": "احفظ الرفض",
-      "cancel": "إلغاء",
-      "approvedLeft": {
-        "zero": "تمت الموافقة. بقي {count}.",
-        "one": "تمت الموافقة. بقي {count}.",
-        "two": "تمت الموافقة. بقي {count}.",
-        "few": "تمت الموافقة. بقي {count}.",
-        "many": "تمت الموافقة. بقي {count}.",
-        "other": "تمت الموافقة. بقي {count}."
-      },
-      "rejectedLeft": {
-        "zero": "رُفض. بقي {count}.",
-        "one": "رُفض. بقي {count}.",
-        "two": "رُفض. بقي {count}.",
-        "few": "رُفض. بقي {count}.",
-        "many": "رُفض. بقي {count}.",
-        "other": "رُفض. بقي {count}."
-      },
-      "empty": "لا شيء بانتظار الموافقة",
-      "rejectedBanner": "مرفوض: {reason}",
-      "resubmit": "إعادة الإرسال",
-      "switch": "الموافقة على مصاريف مقدّمي المصاريف",
-      "refreshed": "يُعرض الأحدث",
-      "by": "{name}",
-      "home": {
-        "title": "مصاريف بانتظار الموافقة",
-        "seeAll": "المصاريف بانتظار الموافقة",
-        "count": {
-          "zero": "{count} مصروف",
-          "one": "مصروف واحد",
-          "two": "مصروفان",
-          "few": "{count} مصاريف",
-          "many": "{count} مصروفًا",
-          "other": "{count} مصروف"
-        }
-      },
-      "columns": {
-        "what": "البند",
-        "who": "مَن",
-        "date": "التاريخ",
-        "amount": "المبلغ",
-        "actions": "القرار"
-      },
-      "reasonRequired": "اذكر السبب"
-    },
     "vatSummary": {
       "tab": "الضريبة",
       "title": "ملخّص الضريبة للمحاسب",
@@ -6155,166 +6448,6 @@
       "sales": "المبيعات",
       "purchases": "المشتريات",
       "noVatTab": "دون ضريبة مسجّلة"
-    },
-    "close": {
-      "tab": "إقفال الشهر",
-      "closeMonth": "إقفال {month}",
-      "closeAsk": "إقفال {month}؟",
-      "closedFlash": "أُقفل {month}",
-      "closed": "مقفل",
-      "reopen": "إعادة فتح",
-      "reason": "السبب",
-      "reopenMonth": "إعادة فتح {month}",
-      "review": "مراجعة",
-      "nothing": "لا شهر للإقفال بعد",
-      "refused": "{month} مقفل. اطلب من المالك إعادة فتحه.",
-      "refusedOwner": "{month} مقفل.",
-      "home": "لم يُقفل {month}",
-      "waiting": {
-        "zero": "{count} بانتظار الموافقة",
-        "one": "{count} بانتظار الموافقة",
-        "two": "{count} بانتظار الموافقة",
-        "few": "{count} بانتظار الموافقة",
-        "many": "{count} بانتظار الموافقة",
-        "other": "{count} بانتظار الموافقة"
-      }
-    },
-    "employees": {
-      "title": "الموظفون",
-      "add": "إضافة موظف",
-      "empty": "لا يوجد موظفون بعد",
-      "close": "إغلاق",
-      "back": "الملفات الشخصية",
-      "columns": {
-        "name": "الاسم",
-        "position": "المنصب",
-        "documents": "المستندات",
-        "status": "الحالة"
-      },
-      "progress": "{n} من {total}",
-      "status": {
-        "active": "على رأس العمل",
-        "left": "ترك العمل"
-      },
-      "newTitle": "موظف جديد",
-      "parts": {
-        "label": "أقسام الموظف",
-        "documents": "المستندات",
-        "payslips": "قسائم الرواتب",
-        "details": "التفاصيل"
-      },
-      "field": {
-        "firstName": "الاسم الأول",
-        "lastName": "اسم العائلة",
-        "idNumber": "رقم الهوية أو جواز السفر",
-        "position": "المنصب",
-        "startOn": "تاريخ البدء",
-        "endOn": "تاريخ الترك"
-      },
-      "save": "حفظ",
-      "saved": "تم الحفظ",
-      "errors": {
-        "required": "مطلوب",
-        "date": "تاريخ غير صالح",
-        "endBeforeStart": "قبل تاريخ البدء",
-        "idInvalid": "رقم غير صالح",
-        "idTaken": "موجود لموظف آخر",
-        "unreachable": "تعذّر الاتصال. حاول مرة أخرى",
-        "refused": "لم يتم الحفظ",
-        "limit": "بلغت الحد الأقصى للموظفين",
-        "fileType": "PDF أو JPG أو PNG أو HEIC فقط",
-        "fileSize": "الملف أكبر من 15 ميغابايت",
-        "payslipType": "PDF فقط",
-        "payslipSize": "الملف أكبر من 5 ميغابايت",
-        "payslipMonth": "الشهر غير مقبول"
-      },
-      "group": {
-        "start": "بداية العمل",
-        "leaving": "ترك العمل"
-      },
-      "item": {
-        "pending": "ناقص",
-        "uploaded": "وصل",
-        "confirmed": "مؤكَّد",
-        "na": "غير مطلوب",
-        "checking": "جارٍ فحص الملف",
-        "refused": "رُفض الملف",
-        "required": "مطلوب"
-      },
-      "action": {
-        "upload": "رفع",
-        "replace": "استبدال",
-        "view": "عرض",
-        "confirm": "تأكيد",
-        "notNeeded": "غير مطلوب",
-        "reopen": "إعادة فتح"
-      },
-      "by": "أضافها {name}",
-      "byAccountant": "أضافها محاسبك",
-      "link": {
-        "send": "إرسال رابط رفع",
-        "new": "رابط جديد",
-        "field": "رابط الرفع",
-        "share": "مشاركة",
-        "live": "الرابط فعّال حتى {date}",
-        "expired": "انتهت صلاحية الرابط",
-        "revoke": "إلغاء الرابط",
-        "revoked": "تم إلغاء الرابط"
-      },
-      "payslips": {
-        "empty": "لا توجد قسائم بعد",
-        "download": "تنزيل",
-        "checking": "جارٍ فحص الملف",
-        "upload": "رفع قسيمة",
-        "withdraw": "سحب",
-        "month": "الشهر"
-      },
-      "payroll": {
-        "tab": "الرواتب",
-        "month": "الشهر",
-        "monthPrev": "الشهر السابق",
-        "monthNext": "الشهر التالي",
-        "count": "{n} من {total}",
-        "filed": "مرفوعة",
-        "missing": "ناقصة",
-        "notActive": "غير على رأس العمل",
-        "empty": "لا يوجد موظفون بعد"
-      }
-    },
-    "ownerInvite": {
-      "checking": "جارٍ فتح الدعوة…",
-      "invited": "دعاك {inviter} إلى «{profile}»",
-      "handoverInvited": "يطلب {inviter} نقل ملكية «{profile}» إليك",
-      "forAddress": "الدعوة لـ {masked} · تنتهي {date}",
-      "signIn": "تسجيل الدخول للقبول",
-      "create": "إنشاء حساب",
-      "createJoin": "إنشاء الحساب والانضمام",
-      "nameLabel": "اسمك",
-      "passwordLabel": "كلمة المرور",
-      "title": "الانضمام إلى «{profile}»؟",
-      "handoverTitle": "قبول نقل ملكية «{profile}»؟",
-      "handoverFact": "تنتقل الفوترة إليك.",
-      "signedInAs": "أنت مسجّل باسم {email}.",
-      "accept": "قبول",
-      "takeOver": "قبول نقل الملكية",
-      "decline": "رفض",
-      "accepting": "جارٍ القبول…",
-      "declined": "رُفضت الدعوة",
-      "mismatchTitle": "أُرسلت هذه الدعوة إلى بريد آخر",
-      "mismatchBody": "أُرسلت إلى {masked}، وأنت مسجّل باسم {email}.",
-      "signOut": "تسجيل الخروج والدخول بحساب آخر",
-      "back": "العودة إلى متابعة",
-      "alreadyTitle": "أنت من مالكي «{profile}»",
-      "endedTitle": "انتهت هذه الدعوة",
-      "goneTitle": "لم تعد هذه الدعوة متاحة",
-      "askAgain": "اطلب من {inviter} دعوة جديدة.",
-      "askAgainNoName": "اطلب دعوة جديدة.",
-      "failed": "تعذّر فتح الدعوة.",
-      "retry": "حاول مجددًا",
-      "exists": "لهذا العنوان حساب. سجّل الدخول للقبول.",
-      "planLimit": "يتسع برنامج اشتراكك لـ {n} أنشطة تجارية.",
-      "plans": "برامج الاشتراك",
-      "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
     }
   }
 }

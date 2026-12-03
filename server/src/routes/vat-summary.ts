@@ -57,7 +57,7 @@ const VatSummarySchema = z
 
 const VatRowSchema = z
   .object({
-    kind: z.enum(['receivable', 'credit', 'bill', 'expense']).openapi({ description: '`credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.294.0-mut1199.' }),
+    kind: z.enum(['receivable', 'credit', 'bill', 'expense']).openapi({ description: '`credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.' }),
     id: z.string().uuid(),
     date: IsoDateSchema,
     currency: CurrencySchema,

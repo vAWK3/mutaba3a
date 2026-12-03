@@ -11,6 +11,8 @@ import { useToast } from '../Toast';
 import { BillFields } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
 import { billRefusal, endsAttempt } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 
 /**
  * New bill by hand (MUT-309, S2), `?newBill=1`. Due date defaults to the bill date + 30 days (D5). Save opens the new
@@ -26,9 +28,11 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
   const [initial] = useState(() => emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency));
   const form = useBillForm(initial);
   const [banner, setBanner] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
 
   const onSubmit = async (values: BillFormValues) => {
     setBanner(null);
+    setClosedMonth(null);
     const body = createBillBody(values);
     try {
       const bill = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -37,6 +41,11 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
       onCreated(bill.id);
     } catch (error) {
       if (endsAttempt(error)) attempt.succeeded();
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(error, 'bill');
       if (refusal.at === 'field' && refusal.field !== 'payAmount' && refusal.field !== 'paidOn') form.setError(refusal.field, { type: 'server', message: refusal.key });
       else setBanner(refusal.key);
@@ -59,6 +68,7 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
         </div>
       }
     >
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <AlertIcon />

@@ -305,15 +305,15 @@ describe('the shell signed out', () => {
     expect([...asked]).toEqual(['GET /v1/self-service']);
   });
 
-  it('shows the same home and four destinations as signed in, with Conversions one level in under Paid (MUT-287, MUT-424, MUT-657)', async () => {
+  it('shows the same home and four destinations as signed in, with Currency exchange one level in under Received (MUT-287, MUT-424, MUT-657)', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     const links = within(nav).getAllByRole('link').map((link) => link.textContent);
-    expect(links).toEqual(['Home', 'Owed', 'Paid', 'Spent', 'Clients']);
-    await user.click(within(nav).getByRole('link', { name: 'Paid' }));
-    const deeper = await screen.findByRole('navigation', { name: 'More in Paid' });
-    expect(within(deeper).getByRole('link', { name: /^Currency conversions/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
+    expect(links).toEqual(['Home', 'Income', 'Received', 'Spent', 'Clients']);
+    await user.click(within(nav).getByRole('link', { name: 'Received' }));
+    const deeper = await screen.findByRole('navigation', { name: 'More in Received' });
+    expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 
   it('drops the "Hosted" chip and the old local-app note from You › Profiles', async () => {

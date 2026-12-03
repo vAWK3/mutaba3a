@@ -1,6 +1,6 @@
 app: portal
 area: conversions
-title: Currency conversions in the portal
+title: Currency exchange in the portal
 tier: secondary
 paths:
   - src/hosted/pages/views/ConversionsList.tsx
