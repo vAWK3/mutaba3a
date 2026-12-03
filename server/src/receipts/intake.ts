@@ -49,6 +49,8 @@ export interface IntakeDocument {
   bytes: Uint8Array;
   /** SHA-256 hex of `bytes`: MUT-1092's contentSha256, set at once (no hash job needed). */
   sha256: string;
+  /** MUT-1078: the layout hash of an email body's HTML; a file's is read from its text. */
+  layoutHash?: string | null;
 }
 
 export interface IntakeDeps {
@@ -72,6 +74,8 @@ export interface IntakeInput {
   from: readonly ('RECEIVED' | 'OVER_CAP')[];
   requestId: string | null;
   at: Date;
+  /** MUT-1078: the original sender's domain (the fingerprint's first part); null when it didn't parse. */
+  senderDomain?: string | null;
 }
 
 export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Promise<FileInboundEmailResult> {
@@ -122,7 +126,8 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
   }
 
   // After the commit: best effort, never a throw.
-  for (const receipt of result.receipts) {
+  for (const [i, receipt] of result.receipts.entries()) {
+    await deps.store.expenseReceipts.setFingerprint(receipt.id, { domain: input.senderDomain ?? 'email', layoutHash: input.documents[i]?.layoutHash ?? null }).catch(deps.reportError);
     await afterReceiptReady(deps, receipt, at, () =>
       deps.store.audit.append({
         organizationId: organization.id,
