@@ -1363,6 +1363,8 @@ export class FakeApi {
       return id === 'accept' ? json({ profileId: joins.id, profileName: joins.name }) : json({ email: 'reem@studio.ps', status: 'ACTIVE', profileId: joins.id, profileName: joins.name }, 201);
     }
     return notFound();
+  }
+
   /** MUT-1115: the usage consent as the server's `consentStatesOf` shows it, `ask` by its own pure rule. */
   private usageConsentState() {
     const entry = USAGE_CONSENT_ENTRY;
