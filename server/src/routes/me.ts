@@ -10,6 +10,7 @@ import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
 import { currentPlanOf, FREE_PLAN } from '../billing/plans.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
+import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
@@ -171,10 +172,13 @@ export async function buildMe(
     : accountantAccess && accountantPlan.on
       ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), planAt)
       : { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false };
+  // MUT-704: the caller's own plan (over the profiles they created, as personPlanOf) decides how many owners their businesses may have.
+  const createdByCaller = entitlements ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).flatMap(({ organization }) => entitlements.get(organization.id) ?? []) : [];
+  const planOwnerCap = entitlements && createdByCaller.length > 0 ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, await limitsOf(store, planAt)) : null;
   const profiles = loaded.map(({ organization, membership, malafatConnected }) => {
     const entitlement = entitlements?.get(organization.id);
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites),
+      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
     };
   });

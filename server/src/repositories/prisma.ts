@@ -1172,6 +1172,7 @@ export class PrismaLedgerStore implements LedgerStore {
             ownerCount: ownerIdsOf(organization, members).length,
             invites,
             at: input.at,
+            planCap: input.planCap ?? null,
           });
           if (refusal) return refusal;
           // An expired invite to the same address is closed and dismissed: the new one replaces it in the list.

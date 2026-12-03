@@ -29,10 +29,13 @@ export const OWNER_INVITE_SIGNUP_TRIAL = true;
 
 type InviteProfile = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>;
 
-/** The most owners one profile may have, its main owner included. MUT-704 makes this per plan; nothing else changes. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- MUT-704 reads the profile's plan here; the signature is the seam.
-export function ownerCapOf(_organization: InviteProfile): number {
-  return MAX_PROFILE_OWNERS;
+/**
+ * The most owners one profile may have, its main owner included. MUT-704: a new invite is checked against the creator's
+ * plan (`billing/owner-cap.ts`, passed in as `planCap`); with none (flag off, a creator with no plan row, an
+ * operator's firm) and for an accept or an operator grant, it is the legacy cap.
+ */
+export function ownerCapOf(_organization: InviteProfile, planCap: number | null = null): number {
+  return planCap ?? MAX_PROFILE_OWNERS;
 }
 
 /** A PENDING CO_OWNER invite holds its seat until it is accepted, declined, cancelled or expires. */
@@ -103,6 +106,8 @@ export interface OwnerInviteFacts {
   /** The profile's invites (any state). */
   invites: readonly Pick<OwnerInviteRecord, 'id' | 'kind' | 'status' | 'expiresAt' | 'inviteEmail'>[];
   at: Date;
+  /** MUT-704: the creator's plan cap (`ownerCapForPlan`); absent or null is the legacy cap. */
+  planCap?: number | null | undefined;
 }
 
 /** Why an invite is refused (AC1–AC3), checked under the row lock before any write, or null. */
@@ -121,7 +126,7 @@ export function ownerInviteRefusal(facts: OwnerInviteFacts): OwnerInviteRefusal 
   if (invitee?.role) return { kind: 'role_conflict', role: invitee.role };
   if (invitee?.status === 'DISABLED') return { kind: 'user_disabled' };
   if (facts.invites.some((i) => i.inviteEmail === email && holdsSeat(i, at))) return { kind: 'already_invited' };
-  const limit = ownerCapOf(organization);
+  const limit = ownerCapOf(organization, facts.planCap ?? null);
   const used = seatsUsed(facts.ownerCount, facts.invites, at);
   return used >= limit ? { kind: 'limit', count: used, limit } : null;
 }

@@ -4249,6 +4249,8 @@ export interface CreateOwnerInviteInput {
   tokenDigest: string;
   at: Date;
   expiresAt: Date;
+  /** MUT-704: the most owners the creator's plan allows (`ownerCapForPlan`); absent or null is the legacy cap. */
+  planCap?: number | null | undefined;
   /** Written in the invite's transaction. */
   auditFor(invite: OwnerInviteRecord): AuditEventInput[];
 }
