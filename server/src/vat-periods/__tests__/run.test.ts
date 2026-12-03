@@ -263,3 +263,52 @@ describe('runVatPeriodSweep: the follow-up', () => {
     expect(await w.sweep(at(2026, 3, 9))).toMatchObject({ followUps: 0 });
   });
 });
+
+describe('runVatPeriodSweep: owner-set rhythm without an accountant (MUT-603, ADR-382)', () => {
+  async function ownerOnly(w: World, kind: VatPeriodKind, setBy: 'OWNER' | 'OWNER_UNSURE' = 'OWNER') {
+    const { user, personalOrganization } = await w.store.users.create(userInput('solo'));
+    await w.store.vatPeriods.setOwnerRhythm({ organizationId: personalOrganization.id, kind, setBy, recordsDueDay: 20, userId: user.id, at: at(2026, 1, 4) });
+    return { organizationId: personalOrganization.id, ownerEmail: user.email };
+  }
+
+  it('records the period that ended and mails nobody', async () => {
+    const w = world();
+    const c = await ownerOnly(w, 'BIMONTHLY');
+    expect(await w.sweep(at(2026, 3, 1))).toMatchObject({ looked: 1, announced: 1, digests: 0 });
+    expect(w.mail.sent).toHaveLength(0);
+    expect(await w.store.vatPeriods.recordOf(c.organizationId, '2026-B1')).toMatchObject({ state: 'OPEN' });
+  });
+
+  it('is idempotent, and sends no follow-up five days later', async () => {
+    const w = world();
+    await ownerOnly(w, 'MONTHLY');
+    await w.sweep(at(2026, 3, 1));
+    expect(await w.sweep(at(2026, 3, 1, 15))).toMatchObject({ announced: 0 });
+    expect(await w.sweep(new Date(at(2026, 3, 1).getTime() + 6 * DAY))).toMatchObject({ followUps: 0 });
+    expect(w.mail.sent).toHaveLength(0);
+  });
+
+  it('"Not sure" brings nothing in: no rhythm, no record', async () => {
+    const w = world();
+    const c = await ownerOnly(w, 'NONE', 'OWNER_UNSURE');
+    expect(await w.sweep(at(2026, 3, 1))).toMatchObject({ looked: 0, announced: 0 });
+    expect(await w.store.vatPeriods.latestOf([c.organizationId])).toEqual(new Map());
+  });
+
+  it('a profile with an accountant is mailed exactly as before, whoever set the rhythm', async () => {
+    const w = world();
+    const c = await client(w, { dealer: 'LICENSED' });
+    await w.sweep(at(2026, 3, 1));
+    expect(w.mail.of('vat-period-client', c.ownerEmail)).toHaveLength(1);
+    expect(w.mail.of('vat-period-accountant-digest')).toHaveLength(1);
+  });
+
+  it('the owner can no longer overwrite once the accountant chose; the accountant overwrites the owner', async () => {
+    const w = world();
+    const c = await client(w, { dealer: 'LICENSED' });
+    expect(await w.store.vatPeriods.setOwnerRhythm({ organizationId: c.organizationId, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: c.ownerId, at: at(2026, 1, 5) })).toBe('ok');
+    await w.store.vatPeriods.setKind({ organizationId: c.organizationId, kind: 'YEARLY', userId: c.accountant.id, at: at(2026, 1, 6) });
+    expect(await w.store.vatPeriods.setOwnerRhythm({ organizationId: c.organizationId, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: c.ownerId, at: at(2026, 1, 7) })).toBe('set_by_accountant');
+    expect(await w.store.vatPeriods.rhythmOf(c.organizationId)).toMatchObject({ kind: 'YEARLY', setBy: 'ACCOUNTANT' });
+  });
+});

@@ -9,12 +9,16 @@ import type { VatPeriod, VatPeriodKind } from './types.js';
  * MUT-782 (ADR-343): the daily VAT period sweep, shaped like MUT-767's unclaimed sweep (keyset pages, a per-run cap, a
  * try/catch per profile, mail idempotency keys, one digest per accountant per day, counts only in the logs).
  *
- *   for each profile with an ACTIVE accountant and a claimed, live owner (pages of `batch`):
+ *   for each profile with a claimed, live owner and an ACTIVE accountant or an owner-set rhythm (pages of `batch`):
  *     kind  = the accountant's choice, else the dealer type's default, else none   ──► none: stop
  *     period = the latest period that ended before today (the profile's own zone)
  *     ended within `announceWindowDays`  ──► announce (insert once): mail every owner; count it for each accountant
  *     else, the latest period still OPEN or MORE_NEEDED whose follow-up is due ──► one reminder to every owner
  *   then ONE digest per accountant (at most one a UTC day): how many of their clients' periods were announced today
+ *
+ * MUT-603 (ADR-382): a profile with no ACTIVE accountant is here only because its owner set the rhythm. Its period is
+ * recorded the same way (the phone and the portal read it from period-status), but nothing is mailed: no announcement,
+ * no follow-up, no digest. The mail is the accountant's channel.
  *
  * `announce` is the idempotency: the unique (profile, period) row is inserted by exactly one run, so a second run, or
  * two racing ones, mail nothing twice. A failed mail is not retried that day; the follow-up covers it.
@@ -104,6 +108,7 @@ async function sweepOne(options: VatPeriodSweepOptions, target: VatSweepTarget, 
     const inserted = await store.vatPeriods.announce({ organizationId: target.organizationId, periodKey: ended.key, at: now, followUpDueAt, audit: [audit(target.organizationId, 'vat_period.announced', ended.key)] });
     if (inserted) {
       summary.announced += 1;
+      if (target.accountants.length === 0) return;
       await mailOwners(options, target, ended, periods.dueDate(ended), false, `vat-period:${target.organizationId}:${ended.key}`);
       for (const accountant of target.accountants) {
         const tally = tallies.get(accountant.userId) ?? { person: accountant, ended: 0 };
@@ -113,6 +118,7 @@ async function sweepOne(options: VatPeriodSweepOptions, target: VatSweepTarget, 
       return;
     }
   }
+  if (target.accountants.length === 0) return;
   if (!latest || (latest.state !== 'OPEN' && latest.state !== 'MORE_NEEDED') || latest.followUpDueAt === null || latest.followUpDueAt.getTime() > now.getTime() + VAT_PERIOD_POLICY.followUpGraceMinutes * MINUTE_MS || latest.followUpSentAt !== null) return;
   const period = periods.fromKey(latest.periodKey);
   if (!period) return;

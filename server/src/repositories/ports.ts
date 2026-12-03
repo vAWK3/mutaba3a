@@ -13,6 +13,8 @@ import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
+import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
@@ -3386,6 +3388,8 @@ export interface LedgerStore {
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
   vatPeriods: VatPeriodRepository;
+  /** MUT-603 (ADR-382, ADR-383): soft-ask state, reminder preferences and the counts the reminders read. */
+  reminders: ReminderRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
@@ -6357,7 +6361,11 @@ export interface VatSweepPerson {
   locale: UserLocale;
 }
 
-/** A profile with at least one ACTIVE accountant and a claimed, live owner: what the daily sweep walks. */
+/**
+ * A profile with a claimed, live owner and either at least one ACTIVE accountant or a rhythm its owner set (MUT-603,
+ * ADR-382): what the daily sweep walks. With no accountant (`accountants` empty) the sweep records the period and mails
+ * nothing: the phone and the portal carry it.
+ */
 export interface VatSweepTarget {
   organizationId: string;
   name: string;
@@ -6375,10 +6383,26 @@ export interface VatSweepTarget {
 /** One client profile as the accountant's desk reads it: what it files, and where its latest period stands. */
 export interface VatClientView {
   chosenKind: VatPeriodKind | null;
+  /** MUT-603: who set the rhythm (null with no setting) and the owner's records day (null = 15). */
+  setBy: VatPeriodSetBy | null;
+  recordsDueDay: number | null;
   dealerType: DealerType | null;
   country: string | null;
   latest: VatPeriodRecord | null;
 }
+
+/** MUT-603 (ADR-382): who set a profile's rhythm. OWNER_UNSURE is the owner's "Not sure": stored as kind NONE, read as no choice. */
+export type VatPeriodSetBy = 'ACCOUNTANT' | 'OWNER' | 'OWNER_UNSURE';
+
+/** MUT-603: a profile's stored rhythm, as set. */
+export interface VatRhythm {
+  kind: VatPeriodKind;
+  setBy: VatPeriodSetBy;
+  recordsDueDay: number | null;
+  updatedAt: Date;
+}
+
+export type SetOwnerRhythmResult = 'ok' | 'set_by_accountant';
 
 export type VatDoneResult = 'done' | 'unchanged' | 'not_found' | 'state';
 export type VatReviewResult = 'ok' | 'not_found' | 'state';
@@ -6386,7 +6410,14 @@ export type VatReviewResult = 'ok' | 'not_found' | 'state';
 export interface VatPeriodRepository {
   /** The accountant's chosen period kind for this profile; null when none was chosen. */
   settingOf(organizationId: string): Promise<VatPeriodKind | null>;
-  /** Sets the chosen kind (an upsert) and writes `audit` in the same transaction. */
+  /** MUT-603: the stored rhythm; null when nobody set one. */
+  rhythmOf(organizationId: string): Promise<VatRhythm | null>;
+  /**
+   * MUT-603 (ADR-382): the owner's rhythm (an upsert, `setBy` OWNER or OWNER_UNSURE). Refused, writing nothing, while the
+   * stored row is the accountant's (`set_by_accountant`): the accountant's choice wins. Writes `audit` in the same transaction.
+   */
+  setOwnerRhythm(input: { organizationId: string; kind: VatPeriodKind; setBy: 'OWNER' | 'OWNER_UNSURE'; recordsDueDay: number | null; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<SetOwnerRhythmResult>;
+  /** The accountant's choice (an upsert; `setBy` becomes ACCOUNTANT, the owner's records day stays) and writes `audit` in the same transaction. */
   setKind(input: { organizationId: string; kind: VatPeriodKind; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<void>;
   /** Profiles the daily sweep walks, in profile-id order after `after`. */
   sweepTargets(input: { limit: number; after?: string | undefined }): Promise<VatSweepTarget[]>;
@@ -6404,6 +6435,42 @@ export interface VatPeriodRepository {
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
   review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-603 (ADR-382, ADR-383): reminders: soft asks, preferences, period counts --------------------------------------
+
+/** What a period's reminder counts: never an amount (MUT-601: no money on a lock screen). */
+export interface ReminderPeriodCounts {
+  /** Live expenses dated in the period. */
+  expenses: number;
+  /** Of those, the ones with at least one receipt filed to them. */
+  withReceipt: number;
+}
+
+export interface ReminderRepository {
+  /** The person's stored prompts JSON (`users.prompts`); null for an unknown person. */
+  userPromptsOf(userId: string): Promise<unknown>;
+  /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
+  profilePromptsOf(organizationId: string): Promise<unknown>;
+  /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
+  answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date }): Promise<PromptState | null>;
+  /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
+  answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
+  /** The person's stored reminder preferences JSON (`users.reminderPrefs`). */
+  prefsOf(userId: string): Promise<unknown>;
+  /** Merges `patch` into the stored preferences under a row lock and returns them resolved. Null for an unknown person. */
+  updatePrefs(input: { userId: string; patch: ReminderPrefsPatch; at: Date }): Promise<ReminderPrefs | null>;
+  /** Counts for each period (by its bounds, inclusive): two counts per period. */
+  periodCounts(organizationId: string, periods: ReadonlyArray<{ startDate: IsoDate; endDate: IsoDate }>): Promise<ReminderPeriodCounts[]>;
+  /** The person's own unsorted captures (MUT-66 inbox). */
+  unsortedCount(userId: string): Promise<number>;
+  /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
+  overdueCustomerCount(organizationId: string, today: IsoDate): Promise<number>;
+  /**
+   * MUT-603 (plan TD-7): the person's live phone session signed in most recently; null with none. Sign-in, not last seen:
+   * every request touches `lastSeenAt`, so the phone asking would always be the latest. A new phone takes over when it signs in.
+   */
+  latestDeviceSessionId(userId: string, at: Date): Promise<string | null>;
 }
 
 // ---- MUT-308 (ADR-360): vendor bills, bill payments and their allocations ----------------------------------------

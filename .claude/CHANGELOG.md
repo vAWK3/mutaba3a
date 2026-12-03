@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
+- **Why:** the phone and the portal need one read to plan reminders from, and one place for the soft asks' limits (MUT-601).
+- **Server:** the owner's rhythm on `vat_period_settings` (`setBy`, `recordsDueDay`; the accountant's choice wins, 409 `SET_BY_ACCOUNTANT`), `PUT /v1/profiles/{id}/reporting-rhythm`; `GET /v1/profiles/{id}/period-status` (current and previous period, counts without amounts, accountant state, prompts, `schedulesReminders`, `reminderDefaults` from `REMINDERS_ENABLED`/`REMINDER_DEFAULT_SLOT`/`REMINDER_CAP_PER_*`); the prompt helper `server/src/prompts/` with `GET /v1/me/prompts`, `POST /v1/me/prompts/{key}/answer`, `POST /v1/profiles/{id}/prompts/{key}/answer`; `GET/PUT /v1/me/reminders`. The MUT-782 sweep also records periods for owner-set rhythms, without mail. The desk list reports `setBy` and `recordsDueDay`.
+- **Deviation from the ticket's AC:** no `reportingCadence` column (the plan's TD-1); `schedulesReminders` follows the newest phone sign-in, not last seen; period counts sit on each period, the profile-wide counts (unsorted, receipts to review, overdue clients) beside them.
+- **Files:** `server/prisma/schema.prisma` + migration `20261203120000_mut603_reporting_rhythm`, `server/src/prompts/policy.ts`, `server/src/reminders/{periods,prefs,settings}.ts`, `server/src/routes/{reporting-rhythm,period-status,prompts,me-reminders}.ts`, `server/src/vat-periods/run.ts`, repositories (ports, memory, prisma), `store-guard.ts`, `schemas.ts`, `app.ts`, `config.ts`, `index.ts`, OpenAPI and `src/hosted/api/schema.d.ts`.
+- **Tests:** `src/reminders/__tests__/periods.test.ts`, `src/prompts/__tests__/policy.test.ts`, `src/__tests__/routes-reminders-mut603.test.ts`, owner-only sweep cases in `src/vat-periods/__tests__/run.test.ts`, store contract cases (memory and Postgres).
+
 ## 2026-12-02 — Captcha on the phone's Create an account, server half (MUT-1045, epic MUT-579, API 1.243.0-mut1045, ADR-378 §9) — UNTESTED
 Dark behind `DEVICE_SIGNUP_CAPTCHA` (default off; refused without `DEVICE_SIGNUP` and an explicit `TURNSTILE_SECRET`). No migration. Written without running anything (code-only pass): needs the affected tests, `openapi:check` (yaml and `schema.d.ts` edited by hand) and `terraform test`.
 - **API:** `POST /v1/device-sign-in-codes` takes optional `turnstileToken`. With the switch on, a create ask (`partnerCode`) needs a passing one (action `device-signup`), checked before the address budget: 403 CHECK_FAILED otherwise. Sign-in asks never read it; with the switch off it is ignored.

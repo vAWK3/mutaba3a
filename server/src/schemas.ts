@@ -6665,13 +6665,133 @@ export const ClientVatPeriodsResponseSchema = z
         profileId: z.string().uuid(),
         /** What the client files: the accountant's choice, else the business type's default, else NONE. */
         kind: VatPeriodKindSchema,
-        /** The accountant's own choice; null follows the business type. */
+        /** The stored choice (the accountant's, or since 1.244.0-mut603 the owner's); null follows the business type. */
         chosenKind: VatPeriodKindSchema.nullable(),
+        /** MUT-603: who set it (null with no setting). OWNER_UNSURE is the owner's "Not sure" and reads as no choice. Additive since 1.244.0-mut603. */
+        setBy: z.enum(['ACCOUNTANT', 'OWNER', 'OWNER_UNSURE']).nullable(),
+        /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
+        recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
       }),
     ),
   })
   .openapi('ClientVatPeriodsResponse');
+
+// ---- MUT-603 (ADR-382, ADR-383): reporting rhythm, period status, soft asks, reminder preferences --------------------
+
+export const ReportingRhythmKindSchema = z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY', 'UNSURE']).openapi('ReportingRhythmKind');
+export const VatPeriodSetBySchema = z.enum(['ACCOUNTANT', 'OWNER', 'OWNER_UNSURE']).openapi('VatPeriodSetBy');
+
+export const SetReportingRhythmRequestSchema = z
+  .object({
+    kind: ReportingRhythmKindSchema,
+    /** The day of the month after a period when the records are due (1..28); absent keeps the stored day (15 when none). */
+    recordsDueDay: z.number().int().min(1).max(28).optional(),
+  })
+  .openapi('SetReportingRhythmRequest');
+
+export const ReportingRhythmSchema = z
+  .object({
+    /** As the owner says it: null when nobody set one; UNSURE for "Not sure". An accountant's NONE reads as null. */
+    kind: ReportingRhythmKindSchema.nullable(),
+    setBy: VatPeriodSetBySchema.nullable(),
+    /** 1..28; the default 15 when none was chosen. */
+    recordsDueDay: z.number().int().min(1).max(28),
+    /** What the reminders follow: the stored choice, else the business type's default, else NONE. */
+    effectiveKind: VatPeriodKindSchema,
+    /** False while the accountant's choice stands (the owner's PUT answers 409 SET_BY_ACCOUNTANT). */
+    editable: z.boolean(),
+  })
+  .openapi('ReportingRhythm');
+
+export const PromptStateSchema = z
+  .object({
+    timesShown: z.number().int(),
+    hiddenUntil: z.string().datetime().nullable(),
+    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']).nullable(),
+    stoppedAt: z.string().datetime().nullable(),
+    /** Show it now: not stopped, a show left, and not hidden. */
+    due: z.boolean(),
+  })
+  .openapi('PromptState');
+
+export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
+export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
+export const AnswerPromptRequestSchema = z
+  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']) })
+  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line.' });
+
+const PeriodCountsSchema = z.object({
+  expenses: z.number().int(),
+  withReceipt: z.number().int(),
+  /** Expenses of the period without a receipt, plus receipts read but not checked, plus unsorted captures (ux.md "To file"). */
+  toFile: z.number().int(),
+});
+
+export const PeriodStatusPeriodSchema = z
+  .object({
+    key: z.string().openapi({ example: '2026-B5' }),
+    kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']),
+    year: z.number().int(),
+    firstMonth: z.number().int().min(1).max(12),
+    lastMonth: z.number().int().min(1).max(12),
+    start: z.string().openapi({ example: '2026-09-01' }),
+    end: z.string().openapi({ example: '2026-10-31' }),
+    /** The owner's records day after the period, in the profile's zone; null for a yearly period. */
+    dueDate: z.string().nullable(),
+    /** Null until the daily sweep records the period (the day after it ends); the current period is always null. */
+    state: VatPeriodStateSchema.nullable(),
+    /** The accountant's note on Ask for more. */
+    note: z.string().nullable(),
+    /** How many times the accountant asked for more on this period (MUT-614 counts each ask; until then 1 while MORE_NEEDED). */
+    askedCount: z.number().int(),
+    counts: PeriodCountsSchema,
+  })
+  .openapi('PeriodStatusPeriod');
+
+export const ReminderDefaultsSchema = z
+  .object({
+    /** The slot a phone starts on before it has learned one (MUT-606). */
+    slot: z.enum(['morning', 'afternoon', 'evening']),
+    caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
+    flags: z.object({ reminders: z.boolean() }),
+  })
+  .openapi('ReminderDefaults');
+
+export const PeriodStatusResponseSchema = z
+  .object({
+    profileId: z.string().uuid(),
+    /** Null on a Personal profile, which has no rhythm and no period block. */
+    rhythm: ReportingRhythmSchema.nullable(),
+    /** Null on a Personal profile or while the rhythm is NONE / UNSURE with no business-type default. */
+    period: z.object({ current: PeriodStatusPeriodSchema.nullable(), previous: PeriodStatusPeriodSchema.nullable() }).nullable(),
+    /** Counts only, never an amount. */
+    counts: z.object({ unsorted: z.number().int(), receiptsToReview: z.number().int(), overdueClients: z.number().int() }),
+    countsAsOf: z.string().datetime(),
+    accountant: z.object({ state: z.enum(['none', 'pending', 'active']) }),
+    prompts: z.object({ rhythm: PromptStateSchema, inviteAccountant: PromptStateSchema }),
+    /** True only for the person's most recently signed-in live phone session: one phone plans the system reminders (cap per person). */
+    schedulesReminders: z.boolean(),
+    reminderDefaults: ReminderDefaultsSchema,
+  })
+  .openapi('PeriodStatusResponse');
+
+export const ReminderPrefsSchema = z
+  .object({
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
+    bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
+    daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
+  })
+  .openapi('ReminderPrefs');
+
+export const UpdateReminderPrefsRequestSchema = z
+  .object({
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
+    bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
+    daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
+  })
+  .strict()
+  .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
 
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
