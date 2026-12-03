@@ -1,6 +1,6 @@
 app: portal
 area: payroll
-title: Payroll files: employees, documents, upload links and payslips (epic MUT-989)
+title: "Payroll files: employees, documents, upload links and payslips (epic MUT-989)"
 tier: secondary
 # MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): the owner's Employees, from You › Profiles, behind the server's
 # PAYROLL flag. In-memory API (qa/support/payrollApi.ts). Later tickets of the epic add their features to this file:

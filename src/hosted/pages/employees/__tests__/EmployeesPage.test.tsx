@@ -222,7 +222,7 @@ describe('documents and payslips', () => {
   });
 
   it('refuses a file of the wrong type before any request', async () => {
-    const { user, stub } = portal({ path: `/p/${ORG_A}/you/employees?employee=${EMPLOYEE_ID}` });
+    const { stub } = portal({ path: `/p/${ORG_A}/you/employees?employee=${EMPLOYEE_ID}` });
     const drawer = await screen.findByRole('dialog', { name: 'Samer Haddad' });
     const row = await within(drawer).findByTestId('item-il.id_card');
     const input = within(row).getByLabelText('Upload ID card', { selector: 'input' });
