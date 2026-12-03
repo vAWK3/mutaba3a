@@ -99,6 +99,8 @@ import { BILLING_GIFT_ROUTES, billingGiftRoutes } from './routes/billing-gift.js
 import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, billingStarterRoutes } from './routes/billing-starter.js';
 import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES, plansRoutes } from './routes/plans.js';
 import { adminUserRoutes } from './routes/admin-users.js';
+import { SecurityAlerts } from './security/attack-alerts.js';
+import { adminSecurityRoutes } from './routes/admin-security.js';
 import { agentAuditFor } from './oauth/audit.js';
 import { OAuthService } from './oauth/service.js';
 import { fetchClientMetadata, type CimdFetchResult } from './oauth/trust.js';
@@ -218,6 +220,10 @@ export interface AppDependencies {
   twoFactorKeys?: TwoFactorKeys;
   /** MUT-710 (D5): the per-person budget for emailed two-step codes (10 an hour). Absent = that default, in process. */
   twoFactorMailLimiter?: RateLimiter;
+  /** MUT-1151 (ADR-420): failed sign-ins per 10 minutes that open an incident (per IP, site-wide); absent = ATTACK_POLICY. */
+  attackThresholds?: { ipFailures?: number; siteFailures?: number };
+  /** MUT-1151: the attack detector, built by the app when absent (index.ts passes it so the hourly prune reaches it). */
+  securityAlerts?: SecurityAlerts;
   /** Sign-in lockout state (in process, one instance until TD-017). */
   signInThrottle?: SignInThrottle;
   /** Per-IP sign-in attempt budget. */
@@ -592,7 +598,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.268.0-mut1075';
+export const API_VERSION = '1.280.0-mut710';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -758,6 +764,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-324 review: the same for TermsStatus. Me.terms is nullable; the accept route's 200 is not.
   app.openAPIRegistry.register('TermsStatus', TermsStatusSchema);
   app.route('/', healthRoutes(store, deps.version, reporter.enabled));
+  // MUT-1151 (ADR-420): attack alerts to the person, burst counting and incident records, on the base store.
+  const securityAlerts =
+    deps.securityAlerts ??
+    new SecurityAlerts({ store, mailer, logger: deps.logger, pepper: sessions.pepper, settings: sessions, portalOrigin: sessions.portalOrigin ?? null, ...(deps.attackThresholds ? { thresholds: deps.attackThresholds } : {}) });
   // MUT-710 (ADR-274): the second step, shared by every sign-in route and setup links.
   const twoFactor = new TwoFactorFlow({
     keys: deps.twoFactorKeys ?? new TwoFactorKeys(`pepper:${sessions.pepper}`),
@@ -766,6 +776,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     logger: deps.logger,
     mailLimiter: deps.twoFactorMailLimiter ?? new SlidingWindowRateLimiter(10, 3_600_000),
     settings: sessions,
+    alerts: securityAlerts,
   });
   app.route(
     '/',
@@ -928,7 +939,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     receiptsLibrary: deps.receiptsLibrary ?? false,
     logger: deps.logger,
     // MUT-571/572: hosted only, like the PDF.
-    taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store } : null,
+    taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,
     // MUT-736: whether a paid plan can be bought here (the Upgrade on a PLAN_LIMIT refusal).
     planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway),
@@ -1121,7 +1132,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? new SlidingWindowRateLimiter(PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
-  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer }));
+  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts }));
+  // MUT-1151 (ADR-420): the incident register and the two-step coverage list.
+  app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
   app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup }));
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses

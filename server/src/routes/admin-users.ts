@@ -17,6 +17,7 @@ import { personalProfileFor, profileOwnerOf } from '../personal-profile.js';
 import type { Logger } from '../logger.js';
 import type { Mailer } from '../email/ports.js';
 import { authLog } from '../observability/auth-log.js';
+import type { SecurityAlerts } from '../security/attack-alerts.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
@@ -72,6 +73,8 @@ export interface AdminUserOptions {
   onGranted?: FeatureActionOptions['onGranted'];
   /** MUT-710 (D9): mails the "two-step sign-in was reset" notice. Absent = no notice. */
   mailer?: Mailer;
+  /** MUT-1151 (ADR-420): the reset is an in-app alert and an incident record. Absent = neither. */
+  alerts?: SecurityAlerts;
 }
 
 const adminErrors = {
@@ -659,6 +662,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
       if (!state || !(await store.twoFactor.disable(userId, c.get('now')(), rows))) throw new ApiError('CONFLICT', 'Two-step sign-in is off for this person', { reason: 'TWO_FACTOR_OFF' });
       const { revoked } = await accounts.revokeSessions(userId, ctxOf(c));
       authLog(logger, { kind: 'two_factor.reset_by_operator', userId, method: state.method, requestId: c.get('requestId') });
+      await options.alerts?.twoFactorOff(c, user, 'operator');
       if (options.mailer) {
         try {
           await options.mailer.send({ to: user.email, template: 'two-factor-changed', locale: user.locale, vars: { change: 'reset', method: state.method, signInLink: `${setupLinkOrigin(sessions.portalOrigin, c.req.url).replace(/\/+$/, '')}/` }, idempotencyKey: `two-factor-reset:${userId}:${c.get('requestId')}` });

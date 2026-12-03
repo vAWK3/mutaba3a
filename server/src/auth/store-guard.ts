@@ -189,6 +189,21 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
   consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
+  // own alerts; incidents are the operator's.
+  security: {
+    recordDevice: 'operator',
+    countFailure: 'operator',
+    addAlert: 'operator',
+    mailedSince: 'operator',
+    markMailed: 'operator',
+    unseenAlerts: 'sessionOnly',
+    markSeen: 'sessionOnly',
+    openIncident: 'operator',
+    listIncidents: 'operator',
+    closeIncident: 'operator',
+    prune: 'operator',
+  },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {
@@ -241,6 +256,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordCodeSent: 'sessionOnly',
     pruneChallenges: 'operator',
     ownsIssuingProfile: 'sessionOnly',
+    issuingOwnersWithoutTwoFactor: 'operator',
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },

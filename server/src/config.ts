@@ -133,6 +133,9 @@ const envSchema = z.object({
    * sign-in, for people who turned it on, does not depend on it.
    */
   TWO_FACTOR_ISSUING_GATE_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // MUT-1151 (ADR-420): failed sign-ins in 10 minutes that open a credential-stuffing incident and page the operator.
+  ATTACK_IP_FAILURES: z.coerce.number().int().min(5).max(10_000).default(30),
+  ATTACK_SITE_FAILURES: z.coerce.number().int().min(20).max(100_000).default(200),
   /**
    * MUT-736 (ADR-282): every business profile issues invoices, receipts and credit notes, with no operator grant; /v1/me
    * names `invoicing` in everyone's features, so shipped phone builds open issuing too. Only exactly "true" turns it

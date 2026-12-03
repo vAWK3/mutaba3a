@@ -77,6 +77,12 @@ run "sink_routes_only_the_apis_auth_events" {
     condition     = strcontains(google_logging_project_sink.auth_events.filter, "resource.type=\"cloud_run_revision\"")
     error_message = "Pinned to Cloud Run revisions."
   }
+
+  # MUT-1151 (MUT-710 a): nothing switches the record off.
+  assert {
+    condition     = google_logging_project_sink.auth_events.disabled != true
+    error_message = "The sink is never disabled: the 12-month record must keep every line."
+  }
 }
 
 run "lock_is_a_switch" {

@@ -339,3 +339,55 @@ resource "google_monitoring_alert_policy" "stripe" {
 
   notification_channels = local.alert_channels
 }
+
+# MUT-1151 (ADR-420, SHAAM security appendix §20 and §9–11): the operator hears of an attack at once. The API logs one
+# `security.attack_suspected` auth_event when failed sign-ins in a 10-minute window cross ATTACK_IP_FAILURES from one IP
+# or ATTACK_SITE_FAILURES site-wide (counted in Postgres across instances; it also opens a security_incidents row), and
+# one `tax_authority.token_refresh_failed` line whose outcome says the Tax Authority refused the refresh (the consent is
+# gone, or the token was misused). Always on where alerting is: the incident procedure starts from these mails.
+locals {
+  security_auth_events = "${local.stripe_api_logs} AND jsonPayload.event=\"auth_event\""
+  security_alerts = {
+    attack = {
+      display_name = "Sign-in attack suspected"
+      severity     = "CRITICAL"
+      filter       = "${local.security_auth_events} AND jsonPayload.kind=\"security.attack_suspected\""
+      doc          = "Failed sign-ins crossed the burst threshold in a 10-minute window (`outcome` is `ip:<count>` or `site:<count>`). An incident row is open: `npm run security:incidents -- --open`. Follow docs/operations/incident-procedure.md: contain, keep the evidence (the auth-events bucket), and notify the Tax Authority at once (lakohot-bt@taxes.gov.il) if any account that issues through it may be reached."
+    }
+    refresh_refused = {
+      display_name = "Tax Authority refused a token refresh"
+      severity     = "ERROR"
+      filter       = "${local.security_auth_events} AND jsonPayload.kind=\"tax_authority.token_refresh_failed\" AND jsonPayload.outcome=(\"invalid_grant\" OR \"400\" OR \"401\" OR \"403\")"
+      doc          = "The Tax Authority refused to refresh a profile's token: the owner withdrew consent, or the token was misused. The profile's owners were mailed; an incident row is open (`npm run security:incidents -- --open`). Follow docs/operations/incident-procedure.md; if misuse can't be ruled out, notify the Tax Authority at once (lakohot-bt@taxes.gov.il)."
+    }
+  }
+}
+
+resource "google_monitoring_alert_policy" "security" {
+  for_each     = local.alerting_enabled ? local.security_alerts : {}
+  project      = var.project_id
+  display_name = each.value.display_name
+  combiner     = "OR"
+  severity     = each.value.severity
+
+  conditions {
+    display_name = each.value.display_name
+    condition_matched_log {
+      filter = each.value.filter
+    }
+  }
+
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "1800s"
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = each.value.doc
+  }
+
+  notification_channels = local.alert_channels
+}

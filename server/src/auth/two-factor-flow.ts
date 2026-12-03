@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { authLog, type AuthEventKind } from '../observability/auth-log.js';
 import type { RateLimiter } from '../rate-limit.js';
+import type { SecurityAlerts } from '../security/attack-alerts.js';
 import type { JsonObject, LedgerStore, TwoFactorChallengeRecord, TwoFactorFirstStep, TwoFactorPurpose, TwoFactorRecord, UserRecord } from '../repositories/ports.js';
 import type { AppEnv } from './middleware.js';
 import { requestClientIp, type RequestPathSettings, type SessionKind } from './sessions.js';
@@ -40,6 +41,8 @@ export interface TwoFactorFlowOptions {
   /** D5: emailed codes a person can be sent, across challenges (10 an hour). */
   mailLimiter: RateLimiter;
   settings: RequestPathSettings;
+  /** MUT-1151 (ADR-420): attack alerts to the person and incident records. Absent = none (unit tests of the flow). */
+  alerts?: SecurityAlerts;
 }
 
 export interface ChallengeOptions {
@@ -84,6 +87,11 @@ export class TwoFactorFlow {
 
   get keys(): TwoFactorKeys {
     return this.options.keys;
+  }
+
+  /** MUT-1151: the attack detector every sign-in route reaches through the flow it already holds. */
+  get alerts(): SecurityAlerts | null {
+    return this.options.alerts ?? null;
   }
 
   /** The person's two-step sign-in, or null when it is off. */
@@ -236,6 +244,11 @@ export class TwoFactorFlow {
     const user = await store.users.getById(challenge.userId);
     if (user) await auditPerson(c, store, user, 'user.two_factor_failed', { method, purpose: challenge.purpose });
     this.log(c, 'two_factor.failed', challenge.userId, { method, outcome: triesLeft === 0 ? 'too_many_tries' : 'wrong' });
+    // MUT-1151: three wrong second steps in the person's window, or a lockout, tell them (the password was right).
+    if (user && this.options.alerts && challenge.purpose !== 'enrol') {
+      const failures = (await store.twoFactor.get(challenge.userId))?.failures ?? 0;
+      await this.options.alerts.secondStepFailed(c, user, failures, lockedUntil !== null);
+    }
     if (lockedUntil) {
       if (user) await auditPerson(c, store, user, 'user.locked_out', { method: 'two_factor' });
       this.log(c, 'two_factor.locked_out', challenge.userId, { method });

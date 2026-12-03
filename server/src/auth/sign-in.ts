@@ -263,6 +263,8 @@ export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, 
   const logged = { method: audit.method, sessionKind: audit.sessionKind, emailKey: authEmailKey(deps.pepper, key) };
   deps.twoFactor.log(c, 'sign_in.failed', user?.id ?? null, logged);
   if (lockUntil) deps.twoFactor.log(c, 'sign_in.locked_out', user?.id ?? null, logged);
+  // MUT-1151 (ADR-420): bursts per IP and site-wide, and a lockout told to the person.
+  await deps.twoFactor.alerts?.signInFailed(c, { user, lockedUntil: lockUntil ?? null, method: audit.method });
   if (!user) return;
   await deps.store.users.recordFailedSignIn(user.id, now, lockUntil);
   if (lockUntil) await auditToMembers(c, deps.store, user, 'user.locked_out', audit);
@@ -346,6 +348,8 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   const signedIn = (await store.users.recordSignIn(user.id, now)) ?? user;
   await auditToMembers(c, store, signedIn, 'user.signed_in', audit);
   deps.twoFactor.log(c, 'sign_in.succeeded', user.id, { method: audit.method, sessionKind: audit.sessionKind, ...(audit.twoFactor ? { outcome: `two_factor:${audit.twoFactor}` } : {}) });
+  // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
+  await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);
   return { user: signedIn, token, session };
 }
 

@@ -599,6 +599,91 @@ export interface TwoFactorRepository {
    * has issuer details or a Tax Authority connection; then two-step sign-in can't be turned off.
    */
   ownsIssuingProfile(userId: string): Promise<boolean>;
+  /**
+   * MUT-1151 (ADR-420, MUT-710 d): the people who own an issuing profile (as `ownsIssuingProfile`) and have two-step
+   * sign-in off: the operator's list before TWO_FACTOR_ISSUING_GATE_ENABLED goes on. Sorted by email.
+   */
+  issuingOwnersWithoutTwoFactor(): Promise<Array<{ userId: string; email: string }>>;
+}
+
+// ---- MUT-1151 (ADR-420): attack alerts and the incident register -----------------------------------------------
+
+export type SecurityAlertKind =
+  | 'locked_out'
+  | 'two_factor_failed'
+  | 'new_device'
+  | 'two_factor_off'
+  | 'two_factor_reset'
+  | 'tax_authority_connected'
+  | 'tax_authority_disconnected'
+  | 'tax_authority_refresh_refused';
+
+export interface SecurityAlertRecord {
+  id: string;
+  userId: string;
+  kind: SecurityAlertKind;
+  profileId: string | null;
+  /** What the line shows: the device's label, the profile's name. Never an address, code or token. */
+  details: { device?: string; profileName?: string };
+  createdAt: Date;
+  mailedAt: Date | null;
+  seenAt: Date | null;
+}
+
+export type SecurityIncidentSeverity = 'low' | 'medium' | 'high';
+
+export interface SecurityIncidentRecord {
+  id: string;
+  kind: string;
+  severity: SecurityIncidentSeverity;
+  dedupeKey: string;
+  subjectUserId: string | null;
+  profileId: string | null;
+  details: JsonObject;
+  openedAt: Date;
+  closedAt: Date | null;
+  closedNote: string | null;
+}
+
+export interface OpenSecurityIncidentInput {
+  kind: string;
+  severity: SecurityIncidentSeverity;
+  /** Kind + subject + window: a second open with the same key is a no-op. */
+  dedupeKey: string;
+  subjectUserId?: string | null;
+  profileId?: string | null;
+  details: JsonObject;
+  at: Date;
+}
+
+/**
+ * MUT-1151 (ADR-420): what the attack detector keeps. Server-only (the detector runs beneath the guard, like sign-in);
+ * the person reads and dismisses their own alerts (sessionOnly), the operator reads and closes incidents.
+ */
+export interface SecurityRepository {
+  /**
+   * Records a sign-in from this device digest: 'first' when the person had no device at all (the first sign-in ever
+   * stays quiet), 'new' when the digest is new to an account that had others, 'known' otherwise (lastSeenAt moves).
+   */
+  recordDevice(userId: string, deviceDigest: string, at: Date): Promise<'first' | 'new' | 'known'>;
+  /** Adds one failure to the (scope, key, window) counter and returns the count after it. Atomic across instances. */
+  countFailure(scope: 'ip' | 'site', key: string, windowStart: Date): Promise<number>;
+  addAlert(input: { userId: string; kind: SecurityAlertKind; profileId: string | null; details: SecurityAlertRecord['details']; at: Date }): Promise<SecurityAlertRecord>;
+  /** True when an alert of this kind was mailed to the person at or after `since` (one mail per kind per hour). */
+  mailedSince(userId: string, kind: SecurityAlertKind, since: Date): Promise<boolean>;
+  markMailed(id: string, at: Date): Promise<void>;
+  /** The person's unseen alerts, newest first. */
+  unseenAlerts(userId: string, limit: number): Promise<SecurityAlertRecord[]>;
+  /** Marks every unseen alert created at or before `through` seen. Returns how many. */
+  markSeen(userId: string, through: Date, at: Date): Promise<number>;
+  /** Opens an incident unless one with the same dedupe key exists. */
+  openIncident(input: OpenSecurityIncidentInput): Promise<{ incident: SecurityIncidentRecord; created: boolean }>;
+  /** Newest first. `open`: only those not closed. */
+  listIncidents(filter: { open?: boolean; limit: number }): Promise<SecurityIncidentRecord[]>;
+  /** Closes an open incident; null when it doesn't exist, the record as it stands when already closed. */
+  closeIncident(id: string, note: string, at: Date): Promise<SecurityIncidentRecord | null>;
+  /** Hourly: failure windows before `windowsBefore`, alerts seen before `seenBefore`, devices not seen since `devicesBefore`. */
+  prune(cutoffs: { windowsBefore: Date; seenBefore: Date; devicesBefore: Date }): Promise<void>;
 }
 
 export type MalafatSignInOutcome = 'signed_in' | 'needs_consent' | 'needs_link';
@@ -3489,6 +3574,8 @@ export interface LedgerStore {
   signInCodes: SignInCodeRepository;
   /** MUT-710 (ADR-274): two-step sign-in. */
   twoFactor: TwoFactorRepository;
+  /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows and the incident register. */
+  security: SecurityRepository;
   /** MUT-433: per-user feature flags; `/v1/me` reads the person's own (sessionOnly), only the operator writes them. */
   features: FeaturesRepository;
   /** MUT-580 (ADR-374): partner links and referrals. The partner reads his own link and counts; the rest is the server's and the operator's. */
