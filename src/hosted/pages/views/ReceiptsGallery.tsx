@@ -13,7 +13,9 @@ import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
 import { useReceiptCounts, useReceipts, useReceiptsAvailability, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
+import { ReceiptEmailStrip } from '../../components/ReceiptEmailStrip';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
+import { useIsLocalMode } from '../../session/mode';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import type { HostedProfile } from '../../api/client';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
@@ -62,6 +64,7 @@ export function ReceiptsGallery({ search, setSearch }: ReceiptsGalleryProps) {
 function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const profile = useProfile();
   const { writable } = useWriteGate();
+  const local = useIsLocalMode();
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const status: ReceiptStatusFilter = search.status ?? DEFAULT_RECEIPT_STATUS;
@@ -148,6 +151,8 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
       {fileInput}
       {/* MUT-731 (wireframe 2): Starter's scans used up; the expense can still be added by hand. */}
       {uploads.planLimit && <PlanLimitNotice limit={uploads.planLimit} onByHand={uploads.byHand} onContinue={uploads.continueWithGift} continuing={uploads.acceptingGift} />}
+      {/* MUT-1075: the door to receipts by email, where the server has it on and the plan includes it */}
+      {!local && <ReceiptEmailStrip />}
       <div className="hp-receipts-bar">
         <SegmentedTabs<ReceiptStatusFilter>
           options={options}

@@ -2824,3 +2824,33 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-checkin-days button[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
 .hp-checkin-offer { padding: var(--space-4); }
 .hp-checkin-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+
+/* ---------- Receipts by email (MUT-1075, layout B). Logical properties only; Arabic mirrors. ---------- */
+.hp-email-strip { margin: 0 0 var(--space-4); border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); }
+.hp-email-strip-button { display: flex; width: 100%; min-height: 44px; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--text-label); text-align: start; cursor: pointer; border-radius: inherit; }
+.hp-email-strip-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-email-strip-card .hp-email-strip-button { flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-4); }
+.hp-email-strip-card small { color: var(--muted); }
+.hp-email-strip-near, .hp-email-strip-cap, .hp-email-strip-held { background: var(--m-butter); color: var(--m-butter-ink); border-color: transparent; }
+.hp-email-strip-near .hp-email-strip-button, .hp-email-strip-cap .hp-email-strip-button, .hp-email-strip-held .hp-email-strip-button, .hp-email-strip-gmail .hp-email-strip-button { color: inherit; }
+.hp-email-strip-gmail { background: var(--m-lavender); color: var(--m-lavender-ink); border-color: transparent; }
+.hp-email-in-section { display: flex; flex-direction: column; gap: var(--space-3); margin-block-end: var(--space-5); }
+.hp-email-in-heading { margin: 0; font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--text-secondary); }
+.hp-email-in-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-email-in-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-email-in-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.hp-email-in-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-email-in-address, .hp-email-in-subject { min-width: 0; overflow-wrap: anywhere; }
+.hp-email-in-sub { color: var(--muted); font-size: var(--text-label); }
+.hp-email-in-chip { font-size: var(--text-micro); font-weight: var(--weight-medium); padding: 0 var(--space-2); border-radius: var(--radius-pill); }
+.hp-email-in-chip-ok { background: var(--m-mint); color: var(--m-mint-ink); }
+.hp-email-in-chip-wait { background: var(--m-lavender); color: var(--m-lavender-ink); }
+.hp-email-in-chip-warn { background: var(--m-butter); color: var(--m-butter-ink); }
+.hp-email-in-outcome { font-size: var(--text-label); color: var(--text-secondary); }
+.hp-email-in-outcome-held { color: var(--m-butter-ink); }
+.hp-email-in-note { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-email-in-problem { color: var(--error); }
+.hp-email-in-add { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-email-in-add-actions { display: flex; gap: var(--space-2); }
+.hp-email-in-gmail { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--m-lavender); color: var(--m-lavender-ink); margin-block-end: var(--space-4); }
+.hp-receipt-from { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }

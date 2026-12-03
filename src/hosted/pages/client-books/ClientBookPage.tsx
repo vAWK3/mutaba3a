@@ -12,6 +12,8 @@ import { EntriesTable, deskRow, type EntryRow } from '../../components/EntriesTa
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { isClientGone, useClientBooks, useClientCategories, useClientEntries, useClientInvoices, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
+import { ReceiptEmailDrawer } from '../../components/ReceiptEmailDrawer';
+import { useReceiptEmail } from '../../data/receiptEmailQueries';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientReceiptPane } from './ClientReceiptPane';
 import {
@@ -148,6 +150,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </h1>
         <p className="hp-read-only-line">{t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })}</p>
+        <ClientReceiptEmail profileId={profileId} profileName={client.name} />
       </header>
 
       <div className="hp-client-book-body">
@@ -285,5 +288,25 @@ function TypeFilter({ search, onChange }: { search: ClientBookSearch; onChange: 
         <span>{t('hosted.clientBooks.filters.withReceipt')}</span>
       </label>
     </fieldset>
+  );
+}
+
+/**
+ * MUT-1075 (MUT-1067 plan, Q-B2): the accountant's own addresses for this client, their forwards landing in the owner's To
+ * review. Shown only where the server answers (feature on, an active grant, a plan that includes it); the drawer fixes the
+ * profile and lists only the accountant's addresses.
+ */
+function ClientReceiptEmail({ profileId, profileName }: { profileId: string; profileName: string }) {
+  const { t } = useLanguage();
+  const state = useReceiptEmail(profileId);
+  const [open, setOpen] = useState(false);
+  if (!state.data?.available) return null;
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        {t('hosted.emailIn.title')}
+      </Button>
+      {open && <ReceiptEmailDrawer profileId={profileId} profileName={profileName} onClose={() => setOpen(false)} />}
+    </>
   );
 }

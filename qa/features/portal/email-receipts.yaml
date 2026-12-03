@@ -1,0 +1,101 @@
+app: portal
+area: email-receipts
+title: Receipts by email in the portal (MUT-1075, epic MUT-1067)
+tier: secondary
+# MUT-1075: the Receipts strip, its drawer (address, your addresses, Recent emails), the email source on receipts and the
+# verification link's page, over MUT-1072/1073's routes in an in-memory API (qa/support/receiptEmailApi.ts). The server's own
+# rules (senders, intake, caps) are route-tested in server/src/__tests__/routes-receipt-email*.test.ts. Behind EMAIL_RECEIPTS.
+paths:
+  - src/hosted/components/ReceiptEmailStrip.tsx
+  - src/hosted/components/ReceiptEmailDrawer.tsx
+  - src/hosted/data/receiptEmail.ts
+  - src/hosted/data/receiptEmailQueries.ts
+  - src/hosted/pages/verify-sender/**
+features:
+  - id: drawer
+    title: "The strip on Receipts opens the drawer: the address with Copy, your addresses and Recent emails; a receipt from an email says so"
+    tier: secondary
+    tickets: [MUT-1075]
+    paths:
+      - src/hosted/components/ReceiptCard.tsx
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/shell/AccountDrawers.tsx
+    steps:
+      - As a paid person with 12 of 50 emailed receipts this month, open Expenses › Receipts
+      - Look at the strip and at the two cards
+      - Press the strip
+    expect:
+      - The strip reads "Last received {date} · 12 of 50 this month" as one button
+      - The card of the receipt that came by email reads "From email"; the uploaded one does not
+      - The drawer shows receipts@mtb3a.com with Copy, the account email and the added address as Verified, and Recent emails with each email's outcome
+  - id: add-sender
+    title: Adding an address sends a link and shows it waiting; an address on another account is refused without naming it
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - Open You › Account › Receipts by email and press Add address
+      - Type a new address and press Send link
+      - Add an address that another account already receives from
+    expect:
+      - "\"Link sent to {address}\" shows and the row reads Waiting for confirmation; the add was POSTed with the profile"
+      - The second address is refused with "This address is already on another account." and nobody is named
+  - id: remove-undo
+    title: Removing an address waits for Undo; Undo keeps it; the account email has no Remove
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - Press Remove on an added address
+      - Press Undo in the toast
+    expect:
+      - The row leaves with a toast "{address} removed" and Undo, and nothing is sent yet
+      - Undo puts the row back and no DELETE was sent; the account email row has no Remove
+  - id: held-cap
+    title: At the cap the strip counts held mail and the drawer shows the day it files
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - With 50 of 50 emailed receipts and one held email, open Expenses › Receipts
+      - Press the strip
+    expect:
+      - The strip reads "1 held until {date}"
+      - The drawer's Recent emails shows "Held until {date}" on that email
+  - id: starter
+    title: On Starter there is no strip and Settings has one row, "On paid plans", with See plans
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - As a Starter person, open Expenses › Receipts, then You › Account
+      - Press the Receipts by email row
+    expect:
+      - Receipts shows no strip
+      - The row reads "On paid plans" and the drawer shows that line and See plans, nothing else
+  - id: off
+    title: Where the feature is off for the person nothing of it shows
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - With receipts by email off (the server answers 404), open Expenses › Receipts and You › Account
+    expect:
+      - There is no strip and no Receipts by email row
+  - id: verify-link
+    title: The verification link confirms in one tap; expired, used, in use and dead links each say one line
+    tier: secondary
+    tickets: [MUT-1075]
+    paths:
+      - src/hosted/router.tsx
+      - src/hosted/session/SessionBridge.tsx
+    steps:
+      - Open /verify-sender#t=<token> signed out
+      - Open a link whose address is already confirmed, one that expired, one another account confirmed first, and a dead one
+    expect:
+      - The page confirms as it opens, "Confirmed · {address} → {profile}", and the token is gone from the URL
+      - Each other state shows its own single line and no confirm
+  - id: arabic
+    title: Arabic mirrors the strip and the drawer with no horizontal overflow at 375 px
+    tier: secondary
+    tickets: [MUT-1075]
+    steps:
+      - Open Expenses › Receipts in Arabic at 375 px, then the drawer
+    expect:
+      - The page is right to left, the strip and drawer read in Arabic, and neither overflows horizontally
