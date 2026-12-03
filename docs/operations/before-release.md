@@ -501,3 +501,13 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-1004: daily check-in on the portal (API 1.256.0-mut1004)
 
 - [ ] No migration, flag or env var of its own: it follows `DAILY_CHECKIN_ENABLED` (off until MUT-616 is approved): with it off the You › Notifications group and the Home card draw nothing. `GET|PUT /v1/me/reminders/daily-checkin` now also answer `enabled`, `phones` (live phones) and `offerDue` (the portal's one-time offer: both channels off, the soft ask due, 3 days with an expense). The daily check-in mail now carries the `daily-checkin` category's one-click unsubscribe (MUT-615 wired in: `categoryCheckinUnsubscribe`) and is not sent once the person turned that category off (`MAIL_UNAVAILABLE` in the send log). Release after MUT-615, MUT-1002, MUT-616 and the MUT-602 sign-off.
+
+## MUT-986: Meta Tech Provider for accountant WhatsApp (no release step; Basel, in order, after the go)
+
+Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release; MUT-987 and MUT-1081 wait on it.
+
+- [ ] Basel: create (or pick) Barmajiyat's Meta business portfolio and start Business verification (name, address, phone, email, website, documents). Meta states no time; do this first.
+- [ ] Basel: once the app exists (engineering creates it, MUT-987), accept the Tech Provider terms in the portfolio, and submit App Review for `whatsapp_business_management` and `whatsapp_business_messaging` with one screen recording each (engineering records them).
+- [ ] Basel: optionally request access verification (raises the onboarding limit from 10 to 200 new accounts per week; not needed for a pilot).
+- [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
+- [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
