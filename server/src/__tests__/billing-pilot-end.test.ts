@@ -23,6 +23,14 @@ async function signedIn(h: Harness) {
   };
 }
 
+async function signedInAgain(h: Harness, p: { email: string; password: string }) {
+  const token = await passwordSignIn(h, p.email, p.password);
+  return {
+    billing: async () => (await read(await get(h, '/v1/billing', token))) as Loose,
+    me: async () => (await read(await get(h, '/v1/me', token))) as Loose,
+  };
+}
+
 async function business(h: Harness, token: string): Promise<string> {
   const res = await h.app.request('/v1/profiles', json({ name: 'Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, { ...withSession(token), 'idempotency-key': randomUUID() }));
   expect(res.status).toBe(201);
@@ -61,9 +69,10 @@ describe('MUT-1102 pilot grace (PILOT_END on)', () => {
     const tester = await signedIn(h);
     await pilotEnding(h, tester.id);
     h.clock.now = new Date(GRACE_ENDS);
-    const me = await tester.me();
-    for (const profile of me.profiles) expect(profile.billing.source).not.toBe('OPERATOR');
-    expect((await tester.billing()).pilotEnded).toMatchObject({ graceEndsAt: GRACE_ENDS, stage: 'grace_over' });
+    // A week on, the first session is gone: sign in again.
+    const later = await signedInAgain(h, tester);
+    for (const profile of (await later.me()).profiles) expect(profile.billing.source).not.toBe('OPERATOR');
+    expect((await later.billing()).pilotEnded).toMatchObject({ graceEndsAt: GRACE_ENDS, stage: 'grace_over' });
   });
 
   it('a revoke ends the pilot at once: no grace, and `pilotEnded` carries no grace fields', async () => {
