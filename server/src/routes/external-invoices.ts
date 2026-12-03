@@ -1,10 +1,11 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { validationError } from '../agreements/compose.js';
 import { bodyLimit } from 'hono/body-limit';
 import { randomUUID } from 'node:crypto';
 import type { AppEnv } from '../auth/middleware.js';
 import { requireScope, sessionAuth } from '../auth/middleware.js';
-import { MAX_ATTACHMENT_BYTES, storageKey } from '../attachments/rules.js';
+import { isDownloadable, MAX_ATTACHMENT_BYTES, storageKey } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
 import { readExternalInvoice } from '../issuing/external-reading.js';
@@ -35,6 +36,7 @@ export interface ExternalInvoiceRouteDeps {
   storage: AttachmentStorage | null;
   ocr: OcrClient | null;
   urlTtlSeconds: number;
+  scanning?: boolean;
   issuingProfile: (c: Context<AppEnv>, write: boolean) => Promise<Organization>;
   audit: (c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) => Promise<unknown>;
 }
@@ -226,7 +228,9 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
       const x = await store.issuing.getExternal(organization.id, c.req.valid('param').externalInvoiceId);
       const file = x ? await store.attachments.getById(organization.id, x.attachmentId) : null;
       if (!x || !file) throw new ApiError('NOT_FOUND', 'No such attached invoice');
-      const signed = await files.signDownload(file.storageKey, { filename: file.filename, mimeType: file.mimeType, ttlSeconds: deps.urlTtlSeconds, now: c.get('now')(), disposition: 'inline' });
+      // MUT-56: shown only once scanned clean, pinned to the scanned version.
+      if (!isDownloadable(file, deps.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', 'The file has not been checked yet', { scanStatus: file.scanStatus ?? 'PENDING' });
+      const signed = await files.signDownload(file.storageKey, { filename: file.filename, mimeType: file.mimeType, ttlSeconds: deps.urlTtlSeconds, now: c.get('now')(), disposition: 'inline', generation: file.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString() }, 200);
     },
   );

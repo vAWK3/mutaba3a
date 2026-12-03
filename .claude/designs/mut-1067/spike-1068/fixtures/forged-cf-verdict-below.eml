@@ -1,0 +1,11 @@
+Authentication-Results: mx.cloudflare.net; dkim=none; spf=fail smtp.mailfrom=evil.example; dmarc=fail header.from=gmail.com
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com
+From: Alice <alice@gmail.com>
+To: receipts@mtb3a.com
+Subject: Fwd: invoice
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <25fb3877-4125-4378-a162-dd5dd894d22a@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+pay

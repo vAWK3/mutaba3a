@@ -1,0 +1,98 @@
+{
+  "slug": "tax-invoice",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هي الفاتورة الضريبية؟",
+    "en": "What is a tax invoice?",
+    "he": "מהי חשבונית מס?"
+  },
+  "description": {
+    "ar": "الفاتورة الضريبية تُثبت بيعًا أو خدمة مع ضريبة القيمة المضافة. ما تتضمنه ومتى تصدر وكيف تُصحَّح.",
+    "en": "A tax invoice records a sale or service with VAT. What it contains, when it is issued and how it is corrected.",
+    "he": "חשבונית מס מתעדת מכירה או שירות עם מע״מ. מה היא כוללת, מתי מוציאים אותה ואיך מתקנים אותה."
+  },
+  "lead": {
+    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص لعميله عن بيع أو خدمة، ويبيّن المبلغ وضريبة القيمة المضافة.",
+    "en": "A tax invoice is a document a licensed dealer issues to a client for a sale or service, showing the amount and the VAT.",
+    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא ללקוח בגין מכירה או שירות, ובו הסכום והמע״מ."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما تثبته",
+        "en": "What it shows",
+        "he": "מה היא מעידה"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "تثبت الفاتورة أن المبلغ مستحق، ولا تثبت أن العميل دفع. إثبات الدفع إيصال، أو فاتورة ضريبية وإيصال.",
+        "en": "It shows that an amount is owed, not that the client paid. Proof of payment is a receipt, or a tax invoice-receipt.",
+        "he": "היא מעידה שסכום מגיע, לא שהלקוח שילם. אישור תשלום הוא קבלה, או חשבונית מס קבלה."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "في «متابعة»",
+        "en": "In MTB3A",
+        "he": "ב-MTB3A"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تصدر الفاتورة من إدخال الدخل لعميل: تختار العميل وتضيف البنود وتراجع المجاميع ثم تصدر.",
+          "en": "You issue it from a client's income entry: choose the client, add the lines, check the totals and issue.",
+          "he": "מוציאים אותה מרשומת ההכנסה של לקוח: בוחרים לקוח, מוסיפים שורות, בודקים סכומים ומוציאים."
+        },
+        {
+          "ar": "لا يمكن تعديل المستند بعد إصداره. تُصحَّح الفاتورة الضريبية بإشعار دائن.",
+          "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
+          "he": "אי אפשר לערוך מסמך שהופק. חשבונית מס מתקנים בחשבונית זיכוי."
+        },
+        {
+          "ar": "قد تحتاج الفاتورة إلى رقم تخصيص. راجع «متى يلزم رقم التخصيص؟».",
+          "en": "An invoice may need an allocation number. See \"When is an allocation number required?\"",
+          "he": "ייתכן שהחשבונית תזדקק למספר הקצאה. ראו «מתי נדרש מספר הקצאה?»."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "لإصدار أول فاتورة خطوة بخطوة راجع «كيف أصدر أول فاتورة؟».",
+        "en": "To issue your first invoice step by step, see \"Issue your first invoice\".",
+        "he": "להוצאת חשבונית ראשונה צעד אחר צעד ראו «הוצאת חשבונית ראשונה»."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "allocation-number-when-required",
+    "credit-note",
+    "issue-first-invoice"
+  ]
+}

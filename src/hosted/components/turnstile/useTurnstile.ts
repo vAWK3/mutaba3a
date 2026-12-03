@@ -10,8 +10,8 @@ import type { Language } from '../../../lib/i18n/types';
  */
 
 export type TurnstileStatus = 'loading' | 'ready' | 'failed';
-/** MUT-618: `sign-in-code`, "Email me a sign-in code" on /sign-in. */
-export type TurnstileAction = 'signup' | 'recover' | 'sign-in-code';
+/** MUT-618: `sign-in-code`, "Email me a sign-in code" on /sign-in. MUT-1045: `device-signup`, the phone's /device-check. */
+export type TurnstileAction = 'signup' | 'recover' | 'sign-in-code' | 'device-signup';
 
 /** Cloudflare's published always-pass site key, when the build named none (tests). Builds always define one. */
 const TEST_SITE_KEY = '1x00000000000000000000AA';

@@ -657,6 +657,18 @@ export interface AuditRepository {
 
 export type AttachmentKind = 'INVOICE' | 'RECEIPT' | 'OTHER';
 export type AttachmentStatus = 'PENDING_UPLOAD' | 'READY';
+export type ScanStatus = 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED';
+
+/** MUT-56: the malware scan fields both file tables carry. Optional on the record types: a record without them reads as not scanned (never downloadable). */
+export interface ScanState {
+  scanStatus?: ScanStatus;
+  objectGeneration?: string | null;
+  scanAttempts?: number;
+  scanLeaseUntil?: Date | null;
+  scanQueuedAt?: Date | null;
+  scannedAt?: Date | null;
+  scanEngine?: string | null;
+}
 
 export interface CreateAttachmentInput {
   organizationId: string;
@@ -674,7 +686,7 @@ export interface CreateAttachmentInput {
   requestId: string | null;
 }
 
-export interface AttachmentRecord extends CreateAttachmentInput {
+export interface AttachmentRecord extends CreateAttachmentInput, ScanState {
   id: string;
   status: AttachmentStatus;
   createdAt: Date;
@@ -696,8 +708,61 @@ export interface AttachmentRepository {
   getById(organizationId: string, id: string): Promise<AttachmentRecord | null>;
   /** READY attachments that are not deleted, oldest first. */
   list(organizationId: string, filter: AttachmentFilter, page: PageRequest): Promise<Page<AttachmentRecord>>;
-  complete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+  /** MUT-56: `generation` is the verified object's version; the scan and every download are pinned to it. */
+  complete(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+}
+
+/** MUT-56: which table a scan row lives in. */
+export type ScanKind = 'attachment' | 'expense_receipt';
+
+/** One file the sweep has claimed (leased) to scan. */
+export interface ScanTarget {
+  kind: ScanKind;
+  id: string;
+  organizationId: string;
+  storageKey: string;
+  /** Null for a legacy row (uploaded before the scanner): the sweep pins `head`'s generation. */
+  objectGeneration: string | null;
+  /** Counting this claim. */
+  scanAttempts: number;
+  scanQueuedAt: Date;
+  filename: string;
+}
+
+export interface ScanVerdict {
+  verdict: 'CLEAN' | 'INFECTED';
+  engine: string;
+  signatures: string[];
+}
+
+export interface ScanReport {
+  attachments: Record<ScanStatus, number>;
+  expenseReceipts: Record<ScanStatus, number>;
+}
+
+export interface ScanRepository {
+  /**
+   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts), in one
+   * statement (`FOR UPDATE SKIP LOCKED`): `scanLeaseUntil = now + leaseMs`, `scanAttempts + 1`, and `scanQueuedAt` filled when
+   * still null (a row an older revision completed). Null when nothing is waiting.
+   */
+  claimNext(now: Date, leaseMs: number): Promise<ScanTarget | null>;
+  /** Fails every PENDING row (leased or not) that has used `maxAttempts` or waited longer than `maxAgeMs`, and returns them. */
+  failExhausted(now: Date, maxAttempts: number, maxAgeMs: number): Promise<ScanTarget[]>;
+  /** Stores a legacy row's pinned generation (only while it is null and the row is PENDING). */
+  pinGeneration(target: ScanTarget, generation: string): Promise<void>;
+  /**
+   * Writes the verdict only while the row is still PENDING, live and (when pinned) at that generation; false = no-op.
+   * Clears the lease.
+   */
+  applyVerdict(target: ScanTarget, generation: string, verdict: ScanVerdict, at: Date): Promise<boolean>;
+  /** PENDING → FAILED with the lease cleared; false when it was not PENDING. */
+  markFailed(target: ScanTarget, at: Date): Promise<boolean>;
+  /** The operator's `rescan`: FAILED → PENDING, attempts 0, clock restarted. False when the row is not FAILED. */
+  rescan(kind: ScanKind, id: string, at: Date): Promise<boolean>;
+  /** Live rows per scanStatus (READY ones), for `attachments:scan-report`. */
+  report(): Promise<ScanReport>;
 }
 
 export interface IdempotencyRepository {
@@ -3319,6 +3384,8 @@ export interface LedgerStore {
   /** Liveness of the backing store, for /ready. */
   ping(): Promise<void>;
   attachments: AttachmentRepository;
+  /** MUT-56: the malware scan's state machine over both file tables. */
+  scans: ScanRepository;
   feeProposals: FeeProposalRepository;
   /** MUT-42: expenses on hosted profiles; session-only, invisible to API keys (store guard `{ read: 'expenses' }`). */
   expenses: ExpenseRepository;
@@ -3431,7 +3498,7 @@ export interface PeriodPackRepository {
 }
 
 /** MUT-314: what a period download needs of a receipt: no file name (the zip names files by Ref, D19), no reading state. */
-export type PeriodReceiptRecord = Pick<ExpenseReceiptRecord, 'id' | 'expenseId' | 'mimeType' | 'sizeBytes' | 'storageKey' | 'createdAt'> & { expenseId: string };
+export type PeriodReceiptRecord = Pick<ExpenseReceiptRecord, 'id' | 'expenseId' | 'mimeType' | 'sizeBytes' | 'storageKey' | 'createdAt' | 'scanStatus' | 'objectGeneration'> & { expenseId: string };
 
 // ---- MUT-560 (ADR-247): share links ------------------------------------------
 
@@ -5068,7 +5135,7 @@ export type FinishAiReadOutcome =
   | { status: 'SKIPPED'; failReason?: string | null };
 
 /** A receipt file behind the M6 signed-URL pipeline, in its own table so Malafat's attachment routes can never reach it (MUT-42 D1). */
-export interface ExpenseReceiptRecord extends ReceiptReadState {
+export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   id: string;
   organizationId: string;
   /** MUT-255: null while the receipt waits in the library as To review. */
@@ -5213,7 +5280,7 @@ export interface ExpenseReceiptRepository {
    * makes the receipt READY (PENDING also stamps `readRequestedAt`); absent leaves it as it is (NONE).
    */
   /** MUT-735: with `usage`, the flip to READY records the SCAN (LIBRARY) in the same transaction; a repeat counts nothing. */
-  complete(organizationId: string, id: string, at: Date, read?: ReceiptReadRequest, usage?: UsageStamp | null): Promise<ExpenseReceiptRecord | null>;
+  complete(organizationId: string, id: string, at: Date, read?: ReceiptReadRequest, usage?: UsageStamp | null, generation?: string | null): Promise<ExpenseReceiptRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<ExpenseReceiptRecord | null>;
   /**
    * MUT-441: take the read of one receipt, atomically: a PENDING receipt whose lease is free (never taken, or
@@ -5336,7 +5403,7 @@ export interface ExpenseReceiptRepository {
    * Lock order for receipts that sit on an expense: expense first, then receipt (as `expenses.softDelete`).
    */
   /** MUT-735: with `usage`, a `completed` flip records the SCAN (EXPENSE) in the same transaction. */
-  completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null }, at: Date): Promise<CompleteOnExpenseResult>;
+  completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null; generation?: string | null }, at: Date): Promise<CompleteOnExpenseResult>;
   /** MUT-255 operator figure, across every profile: receipts approved in `[from, to)`. Counts only. */
   editRates(range: { from: Date; to: Date }): Promise<ReceiptEditRates>;
 }
@@ -5514,8 +5581,8 @@ export interface RecordsExportRepository {
   profilePage<F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>>;
   /** The person's unsorted inbox (MUT-66), which belongs to no profile. */
   inboxPage(userId: string, afterKey: string | null, limit: number): Promise<ExportPage<InboxEntryRecord>>;
-  /** A READY, undeleted receipt of this profile: the only files the export hands out bytes for. */
-  findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number } | null>;
+  /** A READY, undeleted receipt of this profile, with its scan state (MUT-56: only a CLEAN one leaves): the only files the export hands out bytes for. */
+  findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number; objectGeneration?: string | null; scanStatus?: ScanStatus } | null>;
 }
 
 // ---- MUT-66: the unsorted inbox ---------------------------------------------

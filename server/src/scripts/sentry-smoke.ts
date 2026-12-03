@@ -14,7 +14,7 @@ if (!reporter.enabled) {
   console.error('sentry:smoke: SENTRY_DSN is not set, or reports are off here (SENTRY_ENVIRONMENT is not production, or SENTRY_ENABLED=false)');
   process.exit(2);
 }
-reporter.captureException(new Error(`sentry:smoke deliberate test error ${new Date().toISOString()}`), { route: 'sentry:smoke' });
+reporter.captureException(new Error(`sentry:smoke deliberate test error ${new Date().toISOString()}`), { route: 'sentry:smoke', requestId: 'sentry-smoke' });
 const sent = await reporter.flush(SCRIPT_FLUSH_TIMEOUT_MS);
 console.log(sent ? 'sentry:smoke: sent; look for it in Sentry under mutaba3a-api' : 'sentry:smoke: the event was not sent in time');
 process.exit(sent ? 0 : 1);

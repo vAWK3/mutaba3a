@@ -84,6 +84,21 @@ features:
       - The report's ticket is posted to the stream by a form and the page stays
       - '"Too large for one download. Pick a shorter period." and Receipts (zip) off'
       - The row mints last month's report only and posts it
+  - id: download-refused
+    title: A download the stream refuses brings the person back to the client book with the existing message, not the API's JSON (MUT-578)
+    tier: secondary
+    tickets: [MUT-578]
+    paths:
+      - server/src/routes/period-downloads.ts
+      - server/src/period-pack/return-to.ts
+      - src/hosted/components/PeriodDownloads.tsx
+      - src/hosted/data/periodDownload.ts
+    steps:
+      - Open Download on a client book and press Excel report while the stream refuses the post
+    expect:
+      - The browser lands on the client book again, not on a JSON error
+      - The Download panel is open and the report's line says "Downloads aren't available right now.", as an alert
+      - The address carries no #download-error once the page is read
   - id: invoices
     title: A client's issued invoices are read in an Invoices part, read-only
     tier: secondary

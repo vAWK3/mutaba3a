@@ -8,6 +8,7 @@ import { LocalAttachmentStorage, requestOrigin } from '../attachments/local-stor
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /** MUT-396: receipts stored on local disk, end to end through the real routes (start → PUT → complete → download). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,8 +33,9 @@ async function setup(opts: { local?: boolean; portal?: boolean } = {}) {
   const storage = new LocalAttachmentStorage({ dir, secret: 'local-attachments-test-secret-0123456789', origin: requestOrigin });
   // Two days in the past, like every route test: tokens must be judged on this clock, not Date.now().
   const clock = { now: new Date('2026-10-22T21:30:00Z') };
+  const store = new MemoryLedgerStore();
   const app = createApp({
-    store: new MemoryLedgerStore(),
+    store,
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
     adminToken: ADMIN_TOKEN,
@@ -53,7 +55,7 @@ async function setup(opts: { local?: boolean; portal?: boolean } = {}) {
   const res = await app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
   const as = { cookie: `${COOKIE}=${token}`, 'x-mutaba3a-profile': org.id, ...SAME_ORIGIN };
-  return { app, as, clock };
+  return { app, as, clock, store, storage };
 }
 
 /** The phone's upload: PUT the bytes to the signed URL with the headers the start response returned. */
@@ -62,12 +64,14 @@ const put = (app: Loose, upload: { url: string; headers: Record<string, string> 
 
 describe('local receipt storage end to end (MUT-396 AC1)', () => {
   it('an expense receipt: start, PUT, complete, and the download returns the same bytes', async () => {
-    const { app, as } = await setup();
+    const { app, as, store, storage } = await setup();
     const expense = await read(await app.request('/v1/expenses', json({ occurredOn: '2026-10-22', amount: '15.00', currency: 'ILS', vendor: 'Cafe' }, { ...as, ...idem() })));
     const started = await read(await app.request(`/v1/expenses/${expense.id}/receipts`, json({ filename: 'cafe.png', mimeType: 'image/png', sizeBytes: PNG.length }, as)));
     expect(new URL(started.upload.url).origin).toBe('http://localhost');
     expect((await put(app, started.upload)).status).toBe(200);
     expect((await app.request(`/v1/expenses/${expense.id}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: as })).status).toBe(200);
+
+    await scanAll(store, storage);
 
     const download = await read(await app.request(`/v1/expenses/${expense.id}/receipts/${started.receipt.id}/download`, { headers: as }));
     const file = await app.request(new URL(download.url).pathname);
@@ -79,10 +83,11 @@ describe('local receipt storage end to end (MUT-396 AC1)', () => {
   });
 
   it('a library receipt: upload with no expense, complete, download the same bytes', async () => {
-    const { app, as } = await setup();
+    const { app, as, store, storage } = await setup();
     const started = await read(await app.request('/v1/receipts/uploads', json({ filename: 'r.png', mimeType: 'image/png', sizeBytes: PNG.length }, { ...as, ...idem() })));
     expect((await put(app, started.upload)).status).toBe(200);
     expect((await app.request(`/v1/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: as })).status).toBe(200);
+    await scanAll(store, storage);
     const download = await read(await app.request(`/v1/receipts/${started.receipt.id}/download`, { headers: as }));
     expect(new Uint8Array(await (await app.request(new URL(download.url).pathname)).arrayBuffer())).toEqual(PNG);
   });
@@ -126,10 +131,12 @@ describe('local receipt storage end to end (MUT-396 AC1)', () => {
 describe('inline previews (MUT-260 A6)', () => {
   const PDF = new TextEncoder().encode('%PDF-1.4\n%%EOF\n');
   it('an inline PDF is served without the sandbox and without the portal CSP; an attachment keeps the sandbox', async () => {
-    const { app, as } = await setup();
+    const { app, as, store, storage } = await setup();
     const started = await read(await app.request('/v1/receipts/uploads', json({ filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length }, { ...as, ...idem() })));
     expect((await put(app, started.upload, PDF)).status).toBe(200);
     await app.request(`/v1/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: as });
+
+    await scanAll(store, storage);
 
     const inline = await read(await app.request(`/v1/receipts/${started.receipt.id}/download?disposition=inline`, { headers: as }));
     const shown = await app.request(new URL(inline.url).pathname);
@@ -138,6 +145,8 @@ describe('inline previews (MUT-260 A6)', () => {
     expect(shown.headers.get('content-disposition')?.startsWith('inline;')).toBe(true);
     expect(shown.headers.get('content-security-policy')).toBeNull();
     expect(shown.headers.get('x-content-type-options')).toBe('nosniff');
+
+    await scanAll(store, storage);
 
     const saved = await read(await app.request(`/v1/receipts/${started.receipt.id}/download`, { headers: as }));
     const file = await app.request(new URL(saved.url).pathname);
@@ -148,10 +157,11 @@ describe('inline previews (MUT-260 A6)', () => {
 
 describe('local downloads (MUT-396 review)', () => {
   it('HEAD answers the headers without a body', async () => {
-    const { app, as } = await setup();
+    const { app, as, store, storage } = await setup();
     const started = await read(await app.request('/v1/receipts/uploads', json({ filename: 'r.png', mimeType: 'image/png', sizeBytes: PNG.length }, { ...as, ...idem() })));
     await put(app, started.upload);
     await app.request(`/v1/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: as });
+    await scanAll(store, storage);
     const download = await read(await app.request(`/v1/receipts/${started.receipt.id}/download`, { headers: as }));
     const res = await app.request(new URL(download.url).pathname, { method: 'HEAD' });
     expect(res.status).toBe(200);

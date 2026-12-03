@@ -142,7 +142,7 @@ if (!url) {
       const { org } = await seed(prisma);
       const [, receipt] = (await prisma.recordsExport.profilePage(org, 'expReceipts', null, 10)).entries[0]!;
 
-      expect(await prisma.recordsExport.findExportableReceipt(org, receipt.id)).toEqual({ storageKey: receipt.storageKey, mimeType: 'application/pdf', sizeBytes: 512 });
+      expect(await prisma.recordsExport.findExportableReceipt(org, receipt.id)).toMatchObject({ storageKey: receipt.storageKey, mimeType: 'application/pdf', sizeBytes: 512, scanStatus: 'PENDING' });
       expect(await prisma.recordsExport.findExportableReceipt(randomUUID(), receipt.id)).toBeNull();
       await prisma.expenseReceipts.softDelete(org, receipt.id, LATER);
       expect(await prisma.recordsExport.findExportableReceipt(org, receipt.id)).toBeNull();

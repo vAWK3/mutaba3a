@@ -1,0 +1,19 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=aiwI52U3o8rtZNDAaDe6Wltwhfd+HT5En9gdvgLCUtM=; b=TMCFRctGeOLPhxruBv9/YK6y/fv5S8o/1b4C2FSFSEmpvYMOwDsAAQ/0p/es5QeudcFxlqKvd9AdSVoENlbBXlQ56f3LahimbJVc/vUnTZWdk3ffZZz8upFQmt1enEC2djhOFxE4Fxn0lHyrBGgbNesIRh3Il37MY+pK18fQmMk7sddIisOjhL40/dcl38ESfZ+QvNGMr8xO2tDSJ7vfqqMz94ibn2mu35bi6dZZLawFSahmSaxek6Ze1FOIp6fdofrE5qkC7Zzj5NTxC+kAqJJiIQswY0JUrfDd5wYJwWNVsMm7WHs3pP31znqhRpEsJhk55s4AaenyntJJJoHdOA==
+From: Gmail Team <forwarding-noreply@google.com>
+To: receipts@mtb3a.com
+Subject: (#123456789) Gmail Forwarding Confirmation - Receive Mail from stranger@gmail.com
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <a3bab5e4-97b3-425a-8afd-f16fcce8b994@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+stranger@gmail.com has requested to automatically forward mail to your email
+address receipts@mtb3a.com.
+Confirmation code: 123456789
+
+To allow stranger@gmail.com to automatically forward mail to your address,
+please click the link below to confirm the request:
+
+https://mail-settings.google.com/mail/vf-%5BANGjdJ_EXAMPLE%5D-abc123
+

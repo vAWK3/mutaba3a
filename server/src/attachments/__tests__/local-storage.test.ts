@@ -40,7 +40,7 @@ describe('LocalAttachmentStorage', () => {
     expect(signed.url.startsWith(`${ORIGIN}/dev/attachments/`)).toBe(true);
     expect(signed.headers).toEqual({ 'Content-Type': 'image/png', 'x-goog-content-length-range': `0,${PNG.length}` });
     await s.acceptUpload(token, { contentType: 'image/png', contentLength: PNG.length, body: body(PNG) }, NOW);
-    expect(await s.head(KEY)).toEqual({ sizeBytes: PNG.length, contentType: null });
+    expect(await s.head(KEY)).toMatchObject({ sizeBytes: PNG.length, contentType: null });
     expect(await bytesOf(await s.read(KEY))).toEqual(PNG);
   });
 

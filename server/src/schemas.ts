@@ -2343,6 +2343,12 @@ export const DeviceSignInCodeRequestSchema = z
      * else (ADR-374 §10). Additive since 1.239.0-partner.
      */
     partnerCode: z.string().min(1).max(32).optional(),
+    /**
+     * MUT-1045 (ADR-378 §9): Cloudflare Turnstile, action "device-signup", from the portal's /device-check page. Read
+     * only on a create ask and only while DEVICE_SIGNUP_CAPTCHA is on (then required: 403 CHECK_FAILED without a
+     * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
+     */
+    turnstileToken: z.string().min(1).max(2048).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2440,6 +2446,11 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /**
+     * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
+     * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
+     */
+    deviceSignupCaptcha: z.boolean(),
   })
   .openapi('SelfServiceDoors');
 
@@ -4710,6 +4721,11 @@ export const AttachmentKindSchema = z.enum(['INVOICE', 'RECEIPT', 'OTHER']).open
 export const AttachmentStatusSchema = z.enum(['PENDING_UPLOAD', 'READY']).openapi('AttachmentStatus');
 export const AttachmentMimeTypeSchema = z.enum(['application/pdf', 'image/jpeg', 'image/png']).openapi('AttachmentMimeType');
 
+/** MUT-56: the malware scan, apart from `status`. A file is downloadable only when status is READY and scanStatus is CLEAN; INFECTED is the ticket's QUARANTINED. */
+export const ScanStatusSchema = z.enum(['PENDING', 'CLEAN', 'INFECTED', 'FAILED']).openapi('ScanStatus', {
+  description: 'MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.',
+});
+
 export const AttachmentSchema = z
   .object({
     id: uuid,
@@ -4726,6 +4742,7 @@ export const AttachmentSchema = z
     uploadedByKeyId: z.string().nullable(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
+    scanStatus: ScanStatusSchema.optional(),
   })
   .openapi('Attachment');
 
@@ -4895,6 +4912,7 @@ export const ExpenseReceiptSchema = z
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),
     status: AttachmentStatusSchema,
+    scanStatus: ScanStatusSchema.optional(),
     filingStatus: ReceiptFilingStatusSchema,
     receivedOn: IsoDateSchema,
     suggested: ReceiptSuggestionSchema.nullable(),
@@ -5989,6 +6007,7 @@ export const PeriodDownloadStreamRequestSchema = z
   .object({
     ticket: z.string().max(2048),
     viewerToken: z.string().max(256).optional().openapi({ description: 'A share link’s download: the viewer token its ticket was minted with.' }),
+    returnTo: z.string().max(512).optional().openapi({ description: 'Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path.' }),
   })
   .openapi('PeriodDownloadStreamRequest');
 

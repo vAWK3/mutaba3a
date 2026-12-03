@@ -66,6 +66,17 @@ const envSchema = z.object({
   ATTACHMENTS_BUCKET: z.string().min(3).optional(),
   ATTACHMENTS_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   /**
+   * MUT-56: the malware scan of stored files. Off (the default) = files are served as before and nothing scans; on = every file
+   * must be scanned clean before it can be served, which needs the scanner service (Terraform) and its signature mirror first.
+   */
+  ATTACHMENT_SCAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-56: the ClamAV scanner's Cloud Run URL. With ATTACHMENT_SCAN on, production and staging refuse a bucket without it. Unset in dev = the fake scanner. */
+  SCANNER_URL: z.string().url().optional(),
+  /** MUT-56 (D6): the bucket an infected object moves to. Production and staging refuse a bucket without it. */
+  QUARANTINE_BUCKET: z.string().min(3).optional(),
+  /** MUT-56: one scan's time limit; the default covers a scanner cold start. */
+  SCAN_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(250_000).default(120_000),
+  /**
    * MUT-396: where attachment bytes live. Unset = GCS when ATTACHMENTS_BUCKET is set, else none (503). `local` keeps
    * them on disk under ATTACHMENTS_DIR and serves their signed URLs at /dev/attachments: for the dev server and local
    * QA only, refused in production and staging.
@@ -169,10 +180,18 @@ const envSchema = z.object({
   /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
-   * with no Turnstile (the per-address, per-client-address and server-wide budgets, the domain screen and the mailbox
-   * proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
+   * with no Turnstile unless DEVICE_SIGNUP_CAPTCHA (the per-address, per-client-address and server-wide budgets, the domain
+   * screen and the mailbox proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
    */
   DEVICE_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1045 (ADR-378 §9): the Turnstile check on the phone's Create an account. Only exactly "true" turns it on: a
+   * create ask (a `partnerCode` on POST /v1/device-sign-in-codes) then needs a passing `turnstileToken` (action
+   * "device-signup"), verified as POST /v1/signups verifies its own (403 CHECK_FAILED). Sign-in asks never need one.
+   * Refused without DEVICE_SIGNUP and an explicit TURNSTILE_SECRET. Off (default): the token is ignored, so phone
+   * builds that send none keep working; turn it on once the minimum supported phone build sends it.
+   */
+  DEVICE_SIGNUP_CAPTCHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial (card up front) in web onboarding. Accounts created at or
    * after this instant are offered it once; earlier accounts never are. Unset = the step is off (TODO MUT-702 Part B:
@@ -632,6 +651,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.DEVICE_SIGNUP && !(config.SELF_SIGNUP_ENABLED && config.OPEN_SIGNUP)) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP, so every account the phone makes opens at once on Starter');
   }
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');
+  }
+  // The raw value: outside production an unset secret falls back to the always-pass test secret, which would make the
+  // check pass every bot without anyone having chosen that. A test secret set on purpose (QA) is allowed outside production.
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.TURNSTILE_SECRET) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs TURNSTILE_SECRET set, or the check could only pass everyone or fail everyone');
+  }
   receiptReadingConfig(config);
   issuingSignerConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
@@ -755,6 +782,11 @@ function attachmentsConfig(config: z.infer<typeof envSchema>): { ATTACHMENTS_DIR
     if (config.ATTACHMENTS_BUCKET) refuse('local with ATTACHMENTS_BUCKET set is ambiguous; unset one of them');
   }
   if (config.ATTACHMENTS_DRIVER === 'gcs' && !config.ATTACHMENTS_BUCKET) refuse('gcs needs ATTACHMENTS_BUCKET');
+  // MUT-56 (D4): on a deployed service a bucket with no scanner would serve unchecked files, or nothing at all: refuse to start.
+  if (config.ATTACHMENT_SCAN && config.ATTACHMENTS_BUCKET && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+    if (!config.SCANNER_URL) throw new ConfigError('Invalid configuration:\n  SCANNER_URL: ATTACHMENTS_BUCKET needs the scanner (MUT-56); no file is served unscanned');
+    if (!config.QUARANTINE_BUCKET) throw new ConfigError('Invalid configuration:\n  QUARANTINE_BUCKET: ATTACHMENTS_BUCKET needs the quarantine bucket (MUT-56)');
+  }
   return { ATTACHMENTS_DIR: isAbsolute(config.ATTACHMENTS_DIR) ? config.ATTACHMENTS_DIR : resolve(SERVER_DIR, config.ATTACHMENTS_DIR) };
 }
 

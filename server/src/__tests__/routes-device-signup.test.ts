@@ -318,7 +318,9 @@ describe('abuse controls (MUT-1044)', () => {
     for (let i = 0; i < 5; i++) expect((await askCreate(h, address())).status).toBe(202);
     const sixth = await askCreate(h, address());
     expect(sixth.status).toBe(429);
-    expect((await read(sixth)).error.details.retryAfterSeconds).toBeGreaterThan(0);
+    const sixthBody = await read(sixth);
+    expect(sixthBody.error.details.retryAfterSeconds).toBeGreaterThan(0);
+    expect(sixthBody.error.details.reason).toBe('CREATE_LIMIT');
     // The plain sign-in ask keeps its own budget.
     expect((await askPlain(h, address())).status).toBe(202);
   });
@@ -328,7 +330,9 @@ describe('abuse controls (MUT-1044)', () => {
     const email = address();
     expect((await askCreate(h, email)).status).toBe(202);
     expect((await askPlain(h, email)).status).toBe(429);
-    expect((await askCreate(h, email)).status).toBe(429);
+    const waiting = await askCreate(h, email);
+    expect(waiting.status).toBe(429);
+    expect((await read(waiting)).error.details.reason).toBeUndefined(); // the per-address wait stays the plain RATE_LIMITED
   });
 
   it('keeps the shared per-client-address budget (10 an hour with the plain ask)', async () => {
@@ -344,6 +348,7 @@ describe('abuse controls (MUT-1044)', () => {
     const { res, body } = await createAccount(h, email);
     expect(res.status).toBe(429);
     expect(body.error.code).toBe('RATE_LIMITED');
+    expect(body.error.details.reason).toBe('CREATE_LIMIT');
     expect(res.headers.get('retry-after')).toBeTruthy();
     expect(await h.store.users.findByEmail(email)).toBeNull();
   });

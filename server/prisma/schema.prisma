@@ -1525,6 +1525,14 @@ enum AttachmentStatus {
   READY
 }
 
+/// MUT-56: the malware scan's outcome for a stored file. INFECTED is the ticket's QUARANTINED.
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  FAILED
+}
+
 /// A file in the private attachments bucket (M6). Bytes never pass through the API; the key is org/{organizationId}/{id}.
 model Attachment {
   id              String           @id @default(uuid()) @db.Uuid
@@ -1546,7 +1554,18 @@ model Attachment {
   createdAt       DateTime         @default(now())
   completedAt     DateTime?
   deletedAt       DateTime?
+  /// MUT-56: the malware scan, apart from `status` (READY = uploaded). Served only when READY and CLEAN.
+  scanStatus      ScanStatus       @default(PENDING)
+  /// The object version the scan read and every download is pinned to; null until `complete` or the sweep pins it.
+  objectGeneration String?
+  scanAttempts    Int              @default(0)
+  scanLeaseUntil  DateTime?
+  /// When the scan clock started (migration, `complete`, `rescan`); the 30-minute give-up is measured from here.
+  scanQueuedAt    DateTime?
+  scannedAt       DateTime?
+  scanEngine      String?          @db.VarChar(80)
 
+  @@index([scanStatus, scanQueuedAt])
   @@index([organizationId, customerId, createdAt])
   @@index([organizationId, projectId, createdAt])
   @@index([organizationId, paymentId, createdAt])
@@ -1859,7 +1878,16 @@ model ExpenseReceipt {
   /// The totals re-check, `{ ocrTotalMinor, ocrConfidence, aiTotalMinor, outcome: replaced | agreed | ai_empty }`, for
   /// the edit rate by source. Amounts only, never on the wire.
   aiRecheck          Json?
+  /// MUT-56: the malware scan (see Attachment). Served only when READY and CLEAN.
+  scanStatus         ScanStatus          @default(PENDING)
+  objectGeneration   String?
+  scanAttempts       Int                 @default(0)
+  scanLeaseUntil     DateTime?
+  scanQueuedAt       DateTime?
+  scannedAt          DateTime?
+  scanEngine         String?             @db.VarChar(80)
 
+  @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
   /// MUT-308: the receipts of one bill.
