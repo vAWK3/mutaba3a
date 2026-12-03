@@ -167,7 +167,7 @@ test('Signing in while the account is closing shows only the closing page; Keep 
 });
 
 test('A locked account can still close itself', { tag: '@portal.account.close-locked' }, async ({ page, step }) => {
-  const locked = { state: 'LOCKED' as const, source: 'TRIAL' as const, tier: 'FREELANCER' as const, until: null };
+  const locked = { state: 'LOCKED' as const, source: 'TRIAL' as const, tier: 'SOLO' as const, until: null };
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing: locked }], billingStanding: 'locked', currentPassword: CURRENT });
   const dialog = page.getByRole('dialog', { name: 'Close my account' });
 

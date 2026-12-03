@@ -27,7 +27,7 @@ import { onModeChangedElsewhere, useIsLocalMode } from './mode';
 // MUT-665: a live statement link's page too: a stranger is reading it.
 // MUT-1019: a partner's /join/<code> too: it is the sign-up, with the code held in memory.
 // MUT-1045: the phone's /device-check too: it is mid-way through the check for the app's Create an account.
-const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/signup', '/recover', '/carry-over', '/carry-over/receive', '/accountant-invite', '/share', '/mail-off', '/s', '/device-check']);
+const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/signup', '/recover', '/carry-over', '/carry-over/receive', '/accountant-invite', '/share', '/mail-off', '/verify-sender', '/s', '/device-check']);
 
 export function SessionBridge() {
   const queryClient = useQueryClient();

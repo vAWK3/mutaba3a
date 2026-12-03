@@ -76,7 +76,7 @@ export function uploadLinkRoutes(options: UploadLinkRouteOptions): OpenAPIHono<A
       path: '/v1/upload-links/check',
       tags: ['Payroll'],
       summary: 'What an upload link is for: the employee’s first name and the documents asked for',
-      description: 'MUT-993 (ADR-396). Public: the token in the body. Only the first name and each item’s names with PENDING or DONE; nothing else of the employee or any file. Additive since 1.269.0-mut993.',
+      description: 'MUT-993 (ADR-396). Public: the token in the body. Only the first name and each item’s names with PENDING or DONE; nothing else of the employee or any file. Additive since 1.270.0-mut993.',
       security: PUBLIC,
       request: { body: jsonBody(UploadLinkTokenRequestSchema) },
       responses: { 200: { description: 'The link’s page', content: { 'application/json': { schema: UploadLinkCheckSchema } } }, ...common },
@@ -93,7 +93,7 @@ export function uploadLinkRoutes(options: UploadLinkRouteOptions): OpenAPIHono<A
       path: '/v1/upload-links/uploads',
       tags: ['Payroll'],
       summary: 'Start uploading one document through an upload link: a short-lived signed PUT URL',
-      description: 'MUT-993 (ADR-396). Public: the token in the body. PDF, JPEG, PNG or HEIC up to 15 MB, onto an item still open (409 CONFLICT, details.reason ITEM_CLOSED once the owner confirmed it or marked it not needed). Additive since 1.269.0-mut993.',
+      description: 'MUT-993 (ADR-396). Public: the token in the body. PDF, JPEG, PNG or HEIC up to 15 MB, onto an item still open (409 CONFLICT, details.reason ITEM_CLOSED once the owner confirmed it or marked it not needed). Additive since 1.270.0-mut993.',
       security: PUBLIC,
       request: { body: jsonBody(UploadLinkStartRequestSchema) },
       responses: {
@@ -115,7 +115,7 @@ export function uploadLinkRoutes(options: UploadLinkRouteOptions): OpenAPIHono<A
       path: '/v1/upload-links/uploads/complete',
       tags: ['Payroll'],
       summary: 'Finish an upload made through an upload link',
-      description: 'MUT-993 (ADR-396). Public: the token in the body. The item is Uploaded with this file (the earlier one kept, deleted, in the audit trail), the link’s count goes up, and the upload is audited as GUEST_LINK with the link’s id. The file is scanned (MUT-56) before anyone downloads it. 422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH as for any upload. Additive since 1.269.0-mut993.',
+      description: 'MUT-993 (ADR-396). Public: the token in the body. The item is Uploaded with this file (the earlier one kept, deleted, in the audit trail), the link’s count goes up, and the upload is audited as GUEST_LINK with the link’s id. The file is scanned (MUT-56) before anyone downloads it. 422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH as for any upload. Additive since 1.270.0-mut993.',
       security: PUBLIC,
       request: { body: jsonBody(UploadLinkCompleteRequestSchema) },
       responses: {

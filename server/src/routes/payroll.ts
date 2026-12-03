@@ -100,7 +100,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
     ...(door === 'owner' ? { 403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER') } : { 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED') }),
     404: errorResponse('No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)'),
   });
-  const since = ' MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.';
+  const since = ' MUT-992 (ADR-395, ADR-396). Additive since 1.269.0-mut992.';
 
   for (const door of ['owner', 'accountant'] as const) {
     const prefix = PREFIX[door];
@@ -286,7 +286,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/upload-link`,
         tags,
         summary: 'A new upload link for the employee to send their own documents',
-        description: `${who(door)} MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.269.0-mut993.`,
+        description: `${who(door)} MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.270.0-mut993.`,
         security: SESSION_ONLY,
         request: { params: EmployeeIdParamSchema },
         responses: { 201: { description: 'The link’s token, once', content: { 'application/json': { schema: UploadLinkCreatedSchema } } }, ...doorErrors(door) },
@@ -303,7 +303,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         path: `${prefix}/employees/{employeeId}/upload-link`,
         tags,
         summary: 'Revoke the employee’s upload link',
-        description: `${who(door)} MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.269.0-mut993.`,
+        description: `${who(door)} MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.270.0-mut993.`,
         security: SESSION_ONLY,
         request: { params: EmployeeIdParamSchema },
         responses: { 204: { description: 'Revoked (or there was none)' }, ...doorErrors(door) },

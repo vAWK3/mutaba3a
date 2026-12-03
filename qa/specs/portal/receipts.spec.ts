@@ -204,7 +204,7 @@ test('With the receipts library off there is no Receipts tab, and its link says 
 /** MUT-503: two profiles of Nour's, a third that is read-only; three receipts on Nour Studio (MUT-589: the filed one on an expense). */
 function moveWorld(opts: { othersLapsed?: boolean; ownsHere?: boolean } = {}) {
   const spinneys = { ...expense(7, { amount: '212.00', vendor: 'Spinneys', occurredOn: '2026-10-20', categoryId: groceries.id }), profileId: OFFICE_A };
-  const lapsed = { state: 'READ_ONLY' as const, source: 'TRIAL' as const, tier: 'FREELANCER' as const, until: null };
+  const lapsed = { state: 'READ_ONLY' as const, source: 'TRIAL' as const, tier: 'SOLO' as const, until: null };
   return new FakeApi({
     profiles: [
       { ...office(OFFICE_A, 'Nour Studio'), owned: opts.ownsHere ?? true },

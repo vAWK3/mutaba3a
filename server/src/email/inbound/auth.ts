@@ -62,7 +62,7 @@ export async function authenticateMessage(msg: Message, resolveTxt: ResolveTxt):
     rejectRsaSha1: true,
     minBitLength: 1024,
     maxSignatures: MAX_DKIM_SIGNATURES,
-    mta: 'mtb3a.com',
+    mta: 'receiver.invalid', // only the label mailauth puts in an Authentication-Results header
   });
 
   // The signature headers by b=, for the h= list and the l= refusal (mailauth reports the b= it verified).

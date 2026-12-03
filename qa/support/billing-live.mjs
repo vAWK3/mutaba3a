@@ -6,9 +6,13 @@
  *   1. the sandbox key from the Keychain (service release-kit, account barmajiyat/MUTABA3A_STRIPE_SANDBOX_KEY);
  *      a test key only, never printed, never written to disk;
  *   2. a QA database on the test Postgres (`mutaba3a-test-pg`), migrated;
- *   3. the sandbox catalog: the Freelancer product (metadata tier=freelancer) and the four GA list prices by lookup
- *      key (₪29 / ₪290 / $9 / $90, MUT-529), VAT-exclusive; a key on another amount moves by lookup-key transfer;
- *      the Customer Portal's default configuration must already exist (pilot-runbook §1.7 step 3a);
+ *   3. the sandbox catalog (MUT-708, three plans since MUT-701): the Solo, Business and Firm products (metadata tier and
+ *      mtb3a_plan) and their twelve list prices by lookup key ({plan}_list_{monthly,yearly}_{ils,usd}, the amounts of
+ *      server/src/scripts/stripe-plans.ts PLAN_SPEC, checked by a server test), VAT-exclusive; plus the LEGACY Freelancer
+ *      product and its four list prices (₪29 / $9, MUT-529), which the Freelancer-flow specs still buy until MUT-707
+ *      has moved everyone. A key on another amount moves by lookup-key transfer. The sandbox key only: a live key is
+ *      refused (`sandboxKey`), and nothing here ever writes to live Stripe. The Customer Portal's default
+ *      configuration must already exist (pilot-runbook §1.7 step 3a);
  *   4. `stripe listen` forwarding to the API, for the webhook secret; the CLI gets the same sandbox key through
  *      STRIPE_API_KEY (never argv), so its own `stripe login`, which expires, is not needed;
  *   5. the API on 127.0.0.1:8790 and the portal (`vite --mode hosted`) on 127.0.0.1:5176, proxying /v1 to it.
@@ -47,33 +51,53 @@ const PEPPER = 'qa-portal-live-session-pepper-0123456789abcdef';
 const KEYCHAIN_ACCOUNT = 'barmajiyat/MUTABA3A_STRIPE_SANDBOX_KEY';
 
 /**
- * The GA list prices (Basel, 2026-10-31, MUT-529, ADR-235): ₪29 / $9 a month, a year 10× a month, VAT-exclusive, under
- * the list lookup keys the server reads. MUT-362 first made them at ₪39 / $10 and MUT-418 at ₪49 / $16; `ensureCatalog` moves each key to a price
- * at these amounts with Stripe's lookup-key transfer (the old prices stay, keyless, for subscriptions already on them).
+ * The plans' list prices (Basel, 2026-11-22 ₪39 / ₪89 / ₪249 and 2026-11-26 $12 / $27 / $75; a year is ten months),
+ * VAT-exclusive, under the keys the server reads (`{plan}_list_{monthly,yearly}_{ils,usd}`). They mirror PLAN_SPEC in
+ * server/src/scripts/stripe-plans.ts, the only place the amounts are written; a server test fails when they drift.
  */
+const PLAN_AMOUNTS = {
+  solo: { ils: 3900, usd: 1200 },
+  business: { ils: 8900, usd: 2700 },
+  firm: { ils: 24900, usd: 7500 },
+};
+/** The QA sandbox's own product per plan (a plan's `mtb3a_plan` metadata, as billing:plans tags the live ones). */
+export const PLAN_PRODUCT_IDS = { solo: 'mutaba3a_qa_solo', business: 'mutaba3a_qa_business', firm: 'mutaba3a_qa_firm' };
+/** LEGACY (MUT-707 retires it): the single Freelancer product, still bought by the Freelancer-flow specs. */
+const LEGACY_PRODUCT_ID = 'mutaba3a_qa_freelancer';
+
 export const PRICES = [
-  { lookup_key: 'freelancer_list_monthly_ils', currency: 'ils', unit_amount: 2900, interval: 'month' },
-  { lookup_key: 'freelancer_list_yearly_ils', currency: 'ils', unit_amount: 29000, interval: 'year' },
-  { lookup_key: 'freelancer_list_monthly_usd', currency: 'usd', unit_amount: 900, interval: 'month' },
-  { lookup_key: 'freelancer_list_yearly_usd', currency: 'usd', unit_amount: 9000, interval: 'year' },
+  ...Object.entries(PLAN_AMOUNTS).flatMap(([plan, amounts]) =>
+    ['ils', 'usd'].flatMap((currency) => [
+      { lookup_key: `${plan}_list_monthly_${currency}`, currency, unit_amount: amounts[currency], interval: 'month', product: PLAN_PRODUCT_IDS[plan], plan },
+      { lookup_key: `${plan}_list_yearly_${currency}`, currency, unit_amount: amounts[currency] * 10, interval: 'year', product: PLAN_PRODUCT_IDS[plan], plan },
+    ]),
+  ),
+  // LEGACY Freelancer list (₪29 / $9, MUT-529, ADR-235): kept until MUT-707 has moved every subscription.
+  { lookup_key: 'freelancer_list_monthly_ils', currency: 'ils', unit_amount: 2900, interval: 'month', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_list_yearly_ils', currency: 'ils', unit_amount: 29000, interval: 'year', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_list_monthly_usd', currency: 'usd', unit_amount: 900, interval: 'month', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_list_yearly_usd', currency: 'usd', unit_amount: 9000, interval: 'year', product: LEGACY_PRODUCT_ID },
   // The founder prices (MUT-530): pilot only, never sold through Checkout; kept here so the sandbox matches live.
-  { lookup_key: 'freelancer_founder_monthly_ils', currency: 'ils', unit_amount: 2100, interval: 'month' },
-  { lookup_key: 'freelancer_founder_yearly_ils', currency: 'ils', unit_amount: 21000, interval: 'year' },
-  { lookup_key: 'freelancer_founder_monthly_usd', currency: 'usd', unit_amount: 600, interval: 'month' },
-  { lookup_key: 'freelancer_founder_yearly_usd', currency: 'usd', unit_amount: 6000, interval: 'year' },
+  { lookup_key: 'freelancer_founder_monthly_ils', currency: 'ils', unit_amount: 2100, interval: 'month', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_founder_yearly_ils', currency: 'ils', unit_amount: 21000, interval: 'year', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_founder_monthly_usd', currency: 'usd', unit_amount: 600, interval: 'month', product: LEGACY_PRODUCT_ID },
+  { lookup_key: 'freelancer_founder_yearly_usd', currency: 'usd', unit_amount: 6000, interval: 'year', product: LEGACY_PRODUCT_ID },
 ];
-const PRODUCT_ID = 'mutaba3a_qa_freelancer';
+/** Every product an offer coupon covers: the three plans, and the legacy Freelancer product the old specs buy. */
+const COUPON_PRODUCT_IDS = [...Object.values(PLAN_PRODUCT_IDS), LEGACY_PRODUCT_ID];
+/** Stripe's `applies_to[products][n]` parameters for the offer coupons. */
+const appliesTo = () => Object.fromEntries(COUPON_PRODUCT_IDS.map((id, i) => [`applies_to[products][${i}]`, id]));
 /** MUT-525: this run's launch coupon id; another session's run, sharing the sandbox, never sees it. */
 export const OFFER_COUPON_ID = `qa_launch_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const DAY_S = 24 * 60 * 60;
 /** MUT-532: this run's stay coupon id. */
 export const STAY_COUPON_ID = `qa_stay_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** MUT-532 (D11): the stay coupon as the runbook makes it live: 50% off the next 2 invoices, Freelancer only, no end. */
+/** MUT-532 (D11): the stay coupon as billing:plans makes it live: 50% off the next 2 invoices, on the plans' products, no end. */
 export async function ensureStayCoupon(key, id = STAY_COUPON_ID) {
   const existing = await stripe(key, 'GET', `coupons/${id}`);
   if (existing.status !== 404) return existing.json;
-  const params = { id, name: 'Stay offer · عرض البقاء', percent_off: '50', duration: 'repeating', duration_in_months: '2', 'applies_to[products][0]': PRODUCT_ID };
+  const params = { id, name: 'Stay offer · عرض البقاء', percent_off: '50', duration: 'repeating', duration_in_months: '2', ...appliesTo() };
   return (await stripe(key, 'POST', 'coupons', params)).json;
 }
 
@@ -81,17 +105,17 @@ export async function ensureStayCoupon(key, id = STAY_COUPON_ID) {
 const COMEBACK_RUN = `qa_back_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export const COMEBACK_COUPON_IDS = { ILS: `${COMEBACK_RUN}_ils`, USD: `${COMEBACK_RUN}_usd` };
 
-/** MUT-534 (D8): the come-back coupons as the runbook makes them live: ₪20 and $6 off the first invoice, Freelancer only. */
+/** MUT-534 (D8): the come-back coupons as the runbook makes them live: ₪20 and $6 off the first invoice, on the plans' products. */
 export async function ensureComebackCoupons(key, ids = COMEBACK_COUPON_IDS) {
   for (const [currency, id, amount] of [['ils', ids.ILS, '2000'], ['usd', ids.USD, '600']]) {
     const existing = await stripe(key, 'GET', `coupons/${id}`);
     if (existing.status !== 404) continue;
-    await stripe(key, 'POST', 'coupons', { id, name: 'Welcome back · عرض العودة', amount_off: amount, currency, duration: 'once', 'applies_to[products][0]': PRODUCT_ID });
+    await stripe(key, 'POST', 'coupons', { id, name: 'Welcome back · عرض العودة', amount_off: amount, currency, duration: 'once', ...appliesTo() });
   }
 }
 
 /**
- * MUT-525 (D1, DD12b): the launch coupon as the runbook makes it live: 50% once, on the Freelancer product only,
+ * MUT-525 (D1, DD12b): the launch coupon as billing:plans makes it live: 50% once, on the plans' products,
  * redeemable until `redeemBy` (unix seconds; the offer shown ends an hour before it).
  */
 export function offerCouponParams(id, redeemBy) {
@@ -100,7 +124,7 @@ export function offerCouponParams(id, redeemBy) {
     name: 'Launch offer · عرض الإطلاق',
     percent_off: '50',
     duration: 'once',
-    'applies_to[products][0]': PRODUCT_ID,
+    ...appliesTo(),
     redeem_by: String(redeemBy),
   };
 }
@@ -155,32 +179,44 @@ async function stripe(key, method, endpoint, params) {
 }
 
 /** A price already under its key is right only at the wanted amount, currency, interval and product, VAT-exclusive. */
-export function priceMatches(listed, wanted, productId = PRODUCT_ID) {
+export function priceMatches(listed, wanted) {
   const product = typeof listed.product === 'string' ? listed.product : listed.product?.id;
   return (
     listed.unit_amount === wanted.unit_amount &&
     listed.currency === wanted.currency &&
     listed.recurring?.interval === wanted.interval &&
     listed.tax_behavior === 'exclusive' &&
-    product === productId
+    product === wanted.product
   );
 }
 
+/** The products this run needs, with their names and metadata (the plans as billing:plans tags them). */
+export const PRODUCTS = [
+  ...Object.entries(PLAN_PRODUCT_IDS).map(([plan, id]) => ({ id, name: `MTB3A ${plan[0].toUpperCase()}${plan.slice(1)} (QA)`, metadata: { tier: plan, mtb3a_plan: plan } })),
+  { id: LEGACY_PRODUCT_ID, name: 'Freelancer (QA, legacy)', metadata: { tier: 'freelancer' } },
+];
+
 export async function ensureCatalog(key) {
-  const product = await stripe(key, 'GET', `products/${PRODUCT_ID}`);
-  if (product.status === 404) {
-    await stripe(key, 'POST', 'products', { id: PRODUCT_ID, name: 'Freelancer (QA)', 'metadata[tier]': 'freelancer' });
+  for (const product of PRODUCTS) {
+    const found = await stripe(key, 'GET', `products/${product.id}`);
+    if (found.status === 404) {
+      await stripe(key, 'POST', 'products', { id: product.id, name: product.name, ...Object.fromEntries(Object.entries(product.metadata).map(([k, v]) => [`metadata[${k}]`, v])) });
+    }
   }
-  const query = new URLSearchParams({ active: 'true', limit: '10' });
-  for (const p of PRICES) query.append('lookup_keys[]', p.lookup_key);
-  const listed = await fetch(`https://api.stripe.com/v1/prices?${query}`, { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json());
-  const byKey = new Map((listed.data ?? []).map((p) => [p.lookup_key, p]));
+  // Stripe lists at most 10 lookup keys at a time.
+  const byKey = new Map();
+  for (let i = 0; i < PRICES.length; i += 10) {
+    const query = new URLSearchParams({ active: 'true', limit: '10' });
+    for (const p of PRICES.slice(i, i + 10)) query.append('lookup_keys[]', p.lookup_key);
+    const listed = await fetch(`https://api.stripe.com/v1/prices?${query}`, { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json());
+    for (const p of listed.data ?? []) byKey.set(p.lookup_key, p);
+  }
   for (const wanted of PRICES) {
     const current = byKey.get(wanted.lookup_key);
     if (current && priceMatches(current, wanted)) continue;
-    // Missing, or at another amount (MUT-362's ₪39 / $10): a new price takes the key over (MUT-418, D12).
+    // Missing, or at another amount or on another product: a new price takes the key over (MUT-418, D12).
     const made = await stripe(key, 'POST', 'prices', {
-      product: PRODUCT_ID,
+      product: wanted.product,
       currency: wanted.currency,
       unit_amount: String(wanted.unit_amount),
       'recurring[interval]': wanted.interval,

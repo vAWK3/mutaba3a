@@ -6229,6 +6229,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Amendment (MUT-530, Basel, 2026-10-31): founder prices.** The founder prices drop below the new list prices: **Freelancer ₪21 / $6 a month, ₪210 / $60 a year** (was ₪39 / $10) and **Firm ₪109 / $33 a month, ₪1,090 / $330 a year** (was ₪299 / $80; about the same 28% under the Firm list price ₪149 / $45 as Freelancer's under ₪29). Still locked 12 months, then the list price through the subscription schedule (ADR-160 D4); pilot firms pay the Freelancer founder price until firm books v1 ships. The prices live under `freelancer_founder_*` and `firm_founder_*` (product `mtb3a_firm`); Checkout sells only `freelancer_list_*` (`server/src/billing/checkout.ts`), so a founder price is never offered to anyone outside the pilot. Live had no subscriptions on 2026-10-31, so no pilot subscription moved and no notice was owed.
 
+**Superseded in part by ADR-275 and MUT-701 (2026-12-03, MUT-708):** the single Freelancer list price is **legacy**. Three plans are sold, Solo ₪39 / $12, Business ₪89 / $27 and Firm ₪249 / $75 a month (a year 10×), made only by `npm --prefix server run billing:plans`; the `freelancer_list_*` prices stay active until MUT-707 has moved every subscription. The founder prices above keep their 12-month lock on the plan held.
+
 ## ADR-236: Release-Only Telemetry: Sentry and PostHog Send Only From a Production Build on a Production Host
 
 **Status:** Accepted (Basel, 2026-10-31: one rule for every Barmajiyat app, after a PostHog digest mixed dev, QA, demo and preview traffic into production analytics). No Jira ticket. Amends ADR-090 (the contract gains a fourth shared property) and ADR-091 (when Sentry starts).
@@ -8422,7 +8424,7 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## ADR-395: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)
 
-**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000. Drafted as ADR-392; renumbered ADR-395 by the MUT-992 builder (MUT-981 took ADR-392..394 on mac-main). Built for the server by MUT-992 (API 1.268.0-mut992).
+**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000. Drafted as ADR-392; renumbered ADR-395 by the MUT-992 builder (MUT-981 took ADR-392..394 on mac-main). Built for the server by MUT-992 (API 1.269.0-mut992).
 
 **Context:** Basel, 2026-11-30: every active accountant grant includes payroll (read employee documents, upload payslips). ADR-245 d3 refuses every non-GET from an accountant on a profile route. ADR-343 already gave the accountant two writes under `/v1/clients`.
 

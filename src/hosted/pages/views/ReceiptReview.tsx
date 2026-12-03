@@ -24,6 +24,7 @@ import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, u
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { formatDay } from '../../format/dates';
+import { localDayOf } from '../../data/receiptEmail';
 import { LOW_CONFIDENCE, suggestionToFormValues, type SuggestedField, type SuggestionPrefill } from '../../lib/receiptSuggestion';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
@@ -80,7 +81,7 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
 }
 
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const receipt = useReceipt(profile.id, receiptId);
   const me = useMe();
   const navigate = useNavigate();
@@ -138,6 +139,8 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
           </Button>
         )}
       </PageHeader>
+      {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
+      {receipt.data.source === 'email' && <p className="hp-receipt-from">{t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })}</p>}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
