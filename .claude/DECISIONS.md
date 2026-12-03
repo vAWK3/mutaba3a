@@ -8617,3 +8617,38 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Decision.** MUT-987 builds the Embedded Signup connection once per accountant (WABA id, phone number id, token encrypted on the CMEK pattern). MUT-1081's inbound receipts reuse it and add only the webhook subscription and the number-to-profile map. One Meta app, one signup, one webhook endpoint. The accountant pays Meta for their own messages. Behind `ACCOUNTANT_WHATSAPP`, off by default.
 
 **Consequences.** MUT-986's spike answers MUT-1081's coexistence question too. Neither ticket builds a second connection.
+
+## ADR-426: The Business-Seat Vocabulary: Income, Received, Money in, Settled, Billed, Currency Exchange; Accounting Words Only in Official Output (MUT-1201; amends ADR-379 decision 3)
+
+**Date:** 2026-12-04
+**Status:** Accepted (Basel, brainstorm of 2026-12-04).
+
+**Override log:**
+- **What changes:** (a) the nav was Home, Owed, Paid, Spent, Clients, Firm; "Owed" was a destination and Income had none (ADR-379 d3 named the nav item «المستحق» / "Owed"); (b) "Paid" and "Payments" named money arriving, though a client and the owner both "pay"; (c) a currency trade was "Conversions", the same word as showing a base currency (ADR-004).
+- **Why:** a word with no direction forces the reader to work out whose money moves. Income, the object everything hangs from, had no section.
+- **What replaces it:** the decisions below. ADR-379 d3 stands except that the nav item "Owed" is now a view inside Income.
+- **Date / who:** 2026-12-04, Basel.
+
+**Decisions:**
+1. **One rule.** Every word names a direction (in or out) and a state (earned, owed, settled), from the business owner's seat.
+2. **Income is a section.** Nav: Home, **Income**, **Received**, **Spent**, Clients, Firm. Owed is the first view inside Income (income not yet fully received). Routes: `/income` (with `?view=owed`); `/receivables` and `/owed` redirect.
+3. **Money in.** The page title is **Money in**; its nav label is **Received** (the pair of Spent). Home's "In & out" keeps its name.
+4. **Terms.**
+
+   | Concept | English | Arabic (Basel to confirm) | Retired |
+   |---|---|---|---|
+   | Everything earned | Income | الدخل | none |
+   | Income not yet collected | Owed | المستحق | Receivables |
+   | Money arriving, page | Money in | الداخل | Payments |
+   | Money arriving, nav and column | Received | المستلَم | Paid |
+   | Fully collected status | Settled | مسدّد | Paid |
+   | Costs | Expenses / Spent | المصاريف / المصروف | unchanged |
+   | Gross on an income row | Billed | المفوتَر | Amount (income rows only) |
+   | Currency trade | Currency exchange | صرف العملات | Conversions |
+5. **Two registers.** Official output (ledger card, statements, report PDFs, accountant exports, the uniform file) uses accounting words: Revenue (Income), Accounts receivable (Owed), Cash receipts (Money in), Expenses, Settled, Billed amount, Currency exchange. In-app help, wizards, moments, emails, push and the landing use the ordinary words above. No accounting term in marketing.
+6. **"Receipt" stays the expense receipt.** The accounting term "cash receipt" appears only in exports, never as a nav or page word.
+7. **Scope.** Portal, phone app, landing, emails and push, the Hebrew glossary and lint, in ar, en and he together. Legal text already shipped is not rewritten.
+
+**Consequences:** tickets MUT-1202 (portal), 1203 (phone), 1204 (landing, emails, push), 1205 (Hebrew glossary and lint), 1206 (exports). Hebrew and Arabic words are confirmed with Basel before the strings are fixed. QA: only flows whose words change are re-recorded; flows that only share a string are not.
+
+**Alternatives rejected:** "Payments received" as the nav word (long on a phone's tab bar); "Receipts" for money in (collides with expense receipts); "Collected" for Settled (implies chasing); keeping Owed as a top-level destination beside Income (two sections for overlapping rows).

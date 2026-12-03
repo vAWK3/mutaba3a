@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-04 — Decision: the business-seat vocabulary (MUT-1201, ADR-426) — DOCS ONLY, no code
+**Why:** "Paid", "Payments" and "Conversions" have no direction, and Income has no section (Basel, 2026-12-04).
+- Decided: Income is a nav section with Owed inside it; nav Received, page Money in; Paid becomes Received/Settled; Amount becomes Billed on income rows; Conversions becomes Currency exchange; accounting words only in official exports, ordinary words everywhere in-app.
+- Files: `.claude/DECISIONS.md` (ADR-426), `.claude/designs/vocabulary-income-money-in.md`. Tickets MUT-1202 to MUT-1206. Arabic and Hebrew words await Basel's confirmation.
+
 ## 2026-12-04 — Portal: statements review, one Confirm, Undo; Needs receipt list and Home groups (MUT-793, MUT-794, epic MUT-790) — NOT YET QA'd
 **Why:** layout A of the epic ("Review table in Spent, one Confirm"), Basel 2026-12-03: income may have no client, portal Arabic and English, full review on the phone.
 - Server (small, additive): `GET /v1/bank-statements/reads` lists the profile's stored reads (status, kind, tail, row count; at most 50). The portal reads it as the feature switch: 404 (BANK_STATEMENTS off) or 403 (a firm's submitter) hides every statement entry point. No migration, no `/v1/me` change.
