@@ -66,7 +66,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -148,6 +148,8 @@ export async function buildMe(
   partnerProgramOn = false,
   /** MUT-1098 (OWNER_INVITES): list each owned profile's owner invites; off = `ownerInvites: null`. */
   ownerInvitesOn = false,
+  /** MUT-992 (PAYROLL): `payroll` in features for a person who owns a business profile or holds an ACTIVE grant. */
+  payrollOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -204,6 +206,10 @@ export async function buildMe(
     // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
     store.accountantMessages.unreadCount(user.id),
   ]);
+  // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
+  if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
+    features.push('payroll');
+  }
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

@@ -40056,6 +40056,1226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/payroll/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s employees, with their checklist progress
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Live employees, by last name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmployeeList"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an employee
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description The employee (idNumber null in this answer) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT (ID_NUMBER_TAKEN) or PLAN_LIMIT (employees) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One employee, with the full ID number and the checklist
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The employee */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an employee
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Edit, end or reopen an employee
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description The employee now (idNumber null in this answer) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark a checklist item Confirmed or Not applicable, or reopen it
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetChecklistItemStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The item now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollChecklistItem"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NO_FILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start uploading a file for a checklist item: a short-lived signed PUT URL
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartPayrollUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload: the item is Uploaded with this file
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The item now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollChecklistItem"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A 60-second signed link to the item’s file
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    disposition?: "attachment" | "inline";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollDownload"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s employees, with their checklist progress
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Live employees, by last name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmployeeList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an employee
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description The employee (idNumber null in this answer) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT (ID_NUMBER_TAKEN) or PLAN_LIMIT (employees) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One employee, with the full ID number and the checklist
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The employee */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an employee
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Edit, end or reopen an employee
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEmployeeRequest"];
+                };
+            };
+            responses: {
+                /** @description The employee now (idNumber null in this answer) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Employee"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ID_NUMBER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark a checklist item Confirmed or Not applicable, or reopen it
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetChecklistItemStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The item now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollChecklistItem"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NO_FILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start uploading a file for a checklist item: a short-lived signed PUT URL
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartPayrollUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload: the item is Uploaded with this file
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The item now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollChecklistItem"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A 60-second signed link to the item’s file
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.271.0-mut992.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    disposition?: "attachment" | "inline";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    itemKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollDownload"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -42894,7 +44114,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            actorType: "API_KEY" | "ADMIN" | "SYSTEM" | "USER";
+            actorType: "API_KEY" | "ADMIN" | "SYSTEM" | "USER" | "GUEST_LINK";
             actorId: string | null;
             action: string;
             entityType: string;
@@ -45429,7 +46649,7 @@ export interface components {
              * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages";
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "employees";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -45970,7 +47190,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
             from: number;
             to: number;
             /** @enum {string} */
@@ -46019,6 +47239,8 @@ export interface components {
             accountantMessagesPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
+            /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+            employees?: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -46094,6 +47316,8 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+                    employees?: number;
                 };
             }[];
         };
@@ -46283,6 +47507,7 @@ export interface components {
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
                 members?: number;
+                employees?: number;
             };
             offerEnds?: {
                 id: string;
@@ -46304,6 +47529,7 @@ export interface components {
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
                 members?: number;
+                employees?: number;
             };
             cap: number;
             businesses: {
@@ -46387,7 +47613,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -47997,7 +49223,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -48008,7 +49234,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -48030,7 +49256,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -48055,7 +49281,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -48066,7 +49292,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -48095,6 +49321,8 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+                    employees?: number;
                 };
                 solo?: {
                     businesses?: number;
@@ -48109,6 +49337,8 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+                    employees?: number;
                 };
                 business?: {
                     businesses?: number;
@@ -48123,6 +49353,8 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+                    employees?: number;
                 };
                 firm?: {
                     businesses?: number;
@@ -48137,6 +49369,8 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
+                    employees?: number;
                 };
             };
         };
@@ -49203,6 +50437,152 @@ export interface components {
              * @description Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.
              */
             asOf?: string;
+        };
+        EmployeeList: {
+            items: components["schemas"]["EmployeeSummary"][];
+        };
+        EmployeeSummary: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            lastName: string;
+            idNumberLast4: string | null;
+            position: string | null;
+            /** @example 2026-12-01 */
+            startOn: string;
+            /** @example 2026-12-01 */
+            endOn: string | null;
+            status: components["schemas"]["EmployeeStatus"];
+            /** @example IL */
+            jurisdiction: string;
+            /** Format: uuid */
+            createdByUserId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            checklist: {
+                required: number;
+                done: number;
+            };
+        };
+        /** @enum {string} */
+        EmployeeStatus: "ACTIVE" | "LEFT";
+        Employee: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            lastName: string;
+            idNumberLast4: string | null;
+            position: string | null;
+            /** @example 2026-12-01 */
+            startOn: string;
+            /** @example 2026-12-01 */
+            endOn: string | null;
+            status: components["schemas"]["EmployeeStatus"];
+            /** @example IL */
+            jurisdiction: string;
+            /** Format: uuid */
+            createdByUserId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            idNumber: {
+                type: components["schemas"]["IdNumberType"];
+                value: string;
+            } | null;
+            items: components["schemas"]["PayrollChecklistItem"][];
+        };
+        /** @enum {string} */
+        IdNumberType: "IL_ID" | "PASSPORT";
+        PayrollChecklistItem: {
+            /** @example il.form101 */
+            key: string;
+            group: components["schemas"]["ChecklistGroup"];
+            required: boolean;
+            names: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            status: components["schemas"]["EmployeeDocumentStatus"];
+            file: {
+                /** Format: uuid */
+                id: string;
+                filename: string;
+                mimeType: string;
+                sizeBytes: number;
+                /** @enum {string} */
+                scanStatus: "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
+                /** Format: date-time */
+                uploadedAt: string | null;
+            } | null;
+            /** Format: uuid */
+            statusByUserId: string | null;
+            /** Format: date-time */
+            statusAt: string | null;
+        };
+        /** @enum {string} */
+        ChecklistGroup: "START" | "LEAVING";
+        /** @enum {string} */
+        EmployeeDocumentStatus: "PENDING" | "UPLOADED" | "CONFIRMED" | "NOT_APPLICABLE";
+        CreateEmployeeRequest: {
+            firstName: string;
+            lastName: string;
+            /** @description An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Never logged. */
+            idNumber?: string | null;
+            idNumberType?: components["schemas"]["IdNumberType"];
+            position?: string | null;
+            /** @example 2026-12-01 */
+            startOn: string;
+            /** @example 2026-12-01 */
+            endOn?: string | null;
+        };
+        UpdateEmployeeRequest: {
+            firstName?: string;
+            lastName?: string;
+            /** @description An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Never logged. */
+            idNumber?: string | null;
+            idNumberType?: components["schemas"]["IdNumberType"];
+            position?: string | null;
+            /** @example 2026-12-01 */
+            startOn?: string;
+            /** @example 2026-12-01 */
+            endOn?: string | null;
+        };
+        SetChecklistItemStatusRequest: {
+            /** @enum {string} */
+            status: "CONFIRMED" | "NOT_APPLICABLE" | "PENDING";
+        };
+        StartPayrollUploadResponse: {
+            /** Format: uuid */
+            fileId: string;
+            upload: {
+                /** Format: uri */
+                url: string;
+                /** @enum {string} */
+                method: "PUT";
+                headers: {
+                    [key: string]: string;
+                };
+                /** Format: date-time */
+                expiresAt: string;
+            };
+        };
+        StartPayrollUploadRequest: {
+            filename: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/heic";
+            sizeBytes: number;
+        };
+        PayrollDownload: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            filename: string;
+            mimeType: string;
         };
     };
     responses: never;

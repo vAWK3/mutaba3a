@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payroll Wireframes</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a64;--line:#e4e2da;--brand:#1f6f5c;--brand-ink:#fff;--soft:#e8f2ee;--warn:#9a5b00;--warn-bg:#fff3df;--bad:#a8322d;--bad-bg:#fde9e7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1e1e1c;--ink:#f1f0ea;--mute:#a3a29a;--line:#33332f;--brand:#4fb497;--brand-ink:#0b1a15;--soft:#1d2e28;--warn:#f0b35a;--warn-bg:#33270f;--bad:#f08a84;--bad-bg:#3a1a18}}
+:root[data-theme="dark"]{--bg:#141413;--card:#1e1e1c;--ink:#f1f0ea;--mute:#a3a29a;--line:#33332f;--brand:#4fb497;--brand-ink:#0b1a15;--soft:#1d2e28;--warn:#f0b35a;--warn-bg:#33270f;--bad:#f08a84;--bad-bg:#3a1a18}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;color:var(--ink);padding:6px 11px;cursor:pointer;font:inherit}.seg button.on{background:var(--brand);color:var(--brand-ink)}
+.note{padding:8px 16px;color:var(--mute);font-size:13px}
+.stage{display:flex;gap:24px;flex-wrap:wrap;padding:16px;align-items:flex-start}
+.portal{flex:1 1 760px;min-width:0;max-width:1100px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;min-height:600px;position:relative}
+.side{width:170px;border-inline-end:1px solid var(--line);padding:14px 10px;flex:none}.side div{padding:8px 10px;border-radius:8px;color:var(--mute)}.side .on{background:var(--soft);color:var(--ink);font-weight:600}
+.main{flex:1;min-width:0;padding:18px 22px;overflow-x:auto}.h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.h h2{margin:0;font-size:20px}
+.btn{border:0;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer;background:var(--brand);color:var(--brand-ink);font-weight:600}.btn.g{background:none;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}.tabs span{padding:7px 12px;cursor:pointer;color:var(--mute)}.tabs .on{color:var(--ink);border-bottom:2px solid var(--brand);font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.row small{color:var(--mute)}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);white-space:nowrap}.pill.w{background:var(--warn-bg);color:var(--warn)}.pill.b{background:var(--bad-bg);color:var(--bad)}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:min(440px,100%);background:var(--card);border-inline-start:1px solid var(--line);box-shadow:0 0 40px #0002;padding:18px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+table{border-collapse:collapse;width:100%}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:13px}
+.cell{display:inline-block;min-width:34px;text-align:center;border-radius:8px;padding:3px 6px;background:var(--soft)}.cell.e{background:none;border:1px dashed var(--line);color:var(--mute)}
+.phone{flex:none;width:340px;height:690px;border:10px solid #111;border-radius:42px;background:var(--card);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.ph{padding:44px 16px 10px;font-weight:700;font-size:20px;display:flex;justify-content:space-between;align-items:center}.pb{flex:1;overflow:auto;padding:0 16px 16px}
+.nav{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:10px 0 22px;color:var(--mute);font-size:12px}.nav .on{color:var(--brand);font-weight:700}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}.big{font-size:18px;font-weight:700}
+.prog{height:6px;border-radius:9px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--brand)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mute)}
+.cam{height:250px;border-radius:14px;background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 10px,var(--bg) 10px,var(--bg) 20px);display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.lbl{font-size:12px;color:var(--mute);margin-top:6px}.inp{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" id="alt"><button data-v="A" class="on">A</button><button data-v="B">B</button><button data-v="C">C</button></div>
+  <div class="seg" id="surf"><button data-v="owner" class="on">Owner</button><button data-v="acct">Accountant</button><button data-v="bulk">Bulk</button><button data-v="guest">Employee link</button></div>
+  <div class="seg" id="lang"><button data-v="ar" class="on">ع</button><button data-v="en">EN</button></div>
+  <div class="seg" id="theme"><button data-v="light">☀</button><button data-v="dark">☾</button></div>
+</div>
+<div class="note" id="desc"></div>
+<div class="stage" id="stage"></div>
+<script>
+const S={alt:'A',surf:'owner',lang:'ar'};
+const T={
+ar:{biz:'مقهى الياسمين',emp:'الموظفون',pay:'الرواتب',home:'الرئيسية',rec:'الإيصالات',owed:'المستحقات',you:'أنت',books:'دفاتر العملاء',desk:'المكتب',add:'إضافة موظف',docs:'المستندات',slips:'قسائم الرواتب',det:'التفاصيل',start:'بداية العمل',leave:'ترك العمل',miss:'ناقص',got:'وصل',ok:'مؤكَّد',na:'غير مطلوب',of:'من',link:'إرسال رابط رفع',live:'الرابط فعّال حتى 17 كانون الأول',revoke:'إلغاء الرابط',dl:'تنزيل',share:'مشاركة',up:'رفع قسيمة',bulk:'رفع قسائم',by:'أضافها المحاسب',month:'تشرين الثاني 2026',mshort:['حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني'],colp:'قسائم تشرين الثاني',left:'ترك',id:'رقم الهوية أو جواز السفر',pos:'الوظيفة',sd:'تاريخ البدء',ed:'تاريخ الترك',save:'حفظ',missing:'الناقص',all:'كل الموظفين',docsMiss:'مستندات ناقصة',slipMiss:'قسائم لم تصل',drop:'اسحب الملفات هنا',matched:'تمت المطابقة',tomatch:'بانتظار المطابقة',pick:'اختر موظفًا',saveN:'حفظ 5 قسائم',hello:'أهلاً سامي',next:'التالي',photo:'التقاط صورة',file:'اختيار ملف',step:'2 من 4',sent:'تم الإرسال',dead:'انتهت صلاحية الرابط',client:'العميل',vat:'الضريبة',filed:'مقدَّم',checking:'جارٍ فحص الملف'},
+en:{biz:'Jasmine Café',emp:'Employees',pay:'Payroll',home:'Home',rec:'Receipts',owed:'Owed',you:'You',books:'Client books',desk:'Desk',add:'Add employee',docs:'Documents',slips:'Payslips',det:'Details',start:'Start of job',leave:'Leaving',miss:'Missing',got:'Received',ok:'Confirmed',na:'Not needed',of:'of',link:'Send upload link',live:'Link active until 17 Dec',revoke:'Revoke link',dl:'Download',share:'Share',up:'Upload payslip',bulk:'Upload payslips',by:'Added by your accountant',month:'November 2026',mshort:['Jun','Jul','Aug','Sep','Oct','Nov'],colp:'Payslips Nov',left:'Left',id:'ID or passport number',pos:'Position',sd:'Start date',ed:'End date',save:'Save',missing:'Missing',all:'All employees',docsMiss:'Documents missing',slipMiss:'Payslips not in',drop:'Drop files here',matched:'Matched',tomatch:'To match',pick:'Choose employee',saveN:'Save 5 payslips',hello:'Hi Sami',next:'Next',photo:'Take photo',file:'Choose file',step:'2 of 4',sent:'Sent',dead:'This link has expired',client:'Client',vat:'VAT',filed:'Filed',checking:'Checking file'}};
+const E=[{ar:'سامي خوري',en:'Sami Khoury',p:{ar:'باريستا',en:'Barista'},d:3,n:5,s:[1,1,1,1,1,0]},{ar:'لينا حداد',en:'Lina Haddad',p:{ar:'مديرة وردية',en:'Shift lead'},d:5,n:5,s:[1,1,1,1,1,1]},{ar:'محمد عيسى',en:'Mohammad Issa',p:{ar:'طاهٍ',en:'Cook'},d:4,n:5,s:[0,0,1,1,1,1]},{ar:'رنا سليمان',en:'Rana Suleiman',p:{ar:'نادلة',en:'Waitress'},d:5,n:5,s:[1,1,1,0,0,0],left:1}];
+const t=k=>T[S.lang][k];const nm=e=>e[S.lang];
+const st=(c,k)=>`<span class="pill ${c}">${t(k)}</span>`;
+function items(){const L=S.lang=='ar'?['هوية مع الملحق','نموذج 101','رسالة تأكيد حساب بنكي','عقد العمل','نموذج صندوق التقاعد']:['ID card with appendix','Form 101','Bank account letter','Employment contract','Pension fund form'];const s=[['','ok'],['','ok'],['w','got'],['b','miss'],['','na']];return L.map((x,i)=>`<div class="row"><span>${x}</span>${st(s[i][0],s[i][1])}</div>`).join('')}
+function slips(acct){return t('mshort').slice().reverse().map((m,i)=>`<div class="row"><span>${m} 2026</span>${i==0&&!acct?`<small>—</small>`:`<span><small>${acct?'':t('by')} </small><button class="btn g">${t('dl')}</button> <button class="btn g">${t('share')}</button></span>`}</div>`).join('')}
+function drawer(acct){return `<div class="drawer"><div class="h"><h2>${nm(E[0])}</h2><span class="pill">3 ${t('of')} 5</span></div><small>${E[0].p[S.lang]} · •••• 4821</small>
+<div class="tabs"><span class="on">${t('docs')}</span><span>${t('slips')}</span><span>${t('det')}</span></div>
+<b>${t('start')}</b>${items()}
+<div class="card"><div class="h"><span>${t('live')}</span><button class="btn g">${t('revoke')}</button></div></div>
+<div class="h"><b>${t('slips')}</b>${acct?`<button class="btn">${t('up')}</button>`:''}</div>${slips(acct).split('</div>').slice(0,3).join('</div>')}</div></div>`}
+function side(on,acct){const L=acct?[t('desk'),t('books')]:[t('home'),t('rec'),t('owed'),t('emp')];return `<div class="side"><div style="font-weight:700;color:var(--ink)">${acct?'MTB3A':t('biz')}</div>${L.map(x=>`<div class="${x==on?'on':''}">${x}</div>`).join('')}</div>`}
+function list(acct){return E.map(e=>`<div class="row"><span><b>${nm(e)}</b><br><small>${e.p[S.lang]}${e.left?' · '+t('left'):''}</small></span><span>${e.d<e.n?st('w','miss')+' ':''}<span class="pill">${e.d} ${t('of')} ${e.n}</span>${acct?` <span class="cell ${e.s[5]?'':'e'}">${e.s[5]?'✓':'—'}</span>`:''}</span></div>`).join('')}
+function grid(){return `<table><tr><th>${t('emp')}</th><th>${t('docs')}</th>${t('mshort').map(m=>`<th>${m}</th>`).join('')}</tr>${E.map(e=>`<tr><td><b>${nm(e)}</b></td><td><span class="pill ${e.d<e.n?'w':''}">${e.d}/${e.n}</span></td>${e.s.map(v=>`<td><span class="cell ${v?'':'e'}">${v?'✓':'+'}</span></td>`).join('')}</tr>`).join('')}</table>`}
+function missing(acct){return `<div class="card"><div class="h"><b>${t('docsMiss')}</b><span class="pill w">2</span></div><div class="row"><span>${nm(E[0])} · ${S.lang=='ar'?'عقد العمل':'Employment contract'}</span><button class="btn g">${t('link')}</button></div><div class="row"><span>${nm(E[2])} · ${S.lang=='ar'?'نموذج صندوق التقاعد':'Pension fund form'}</span><button class="btn g">${t('link')}</button></div></div>
+<div class="card"><div class="h"><b>${t('slipMiss')} · ${t('month')}</b><span class="pill w">1</span></div><div class="row"><span>${nm(E[0])}</span>${acct?`<button class="btn">${t('up')}</button>`:st('w','miss')}</div></div><h3 style="margin:14px 0 4px">${t('all')}</h3>${list(acct)}`}
+function ownerPortal(){const body=S.alt=='A'?list(0):S.alt=='B'?grid():missing(0);return `<div class="portal">${side(t('emp'))}<div class="main"><div class="h"><h2>${t('emp')}</h2><button class="btn">${t('add')}</button></div>${body}</div>${S.alt!='C'?drawer(0):''}</div>`}
+function acctPortal(){const sub=`<div class="tabs"><span>${t('owed')}</span><span>${t('rec')}</span><span>${t('vat')}</span><span class="on">${t('pay')}</span></div>`;const body=S.alt=='A'?`<div class="h"><span class="seg"><button>‹</button><button class="on">${t('month')}</button><button>›</button></span><span><button class="btn g">${t('bulk')}</button> <button class="btn">${t('up')}</button></span></div>${list(1)}`:S.alt=='B'?`<div class="h"><span></span><button class="btn">${t('bulk')}</button></div>${grid()}`:missing(1);
+const desk=`<div class="card"><table><tr><th>${t('client')}</th><th>${t('vat')}</th><th>${t('colp')}</th></tr><tr><td>${t('biz')}</td><td><span class="pill">${t('filed')}</span></td><td><b>3/4</b></td></tr><tr><td>${S.lang=='ar'?'عيادة النور':'Al-Nour Clinic'}</td><td><span class="pill w">15/12</span></td><td><b>6/6</b></td></tr></table></div>`;
+return `<div class="portal">${side(t('books'),1)}<div class="main"><div class="h"><h2>${t('biz')}</h2></div>${sub}${body}<h3 style="margin:18px 0 4px">${t('desk')}</h3>${desk}</div>${S.alt=='A'?drawer(1):''}</div>`}
+function bulkPortal(){const rows=E.slice(0,3).map(e=>`<tr><td>${S.lang=='ar'?'قسيمة':'payslip'}_${(e.en.split(' ')[0]).toLowerCase()}.pdf</td><td>${nm(e)}</td><td>${st('','matched')}</td></tr>`).join('')+`<tr><td>combined_nov.pdf · p.4</td><td><span class="inp">${t('pick')} ▾</span></td><td>${st('w','tomatch')}</td></tr><tr><td>scan_0012.jpg</td><td><span class="inp">${t('pick')} ▾</span></td><td>${st('w','tomatch')}</td></tr>`;
+return `<div class="portal">${side(t('books'),1)}<div class="main"><div class="h"><h2>${t('bulk')} · ${t('month')}</h2><button class="btn">${t('saveN')}</button></div><div class="drop">${t('drop')}</div><table style="margin-top:12px">${rows}</table></div></div>`}
+function phone(){const nav=`<div class="nav"><span>${t('home')}</span><span>${t('rec')}</span><span>${t('owed')}</span><span class="on">${t('you')}</span></div>`;
+if(S.surf=='guest')return '';
+let b;if(S.alt=='A')b=`<div class="card"><div class="big">${nm(E[0])}</div><small>${E[0].p[S.lang]}</small><div class="prog" style="margin:8px 0"><i style="width:60%"></i></div><small>3 ${t('of')} 5</small></div><div class="tabs"><span class="on">${t('docs')}</span><span>${t('slips')}</span></div>${items()}<button class="btn" style="width:100%;margin-top:12px">${t('link')}</button>`;
+else if(S.alt=='B')b=`<div class="tabs"><span>${t('emp')}</span><span class="on">${t('slips')}</span></div><div style="overflow-x:auto">${grid()}</div>`;
+else b=missing(0);
+return `<div class="phone"><div class="ph">${S.alt=='A'?'‹ ':''}${t('emp')}<span style="color:var(--brand)">＋</span></div><div class="pb">${b}</div>${nav}</div>`}
+function guest(){const one=`<div class="phone"><div class="ph">${t('hello')}<small style="font-weight:400;color:var(--mute)">${t('step')}</small></div><div class="pb"><div class="prog"><i style="width:50%"></i></div><h3>${S.lang=='ar'?'نموذج 101':'Form 101'}</h3><div class="cam">📷</div><button class="btn" style="width:100%;margin-top:14px">${t('photo')}</button><button class="btn g" style="width:100%;margin-top:8px">${t('file')}</button><button class="btn g" style="width:100%;margin-top:8px">${t('next')}</button></div></div>`;
+const listv=`<div class="phone"><div class="ph">${t('hello')}</div><div class="pb">${items().replace(/<span class="pill[^>]*>[^<]*<\/span>/g,(m,i)=>m.includes(' b')||m.includes(' w')?`<button class="btn">${t('photo')}</button>`:m)}</div></div>`;
+const done=`<div class="phone"><div class="ph"> </div><div class="pb" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px"><div style="font-size:48px">✓</div><div class="big">${t('sent')}</div></div></div>`;
+const dead=`<div class="phone"><div class="ph"> </div><div class="pb" style="display:flex;align-items:center;justify-content:center"><div class="big">${t('dead')}</div></div></div>`;
+return (S.alt=='B'?listv:one)+done+dead}
+const D={A:'A · Drawer from lists: list of employees, the employee opens in a drawer (Documents · Payslips · Details). Accountant: month header + same list with a payslip cell. Phone: You › Employees › employee screen. Recommended.',B:'B · Month grid: employees × last 6 months; each cell is a payslip, documents progress is a column. Phone: segmented Employees | Payslips grid that scrolls sideways.',C:'C · Missing first: one page that leads with missing documents and payslips, then all employees. No drawer; actions inline.'};
+function render(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang=='ar'?'rtl':'ltr';document.getElementById('desc').textContent=D[S.alt]+(S.surf=='guest'?' · Employee link page: '+(S.alt=='B'?'all items on one screen':'one item per screen')+', done and expired states.':'');
+const st=document.getElementById('stage');st.innerHTML=S.surf=='owner'?ownerPortal()+phone():S.surf=='acct'?acctPortal():S.surf=='bulk'?bulkPortal():guest()}
+for(const id of ['alt','surf','lang','theme'])document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x==b));if(id=='theme')document.documentElement.dataset.theme=b.dataset.v;else{S[{alt:'alt',surf:'surf',lang:'lang'}[id]]=b.dataset.v;render()}});
+render();
+</script>
+</body>
+</html>

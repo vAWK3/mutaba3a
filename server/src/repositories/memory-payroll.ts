@@ -1,0 +1,261 @@
+import { randomUUID } from 'node:crypto';
+import type { IsoDate } from '../dates.js';
+import type {
+  AttachmentRecord,
+  AuditEventInput,
+  EmployeeChecklistItemRecord,
+  EmployeeRecord,
+  EmployeeWriteResult,
+  NewChecklistItem,
+  PayrollFileKind,
+  PayrollFileRecord,
+  PayrollRepository,
+} from './ports.js';
+
+/** The attachment kinds payroll owns (ADR-396): `attachments` never reads them, and payroll reads nothing else. */
+export const PAYROLL_FILE_KINDS: readonly PayrollFileKind[] = ['EMPLOYEE_DOCUMENT', 'PAYSLIP'];
+export const isPayrollKind = (kind: string): kind is PayrollFileKind => (PAYROLL_FILE_KINDS as readonly string[]).includes(kind);
+
+/** A row of the memory store's files map that payroll wrote: an attachment with its employee. */
+type FileRow = AttachmentRecord & { employeeId?: string | null };
+
+const REPOSITORY_METHODS = [
+  'createEmployee',
+  'updateEmployee',
+  'deleteEmployee',
+  'getEmployee',
+  'listEmployees',
+  'countActiveEmployees',
+  'listItems',
+  'itemsOf',
+  'setItemStatus',
+  'startFile',
+  'getFile',
+  'completeItemFile',
+  'listFiles',
+  'recordIdView',
+] as const satisfies ReadonlyArray<keyof PayrollRepository>;
+
+const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
+const byGroupThenOrder = (a: EmployeeChecklistItemRecord, b: EmployeeChecklistItemRecord) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || a.sortOrder - b.sortOrder;
+const byName = (a: EmployeeRecord, b: EmployeeRecord) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName) || a.id.localeCompare(b.id);
+
+/**
+ * MUT-992 (epic MUT-989): payroll in memory, one definition with the Postgres one (the shared contract tests). Files
+ * live in the store's own files map (so the MUT-56 scan sweep and the profile purge see them, as in Postgres where they
+ * are rows of `attachments`), and audit rows go to the store's event list. Each method is synchronous between its
+ * reads and writes, standing in for the transaction.
+ */
+export class MemoryPayroll implements PayrollRepository {
+  readonly #employees = new Map<string, EmployeeRecord>();
+  readonly #items = new Map<string, EmployeeChecklistItemRecord>();
+
+  readonly #files: Map<string, AttachmentRecord>;
+  readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
+  readonly #auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>;
+
+  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>) {
+    this.#files = files;
+    this.#appendAudit = appendAudit;
+    this.#auditRows = auditRows;
+    // The repository's methods as own properties, like every other memory repository (the guard's catalog test reads them).
+    for (const name of REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
+  }
+
+  /** The profile purge (ON DELETE CASCADE in Postgres): every employee and item of the deleted profiles. */
+  dropProfiles(deleted: ReadonlySet<string>): void {
+    for (const [key, row] of this.#employees) if (deleted.has(row.organizationId)) this.#employees.delete(key);
+    for (const [key, row] of this.#items) if (deleted.has(row.organizationId)) this.#items.delete(key);
+  }
+
+  /** PURGE_UNKEYED_USER_COLUMNS: who added an employee or set an item, on profiles that survive. */
+  forgetUser(userId: string): void {
+    for (const row of this.#employees.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
+    for (const row of this.#items.values()) if (row.statusByUserId === userId) row.statusByUserId = null;
+  }
+
+  #live(organizationId: string, employeeId: string): EmployeeRecord | null {
+    const row = this.#employees.get(employeeId);
+    return row && row.organizationId === organizationId && !row.deletedAt ? row : null;
+  }
+
+  #duplicate(organizationId: string, digest: string | null | undefined, except: string | null): boolean {
+    if (!digest) return false;
+    return [...this.#employees.values()].some((e) => e.organizationId === organizationId && e.idNumberDigest === digest && e.id !== except);
+  }
+
+  #addItems(organizationId: string, employeeId: string, items: readonly NewChecklistItem[]): void {
+    const existing = new Set([...this.#items.values()].filter((i) => i.employeeId === employeeId).map((i) => i.itemKey));
+    for (const item of items) {
+      if (existing.has(item.itemKey)) continue;
+      const id = randomUUID();
+      this.#items.set(id, { id, organizationId, employeeId, ...item, status: 'PENDING', attachmentId: null, statusByUserId: null, statusAt: null });
+    }
+  }
+
+  #item(organizationId: string, employeeId: string, itemKey: string): EmployeeChecklistItemRecord | null {
+    return [...this.#items.values()].find((i) => i.organizationId === organizationId && i.employeeId === employeeId && i.itemKey === itemKey) ?? null;
+  }
+
+  #fileView(row: FileRow): PayrollFileRecord | null {
+    const kind: string = row.kind;
+    if (!isPayrollKind(kind) || !row.employeeId) return null;
+    return {
+      id: row.id,
+      organizationId: row.organizationId,
+      employeeId: row.employeeId,
+      kind,
+      filename: row.filename,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      storageKey: row.storageKey,
+      status: row.status,
+      createdAt: row.createdAt,
+      completedAt: row.completedAt,
+      deletedAt: row.deletedAt,
+      scanStatus: row.scanStatus ?? 'PENDING',
+      objectGeneration: row.objectGeneration ?? null,
+      scanAttempts: row.scanAttempts ?? 0,
+      scanLeaseUntil: row.scanLeaseUntil ?? null,
+      scanQueuedAt: row.scanQueuedAt ?? null,
+      scannedAt: row.scannedAt ?? null,
+      scanEngine: row.scanEngine ?? null,
+    };
+  }
+
+  async createEmployee(input: Parameters<PayrollRepository['createEmployee']>[0]): Promise<EmployeeWriteResult> {
+    if (this.#duplicate(input.organizationId, input.idNumberDigest, null)) return { kind: 'duplicate_id' };
+    const { items, at, audit, ...fields } = input;
+    const employee: EmployeeRecord = { id: randomUUID(), ...fields, createdAt: at, updatedAt: at, deletedAt: null };
+    this.#employees.set(employee.id, employee);
+    this.#addItems(employee.organizationId, employee.id, items);
+    this.#appendAudit(audit.map((row) => ({ ...row, entityId: row.entityId ?? employee.id })), at);
+    return { kind: 'ok', employee: { ...employee } };
+  }
+
+  async updateEmployee(input: Parameters<PayrollRepository['updateEmployee']>[0]): Promise<EmployeeWriteResult> {
+    const row = this.#live(input.organizationId, input.employeeId);
+    if (!row) return { kind: 'not_found' };
+    if ('idNumberDigest' in input.patch && this.#duplicate(input.organizationId, input.patch.idNumberDigest, row.id)) return { kind: 'duplicate_id' };
+    Object.assign(row, input.patch, { updatedAt: input.at });
+    this.#addItems(row.organizationId, row.id, input.addItems);
+    this.#appendAudit(input.audit, input.at);
+    return { kind: 'ok', employee: { ...row } };
+  }
+
+  async deleteEmployee(input: Parameters<PayrollRepository['deleteEmployee']>[0]): Promise<boolean> {
+    const row = this.#live(input.organizationId, input.employeeId);
+    if (!row) return false;
+    Object.assign(row, { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null });
+    this.#appendAudit(input.audit, input.at);
+    return true;
+  }
+
+  async getEmployee(organizationId: string, employeeId: string): Promise<EmployeeRecord | null> {
+    const row = this.#live(organizationId, employeeId);
+    return row ? { ...row } : null;
+  }
+
+  async listEmployees(organizationId: string): Promise<EmployeeRecord[]> {
+    return [...this.#employees.values()].filter((e) => e.organizationId === organizationId && !e.deletedAt).sort(byName).map((e) => ({ ...e }));
+  }
+
+  async countActiveEmployees(organizationId: string, today: IsoDate): Promise<number> {
+    return [...this.#employees.values()].filter((e) => e.organizationId === organizationId && !e.deletedAt && (e.endOn === null || e.endOn >= today)).length;
+  }
+
+  async listItems(organizationId: string, employeeId: string): Promise<EmployeeChecklistItemRecord[]> {
+    return [...this.#items.values()].filter((i) => i.organizationId === organizationId && i.employeeId === employeeId).sort(byGroupThenOrder).map((i) => ({ ...i }));
+  }
+
+  async itemsOf(organizationId: string, employeeIds: readonly string[]): Promise<Map<string, EmployeeChecklistItemRecord[]>> {
+    const out = new Map<string, EmployeeChecklistItemRecord[]>(employeeIds.map((id) => [id, []]));
+    for (const item of [...this.#items.values()].sort(byGroupThenOrder)) {
+      if (item.organizationId === organizationId) out.get(item.employeeId)?.push({ ...item });
+    }
+    return out;
+  }
+
+  async setItemStatus(input: Parameters<PayrollRepository['setItemStatus']>[0]): ReturnType<PayrollRepository['setItemStatus']> {
+    if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
+    const item = this.#item(input.organizationId, input.employeeId, input.itemKey);
+    if (!item) return { kind: 'not_found' };
+    if (input.status === 'CONFIRMED' && !item.attachmentId) return { kind: 'no_file' };
+    item.status = input.status === 'PENDING' ? (item.attachmentId ? 'UPLOADED' : 'PENDING') : input.status;
+    item.statusByUserId = input.userId;
+    item.statusAt = input.at;
+    this.#appendAudit(input.audit, input.at);
+    return { kind: 'ok', item: { ...item } };
+  }
+
+  async startFile(input: Parameters<PayrollRepository['startFile']>[0]): Promise<PayrollFileRecord> {
+    const row: FileRow = {
+      id: input.id,
+      organizationId: input.organizationId,
+      // The store's own type knows the three API kinds; the row is filtered out of every `attachments` read by its kind.
+      kind: input.kind as unknown as AttachmentRecord['kind'],
+      filename: input.filename,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      storageKey: input.storageKey,
+      customerId: null,
+      projectId: null,
+      paymentId: null,
+      invoiceNumber: null,
+      invoiceDate: null,
+      uploadedByKeyId: null,
+      requestId: input.requestId,
+      status: 'PENDING_UPLOAD',
+      createdAt: input.at,
+      completedAt: null,
+      deletedAt: null,
+      scanStatus: 'PENDING',
+      objectGeneration: null,
+      scanAttempts: 0,
+      scanLeaseUntil: null,
+      scanQueuedAt: null,
+      scannedAt: null,
+      scanEngine: null,
+      employeeId: input.employeeId,
+    };
+    this.#files.set(row.id, row);
+    return this.#fileView(row)!;
+  }
+
+  async getFile(organizationId: string, fileId: string): Promise<PayrollFileRecord | null> {
+    const row = this.#files.get(fileId) as FileRow | undefined;
+    if (!row || row.organizationId !== organizationId || row.deletedAt) return null;
+    return this.#fileView(row);
+  }
+
+  async completeItemFile(input: Parameters<PayrollRepository['completeItemFile']>[0]): ReturnType<PayrollRepository['completeItemFile']> {
+    if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
+    const item = this.#item(input.organizationId, input.employeeId, input.itemKey);
+    const row = this.#files.get(input.fileId) as FileRow | undefined;
+    if (!item || !row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || row.kind !== ('EMPLOYEE_DOCUMENT' as string) || row.deletedAt) return { kind: 'not_found' };
+    if (item.attachmentId === row.id && row.status === 'READY') return { kind: 'ok', item: { ...item }, file: this.#fileView(row)! };
+    if (row.status !== 'READY') Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: input.generation });
+    const previous = item.attachmentId ? this.#files.get(item.attachmentId) : undefined;
+    if (previous && previous.id !== row.id && !previous.deletedAt) previous.deletedAt = input.at;
+    Object.assign(item, { attachmentId: row.id, status: 'UPLOADED', statusByUserId: input.userId, statusAt: input.at });
+    this.#appendAudit(input.audit, input.at);
+    return { kind: 'ok', item: { ...item }, file: this.#fileView(row)! };
+  }
+
+  async listFiles(organizationId: string, employeeId: string): Promise<PayrollFileRecord[]> {
+    return [...this.#files.values()]
+      .map((row) => row as FileRow)
+      .filter((row) => row.organizationId === organizationId && row.employeeId === employeeId && !row.deletedAt)
+      .flatMap((row) => this.#fileView(row) ?? [])
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+  }
+
+  async recordIdView(input: Parameters<PayrollRepository['recordIdView']>[0]): Promise<boolean> {
+    const seen = this.#auditRows().some(
+      (e) => e.organizationId === input.organizationId && e.action === input.audit.action && e.entityId === input.employeeId && e.actorId === input.userId && e.createdAt.getTime() >= input.dayStart.getTime(),
+    );
+    if (seen) return false;
+    this.#appendAudit([input.audit], input.at);
+    return true;
+  }
+}

@@ -1,0 +1,152 @@
+import { z } from '@hono/zod-openapi';
+import { ProfileIdParamSchema } from '../schemas.js';
+import { ID_NUMBER_TYPES } from './id-number.js';
+import { PAYROLL_MAX_FILE_BYTES, PAYROLL_MIME_TYPES } from './files.js';
+
+/**
+ * MUT-992 (epic MUT-989, ADR-395, ADR-396): the payroll contract. One shape through both doors (the owner's
+ * /v1/profiles/{id}/payroll and the accountant's /v1/clients/{id}/payroll). Least data: no salary, bank or tax field.
+ */
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ example: '2026-12-01' });
+const name = z.string().trim().min(1).max(80);
+
+export const EmployeeIdParamSchema = ProfileIdParamSchema.extend({ employeeId: z.string().uuid().openapi({ param: { name: 'employeeId', in: 'path' } }) });
+export const ItemKeyParamSchema = EmployeeIdParamSchema.extend({
+  itemKey: z
+    .string()
+    .regex(/^[a-z]{2}\.[a-z0-9_]{1,50}$/)
+    .openapi({ param: { name: 'itemKey', in: 'path' }, example: 'il.form101' }),
+});
+export const ItemFileParamSchema = ItemKeyParamSchema.extend({ fileId: z.string().uuid().openapi({ param: { name: 'fileId', in: 'path' } }) });
+
+export const EmployeeDocumentStatusSchema = z.enum(['PENDING', 'UPLOADED', 'CONFIRMED', 'NOT_APPLICABLE']).openapi('EmployeeDocumentStatus');
+export const ChecklistGroupSchema = z.enum(['START', 'LEAVING']).openapi('ChecklistGroup');
+export const IdNumberTypeSchema = z.enum(ID_NUMBER_TYPES).openapi('IdNumberType');
+/** Derived, never stored: LEFT once the end day has passed (the profile's calendar), else ACTIVE. */
+export const EmployeeStatusSchema = z.enum(['ACTIVE', 'LEFT']).openapi('EmployeeStatus');
+export const PayrollScanStatusSchema = z.enum(['PENDING', 'CLEAN', 'INFECTED', 'FAILED']);
+
+export const ChecklistItemSchema = z
+  .object({
+    key: z.string().openapi({ example: 'il.form101' }),
+    group: ChecklistGroupSchema,
+    required: z.boolean(),
+    /** The item's name in Arabic, English and Hebrew, from the checklist template the item was copied from. */
+    names: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+    status: EmployeeDocumentStatusSchema,
+    /** The current file, or null. */
+    file: z
+      .object({
+        id: z.string().uuid(),
+        filename: z.string(),
+        mimeType: z.string(),
+        sizeBytes: z.number().int(),
+        /** MUT-56: downloadable only once CLEAN ("Checking file" until then; INFECTED is refused). */
+        scanStatus: PayrollScanStatusSchema,
+        uploadedAt: z.string().datetime().nullable(),
+      })
+      .nullable(),
+    /** Who last set the status (an owner's or the accountant's user id), and when. */
+    statusByUserId: z.string().uuid().nullable(),
+    statusAt: z.string().datetime().nullable(),
+  })
+  .openapi('PayrollChecklistItem');
+
+const employeeShape = {
+  id: z.string().uuid(),
+  firstName: z.string(),
+  lastName: z.string(),
+  /** The last 4 characters of the ID or passport number; null when none was given. */
+  idNumberLast4: z.string().nullable(),
+  position: z.string().nullable(),
+  startOn: isoDay,
+  endOn: isoDay.nullable(),
+  status: EmployeeStatusSchema,
+  jurisdiction: z.string().openapi({ example: 'IL' }),
+  createdByUserId: z.string().uuid().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+};
+
+export const EmployeeSummarySchema = z
+  .object({
+    ...employeeShape,
+    /** Required items done (UPLOADED, CONFIRMED or NOT_APPLICABLE) out of the required items in the groups it has. */
+    checklist: z.object({ required: z.number().int(), done: z.number().int() }),
+  })
+  .openapi('EmployeeSummary');
+
+export const EmployeeListSchema = z.object({ items: z.array(EmployeeSummarySchema) }).openapi('EmployeeList');
+
+export const EmployeeSchema = z
+  .object({
+    ...employeeShape,
+    /**
+     * The full number, only on GET of one employee (audited once per person, employee and day: ADR-396 d2); null on
+     * every write's answer and when none was given.
+     */
+    idNumber: z.object({ type: IdNumberTypeSchema, value: z.string() }).nullable(),
+    items: z.array(ChecklistItemSchema),
+  })
+  .openapi('Employee');
+
+const idNumberInput = z.string().trim().min(1).max(40).openapi({ description: 'An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Never logged.' });
+
+export const CreateEmployeeRequestSchema = z
+  .object({
+    firstName: name,
+    lastName: name,
+    idNumber: idNumberInput.nullable().optional(),
+    /** Default: IL_ID when the number is digits only, else PASSPORT. */
+    idNumberType: IdNumberTypeSchema.optional(),
+    position: z.string().trim().max(120).nullable().optional(),
+    startOn: isoDay,
+    endOn: isoDay.nullable().optional(),
+  })
+  .openapi('CreateEmployeeRequest');
+
+export const UpdateEmployeeRequestSchema = z
+  .object({
+    firstName: name.optional(),
+    lastName: name.optional(),
+    /** null clears it. */
+    idNumber: idNumberInput.nullable().optional(),
+    idNumberType: IdNumberTypeSchema.optional(),
+    position: z.string().trim().max(120).nullable().optional(),
+    startOn: isoDay.optional(),
+    /** A day ends the employee (the Leaving items are added the first time); null reopens them (a re-hire). */
+    endOn: isoDay.nullable().optional(),
+  })
+  .openapi('UpdateEmployeeRequest');
+
+export const SetItemStatusRequestSchema = z
+  .object({
+    /** PENDING reopens the item: back to UPLOADED when it has a file, else PENDING. CONFIRMED needs a file. */
+    status: z.enum(['CONFIRMED', 'NOT_APPLICABLE', 'PENDING']),
+  })
+  .openapi('SetChecklistItemStatusRequest');
+
+export const StartPayrollUploadRequestSchema = z
+  .object({
+    filename: z.string().min(1).max(200),
+    mimeType: z.enum(PAYROLL_MIME_TYPES),
+    sizeBytes: z.number().int().min(1).max(PAYROLL_MAX_FILE_BYTES),
+  })
+  .openapi('StartPayrollUploadRequest');
+
+export const StartPayrollUploadResponseSchema = z
+  .object({
+    fileId: z.string().uuid(),
+    upload: z.object({ url: z.string().url(), method: z.literal('PUT'), headers: z.record(z.string(), z.string()), expiresAt: z.string().datetime() }),
+  })
+  .openapi('StartPayrollUploadResponse');
+
+export const PayrollDownloadQuerySchema = z.object({
+  /** `inline` shows it (audited as viewed); `attachment` (the default) saves it (audited as downloaded). */
+  disposition: z.enum(['attachment', 'inline']).optional(),
+});
+
+export const PayrollDownloadSchema = z
+  .object({ url: z.string().url(), expiresAt: z.string().datetime(), filename: z.string(), mimeType: z.string() })
+  .openapi('PayrollDownload');

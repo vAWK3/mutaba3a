@@ -11,6 +11,8 @@ import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
+import { prismaPayroll } from './prisma-payroll.js';
+import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaConsents } from './prisma-consents.js';
@@ -103,6 +105,7 @@ import type {
   SignupReviewRow,
   UserStatus,
   AttachmentFilter,
+  AttachmentRecord,
   AuditEventInput,
   ExpenseCategoryInput,
   ProfileTypeChange,
@@ -3353,17 +3356,19 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
+  // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
   readonly attachments: AttachmentRepository = {
-    create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => this.prisma.attachment.create({ data: { ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at } }),
+    create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => asAttachment(await this.prisma.attachment.create({ data: { ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at } })),
     setKey: async (organizationId, id, storageKey) => {
-      const { count } = await this.prisma.attachment.updateMany({ where: { id, organizationId }, data: { storageKey } });
-      return count === 1 ? this.prisma.attachment.findUnique({ where: { id } }) : null;
+      const { count } = await this.prisma.attachment.updateMany({ where: { id, organizationId, ...API_FILE }, data: { storageKey } });
+      return count === 1 ? asAttachmentOrNull(await this.prisma.attachment.findUnique({ where: { id } })) : null;
     },
-    getById: (organizationId, id) => this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null } }),
+    getById: async (organizationId, id) => asAttachmentOrNull(await this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null, ...API_FILE } })),
     list: async (organizationId, filter: AttachmentFilter, page) => {
       const rows = await this.prisma.attachment.findMany({
         where: {
           organizationId,
+          ...API_FILE,
           status: 'READY',
           deletedAt: null,
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
@@ -3375,16 +3380,16 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: page.limit + 1,
       });
-      return toPage(rows, page);
+      return toPage(rows.map(asAttachment), page);
     },
     complete: async (organizationId, id, at, generation) => {
       // MUT-56 (OV-7): the generation rides the same conditional UPDATE as the flip, so no later writer can race it.
-      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: at, objectGeneration: generation ?? null } });
-      return this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null } });
+      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD', ...API_FILE }, data: { status: 'READY', completedAt: at, objectGeneration: generation ?? null } });
+      return asAttachmentOrNull(await this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null, ...API_FILE } }));
     },
     softDelete: async (organizationId, id, at) => {
-      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null }, data: { deletedAt: at } });
-      return this.prisma.attachment.findFirst({ where: { id, organizationId } });
+      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, ...API_FILE }, data: { deletedAt: at } });
+      return asAttachmentOrNull(await this.prisma.attachment.findFirst({ where: { id, organizationId, ...API_FILE } }));
     },
   };
 
@@ -5198,6 +5203,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantMessageTemplates = prismaAccountantMessageTemplates(() => this.prisma);
   // MUT-981 (epic MUT-977): accountant messages: sends, what clients read, deliveries, mutes.
   readonly accountantMessages = prismaAccountantMessages(() => this.prisma);
+  /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
+  readonly payroll = prismaPayroll(() => this.prisma);
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
@@ -7705,6 +7712,20 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
     at: row.at,
   };
 }
+
+/** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
+const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS] } } satisfies Prisma.AttachmentWhereInput;
+
+type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
+
+/** A row `API_FILE` already narrowed to the API's kinds. */
+function asAttachment(row: AttachmentRow): AttachmentRecord {
+  const { employeeId: _employeeId, ...rest } = row;
+  void _employeeId;
+  return rest as AttachmentRecord;
+}
+
+const asAttachmentOrNull = (row: AttachmentRow | null): AttachmentRecord | null => (row ? asAttachment(row) : null);
 
 function isUniqueViolation(err: unknown): err is Prisma.PrismaClientKnownRequestError {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
