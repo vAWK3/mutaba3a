@@ -174,12 +174,13 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
 test('the privacy policy says the website, our servers, the portal and the phone apps send error reports, and what they never hold', { tag: '@web.legal.privacy-error-reports' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
-  await step('Open the privacy policy in English: an Error reports section right after Anonymous usage counts', async () => {
+  await step('Open the privacy policy in English: an Error reports section after Anonymous usage counts and Reminders', async () => {
     await preferLanguage(page, 'en');
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { level: 2, name: privacy.en.errorReports.title })).toBeVisible();
     const headings = await page.getByRole('heading', { level: 2 }).allTextContents();
-    expect(headings.indexOf(privacy.en.errorReports.title)).toBe(headings.indexOf(privacy.en.usageAnalytics.title) + 1);
+    // MUT-616 put the Reminders section between the two
+    expect(headings.indexOf(privacy.en.errorReports.title)).toBe(headings.indexOf(privacy.en.usageAnalytics.title) + 2);
     const reports = section(privacy.en.errorReports.title);
     await expect(reports).toContainText('Before a report is sent, we remove amounts, names, notes, contact details, request contents, your IP address, and anything you type');
     await expect(reports).toContainText('Our servers send a report when a request fails on our side');
