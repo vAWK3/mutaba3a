@@ -1,4 +1,6 @@
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
+import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
+import type { ConsentSurface } from '../consent/catalog.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -3396,6 +3398,8 @@ export interface LedgerStore {
   partners: PartnerRepository;
   /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
   billingInvoices: BillingInvoiceRepository;
+  /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
+  consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -3406,6 +3410,8 @@ export interface LedgerStore {
   vatPeriods: VatPeriodRepository;
   /** MUT-603 (ADR-382, ADR-383): soft-ask state, reminder preferences and the counts the reminders read. */
   reminders: ReminderRepository;
+  /** MUT-1002 (ADR-385): the daily check-in sweep's candidates, its skip check and its send log. */
+  dailyCheckin: DailyCheckinRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
@@ -3899,6 +3905,8 @@ export interface AccountantGrantRepository {
   invite(input: InviteAccountantInput): Promise<InviteAccountantResult>;
   /** PENDING and ACTIVE grants on the profile (REVOKED and LEFT are history), oldest first. */
   listByOrganization(organizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-612: grants the accountant ended themselves (LEFT) at or after `since`, newest first: the owner's quiet "left" line. */
+  listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;
@@ -4135,6 +4143,45 @@ export interface PartnerRepository {
    * account with no referral at all (the organic baseline). One read each, no per-person queries.
    */
   reportFacts(range: { from: Date; to: Date }): Promise<{ referrals: ReferralFact[]; organic: PaymentFacts[] }>;
+}
+
+/**
+ * MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent). One row
+ * per (person, consent); the answer's version, choice, where it came from and on which surface, at the server's time.
+ */
+export interface ConsentAnswerRecord {
+  userId: string;
+  consentId: string;
+  version: number;
+  choice: ConsentChoice;
+  source: ConsentSource;
+  surface: ConsentSurface;
+  answeredAt: Date;
+}
+
+/** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
+export interface ConsentCountRecord {
+  consentId: string;
+  version: number;
+  surface: ConsentSurface;
+  choice: ConsentChoice;
+  count: number;
+}
+
+export interface ConsentRepository {
+  /** The person's answers, one per consent they answered. */
+  answersOf(userId: string): Promise<ConsentAnswerRecord[]>;
+  /**
+   * One transaction. A `legacy` answer is stored only when the person has none for that consent (else nothing
+   * changes). Any other answer replaces the row unless it carries the same version, choice and source (a retry:
+   * nothing changes). When `source` is `prompt` and the row was created or its version or choice changed, the
+   * matching counter goes up by one in the same transaction (`counted`). `answeredAt` is kept on an unchanged row.
+   */
+  recordAnswer(answer: ConsentAnswerRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean; counted: boolean }>;
+  /** A device-scope prompt answer: the counter only, no person (the route's Idempotency-Key keeps a retry from counting twice). */
+  countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
+  /** Every counter (the operator's read). */
+  counts(): Promise<ConsentCountRecord[]>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
@@ -6485,6 +6532,44 @@ export interface VatPeriodRepository {
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
 }
 
+// ---- MUT-1002 (ADR-385): the opt-in daily check-in --------------------------------------------------------------------
+
+export type DailyCheckinChannel = 'PUSH' | 'EMAIL';
+/** What happened to one channel's check-in on one local day (never what was said). */
+export type DailyCheckinResult = 'PENDING' | 'SENT' | 'FAILED' | 'NO_DEVICE' | 'LOGGED_TODAY' | 'MAIL_UNAVAILABLE';
+
+/** A live, claimed person who turned on at least one check-in channel. */
+export interface DailyCheckinCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  /** `users.reminderPrefs` as stored (the check-in is under `dailyCheckin`). */
+  reminderPrefs: unknown;
+  /** The person's personal profile's zone, used until their device names one. */
+  fallbackTimezone: string;
+}
+
+export interface DailyCheckinSendRecord {
+  localDate: string;
+  channel: DailyCheckinChannel;
+  result: DailyCheckinResult;
+  createdAt: Date;
+}
+
+export interface DailyCheckinRepository {
+  /** Live (ACTIVE, claimed, not closing) people with push or email on, in user-id order after `after`. */
+  candidates(input: { limit: number; after?: string | undefined }): Promise<DailyCheckinCandidate[]>;
+  /** The zone of the person's personal profile; null with none. */
+  fallbackTimezoneOf(userId: string): Promise<string | null>;
+  /** Whether the person logged anything to spend in [from, to): an expense they created on any profile, or an expense capture in their inbox. */
+  loggedBetween(userId: string, from: Date, to: Date): Promise<boolean>;
+  /** Inserts the day's row for the channel as PENDING unless it exists. True only for the insert that wins (the idempotency). */
+  claimSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; at: Date }): Promise<boolean>;
+  finishSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; result: DailyCheckinResult }): Promise<void>;
+  /** The person's rows, newest day first (tests and the operator's read). */
+  sendsOf(userId: string): Promise<DailyCheckinSendRecord[]>;
+}
+
 // ---- MUT-603 (ADR-382, ADR-383): reminders: soft asks, preferences, period counts --------------------------------------
 
 /** What a period's reminder counts: never an amount (MUT-601: no money on a lock screen). */
@@ -6506,6 +6591,8 @@ export interface ReminderRepository {
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
   /** The person's stored reminder preferences JSON (`users.reminderPrefs`). */
   prefsOf(userId: string): Promise<unknown>;
+  /** MUT-1002: replaces the stored preferences JSON with `apply(stored)` under a row lock; false for an unknown person. */
+  updatePrefsRaw(input: { userId: string; apply: (stored: unknown) => Record<string, unknown>; at: Date }): Promise<Record<string, unknown> | null>;
   /** Merges `patch` into the stored preferences under a row lock and returns them resolved. Null for an unknown person. */
   updatePrefs(input: { userId: string; patch: ReminderPrefsPatch; at: Date }): Promise<ReminderPrefs | null>;
   /** Counts for each period (by its bounds, inclusive): two counts per period. */

@@ -756,6 +756,50 @@ const receiptsRequested: Copy<'receipts-requested'> = {
 };
 
 /**
+ * MUT-612 (epic MUT-601, ADR-384): the owner hears once when their accountant accepts. Who, which profile, that the access is
+ * read-only and where to remove it; one button to Sharing. The accountant's name is fine in a mail, never on a lock screen.
+ * Deck: `mailPrefs.accepted.subject` (MUT-602). The footer is the accountant-notices category's own way out.
+ */
+const accountantAccepted: Copy<'accountant-accepted'> = {
+  ar: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `قبل ${accountantName} الدعوة`,
+    preheader: 'يطّلع على الملف دون تعديل.',
+    headline: `قبل ${accountantName} دعوتك`,
+    intro: [
+      [`قبل ${accountantName} دعوتك إلى ملف «${profileName}».`],
+      ['يطّلع على هذا الملف دون تعديل، ويمكنك إلغاء الوصول من «المشاركة».'],
+    ],
+    details: [{ label: 'الملف', value: profileName }],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} accepted your invite`,
+    preheader: 'They see this profile read-only.',
+    headline: `${accountantName} accepted your invite`,
+    intro: [
+      [`${accountantName} accepted your invite to “${profileName}”.`],
+      ['They see this profile read-only. You can remove access in Sharing.'],
+    ],
+    details: [{ label: 'Profile', value: profileName }],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} אישר את ההזמנה`,
+    preheader: 'לקריאה בלבד.',
+    headline: `${accountantName} אישר את ההזמנה`,
+    intro: [
+      [`${accountantName} אישר את ההזמנה לפרופיל «${profileName}».`],
+      ['הוא רואה את הפרופיל לקריאה בלבד. ניתן להסיר את הגישה ב"שיתוף".'],
+    ],
+    details: [{ label: 'פרופיל', value: profileName }],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
  */
@@ -1567,6 +1611,42 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
   }),
 };
 
+/**
+ * MUT-1002 (copy deck MUT-602, `checkin.mail.*`): the opt-in daily check-in. No amount, no client, no count: one
+ * question and the way to log. Hebrew follows the deck's meaning (the deck is ar/en; the portal speaks Hebrew too).
+ */
+const CHECKIN_SUBJECT = {
+  en: { 1: 'Anything to log from today?', 2: 'Paid for anything for work today?', 3: 'A minute for today’s books' },
+  ar: { 1: 'شيء للتسجيل من اليوم؟', 2: 'دفعت شيئًا للعمل اليوم؟', 3: 'دقيقة لدفاتر اليوم' },
+  he: { 1: 'יש משהו לרשום מהיום?', 2: 'שילמתם היום על משהו לעבודה?', 3: 'דקה לספרים של היום' },
+} as const;
+const dailyCheckin: Copy<'daily-checkin'> = {
+  en: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.en[variant],
+    preheader: 'Log today’s expense while the receipt is at hand.',
+    headline: CHECKIN_SUBJECT.en[variant],
+    intro: [['Log today’s expense while the receipt is at hand.']],
+    action: { label: 'Log an expense', href: link },
+    optOut: { text: 'Don’t want this daily email?', label: 'Turn it off.', href: offLink, after: 'Emails about your account still reach you.' },
+  }),
+  ar: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.ar[variant],
+    preheader: 'سجّل مصروف اليوم والإيصال بين يديك.',
+    headline: CHECKIN_SUBJECT.ar[variant],
+    intro: [['سجّل مصروف اليوم والإيصال بين يديك.']],
+    action: { label: 'سجّل مصروفًا', href: link },
+    optOut: { text: 'لا تريد هذه الرسالة اليومية؟', label: 'أوقفها.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
+  }),
+  he: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.he[variant],
+    preheader: 'רשמו את ההוצאה של היום כשהקבלה עוד ביד.',
+    headline: CHECKIN_SUBJECT.he[variant],
+    intro: [['רשמו את ההוצאה של היום כשהקבלה עוד ביד.']],
+    action: { label: 'רישום הוצאה', href: link },
+    optOut: { text: 'לא רוצים את המייל היומי?', label: 'כיבוי.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1599,5 +1679,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'vat-period-client': vatPeriodClient,
   'period-ready': periodReady,
   'receipts-requested': receiptsRequested,
+  'accountant-accepted': accountantAccepted,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
+  'daily-checkin': dailyCheckin,
 };

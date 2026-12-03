@@ -184,6 +184,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
+  // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
+  // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {
@@ -603,6 +606,7 @@ export const STORE_ACCESS: StoreAccess = {
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
+    listLeft: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',
@@ -738,11 +742,14 @@ export const STORE_ACCESS: StoreAccess = {
     answerProfilePrompt: 'sessionOnly',
     prefsOf: 'sessionOnly',
     updatePrefs: 'sessionOnly',
+    updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',
   },
+  // MUT-1002 (ADR-385): the sweep runs on the store beneath the guard; the prefs route reads the fallback zone.
+  dailyCheckin: { candidates: 'operator', fallbackTimezoneOf: 'sessionOnly', loggedBetween: 'operator', claimSend: 'operator', finishSend: 'operator', sendsOf: 'operator' },
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.

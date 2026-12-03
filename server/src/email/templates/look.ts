@@ -114,8 +114,12 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'period-ready': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-614: the existing art only: a request waiting for the owner.
   'receipts-requested': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-612: the invite's own art, the loop closing.
+  'accountant-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1002: the existing calendar art only (no new header drawn).
+  'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

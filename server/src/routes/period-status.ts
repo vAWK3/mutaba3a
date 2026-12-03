@@ -119,7 +119,7 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
           accountant: { state: accountant },
           prompts: { rhythm: prompt('rhythm'), inviteAccountant: prompt('inviteAccountant') },
           schedulesReminders: session !== null && session.kind === 'device' && latestPhone === session.id,
-          reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled } },
+          reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled, dailyCheckin: settings.dailyCheckin } },
         } as const,
         200,
       );

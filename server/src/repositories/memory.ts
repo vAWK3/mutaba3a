@@ -8,6 +8,7 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { MemoryConsents } from './memory-consents.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
@@ -54,6 +55,8 @@ import type {
   FxDailyRateRepository,
   VatRhythm,
   ReminderRepository,
+  DailyCheckinRepository,
+  DailyCheckinSendRecord,
   PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
@@ -1053,6 +1056,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
+    listLeft: async (organizationId, since) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.organizationId === organizationId && g.status === 'LEFT' && g.revokedAt !== null && g.revokedAt >= since)
+        .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .map((g) => ({ ...g })),
     findByDigest: async (tokenDigest) => {
       const grant = [...this.accountantGrantMap.values()].find((g) => g.tokenDigest === tokenDigest);
       return grant ? { ...grant } : null;
@@ -1153,6 +1161,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly userPrompts = new Map<string, unknown>();
   private readonly profilePrompts = new Map<string, unknown>();
   private readonly reminderPrefMap = new Map<string, unknown>();
+  /** MUT-1002: the daily check-in send log, keyed `${userId}|${localDate}|${channel}`. */
+  private readonly checkinSends = new Map<string, DailyCheckinSendRecord & { userId: string }>();
 
   /** MUT-603: the accountant-or-owner choice the sweep and the desk read; the owner's "Not sure" reads as no choice. */
   private chosenKindOf(organizationId: string): VatPeriodKind | null {
@@ -1299,6 +1309,42 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-1002 (ADR-385). */
+  readonly dailyCheckin: DailyCheckinRepository = {
+    candidates: async ({ limit, after }) => {
+      const on = (prefs: unknown) => {
+        const c = prefs && typeof prefs === 'object' ? (prefs as { dailyCheckin?: { push?: unknown; email?: unknown } }).dailyCheckin : undefined;
+        return c?.push === true || c?.email === true;
+      };
+      return [...this.people.values()]
+        .filter((u) => (after === undefined || u.id > after) && u.status === 'ACTIVE' && u.passwordHash !== null && u.closure === null && on(this.reminderPrefMap.get(u.id)))
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((u) => ({ userId: u.id, email: u.email, locale: u.locale, reminderPrefs: this.reminderPrefMap.get(u.id) ?? null, fallbackTimezone: [...this.orgs.values()].find((o) => o.personalOwnerUserId === u.id)?.timezone ?? 'Asia/Jerusalem' }));
+    },
+    fallbackTimezoneOf: async (userId) => [...this.orgs.values()].find((o) => o.personalOwnerUserId === userId)?.timezone ?? null,
+    loggedBetween: async (userId, from, to) => {
+      const inside = (d: Date) => d.getTime() >= from.getTime() && d.getTime() < to.getTime();
+      return [...this.exps.values()].some((e) => e.createdByUserId === userId && inside(e.createdAt)) || [...this.inbox.values()].some((e) => e.userId === userId && e.kind === 'EXPENSE' && inside(e.createdAt));
+    },
+    claimSend: async ({ userId, localDate, channel, at }) => {
+      if (!this.people.has(userId)) throw new ForeignKeyViolation('daily_checkin_sends.userId');
+      const key = `${userId}|${localDate}|${channel}`;
+      if (this.checkinSends.has(key)) return false;
+      this.checkinSends.set(key, { userId, localDate, channel, result: 'PENDING', createdAt: at });
+      return true;
+    },
+    finishSend: async ({ userId, localDate, channel, result }) => {
+      const row = this.checkinSends.get(`${userId}|${localDate}|${channel}`);
+      if (row) row.result = result;
+    },
+    sendsOf: async (userId) =>
+      [...this.checkinSends.values()]
+        .filter((r) => r.userId === userId)
+        .sort((a, b) => (a.localDate < b.localDate ? 1 : a.localDate > b.localDate ? -1 : a.channel < b.channel ? -1 : 1))
+        .map(({ localDate, channel, result, createdAt }) => ({ localDate, channel, result, createdAt })),
+  };
+
   /** MUT-603 (ADR-382, ADR-383). Each method is synchronous inside, so each is one step, like a Prisma transaction. */
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (this.people.has(userId) ? (this.userPrompts.get(userId) ?? null) : null),
@@ -1319,6 +1365,12 @@ export class MemoryLedgerStore implements LedgerStore {
       return applied.state;
     },
     prefsOf: async (userId) => this.reminderPrefMap.get(userId) ?? null,
+    updatePrefsRaw: async ({ userId, apply }) => {
+      if (!this.people.has(userId)) return null;
+      const next = apply(this.reminderPrefMap.get(userId) ?? null);
+      this.reminderPrefMap.set(userId, next);
+      return next;
+    },
     updatePrefs: async ({ userId, patch }) => {
       if (!this.people.has(userId)) return null;
       const next = mergeReminderPrefs(this.reminderPrefMap.get(userId), patch);
@@ -5441,6 +5493,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
+  /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
+  readonly consents = new MemoryConsents();
 
   /** MUT-581: the report's facts, from the same maps the Postgres query joins (contract-tested together). */
   private partnerReportFacts(range: { from: Date; to: Date }): { referrals: ReferralFact[]; organic: PaymentFacts[] } {
@@ -5602,7 +5656,11 @@ export class MemoryLedgerStore implements LedgerStore {
       const owned = field === 'counters'
         ? (key: string) => key.startsWith(`${organizationId}:`)
         : (_key: string, row: unknown) => (row as { organizationId: string }).organizationId === organizationId;
-      return pageOfMap(map, (key, row) => owned(key, row), afterKey, limit) as never;
+      const page = pageOfMap(map, (key, row) => owned(key, row), afterKey, limit);
+      // MUT-1059: the printed time stays on the server (and in the device's own snapshot); the records file never carried it,
+      // exactly as Prisma's export column list leaves it out.
+      if (field === 'exps') for (const [, row] of page.entries) delete (row as { occurredTime?: unknown }).occurredTime;
+      return page as never;
     },
     inboxPage: async (userId, afterKey, limit) => pageOfMap(this.inbox, (_key, row) => row.userId === userId, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {
@@ -5693,6 +5751,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.partners.forgetPerson(userId);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
       this.billingInvoices.forgetPerson(userId);
+      // MUT-1112: their consent answers go; the anonymous counters stay.
+      this.consents.forgetPerson(userId);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
@@ -5908,6 +5968,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.passkeyPrompts.delete(id);
     this.userPrompts.delete(id);
     this.reminderPrefMap.delete(id);
+    for (const [key, row] of this.checkinSends) if (row.userId === id) this.checkinSends.delete(key);
     this.pilotWelcomes.delete(id);
     for (const [key, c] of this.challenges) if (c.userId === id) this.challenges.delete(key);
     for (const [key, link] of this.setupLinks) if (('userId' in link && link.userId === id) || (link.purpose === 'SIGNUP' && 'email' in link && link.email === person.email)) this.setupLinks.delete(key);

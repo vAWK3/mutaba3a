@@ -1642,6 +1642,64 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
  * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
  * cap; null without a paid plan of their own.
  */
+/**
+ * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
+ * is the catalog's current version; `answer` the person's latest (any version), null when never answered; `ask` whether
+ * a client asks it now (the re-ask rules: a yes is never asked again; a prompt "no" under an older version is asked
+ * once more; a no from Settings or You, or under the current version, is final).
+ */
+export const ConsentStateSchema = z
+  .object({
+    id: z.string().openapi({ example: 'usage_analytics' }),
+    version: z.number().int().positive(),
+    answer: z
+      .object({
+        version: z.number().int().positive(),
+        choice: z.enum(['yes', 'no']),
+        answeredAt: z.string().datetime(),
+      })
+      .nullable(),
+    ask: z.boolean(),
+  })
+  .openapi('ConsentState');
+
+export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
+
+/** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
+export const ConsentCountedSchema = z.object({ id: z.string(), counted: z.boolean() }).openapi('ConsentCounted');
+
+/** MUT-1112: one answer to a consent ask. `legacy` is a version-1 answer a device kept from before the engine, sent once. */
+export const AnswerConsentRequestSchema = z
+  .object({
+    version: z.number().int().positive(),
+    choice: z.enum(['yes', 'no']),
+    source: z.enum(['prompt', 'settings', 'legacy']),
+    surface: z.enum(['ios', 'android', 'portal']),
+  })
+  .strict()
+  .openapi('AnswerConsentRequest');
+
+/**
+ * MUT-1112: Operator › Consents. Cumulative prompt answers per consent, version and surface. A count under 5 is null
+ * (shown as "<5"), and so is `yesRate` whenever either count is hidden, so no small group can be told apart.
+ */
+export const OperatorConsentsSchema = z
+  .object({
+    minShown: z.number().int().positive(),
+    rows: z.array(
+      z.object({
+        consentId: z.string(),
+        version: z.number().int().positive(),
+        current: z.boolean(),
+        surface: z.enum(['ios', 'android', 'portal']),
+        yes: z.number().int().nonnegative().nullable(),
+        no: z.number().int().nonnegative().nullable(),
+        yesRate: z.number().min(0).max(1).nullable(),
+      }),
+    ),
+  })
+  .openapi('OperatorConsents');
+
 export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
@@ -1774,6 +1832,12 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
+     * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
+     * since 1.250.0-mut1112.
+     */
+    consents: z.array(ConsentStateSchema).optional(),
   })
   .openapi('Me');
 
@@ -2029,12 +2093,14 @@ export const AccountantGrantSchema = z
     /** The accountant's name once they have accepted; null while pending. */
     name: z.string().nullable(),
     /** `expired`: pending past its 14 days; invite again (the old invite is replaced). */
-    status: z.enum(['pending', 'expired', 'active']),
+    status: z.enum(['pending', 'expired', 'active', 'left']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
     acceptedAt: z.string().datetime().nullable(),
     /** Stamped at most once an hour. */
     lastViewedAt: z.string().datetime().nullable(),
+    /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
+    leftAt: z.string().datetime().nullable().optional(),
   })
   .openapi('AccountantGrant');
 
@@ -6782,7 +6848,8 @@ export const ReminderDefaultsSchema = z
     /** The slot a phone starts on before it has learned one (MUT-606). */
     slot: z.enum(['morning', 'afternoon', 'evening']),
     caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
-    flags: z.object({ reminders: z.boolean() }),
+    /** `dailyCheckin` since 1.249.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
   })
   .openapi('ReminderDefaults');
 
@@ -6820,6 +6887,36 @@ export const UpdateReminderPrefsRequestSchema = z
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
+
+// ---- MUT-1002 (ADR-385): the daily check-in ---------------------------------------------------------------------------
+
+const CheckinTimeSchema = z.enum(['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
+const WeekdaySchema = z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+
+export const DailyCheckinPrefsSchema = z
+  .object({
+    push: z.boolean(),
+    email: z.boolean(),
+    time: CheckinTimeSchema,
+    days: z.array(WeekdaySchema),
+    timezone: z.string(),
+  })
+  .openapi('DailyCheckinPrefs');
+
+export const UpdateDailyCheckinRequestSchema = z
+  .object({
+    push: z.boolean().optional(),
+    email: z.boolean().optional(),
+    time: CheckinTimeSchema.optional(),
+    days: z.array(WeekdaySchema).max(7).optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .strict()
+  .openapi('UpdateDailyCheckinRequest');
+
+export const DailyCheckinSweepSummarySchema = z
+  .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
+  .openapi('DailyCheckinSweepSummary');
 
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })

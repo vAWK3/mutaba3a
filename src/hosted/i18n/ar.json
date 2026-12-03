@@ -3286,7 +3286,8 @@
         "chip": {
           "active": "نشط",
           "pending": "بانتظار القبول",
-          "expired": "انتهت"
+          "expired": "انتهت",
+          "left": "غادر"
         },
         "stop": "إيقاف",
         "stopAria": "إيقاف وصول {name}",
@@ -3301,7 +3302,8 @@
         "inviteAgainAria": "ادعُ {name} مجدداً",
         "stopped": "لم يعد بإمكان {name} فتح «{profile}»",
         "cancelled": "أُلغيت الدعوة إلى {name}",
-        "revokeFailed": "تعذّر ذلك. تحقّق من الاتصال وحاول مجدداً."
+        "revokeFailed": "تعذّر ذلك. تحقّق من الاتصال وحاول مجدداً.",
+        "left": "غادر في {date}"
       },
       "invite": {
         "title": "دعوة محاسب",
