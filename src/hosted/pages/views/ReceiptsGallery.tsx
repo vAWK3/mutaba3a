@@ -13,6 +13,7 @@ import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
 import { useReceiptCounts, useReceipts, useReceiptsAvailability, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
+import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { ReceiptEmailStrip } from '../../components/ReceiptEmailStrip';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useIsLocalMode } from '../../session/mode';
@@ -166,7 +167,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         data={list.data}
         loading={<Skeleton rows={SKELETON_ROWS} />}
         isEmpty={(items) => items.length === 0 && uploads.pending.length === 0}
-        empty={<Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={uploadButton} />}
+        empty={<Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />}
       >
         {(items) => (
           <>

@@ -10,6 +10,7 @@ paths:
   - src/hosted/components/ReceiptEmailDrawer.tsx
   - src/hosted/data/receiptEmail.ts
   - src/hosted/data/receiptEmailQueries.ts
+  - src/hosted/data/receiptEmailDoor.ts
   - src/hosted/pages/verify-sender/**
 features:
   - id: drawer
@@ -29,6 +30,33 @@ features:
       - The strip reads "Last received {date} · 12 of 50 this month" as one button
       - The card of the receipt that came by email reads "From email"; the uploaded one does not
       - The drawer shows receipts@mtb3a.com with Copy, the account email and the added address as Verified, and Recent emails with each email's outcome
+  - id: intro-card
+    title: "Before the first email Receipts shows the card with its art; dismissing it collapses it to the line on every device"
+    tier: secondary
+    tickets: [MUT-1077]
+    paths:
+      - src/components/illustrations/generated/EmailInScene.tsx
+      - src/components/illustrations/generated/EmailInRtlScene.tsx
+      - assets/illustrations/source/email-in.svg
+      - assets/illustrations/source/email-in-rtl.svg
+    steps:
+      - As a paid person with no email received yet, open Expenses › Receipts
+      - Press the card's close
+      - Open Receipts again, as from another device
+    expect:
+      - "The card reads Just forward. and Lands in To review., with the envelope art"
+      - The card becomes the one line "0 of 50 this month" and the server is told once
+      - The card stays gone on the second open
+  - id: empty-address
+    title: With nothing to review a paid person sees their receipts address under the empty line
+    tier: secondary
+    tickets: [MUT-1077]
+    paths:
+      - src/hosted/components/ReceiptEmailEmptyAddress.tsx
+    steps:
+      - As a paid person with nothing to review, open Expenses › Receipts
+    expect:
+      - The empty list says "Nothing to review" and shows the receipts address with Copy
   - id: add-sender
     title: Adding an address sends a link and shows it waiting; an address on another account is refused without naming it
     tier: secondary
@@ -60,6 +88,32 @@ features:
     expect:
       - The strip reads "1 held until {date}"
       - The drawer's Recent emails shows "Held until {date}" on that email
+  - id: switch
+    title: "The drawer has an account switch: off, the strip and the You row say Off; on again, they show the count"
+    tier: secondary
+    tickets: [MUT-1141]
+    paths:
+      - src/hosted/pages/you/YouAccount.tsx
+    steps:
+      - As a paid person, open Expenses › Receipts, press the strip and turn "Receive by email" off
+      - Close the drawer, reload Receipts, then open You › Account
+      - Open the drawer again and turn it on
+    expect:
+      - The switch sends PUT /v1/receipt-email/enabled with enabled false, and the strip reads "Off"
+      - After a reload the strip still reads "Off" and the You row's second line reads "Off"
+      - Turning it on sends enabled true and the strip reads last received and the count again
+  - id: icon
+    title: "The email-in icon marks the strip line, the drawer header and the You › Account row"
+    tier: secondary
+    tickets: [MUT-1077]
+    paths:
+      - assets/icons/source/email-in.svg
+      - src/components/icons/generated/EmailInIcon.tsx
+      - src/components/ui/drawer/DrawerFrame.tsx
+    steps:
+      - Open Expenses › Receipts, press the strip, close the drawer, open You › Account
+    expect:
+      - The strip line, the drawer's title and the Receipts by email row each show the same envelope-and-tray icon, hidden from screen readers
   - id: starter
     title: On Starter there is no strip and Settings has one row, "On paid plans", with See plans
     tier: secondary

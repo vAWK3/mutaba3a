@@ -1,5 +1,5 @@
 {
-  "version": "2.24.0",
+  "version": "2.25.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -564,6 +564,32 @@
     "needs_receipt_waived": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1135: the person marked an expense from a statement No receipt."
+    },
+    "receipt_email_sheet_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1077 (epic MUT-1067): the receipts-by-email drawer or sheet was opened. Never an address.",
+      "properties": {
+        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip, the Capture add menu, You › Account, or an accountant's client book." }
+      }
+    },
+    "receipt_email_address_copied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1077: the receipts address was copied. Nothing else is sent."
+    },
+    "receipt_email_sender_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1077: an address was added and its confirmation link sent (the server answered 201). Never the address or the profile.",
+      "properties": {
+        "verified": { "type": "boolean", "description": "True when the address was already confirmed (the account email), false when a link was sent." }
+      }
+    },
+    "receipt_email_onboarding_seen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1077: the first-run card was shown. Once per page view or screen visit."
+    },
+    "receipt_email_onboarding_dismissed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1077: the first-run card was dismissed with its close."
     }
   }
 }

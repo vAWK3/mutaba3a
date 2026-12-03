@@ -65,6 +65,8 @@ const input = (documents: UniformFileDocument[], over: Partial<UniformFileInput>
 const lines = (buf: Uint8Array) => Buffer.from(buf).toString('latin1').split('\r\n').filter((l) => l.length > 0);
 const field = (line: string, start: number, width: number) => line.slice(start - 1, start - 1 + width);
 const code = (line: string) => line.slice(0, 4);
+/** The document records only (A100, C100/D110/D120, Z900): B110 and M100 come after the documents. */
+const docRecords = (buf: Uint8Array) => lines(buf).filter((l) => code(l) !== 'B110' && code(l) !== 'M100');
 const signed = (s: string) => BigInt(s);
 
 describe('buildUniformFile', () => {
@@ -83,7 +85,7 @@ describe('buildUniformFile', () => {
     const file = buildUniformFile(input([doc('TAX_INVOICE', 1), doc('TAX_INVOICE_RECEIPT', 1), doc('RECEIPT', 1)]));
     const text = Buffer.from(file.bkmv).toString('latin1');
     expect(text.endsWith('\r\n')).toBe(true);
-    const widths: Record<string, number> = { A100: 95, C100: 444, D110: 339, D120: 222, Z900: 110 };
+    const widths: Record<string, number> = { A100: 95, C100: 444, D110: 339, D120: 222, B110: 376, M100: 298, Z900: 110 };
     for (const l of lines(file.bkmv)) expect(l.length).toBe(widths[code(l)]);
     for (const l of lines(file.ini)) expect(l.length).toBe(code(l) === 'A000' ? 466 : 19);
     expect([...file.bkmv].every((b) => b === 0x0d || b === 0x0a || (b >= 0x20 && b < 0x7f) || (b >= 0xe0 && b <= 0xfa))).toBe(true);
@@ -102,8 +104,8 @@ describe('buildUniformFile', () => {
     const ini = lines(file.ini);
     const summary = Object.fromEntries(ini.slice(1).map((l) => [code(l), Number(l.slice(4))]));
     const actual = bkmv.reduce<Record<string, number>>((acc, l) => ({ ...acc, [code(l)]: (acc[code(l)] ?? 0) + 1 }), {});
-    expect(summary).toEqual({ C100: actual.C100, D110: actual.D110, D120: actual.D120 });
-    expect(summary).toEqual({ C100: 3, D110: 4, D120: 2 });
+    expect(summary).toEqual({ B110: actual.B110, C100: actual.C100, D110: actual.D110, D120: actual.D120, M100: actual.M100 });
+    expect(summary).toEqual({ B110: 2, C100: 3, D110: 4, D120: 2, M100: 4 });
     expect(Number(field(ini[0]!, 10, 15))).toBe(bkmv.length);
     expect(Number(field(bkmv.at(-1)!, 46, 15))).toBe(bkmv.length);
     expect(field(ini[0]!, 34, 15)).toBe('123456789012345');
@@ -134,7 +136,7 @@ describe('buildUniformFile', () => {
 
   it('a tax invoice with a document discount: lines add up to the header, the discount is negative', () => {
     const d = doc('TAX_INVOICE', 42, { discount: shekels(100), lines: [line('שעות', 10_000n, 300), line('נסיעה', 1_000n, 120, true)] });
-    const [c100, ...d110] = lines(buildUniformFile(input([d])).bkmv).slice(1, -1);
+    const [c100, ...d110] = docRecords(buildUniformFile(input([d])).bkmv).slice(1, -1);
     expect(field(c100!, 23, 3)).toBe('305');
     expect(field(c100!, 26, 20).trim()).toBe('42');
     const subtotal = signed(field(c100!, 288, 15));
@@ -176,7 +178,7 @@ describe('buildUniformFile', () => {
 
   it('a receipt has a payment line and no item lines; with no customer it is a walk-in', () => {
     const out = lines(buildUniformFile(input([doc('RECEIPT', 5, { customerId: null, customer: {}, paymentDetails: { method: 'CASH', reference: null, receivedOn: '2026-03-09' } })])).bkmv);
-    expect(out.map(code)).toEqual(['A100', 'C100', 'D120', 'Z900']);
+    expect(out.map(code)).toEqual(['A100', 'C100', 'D120', 'B110', 'Z900']);
     expect(field(out[1]!, 375, 15).trim()).toBe('0');
     expect(Buffer.from(field(out[1]!, 58, 50).trim(), 'latin1')).toEqual(Buffer.from([0xec, 0xf7, 0xe5, 0xe7, 0x20, 0xee, 0xe6, 0xe3, 0xee, 0xef]));
     expect(field(out[2]!, 50, 1)).toBe('1');
@@ -186,12 +188,12 @@ describe('buildUniformFile', () => {
 
   it('an invoice-receipt has item lines and a bank-transfer payment line', () => {
     const out = lines(buildUniformFile(input([doc('TAX_INVOICE_RECEIPT', 8)])).bkmv);
-    expect(out.map(code)).toEqual(['A100', 'C100', 'D110', 'D120', 'Z900']);
+    expect(out.map(code)).toEqual(['A100', 'C100', 'D110', 'D120', 'B110', 'M100', 'Z900']);
     expect(field(out[3]!, 50, 1)).toBe('4');
   });
 
   it('a payment request (MUT-662) is record type 300 with its lines', () => {
-    const [c100, ...d110] = lines(buildUniformFile(input([doc('PAYMENT_REQUEST', 7)])).bkmv).slice(1, -1);
+    const [c100, ...d110] = docRecords(buildUniformFile(input([doc('PAYMENT_REQUEST', 7)])).bkmv).slice(1, -1);
     expect(field(c100!, 23, 3)).toBe('300');
     expect(field(c100!, 26, 20).trim()).toBe('7');
     expect(d110.length).toBeGreaterThan(0);
@@ -203,6 +205,54 @@ describe('buildUniformFile', () => {
     expect(field(c100, 375, 15)).toBe('a1b2c3d4e5f64a7');
     expect(field(c100, 253, 9)).toBe('039337766');
     expect(Buffer.from(field(c100, 58, 4), 'latin1')).toEqual(Buffer.from([0xee, 0xe7, 0xee, 0xe3]));
+  });
+
+  it('MUT-1155: one B110 per customer key, named as on its latest document, the walk-in included', () => {
+    const file = buildUniformFile(
+      input([
+        doc('TAX_INVOICE', 1, { documentDate: '2026-02-01', customer: { name: 'שם ישן', taxId: '514713288' } }),
+        doc('TAX_INVOICE', 2, { documentDate: '2026-04-01', customer: { name: 'שירותי ענן בע"מ', taxId: '514713288', address: 'הרצל 5' } }),
+        doc('RECEIPT', 1, { customerId: null, customer: {} }),
+      ]),
+    );
+    const all = lines(file.bkmv);
+    const b110 = all.filter((l) => code(l) === 'B110');
+    const c100Keys = new Set(all.filter((l) => code(l) === 'C100').map((l) => field(l, 375, 15).trim()));
+    expect(new Set(b110.map((l) => field(l, 23, 15).trim()))).toEqual(c100Keys);
+    const named = b110.find((l) => field(l, 23, 15).trim() === 'a1b2c3d4e5f64a7')!;
+    expect(Buffer.from(field(named, 38, 4), 'latin1')).toEqual(Buffer.from([0xf9, 0xe9, 0xf8, 0xe5]));
+    expect(field(named, 14, 9)).toBe('515151515');
+    expect(field(named, 88, 15).trim()).toBe('300');
+    expect(field(named, 327, 9)).toBe('514713288');
+    for (const l of b110) expect([field(l, 278, 15), field(l, 293, 15), field(l, 308, 15)]).toEqual(['+00000000000000', '+00000000000000', '+00000000000000']);
+  });
+
+  it('MUT-1155: one M100 per distinct line; every D110 1259 names one, sold goods go out and credited goods come in', () => {
+    const goods = (description: string, quantityMilli: bigint): ComposeLineInput => ({ ...line(description, quantityMilli), kind: 'GOODS' });
+    const original = doc('TAX_INVOICE', 1, { lines: [goods('כיסא', 3_000n), line('הרכבה'), line('הרכבה')] });
+    const file = buildUniformFile(
+      input([original, doc('TAX_INVOICE_RECEIPT', 1, { lines: [goods('כיסא', 2_500n)] }), doc('CREDIT_NOTE', 1, { originalId: original.id, lines: [goods('כיסא', 1_000n)] })], {
+        originals: new Map([[original.id, { docType: 'TAX_INVOICE', number: 1 }]]),
+      }),
+    );
+    const all = lines(file.bkmv);
+    const m100 = all.filter((l) => code(l) === 'M100');
+    expect(m100).toHaveLength(2);
+    const skus = m100.map((l) => field(l, 63, 20).trim());
+    expect(new Set(skus).size).toBe(2);
+    for (const l of all.filter((r) => code(r) === 'D110')) expect(skus).toContain(field(l, 74, 20).trim());
+    const chair = m100.find((l) => field(l, 63, 1) === 'G')!;
+    expect(field(chair, 173, 20).trim()).not.toBe('');
+    expect(signed(field(chair, 193, 12))).toBe(0n);
+    expect(signed(field(chair, 205, 12))).toBe(100n);
+    expect(signed(field(chair, 217, 12))).toBe(550n);
+    const service = m100.find((l) => field(l, 63, 1) === 'S')!;
+    expect([signed(field(service, 205, 12)), signed(field(service, 217, 12))]).toEqual([0n, 0n]);
+  });
+
+  it('MUT-1155: the same line text keeps the same SKU across exports', () => {
+    const sku = (docs: UniformFileDocument[]) => lines(buildUniformFile(input(docs)).bkmv).find((l) => code(l) === 'M100')!.slice(62, 82);
+    expect(sku([doc('TAX_INVOICE', 1)])).toBe(sku([doc('TAX_INVOICE', 9, { documentDate: '2026-06-01' })]));
   });
 
   it('totals each document type for the documents report', () => {

@@ -4,6 +4,8 @@ import { useDrawerMotion } from './useDrawerMotion';
 
 export interface DrawerFrameProps {
   title: string;
+  /** An icon before the title (decorative: the title still names the drawer). */
+  icon?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -21,7 +23,7 @@ export interface DrawerFrameProps {
  * it at once, and callers unmount the drawer whenever they like. The exit
  * plays after the drawer has gone.
  */
-export function DrawerFrame({ title, onClose, children, footer, closeLabel }: DrawerFrameProps) {
+export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel }: DrawerFrameProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -51,6 +53,11 @@ export function DrawerFrame({ title, onClose, children, footer, closeLabel }: Dr
       >
         <div className="drawer-header">
           <h2 id={titleId} className="drawer-title">
+            {icon && (
+              <span className="drawer-title-icon" aria-hidden="true">
+                {icon}
+              </span>
+            )}
             {title}
           </h2>
           <button type="button" className="drawer-close press" onClick={onClose} aria-label={closeLabel}>

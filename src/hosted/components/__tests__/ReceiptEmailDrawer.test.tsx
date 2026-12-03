@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   move: vi.fn(),
   remove: vi.fn(),
   openBilling: vi.fn(),
+  setEnabled: vi.fn(),
 }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
@@ -31,6 +32,7 @@ vi.mock('../../api/client', async (importOriginal) => {
       resendReceiptEmailSender: mocks.resend,
       moveReceiptEmailSender: mocks.move,
       removeReceiptEmailSender: mocks.remove,
+      setReceiptEmailEnabled: mocks.setEnabled,
     },
   };
 });
@@ -45,6 +47,8 @@ const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
   month: { used: 12, cap: 50, resetsOn: '2027-01-01' },
   lastReceivedAt: '2026-12-02T10:00:00.000Z',
   gmailConfirmations: [],
+  introSeen: false,
+  enabled: true,
   ...over,
 });
 const sender = (over: Partial<ReceiptEmailSender> = {}): ReceiptEmailSender => ({
@@ -109,6 +113,30 @@ describe('ReceiptEmailDrawer', () => {
     expect(await screen.findByText('Your order')).toBeInTheDocument();
     expect(screen.getByText('To review')).toBeInTheDocument();
     expect(screen.getByText(/Held until/)).toBeInTheDocument();
+  });
+
+  it('MUT-1141: has the account switch with the email-in icon in its header; flipping it sends the new state and rolls back on a refusal', async () => {
+    mocks.receiptEmail.mockResolvedValue(state());
+    mocks.setEnabled.mockRejectedValueOnce(new ApiError(500, 'INTERNAL', 'x')).mockResolvedValue({ enabled: false });
+    show();
+    const toggle = await screen.findByRole('switch', { name: 'Receive by email' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(document.querySelector('.drawer-title-icon [data-part="envelope"]')).not.toBeNull();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(mocks.setEnabled).toHaveBeenCalledWith(false));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t send.');
+    expect(screen.getByRole('switch', { name: 'Receive by email' })).toHaveAttribute('aria-checked', 'true');
+    mocks.receiptEmail.mockResolvedValue(state({ enabled: false }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Receive by email' }));
+    await waitFor(() => expect(mocks.setEnabled).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Receive by email' })).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('MUT-1141: an accountant\'s client view has no account switch', async () => {
+    mocks.receiptEmail.mockResolvedValue(state());
+    show({ profileId: PROFILE_A });
+    await screen.findByDisplayValue('receipts@mtb3a.com');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
   it('shows only the Starter line and See plans on Starter', async () => {

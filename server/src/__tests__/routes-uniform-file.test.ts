@@ -53,9 +53,9 @@ describe('GET /v1/issuing/uniform-file (MUT-569)', () => {
     expect(res.headers.get('x-uniform-file-documents')).toBe('4');
     const file = await entries(res);
     expect(file.names.sort()).toEqual(['OPENFRMT/51515151.26/11061100/BKMVDATA.zip', 'OPENFRMT/51515151.26/11061100/INI.TXT', 'report.html']);
-    expect(codes(file.bkmv)).toEqual(['A100', 'C100', 'D110', 'D110', 'C100', 'D110', 'D120', 'C100', 'D110', 'C100', 'D120', 'Z900']);
-    expect(res.headers.get('x-uniform-file-records')).toBe('12');
-    expect(codes(file.ini)).toEqual(['A000', 'C100', 'D110', 'D120']);
+    expect(codes(file.bkmv)).toEqual(['A100', 'C100', 'D110', 'D110', 'C100', 'D110', 'D120', 'C100', 'D110', 'C100', 'D120', 'B110', 'B110', 'M100', 'M100', 'M100', 'M100', 'Z900']);
+    expect(res.headers.get('x-uniform-file-records')).toBe('18');
+    expect(codes(file.ini)).toEqual(['A000', 'B110', 'C100', 'D110', 'D120', 'M100']);
     expect(file.report).toContain('Documents report');
 
     const audit = await h.store.audit.listByOrganization(w.profileId, 50);
