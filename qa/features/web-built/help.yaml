@@ -61,3 +61,48 @@ features:
       - Hebrew opens /he/help/tax-authority right to left; the invoice page's /he address stays noindex and offers Arabic and English
       - The page's head carries one Article and one BreadcrumbList as JSON-LD and no FAQ or HowTo markup
       - The Create an account click is counted once as landing_cta_clicked with from help and help_page howto (no slug)
+  - id: allocation-cluster
+    title: The allocation number cluster reads from the explainer to the how-to, with the threshold dated and attributed, in Arabic, English and Hebrew (MUT-695)
+    tier: secondary
+    tickets: [MUT-695]
+    steps:
+      - Open /help/allocation-number-when-required
+      - Follow the topic list to the Tax Authority how-to, then back
+      - Switch to English, then to Hebrew
+      - Open the source link
+    expect:
+      - The threshold shows once, in a note that starts "as of" with its date and the Tax Authority, and nowhere else on the page
+      - The how-to page opens from the topic list; the reconnect every 90 days, where mentioned, is MTB3A's own
+      - English opens /en/help/<page> left to right, Hebrew opens /he/help/<page> right to left; each shows its own title and the same dated note
+      - The source link opens the Tax Authority's page in a new tab
+      - A page with no recorded review shows no last-reviewed line and is built only in the QA build
+  - id: documents-cluster
+    title: The invoice documents cluster leads from "which document" to each document page and the how-to, in Arabic, English and Hebrew (MUT-696)
+    tier: secondary
+    tickets: [MUT-696]
+    steps:
+      - Open /help/which-document-when
+      - Open the credit note page from the topic list
+      - Open the how-to for the first invoice from the topic list
+      - Switch the credit note page to English, then to Hebrew
+    expect:
+      - The page opens with its one-sentence answer, the Tax Authority source and the support address
+      - The credit note page uses the Arabic term إشعار دائن and names the credit note, never a plan, price or limit
+      - The how-to page opens with its ordered steps
+      - English opens /en/help/credit-note left to right; Hebrew opens /he/help/credit-note right to left with its own title
+      - A page with no recorded review shows no last-reviewed line
+  - id: receipts-cluster
+    title: The receipts and expenses cluster reads from the explainer to the VAT page and the accountant how-to in Arabic and English, and Hebrew behaves as for a page with no Hebrew version (MUT-697)
+    tier: secondary
+    tickets: [MUT-697]
+    steps:
+      - Open /help/keep-receipts-for-your-accountant
+      - Open the VAT on expenses page from the topic list
+      - Open the accountant how-to from the topic list
+      - Switch the VAT page to English, then open it under /he/help
+    expect:
+      - The explainer opens with its answer and its three habits; it has no source block because it states no rule
+      - The VAT page shows the Tax Authority source and no amount, price or plan
+      - The how-to opens with its ordered steps
+      - English opens /en/help/vat-on-expenses left to right
+      - /he/help/vat-on-expenses stays at its address, is noindex and offers Arabic and English
