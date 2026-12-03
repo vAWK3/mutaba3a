@@ -114,6 +114,8 @@ import { MilestonePersonalScene } from './MilestonePersonalScene';
 import { MoreNeededRtlScene } from './MoreNeededRtlScene';
 import { MoreNeededScene } from './MoreNeededScene';
 import { OnboardingScene } from './OnboardingScene';
+import { OwnerInviteRtlScene } from './OwnerInviteRtlScene';
+import { OwnerInviteScene } from './OwnerInviteScene';
 import { PartnerEmptyRtlScene } from './PartnerEmptyRtlScene';
 import { PartnerEmptyScene } from './PartnerEmptyScene';
 import { PeriodConfirmedScene } from './PeriodConfirmedScene';
@@ -265,6 +267,8 @@ export const SCENE_ART = {
   'more-needed-rtl': MoreNeededRtlScene,
   'more-needed': MoreNeededScene,
   onboarding: OnboardingScene,
+  'owner-invite-rtl': OwnerInviteRtlScene,
+  'owner-invite': OwnerInviteScene,
   'partner-empty-rtl': PartnerEmptyRtlScene,
   'partner-empty': PartnerEmptyScene,
   'period-confirmed': PeriodConfirmedScene,

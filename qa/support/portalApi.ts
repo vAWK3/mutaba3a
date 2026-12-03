@@ -502,6 +502,13 @@ export interface StubVatPeriod {
 
 export interface FakeApiSeed {
   profiles: StubProfile[];
+  /**
+   * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
+   * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
+   */
+  ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
+  /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
+  handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
@@ -1005,6 +1012,9 @@ export class FakeApi {
   private termsAccepted: boolean;
   /** MUT-324: the version the server names; bumpTerms moves it, as a release would. */
   private termsVersion = QA_TERMS_VERSION;
+  /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
+  private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
+  private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
   private readonly gone = new Set<string>();
   /** MUT-175: per-profile Reports records. */
@@ -1063,6 +1073,8 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.ownerInviteSeed = seed.ownerInvite ?? null;
+    this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
@@ -1257,6 +1269,7 @@ export class FakeApi {
       user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : [])] },
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
+      ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       billingStanding: this.billingStanding,
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
@@ -1270,6 +1283,67 @@ export class FakeApi {
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
+  }
+
+  /** MUT-1099 (MUT-1098, MUT-834): invite, cancel or dismiss, ask for a handover or cancel it, on the main owner's profile. */
+  private ownerInvitesOnProfile(e: Logged, state: { stub: StubProfile }, sub: string, inviteId: string | undefined) {
+    const invites = state.stub.ownerInvites;
+    if (!invites) return notFound();
+    const expiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
+    if (sub === 'owner-invites' && e.method === 'POST') {
+      const email = String((e.body as { email?: string }).email ?? '').trim().toLowerCase();
+      if (invites.some((i) => i.email === email && i.state === 'pending')) return json({ error: { code: 'CONFLICT', message: 'Already invited', details: { reason: 'ALREADY_INVITED' } } }, 409);
+      const row = { id: this.nextId(0xa), email, kind: 'CO_OWNER' as const, state: 'pending' as const, invitedAt: new Date().toISOString(), expiresAt, targetUserId: null };
+      state.stub = { ...state.stub, ownerInvites: [...invites, row] };
+      return json(row, 201);
+    }
+    if (sub === 'owner-invites' && e.method === 'DELETE' && inviteId) {
+      const row = invites.find((i) => i.id === inviteId);
+      if (!row) return notFound();
+      state.stub = { ...state.stub, ownerInvites: invites.filter((i) => i.id !== inviteId) };
+      return json({ result: row.state === 'pending' ? 'cancelled' : 'dismissed' });
+    }
+    if (sub === 'handover' && e.method === 'POST') {
+      const toUserId = String((e.body as { toUserId?: string }).toUserId ?? '');
+      const to = (state.stub.owners ?? []).find((o) => o.userId === toUserId && !o.creator);
+      if (!to) return json({ error: { code: 'NOT_FOUND', message: 'Not a co-owner', details: { reason: 'NOT_CO_OWNER' } } }, 404);
+      const row = { id: this.nextId(0xb), email: to.email, kind: 'HANDOVER' as const, state: 'pending' as const, invitedAt: new Date().toISOString(), expiresAt, targetUserId: toUserId };
+      state.stub = { ...state.stub, ownerInvites: [...invites, row] };
+      return json(row, 201);
+    }
+    if (sub === 'handover' && e.method === 'DELETE') {
+      if (!invites.some((i) => i.kind === 'HANDOVER' && i.state === 'pending')) return notFound();
+      state.stub = { ...state.stub, ownerInvites: invites.filter((i) => !(i.kind === 'HANDOVER' && i.state === 'pending')) };
+      return json({ result: 'cancelled' });
+    }
+    return notFound();
+  }
+
+  /** MUT-1099: the `/owner-invite` page's check, accept, decline and signup; and the receiver's in-app handover answer. */
+  private ownerInviteAnswer(e: Logged, id: string | undefined, sub: string | undefined) {
+    const seed = this.ownerInviteSeed;
+    if (e.method === 'POST' && id && (sub === 'accept-handover' || sub === 'decline-handover')) {
+      const offer = this.handoverOffers?.find((o) => o.inviteId === id);
+      if (!offer) return notFound();
+      this.handoverOffers = this.handoverOffers!.filter((o) => o !== offer);
+      const state = this.profiles.find((p) => p.stub.id === offer.profileId);
+      if (state) {
+        const owners = (state.stub.owners ?? []).map((o) => (sub === 'accept-handover' ? { ...o, creator: o.userId === QA_USER_ID } : o));
+        state.stub = { ...state.stub, owners, ownerInvites: (state.stub.ownerInvites ?? []).filter((i) => i.id !== id) };
+      }
+      return json({ result: sub === 'accept-handover' ? 'accepted' : 'declined', profileId: offer.profileId, profileName: offer.profileName });
+    }
+    if (e.method !== 'POST') return notFound();
+    if (id === 'check') return seed?.check ? json(seed.check) : json({ error: { code: 'NOT_FOUND', message: 'Gone', details: { reason: 'INVITE_NOT_FOUND' } } }, 404);
+    if (id === 'decline') return { status: 204, body: '' };
+    if (id === 'accept' || id === 'signup') {
+      if (id === 'accept' && seed?.refuse) return json({ error: { code: seed.refuse.code, message: seed.refuse.code, details: seed.refuse.details ?? null } }, seed.refuse.status);
+      const joins = seed?.joins;
+      if (!joins) return notFound();
+      if (!this.profiles.some((p) => p.stub.id === joins.id)) this.profiles.push({ stub: joins, defaultCurrency: 'ILS', version: 1 });
+      return id === 'accept' ? json({ profileId: joins.id, profileName: joins.name }) : json({ email: 'reem@studio.ps', status: 'ACTIVE', profileId: joins.id, profileName: joins.name }, 201);
+    }
+    return notFound();
   }
 
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
@@ -1654,6 +1728,7 @@ export class FakeApi {
     if (resource === 'me' && id === 'password' && method === 'POST') return this.changePasswordAnswer(e.body as { currentPassword?: string; newPassword?: string } | null);
 
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
+    if (resource === 'owner-invites') return this.ownerInviteAnswer(e, id, sub);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
 
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
@@ -2521,6 +2596,7 @@ export class FakeApi {
       state.stub = { ...state.stub, firmRequestedAt: state.stub.firmRequestedAt ?? FIRM_REQUESTED_AT };
       return json({ firmRequest: { requestedAt: state.stub.firmRequestedAt } }, 202);
     }
+    if (sub === 'owner-invites' || sub === 'handover') return this.ownerInvitesOnProfile(e, state, sub, subId);
     if (e.method === 'DELETE' && sub === 'owners' && subId) {
       // MUT-373: yourself leaves; anyone else is removed (the spec seeds who may do which).
       if (subId === QA_USER_ID) {
