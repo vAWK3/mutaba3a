@@ -8635,7 +8635,7 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 3. **Money in.** The page title is **Money in**; its nav label is **Received** (the pair of Spent). Home's "In & out" keeps its name.
 4. **Terms.**
 
-   | Concept | English | Arabic (Basel to confirm) | Retired |
+   | Concept | English | Arabic (confirmed by Basel, 2026-12-04) | Retired |
    |---|---|---|---|
    | Everything earned | Income | الدخل | none |
    | Income not yet collected | Owed | المستحق | Receivables |
@@ -8649,6 +8649,6 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 6. **"Receipt" stays the expense receipt.** The accounting term "cash receipt" appears only in exports, never as a nav or page word.
 7. **Scope.** Portal, phone app, landing, emails and push, the Hebrew glossary and lint, in ar, en and he together. Legal text already shipped is not rewritten.
 
-**Consequences:** tickets MUT-1202 (portal), 1203 (phone), 1204 (landing, emails, push), 1205 (Hebrew glossary and lint), 1206 (exports). Hebrew and Arabic words are confirmed with Basel before the strings are fixed. QA: only flows whose words change are re-recorded; flows that only share a string are not.
+**Consequences:** tickets MUT-1202 (portal), 1203 (phone), 1204 (landing, emails, push), 1205 (Hebrew glossary and lint), 1206 (exports). Arabic is confirmed; the Hebrew words are confirmed with Basel before the strings are fixed (MUT-1205). QA: only flows whose words change are re-recorded; flows that only share a string are not.
 
 **Alternatives rejected:** "Payments received" as the nav word (long on a phone's tab bar); "Receipts" for money in (collides with expense receipts); "Collected" for Settled (implies chasing); keeping Owed as a top-level destination beside Income (two sections for overlapping rows).

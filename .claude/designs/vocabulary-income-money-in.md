@@ -24,7 +24,7 @@ No new component. The nav is `destinationsFor` / `destinations.*` in `src/hosted
 - i18n: about 21 "Paid", 29 "Payment", 19 "Owed" strings in `src/hosted/i18n/en.json` (4,291 keys); each changed in en, ar and he together.
 
 ## Open for Basel
-Arabic and Hebrew words (the table's Arabic column is a draft). Whether `/payments` becomes `/received` (default: keep the path, change the words only).
+Hebrew words (Arabic confirmed 2026-12-04). Whether `/payments` becomes `/received` (default: keep the path, change the words only).
 
 ## QA scenarios
 Each becomes a feature in `qa/features/portal/*.yaml` with a tagged spec in `qa/specs/portal/`, only where the words change:
