@@ -26,6 +26,8 @@ import { DeskBadge, ViaLinkBadge } from './DeskBadge';
 import { PartnerTab } from './PartnerTab';
 import { MessagesTab } from './messages/MessagesTab';
 import { TemplateEditor } from './messages/TemplateEditor';
+import { SendFlow } from './messages/SendFlow';
+import { SendDetail } from './messages/SendLists';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
@@ -194,6 +196,11 @@ export function ClientBooksPage() {
             <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
           </div>
         )}
+        {!partnerView && messagesOn && (
+          <Button type="button" variant={messagesView ? 'primary' : 'secondary'} onClick={() => goTo({ ...(messagesView ? { view: 'messages' as const, tab: search.tab ?? 'sent' } : {}), send: true })} data-testid="send-message-button">
+            {t('hosted.msg.send.cta')}
+          </Button>
+        )}
         {!partnerView && !messagesView && addButton}
       </PageHeader>
       {(isPartner || messagesOn) && (
@@ -206,6 +213,14 @@ export function ClientBooksPage() {
         />
       )}
       {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab ?? 'templates'} goTo={goTo} /> : clientsView}
+      {messagesOn && search.send && (
+        <SendFlow
+          tpl={search.tpl}
+          onClose={() => goTo(messagesView ? { view: 'messages', tab: search.tab ?? 'sent' } : {}, true)}
+          onSent={(scheduled) => goTo({ view: 'messages', tab: scheduled ? 'scheduled' : 'sent' }, true)}
+        />
+      )}
+      {messagesView && search.msg && <SendDetail key={search.msg} id={search.msg} onClose={() => goTo({ view: 'messages', tab: 'sent' }, true)} />}
       {messagesView && search.template && (
         <TemplateEditor
           key={search.template}

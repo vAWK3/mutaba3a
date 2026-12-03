@@ -434,6 +434,8 @@ export interface DeskSearch {
   /** MUT-983: the send drawer, and the template it starts from (a template id or `starter:<key>`). */
   send?: true;
   tpl?: string;
+  /** MUT-983: one send's detail (a send id). */
+  msg?: string;
 }
 const MESSAGE_TABS = ['scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
@@ -449,6 +451,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
     send: flag(raw.send),
+    msg: view === 'messages' ? id(raw.msg) : undefined,
     tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
   });
 };
