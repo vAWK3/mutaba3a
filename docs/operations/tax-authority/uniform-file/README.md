@@ -8,7 +8,7 @@ file from the Tax Authority's simulator. This folder holds what you upload and, 
 | Path | What it is |
 |---|---|
 | `fixture/INI.TXT` | the file's summary record (A000) and counts, ISO-8859-8 |
-| `fixture/BKMVDATA.TXT` | 3,878 records: A100, 839 documents (C100) of every type (300, 305, 320, 330, 400), 1,407 lines (D110), 331 payments (D120), 6 customer accounts (B110), 1,293 items (M100), Z900. 1288 KB. |
+| `fixture/BKMVDATA.TXT` | 5,538 records: A100, 839 documents (C100) of every type (300, 305, 320, 330, 400), 1,407 lines (D110), 331 payments (D120), 1,650 journal lines (B100), 16 accounts (B110), 1,293 items (M100), Z900. 1805 KB. Double entry, cash basis (MUT-1156). |
 | `fixture/OPENFRMT-fixture.zip` | the same export as the portal downloads it (OPENFRMT folder + report) |
 | `fixture/report.html` | the summary MTB3A prints after producing the file |
 | `simulator-report-<date>.*` | **you add this:** the simulator's result file |
@@ -44,4 +44,5 @@ Add `UNIFORM_FILE_REGISTRATION_NUMBER=<8 digits>` once MUT-567 issues the certif
 - **The software house (A000 1009/1010)** is Narabnd Studio Ltd, 517108775 (MUT-700), in the fixture and, once `production.tfvars` sets `software_house_vat_id` and `software_house_name`, in production. See `docs/operations/before-release.md`.
 - **Simulator re-run, 2026-12-03 12:30 (receipt 031220261230):** every check passes (structure, BKMVDATA, completeness, totals) except A000 1006, the registration number, which only the registration gives. Screens: `simulator-report-2026-12-03-*.png`.
 - **Simulator, 2026-12-03 (receipt 031220261216):** לקוי with three errors: no B110, no M100 (fixed in MUT-1155: B110 per customer, M100 per item with D110 1259 pointing to it) and A000 1006 zero (needs the registration number, or the Tax Authority's word on testing before one exists).
-- **Open questions for the accountant** are in the MUT-567 ticket: the B100 journal is now planned anyway (MUT-1156), and whether Arabic written in Hebrew letters is acceptable (D2).
+- **MUT-1156 (ADR-422):** the file now carries the B100 journal (double entry, cash basis), B110 balances and the trial balance in `report.html`. The fixture above is re-made; the simulator has not been run on it yet.
+- **Open questions for the accountant** are in the MUT-567 and MUT-1156 tickets: account codes (1405), form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account or one per supplier, what 1419 carries for a customer with no tax number, and whether Arabic written in Hebrew letters is acceptable (D2).

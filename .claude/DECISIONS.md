@@ -7004,7 +7004,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 **Context:** The Instruction 36 registration (MUT-567) declares the uniform-file module, version 1.31, and attaches the Tax Authority simulator's result. The spec (10.05.2009) separates the bookkeeping module (B100/B110, trial balance) from the document module (C100/D110/D120, documents report), and the file's character set (ISO-8859-8 or CP-862) holds no Arabic.
 
 **Decision:**
-1. **Documents only (D1).**
+1. **Documents only (D1).** *Superseded in part by ADR-422 (MUT-1156): the download also carries the B100 journal; a closed profile's archive stays documents only.*
    - The file holds what MTB3A issued: C100 per document, D110 per line of a 305/320/330, and D120 for the payment of a 320/400 (a 400 has no D110, D4). A000 1013 = 0 ("not relevant").
    - No B100/B110/M100: MTB3A keeps no journal or chart of accounts.
    - Documents issued elsewhere (ADR-267) and plain Owed/Received entries are never in it.
@@ -8490,3 +8490,30 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 8. **Bulk matching** reads files on the device (ADR-099); only the candidate ID numbers found leave the device, in a request body that is never logged.
 9. **Upload links (MUT-993, as built):** a 32-byte token answered once, its HMAC digest stored (`upload-link` context, session pepper); one live link per employee (a partial unique index, and the create revokes the others in its transaction); 14 days; public routes take the token in the body only, same origin, 60 requests an hour per address and 30 per link; one 404 `LINK_NOT_USABLE` for every refusal; the holder sees the first name and the items as PENDING or DONE and can add a file to an item still PENDING or UPLOADED (a CONFIRMED or NOT_APPLICABLE one is the owner's, 409 `ITEM_CLOSED`); each upload audited `payroll.link.used`, actor `GUEST_LINK` = the link id.
 10. **Payslips (MUT-994, as built):** one payslip per employee and month, the file only (no amount stored). The accountant files, replaces and withdraws through the client door; the owner's door has the same routes and answers 403 `NOT_ACCOUNTANT_ACTION` (ADR-395: the owner reads). The payslip id is its file's id (complete is idempotent on it). A replacement supersedes the earlier row in the same transaction under the employee's row lock, with the partial unique index as the backstop (`409 PAYSLIP_CONCURRENT` if it ever trips); the earlier file stays, reachable only through the audit trail. Month status counts active employees (`startOn ≤ month end`, `endOn` null or `≥ month start`) and their live payslips in two grouped reads; the desk's default month is the previous one until the 15th, Asia/Jerusalem. `match-ids` compares HMAC digests inside the profile and never echoes anything but the candidates the caller sent.
+
+## ADR-422: The Uniform File Carries the Full B100 Journal, Double Entry on a Cash Basis (MUT-1156)
+
+**Date**: 2026-12-03 · **Status**: Accepted (Basel's answers 1-2 on MUT-1156, 2026-12-03); defaults for answers 3-6 are provisional until Narabnd's accountant replies · **Number**: Number assigned at merge (QA). Reverses D1 of ADR-272 for the download.
+
+**Context:** the uniform file declared the document module only (A000 1013 = 0). To be on a par with bookkeeping software it must also carry the journal (B100) and the accounts (B110) with balances, and print the trial balance (spec 1.31 §2.6 a, §4.6).
+
+**Decision:**
+1. **Double entry, balanced per transaction.** A000 1013 = 2, 1014 = 1. Every entry (one transaction number, one or more lines) has equal debits and credits, enforced when the journal is built. 1365 (counter account) stays blank, which the spec allows outside single entry.
+2. **Cash basis.** Income is recognised when money is received:
+   - 320 invoice-receipt: Dr cash or bank (gross) / Cr income per VAT rate (net) / Cr output VAT. The customer account is untouched.
+   - 305 tax invoice: Dr customer / Cr income / Cr output VAT only when its Owed is settled (paid + credited ≥ gross), or it has no Owed behind it. An open invoice posts nothing.
+   - 400 receipt: Dr cash or bank / Cr customer; an exempt dealer (no invoices) Cr exempt income (INC0).
+   - 330 credit note: income and VAT reversed against the customer, unless its tax invoice never posted income. A refund adds Dr customer / Cr cash or bank, for the refund's amount.
+   - 300 payment request: nothing.
+   - Expense in shekels: Dr its category (net) + Dr input VAT / Cr expense payments (gross). With no VAT recorded, or an exempt dealer, the whole amount is the expense. Expenses in another currency are left out and the report counts them.
+   - Received entries with no document are left out (provisional, question 5).
+3. **Accounts (B110 1403, 1405).** Customer keys as before (group 100, walk-in "0"); INC<rate> income (400); VATOUT 200; VATIN 210; CASH and BANK 110; EXPPAY 120; EXP<12 hex of the category id> and EXPNOCAT 500; RETAINED 300. The customers' group moves from 300 (MUT-1155) to 100. 1417 (form 6111) stays zero.
+4. **Counterparty number (1419).** Customer accounts carry the tax number when the customer has one; walk-in customers and customers with none carry zeros (provisional, open for the accountant). Other accounts carry zeros.
+5. **References.** 1357/1358 = the C100's number and type, so every document entry points at a C100 in the file; a credit note's 1359/1360 = its tax invoice; an expense's 1357 = its id (20 characters), 1358 = 0. 1353 numbers transactions in file order, 1354 the lines in each. 1362 = 1363 = the document or expense date; 1375 = the day it was recorded (Israel time).
+6. **Balances.** 1415/1416 are the range's debit and credit totals. 1414 is the balance before the range from the full history, except income and expense accounts, which open from 1 January of the range's first year; what they held in earlier years sits in RETAINED, so the opening balances add up to zero.
+7. **Where.** `GET /v1/issuing/uniform-file` only. The operator's archive of a closed profile stays documents only (1013 = 0, no B100). The accountant's export reads under the accountant store, so it lists only expenses with a receipt.
+8. **Report.** report.html gains the trial balance (opening, debit, credit, closing per account, totals) and the count of expenses left out, in Arabic, English and Hebrew.
+
+**Provisional until the accountant answers (MUT-567):** account codes in 1405, the form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account against one per supplier, what 1419 carries for a customer with no tax number.
+
+**Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.283.0-mut1156 (description only; no schema change).

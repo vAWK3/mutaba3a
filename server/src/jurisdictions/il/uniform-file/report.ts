@@ -39,7 +39,16 @@ const LABELS = {
     docType: 'المستند',
     amount: 'المجموع (₪)',
     none: 'لا مستندات في هذه التواريخ.',
-    recordNames: { A100: 'سجل الافتتاح', C100: 'رأس مستند', D110: 'سطر مستند', D120: 'تفاصيل دفعة', B110: 'حساب', M100: 'صنف', Z900: 'سجل الإغلاق' },
+    trialBalance: 'ميزان المراجعة',
+    account: 'الحساب',
+    accountName: 'الاسم',
+    opening: 'الافتتاحي',
+    debit: 'مدين',
+    credit: 'دائن',
+    closing: 'الختامي',
+    entries: 'القيود',
+    foreign: 'مصروفات بعملة أخرى خارج القيود',
+    recordNames: { A100: 'سجل الافتتاح', B100: 'حركة قيد', C100: 'رأس مستند', D110: 'سطر مستند', D120: 'تفاصيل دفعة', B110: 'حساب', M100: 'صنف', Z900: 'سجل الإغلاق' },
   },
   en: {
     title: 'Uniform file production (מבנה אחיד 1.31)',
@@ -61,7 +70,16 @@ const LABELS = {
     docType: 'Document',
     amount: 'Total (₪)',
     none: 'No documents in these dates.',
-    recordNames: { A100: 'Opening record', C100: 'Document header', D110: 'Document line', D120: 'Payment details', B110: 'Account', M100: 'Item', Z900: 'Closing record' },
+    trialBalance: 'Trial balance',
+    account: 'Account',
+    accountName: 'Name',
+    opening: 'Opening',
+    debit: 'Debit',
+    credit: 'Credit',
+    closing: 'Closing',
+    entries: 'Entries',
+    foreign: 'Expenses in other currencies, left out',
+    recordNames: { A100: 'Opening record', B100: 'Journal line', C100: 'Document header', D110: 'Document line', D120: 'Payment details', B110: 'Account', M100: 'Item', Z900: 'Closing record' },
   },
   he: {
     title: 'הפקת הקובץ במבנה אחיד (מבנה אחיד 1.31)',
@@ -83,7 +101,16 @@ const LABELS = {
     docType: 'מסמך',
     amount: 'סה״כ (₪)',
     none: 'אין מסמכים בתאריכים אלה.',
-    recordNames: { A100: 'רשומת פתיחה', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', B110: 'חשבון בהנהלת חשבונות', M100: 'פריט', Z900: 'רשומת סגירה' },
+    trialBalance: 'מאזן בוחן',
+    account: 'חשבון',
+    accountName: 'שם',
+    opening: 'פתיחה',
+    debit: 'חובה',
+    credit: 'זכות',
+    closing: 'סגירה',
+    entries: 'פקודות יומן',
+    foreign: 'הוצאות במטבע אחר, מחוץ ליומן',
+    recordNames: { A100: 'רשומת פתיחה', B100: 'תנועת יומן', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', B110: 'חשבון בהנהלת חשבונות', M100: 'פריט', Z900: 'רשומת סגירה' },
   },
 } as const;
 
@@ -96,6 +123,9 @@ const israelStamp = (at: Date) =>
     .format(at)
     .replace(',', '');
 
+/** A signed amount: a debit balance positive, a credit balance negative. */
+const signedShekels = (minor: bigint) => (minor < 0n ? '-' : '') + shekels(minor < 0n ? -minor : minor);
+
 const ltr = (s: string) => `<bdi dir="ltr">${escape(s)}</bdi>`;
 
 export function uniformFileReport(file: UniformFile, meta: ReportMeta, language: ReportLanguage): string {
@@ -107,6 +137,17 @@ export function uniformFileReport(file: UniformFile, meta: ReportMeta, language:
   const documentRows = file.byType
     .map((t) => `<tr><td>${DOC_TYPE_CODES[t.docType]}</td><td>${escape(DOC_TYPE_TITLES[language][t.docType])}</td><td class="n">${t.count}</td><td class="n">${shekels(t.grossMinor)}</td></tr>`)
     .join('');
+  const tb = file.trialBalance;
+  const trialRows = tb
+    ? tb.rows
+        .map((r) => `<tr><td>${ltr(r.group)}</td><td>${ltr(r.key)}</td><td>${escape(r.name)}</td><td class="n">${signedShekels(r.opening)}</td><td class="n">${shekels(r.debit)}</td><td class="n">${shekels(r.credit)}</td><td class="n">${signedShekels(r.closing)}</td></tr>`)
+        .join('')
+    : '';
+  const trialSection = tb
+    ? `<h2>${l.trialBalance}</h2>
+<table><tr><th>${l.code}</th><th>${l.account}</th><th>${l.accountName}</th><th>${l.opening}</th><th>${l.debit}</th><th>${l.credit}</th><th>${l.closing}</th></tr>${trialRows}<tr><th colspan="4">${l.total}</th><td class="n">${shekels(tb.debit)}</td><td class="n">${shekels(tb.credit)}</td><td></td></tr></table>
+<table>${row(l.entries, String(tb.transactions))}${tb.foreignExpenses > 0 ? row(l.foreign, String(tb.foreignExpenses)) : ''}</table>`
+    : '';
   return `<!doctype html>
 <html lang="${language}" dir="${language === 'en' ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><title>${l.title}</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:32px;color:#392F4B}h1{font-size:20px}h2{font-size:16px;margin-top:24px}
@@ -118,6 +159,7 @@ table{border-collapse:collapse;margin-top:8px}th,td{border:1px solid #E6E2ED;pad
 <table><tr><th>${l.code}</th><th>${l.description}</th><th>${l.count}</th></tr>${recordRows}<tr><th colspan="2">${l.total}</th><td class="n">${file.totalRecords}</td></tr></table>
 <h2>${l.documents}</h2>
 ${file.byType.some((t) => t.count > 0) ? '' : `<p>${l.none}</p>`}<table><tr><th>${l.docNumber}</th><th>${l.docType}</th><th>${l.count}</th><th>${l.amount}</th></tr>${documentRows}</table>
+${trialSection}
 </body></html>
 `;
 }
