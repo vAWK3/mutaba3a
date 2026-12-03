@@ -109,7 +109,7 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
       expect(listed.map((i) => i.inviteEmail).sort()).toEqual(['a@studio.ps', 'b@studio.ps']);
       expect((await store.ownerInvites.findByDigest(old.tokenDigest!))).toMatchObject({ status: 'CANCELLED', dismissedAt: later(1) });
       // The replaced link says it was cancelled.
-      const partner = (await store.users.create(userInput('A', 'a2@studio.ps'))).user;
+      const partner = (await store.users.create(userInput('A', `a2-${unique()}@studio.ps`))).user;
       expect(await store.ownerInvites.accept({ tokenDigest: old.tokenDigest!, userId: partner.id, userEmail: partner.email, at: later(2), requestId: null })).toEqual({ kind: 'unusable', reason: 'cancelled' });
     });
 
@@ -209,7 +209,8 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
     it('signs up from the invite: an ACTIVE account, its personal profile and the OWNER membership; refused once the address has an account', async () => {
       const store = await makeStore();
       const { creator, profile } = await sharedProfile(store);
-      const pending = await invited(store, creator, profile.id, 'new.partner@studio.ps');
+      const newcomer = `new.partner.${unique()}@studio.ps`;
+      const pending = await invited(store, creator, profile.id, newcomer);
       const signup = (minute: number) =>
         store.ownerInvites.signupAndAccept({
           tokenDigest: pending.tokenDigest!,
@@ -222,7 +223,7 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
           requestId: 'req-signup',
         });
       const created = await signup(5);
-      expect(created).toMatchObject({ kind: 'created', user: { email: 'new.partner@studio.ps', status: 'ACTIVE', locale: 'ar' }, invite: { status: 'ACCEPTED' } });
+      expect(created).toMatchObject({ kind: 'created', user: { email: newcomer, status: 'ACTIVE', locale: 'ar' }, invite: { status: 'ACCEPTED' } });
       if (created.kind !== 'created') throw new Error('signup');
       expect(await ownersOf(store, profile.id)).toContain(created.user.id);
       expect(await store.memberships.find(created.user.id, created.personalOrganization.id)).not.toBeNull();
