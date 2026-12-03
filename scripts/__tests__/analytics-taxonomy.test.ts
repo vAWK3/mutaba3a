@@ -76,8 +76,20 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.24.0': '8f1d6f4e6578004cb318354284b806e29aac442eeae04e50ad927371c2d7126e',
   // MUT-1077: receipt_email_* (sheet opened, address copied, sender added, onboarding seen and dismissed), before any code sends them.
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
+  // MUT-1099: co_owner_* and handover_* (portal, ios, android), profile_handed_over (mode).
+  '2.26.0': '75e15b9b1374f8c36af0fff5bb5939994d6ca3f40872836c6fab868b2de680e0',
+  // MUT-1060 (epic MUT-1055): books_check_* (run asked, report opened, fixes, dismissals, teaser, return), before any code sends them.
+  '2.27.0': '5e59cf21427b70120c563808a3dc2fb7b757775cfffa52bf2459881d7a2cda27',
+  // MUT-995 (epic MUT-989): payroll_* (employee added and ended, document uploaded, upload link made and revoked, payslip uploaded and bulk confirmed, payslip shared), before any code sends them.
+  '2.28.0': '62bbdb12f5b784df065528698cf833641fa15a5138ce23a49dc40c3a6dba50ad',
+  // MUT-1109 (epic MUT-1101): the pilot-end funnel, before any code sends it: pilot_end_mail_opened, pilot_recap_viewed, pilot_checkout_started, pilot_converted, pilot_dropped_to_starter; a closed `cohort` list (ADR-388 amends ADR-298).
+  '2.29.0': '78b5b5ad968642d7faa3d87d40918f58733f3855eab6b0754ba25a7d00141728',
+  // MUT-307: expense_decided (portal only).
+  '2.30.0': 'd639b242264314f0388557ac26e4467640e16c2f1a9d300455aed57996b75c29',
+  // MUT-312: month_closed, month_reopened (portal only).
+  '2.31.0': 'b14cff0478d4e69a6a6d81a2e3efacf860302806a34c3aad0872c53eb465b5f0',
   // MUT-982/983/984: the accountant messages events (portal; the client ones also on the phone).
-  '2.26.0': 'dbba3705760fddaaff05a2a1544d451da23760a4c3a6b60cdc1548dab20c1694',
+  '2.32.0': 'c89b2996586219ad05d201cc02c840829d160ceefe6f78de54db6590ef7e003f',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -260,6 +272,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       client_created: ['ios', 'android'],
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
+      // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
+      expense_decided: ['portal'],
+      // MUT-312: the month close (portal only).
+      month_closed: ['portal'],
+      month_reopened: ['portal'],
       payment_recorded: ['portal', 'ios', 'android'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
@@ -278,6 +295,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
+      // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).
+      co_owner_invited: ['portal', 'ios', 'android'],
+      co_owner_invite_cancelled: ['portal', 'ios', 'android'],
+      co_owner_accepted: ['portal', 'ios', 'android'],
+      co_owner_declined: ['portal', 'ios', 'android'],
+      co_owner_removed: ['portal', 'ios', 'android'],
+      co_owner_left: ['portal', 'ios', 'android'],
+      handover_requested: ['portal', 'ios', 'android'],
+      handover_cancelled: ['portal', 'ios', 'android'],
+      handover_declined: ['portal', 'ios', 'android'],
+      handover_accepted: ['portal', 'ios', 'android'],
+      profile_handed_over: ['portal', 'ios', 'android'],
       accountant_invited: ['portal'],
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],
@@ -313,6 +342,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       pilot_first_scan_saved: ['portal', 'ios', 'android'],
       pilot_first_invoice_issued: ['portal', 'ios', 'android'],
       pilot_usage_near_cap: ['portal', 'ios', 'android'],
+      // MUT-1109: the pilot-end funnel (mail landing, recap, checkout and conversion on the portal; the recap and the drop also on the phone).
+      pilot_end_mail_opened: ['portal'],
+      pilot_recap_viewed: ['portal', 'ios', 'android'],
+      pilot_checkout_started: ['portal'],
+      pilot_converted: ['portal'],
+      pilot_dropped_to_starter: ['portal', 'ios', 'android'],
       // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
       guide_opened: ['portal'],
       guide_finished: ['portal'],
@@ -336,6 +371,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_email_sender_added: ['portal', 'ios', 'android'],
       receipt_email_onboarding_seen: ['portal', 'ios', 'android'],
       receipt_email_onboarding_dismissed: ['portal', 'ios', 'android'],
+      // MUT-995 (contract 2.26.0): payroll.
+      payroll_employee_added: ['portal', 'ios', 'android'],
+      payroll_employee_ended: ['portal', 'ios', 'android'],
+      payroll_document_uploaded: ['portal', 'ios', 'android'],
+      payroll_link_created: ['portal', 'ios', 'android'],
+      payroll_link_revoked: ['portal', 'ios', 'android'],
+      payroll_payslip_uploaded: ['portal'],
+      payroll_bulk_confirmed: ['portal'],
+      payroll_payslip_shared: ['ios', 'android'],
       statement_confirm_undone: ['portal', 'ios', 'android'],
       needs_receipt_waived: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
@@ -351,10 +395,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_template_saved: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
+      // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
+      ...Object.fromEntries(
+        ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
+      ),
     });
   });
 
-  it('MUT-758: the pilot events carry only counts and a closed list, never the cohort', () => {
+  it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
     expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
@@ -363,6 +411,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
+    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace_over'];
+    const cohorts = ['dec_2026', 'other'];
+    const offers = ['pilot', 'launch', 'none'];
+    expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
+    expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
+    expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
     expect(shape('guide_opened')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
     expect(shape('guide_finished')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });

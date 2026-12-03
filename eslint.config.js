@@ -272,7 +272,8 @@ export default defineConfig([
           ],
           patterns: [
             ...PORTAL_RESTRICTED_PATTERNS,
-            { regex: '(^|/)server/src(/|$)', message: 'Only src/hosted/local runs server code in the page (ADR-097).' },
+            // MUT-1115: the consent catalog and its pure rule are the one contract the portal shares with the server and the phone.
+            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule are the one exception (MUT-1115).' },
           ],
         },
       ],

@@ -65,3 +65,18 @@ export function maySeeMembers(profile: RoleProfile): boolean {
 export function mayExportRecords(profile: RoleProfile): boolean {
   return !isSubmitter(profile);
 }
+
+/** MUT-307 (§4.2 "+ approve"): an owner or a bookkeeper approves and rejects; the server answers 403 to anyone else. */
+export function mayApproveExpenses(profile: RoleProfile): boolean {
+  return profile.role === 'OWNER' || profile.role === 'BOOKKEEPER';
+}
+
+/** MUT-307 (ux §3.2): the To approve tab shows while approval is on, or while rows still wait after it was turned off. */
+export function approvalTabVisible(profile: Pick<HostedProfile, 'role' | 'requireApproval'>, waiting: number): boolean {
+  return mayApproveExpenses(profile) && (profile.requireApproval === true || waiting > 0);
+}
+
+/** MUT-307 (§4.2 own): while approval is on, a submitter's approved row is the firm's: they read it, nothing more. */
+export function expenseLockedForRole(profile: Pick<HostedProfile, 'role' | 'requireApproval'>, expense: { approval?: string }): boolean {
+  return isSubmitter(profile) && profile.requireApproval === true && (expense.approval ?? 'APPROVED') === 'APPROVED';
+}

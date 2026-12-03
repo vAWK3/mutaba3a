@@ -235,3 +235,24 @@ test('A refused download comes back to the client book with the message', { tag:
     expect(page.url()).not.toContain('download-error');
   });
 });
+
+test('A firm client\'s We owe is read in the book, per currency, read-only', { tag: '@portal.client-books.payables' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [{ ...RANA, payables: [{ currency: 'ILS', outstanding: '117.00', overdue: '50.00' }, { currency: 'JOD', outstanding: '20.500', overdue: '0.000' }] }, { ...RANA, profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh' }] });
+
+  await step('Open a client that is a firm with bills in two currencies', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const owe = page.getByTestId('client-payables');
+    await expect(owe.locator('dl')).toHaveCount(2);
+    await expect(owe).toContainText('117.00');
+    await expect(owe).toContainText('20.500');
+    const read = api.calls('GET', '/v1/summaries/payables').at(-1)!;
+    expect(read.headers['x-mutaba3a-profile']).toBe(STUDIO);
+    expect(api.calls('POST', '/v1/bills')).toHaveLength(0);
+  });
+
+  await step('Open a client that is not a firm', async () => {
+    await api.open(page, `/client-books/${BAKERY}`);
+    await expect(page.getByTestId('client-payables')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
