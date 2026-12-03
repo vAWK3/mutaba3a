@@ -126,11 +126,11 @@ Size = machine size (bug-ops SIZING.md). Build = builder model.
 | 17 | MUT-605 phone: rhythm sheet on Business profiles | flutter | 603, 602, **pick** | M | sonnet | Backlog (pick) |
 | 18 | MUT-607 phone: period card grown from VatClientCard, period reminders, Send | flutter | 603, 606, 613, **pick** | M | sonnet | Backlog (pick) |
 | 19 | MUT-609 invite-your-accountant offer, phone + portal | both | 603, 606, **pick** | L | sonnet | Backlog (pick) |
-| 20 | NEW phone Settings › Reminders screen (kinds, best time, days off, check-in section) | flutter | 606, 1002, **pick** | M | sonnet | Backlog (pick) |
+| 20 | MUT-1128 phone Settings › Reminders screen (kinds, best time, days off, check-in section) | flutter | 606, 1002, **pick** | M | sonnet | Backlog (pick) |
 | 21 | MUT-617 phase 2 push for server events | both | phase 1 shipped, 616 | L | opus | Backlog (by its own text: after phase 1 ships) |
 
 Build order: 602 ∥ 1005 ∥ 616 → 603 ∥ 615 → 1002, 612, 613, 614 → 606 → 1004, 1003, 608, 610, 611 → (after the pick)
-604, 605, 607, 609, Settings › Reminders. Release gates: MUT-616 approved before any reminder or new mail ships;
+604, 605, 607, 609, 1128. Release gates: MUT-616 approved before any reminder or new mail ships;
 MUT-602 signed off before any copy ships; MUT-615 before 612/613/614/1002-email ship.
 
 ## 4. What the pick decides
