@@ -1,3 +1,4 @@
+import { mailWanted } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
 import type { DailyCheckinCandidate, DailyCheckinChannel, DailyCheckinResult, LedgerStore } from '../repositories/ports.js';
@@ -89,6 +90,7 @@ async function sweepOne(options: DailyCheckinSweepOptions, person: DailyCheckinC
     let result: DailyCheckinResult;
     if (logged) result = 'LOGGED_TODAY';
     else if (channel === 'PUSH') result = await viaPush(options, person.userId, variant);
+    else if (!mailWanted((await store.users.getById(person.userId))?.mailPrefs, 'dailyCheckin')) result = 'MAIL_UNAVAILABLE';
     else {
       const outcome = await options.mail.send({ userId: person.userId, email: person.email, locale: person.locale, localDate: day, variant });
       result = outcome === 'sent' ? 'SENT' : outcome === 'unavailable' ? 'MAIL_UNAVAILABLE' : 'FAILED';

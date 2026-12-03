@@ -5048,6 +5048,16 @@
         "title": "Notifications are off for MTB3A",
         "open": "Open Settings",
         "email": "Or by email"
+      },
+      "emailSwitch": "By email",
+      "weekday": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
       }
     },
     "mailPrefs": {

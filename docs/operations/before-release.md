@@ -458,6 +458,8 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 
 ## MUT-1002: the opt-in daily check-in (API 1.249.0-mut1002, ADR-385)
 
+## MUT-1002: the opt-in daily check-in (API 1.249.0-mut1002, ADR-385)
+
 - Migration `20261203140000_mut1002_daily_checkin` (additive: one enum, one table `daily_checkin_sends`). Needs MUT-603's migration first.
 - Terraform `daily_checkin` (default false) sets `DAILY_CHECKIN_ENABLED` and creates `google_cloud_scheduler_job.daily_checkin_sweep` (`mutaba3a-daily-checkin-sweep`, every 15 minutes, `POST /jobs/v1/daily-checkin/sweep`). Keep it off until the privacy policy (MUT-616) is approved and the MUT-602 copy is signed off. Push needs `fcm_project_id`.
 - The mail channel stays off until MUT-615's unsubscribe is wired into `createApp({ dailyCheckinUnsubscribe })` (category `dailyCheckin`); until then mail rows read MAIL_UNAVAILABLE and nothing is mailed.
@@ -470,3 +472,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-614: ask for missing receipts (API 1.254.0-mut614)
 
 - [ ] Server release applies migration `20261203160000_mut614_ask_receipts` (additive: `vat_period_records.askedCount` default 0, `missingCount`). No flag or env var. The desk's "Ask for more" is now "Ask for missing receipts": a count (default read from `GET /v1/clients/{id}/vat-periods/{key}/missing-receipts`), a preview, two asks at most per period (409 ASK_LIMIT), and one mail per ask to every owner from the accountant's name; the owner's in-app card (`period-status` carries `askedCount`, `missingCount`, `note`) renders with MUT-604/607. A MORE_NEEDED row from before this release reads 0 asks. Release after MUT-615, with the MUT-616 and MUT-602 sign-offs.
+
+## MUT-615: mail preferences (API 1.248.0-mut615)
+
+- [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
+
+## MUT-1004: daily check-in on the portal (API 1.256.0-mut1004)
+
+- [ ] No migration, flag or env var of its own: it follows `DAILY_CHECKIN_ENABLED` (off until MUT-616 is approved): with it off the You › Notifications group and the Home card draw nothing. `GET|PUT /v1/me/reminders/daily-checkin` now also answer `enabled`, `phones` (live phones) and `offerDue` (the portal's one-time offer: both channels off, the soft ask due, 3 days with an expense). The daily check-in mail now carries the `daily-checkin` category's one-click unsubscribe (MUT-615 wired in: `categoryCheckinUnsubscribe`) and is not sent once the person turned that category off (`MAIL_UNAVAILABLE` in the send log). Release after MUT-615, MUT-1002, MUT-616 and the MUT-602 sign-off.

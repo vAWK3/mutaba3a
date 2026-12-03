@@ -7015,6 +7015,12 @@ export const DailyCheckinPrefsSchema = z
     time: CheckinTimeSchema,
     days: z.array(WeekdaySchema),
     timezone: z.string(),
+    /** MUT-1004 (since 1.255.0): DAILY_CHECKIN_ENABLED: the apps offer the check-in only when true. */
+    enabled: z.boolean().optional(),
+    /** MUT-1004 (since 1.255.0): how many live phones the person has, for the portal's read-only phone row. */
+    phones: z.number().int().optional(),
+    /** MUT-1004 (since 1.255.0): show the portal's one-time offer now: offered, both channels off, the soft ask due, 3 days with an expense. */
+    offerDue: z.boolean().optional(),
   })
   .openapi('DailyCheckinPrefs');
 

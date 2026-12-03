@@ -4,7 +4,7 @@ import { FakePushSender } from '../push/fake-sender.js';
 import type { PushOutcome } from '../push/ports.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { JOB, accountantHarness, businessOf, expenseOn, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { JOB, accountantHarness, businessOf, expenseOn, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-1002 (ADR-385): the opt-in daily check-in. Prefs and the soft ask from either app; the 15-minute sweep sends one
@@ -31,17 +31,46 @@ function harness(over: { enabled?: boolean; outcome?: (token: string) => PushOut
 
 const put = (h: AccountantHarness, who: Person, body: unknown) => h.app.request(PREFS, json(body, who.auth, 'PUT'));
 const sweep = (h: AccountantHarness) => h.app.request(SWEEP, { method: 'POST', headers: JOB });
+const spend = async (h: AccountantHarness, p: Person, occurredOn: string) => expect((await h.app.request('/v1/expenses', json({ amount: '12.00', currency: 'ILS', occurredOn, title: 'Paper' }, { ...p.on(p.personalId), ...idem() }))).status).toBe(201);
 const phone = (h: AccountantHarness, who: Person, token: string) => h.app.request('/v1/push-devices', json({ platform: 'ios', token }, who.auth));
 
 describe('GET/PUT /v1/me/reminders/daily-checkin', () => {
   it('both channels start off; a partial change keeps the rest', async () => {
     const { h } = harness();
     const owner = await person(h);
-    expect(await read(await h.app.request(PREFS, { headers: owner.auth }))).toEqual({ push: false, email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Asia/Jerusalem' });
+    expect(await read(await h.app.request(PREFS, { headers: owner.auth }))).toEqual({ push: false, email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Asia/Jerusalem', enabled: true, phones: 0, offerDue: false });
     const res = await put(h, owner, { push: true, time: '18:30', timezone: 'Europe/London' });
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ push: true, email: false, time: '18:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Europe/London' });
+    expect(await read(res)).toEqual({ push: true, email: false, time: '18:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Europe/London', enabled: true, phones: 0, offerDue: false });
     expect(await read(await h.app.request('/v1/me/reminders', { headers: owner.auth }))).toMatchObject({ bestTime: 'learn' });
+  });
+
+  it('MUT-1004: says whether the operator offers it, and how many live phones the person has', async () => {
+    const off = harness({ enabled: false });
+    const a = await person(off.h);
+    expect(await read(await off.h.app.request(PREFS, { headers: a.auth }))).toMatchObject({ enabled: false, phones: 0 });
+    const { h } = harness();
+    const owner = await person(h);
+    await phone(h, owner, 'tok-1');
+    expect(await read(await h.app.request(PREFS, { headers: owner.auth }))).toMatchObject({ enabled: true, phones: 1 });
+    expect(await read(await put(h, owner, { email: true }))).toMatchObject({ email: true, phones: 1 });
+  });
+
+  it('MUT-1004: the portal’s one-time offer is due after the 3rd day with an expense, once nothing is on, until the ask is answered', async () => {
+    const { h } = harness();
+    const owner = await person(h);
+    const offer = async () => (await read(await h.app.request(PREFS, { headers: owner.auth }))).offerDue;
+    expect(await offer()).toBe(false);
+    for (const day of ['2026-11-01', '2026-11-02']) await spend(h, owner, day);
+    expect(await offer()).toBe(false);
+    await spend(h, owner, '2026-11-03');
+    expect(await offer()).toBe(true);
+    await h.app.request('/v1/me/prompts/dailyCheckin/answer', json({ answer: 'later' }, owner.auth));
+    expect(await offer()).toBe(false);
+    const other = await person(h);
+    for (const day of ['2026-11-01', '2026-11-02', '2026-11-03']) await spend(h, other, day);
+    await put(h, other, { email: true });
+    expect((await read(await h.app.request(PREFS, { headers: other.auth }))).offerDue).toBe(false);
   });
 
   it('refuses a time outside 17:00–20:30 or off the half hour, an unknown day, a bad zone', async () => {
@@ -141,15 +170,21 @@ describe('the sweep', () => {
     expect((await store.dailyCheckin.sendsOf(owner.userId))[0]).toMatchObject({ result: 'NO_DEVICE' });
   });
 
-  it('email waits for MUT-615: without the unsubscribe wiring nothing is mailed (MAIL_UNAVAILABLE)', async () => {
+  it('MUT-615 wired: the mail goes with the daily-checkin category’s own unsubscribe, and nothing goes once the person turned that category off', async () => {
     const { h, store } = harness();
     const owner = await person(h);
     await put(h, owner, { email: true });
-    const before = h.transport.list().length;
     h.setNow(SLOT);
-    expect(await read(await sweep(h))).toMatchObject({ due: 1, sent: 0, skipped: 1 });
-    expect(h.transport.list().length).toBe(before);
-    expect((await store.dailyCheckin.sendsOf(owner.userId))[0]).toMatchObject({ channel: 'EMAIL', result: 'MAIL_UNAVAILABLE' });
+    expect(await read(await sweep(h))).toMatchObject({ due: 1, sent: 1 });
+    const [mail] = h.transport.list({ to: owner.email }).filter((m) => m.template === 'daily-checkin');
+    expect(mail!.headers?.['List-Unsubscribe']).toContain('mail=daily-checkin');
+    expect(mail!.text).toMatch(/mail-off\?mail=daily-checkin#/);
+    // on Sunday the person has turned the category off (the mail's unsubscribe): no mail, MAIL_UNAVAILABLE
+    await store.users.setMailCategory(owner.userId, 'dailyCheckin', true, h.now());
+    h.setNow(new Date(SLOT.getTime() + 3 * 24 * 3_600_000));
+    expect(await read(await sweep(h))).toMatchObject({ sent: 0, skipped: 1 });
+    expect(h.transport.list({ to: owner.email }).filter((m) => m.template === 'daily-checkin')).toHaveLength(1);
+    expect((await store.dailyCheckin.sendsOf(owner.userId)).find((r) => r.result === 'MAIL_UNAVAILABLE')).toMatchObject({ channel: 'EMAIL' });
   });
 
   it('with the unsubscribe wired: one mail a day in the person’s language, with List-Unsubscribe, no amounts', async () => {

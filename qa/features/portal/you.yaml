@@ -172,4 +172,20 @@ features:
       - The page asks first and sends nothing until pressed
       - 'It says "Turned off: Periods", then "Turned on: Periods"'
       - The dead link points at You › Notifications
+  - id: notifications-checkin
+    title: "You › Notifications' Daily check-in group: the email switch, the time, the days and the phones, read-only"
+    tier: secondary
+    tickets: [MUT-1004]
+    paths:
+      - src/hosted/components/DailyCheckinGroup.tsx
+      - src/hosted/pages/you/YouNotifications.tsx
+      - server/src/routes/me-daily-checkin.ts
+    steps:
+      - Open You › Notifications with one live phone
+      - Turn the email on, change the time to 18:00 and add Friday, then reload
+      - Open it at 375 px and in Arabic
+    expect:
+      - The group reads By email off, 19:30, Sun to Thu, and "On for 1 phone", with no phone switch
+      - Each change sends only its own field and the state survives the reload
+      - No horizontal scroll; Arabic reads right to left
 
