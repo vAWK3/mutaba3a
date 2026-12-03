@@ -1312,6 +1312,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ownerCount: ownerIdsOf(organization, members).length,
         invites: onProfile,
         at: input.at,
+        planCap: input.planCap ?? null,
       });
       if (refusal) return refusal;
       if ([...this.ownerInviteMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('owner_invites.tokenDigest');
