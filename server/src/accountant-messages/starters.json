@@ -1,0 +1,233 @@
+[
+  {
+    "key": "receipts",
+    "name": {
+      "ar": "أرسل لي الفواتير",
+      "en": "Send me the receipts",
+      "he": "שליחת קבלות"
+    },
+    "bodies": {
+      "ar": "مرحبا {{clientName}}، أرسل لي فواتير ومصاريف فترة {{vatPeriod}} من التطبيق، حتى {{vatDueDate}}.",
+      "en": "Hi {{clientName}}, please send me the receipts for {{vatPeriod}} in the app by {{vatDueDate}}.",
+      "he": "שלום {{clientName}}, נא לשלוח לי את הקבלות וההוצאות של {{vatPeriod}} באפליקציה עד {{vatDueDate}}."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "A request tied to the client's own VAT filing obligation and its due date.",
+      "bodies": {
+        "ar": "مرحبا {{1}}، أرسل لي فواتير ومصاريف فترة {{2}} من التطبيق، حتى {{3}}.",
+        "en": "Hi {{1}}, please send me the receipts for {{2}} in the app by {{3}}.",
+        "he": "שלום {{1}}, נא לשלוח לי את הקבלות וההוצאות של {{2}} באפליקציה עד {{3}}."
+      },
+      "variables": [
+        "clientName",
+        "vatPeriod",
+        "vatDueDate"
+      ],
+      "sampleValues": {
+        "ar": [
+          "سامي",
+          "تشرين الأول - تشرين الثاني",
+          "15 كانون الأول"
+        ],
+        "en": [
+          "Sami",
+          "October - November",
+          "15 December"
+        ],
+        "he": [
+          "סמי",
+          "אוקטובר - נובמבר",
+          "15 בדצמבר"
+        ]
+      }
+    }
+  },
+  {
+    "key": "vatDue",
+    "name": {
+      "ar": "موعد تقرير الضريبة",
+      "en": "VAT report due",
+      "he": "מועד דיווח מע״מ"
+    },
+    "bodies": {
+      "ar": "تذكير: موعد تقديم تقرير الضريبة لفترة {{vatPeriod}} هو {{vatDueDate}}.",
+      "en": "Reminder: the VAT report for {{vatPeriod}} is due on {{vatDueDate}}.",
+      "he": "תזכורת: הדיווח למע״מ לתקופה {{vatPeriod}} יוגש עד {{vatDueDate}}."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "A reminder of a statutory deadline on the client's own account.",
+      "bodies": {
+        "ar": "تذكير: موعد تقديم تقرير الضريبة لفترة {{1}} هو {{2}}.",
+        "en": "Reminder: the VAT report for {{1}} is due on {{2}}.",
+        "he": "תזכורת: הדיווח למע״מ לתקופה {{1}} יוגש עד {{2}}."
+      },
+      "variables": [
+        "vatPeriod",
+        "vatDueDate"
+      ],
+      "sampleValues": {
+        "ar": [
+          "تشرين الأول - تشرين الثاني",
+          "15 كانون الأول"
+        ],
+        "en": [
+          "October - November",
+          "15 December"
+        ],
+        "he": [
+          "אוקטובר - נובמבר",
+          "15 בדצמבר"
+        ]
+      }
+    }
+  },
+  {
+    "key": "missingDocs",
+    "name": {
+      "ar": "مستندات ناقصة",
+      "en": "Documents missing",
+      "he": "מסמכים חסרים"
+    },
+    "bodies": {
+      "ar": "مرحبا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي.",
+      "en": "Hi {{clientName}}, I'm missing a few documents for {{businessName}}. Please send them in the app.",
+      "he": "שלום {{clientName}}, חסרים לי כמה מסמכים עבור {{businessName}}. נא לשלוח אותם באפליקציה."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "A request about the client's own pending paperwork.",
+      "bodies": {
+        "ar": "مرحبا {{1}}، تنقصني بعض المستندات لـ{{2}}. افتح التطبيق وأرسلها لي.",
+        "en": "Hi {{1}}, I'm missing a few documents for {{2}}. Please send them in the app.",
+        "he": "שלום {{1}}, חסרים לי כמה מסמכים עבור {{2}}. נא לשלוח אותם באפליקציה."
+      },
+      "variables": [
+        "clientName",
+        "businessName"
+      ],
+      "sampleValues": {
+        "ar": [
+          "سامي",
+          "مكتب سامي للتصميم"
+        ],
+        "en": [
+          "Sami",
+          "Sami Design Studio"
+        ],
+        "he": [
+          "סמי",
+          "סטודיו סמי"
+        ]
+      }
+    }
+  },
+  {
+    "key": "officeClosed",
+    "name": {
+      "ar": "المكتب مغلق",
+      "en": "Office closed",
+      "he": "המשרד סגור"
+    },
+    "bodies": {
+      "ar": "{{officeName}} مغلق يوم … . نعود في اليوم التالي.",
+      "en": "{{officeName}} is closed on … . We're back the next day.",
+      "he": "{{officeName}} סגור ב… . נחזור למחרת."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "A service notice about when the client can reach the office, tied to their ongoing account.",
+      "bodies": {
+        "ar": "{{1}} مغلق يوم {{2}}. نعود في اليوم التالي.",
+        "en": "{{1}} is closed on {{2}}. We're back the next day.",
+        "he": "{{1}} סגור ב{{2}}. נחזור למחרת."
+      },
+      "variables": [
+        "officeName",
+        "closureDate"
+      ],
+      "manualVariables": [
+        "closureDate"
+      ],
+      "sampleValues": {
+        "ar": [
+          "مكتب سامي",
+          "الأحد 21 كانون الأول"
+        ],
+        "en": [
+          "Sami Office",
+          "Sunday 21 December"
+        ],
+        "he": [
+          "משרד סמי",
+          "יום ראשון 21 בדצמבר"
+        ]
+      }
+    }
+  },
+  {
+    "key": "newRule",
+    "name": {
+      "ar": "قاعدة ضريبية جديدة",
+      "en": "New tax rule",
+      "he": "כלל מס חדש"
+    },
+    "bodies": {
+      "ar": "تغيير جديد في قواعد الضريبة قد يخصّك. سأشرحه لك في لقائنا القادم.",
+      "en": "A new tax rule may affect you. I'll go over it at our next meeting.",
+      "he": "יש שינוי חדש בכללי המס שעשוי לחול עליך. אסביר אותו בפגישה הבאה."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "An update about a rule that changes the client's tax obligations.",
+      "bodies": {
+        "ar": "تغيير جديد في قواعد الضريبة قد يخصّك. سأشرحه لك في لقائنا القادم.",
+        "en": "A new tax rule may affect you. I'll go over it at our next meeting.",
+        "he": "יש שינוי חדש בכללי המס שעשוי לחול עליך. אסביר אותו בפגישה הבאה."
+      },
+      "variables": [],
+      "sampleValues": {
+        "ar": [],
+        "en": [],
+        "he": []
+      }
+    }
+  },
+  {
+    "key": "holiday",
+    "name": {
+      "ar": "تهنئة بالعيد",
+      "en": "Happy holidays",
+      "he": "ברכת חג"
+    },
+    "bodies": {
+      "ar": "كل عام وأنتم بخير، من {{accountantName}}.",
+      "en": "Happy holidays from {{accountantName}}.",
+      "he": "חג שמח מ{{accountantName}}."
+    },
+    "meta": {
+      "category": "UTILITY",
+      "categoryNote": "Seasonal greeting. Meta may classify a greeting as MARKETING; submit as UTILITY first and accept re-categorisation.",
+      "bodies": {
+        "ar": "كل عام وأنتم بخير، من {{1}}.",
+        "en": "Happy holidays from {{1}}.",
+        "he": "חג שמח מ{{1}}."
+      },
+      "variables": [
+        "accountantName"
+      ],
+      "sampleValues": {
+        "ar": [
+          "سامي"
+        ],
+        "en": [
+          "Sami"
+        ],
+        "he": [
+          "סמי"
+        ]
+      }
+    }
+  }
+]
