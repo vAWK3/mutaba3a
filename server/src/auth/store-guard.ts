@@ -773,6 +773,12 @@ export const STORE_ACCESS: StoreAccess = {
     completeItemFile: 'sessionOnly',
     listFiles: 'sessionOnly',
     recordIdView: 'sessionOnly',
+    // MUT-993: the owner's and the accountant's link writes and read; the public routes look a token up on the store
+    // beneath the guard (no person, the token stands in), so the lookup is refused under every guard.
+    createUploadLink: 'sessionOnly',
+    revokeUploadLinks: 'sessionOnly',
+    currentUploadLink: 'sessionOnly',
+    findUploadLinkByDigest: 'operator',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).

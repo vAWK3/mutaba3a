@@ -17,6 +17,7 @@ import {
   StartPayrollUploadRequestSchema,
   StartPayrollUploadResponseSchema,
   UpdateEmployeeRequestSchema,
+  UploadLinkCreatedSchema,
 } from '../payroll/schemas.js';
 import type { PayrollRequest, PayrollService } from '../payroll/service.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -38,6 +39,8 @@ import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
  *     POST   /employees/{employeeId}/items/{itemKey}/uploads             start an upload: a signed PUT URL
  *     POST   /employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete   the file is in: the item is Uploaded
  *     GET    /employees/{employeeId}/items/{itemKey}/download            a 60-second signed link (audited)
+ *     POST   /employees/{employeeId}/upload-link                         MUT-993: a new 14-day link (the old one revoked)
+ *     DELETE /employees/{employeeId}/upload-link                         MUT-993: revoke it
  *
  * The accountant never writes through a profile route (ADR-245 d3 stands there); his payroll lives under /v1/clients
  * (ADR-395, after ADR-343). Sessions only, both doors: an API key, an MCP agent and Malafat's key never reach payroll.
@@ -60,6 +63,9 @@ const SUBPATHS: ReadonlyArray<readonly [string, string]> = [
   ['POST', '/employees/:employeeId/items/:itemKey/uploads'],
   ['POST', '/employees/:employeeId/items/:itemKey/uploads/:fileId/complete'],
   ['GET', '/employees/:employeeId/items/:itemKey/download'],
+  // MUT-993: the employee's upload link.
+  ['POST', '/employees/:employeeId/upload-link'],
+  ['DELETE', '/employees/:employeeId/upload-link'],
 ];
 const honoPrefix = (door: PayrollDoor) => PREFIX[door].replace('{profileId}', ':profileId');
 
@@ -271,6 +277,41 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         const { profileId, employeeId, itemKey } = c.req.valid('param');
         const query: z.infer<typeof PayrollDownloadQuerySchema> = c.req.valid('query');
         return c.json(await service.download(await requestOf(c, door, profileId), employeeId, itemKey, query.disposition ?? 'attachment'), 200);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `${prefix}/employees/{employeeId}/upload-link`,
+        tags,
+        summary: 'A new upload link for the employee to send their own documents',
+        description: `${who(door)} MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.272.0-mut993.`,
+        security: SESSION_ONLY,
+        request: { params: EmployeeIdParamSchema },
+        responses: { 201: { description: 'The link’s token, once', content: { 'application/json': { schema: UploadLinkCreatedSchema } } }, ...doorErrors(door) },
+      }),
+      async (c) => {
+        const { profileId, employeeId } = c.req.valid('param');
+        return c.json(await service.createLink(await requestOf(c, door, profileId), employeeId), 201);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'delete',
+        path: `${prefix}/employees/{employeeId}/upload-link`,
+        tags,
+        summary: 'Revoke the employee’s upload link',
+        description: `${who(door)} MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.272.0-mut993.`,
+        security: SESSION_ONLY,
+        request: { params: EmployeeIdParamSchema },
+        responses: { 204: { description: 'Revoked (or there was none)' }, ...doorErrors(door) },
+      }),
+      async (c) => {
+        const { profileId, employeeId } = c.req.valid('param');
+        await service.revokeLink(await requestOf(c, door, profileId), employeeId);
+        return c.body(null, 204);
       },
     );
   }

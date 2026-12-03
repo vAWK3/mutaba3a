@@ -5,6 +5,9 @@ import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
 import { PAYROLL_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
 import { PayrollService } from './payroll/service.js';
+import { GuestUploads } from './payroll/guest.js';
+import { UPLOAD_LINK_POLICY } from './payroll/links.js';
+import { UPLOAD_LINK_ENDPOINTS, uploadLinkRoutes } from './routes/upload-links.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
@@ -412,6 +415,10 @@ export interface AppDependencies {
    * (PAYROLL_PII_KEY, else derived from the session pepper outside production and staging).
    */
   payroll?: { vault: IdNumberVault } | null;
+  /** MUT-993: upload-link requests per client address per hour. Defaults to UPLOAD_LINK_POLICY.perIpPerHour. */
+  uploadLinkIpLimiter?: RateLimiter;
+  /** MUT-993: upload-link requests per link per hour. Defaults to UPLOAD_LINK_POLICY.perLinkPerHour. */
+  uploadLinkLimiter?: RateLimiter;
   /** MUT-603: the operator's reminder settings (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_*). Absent = off, morning, 1/day, 2/week. */
   reminders?: ReminderServerSettings;
   /**
@@ -601,7 +608,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.271.0-mut992';
+export const API_VERSION = '1.272.0-mut993';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -714,7 +721,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-981: sending, the client's messages and mutes, and the mail's mute doors (the dispatch job checks the flag itself).
     { endpoints: ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-992 (ADR-395): payroll, both doors.
-    { endpoints: PAYROLL_ENDPOINTS, on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...PAYROLL_ENDPOINTS, ...UPLOAD_LINK_ENDPOINTS]), on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
@@ -1372,7 +1379,18 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         storage: deps.attachments ?? null,
         uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
         scanning: scanOn,
+        pepper: sessions.pepper,
       }),
+    }),
+  );
+  // MUT-993: the employee's upload page (public; the token in the body is the credential, read on the base store).
+  app.route(
+    '/',
+    uploadLinkRoutes({
+      guest: new GuestUploads({ store: deps.store, storage: deps.attachments ?? null, pepper: sessions.pepper, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }),
+      settings: sessions,
+      ipLimiter: deps.uploadLinkIpLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perIpPerHour, 3_600_000),
+      linkLimiter: deps.uploadLinkLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perLinkPerHour, 3_600_000),
     }),
   );
   app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {

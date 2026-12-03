@@ -5,6 +5,7 @@ import type {
   AuditEventInput,
   EmployeeChecklistItemRecord,
   EmployeeRecord,
+  EmployeeUploadLinkRecord,
   EmployeeWriteResult,
   NewChecklistItem,
   PayrollFileKind,
@@ -34,6 +35,10 @@ const REPOSITORY_METHODS = [
   'completeItemFile',
   'listFiles',
   'recordIdView',
+  'createUploadLink',
+  'revokeUploadLinks',
+  'currentUploadLink',
+  'findUploadLinkByDigest',
 ] as const satisfies ReadonlyArray<keyof PayrollRepository>;
 
 const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
@@ -49,6 +54,7 @@ const byName = (a: EmployeeRecord, b: EmployeeRecord) => a.lastName.localeCompar
 export class MemoryPayroll implements PayrollRepository {
   readonly #employees = new Map<string, EmployeeRecord>();
   readonly #items = new Map<string, EmployeeChecklistItemRecord>();
+  readonly #links = new Map<string, EmployeeUploadLinkRecord>();
 
   readonly #files: Map<string, AttachmentRecord>;
   readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
@@ -66,12 +72,14 @@ export class MemoryPayroll implements PayrollRepository {
   dropProfiles(deleted: ReadonlySet<string>): void {
     for (const [key, row] of this.#employees) if (deleted.has(row.organizationId)) this.#employees.delete(key);
     for (const [key, row] of this.#items) if (deleted.has(row.organizationId)) this.#items.delete(key);
+    for (const [key, row] of this.#links) if (deleted.has(row.organizationId)) this.#links.delete(key);
   }
 
   /** PURGE_UNKEYED_USER_COLUMNS: who added an employee or set an item, on profiles that survive. */
   forgetUser(userId: string): void {
     for (const row of this.#employees.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
     for (const row of this.#items.values()) if (row.statusByUserId === userId) row.statusByUserId = null;
+    for (const row of this.#links.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
   }
 
   #live(organizationId: string, employeeId: string): EmployeeRecord | null {
@@ -238,6 +246,8 @@ export class MemoryPayroll implements PayrollRepository {
     const previous = item.attachmentId ? this.#files.get(item.attachmentId) : undefined;
     if (previous && previous.id !== row.id && !previous.deletedAt) previous.deletedAt = input.at;
     Object.assign(item, { attachmentId: row.id, status: 'UPLOADED', statusByUserId: input.userId, statusAt: input.at });
+    const link = input.linkId ? this.#links.get(input.linkId) : undefined;
+    if (link) Object.assign(link, { uploadsCount: link.uploadsCount + 1, lastUsedAt: input.at });
     this.#appendAudit(input.audit, input.at);
     return { kind: 'ok', item: { ...item }, file: this.#fileView(row)! };
   }
@@ -257,5 +267,39 @@ export class MemoryPayroll implements PayrollRepository {
     if (seen) return false;
     this.#appendAudit([input.audit], input.at);
     return true;
+  }
+
+  #revokeLinks(organizationId: string, employeeId: string, at: Date, revokedAudit: AuditEventInput): number {
+    let n = 0;
+    for (const link of this.#links.values()) {
+      if (link.organizationId !== organizationId || link.employeeId !== employeeId || link.revokedAt) continue;
+      link.revokedAt = at;
+      this.#appendAudit([{ ...revokedAudit, entityId: link.id }], at);
+      n++;
+    }
+    return n;
+  }
+
+  async createUploadLink(input: Parameters<PayrollRepository['createUploadLink']>[0]): ReturnType<PayrollRepository['createUploadLink']> {
+    if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
+    this.#revokeLinks(input.organizationId, input.employeeId, input.at, input.revokedAudit);
+    const link: EmployeeUploadLinkRecord = { id: input.id, organizationId: input.organizationId, employeeId: input.employeeId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, revokedAt: null, createdByUserId: input.createdByUserId, createdAt: input.at, uploadsCount: 0, lastUsedAt: null };
+    this.#links.set(link.id, link);
+    this.#appendAudit(input.audit.map((row) => ({ ...row, entityId: row.entityId ?? link.id })), input.at);
+    return { kind: 'ok', link: { ...link } };
+  }
+
+  async revokeUploadLinks(input: Parameters<PayrollRepository['revokeUploadLinks']>[0]): Promise<number> {
+    return this.#revokeLinks(input.organizationId, input.employeeId, input.at, input.revokedAudit);
+  }
+
+  async currentUploadLink(organizationId: string, employeeId: string): Promise<EmployeeUploadLinkRecord | null> {
+    const link = [...this.#links.values()].find((l) => l.organizationId === organizationId && l.employeeId === employeeId && !l.revokedAt);
+    return link ? { ...link } : null;
+  }
+
+  async findUploadLinkByDigest(tokenDigest: string): Promise<EmployeeUploadLinkRecord | null> {
+    const link = [...this.#links.values()].find((l) => l.tokenDigest === tokenDigest);
+    return link ? { ...link } : null;
   }
 }

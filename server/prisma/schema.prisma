@@ -263,6 +263,8 @@ model Organization {
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
   employees          Employee[]
   employeeChecklistItems EmployeeChecklistItem[]
+  /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
+  employeeUploadLinks EmployeeUploadLink[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
@@ -3938,6 +3940,7 @@ model Employee {
   updatedAt       DateTime
   deletedAt       DateTime?
   items           EmployeeChecklistItem[]
+  uploadLinks     EmployeeUploadLink[]
 
   @@unique([organizationId, idNumberDigest])
   @@index([organizationId, deletedAt])
@@ -3968,4 +3971,28 @@ model EmployeeChecklistItem {
   @@unique([employeeId, itemKey])
   @@index([organizationId])
   @@map("employee_checklist_items")
+}
+
+/// MUT-993 (ADR-396): a private link one employee uses to send their own documents, with no account. Only the token's
+/// digest is stored (HMAC under the session pepper); the token is shown once, at creation. Expires (14 days), can be
+/// revoked, counts its uploads. One live link per employee: creating one revokes the others in the same transaction,
+/// and a partial unique index (raw SQL in the migration: one row per employee WHERE "revokedAt" IS NULL) holds it.
+model EmployeeUploadLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId      String       @db.Uuid
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tokenDigest     String       @unique @db.VarChar(64)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// Who made it (owner or accountant); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  uploadsCount    Int          @default(0)
+  lastUsedAt      DateTime?
+
+  @@index([employeeId])
+  @@index([organizationId])
+  @@map("employee_upload_links")
 }

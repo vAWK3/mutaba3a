@@ -124,7 +124,8 @@ describe('payroll access matrix (ADR-395)', () => {
   it('an accountant on a profile route never reaches payroll: no payroll scope, and the store refuses it below the routes', () => {
     expect(ACCOUNTANT_DOMAINS.has('payroll' as never)).toBe(false);
     expect(accountantScopes().some((s) => s.startsWith('payroll'))).toBe(false);
-    for (const [method, access] of Object.entries(STORE_ACCESS.payroll)) expect(`${method}:${String(access)}`).toBe(`${method}:sessionOnly`);
+    // MUT-993: the token lookup is the public routes' own, beneath the guard: refused under every guard ('operator').
+    for (const [method, access] of Object.entries(STORE_ACCESS.payroll)) expect(`${method}:${String(access)}`).toBe(`${method}:${method === 'findUploadLinkByDigest' ? 'operator' : 'sessionOnly'}`);
   });
 
   it('a personal profile is 404 through both doors, even to its owner', async () => {

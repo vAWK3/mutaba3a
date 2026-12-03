@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.271.0-mut992
+  version: 1.272.0-mut993
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -24334,6 +24334,35 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PayrollChecklistItem"
+        uploadLink:
+          type: object
+          nullable: true
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
+            expired:
+              type: boolean
+            uploadsCount:
+              type: integer
+            lastUsedAt:
+              type: string
+              nullable: true
+              format: date-time
+            createdByUserId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - createdAt
+            - expiresAt
+            - expired
+            - uploadsCount
+            - lastUsedAt
+            - createdByUserId
       required:
         - id
         - firstName
@@ -24349,6 +24378,7 @@ components:
         - updatedAt
         - idNumber
         - items
+        - uploadLink
     IdNumberType:
       type: string
       enum:
@@ -24589,6 +24619,137 @@ components:
         - expiresAt
         - filename
         - mimeType
+    UploadLinkCreated:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - token
+        - expiresAt
+    UploadLinkCheck:
+      type: object
+      properties:
+        firstName:
+          type: string
+        locale:
+          type: string
+          enum:
+            - ar
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              group:
+                $ref: "#/components/schemas/ChecklistGroup"
+              required:
+                type: boolean
+              names:
+                type: object
+                properties:
+                  ar:
+                    type: string
+                  en:
+                    type: string
+                  he:
+                    type: string
+                required:
+                  - ar
+                  - en
+                  - he
+              status:
+                type: string
+                enum:
+                  - PENDING
+                  - DONE
+            required:
+              - key
+              - group
+              - required
+              - names
+              - status
+      required:
+        - firstName
+        - locale
+        - items
+    UploadLinkTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The upload link’s token, from the link’s fragment. Only ever in a request body.
+      required:
+        - token
+    UploadLinkStartRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The upload link’s token, from the link’s fragment. Only ever in a request body.
+        itemKey:
+          type: string
+          pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+            - image/heic
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 15728640
+      required:
+        - token
+        - itemKey
+        - filename
+        - mimeType
+        - sizeBytes
+    UploadLinkComplete:
+      type: object
+      properties:
+        key:
+          type: string
+        status:
+          type: string
+          enum:
+            - DONE
+      required:
+        - key
+        - status
+    UploadLinkCompleteRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 100
+          description: The upload link’s token, from the link’s fragment. Only ever in a request body.
+        itemKey:
+          type: string
+          pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+        fileId:
+          type: string
+          format: uuid
+      required:
+        - token
+        - itemKey
+        - fileId
   parameters: {}
 paths:
   /health:
@@ -51446,6 +51607,83 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link:
+    post:
+      tags:
+        - Payroll
+      summary: A new upload link for the employee to send their own documents
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.272.0-mut993."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "201":
+          description: The link’s token, once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLinkCreated"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Payroll
+      summary: Revoke the employee’s upload link
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.272.0-mut993."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "204":
+          description: Revoked (or there was none)
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}/payroll/employees:
     get:
       tags:
@@ -51918,6 +52156,239 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: ATTACHMENT_NOT_READY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link:
+    post:
+      tags:
+        - Payroll
+      summary: A new upload link for the employee to send their own documents
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.272.0-mut993."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "201":
+          description: The link’s token, once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLinkCreated"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Payroll
+      summary: Revoke the employee’s upload link
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.272.0-mut993."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "204":
+          description: Revoked (or there was none)
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/upload-links/check:
+    post:
+      tags:
+        - Payroll
+      summary: "What an upload link is for: the employee’s first name and the documents asked for"
+      description: "MUT-993 (ADR-396). Public: the token in the body. Only the first name and each item’s names with PENDING or DONE; nothing else of the employee or any file. Additive since 1.272.0-mut993."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadLinkTokenRequest"
+      responses:
+        "200":
+          description: The link’s page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLinkCheck"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests from this address or on this link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/upload-links/uploads:
+    post:
+      tags:
+        - Payroll
+      summary: "Start uploading one document through an upload link: a short-lived signed PUT URL"
+      description: "MUT-993 (ADR-396). Public: the token in the body. PDF, JPEG, PNG or HEIC up to 15 MB, onto an item still open (409 CONFLICT, details.reason ITEM_CLOSED once the owner confirmed it or marked it not needed). Additive since 1.272.0-mut993."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadLinkStartRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ITEM_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests from this address or on this link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/upload-links/uploads/complete:
+    post:
+      tags:
+        - Payroll
+      summary: Finish an upload made through an upload link
+      description: "MUT-993 (ADR-396). Public: the token in the body. The item is Uploaded with this file (the earlier one kept, deleted, in the audit trail), the link’s count goes up, and the upload is audited as GUEST_LINK with the link’s id. The file is scanned (MUT-56) before anyone downloads it. 422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH as for any upload. Additive since 1.272.0-mut993."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadLinkCompleteRequest"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadLinkComplete"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ITEM_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many requests from this address or on this link"
           content:
             application/json:
               schema:

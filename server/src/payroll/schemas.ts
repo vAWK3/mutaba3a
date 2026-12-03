@@ -88,6 +88,17 @@ export const EmployeeSchema = z
      */
     idNumber: z.object({ type: IdNumberTypeSchema, value: z.string() }).nullable(),
     items: z.array(ChecklistItemSchema),
+    /** MUT-993: the employee's live upload link (never its token), or null. `expired` once its 14 days are over. */
+    uploadLink: z
+      .object({
+        createdAt: z.string().datetime(),
+        expiresAt: z.string().datetime(),
+        expired: z.boolean(),
+        uploadsCount: z.number().int(),
+        lastUsedAt: z.string().datetime().nullable(),
+        createdByUserId: z.string().uuid().nullable(),
+      })
+      .nullable(),
   })
   .openapi('Employee');
 
@@ -150,3 +161,55 @@ export const PayrollDownloadQuerySchema = z.object({
 export const PayrollDownloadSchema = z
   .object({ url: z.string().url(), expiresAt: z.string().datetime(), filename: z.string(), mimeType: z.string() })
   .openapi('PayrollDownload');
+
+// ---- MUT-993: upload links ----------------------------------------------------------------------------------------
+
+export const UploadLinkCreatedSchema = z
+  .object({
+    /** Shown once: the store keeps only its digest. The page puts it in the link's fragment, never a path or query. */
+    token: z.string(),
+    expiresAt: z.string().datetime(),
+  })
+  .openapi('UploadLinkCreated');
+
+const token = z.string().min(20).max(100).openapi({ description: 'The upload link’s token, from the link’s fragment. Only ever in a request body.' });
+
+export const UploadLinkTokenRequestSchema = z.object({ token }).openapi('UploadLinkTokenRequest');
+
+export const UploadLinkCheckSchema = z
+  .object({
+    firstName: z.string(),
+    /** The page opens in Arabic (ADR-077) until the employee picks another language. */
+    locale: z.literal('ar'),
+    items: z.array(
+      z.object({
+        key: z.string(),
+        group: ChecklistGroupSchema,
+        required: z.boolean(),
+        names: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+        /** DONE once uploaded, confirmed or not needed; nothing else of the item is shown. */
+        status: z.enum(['PENDING', 'DONE']),
+      }),
+    ),
+  })
+  .openapi('UploadLinkCheck');
+
+export const UploadLinkStartRequestSchema = z
+  .object({
+    token,
+    itemKey: z.string().regex(/^[a-z]{2}\.[a-z0-9_]{1,50}$/),
+    filename: z.string().min(1).max(200),
+    mimeType: z.enum(PAYROLL_MIME_TYPES),
+    sizeBytes: z.number().int().min(1).max(PAYROLL_MAX_FILE_BYTES),
+  })
+  .openapi('UploadLinkStartRequest');
+
+export const UploadLinkCompleteRequestSchema = z
+  .object({
+    token,
+    itemKey: z.string().regex(/^[a-z]{2}\.[a-z0-9_]{1,50}$/),
+    fileId: z.string().uuid(),
+  })
+  .openapi('UploadLinkCompleteRequest');
+
+export const UploadLinkCompleteSchema = z.object({ key: z.string(), status: z.literal('DONE') }).openapi('UploadLinkComplete');

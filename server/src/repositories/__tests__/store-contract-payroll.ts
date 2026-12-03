@@ -170,6 +170,33 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await view(plus(DAY))).toBe(true);
     });
 
+    it('MUT-993: a new upload link revokes the live one; revoke counts; a file through a link counts on it', async () => {
+      const store = await makeStore();
+      const { user, organization } = await owner(store);
+      const e = await employee(store, organization.id, user.id);
+      if (e.kind !== 'ok') throw new Error('create');
+      const revokedAudit = audit(organization.id, user.id, 'payroll.link.revoked');
+      const make = (at: Date) =>
+        store.payroll.createUploadLink({ id: randomUUID(), organizationId: organization.id, employeeId: e.employee.id, tokenDigest: digest(), expiresAt: plus(14 * DAY), createdByUserId: user.id, at, audit: [audit(organization.id, user.id, 'payroll.link.created')], revokedAudit });
+      const first = await make(T0);
+      if (first.kind !== 'ok') throw new Error('link');
+      expect(first.link).toMatchObject({ employeeId: e.employee.id, revokedAt: null, uploadsCount: 0, lastUsedAt: null, createdByUserId: user.id });
+      const second = await make(plus(1000));
+      if (second.kind !== 'ok') throw new Error('link');
+      expect((await store.payroll.findUploadLinkByDigest(first.link.tokenDigest))?.revokedAt).not.toBeNull();
+      expect((await store.payroll.currentUploadLink(organization.id, e.employee.id))?.id).toBe(second.link.id);
+      const f = await fileOn(store, organization.id, e.employee.id);
+      await store.payroll.completeItemFile({ organizationId: organization.id, employeeId: e.employee.id, itemKey: 'il.form101', fileId: f.id, generation: null, userId: null, at: plus(2000), audit: [], linkId: second.link.id });
+      expect(await store.payroll.findUploadLinkByDigest(second.link.tokenDigest)).toMatchObject({ uploadsCount: 1, lastUsedAt: plus(2000) });
+      expect(await store.payroll.revokeUploadLinks({ organizationId: organization.id, employeeId: e.employee.id, at: plus(3000), revokedAudit })).toBe(1);
+      expect(await store.payroll.revokeUploadLinks({ organizationId: organization.id, employeeId: e.employee.id, at: plus(4000), revokedAudit })).toBe(0);
+      expect(await store.payroll.currentUploadLink(organization.id, e.employee.id)).toBeNull();
+      const revokedRows = (await store.audit.listByOrganization(organization.id, 50)).filter((r) => r.action === 'payroll.link.revoked').map((r) => r.entityId).sort();
+      expect(revokedRows).toEqual([first.link.id, second.link.id].sort());
+      expect((await store.payroll.createUploadLink({ id: randomUUID(), organizationId: organization.id, employeeId: randomUUID(), tokenDigest: digest(), expiresAt: plus(DAY), createdByUserId: user.id, at: T0, audit: [], revokedAudit })).kind).toBe('not_found');
+      expect(await store.payroll.findUploadLinkByDigest(digest())).toBeNull();
+    });
+
     it('the profile purge removes every employee, item and file row; the person\'s name leaves a surviving profile', async () => {
       const store = await makeStore();
       const { user, organization } = await owner(store);
@@ -177,6 +204,8 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       if (e.kind !== 'ok') throw new Error('create');
       const f = await fileOn(store, organization.id, e.employee.id);
       await store.payroll.completeItemFile({ organizationId: organization.id, employeeId: e.employee.id, itemKey: 'il.form101', fileId: f.id, generation: null, userId: user.id, at: plus(1), audit: [] });
+      const link = await store.payroll.createUploadLink({ id: randomUUID(), organizationId: organization.id, employeeId: e.employee.id, tokenDigest: digest(), expiresAt: plus(DAY), createdByUserId: user.id, at: T0, audit: [], revokedAudit: audit(organization.id, user.id, 'payroll.link.revoked') });
+      if (link.kind !== 'ok') throw new Error('link');
       const session = await store.sessions.create({ userId: user.id, tokenDigest: digest(), kind: 'cookie', at: T0, idleExpiresAt: plus(DAY), absoluteExpiresAt: plus(DAY), userAgent: null });
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
       const due = plus(GRACE_MS + 1000);
@@ -187,6 +216,7 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await store.payroll.listItems(organization.id, e.employee.id)).toEqual([]);
       expect(await store.payroll.getFile(organization.id, f.id)).toBeNull();
       expect(await store.payroll.listFiles(organization.id, e.employee.id)).toEqual([]);
+      expect(await store.payroll.findUploadLinkByDigest(link.link.tokenDigest)).toBeNull();
     });
   });
 }

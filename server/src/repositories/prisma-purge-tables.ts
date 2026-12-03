@@ -73,6 +73,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-992 (ADR-396 d6): the profile's employees and their checklist items (items first; also ON DELETE CASCADE). Their
   // files are rows of `attachments` (below) with objects under the profile's prefix.
   'employee_checklist_items',
+  // MUT-993: the employees' upload links (before the employees they name; also ON DELETE CASCADE).
+  'employee_upload_links',
   'employees',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
@@ -243,4 +245,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-992: who added an employee, and who last set a checklist item (owner or accountant); plain ids, no foreign key.
   'employees.createdByUserId',
   'employee_checklist_items.statusByUserId',
+  // MUT-993: who made an upload link; a plain id.
+  'employee_upload_links.createdByUserId',
 ] as const;
