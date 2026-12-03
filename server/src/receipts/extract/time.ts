@@ -1,4 +1,4 @@
-import { dateRowIndexes } from './dates.js';
+import { dateRowIndexes, readDate } from './dates.js';
 import type { Reading } from './fields.js';
 import { DUE, hasKeyword, keywords, PHONE, VALIDITY } from './keywords.js';
 import { confOf } from './rows.js';
@@ -59,7 +59,9 @@ export function readTime(rows: readonly Row[], iso: string): Found | null {
     const own = rows[index]!;
     found.push(...timesOn(own, RULE_BESIDE_DATE));
     const below = rows[index + 1];
-    if (below) found.push(...timesOn(below, RULE_UNDER_DATE));
+    // A row under the date that prints another date carries that date's time, not this one's.
+    const otherDate = below ? readDate([below]) : null;
+    if (below && !(otherDate && otherDate.iso !== iso)) found.push(...timesOn(below, RULE_UNDER_DATE));
   }
   if (new Set(found.map((f) => f.value)).size !== 1) return null;
   return found.reduce((best, f) => (f.rule * f.conf > best.rule * best.conf ? f : best));
