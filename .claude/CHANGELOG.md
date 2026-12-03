@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 — Statements: suggestions, matches, duplicates, per-row choices and the `undecided` list (MUT-792, epic MUT-790, API 1.262.0-mut792, ADR-362 amended) — dark, `BANK_STATEMENTS`
+**Why:** every statement row must become an Expense, an Income, a link to an entry, or a skip, with the person's call stored on the server; nothing is written to the books here.
+- **API:** `GET /v1/bank-statements/reads/{id}` (and the upload's 200/202) now carry `version`, status `REVIEW`/`CONFIRMED`, and per row `suggestion {choice, reason, categoryId?, customerId?, link?, statementMonth?}`, `matches[]` (MUT-437's matcher, best first, at most 5) and the stored `choice`. `PUT …/choices` (If-Match on `version`; same batch again answers 200; `choice: null` clears; 409 VERSION_MISMATCH / STATEMENT_NOT_READY; 422 with a `reason` per refusal). SUBMITTER 403 ROLE_NOT_PERMITTED on read and write; accountant read-only.
+- **Rules, in order:** dup (row key taken from an earlier statement, with its month), cardTotal, own, sign, LINK (matcher), refund, malafat, EXPENSE (category from the vendor's last), INCOME (client from an earlier payment's reference or the client's name). `server/src/bank-statements/suggest.ts` is pure.
+- **Reader:** `sign_unknown` rows with a date and an amount go to the new `undecided` list (additive); ADR-362 d5 amended.
+- **Data:** migration `20261203190000_mut792_statement_choices` (`bank_statement_choices`, `bank_statement_row_keys`; additive, no flag needed: nothing reads them until `BANK_STATEMENTS`). Store: `choices`, `saveChoices`, `priorRowKeys`, `recordRowKeys` (MUT-1135's Confirm writes the keys), `accountTails`.
+- **Files.** `server/src/{bank-statements/{suggest,read,types,job}.ts,routes/bank-statements.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,firm-roles}.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+- **Tests:** `bank-statements/__tests__/suggest.test.ts`, `read.test.ts`, `__tests__/routes-bank-statement-choices.test.ts`, the choices store contract (memory and Postgres), purge catalog, route-security list, version pins.
+
 ## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
 **Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
 - **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.

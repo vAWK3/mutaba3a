@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.261.0-mut306
+  version: 1.262.0-mut792
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16072,6 +16072,12 @@ components:
             - PENDING
             - DONE
             - FAILED
+            - REVIEW
+            - CONFIRMED
+          description: "REVIEW: a choice was saved. CONFIRMED: written to the books (MUT-1135)."
+        version:
+          type: integer
+          description: Send it in If-Match with PUT …/choices.
         failReason:
           type: string
           nullable: true
@@ -16120,6 +16126,11 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/StatementUnreadableRow"
+            undecided:
+              type: array
+              items:
+                $ref: "#/components/schemas/StatementUndecidedRow"
+              description: "MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income."
             checks:
               type: array
               items:
@@ -16146,10 +16157,12 @@ components:
             - currency
             - transactions
             - unreadable
+            - undecided
             - checks
       required:
         - id
         - status
+        - version
         - failReason
         - pagesTotal
         - pagesDone
@@ -16216,6 +16229,15 @@ components:
         rowKey:
           type: string
           description: The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it).
+        suggestion:
+          $ref: "#/components/schemas/StatementSuggestion"
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementRowMatch"
+          description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
+        choice:
+          $ref: "#/components/schemas/StatementChoice"
       required:
         - page
         - date
@@ -16227,6 +16249,161 @@ components:
         - installment
         - balanceMinor
         - rowKey
+        - suggestion
+        - matches
+        - choice
+    StatementSuggestion:
+      type: object
+      properties:
+        choice:
+          type: string
+          enum:
+            - EXPENSE
+            - INCOME
+            - LINK
+            - SKIP
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - dup
+            - cardTotal
+            - own
+            - sign
+            - refund
+            - malafat
+            - match
+            - null
+          description: "Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry."
+        categoryId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        link:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - expense
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        statementMonth:
+          type: string
+          description: "For `dup`: YYYY-MM of the statement the row was taken from."
+      required:
+        - choice
+        - reason
+    StatementRowMatch:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - expense
+        id:
+          type: string
+          format: uuid
+        score:
+          type: number
+        daysApart:
+          type: integer
+        reasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - currency
+              - amount
+              - date
+              - vendor
+        vendorMatch:
+          type: string
+          enum:
+            - similar
+            - different
+            - unknown
+        occurredOn:
+          type: string
+          format: date
+        vendor:
+          type: string
+          nullable: true
+      required:
+        - kind
+        - id
+        - score
+        - daysApart
+        - reasons
+        - vendorMatch
+        - occurredOn
+        - vendor
+    StatementChoice:
+      type: object
+      nullable: true
+      properties:
+        choice:
+          type: string
+          enum:
+            - EXPENSE
+            - INCOME
+            - LINK
+            - SKIP
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        link:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - expense
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        description:
+          type: string
+          nullable: true
+        occurredOn:
+          type: string
+          nullable: true
+          format: date
+        sign:
+          type: string
+          nullable: true
+          enum:
+            - IN
+            - OUT
+            - null
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - choice
+        - categoryId
+        - customerId
+        - link
+        - description
+        - occurredOn
+        - sign
+        - updatedAt
+      description: "What the person chose; it wins over the suggestion. Null: they have not."
     StatementUnreadableRow:
       type: object
       properties:
@@ -16243,10 +16420,116 @@ components:
             - currency_unknown
             - sign_unknown
             - low_confidence
+          description: "`sign_unknown` only on a result stored before MUT-792: since then such a row is in `undecided`."
       required:
         - page
         - text
         - reason
+    StatementUndecidedRow:
+      type: object
+      properties:
+        page:
+          type: integer
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+        amountMinor:
+          type: string
+          pattern: ^\d+$
+          description: "Unsigned, in minor units of `currency`: the reader could not tell money in from money out."
+        currency:
+          type: string
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+        rowKey:
+          type: string
+        suggestion:
+          $ref: "#/components/schemas/StatementSuggestion"
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementRowMatch"
+          description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
+        choice:
+          $ref: "#/components/schemas/StatementChoice"
+      required:
+        - page
+        - date
+        - description
+        - amountMinor
+        - currency
+        - rowKey
+        - suggestion
+        - matches
+        - choice
+    StatementChoicesRequest:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              rowKey:
+                type: string
+                minLength: 1
+                maxLength: 64
+              choice:
+                type: string
+                nullable: true
+                enum:
+                  - EXPENSE
+                  - INCOME
+                  - LINK
+                  - SKIP
+                  - null
+                description: Null puts the row back on its suggestion.
+              categoryId:
+                type: string
+                format: uuid
+              customerId:
+                type: string
+                format: uuid
+              linkTo:
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - expense
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - kind
+                  - id
+              description:
+                type: string
+                minLength: 1
+                maxLength: 200
+              occurredOn:
+                type: string
+                format: date
+              sign:
+                type: string
+                enum:
+                  - IN
+                  - OUT
+                description: "Only for a row in `undecided`: money in or out."
+            required:
+              - rowKey
+              - choice
+            additionalProperties: false
+          minItems: 1
+          maxItems: 2000
+      required:
+        - choices
+      additionalProperties: false
     StatementReadJobResult:
       type: object
       properties:
@@ -39602,7 +39885,8 @@ paths:
     get:
       tags:
         - Bank statements
-      summary: "A statement read: its progress, and once DONE its rows (MUT-791)"
+      summary: "A statement read: its progress, and once DONE its rows with suggestions, matches and choices (MUT-791, MUT-792)"
+      description: "MUT-792: each row carries `suggestion` (what to do and why), `matches` (entries that look like the same purchase, best first) and `choice` (what the person chose; it wins). Rows whose sign could not be read are in `undecided`. Nothing is written by reading. 403 ROLE_NOT_PERMITTED for a firm’s submitter."
       security:
         - session: []
         - deviceSession: []
@@ -39675,6 +39959,78 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/choices:
+    put:
+      tags:
+        - Bank statements
+      summary: Save the person’s choices for rows of a statement read (MUT-792)
+      description: "A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatementChoicesRequest"
+      responses:
+        "200":
+          description: The read with its choices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRead"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:

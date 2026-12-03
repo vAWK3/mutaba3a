@@ -7202,7 +7202,8 @@ export interface BillRepository {
 
 // ---- MUT-791: bank statement reads ---------------------------------------------
 
-export type BankStatementReadStatus = 'PENDING' | 'DONE' | 'FAILED';
+/** MUT-792: REVIEW once a choice is saved, CONFIRMED once MUT-1135's Confirm has written the books. */
+export type BankStatementReadStatus = 'PENDING' | 'DONE' | 'FAILED' | 'REVIEW' | 'CONFIRMED';
 
 export interface BankStatementReadRecord {
   id: string;
@@ -7256,7 +7257,58 @@ export type BankStatementReadClaim = { kind: 'claimed'; record: BankStatementRea
 
 export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number } | { status: 'FAILED'; failReason: string };
 
+/** MUT-792: what a person chose for one statement row. */
+export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
+
+export interface StatementChoiceRecord {
+  rowKey: string;
+  choice: StatementChoice;
+  categoryId: string | null;
+  customerId: string | null;
+  /** The entry a LINK points to. */
+  link: { kind: 'expense'; id: string } | null;
+  description: string | null;
+  occurredOn: IsoDate | null;
+  /** Only for a row the reader could not sign: IN is money in, OUT money out. */
+  sign: 'IN' | 'OUT' | null;
+  updatedAt: Date;
+}
+
+/** One row's change in a batch: a record to store, or null to put the row back on its suggestion. */
+export interface StatementChoiceChange {
+  rowKey: string;
+  value: Omit<StatementChoiceRecord, 'rowKey' | 'updatedAt'> | null;
+}
+
+export type SaveStatementChoicesResult =
+  | { kind: 'saved'; record: BankStatementReadRecord }
+  | { kind: 'stale'; record: BankStatementReadRecord }
+  /** The read is not DONE or REVIEW (still reading, failed, or confirmed). */
+  | { kind: 'not_ready'; record: BankStatementReadRecord }
+  | { kind: 'not_found' };
+
+/** MUT-792: a row this profile already took from a statement (written by MUT-1135's Confirm). */
+export interface StatementRowKeyRecord {
+  rowKeySha256: string;
+  /** YYYY-MM of the statement it came from. */
+  statementMonth: string;
+  entryKind: 'expense' | 'income' | 'link' | 'skip';
+}
+
 export interface BankStatementReadRepository {
+  /** MUT-792: the read's stored choices, one per row the person changed. */
+  choices(readId: string): Promise<StatementChoiceRecord[]>;
+  /**
+   * MUT-792: stores a batch in one transaction, only while the read's `version` is `expectedVersion` and it is DONE or
+   * REVIEW. The first write moves DONE to REVIEW; every write bumps the version.
+   */
+  saveChoices(organizationId: string, readId: string, expectedVersion: number, changes: readonly StatementChoiceChange[], by: string, at: Date): Promise<SaveStatementChoicesResult>;
+  /** MUT-792: which of these rows (SHA-256 of the row key) the profile already took from a statement. */
+  priorRowKeys(organizationId: string, rowKeySha256s: readonly string[]): Promise<StatementRowKeyRecord[]>;
+  /** MUT-792: records rows as taken from a statement (MUT-1135's Confirm writes them; an existing key is replaced). */
+  recordRowKeys(organizationId: string, rows: readonly (StatementRowKeyRecord & { entryId: string | null })[], at: Date): Promise<void>;
+  /** MUT-792: the account tails of the profile's other reads that are still stored (the accounts it has uploaded). */
+  accountTails(organizationId: string, exceptReadId: string): Promise<string[]>;
   /** One write under the profile and file: a live read of the same file is returned instead (`exists`). */
   create(input: CreateBankStatementReadInput): Promise<CreateBankStatementReadResult>;
   /** The profile's read, or null (another profile's is null too). */

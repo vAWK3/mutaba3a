@@ -4,7 +4,7 @@ import { foldForMatch } from '../receipts/extract/normalize.js';
 import { columnOf, columnsOf, isHeader, type Column, type ColumnRole } from './columns.js';
 import { statementLines, type Cell, type StatementLine } from './layout.js';
 import { currenciesNamed, dateOrderOf, datesIn, moneyIn, resolveDate, toMinor, type DateOrder, type MoneyToken } from './tokens.js';
-import type { SectionCheck, StatementKind, StatementReading, StatementTransaction, StatementWindow, UnreadableReason, UnreadableRow } from './types.js';
+import type { SectionCheck, StatementKind, StatementReading, StatementTransaction, StatementWindow, UndecidedRow, UnreadableReason, UnreadableRow } from './types.js';
 
 /**
  * MUT-791: a bank or card statement read into its transactions. Pure: no I/O, nothing logged.
@@ -162,7 +162,7 @@ interface Draft {
   balance: bigint | null;
 }
 
-type RowResult = { kind: 'row'; draft: Draft } | { kind: 'unreadable'; reason: UnreadableReason };
+type RowResult = { kind: 'row'; draft: Draft } | { kind: 'undecided'; draft: Draft } | { kind: 'unreadable'; reason: UnreadableReason };
 
 interface Context {
   kind: StatementKind;
@@ -253,7 +253,8 @@ function readRow(line: StatementLine, date: string, columns: readonly Column[] |
       sign = 1n;
     }
   }
-  if (sign === null) return { kind: 'unreadable', reason: 'sign_unknown' };
+  // MUT-792: the sign is the only thing missing: the row is kept, unsigned, for the person to decide.
+  const unsigned = sign === null;
 
   let originalOut: Draft['original'] = null;
   if (original && original !== movement) {
@@ -262,8 +263,8 @@ function readRow(line: StatementLine, date: string, columns: readonly Column[] |
   }
   const { description, category } = describe(line, columns);
   return {
-    kind: 'row',
-    draft: { page: line.page, date, description, category, amount: sign * read.minor, currency: read.currency, original: originalOut, installment: installmentOf(line.text), balance: balanceMinor },
+    kind: unsigned ? 'undecided' : 'row',
+    draft: { page: line.page, date, description, category, amount: (sign ?? 1n) * read.minor, currency: read.currency, original: originalOut, installment: installmentOf(line.text), balance: balanceMinor },
   };
 }
 
@@ -302,6 +303,7 @@ export function readStatement(windows: readonly StatementWindow[]): StatementRea
 
   const drafts: Draft[] = [];
   const unreadable: UnreadableRow[] = [];
+  const undecidedDrafts: Draft[] = [];
   const checks: SectionCheck[] = [];
   let section: Section | null = hasHeader ? null : { columns: null, page: lines[0]?.page ?? 1, start: 0, balance: null };
   let last: Draft | null = null;
@@ -377,6 +379,11 @@ export function readStatement(windows: readonly StatementWindow[]): StatementRea
       unread(line, result.reason);
       continue;
     }
+    if (result.kind === 'undecided') {
+      undecidedDrafts.push(result.draft);
+      last = null;
+      continue;
+    }
     drafts.push(result.draft);
     if (result.draft.balance !== null) section.balance = result.draft.balance;
     last = result.draft;
@@ -401,5 +408,14 @@ export function readStatement(windows: readonly StatementWindow[]): StatementRea
       rowKey: rowKeyOf({ accountTail, date: d.date, amountMinor, currency: d.currency, description: d.description, occurrence }),
     };
   });
-  return { kind, accountTail, statementDate, currency, transactions, unreadable, checks };
+  // The key marks the amount unsigned ("?"), so a decided row of the same amount never shares it.
+  const seenUndecided = new Map<string, number>();
+  const undecided: UndecidedRow[] = undecidedDrafts.map((d) => {
+    const amountMinor = d.amount.toString();
+    const identity = [d.date, amountMinor, d.currency, normalizedDescription(d.description)].join('|');
+    const occurrence = seenUndecided.get(identity) ?? 0;
+    seenUndecided.set(identity, occurrence + 1);
+    return { page: d.page, date: d.date, description: d.description, amountMinor, currency: d.currency, rowKey: rowKeyOf({ accountTail, date: d.date, amountMinor: `?${amountMinor}`, currency: d.currency, description: d.description, occurrence }) };
+  });
+  return { kind, accountTail, statementDate, currency, transactions, unreadable, undecided, checks };
 }

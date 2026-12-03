@@ -118,7 +118,7 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
       return claim.kind;
     }
     const record = claim.record;
-    type Extra = { code?: OcrReadErrorCode | 'exhausted' | 'too_many_rows' | 'stale'; pages?: number; rows?: number; unreadable?: number; engine?: string };
+    type Extra = { code?: OcrReadErrorCode | 'exhausted' | 'too_many_rows' | 'stale'; pages?: number; rows?: number; unreadable?: number; undecided?: number; engine?: string };
     const done = (status: StatementJobStatus, extra: Extra = {}) => {
       logger.info({ readId, status, attempts: record.attempts, pagesDone: record.pagesDone, durationMs: Date.now() - started, ...extra }, 'statement read');
       return status;
@@ -134,9 +134,9 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
         return done('window', { pages: pagesDone, engine });
       }
       const reading = await scrubbed('extract_failed', () => readStatement([...record.windows, window]));
-      if (reading.transactions.length + reading.unreadable.length > MAX_STATEMENT_ROWS) return done(await fail(record, 'too_many_rows'), { code: 'too_many_rows' });
+      if (reading.transactions.length + reading.unreadable.length + (reading.undecided?.length ?? 0) > MAX_STATEMENT_ROWS) return done(await fail(record, 'too_many_rows'), { code: 'too_many_rows' });
       const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal }, now()));
-      return done(saved === 'saved' ? 'done' : 'none', { pages: pagesDone, rows: reading.transactions.length, unreadable: reading.unreadable.length, engine });
+      return done(saved === 'saved' ? 'done' : 'none', { pages: pagesDone, rows: reading.transactions.length, unreadable: reading.unreadable.length, undecided: reading.undecided?.length ?? 0, engine });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');
       if (failure.terminal) return done(await fail(record, failure.code), { code: failure.code });

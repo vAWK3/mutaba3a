@@ -95,7 +95,16 @@ describe('reading a bank statement', () => {
       ['Refund from store', '2000'],
       ['Card payment', '-3000'],
     ]);
-    expect(reading.unreadable).toEqual([{ page: 1, text: '04/11/2026 Mystery 10.00 999.00', reason: 'sign_unknown' }]);
+    // MUT-792: a row read except for its sign is returned undecided (with its unsigned amount), not unreadable.
+    expect(reading.unreadable).toEqual([]);
+    expect(reading.undecided).toEqual([{ page: 1, date: '2026-11-04', description: 'Mystery', amountMinor: '1000', currency: 'USD', rowKey: expect.stringMatching(/^[0-9a-f]{32}$/) }]);
+    expect(reading.undecided?.[0]?.rowKey).not.toBe(reading.transactions[0]?.rowKey);
+  });
+
+  it('gives identical undecided rows their own keys, the same on a second read', () => {
+    const first = readStatement([englishBankText()]);
+    const again = readStatement([englishBankText()]);
+    expect(again.undecided).toEqual(first.undecided);
   });
 });
 

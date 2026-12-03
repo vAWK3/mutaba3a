@@ -816,6 +816,12 @@ export const STORE_ACCESS: StoreAccess = {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     remove: { write: 'expenses' },
+    // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
+    choices: { read: 'expenses' },
+    saveChoices: { write: 'expenses' },
+    priorRowKeys: { read: 'expenses' },
+    recordRowKeys: { write: 'expenses' },
+    accountTails: { read: 'expenses' },
     claim: 'operator',
     saveWindow: 'operator',
     finish: 'operator',
