@@ -30,7 +30,7 @@ export function unknownTokensOf(body: string): string[] {
   return [...new Set(tokenNamesOf(body).filter((n) => !KNOWN.has(n)))];
 }
 
-const intlTag = (locale: MessageLocale): string => (locale === 'ar' ? ARABIC_LOCALE : locale === 'he' ? HEBREW_LOCALE : 'en-US');
+const intlTag = (locale: MessageLocale): string => (locale === 'ar' ? ARABIC_LOCALE : locale === 'he' ? HEBREW_LOCALE : 'en-GB');
 
 function monthOf(year: number, month: number, locale: MessageLocale): string {
   return new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
