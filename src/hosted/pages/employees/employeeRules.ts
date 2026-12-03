@@ -1,0 +1,185 @@
+import { getLocale } from '../../../lib/i18n/core';
+import type { Language } from '../../../lib/i18n/types';
+import { ApiError, apiErrorReason, type Employee, type EmployeeSummary, type HostedProfile, type Me, type PayrollChecklistItem } from '../../api/client';
+
+/**
+ * MUT-995 (epic MUT-989, ux.md §1-§5): the owner's Employees place, as pure rules so each is a unit test. Who gets the
+ * place, the upload link's URL and state, how an item reads, and every refusal mapped to one message slot. The server
+ * enforces all of it (ADR-395); this only hides what would be refused.
+ */
+
+/** The server's flag (`PAYROLL`) names itself on /v1/me for an owner of a business profile or an accountant with a grant. */
+export const PAYROLL_FEATURE = 'payroll';
+
+/**
+ * Employees is the owner's (Basel, 2026-12-03): the profile's owner or co-owner, on a business profile, signed in, on a
+ * server where PAYROLL is on. A firm's bookkeeper or submitter never gets it (the server answers 403).
+ */
+export function employeesOpen(me: { user?: { features?: readonly string[] } } & Partial<Pick<Me, 'profiles'>>, profile: Pick<HostedProfile, 'owned' | 'type' | 'isPersonalDefault' | 'role'>, local: boolean): boolean {
+  const on = Array.isArray(me.user?.features) && me.user.features.includes(PAYROLL_FEATURE);
+  const business = profile.type !== 'PERSONAL' && !profile.isPersonalDefault;
+  const ownerRole = profile.role === null || profile.role === undefined || profile.role === 'OWNER';
+  return !local && on && business && profile.owned === true && ownerRole;
+}
+
+/** The page's own search: `?employee=<id>` opens one employee's drawer, `?employee=new` the add form. */
+export interface EmployeesSearch {
+  employee?: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseEmployeesSearch(raw: Record<string, unknown>): EmployeesSearch {
+  const value = raw.employee;
+  return typeof value === 'string' && (value === 'new' || UUID.test(value)) ? { employee: value } : {};
+}
+
+/** The page's drawer key, so opening a drawer touches nothing else in the URL. */
+export const EMPLOYEE_DRAWER_KEYS = ['employee'] as const;
+
+/** The link an employee opens: the token travels in the fragment only, never a path or a query (ADR-396). */
+export function uploadLinkUrl(origin: string, token: string): string {
+  return `${origin}/u#${token}`;
+}
+
+export type LinkState = { state: 'none' } | { state: 'live'; expiresAt: string } | { state: 'expired'; expiresAt: string };
+
+export function linkStateOf(link: Employee['uploadLink']): LinkState {
+  if (!link) return { state: 'none' };
+  return link.expired ? { state: 'expired', expiresAt: link.expiresAt } : { state: 'live', expiresAt: link.expiresAt };
+}
+
+/** An item is done once it holds a file or is set aside; the item rows say which one. */
+export function itemDone(status: PayrollChecklistItem['status']): boolean {
+  return status !== 'PENDING';
+}
+
+/** The row's actions by status: what the owner can press on it. */
+export function itemActions(item: Pick<PayrollChecklistItem, 'status' | 'file'>): { upload: boolean; view: boolean; confirm: boolean; notNeeded: boolean; reopen: boolean } {
+  const hasFile = item.file !== null;
+  const ready = item.file?.scanStatus === 'CLEAN';
+  return {
+    upload: item.status !== 'NOT_APPLICABLE',
+    view: hasFile && ready,
+    confirm: item.status === 'UPLOADED',
+    notNeeded: item.status === 'PENDING',
+    reopen: item.status === 'CONFIRMED' || item.status === 'NOT_APPLICABLE',
+  };
+}
+
+/** The list's progress cell: required items done out of required. */
+export function progressOf(employee: Pick<EmployeeSummary, 'checklist'>): { done: number; total: number } {
+  return { done: employee.checklist.done, total: employee.checklist.required };
+}
+
+/** Full name for a row or a title: first then last, as typed. */
+export function fullName(employee: Pick<Employee, 'firstName' | 'lastName'>): string {
+  return `${employee.firstName} ${employee.lastName}`.trim();
+}
+
+/** Left once the end day has passed: the server derives it (`status`); this is the same words for the list's order. */
+export function sortEmployees<T extends Pick<EmployeeSummary, 'status' | 'firstName' | 'lastName'>>(rows: readonly T[], locale: string): T[] {
+  return [...rows].sort((a, b) => (a.status === b.status ? 0 : a.status === 'ACTIVE' ? -1 : 1) || fullName(a).localeCompare(fullName(b), locale));
+}
+
+/** Where a refusal shows: a field of the form, or the drawer's banner (one table, so no screen decides an error twice). */
+export type EmployeeFormError = { slot: 'idNumber'; key: 'invalid' | 'taken' } | { slot: 'banner'; key: 'unreachable' | 'refused' | 'limit' };
+
+export function employeeErrorOf(error: unknown): EmployeeFormError {
+  if (!(error instanceof ApiError)) return { slot: 'banner', key: 'unreachable' };
+  const reason = apiErrorReason(error);
+  if (reason === 'ID_NUMBER_INVALID') return { slot: 'idNumber', key: 'invalid' };
+  if (reason === 'ID_NUMBER_TAKEN') return { slot: 'idNumber', key: 'taken' };
+  if (error.status === 402) return { slot: 'banner', key: 'limit' };
+  if (error.status === 0 || error.status >= 500) return { slot: 'banner', key: 'unreachable' };
+  return { slot: 'banner', key: 'refused' };
+}
+
+/** The upload refusals a file can meet before or after the bytes go up. */
+export function uploadErrorKey(error: unknown): 'type' | 'size' | 'unreachable' {
+  if (error instanceof ApiError) {
+    const reason = apiErrorReason(error);
+    if (reason === 'MIME_TYPE_UNSUPPORTED') return 'type';
+    if (reason === 'FILE_TOO_LARGE') return 'size';
+  }
+  return 'unreachable';
+}
+
+export const PAYROLL_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic'] as const;
+export const PAYROLL_FILE_MAX_BYTES = 15 * 1024 * 1024;
+export const PAYSLIP_FILE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** A picked file, checked before any request; null when it can go. */
+export function fileProblem(file: Pick<File, 'type' | 'size'>, options: { types?: readonly string[]; maxBytes?: number } = {}): 'type' | 'size' | null {
+  const types = options.types ?? PAYROLL_FILE_TYPES;
+  if (!types.includes(file.type)) return 'type';
+  if (file.size > (options.maxBytes ?? PAYROLL_FILE_MAX_BYTES)) return 'size';
+  return null;
+}
+
+/** `YYYY-MM-DD` for a field, or null while it is not a whole date. */
+export function isDay(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+}
+
+export interface EmployeeDraft {
+  firstName: string;
+  lastName: string;
+  idNumber: string;
+  position: string;
+  startOn: string;
+  endOn: string;
+}
+
+export const EMPTY_DRAFT: EmployeeDraft = { firstName: '', lastName: '', idNumber: '', position: '', startOn: '', endOn: '' };
+
+export function draftOf(employee: Employee): EmployeeDraft {
+  return {
+    firstName: employee.firstName,
+    lastName: employee.lastName,
+    idNumber: employee.idNumber?.value ?? '',
+    position: employee.position ?? '',
+    startOn: employee.startOn,
+    endOn: employee.endOn ?? '',
+  };
+}
+
+/** Which fields are not fit to send yet (names and a start day are required; the ID is optional). */
+export function draftProblems(draft: EmployeeDraft): Array<'firstName' | 'lastName' | 'startOn' | 'endOn'> {
+  const problems: Array<'firstName' | 'lastName' | 'startOn' | 'endOn'> = [];
+  if (!draft.firstName.trim()) problems.push('firstName');
+  if (!draft.lastName.trim()) problems.push('lastName');
+  if (!isDay(draft.startOn)) problems.push('startOn');
+  if (draft.endOn && (!isDay(draft.endOn) || (isDay(draft.startOn) && draft.endOn < draft.startOn))) problems.push('endOn');
+  return problems;
+}
+
+/** The create body: an empty optional field is left out, never sent as an empty string. */
+export function createBodyOf(draft: EmployeeDraft) {
+  return {
+    firstName: draft.firstName.trim(),
+    lastName: draft.lastName.trim(),
+    startOn: draft.startOn,
+    ...(draft.idNumber.trim() ? { idNumber: draft.idNumber.trim() } : {}),
+    ...(draft.position.trim() ? { position: draft.position.trim() } : {}),
+    ...(draft.endOn ? { endOn: draft.endOn } : {}),
+  };
+}
+
+/** The update body: only what changed; a cleared optional field is null (the server's way to clear it). */
+export function updateBodyOf(before: EmployeeDraft, after: EmployeeDraft) {
+  const body: Record<string, string | null> = {};
+  if (after.firstName.trim() !== before.firstName) body.firstName = after.firstName.trim();
+  if (after.lastName.trim() !== before.lastName) body.lastName = after.lastName.trim();
+  if (after.idNumber.trim() !== before.idNumber) body.idNumber = after.idNumber.trim() || null;
+  if (after.position.trim() !== before.position) body.position = after.position.trim() || null;
+  if (after.startOn !== before.startOn) body.startOn = after.startOn;
+  if (after.endOn !== before.endOn) body.endOn = after.endOn || null;
+  return body;
+}
+
+/** "November 2026" for a payroll month (`YYYY-MM`), in the viewer's language. */
+export function monthLabel(month: string, language: Language): string {
+  const [year, number] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, number - 1, 1)));
+}

@@ -1,5 +1,5 @@
 {
-  "version": "2.27.0",
+  "version": "2.28.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -590,6 +590,48 @@
     "receipt_email_onboarding_dismissed": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077: the first-run card was dismissed with its close."
+    },
+    "payroll_employee_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999 (epic MUT-989): an employee was added (the server answered 201). Never the name, the ID number or the profile."
+    },
+    "payroll_employee_ended": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an employee was given an end date (the server answered 200). Never the name, the date or the profile."
+    },
+    "payroll_document_uploaded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: a checklist document was uploaded and completed (the server answered 200). Never the item, the file name or the employee.",
+      "properties": {
+        "by": { "type": "enum", "values": ["owner", "accountant", "link"], "description": "Who uploaded it: the owner, the accountant, or the employee through their upload link." }
+      }
+    },
+    "payroll_link_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was made for an employee (the server answered 201). Never the link or the employee."
+    },
+    "payroll_link_revoked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was revoked (the server answered 204). Never the employee."
+    },
+    "payroll_payslip_uploaded": {
+      "emitters": ["portal"],
+      "description": "MUT-996 / MUT-997: the accountant filed a payslip (the server answered 200). Never the month, the employee or the file.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." }
+      }
+    },
+    "payroll_bulk_confirmed": {
+      "emitters": ["portal"],
+      "description": "MUT-997: a bulk payslip upload was saved. Buckets only, never a count, an ID number or a file.",
+      "properties": {
+        "files_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "twenty_one_plus"], "description": "How many files were saved." },
+        "unmatched_bucket": { "type": "enum", "values": ["none", "one_to_five", "six_plus"], "description": "How many files were left unmatched." }
+      }
+    },
+    "payroll_payslip_shared": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-999: the owner shared a payslip file from the phone's share sheet. Never the month, the employee or the file."
     },
     "books_check_run": {
       "emitters": ["portal", "ios", "android"],

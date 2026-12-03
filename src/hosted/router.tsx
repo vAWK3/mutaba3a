@@ -42,6 +42,8 @@ import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
 import { parseSetupStepSearch } from './components/setupHint';
 import { IssuedDocumentPage, IssuedDocumentsPage } from './pages/views/IssuedDocuments';
 import { DocumentsDuePage } from './pages/views/DocumentsDuePage';
+import { EmployeesPage } from './pages/employees/EmployeesPage';
+import { parseEmployeesSearch } from './pages/employees/employeeRules';
 import { SharingPage } from './pages/sharing/SharingPage';
 import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
@@ -533,6 +535,20 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /**
+   * MUT-995 (epic MUT-989, Basel's pick A): one business profile's Employees, from You › Profiles, for its owner. A child
+   * of the profile like Sharing, so the You island stays lit and no destination is added. `?employee=` opens the drawer.
+   */
+  const employeesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/you/employees',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseEmployeesSearch(raw) }),
+    component: function Employees() {
+      return <EmployeesPage profile={useProfile()} search={parseEmployeesSearch(omitShellOverlay(employeesRoute.useSearch()))} />;
+    },
+  });
+
   /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
   const firmRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -722,6 +738,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,
+        employeesRoute,
         invoicingRoute,
         firmRoute,
       ]),

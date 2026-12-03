@@ -80,6 +80,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.26.0': '75e15b9b1374f8c36af0fff5bb5939994d6ca3f40872836c6fab868b2de680e0',
   // MUT-1060 (epic MUT-1055): books_check_* (run asked, report opened, fixes, dismissals, teaser, return), before any code sends them.
   '2.27.0': '5e59cf21427b70120c563808a3dc2fb7b757775cfffa52bf2459881d7a2cda27',
+  // MUT-995 (epic MUT-989): payroll_* (employee added and ended, document uploaded, upload link made and revoked, payslip uploaded and bulk confirmed, payslip shared), before any code sends them.
+  '2.28.0': '62bbdb12f5b784df065528698cf833641fa15a5138ce23a49dc40c3a6dba50ad',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -350,6 +352,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_email_sender_added: ['portal', 'ios', 'android'],
       receipt_email_onboarding_seen: ['portal', 'ios', 'android'],
       receipt_email_onboarding_dismissed: ['portal', 'ios', 'android'],
+      // MUT-995 (contract 2.26.0): payroll.
+      payroll_employee_added: ['portal', 'ios', 'android'],
+      payroll_employee_ended: ['portal', 'ios', 'android'],
+      payroll_document_uploaded: ['portal', 'ios', 'android'],
+      payroll_link_created: ['portal', 'ios', 'android'],
+      payroll_link_revoked: ['portal', 'ios', 'android'],
+      payroll_payslip_uploaded: ['portal'],
+      payroll_bulk_confirmed: ['portal'],
+      payroll_payslip_shared: ['ios', 'android'],
       statement_confirm_undone: ['portal', 'ios', 'android'],
       needs_receipt_waived: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
