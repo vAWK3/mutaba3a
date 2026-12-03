@@ -525,6 +525,7 @@ export const STORE_ACCESS: StoreAccess = {
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },
@@ -605,6 +606,7 @@ export const STORE_ACCESS: StoreAccess = {
     // (MUT-1108), all on the unguarded store.
     recordPilotEndNotice: 'operator',
     pilotEndNoticesOf: 'operator',
+    pilotEndCandidates: 'operator',
     // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
     pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
@@ -630,7 +632,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's
@@ -833,6 +835,43 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
+  // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
+  // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
+  booksCheck: {
+    snapshot: { read: 'expenses' },
+    dismissals: { read: 'expenses' },
+    startRun: 'control',
+    finishRun: 'control',
+    failRun: 'control',
+    latest: { read: 'expenses' },
+    newestRun: { read: 'expenses' },
+    openFindingsForReceipts: { read: 'expenses' },
+    // MUT-1061: the batch job and the sweep run beneath the guard; a person reads their own batch's summary.
+    getRun: { read: 'expenses' },
+    findingsOfRun: { read: 'expenses' },
+    runForBatch: { read: 'expenses' },
+    batchReceipts: { read: 'expenses' },
+    settledBatchesWithoutRun: 'operator',
+    // MUT-1094: applying, dismissing, Fix all and Undo write the profile's expenses and receipts (an accountant's
+    // read-only grant and a submitter are refused here as everywhere).
+    getFinding: { read: 'expenses' },
+    versionsOf: { read: 'expenses' },
+    markApplied: { write: 'expenses' },
+    setFindingStatus: { write: 'expenses' },
+    dismiss: { write: 'expenses' },
+    inverseOf: { read: 'expenses' },
+    createFixAll: { write: 'expenses' },
+    getFixAll: { read: 'expenses' },
+    markFixAllUndone: { write: 'expenses' },
+    deleteReceipt: { write: 'expenses' },
+    restoreReceipt: { write: 'expenses' },
+    unfileReceipt: { write: 'expenses' },
+    deleteExpense: { write: 'expenses' },
+    restoreExpense: { write: 'expenses' },
+    receiptsDuePurge: 'operator',
+    markReceiptPurged: 'operator',
+  },
   planLimits: {
     rows: 'read',
     apply: 'operator',

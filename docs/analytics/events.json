@@ -1,5 +1,5 @@
 {
-  "version": "2.25.0",
+  "version": "2.29.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -426,6 +426,52 @@
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." }
       }
     },
+    "pilot_end_mail_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1109 (epic MUT-1101, ADR-388): the portal opened from a pilot-end mail or the operator's WhatsApp link (`?pilot_mail=<stage>`). The server sends no events (ADR-090), so mails sent are counted from the notices the job writes, shown in Operator › Pilot ending. Once per page view. `cohort` is the operator-set slug, never personal.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_recap_viewed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1109: the pilot recap (transactions, allocation numbers, time saved) came into view while GET /v1/billing returns `pilot` or `pilotEnded`. Once per opening.",
+      "properties": {
+        "place": { "type": "enum", "values": ["banner", "panel", "phone"], "description": "Where: the Home line, the Billing panel, or the phone." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_checkout_started": {
+      "emitters": ["portal"],
+      "description": "MUT-1109: a pilot tester pressed Continue to payment in Billing's Subscribe step. Never amounts. The plain `billing_checkout_started` still fires with it.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "Which plan the Checkout is for." },
+        "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
+        "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_converted": {
+      "emitters": ["portal"],
+      "description": "MUT-1109: the Checkout's return confirmed the tester's plan is active. Once per account, on the portal that sees the confirmation.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan now active." },
+        "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
+        "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_dropped_to_starter": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1109: the first client open after the pilot's grace ended without a paid plan. Once per account across devices (the server keeps the first-seen instant). Carries only the cohort.",
+      "properties": {
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
     "guide_opened": {
       "emitters": ["portal"],
       "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). Once per opening; a re-render is not an opening.",
@@ -590,6 +636,153 @@
     "receipt_email_onboarding_dismissed": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077: the first-run card was dismissed with its close."
+    },
+    "payroll_employee_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999 (epic MUT-989): an employee was added (the server answered 201). Never the name, the ID number or the profile."
+    },
+    "payroll_employee_ended": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an employee was given an end date (the server answered 200). Never the name, the date or the profile."
+    },
+    "payroll_document_uploaded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: a checklist document was uploaded and completed (the server answered 200). Never the item, the file name or the employee.",
+      "properties": {
+        "by": { "type": "enum", "values": ["owner", "accountant", "link"], "description": "Who uploaded it: the owner, the accountant, or the employee through their upload link." }
+      }
+    },
+    "payroll_link_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was made for an employee (the server answered 201). Never the link or the employee."
+    },
+    "payroll_link_revoked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was revoked (the server answered 204). Never the employee."
+    },
+    "payroll_payslip_uploaded": {
+      "emitters": ["portal"],
+      "description": "MUT-996 / MUT-997: the accountant filed a payslip (the server answered 200). Never the month, the employee or the file.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." }
+      }
+    },
+    "payroll_bulk_confirmed": {
+      "emitters": ["portal"],
+      "description": "MUT-997: a bulk payslip upload was saved. Buckets only, never a count, an ID number or a file.",
+      "properties": {
+        "files_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "twenty_one_plus"], "description": "How many files were saved." },
+        "unmatched_bucket": { "type": "enum", "values": ["none", "one_to_five", "six_plus"], "description": "How many files were left unmatched." }
+      }
+    },
+    "payroll_payslip_shared": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-999: the owner shared a payslip file from the phone's share sheet. Never the month, the employee or the file."
+    },
+    "books_check_run": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1060 (epic MUT-1055): the person asked for a books check (the server answered 201 or 202). Runs after a batch are the server's and send nothing.",
+      "properties": {
+        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." }
+      }
+    },
+    "books_check_report_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1060: the books-check report was opened. Once per page view or screen visit.",
+      "properties": {
+        "access": { "type": "enum", "values": ["full", "counts"], "description": "full: findings and fixes; counts: counts and the upgrade teaser (a free plan or a running trial)." }
+      }
+    },
+    "books_check_finding_applied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." },
+        "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." }
+      }
+    },
+    "books_check_fix_all": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1094: Fix all exact matches was applied (the server answered 200).",
+      "properties": {
+        "count_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many fixes it applied, bucketed." }
+      }
+    },
+    "books_check_fix_all_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1094: a Fix all was undone (the server answered 200)."
+    },
+    "books_check_finding_dismissed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1094: a finding was dismissed (the server answered 200).",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." }
+      }
+    },
+    "books_check_teaser_seen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1062/MUT-1063: the counts-only teaser was shown to a free or trial plan. Once per page view or screen visit."
+    },
+    "books_check_upgrade_clicked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1062/MUT-1063: See plans was tapped on the books-check teaser."
+    },
+    "books_check_returned": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1062/MUT-1063: the person opened the report again after an earlier visit, sent with that report_opened.",
+      "properties": {
+        "days_bucket": { "type": "enum", "values": ["within_7_days", "within_30_days", "over_30_days"], "description": "Days since the person last opened the report, bucketed." }
+      }
+    },
+    "co_owner_invited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner invited a partner to co-own a profile; sent after the invite answers 201. Never the address, the name or the profile."
+    },
+    "co_owner_invite_cancelled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner cancelled a pending invitation; sent after the cancel answers. Never the address."
+    },
+    "co_owner_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a person accepted an invitation to co-own a profile; sent by the invitee's client after the accept (or the signup from the invitation) answers.",
+      "properties": {
+        "via": { "type": "enum", "values": ["signed_in", "signup"], "description": "signed_in = accepted while signed in to an existing account; signup = a new account made from the invitation." }
+      }
+    },
+    "co_owner_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a person declined an invitation to co-own a profile; sent after the decline answers."
+    },
+    "co_owner_removed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: the main owner removed a co-owner; sent after the removal answers."
+    },
+    "co_owner_left": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1099 / MUT-1100: a co-owner left a profile (including the old main owner after a handover); sent after the leave answers."
+    },
+    "handover_requested": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the main owner asked a co-owner to take the profile over; sent after the request answers 201."
+    },
+    "handover_cancelled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the main owner withdrew a pending handover request."
+    },
+    "handover_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the co-owner declined a handover request."
+    },
+    "handover_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: the co-owner took the profile over; sent by the receiver's client after the accept answers."
+    },
+    "profile_handed_over": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-834 / MUT-1099 / MUT-1100: a profile's main owner changed through the app or the portal; sent by whoever completed it.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["immediate", "accepted"], "description": "immediate = the main owner handed it over at once; accepted = the co-owner accepted a request." }
+      }
     }
   }
 }

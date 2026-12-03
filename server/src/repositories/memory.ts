@@ -13,6 +13,7 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -1551,6 +1552,15 @@ export class MemoryLedgerStore implements LedgerStore {
 
   private readonly fxDailyRows = new Map<string, FxDailyRateRecord>();
 
+  /** MUT-1060 (ADR-432): the books check's runs, findings and dismissals, reading the ledger maps above. */
+  readonly booksCheck = new MemoryBooksCheck({
+    expenses: () => this.exps.values(),
+    receipts: () => this.expReceipts.values(),
+    conversions: () => this.convs.values(),
+    vendors: () => this.vendorMap.values(),
+    vendorNames: () => this.vendorNames.values(),
+  });
+
   /** MUT-1093: past ECB rates. */
   readonly fxDaily: FxDailyRateRepository = {
     get: async (date, base, quote) => {
@@ -2247,6 +2257,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.issuedOriginals.set(documentId, kept);
       return { ...kept, bytes: new Uint8Array(kept.bytes) };
     },
+    countInRange: async (organizationId, from, to, issuedBy) =>
+      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
     inRange: async (organizationId, from, to) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
@@ -6347,6 +6359,7 @@ export class MemoryLedgerStore implements LedgerStore {
     finishDelivery: async (id, outcome) => {
       for (const row of this.emailDeliveries.values()) if (row.id === id) row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
     },
+    countDeliveries: async ({ since, until }) => [...this.emailDeliveries.values()].filter((row) => row.status !== 'FAILED' && row.createdAt >= since && row.createdAt <= until).length,
     pruneDeliveries: async (before) => {
       let removed = 0;
       for (const [key, row] of this.emailDeliveries) {
@@ -6419,6 +6432,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.consents.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
       this.security.forgetPerson(userId);
+      // MUT-1060: their id leaves the books-check rows; a deleted profile's runs, findings and dismissals go.
+      this.booksCheck.forgetPerson(userId);
+      for (const id of deleted) this.booksCheck.forgetOrganization(id);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
@@ -6934,6 +6950,18 @@ export class MemoryLedgerStore implements LedgerStore {
           return person && person.status === 'ACTIVE' && !person.closure && inWindow ? [{ userId, email: person.email, locale: person.locale, trialStartedAt }] : [];
         })
         .sort((a, b) => a.trialStartedAt.getTime() - b.trialStartedAt.getTime() || a.userId.localeCompare(b.userId)),
+    pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
+      const pilotGrants = (userId: string) => [...this.grants.values()].filter((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT');
+      const userIds = new Set([...this.grants.values()].filter((g) => g.userId !== null && g.cohort !== null && g.tier !== 'ACCOUNTANT' && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo).map((g) => g.userId!));
+      return [...userIds]
+        .flatMap((userId) => {
+          const person = this.people.get(userId);
+          return person && person.status === 'ACTIVE' && !person.closure
+            ? [{ userId, email: person.email, locale: person.locale, displayName: person.displayName, grants: pilotGrants(userId).map((g) => ({ ...g })) }]
+            : [];
+        })
+        .sort((a, b) => Math.min(...a.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) - Math.min(...b.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) || a.userId.localeCompare(b.userId));
+    },
     offerRenewalCandidates: async ({ endsAfter, endsUpTo }) =>
       [...this.billingSubs.values()]
         .flatMap((sub) => {

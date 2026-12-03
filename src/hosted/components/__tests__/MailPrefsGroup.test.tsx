@@ -23,7 +23,7 @@ function wrap(language: 'en' | 'ar' = 'en') {
   );
 }
 
-const ALL_ON = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true } };
+const ALL_ON = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true } };
 
 beforeEach(() => {
   localStorage.clear();

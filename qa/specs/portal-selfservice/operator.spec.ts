@@ -26,6 +26,7 @@ import {
   seedPlanChanges,
   seedUsage,
   grantFeature,
+  grantPilot,
   seedReferralPayment,
   signUpReferred,
   voidReferral,
@@ -1118,5 +1119,40 @@ test('The operator marks the partner terms final; a partner accepts; Back to dra
     await expect(panel).toContainText('Accepted by 1');
     await expect(panel.getByRole('button', { name: 'Back to draft' })).toHaveCount(0);
     await expectNoHorizontalOverflow(page, 'the partner terms panel');
+  });
+});
+
+/**
+ * MUT-1108 (epic MUT-1101, ADR-388): Operator › Pilot ending. A Business pilot that ends in 6 days, with a phone number
+ * on the account, listed with its days left, the mail stage and a WhatsApp link; a pilot ending in 90 days is not listed.
+ */
+test('Operator › Pilot ending lists a tester whose pilot ends soon, with days left, the recap headline, a WhatsApp link and a copyable message', { tag: '@portal-selfservice.operator.pilot-ending' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const soonEmail = address('pilot-soon');
+  const farEmail = address('pilot-far');
+  const soon = await operatorAccount(soonEmail, 'en');
+  const far = await operatorAccount(farEmail, 'en');
+  await grantPilot(soon.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 6 * DAY_MS).toISOString() });
+  await grantPilot(far.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString() });
+  await step('Open Operator › Pilot ending', async () => {
+    await page.goto('/operator/pilot-ending');
+    await expect(page.getByRole('link', { name: 'Pilot ending' })).toHaveAttribute('aria-current', 'page');
+  });
+  await step('The tester ending in 6 days is listed with the days left and the plan', async () => {
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
+    await expect(row).toContainText('6 days left');
+    await expect(row).toContainText('Business');
+    await expect(row).toContainText('Nothing recorded');
+  });
+  await step('The tester ending in 90 days is not listed', async () => {
+    await expect(page.getByRole('list', { name: 'Pilots ending' }).getByText(farEmail)).toHaveCount(0);
+  });
+  await step('Copy message gives the short message in their language', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
+    await row.getByRole('button', { name: 'Copy message' }).click();
+    await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('your MTB3A pilot ends');
   });
 });
