@@ -6372,6 +6372,8 @@ export interface PushDeviceRepository {
   removeForSession(sessionId: string): Promise<boolean>;
   /** The person's devices whose session is live at `now` (not revoked, inside both deadlines), oldest first. */
   listLive(userId: string, now: Date): Promise<PushDeviceRecord[]>;
+  /** MUT-1004: how many live phones the person has (the portal's read-only "On for 1 phone"). Their own. */
+  countLive(userId: string, now: Date): Promise<number>;
   /** A send found these tokens invalid. Returns how many rows went. */
   removeByIds(ids: readonly string[]): Promise<number>;
 }
@@ -6513,6 +6515,8 @@ export interface DailyCheckinRepository {
   fallbackTimezoneOf(userId: string): Promise<string | null>;
   /** Whether the person logged anything to spend in [from, to): an expense they created on any profile, or an expense capture in their inbox. */
   loggedBetween(userId: string, from: Date, to: Date): Promise<boolean>;
+  /** MUT-1004: whether the person has recorded expenses on at least `min` different days (the portal's one-time offer waits for the 3rd). */
+  expenseDaysAtLeast(userId: string, min: number): Promise<boolean>;
   /** Inserts the day's row for the channel as PENDING unless it exists. True only for the insert that wins (the idempotency). */
   claimSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; at: Date }): Promise<boolean>;
   finishSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; result: DailyCheckinResult }): Promise<void>;

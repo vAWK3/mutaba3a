@@ -10,6 +10,7 @@ import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/r
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
+import { CheckinOfferCard } from './CheckinOfferCard';
 import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
@@ -35,6 +36,8 @@ export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedPro
     <>
       {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
       <GetStartedCard onHidden={() => heading?.current?.focus()} />
+      {/* MUT-1004: the daily check-in's one calm offer, when the server says it is due */}
+      <CheckinOfferCard />
       <div className="hp-home-lanes">
         <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
         <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />

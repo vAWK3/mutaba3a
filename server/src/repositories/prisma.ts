@@ -1166,6 +1166,8 @@ export class PrismaLedgerStore implements LedgerStore {
       ]);
       return expense !== null || capture !== null;
     },
+    expenseDaysAtLeast: async (userId, min) =>
+      (await this.prisma.expense.findMany({ where: { createdByUserId: userId, deletedAt: null, organization: { memberships: { some: { userId } } } }, distinct: ['occurredOn'], select: { occurredOn: true }, take: min })).length >= min,
     claimSend: async ({ userId, localDate, channel, at }) =>
       (await this.prisma.dailyCheckinSend.createMany({ data: [{ userId, localDate, channel, result: 'PENDING', createdAt: at }], skipDuplicates: true })).count === 1,
     finishSend: async ({ userId, localDate, channel, result }) => {
@@ -4780,6 +4782,7 @@ export class PrismaLedgerStore implements LedgerStore {
       }
     },
     removeForSession: async (sessionId) => (await this.prisma.pushDevice.deleteMany({ where: { sessionId } })).count > 0,
+    countLive: (userId, now) => this.prisma.pushDevice.count({ where: { userId, session: { revokedAt: null, idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now } } } }),
     listLive: async (userId, now) => {
       const rows = await this.prisma.pushDevice.findMany({
         where: { userId, session: { revokedAt: null, idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now } } },

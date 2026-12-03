@@ -1319,6 +1319,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const inside = (d: Date) => d.getTime() >= from.getTime() && d.getTime() < to.getTime();
       return [...this.exps.values()].some((e) => e.createdByUserId === userId && inside(e.createdAt)) || [...this.inbox.values()].some((e) => e.userId === userId && e.kind === 'EXPENSE' && inside(e.createdAt));
     },
+    expenseDaysAtLeast: async (userId, min) => new Set([...this.exps.values()].filter((e) => e.createdByUserId === userId && !e.deletedAt).map((e) => e.occurredOn)).size >= min,
     claimSend: async ({ userId, localDate, channel, at }) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('daily_checkin_sends.userId');
       const key = `${userId}|${localDate}|${channel}`;
@@ -5544,6 +5545,11 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushDeviceBySession.set(input.sessionId, { id: randomUUID(), userId: input.userId, sessionId: input.sessionId, platform: input.platform, token: input.token, environment: input.environment, createdAt: input.at, updatedAt: input.at });
     },
     removeForSession: async (sessionId) => this.pushDeviceBySession.delete(sessionId),
+    countLive: async (userId, now) =>
+      [...this.pushDeviceBySession.values()].filter((d) => {
+        const s = this.sessionsById.get(d.sessionId);
+        return d.userId === userId && s !== undefined && s.revokedAt === null && s.idleExpiresAt.getTime() > now.getTime() && s.absoluteExpiresAt.getTime() > now.getTime();
+      }).length,
     listLive: async (userId, now) =>
       [...this.pushDeviceBySession.values()]
         .filter((d) => {

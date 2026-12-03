@@ -781,7 +781,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', promptRoutes({ store }));
   app.route('/', meReminderRoutes({ store }));
-  app.route('/', meDailyCheckinRoutes({ store }));
+  app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));

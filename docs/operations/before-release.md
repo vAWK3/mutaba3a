@@ -458,3 +458,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-615: mail preferences (API 1.248.0-mut615)
 
 - [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
+
+## MUT-1004: daily check-in on the portal (API 1.250.0-mut1004)
+
+- [ ] No migration, flag or env var of its own: it follows `DAILY_CHECKIN_ENABLED` (off until MUT-616 is approved): with it off the You › Notifications group and the Home card draw nothing. `GET|PUT /v1/me/reminders/daily-checkin` now also answer `enabled`, `phones` (live phones) and `offerDue` (the portal's one-time offer: both channels off, the soft ask due, 3 days with an expense). The daily check-in mail now carries the `daily-checkin` category's one-click unsubscribe (MUT-615 wired in: `categoryCheckinUnsubscribe`) and is not sent once the person turned that category off (`MAIL_UNAVAILABLE` in the send log). Release after MUT-615, MUT-1002, MUT-616 and the MUT-602 sign-off.

@@ -6,7 +6,7 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { mailerCheckinMail, type DailyCheckinUnsubscribe } from '../reminders/daily-checkin-mail.js';
+import { categoryCheckinUnsubscribe, mailerCheckinMail, type DailyCheckinUnsubscribe } from '../reminders/daily-checkin-mail.js';
 import { runDailyCheckinSweep } from '../reminders/daily-checkin-run.js';
 import { DailyCheckinSweepSummarySchema, ErrorEnvelopeSchema } from '../schemas.js';
 
@@ -34,7 +34,10 @@ export function dailyCheckinSweepRoutes(options: { store: LedgerStore; push: Pus
     }),
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
-      const mail = mailerCheckinMail({ mailer: options.mailer, origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), unsubscribe: options.unsubscribe });
+      const origin = setupLinkOrigin(options.settings.portalOrigin, c.req.url);
+      // MUT-615: unless the app was handed another way out, the mail carries the daily-checkin category's own
+      const unsubscribe = options.unsubscribe ?? categoryCheckinUnsubscribe({ pepper: options.settings.pepper, origin });
+      const mail = mailerCheckinMail({ mailer: options.mailer, origin, unsubscribe });
       const summary = await runDailyCheckinSweep({ store: options.store, push: options.push, mail, logger: options.logger, now: c.get('now')() });
       options.logger.info({ job: 'daily-checkin-sweep', ...summary }, 'daily check-ins swept');
       return c.json(summary, 200);

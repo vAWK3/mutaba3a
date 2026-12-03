@@ -326,3 +326,42 @@ test('A reminder mail’s mail-off page asks first, turns that category off, and
     await expect(page.getByRole('main').getByText(/You › Notifications/)).toBeVisible();
   });
 });
+
+test('You › Notifications: the Daily check-in group has the email switch, the time, the days and the phones (MUT-1004)', { tag: '@portal.you.notifications-checkin' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {}, dailyCheckin: { phones: 1 } });
+
+  await step('Open You › Notifications: the group reads By email off, 19:30, Sun – Thu, and On for 1 phone', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/notifications`);
+    const group = page.getByRole('region', { name: 'Daily check-in' });
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'false');
+    await expect(group.getByRole('combobox', { name: 'Time' })).toHaveValue('19:30');
+    await expect(group.getByRole('button', { name: 'Sun' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(group).toContainText('On for 1 phone');
+  });
+
+  await step('Turn the email on, move the time and add Friday: each sends its own partial change, kept after a reload', async () => {
+    const group = page.getByRole('region', { name: 'Daily check-in' });
+    await group.getByRole('switch', { name: 'By email' }).click();
+    await expect(group.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'true');
+    await group.getByRole('combobox', { name: 'Time' }).selectOption('18:00');
+    await group.getByRole('button', { name: 'Fri' }).click();
+    await expect(group.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/).map((c) => c.body)).toEqual([{ email: true }, { time: '18:00' }, { days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri'] }]);
+    await page.reload();
+    const again = page.getByRole('region', { name: 'Daily check-in' });
+    await expect(again.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'true');
+    await expect(again.getByRole('combobox', { name: 'Time' })).toHaveValue('18:00');
+  });
+
+  await step('At 375 px there is no horizontal scroll; in Arabic it reads right to left', async () => {
+    await page.setViewportSize(PHONE);
+    await expectNoHorizontalOverflow(page);
+    await api.open(page, `/p/${OFFICE_A}/you/notifications`, 'ar');
+    await expect(page.getByRole('region', { name: 'سؤال آخر اليوم' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
