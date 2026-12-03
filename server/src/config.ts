@@ -173,10 +173,18 @@ const envSchema = z.object({
   /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
-   * with no Turnstile (the per-address, per-client-address and server-wide budgets, the domain screen and the mailbox
-   * proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
+   * with no Turnstile unless DEVICE_SIGNUP_CAPTCHA (the per-address, per-client-address and server-wide budgets, the domain
+   * screen and the mailbox proof are the control). Refused without SELF_SIGNUP_ENABLED and OPEN_SIGNUP. Off: the phone signs in existing accounts only.
    */
   DEVICE_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1045 (ADR-378 §9): the Turnstile check on the phone's Create an account. Only exactly "true" turns it on: a
+   * create ask (a `partnerCode` on POST /v1/device-sign-in-codes) then needs a passing `turnstileToken` (action
+   * "device-signup"), verified as POST /v1/signups verifies its own (403 CHECK_FAILED). Sign-in asks never need one.
+   * Refused without DEVICE_SIGNUP and an explicit TURNSTILE_SECRET. Off (default): the token is ignored, so phone
+   * builds that send none keep working; turn it on once the minimum supported phone build sends it.
+   */
+  DEVICE_SIGNUP_CAPTCHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial (card up front) in web onboarding. Accounts created at or
    * after this instant are offered it once; earlier accounts never are. Unset = the step is off (TODO MUT-702 Part B:
@@ -344,6 +352,17 @@ const envSchema = z.object({
   PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
+   * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
+   * The routes stay on either way (they only store answers and preferences).
+   */
+  REMINDERS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-603: the slot a phone starts on before it has learned one; tuned here without an app release. */
+  REMINDER_DEFAULT_SLOT: z.enum(['morning', 'afternoon', 'evening']).default('morning'),
+  /** MUT-603 (Basel, MUT-601): system reminders per person, at most this many a day and a week. */
+  REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   /**
    * MUT-780 (ADR-350): phone push through Firebase Cloud Messaging. `FCM_PROJECT_ID` turns it on; unset = push is dark
    * (POST /v1/push-devices answers 404, the sweep sends no push). Sending uses the runtime's own identity (Cloud Run's
@@ -635,6 +654,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.DEVICE_SIGNUP && !(config.SELF_SIGNUP_ENABLED && config.OPEN_SIGNUP)) {
     throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP: needs SELF_SIGNUP_ENABLED and OPEN_SIGNUP, so every account the phone makes opens at once on Starter');
+  }
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.DEVICE_SIGNUP) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs DEVICE_SIGNUP, whose create ask it checks');
+  }
+  // The raw value: outside production an unset secret falls back to the always-pass test secret, which would make the
+  // check pass every bot without anyone having chosen that. A test secret set on purpose (QA) is allowed outside production.
+  if (config.DEVICE_SIGNUP_CAPTCHA && !config.TURNSTILE_SECRET) {
+    throw new ConfigError('Invalid configuration:\n  DEVICE_SIGNUP_CAPTCHA: needs TURNSTILE_SECRET set, or the check could only pass everyone or fail everyone');
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);

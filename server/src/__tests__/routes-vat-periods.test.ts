@@ -219,7 +219,7 @@ describe('GET /v1/clients/vat-periods', () => {
     const one = body.items.find((i: { profileId: string }) => i.profileId === profileId);
     const two = body.items.find((i: { profileId: string }) => i.profileId === second);
     expect(one).toMatchObject({ kind: 'BIMONTHLY', chosenKind: 'BIMONTHLY', period: { periodKey: KEY, state: 'OPEN' } });
-    expect(two).toEqual({ profileId: second, kind: 'NONE', chosenKind: null, period: null });
+    expect(two).toEqual({ profileId: second, kind: 'NONE', chosenKind: null, setBy: null, recordsDueDay: null, period: null });
   });
 
   it('lists only your own clients, and none once access ended', async () => {

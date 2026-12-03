@@ -214,3 +214,49 @@ run "device_signup_without_open_signup_refused" {
 
   expect_failures = [var.device_signup]
 }
+
+# MUT-1045 (ADR-378 §9): the Turnstile check on the phone's create ask ships off and needs device_signup.
+run "device_signup_captcha_off_by_default" {
+  command = apply
+
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "DEVICE_SIGNUP_CAPTCHA"]) == 0
+    error_message = "With device_signup_captcha off the service gets no DEVICE_SIGNUP_CAPTCHA."
+  }
+}
+
+run "device_signup_captcha_without_device_signup_refused" {
+  command = plan
+
+  variables {
+    device_signup_captcha = true
+  }
+
+  expect_failures = [var.device_signup_captcha]
+}
+
+run "device_signup_captcha_on_sets_it" {
+  command = plan
+
+  variables {
+    hosts_file            = "../../../config/fixtures/hosts.placeholder.json"
+    mailer                = "resend"
+    mail_reply_to         = "help@example.com"
+    mail_daily_cap        = 90
+    self_signup_enabled   = true
+    starter_plan          = true
+    open_signup           = true
+    device_signup         = true
+    device_signup_captcha = true
+  }
+
+  assert {
+    condition     = one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "DEVICE_SIGNUP_CAPTCHA"]) == "true"
+    error_message = "device_signup_captcha reaches the server as DEVICE_SIGNUP_CAPTCHA=true."
+  }
+
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TURNSTILE_SECRET"]) == 1
+    error_message = "With device_signup_captcha on the Turnstile secret is mounted (mail on), so the server can verify the token."
+  }
+}

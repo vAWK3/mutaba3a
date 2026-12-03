@@ -1,0 +1,18 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass
+ARC-Seal: i=1; a=rsa-sha256; t=1764633600; cv=none; d=google.com; s=arc-20160816; b=gOAnxB7wzSQxsKEcRGAVXMfUX0qoM5yxnby+3UWQnHC7F04k/oDndNR199A1G1ueeYm7+AUMjmzWfVu5QlwlKejZgyhCIwJ4fSDAWYUvkSszCCmyGt0F6TIePUIeIEHw61FIMjuhE1rOVqpwEcVNJrr3HXPIupRHJVoMKz0X3P1fv70d4YPVw+wYP6tHDQw0usSD0FFW2DZyDwOlOKRm/66wsVsSrQdHHLkC7hJpuR3jzayOKHy8gj1lSIdsqOcL6keJGeat8ZExrToq+swbl4fkvfnwvlB+m3kzFYydwqrbqw7i4IyIjSBiLsyYlX57t+8HCGQC1lYrTJV8TTqc4g==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20160816; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=G4bBUDqvwSzSoBB1FNX7F3+m7PVauHu6ZxK+TiGkgqgqumNljg32dWnYonUKlN6BXikHCtRbx0L5ZTtgc+HP12+RH2kmWjnq7BP+pnRXzi8VILoNkVxwxa403Rwq9BzTDHtPtmKuhULA/mgTwgoh3yoMF0ReVVtDwA/8fOQB5g25xTHnZAt/Xsdge1dDdBdo/9NYSOAwfuKhkqWx78SV8Tzhx8C4OAKhMM4eBudRBwVz1tgKYybOzBPhMGK5gt3FxowCZjDezw8+xz+6ml0cwfQJyKLlIhGD2rq0hnitDNiXTSLs89i29+15wCjulJVSuWDb3Mv0MOeaAGgkqrv8pw==
+ARC-Authentication-Results: i=1; mx.google.com; dkim=pass header.i=@shop.example; spf=pass smtp.mailfrom=shop.example; dmarc=pass header.from=shop.example
+X-Forwarded-To: receipts@mtb3a.com
+X-Forwarded-For: alice@gmail.com receipts@mtb3a.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=qTmTFpjgeMdR7/GqfAmsiKXzBgXoSsjeEcj80WYf7j/59321QTlz8h5OADkEL7MOoM0XN+mCB4Zd0O3CHKTBZ/dhcgLtZPpWLbKj+aoTglM55drGwwF5G7z4rctZXKlojchFcBebn8YfRjZLanemmu1jOetTk8ucYFqK8e2wd+2CYkibFlKn+824Dxo5EvqbJyze7olwXb/HDDGOs2JyleV13LBEyJPArYxq3bIdCGUod1UnrGGvjEm4Q3KzsZR+Fx7FCrp3zNl6poSPo2qBPZW4+c2pkEzzugGVGD8yyu0ufpu1uMttIeuA3Hx170pqrR/H0YQABPeyb7x+n+9p5w==
+From: Shop <orders@shop.example>
+To: alice@gmail.com
+Subject: Your order #A1234 is confirmed
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <1e67e01a-2be8-4b5d-a12b-d50f32f6d5fe@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Order A1234
+Total: 129.90 ILS
+

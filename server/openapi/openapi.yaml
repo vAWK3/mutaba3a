@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.246.0-mut612
+  version: 1.247.0-mut612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1858,6 +1858,8 @@ components:
           type: boolean
         openSignup:
           type: boolean
+        deviceSignupCaptcha:
+          type: boolean
       required:
         - signup
         - recovery
@@ -1865,6 +1867,7 @@ components:
         - signInCode
         - starterPlan
         - openSignup
+        - deviceSignupCaptcha
     SelfServiceAccepted:
       type: object
       properties:
@@ -1937,6 +1940,10 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
       required:
         - email
     PartnerView:
@@ -2695,6 +2702,19 @@ components:
                 allOf:
                   - $ref: "#/components/schemas/VatPeriodKind"
                   - nullable: true
+              setBy:
+                type: string
+                nullable: true
+                enum:
+                  - ACCOUNTANT
+                  - OWNER
+                  - OWNER_UNSURE
+                  - null
+              recordsDueDay:
+                type: integer
+                nullable: true
+                minimum: 1
+                maximum: 28
               period:
                 allOf:
                   - $ref: "#/components/schemas/VatPeriodView"
@@ -2703,6 +2723,8 @@ components:
               - profileId
               - kind
               - chosenKind
+              - setBy
+              - recordsDueDay
               - period
       required:
         - items
@@ -2740,6 +2762,366 @@ components:
           maxLength: 200
       required:
         - decision
+    ReportingRhythm:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/ReportingRhythmKind"
+        setBy:
+          $ref: "#/components/schemas/VatPeriodSetBy"
+        recordsDueDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+        effectiveKind:
+          $ref: "#/components/schemas/VatPeriodKind"
+        editable:
+          type: boolean
+      required:
+        - kind
+        - setBy
+        - recordsDueDay
+        - effectiveKind
+        - editable
+    ReportingRhythmKind:
+      type: string
+      nullable: true
+      enum:
+        - MONTHLY
+        - BIMONTHLY
+        - YEARLY
+        - UNSURE
+        - null
+    VatPeriodSetBy:
+      type: string
+      nullable: true
+      enum:
+        - ACCOUNTANT
+        - OWNER
+        - OWNER_UNSURE
+        - null
+    SetReportingRhythmRequest:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/ReportingRhythmKind"
+        recordsDueDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+      required:
+        - kind
+    PeriodStatusResponse:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        rhythm:
+          allOf:
+            - $ref: "#/components/schemas/ReportingRhythm"
+            - nullable: true
+        period:
+          type: object
+          nullable: true
+          properties:
+            current:
+              $ref: "#/components/schemas/PeriodStatusPeriod"
+            previous:
+              $ref: "#/components/schemas/PeriodStatusPeriod"
+          required:
+            - current
+            - previous
+        counts:
+          type: object
+          properties:
+            unsorted:
+              type: integer
+            receiptsToReview:
+              type: integer
+            overdueClients:
+              type: integer
+          required:
+            - unsorted
+            - receiptsToReview
+            - overdueClients
+        countsAsOf:
+          type: string
+          format: date-time
+        accountant:
+          type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - none
+                - pending
+                - active
+          required:
+            - state
+        prompts:
+          type: object
+          properties:
+            rhythm:
+              $ref: "#/components/schemas/PromptState"
+            inviteAccountant:
+              $ref: "#/components/schemas/PromptState"
+          required:
+            - rhythm
+            - inviteAccountant
+        schedulesReminders:
+          type: boolean
+        reminderDefaults:
+          $ref: "#/components/schemas/ReminderDefaults"
+      required:
+        - profileId
+        - rhythm
+        - period
+        - counts
+        - countsAsOf
+        - accountant
+        - prompts
+        - schedulesReminders
+        - reminderDefaults
+    PeriodStatusPeriod:
+      type: object
+      nullable: true
+      properties:
+        key:
+          type: string
+          example: 2026-B5
+        kind:
+          type: string
+          enum:
+            - MONTHLY
+            - BIMONTHLY
+            - YEARLY
+        year:
+          type: integer
+        firstMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        lastMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        start:
+          type: string
+          example: 2026-09-01
+        end:
+          type: string
+          example: 2026-10-31
+        dueDate:
+          type: string
+          nullable: true
+        state:
+          allOf:
+            - $ref: "#/components/schemas/VatPeriodState"
+            - nullable: true
+        note:
+          type: string
+          nullable: true
+        askedCount:
+          type: integer
+        counts:
+          type: object
+          properties:
+            expenses:
+              type: integer
+            withReceipt:
+              type: integer
+            toFile:
+              type: integer
+          required:
+            - expenses
+            - withReceipt
+            - toFile
+      required:
+        - key
+        - kind
+        - year
+        - firstMonth
+        - lastMonth
+        - start
+        - end
+        - dueDate
+        - state
+        - note
+        - askedCount
+        - counts
+    PromptState:
+      type: object
+      properties:
+        timesShown:
+          type: integer
+        hiddenUntil:
+          type: string
+          nullable: true
+          format: date-time
+        lastAnswer:
+          type: string
+          nullable: true
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+            - null
+        stoppedAt:
+          type: string
+          nullable: true
+          format: date-time
+        due:
+          type: boolean
+      required:
+        - timesShown
+        - hiddenUntil
+        - lastAnswer
+        - stoppedAt
+        - due
+    ReminderDefaults:
+      type: object
+      properties:
+        slot:
+          type: string
+          enum:
+            - morning
+            - afternoon
+            - evening
+        caps:
+          type: object
+          properties:
+            perDay:
+              type: integer
+              minimum: 0
+            perWeek:
+              type: integer
+              minimum: 0
+          required:
+            - perDay
+            - perWeek
+        flags:
+          type: object
+          properties:
+            reminders:
+              type: boolean
+          required:
+            - reminders
+      required:
+        - slot
+        - caps
+        - flags
+    UserPromptsResponse:
+      type: object
+      properties:
+        prompts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/PromptState"
+      required:
+        - prompts
+    AnswerPromptRequest:
+      type: object
+      properties:
+        answer:
+          type: string
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+      required:
+        - answer
+      description: later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line.
+    ReminderPrefs:
+      type: object
+      properties:
+        kinds:
+          type: object
+          properties:
+            period:
+              type: boolean
+            receipts:
+              type: boolean
+            bankTexts:
+              type: boolean
+            quietDays:
+              type: boolean
+            owed:
+              type: boolean
+          required:
+            - period
+            - receipts
+            - bankTexts
+            - quietDays
+            - owed
+        bestTime:
+          type: string
+          enum:
+            - learn
+            - morning
+            - afternoon
+            - evening
+        daysOff:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+      required:
+        - kinds
+        - bestTime
+        - daysOff
+    UpdateReminderPrefsRequest:
+      type: object
+      properties:
+        kinds:
+          type: object
+          properties:
+            period:
+              type: boolean
+            receipts:
+              type: boolean
+            bankTexts:
+              type: boolean
+            quietDays:
+              type: boolean
+            owed:
+              type: boolean
+          additionalProperties: false
+        bestTime:
+          type: string
+          enum:
+            - learn
+            - morning
+            - afternoon
+            - evening
+        daysOff:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+          maxItems: 7
+      additionalProperties: false
+      description: Only the fields named change; a kind not named keeps its switch.
     IntegrationStatusResponse:
       type: object
       properties:
@@ -23004,7 +23386,7 @@ paths:
       tags:
         - Device sessions
       summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with."
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it."
       security: []
       requestBody:
         required: true
@@ -23025,6 +23407,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
           content:
@@ -23032,7 +23420,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
-          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds"
+          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none"
           content:
             application/json:
               schema:
@@ -24182,6 +24570,275 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "VAT_PERIOD_STATE: the period is already confirmed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/reporting-rhythm:
+    put:
+      tags:
+        - Reminders
+      summary: Say how often your accountant wants your records (MUT-603)
+      description: MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReportingRhythmRequest"
+      responses:
+        "200":
+          description: The rhythm now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportingRhythm"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: details.reason SET_BY_ACCOUNTANT (the accountant chose it) or PERSONAL_PROFILE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/period-status:
+    get:
+      tags:
+        - Reminders
+      summary: The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)
+      description: Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodStatusResponse"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/prompts:
+    get:
+      tags:
+        - Reminders
+      summary: Your soft asks and whether each is due (MUT-603)
+      description: Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The asks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPromptsResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/prompts/{key}/answer:
+    post:
+      tags:
+        - Reminders
+      summary: Answer one of your soft asks (MUT-603)
+      description: "notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+            example: notifications
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerPromptRequest"
+      responses:
+        "200":
+          description: The ask now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/prompts/{key}/answer:
+    post:
+      tags:
+        - Reminders
+      summary: Answer one of this profile’s soft asks (MUT-603)
+      description: 'rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.'
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+            example: inviteAccountant
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerPromptRequest"
+      responses:
+        "200":
+          description: The ask now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptState"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you, or no such ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/reminders:
+    get:
+      tags:
+        - Reminders
+      summary: Your reminder preferences (MUT-603)
+      description: "Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Reminders
+      summary: Change your reminder preferences (MUT-603)
+      description: Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReminderPrefsRequest"
+      responses:
+        "200":
+          description: The preferences now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
           content:
             application/json:
               schema:
@@ -43388,7 +44045,7 @@ paths:
       tags:
         - Sessions
       summary: Which reminder mail categories reach you (MUT-615)
-      description: "Since 1.244.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
+      description: "Since 1.245.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
       security:
         - session: []
         - deviceSession: []
@@ -43415,7 +44072,7 @@ paths:
       tags:
         - Sessions
       summary: Turn a reminder mail category on or off (MUT-615)
-      description: Since 1.244.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+      description: Since 1.245.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
       security:
         - session: []
         - deviceSession: []
@@ -43455,7 +44112,7 @@ paths:
       tags:
         - Sessions
       summary: Turn a reminder mail category off (or back on) from its link (MUT-615)
-      description: "Since 1.244.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
+      description: "Since 1.245.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
       security: []
       requestBody:
         required: true
