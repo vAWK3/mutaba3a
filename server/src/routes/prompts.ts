@@ -80,7 +80,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         '(Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: ' +
         '`scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), ' +
         '`portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. ' +
-        '`inAppCaptures` is accepted and ignored. Additive since 1.257.0-mut611.',
+        '`inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.',
       security: SESSION_ONLY,
       request: { query: NextPromptQuerySchema },
       responses: {

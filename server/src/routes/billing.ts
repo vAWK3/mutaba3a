@@ -32,11 +32,13 @@ import {
 } from '../billing/checkout.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
+import { pilotRecapFor, recapView } from '../billing/recap-read.js';
+import { pilotWindowOf } from '../billing/recap.js';
 import { pilotEndedOf, pilotGraceEndsAtOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
-import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, type Offer, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
-import { launchOfferFor, offerOrNothing } from '../billing/offer-read.js';
+import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, oneOfferOf, type Offer, type OfferCatalogs, type OfferEntry, type PilotOfferWindow } from '../billing/offer.js';
+import { launchOfferFor, offerOrNothing, pilotOfferOrNothing } from '../billing/offer-read.js';
 import { comebackPlanOf, comebackRefusalOf, comebackSubscriptionRefusalOf, lapsedTierOf, type ComebackOffer } from '../billing/comeback.js';
 import { listPriceOf } from '../billing/retention.js';
 import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-read.js';
@@ -157,7 +159,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         '`pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person ' +
         'and they don’t pay; null otherwise. ' +
         'MUT-1102 (ADR-388, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by ' +
-        'expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over).',
+        'expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over). ' +
+        'MUT-1105 (ADR-388, PILOT_END on): a tester’s own pilot opens the pilot offer (yearly, until the pilot’s end − 1 h, not in the grace): each ' +
+        '`plans[]` item carries `pilotOffer` (null for anyone else) and, while it is open, `launch` and `offer` carry it (one discount: the pilot’s).',
       security: SESSION_ONLY,
       responses: { 200: { description: 'Billing', content: { 'application/json': { schema: BillingOverviewSchema } } }, 401: refusedResponses[401], 403: refusedResponses[403] },
     }),
@@ -175,7 +179,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const requestId = c.get('requestId');
       // MUT-703: the plan catalogs (cached) price every plan's offers; the legacy catalog keeps pricing ₪29 payers'.
       const catalogs: OfferCatalogs = { legacy: catalog, plans: provider && options.checkout ? await planCatalogsOrNothing(options.checkout, options.logger, requestId) : null };
-      const shownOffers = options.checkout ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId) : null;
+      // MUT-1105 (ADR-388): the tester's own running pilot opens the pilot offer (PILOT_END on; null for everyone else).
+      const pilotWindow = pilotOfferWindowOf(store, user.id, owned, now);
+      const shownOffers = options.checkout ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId, pilotWindow) : null;
       const accountantPlan = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
       const yearlySwitch = shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
       const [plans, billingAddress] = provider
@@ -211,6 +217,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
           pilotEnded: pilotEndedView(user.id, owned, now, store.billing.pilotEnd),
+          // MUT-1103 (ADR-388): the recap of the pilot, with PILOT_END on only (off: the shape of before, byte for byte).
+          ...(store.billing.pilotEnd ? { pilotRecap: await pilotRecapView(store, user.id, owned, now) } : {}),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
           ...(provider ? planChangeView(shown, await store.billing.planChangesOf(user.id)) : { scheduledChange: null, pendingChange: null, planChange: { canUpgradeTo: [], canDowngradeTo: [] } }),
         },
@@ -599,8 +607,28 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
   };
 }
 
+/**
+ * MUT-1103 (ADR-388): GET /v1/billing's `pilotRecap`: what the tester recorded from their pilot's start to now (or to
+ * its end), exactly while `pilot` or `pilotEnded` is shown; null otherwise.
+ */
+async function pilotRecapView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+  const window = pilotWindowOf(pilotFactsOf(userId, owned), now);
+  return window ? recapView(await pilotRecapFor(store, userId, owned.profiles, window, now)) : null;
+}
+
 function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>) {
   return { userId, grants: owned.facts.grants, subscriptions: owned.facts.subscriptions.filter((s) => s.userId === userId), sources: owned.entitlements.map((e) => e.source) };
+}
+
+/**
+ * MUT-1105 (ADR-388, plan T13): whose pilot opens the pilot offer: the person's own running pilot (`pilotOf`: their own
+ * grant with a cohort, not revoked, not expired, not paying), with PILOT_END on. A co-owner covered through the
+ * creator's business has no grant of their own and gets null; so does a pilot in its grace (it has ended).
+ */
+function pilotOfferWindowOf(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date): PilotOfferWindow | null {
+  if (!store.billing.pilotEnd) return null;
+  const pilot = pilotOf(pilotFactsOf(userId, owned), now);
+  return pilot ? { endsAt: pilot.endsAt } : null;
 }
 
 /**
@@ -673,6 +701,8 @@ type PlanOffers = {
   /** Per plan on sale: its launch and come-back (empty while plans aren't on sale). */
   launches: Partial<Record<PlanName, Offer | null>>;
   comebacks: Partial<Record<PlanName, ComebackOffer | null>>;
+  /** MUT-1105: each plan's pilot offer for this tester (the one `launches` then carries); absent with PILOT_END off. */
+  pilots?: Partial<Record<PlanName, Offer | null>>;
 };
 
 /**
@@ -690,6 +720,7 @@ async function offersView(
   planSales: boolean,
   logger: Pick<Logger, 'warn' | 'error'>,
   requestId: string,
+  pilot: PilotOfferWindow | null = null,
 ): Promise<PlanOffers> {
   if (!planSales) {
     const [offer, comeback] = await Promise.all([offerOrNothing(checkout, offers, catalogs.legacy, now, false, logger, requestId), comebackFor(store, userId, subscriptions, now, offers, checkout, logger, false)]);
@@ -697,6 +728,16 @@ async function offersView(
   }
   const launches: PlanOffers['launches'] = {};
   for (const plan of PLAN_NAMES) launches[plan] = await launchOfferFor(checkout, offers, plan, 'year', catalogs, now, false, logger, requestId);
+  // MUT-1105 (plan T13): one discount; for a tester the pilot offer takes the launch's place, ending with their pilot.
+  let pilots: PlanOffers['pilots'];
+  if (pilot) {
+    pilots = {};
+    for (const plan of PLAN_NAMES) {
+      const own = await pilotOfferOrNothing(checkout, offers, plan, 'year', catalogs, pilot, now, false, logger, requestId);
+      pilots[plan] = offerEligible(own, subscriptions, 'year') ? own : null;
+      launches[plan] = oneOfferOf(pilots[plan] ?? null, launches[plan] ?? null, subscriptions, 'year');
+    }
+  }
   const comebacks: PlanOffers['comebacks'] = {};
   let comeback: ComebackOffer | null = null;
   if (await comebackOpen(store, userId, subscriptions, now, offers)) {
@@ -704,7 +745,7 @@ async function offersView(
     const named = comebackPlanOf(lapsedTierOf(subscriptions));
     comeback = named ? (comebacks[named] ?? null) : null;
   }
-  return { offer: launches.solo ?? null, offerCatalog: catalogFor(catalogs, 'solo'), comeback, launches, comebacks };
+  return { offer: launches.solo ?? null, offerCatalog: catalogFor(catalogs, 'solo'), comeback, launches, comebacks, ...(pilots ? { pilots } : {}) };
 }
 
 function comebackView(offer: ComebackOffer) {
@@ -992,7 +1033,9 @@ export async function startPlanCheckout(
       const stillRefused = checkoutRefusalOf({ ...body, now }, { ...person, subscriptions: everSubscribed }, options.countries);
       if (stillRefused) throw refusalError(stillRefused);
       // MUT-703 (§3.4): the offer is decided only now, on the mirror and Stripe together, from fresh coupon reads.
-      const facts = { who, body, catalogs, currency: plan.currency, everSubscribed, inStripe, profileSubscriptions, now };
+      // MUT-1105: the payer's own running pilot (PILOT_END on), re-read with this request's `now`, never the drawer's.
+      const pilot = pilotOfferWindowOf(store, payer.id, owned, now);
+      const facts = { who, body, catalogs, currency: plan.currency, everSubscribed, inStripe, profileSubscriptions, pilot, now };
       const applied = await planOfferFor(store, checkout, facts, offers, options.logger, c.get('requestId'));
       // DD4: the drawer showed an offer that no longer applies: no silent full price, the person decides again.
       if (body.expectedOffer && applied?.id !== body.expectedOffer) {
@@ -1027,6 +1070,8 @@ async function planOfferFor(
     everSubscribed: readonly SubscriptionState[];
     inStripe: readonly SubscriptionState[];
     profileSubscriptions: readonly BillingSubscriptionRecord[];
+    /** MUT-1105: the payer's own running pilot, or null. */
+    pilot: PilotOfferWindow | null;
     now: Date;
   },
   offers: readonly OfferEntry[],
@@ -1037,7 +1082,12 @@ async function planOfferFor(
   if (who.actor.id !== who.payer.id || body.trial) return null;
   const catalog = catalogs[body.plan];
   if (body.interval === 'year') {
-    const offer = await launchOfferFor(checkout, offers, body.plan, 'year', { legacy: NO_CATALOG, plans: catalogs }, now, true, logger, requestId);
+    const planCatalogs = { legacy: NO_CATALOG, plans: catalogs };
+    const launchOffer = await launchOfferFor(checkout, offers, body.plan, 'year', planCatalogs, now, true, logger, requestId);
+    // MUT-1105 (plan T13): a tester's pilot offer, from a fresh coupon read and their pilot at this `now`, wins over the
+    // launch (one discount). After the window (the pilot's end − 1 h) it is gone: `expectedOffer` then answers OFFER_ENDED.
+    const pilotOffer = await pilotOfferOrNothing(checkout, offers, body.plan, 'year', planCatalogs, facts.pilot, now, true, logger, requestId);
+    const offer = oneOfferOf(pilotOffer, launchOffer, facts.everSubscribed, 'year');
     const launch = offerEligible(offer, facts.everSubscribed, 'year') ? appliedOffer(offer!, catalog, currency, 'year') : null;
     if (launch) return launch;
   }
@@ -1062,8 +1112,15 @@ async function plansView(catalogs: PlanCatalogs | null, offers: PlanOffers | nul
       limits: { ...limits[plan] },
       launch: launch ? { id: launch.id, firstYear: firstAmountsOf(launch, catalogs[plan]) } : null,
       comeback: back ? { id: back.id, firstMonth: back.firstMonth, listMonth: back.listMonth, firstYear: yearly ? back.firstYear : null, listYear: yearly ? back.listYear : null } : null,
+      // MUT-1105 (PILOT_END on): the tester's own pilot offer on this plan and its last moment; absent with the flag off.
+      ...(offers?.pilots ? { pilotOffer: pilotOfferView(offers.pilots[plan] ?? null) } : {}),
     };
   });
+}
+
+/** MUT-1105: `plans[].pilotOffer`: the percent and the last moment a Checkout gets it (the pilot's end − 1 h). */
+function pilotOfferView(offer: Offer | null) {
+  return offer ? { id: offer.id, percentOff: offer.percentOff, endsAt: offer.endsAt.toISOString() } : null;
 }
 
 /** MUT-702 Part B: the saved billing address for the prefill; null when there is none or Stripe can't be asked. */

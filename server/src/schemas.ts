@@ -633,6 +633,11 @@ export const BillingComebackSchema = z
 /** MUT-703: a plan's launch offer: its first year after the coupon per currency (Stripe's half-up rounding, ADR-004). */
 export const BillingPlanLaunchSchema = z.object({ id: z.string(), firstYear: PerCurrencyAmountSchema }).openapi('BillingPlanLaunch');
 
+/** MUT-1105: a pilot tester's own offer on a plan's yearly price (Checkout applies it; no code to enter). */
+export const BillingPlanPilotOfferSchema = z
+  .object({ id: z.string(), percentOff: z.number().positive().max(100), endsAt: z.string().datetime() })
+  .openapi('BillingPlanPilotOffer');
+
 /** MUT-703: a plan's come-back while it is open to this person; the yearly pair null while it is monthly only. */
 export const BillingPlanComebackSchema = z
   .object({ id: z.string(), firstMonth: PerCurrencyAmountSchema, listMonth: PerCurrencyAmountSchema, firstYear: PerCurrencyAmountSchema.nullable(), listYear: PerCurrencyAmountSchema.nullable() })
@@ -725,6 +730,13 @@ export const BillingPlanSchema = z
     launch: BillingPlanLaunchSchema.nullable().optional(),
     /** MUT-703: the come-back on this plan while it is open to this person; null otherwise. Additive since 1.210.0-mut703. */
     comeback: BillingPlanComebackSchema.nullable().optional(),
+    /**
+     * MUT-1105 (ADR-388, PILOT_END on): a pilot tester's own offer on this plan's yearly price, open until their pilot's
+     * end − 1 h (`endsAt`); null for anyone else or once it has closed; absent with PILOT_END off. While it is open,
+     * `launch` and `offer` carry it too (one discount: the pilot's wins), so a client that shows the launch shows it.
+     * Additive since 1.258.0-mut1105.
+     */
+    pilotOffer: BillingPlanPilotOfferSchema.nullable().optional(),
   })
   .openapi('BillingPlan');
 
@@ -793,6 +805,33 @@ export const BillingPilotEndedSchema = z
     stage: PilotStageSchema.nullable().optional(),
   })
   .openapi('BillingPilotEnded');
+
+/**
+ * MUT-1103 (epic MUT-1101, ADR-388): what the tester recorded during their pilot, counted once, and an estimate of the
+ * time it saved (`minutesSaved`, rounded down; the formula and its inputs are in ADR-388). `from` is the pilot's start,
+ * `to` now or the pilot's end. `rows` are the eleven counted things, zeros included, each with the seconds the estimate
+ * credits per item. `starterDrops` lists only what the tester used beyond Starter's limits. Present with PILOT_END on,
+ * while `pilot` or `pilotEnded` is. Additive since 1.257.0-mut1103.
+ */
+export const BillingPilotRecapSchema = z
+  .object({
+    from: z.string().datetime(),
+    to: z.string().datetime(),
+    transactions: z.number().int().min(0),
+    allocationNumbers: z.number().int().min(0),
+    minutesSaved: z.number().int().min(0),
+    rows: z.array(
+      z.object({
+        key: z.enum(['receipts', 'ai_reads', 'allocation_api', 'supplier_allocation', 'documents', 'entries', 'quick_capture', 'payment_matches', 'conversions', 'statements_read', 'links_sent']),
+        count: z.number().int().min(0),
+        savedSeconds: z.number().int().min(0),
+      }),
+    ),
+    starterDrops: z.array(
+      z.object({ key: z.enum(['businesses', 'partners', 'documents', 'scans', 'ai_reads', 'allocation_api']), used: z.number().int().min(0), starterCap: z.number().int().min(0) }),
+    ),
+  })
+  .openapi('BillingPilotRecap');
 
 export const PilotWelcomeSeenSchema = z.object({ welcomeSeenAt: z.string().datetime() }).openapi('PilotWelcomeSeen');
 
@@ -900,6 +939,8 @@ export const BillingOverviewSchema = z
     pilot: z.union([BillingPilotSchema, z.null()]).optional(),
     /** MUT-753 (ADR-330): the pilot that ended lately, else null. Additive since 1.213.0-mut753. */
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
+    /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
+    pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
   })
   .openapi('BillingOverview');
 

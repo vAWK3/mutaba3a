@@ -5592,7 +5592,7 @@ export interface paths {
         };
         /**
          * The one feature prompt to offer now (MUT-611)
-         * @description At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.257.0-mut611.
+         * @description At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.
          */
         get: {
             parameters: {
@@ -21983,7 +21983,7 @@ export interface paths {
         };
         /**
          * The signed-in person's subscription, trial, prices and country rules
-         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise. MUT-1102 (ADR-388, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over).
+         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise. MUT-1102 (ADR-388, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over). MUT-1105 (ADR-388, PILOT_END on): a tester’s own pilot opens the pilot offer (yearly, until the pilot’s end − 1 h, not in the grace): each `plans[]` item carries `pilotOffer` (null for anyone else) and, while it is open, `launch` and `offer` carry it (one discount: the pilot’s).
          */
         get: {
             parameters: {
@@ -42074,6 +42074,7 @@ export interface components {
             };
             pilot?: components["schemas"]["BillingPilot"] | unknown;
             pilotEnded?: components["schemas"]["BillingPilotEnded"] | unknown;
+            pilotRecap?: components["schemas"]["BillingPilotRecap"] | unknown;
         };
         BillingOffer: {
             id: string;
@@ -42221,6 +42222,7 @@ export interface components {
             limits: components["schemas"]["PlanLimits"];
             launch?: components["schemas"]["BillingPlanLaunch"];
             comeback?: components["schemas"]["BillingPlanComeback"];
+            pilotOffer?: components["schemas"]["BillingPlanPilotOffer"];
         };
         PlanLimits: {
             businesses: number;
@@ -42255,6 +42257,12 @@ export interface components {
                 ILS: number | null;
                 USD: number | null;
             } | null;
+        } | null;
+        BillingPlanPilotOffer: {
+            id: string;
+            percentOff: number;
+            /** Format: date-time */
+            endsAt: string;
         } | null;
         BillingAddress: {
             country: string;
@@ -42304,6 +42312,27 @@ export interface components {
             /** Format: date-time */
             graceEndsAt?: string;
             stage?: components["schemas"]["PilotStage"];
+        };
+        BillingPilotRecap: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            transactions: number;
+            allocationNumbers: number;
+            minutesSaved: number;
+            rows: {
+                /** @enum {string} */
+                key: "receipts" | "ai_reads" | "allocation_api" | "supplier_allocation" | "documents" | "entries" | "quick_capture" | "payment_matches" | "conversions" | "statements_read" | "links_sent";
+                count: number;
+                savedSeconds: number;
+            }[];
+            starterDrops: {
+                /** @enum {string} */
+                key: "businesses" | "partners" | "documents" | "scans" | "ai_reads" | "allocation_api";
+                used: number;
+                starterCap: number;
+            }[];
         };
         BillingRedirect: {
             /** Format: uri */

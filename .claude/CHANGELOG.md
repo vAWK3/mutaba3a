@@ -6,6 +6,21 @@
 ---
 
 ## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.255.0-mut1102, ADR-388) — UNTESTED
+## 2026-12-03 — The pilot recap: transactions, allocation numbers and time saved (MUT-1103, epic MUT-1101, API 1.257.0-mut1103, ADR-388) — UNTESTED, stacked on MUT-1102
+## 2026-12-03 — The launch offer stays open to each pilot tester until their pilot ends (MUT-1105, epic MUT-1101, API 1.258.0-mut1105, ADR-388) — UNTESTED, stacked on MUT-1103
+**Why:** the public launch coupon ends 21 Feb 2027, before every dec-2026 pilot ends (27 Feb – 3 Mar), so testers would miss the 50% first year.
+- **Offer:** offers.json kind `pilot` (`pilot-plans-2026`, coupon `mtb3a_pilot_yearly_plans_50`, yearly, Solo/Business/Firm); `offer.ts` `pilotOfferFor`, `resolvePilotOffer`, `oneOfferOf`; `offer-read.ts` `pilotOfferOrNothing`. Only the person's own running pilot, with `PILOT_END` on, until the pilot's end − 1 h; eligibility as the launch; one discount (the pilot's wins).
+- **API:** GET /v1/billing `plans[].pilotOffer {id, percentOff, endsAt}` (flag on), and `plans[].launch` / `offer` carry the pilot offer while it is open, so the Subscribe step shows it unchanged. POST /v1/billing/checkout-session applies the coupon (fresh read, this `now`); `expectedOffer: 'pilot-plans-2026'` after the window → 409 OFFER_ENDED. Renewal notice covers it; plan-change `offerEnds.kind` says `launch` for it.
+- **Stripe:** `COUPON_SPEC` row (50% once, `redeem_by` 2027-12-31 23:59 Jerusalem); QA override `BILLING_PILOT_COUPON_ID` (refused on live). No migration.
+- **Tests written, not run:** `billing/__tests__/pilot-offer.test.ts`, `__tests__/billing-pilot-offer.test.ts`, updates to `offer.test.ts` and `stripe-plans.test.ts`. A dependency-free node:test run of the pure logic passed. OpenAPI and `schema.d.ts` edited by hand: run `npm run openapi:generate` and `hosted:types` to confirm no diff.
+
+## 2026-12-03 — The pilot recap: transactions, allocation numbers and time saved (MUT-1103, epic MUT-1101, API 1.248.0-mut1103, ADR-388) — UNTESTED, stacked on MUT-1102
+**Why:** a tester about to drop to Starter has no picture of what MTB3A did for them; the mails, portal, phone and operator list need one set of numbers.
+- **API:** `pilotRecap` on GET /v1/billing, with `PILOT_END` on and while `pilot` or `pilotEnded` is shown: `{from, to, transactions, allocationNumbers, minutesSaved, rows[{key,count,savedSeconds}], starterDrops[{key,used,starterCap}]}`. Flag off: the response is byte for byte as before. (The ticket named `GET /v1/billing/pilot-recap`; it rides on the billing read as the epic's clients need it there, no new route.)
+- **Counting:** `store.billing.pilotRecapCounts` (memory and Prisma, one grouped read per model) over the profiles the person owns or co-owns, records created from the pilot's first grant to now or to its end; `billing/recap.ts` (pure formula), `billing/recap-read.ts` (gathers, cache 10 min per person and day), `billing/manual-minutes.json` + `manual-minutes.ts` (zod-checked at load).
+- **No migration.** Tests written, not run: `billing/__tests__/recap.test.ts`, `__tests__/billing-pilot-recap.test.ts`, a store contract case in `store-contract-billing.ts`. OpenAPI and `schema.d.ts` edited by hand: run `npm run openapi:generate` and `hosted:types` to confirm no diff.
+
+## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.246.0-mut1102, ADR-388) — UNTESTED
 **Why:** at a pilot grant's expiry the tester fell straight to Starter, with no grace and no record of where each tester stood; the first 30-day notices are due 28 Jan 2027.
 - **Entitlement:** a new rule after a covering subscription: a pilot that ended by expiry keeps its tier for 7 Asia/Jerusalem days (internal source `PILOT_GRACE`, on the wire `OPERATOR`). A revoke, a live grant or a subscription that took money means no grace. Co-owned businesses follow the creator.
 - **API:** `pilot.stage` (d30…end), `pilotEnded.graceEndsAt` and `.stage` (grace, grace_over) on GET /v1/billing, only with `PILOT_END` on; admin status `pilotGraceUntil`; `billing:status` prints `PILOT_GRACE until …`.
@@ -47,7 +62,7 @@
 - `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
 - Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
 
-## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.257.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
+## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.259.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
 - **Why:** one prompt about a feature the person would use, at a fitting time (Basel's pick of 2026-11-27: the page-notice banner, one line, Show me how and Not now).
 - **Server:** `GET /v1/me/prompts/next?surface=portal|phone` (ids only), `server/src/prompts/{feature-catalog,feature-facts}.ts`, the Tips switch `tips` on `GET/PUT /v1/me/reminders`, `reminders.expenseEntryCounts`. Catalog: scan, bankTexts, portal; the other six wait for copy.
 - **Portal:** `FeaturePromptBanner` on Home (under the setup notices), `featurePromptQueries.ts`, `prompt_shown` and `prompt_answered`. No Tips switch yet: the portal has no reminder settings page on this branch.
