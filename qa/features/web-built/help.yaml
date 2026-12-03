@@ -61,3 +61,18 @@ features:
       - Hebrew opens /he/help/tax-authority right to left; the invoice page's /he address stays noindex and offers Arabic and English
       - The page's head carries one Article and one BreadcrumbList as JSON-LD and no FAQ or HowTo markup
       - The Create an account click is counted once as landing_cta_clicked with from help and help_page howto (no slug)
+  - id: allocation-cluster
+    title: The allocation number cluster reads from the explainer to the how-to, with the threshold dated and attributed, in Arabic, English and Hebrew (MUT-695)
+    tier: secondary
+    tickets: [MUT-695]
+    steps:
+      - Open /help/allocation-number-when-required
+      - Follow the topic list to the Tax Authority how-to, then back
+      - Switch to English, then to Hebrew
+      - Open the source link
+    expect:
+      - The threshold shows once, in a note that starts "as of" with its date and the Tax Authority, and nowhere else on the page
+      - The how-to page opens from the topic list; the reconnect every 90 days, where mentioned, is MTB3A's own
+      - English opens /en/help/<page> left to right, Hebrew opens /he/help/<page> right to left; each shows its own title and the same dated note
+      - The source link opens the Tax Authority's page in a new tab
+      - A page with no recorded review shows no last-reviewed line and is built only in the QA build

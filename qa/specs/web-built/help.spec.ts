@@ -18,6 +18,7 @@ const read = (slug: string) => JSON.parse(fs.readFileSync(path.join(PAGES, `${sl
 const EXPLAINER = read('what-is-an-allocation-number');
 const QA = read('allocation-number-not-issued');
 const NO_HEBREW = read('keep-receipts-for-your-accountant');
+const WHEN_REQUIRED = read('allocation-number-when-required');
 
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -207,5 +208,44 @@ test.describe('guide pages (MUT-678)', () => {
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
       await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
     });
+  });
+});
+
+test('the allocation cluster: dated threshold, the how-to, English and Hebrew, the source', { tag: '@web-built.help.allocation-cluster' }, async ({ page, step }) => {
+  const rule = WHEN_REQUIRED.blocks.find((block: { kind: string }) => block.kind === 'dated-rule');
+  await step('Open the page: the threshold sits in one dated note attributed to the Tax Authority', async () => {
+    await page.goto(`/help/${WHEN_REQUIRED.slug}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.ar);
+    await expect(page.locator('[data-part="help-rule"]')).toHaveCount(1);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.ar);
+    await expect(page.locator('[data-part="help-rule"] time')).toHaveAttribute('datetime', rule.asOf);
+    await expect(page.locator('main')).toContainText('سلطة الضرائب');
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    await attachScreenshot(page, 'when required ar');
+  });
+  await step('Follow the topic list to the how-to and back', async () => {
+    await page.locator('.help-rail a[href$="/help/tax-authority"]').click();
+    await expect(page).toHaveURL(/\/help\/tax-authority$/);
+    await expect(page.locator('[data-part="help-howto"]')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/help/${WHEN_REQUIRED.slug}$`));
+  });
+  await step('Switch to English, then to Hebrew: each keeps the dated note', async () => {
+    await page.locator('.help-lang a[data-language="en"]').click();
+    await expect(page).toHaveURL(new RegExp(`/en/help/${WHEN_REQUIRED.slug}$`));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.en);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.en);
+    await page.locator('.help-lang a[data-language="he"]').click();
+    await expect(page).toHaveURL(new RegExp(`/he/help/${WHEN_REQUIRED.slug}$`));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.he);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.he);
+    await attachScreenshot(page, 'when required he');
+  });
+  await step('The source link opens the Tax Authority page in a new tab', async () => {
+    const link = page.locator('[data-part="help-sources"] a');
+    await expect(link).toHaveAttribute('href', WHEN_REQUIRED.sources[0].url);
+    await expect(link).toHaveAttribute('target', '_blank');
   });
 });
