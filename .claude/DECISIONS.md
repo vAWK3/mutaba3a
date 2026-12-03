@@ -7004,7 +7004,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 **Context:** The Instruction 36 registration (MUT-567) declares the uniform-file module, version 1.31, and attaches the Tax Authority simulator's result. The spec (10.05.2009) separates the bookkeeping module (B100/B110, trial balance) from the document module (C100/D110/D120, documents report), and the file's character set (ISO-8859-8 or CP-862) holds no Arabic.
 
 **Decision:**
-1. **Documents only (D1).** *Superseded in part by ADR-430 (MUT-1156): the download also carries the B100 journal; a closed profile's archive stays documents only.*
+1. **Documents only (D1).** *Superseded in part by ADR-422 (MUT-1156): the download also carries the B100 journal; a closed profile's archive stays documents only.*
    - The file holds what MTB3A issued: C100 per document, D110 per line of a 305/320/330, and D120 for the payment of a 320/400 (a 400 has no D110, D4). A000 1013 = 0 ("not relevant").
    - No B100/B110/M100: MTB3A keeps no journal or chart of accounts.
    - Documents issued elsewhere (ADR-267) and plain Owed/Received entries are never in it.
@@ -8491,9 +8491,9 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 9. **Upload links (MUT-993, as built):** a 32-byte token answered once, its HMAC digest stored (`upload-link` context, session pepper); one live link per employee (a partial unique index, and the create revokes the others in its transaction); 14 days; public routes take the token in the body only, same origin, 60 requests an hour per address and 30 per link; one 404 `LINK_NOT_USABLE` for every refusal; the holder sees the first name and the items as PENDING or DONE and can add a file to an item still PENDING or UPLOADED (a CONFIRMED or NOT_APPLICABLE one is the owner's, 409 `ITEM_CLOSED`); each upload audited `payroll.link.used`, actor `GUEST_LINK` = the link id.
 10. **Payslips (MUT-994, as built):** one payslip per employee and month, the file only (no amount stored). The accountant files, replaces and withdraws through the client door; the owner's door has the same routes and answers 403 `NOT_ACCOUNTANT_ACTION` (ADR-395: the owner reads). The payslip id is its file's id (complete is idempotent on it). A replacement supersedes the earlier row in the same transaction under the employee's row lock, with the partial unique index as the backstop (`409 PAYSLIP_CONCURRENT` if it ever trips); the earlier file stays, reachable only through the audit trail. Month status counts active employees (`startOn ≤ month end`, `endOn` null or `≥ month start`) and their live payslips in two grouped reads; the desk's default month is the previous one until the 15th, Asia/Jerusalem. `match-ids` compares HMAC digests inside the profile and never echoes anything but the candidates the caller sent.
 
-## ADR-430: The Uniform File Carries the Full B100 Journal, Double Entry on a Cash Basis (MUT-1156)
+## ADR-422: The Uniform File Carries the Full B100 Journal, Double Entry on a Cash Basis (MUT-1156)
 
-**Date**: 2026-12-03 · **Status**: Accepted (Basel's answers 1-2 on MUT-1156, 2026-12-03); defaults for answers 3-6 are provisional until Narabnd's accountant replies · **Number**: reserved ADR-430; renumber at merge if needed. Reverses D1 of ADR-272 for the download.
+**Date**: 2026-12-03 · **Status**: Accepted (Basel's answers 1-2 on MUT-1156, 2026-12-03); defaults for answers 3-6 are provisional until Narabnd's accountant replies · **Number**: Number assigned at merge (QA). Reverses D1 of ADR-272 for the download.
 
 **Context:** the uniform file declared the document module only (A000 1013 = 0). To be on a par with bookkeeping software it must also carry the journal (B100) and the accounts (B110) with balances, and print the trial balance (spec 1.31 §2.6 a, §4.6).
 
@@ -8516,4 +8516,4 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Provisional until the accountant answers (MUT-567):** account codes in 1405, the form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account against one per supplier, what 1419 carries for a customer with no tax number.
 
-**Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.282.0-mut1156 (description only; no schema change).
+**Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.283.0-mut1156 (description only; no schema change).

@@ -5,11 +5,17 @@
 
 ---
 
-## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.282.0-mut1156, ADR-430) — NOT YET QA'd
+## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
 - Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.
 - Customers' trial-balance group 300 → 100 (MUT-1155 placed them in 300).
 - Tests: `journal.test.ts`, `export-books.test.ts`, `format.test.ts` (B100 = 317), `routes-uniform-file.test.ts`, `uniform-file-fixture.test.ts` (about 300 expenses).
+
+## 2026-12-04 — Fingerprints prefill the next receipt from the same sender and layout (MUT-1078, API 1.282.0-mut1078) — TESTED
+**Why:** the same shops send the same layout every month; what the person approved last time should fill the next one (epic MUT-1067).
+- Server: `receipts/fingerprint.ts` (layout hash of an HTML body or a PDF's first lines, digits removed; sender domain); `expense_receipts.fingerprintDomain` and `layoutHash` (migration `20261204120000_mut1078_receipt_fingerprints`); the reader fills only still-empty vendor, currency and category from the profile's latest approved, live receipt with the same pair, source `fingerprint`; a vendor known by registration number keeps its own category memory.
+- A fingerprint is the approved receipt itself, not a second table: deleted or moved receipts offer nothing, and every query is scoped to the profile. Edit rate by source lists `fingerprint`.
+- Tests: `receipts/__tests__/fingerprint.test.ts`.
 
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
