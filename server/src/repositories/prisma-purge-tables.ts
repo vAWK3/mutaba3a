@@ -72,6 +72,8 @@ export const PURGE_PROFILE_TABLES = [
   'vat_period_settings',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
+  // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
+  'bank_statement_row_keys',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files

@@ -197,6 +197,8 @@ import type {
   PushDeviceRepository,
   BankStatementReadRecord,
   BankStatementReadRepository,
+  StatementChoiceRecord,
+  StatementRowKeyRecord,
   StatementWindowRecord,
   PushEnvironment,
   PushPlatform,
@@ -5182,6 +5184,51 @@ export class PrismaLedgerStore implements LedgerStore {
 
   // ---- MUT-791: bank statement reads ----
   readonly bankStatementReads: BankStatementReadRepository = {
+    choices: async (readId) => (await this.prisma.bankStatementChoice.findMany({ where: { readId }, orderBy: { rowKey: 'asc' } })).map(toStatementChoice),
+    saveChoices: async (organizationId, readId, expectedVersion, changes, by, at) =>
+      this.prisma.$transaction(async (tx) => {
+        // The read's row is the lock: two devices saving at once are serialized, and the second sees the new version.
+        await tx.$executeRaw`SELECT 1 FROM "bank_statement_reads" WHERE "id" = ${readId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        const row = await tx.bankStatementRead.findFirst({ where: { id: readId, organizationId } });
+        if (!row) return { kind: 'not_found' as const };
+        if (row.status !== 'DONE' && row.status !== 'REVIEW') return { kind: 'not_ready' as const, record: toStatementRead(row) };
+        if (row.version !== expectedVersion) return { kind: 'stale' as const, record: toStatementRead(row) };
+        for (const change of changes) {
+          if (change.value === null) {
+            await tx.bankStatementChoice.deleteMany({ where: { readId, rowKey: change.rowKey } });
+            continue;
+          }
+          const v = change.value;
+          const data = {
+            choice: v.choice, categoryId: v.categoryId, customerId: v.customerId, linkKind: v.link?.kind ?? null, linkId: v.link?.id ?? null,
+            description: v.description, occurredOn: v.occurredOn, sign: v.sign, updatedAt: at, updatedBy: by,
+          };
+          await tx.bankStatementChoice.upsert({ where: { readId_rowKey: { readId, rowKey: change.rowKey } }, create: { readId, rowKey: change.rowKey, ...data }, update: data });
+        }
+        const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'REVIEW', version: { increment: 1 }, updatedAt: at } });
+        return { kind: 'saved' as const, record: toStatementRead(updated) };
+      }),
+    priorRowKeys: async (organizationId, hashes) => {
+      if (hashes.length === 0) return [];
+      const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
+      return rows.map((r) => ({ rowKeySha256: r.rowKeySha256, statementMonth: r.statementMonth, entryKind: r.entryKind as StatementRowKeyRecord['entryKind'] }));
+    },
+    recordRowKeys: async (organizationId, rows, at) => {
+      for (const row of rows) {
+        const data = { statementMonth: row.statementMonth, entryKind: row.entryKind, entryId: row.entryId, confirmedAt: at };
+        await this.prisma.bankStatementRowKey.upsert({
+          where: { organizationId_rowKeySha256: { organizationId, rowKeySha256: row.rowKeySha256 } },
+          create: { organizationId, rowKeySha256: row.rowKeySha256, ...data },
+          update: data,
+        });
+      }
+    },
+    accountTails: async (organizationId, exceptReadId) => {
+      const rows = await this.prisma.$queryRaw<{ tail: string }[]>`
+        SELECT DISTINCT "result"->>'accountTail' AS tail FROM "bank_statement_reads"
+        WHERE "organizationId" = ${organizationId}::uuid AND "id" <> ${exceptReadId}::uuid AND "result" IS NOT NULL AND "result"->>'accountTail' IS NOT NULL`;
+      return rows.map((r) => r.tail);
+    },
     create: async (input) =>
       this.prisma.$transaction(async (tx) => {
         // One upload at a time per profile and file, so the same file sent twice at once is one read.
@@ -8150,6 +8197,21 @@ async function nextBillPaymentNumberTx(tx: Tx, organizationId: string, paidOn: s
   const year = ledgerYear(paidOn);
   const counter = await tx.billPaymentCounter.upsert({ where: { organizationId_year: { organizationId, year } }, create: { organizationId, year, next: 1 }, update: { next: { increment: 1 } } });
   return billPaymentNumber(year, counter.next);
+}
+
+/** MUT-792: a stored choice as the store returns it. */
+function toStatementChoice(row: Prisma.BankStatementChoiceGetPayload<object>): StatementChoiceRecord {
+  return {
+    rowKey: row.rowKey,
+    choice: row.choice as StatementChoiceRecord['choice'],
+    categoryId: row.categoryId,
+    customerId: row.customerId,
+    link: row.linkKind === 'expense' && row.linkId ? { kind: 'expense', id: row.linkId } : null,
+    description: row.description,
+    occurredOn: row.occurredOn as StatementChoiceRecord['occurredOn'],
+    sign: row.sign as StatementChoiceRecord['sign'],
+    updatedAt: row.updatedAt,
+  };
 }
 
 /** MUT-791: a statement read as the store returns it. The JSON columns hold what this code wrote. */

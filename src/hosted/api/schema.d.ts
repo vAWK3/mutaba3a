@@ -25080,7 +25080,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A statement read: its progress, and once DONE its rows (MUT-791) */
+        /**
+         * A statement read: its progress, and once DONE its rows with suggestions, matches and choices (MUT-791, MUT-792)
+         * @description MUT-792: each row carries `suggestion` (what to do and why), `matches` (entries that look like the same purchase, best first) and `choice` (what the person chose; it wins). Rows whose sign could not be read are in `undecided`. Nothing is written by reading. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -25198,6 +25201,108 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the person’s choices for rows of a statement read (MUT-792)
+         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementChoicesRequest"];
+                };
+            };
+            responses: {
+                /** @description The read with its choices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -44137,8 +44242,13 @@ export interface components {
         StatementRead: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            status: "PENDING" | "DONE" | "FAILED";
+            /**
+             * @description REVIEW: a choice was saved. CONFIRMED: written to the books (MUT-1135).
+             * @enum {string}
+             */
+            status: "PENDING" | "DONE" | "FAILED" | "REVIEW" | "CONFIRMED";
+            /** @description Send it in If-Match with PUT …/choices. */
+            version: number;
             failReason: string | null;
             pagesTotal: number | null;
             pagesDone: number;
@@ -44156,6 +44266,8 @@ export interface components {
                 currency: "ILS" | "USD" | "EUR" | "JOD" | null;
                 transactions: components["schemas"]["StatementTransaction"][];
                 unreadable: components["schemas"]["StatementUnreadableRow"][];
+                /** @description MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income. */
+                undecided: components["schemas"]["StatementUndecidedRow"][];
                 /** @description Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread. */
                 checks: {
                     page: number;
@@ -44188,13 +44300,120 @@ export interface components {
             balanceMinor: string | null;
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
+            suggestion: components["schemas"]["StatementSuggestion"];
+            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            matches: components["schemas"]["StatementRowMatch"][];
+            choice: components["schemas"]["StatementChoice"];
         };
+        StatementSuggestion: {
+            /** @enum {string} */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /**
+             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry.
+             * @enum {string|null}
+             */
+            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | null;
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            customerId?: string;
+            link?: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
+            statementMonth?: string;
+        };
+        StatementRowMatch: {
+            /** @enum {string} */
+            kind: "expense";
+            /** Format: uuid */
+            id: string;
+            score: number;
+            daysApart: number;
+            reasons: ("currency" | "amount" | "date" | "vendor")[];
+            /** @enum {string} */
+            vendorMatch: "similar" | "different" | "unknown";
+            /** Format: date */
+            occurredOn: string;
+            vendor: string | null;
+        };
+        /** @description What the person chose; it wins over the suggestion. Null: they have not. */
+        StatementChoice: {
+            /** @enum {string} */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            link: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            description: string | null;
+            /** Format: date */
+            occurredOn: string | null;
+            /** @enum {string|null} */
+            sign: "IN" | "OUT" | null;
+            /** Format: date-time */
+            updatedAt: string;
+        } | null;
         StatementUnreadableRow: {
             page: number;
             /** @description The row as printed, for the person to type in. */
             text: string;
-            /** @enum {string} */
+            /**
+             * @description `sign_unknown` only on a result stored before MUT-792: since then such a row is in `undecided`.
+             * @enum {string}
+             */
             reason: "date_unreadable" | "amount_unreadable" | "currency_unknown" | "sign_unknown" | "low_confidence";
+        };
+        StatementUndecidedRow: {
+            page: number;
+            /** Format: date */
+            date: string;
+            description: string;
+            /** @description Unsigned, in minor units of `currency`: the reader could not tell money in from money out. */
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            rowKey: string;
+            suggestion: components["schemas"]["StatementSuggestion"];
+            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            matches: components["schemas"]["StatementRowMatch"][];
+            choice: components["schemas"]["StatementChoice"];
+        };
+        StatementChoicesRequest: {
+            choices: {
+                rowKey: string;
+                /**
+                 * @description Null puts the row back on its suggestion.
+                 * @enum {string|null}
+                 */
+                choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                /** Format: uuid */
+                categoryId?: string;
+                /** Format: uuid */
+                customerId?: string;
+                linkTo?: {
+                    /** @enum {string} */
+                    kind: "expense";
+                    /** Format: uuid */
+                    id: string;
+                };
+                description?: string;
+                /** Format: date */
+                occurredOn?: string;
+                /**
+                 * @description Only for a row in `undecided`: money in or out.
+                 * @enum {string}
+                 */
+                sign?: "IN" | "OUT";
+            }[];
         };
         StatementReadJobResult: {
             /** @enum {string} */

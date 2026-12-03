@@ -5423,6 +5423,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
 - Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
 
+## MUT-792 — statement suggestions, matches and choices (2026-12-03, ADR-362 amended)
+- `server/src/bank-statements/__tests__/suggest.test.ts`: each rule at its boundary: matcher 3 days apart yes and 4 no, one minor unit off, other currency; best-first matches, at most 5; refund (same vendor and amount, earlier date, even on Malafat); dup ahead of every rule and across two statements; card payment vs card statement; own transfer by tail, tail boundary, own tail; undecided rows SKIP `sign` and dup; Income's client by payment reference, by name, none when two payments disagree; Malafat income SKIP.
+- `server/src/__tests__/routes-bank-statement-choices.test.ts`: suggestions on a read (LINK with its match, nothing written, dup after a recorded key and on re-upload), a batch stored (DONE to REVIEW, version, choice wins, amount untouched), retry of the same batch 200 and a different one 409, clear with null, every 422 reason, If-Match required, not ready 409, 404, same file again returns the choices, another profile 404, bookkeeper read and write, submitter 403 on both, accountant read-only.
+- `store-contract-statement-choices.ts` (memory and Postgres): saveChoices under the version, stale, not ready, other profile, cascade on delete, row keys by hash per profile, account tails.
+- `read.test.ts`: the unsigned row is `undecided` with its own stable key.
+- Run in the build session (light lane): the files above, store-guard and route-security, purge catalogs against a throwaway Postgres. The full server suite is QA's.
+
 ## Landing refresh (2026-11-29, ADR-365)
 - `LandingPage.test.tsx`: the twelve parts in order (Starter off) and the invoices chapter after receipts only while Starter is on; receipts, accountant, Soon and the sign-in line; no bill, statement or live link in the live chapters; FAQ order and counts (8, 9 with Starter); Start free buttons; Arabic reads; no banned claim or price in the new parts.
 - `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.
