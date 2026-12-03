@@ -259,7 +259,8 @@ else
   pushd "${REPO_ROOT}" >/dev/null
   info "building the hosted-portal bundle (npm run build:hosted)"
   npm ci --no-audit --no-fund
-  npm run --silent build:hosted
+  # MUT-1033: the portal ships in Hebrew too (picker ar, he, en). VITE_HEBREW_UI=false builds it without Hebrew.
+  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" npm run --silent build:hosted
   # TD-084: prove the bundle this release ships (no Sentry in the entry, no maps, no fixtures or tokens, no new origin)
   info "checking the hosted-portal bundle (check-bundles --dist dist-hosted)"
   npx --no-install tsx scripts/check-bundles.ts --dist dist-hosted

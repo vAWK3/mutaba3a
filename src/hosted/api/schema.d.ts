@@ -21396,7 +21396,7 @@ export interface paths {
         };
         /**
          * Download the uniform file (מבנה אחיד 1.31) for a date range
-         * @description MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents only (C100, D110, D120); no journal records. `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts.
+         * @description MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents (C100, D110, D120) and, MUT-1156, the double-entry journal on a cash basis (B100, B110 balances; the report carries the trial balance). `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts.
          */
         get: {
             parameters: {
@@ -47380,87 +47380,87 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             totalMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             currency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             vatMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             vatRateBasisPoints?: {
                 value: number;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             vendorName?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             registrationNo?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             phone?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             email?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             allocationNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             categoryId?: {
                 /** Format: uuid */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             time?: {
                 /** @example 14:32 */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
             documentNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint";
                 confidence: number;
             };
         } | null;
@@ -50249,6 +50249,24 @@ export interface components {
                     };
                 };
                 ai: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                fingerprint: {
                     date: {
                         suggested: number;
                         edited: number;

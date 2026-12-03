@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
@@ -174,6 +174,8 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.editRates',
       // MUT-1073: the email intake's duplicate check and its inbound-email rows run on the unguarded store (jobs, not people).
       'expenseReceipts.existingContentHashes',
+      // MUT-1078: a receipt's fingerprint, written and looked up by the read job and the email intake.
+      'expenseReceipts.findApprovedByFingerprint',
       // MUT-1009: the AI read's phase, its sweep and the opt-in's requester.
       'expenseReceipts.finishAiRead',
       'expenseReceipts.finishRead',
@@ -193,6 +195,7 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.releaseRead',
       'expenseReceipts.resetForReread',
       'expenseReceipts.setContentHash',
+      'expenseReceipts.setFingerprint',
       // MUT-594/595: a seat's claim and lookup run in Sign in with Malafat, unguarded.
       'externalIdentities.claim',
       'externalIdentities.findBySubject',

@@ -941,6 +941,26 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1080 (ADR-390): receipts by email (email_receipts.tf); off = /v1/receipt-email answers 404, the webhook 503.
+        dynamic "env" {
+          for_each = local.email_receipts_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.email_receipts_on ? toset(["INBOUND_HMAC_SECRET"]) : toset([])
+          content {
+            name = env.value
+            value_source {
+              secret_key_ref {
+                secret  = google_secret_manager_secret.inbound_hmac_secret.secret_id
+                version = "latest"
+              }
+            }
+          }
+        }
         # MUT-780 (ADR-350): phone push through Firebase Cloud Messaging; unset = push is dark.
         dynamic "env" {
           for_each = var.fcm_project_id != "" ? { FCM_PROJECT_ID = var.fcm_project_id } : {}
@@ -1213,6 +1233,18 @@ resource "google_cloud_run_v2_service" "api" {
       condition     = !var.legacy_forwarder || (var.legacy_stack && can(regex("^https://[^/]+$", coalesce(var.forward_to, "-"))))
       error_message = "legacy_forwarder needs legacy_stack = true (legacy.tfvars) and forward_to = the new service's https://… origin, no path (MUT-487, DEPLOYMENT.md §6d)."
     }
+
+    precondition {
+      # MUT-1080: config.ts refuses EMAIL_RECEIPTS with INBOUND_HMAC_SECRET on production without READ_QUEUE (and READ_QUEUE
+      # needs API_ORIGIN and READ_INVOKER_SA): all three come from server_ocr_enabled (receipt_ocr.tf).
+      condition     = !var.email_receipts || var.server_ocr_enabled
+      error_message = "email_receipts needs server_ocr_enabled: inbound mail is filed by a Cloud Task on its READ_QUEUE (MUT-1073, MUT-1080)."
+    }
+
+    precondition {
+      condition     = !var.email_receipts_all_paid || var.email_receipts
+      error_message = "email_receipts_all_paid needs email_receipts (MUT-1072: stage 3 widens a switch that is on)."
+    }
   }
 
   depends_on = [
@@ -1226,6 +1258,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_two_factor_seal_key,
     google_secret_manager_secret_version.payroll_pii_key,
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
+    google_secret_manager_secret_version.inbound_hmac_secret,
+    google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
     google_secret_manager_secret_iam_member.api_reads_database_url,
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,

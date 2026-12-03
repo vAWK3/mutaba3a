@@ -12,7 +12,7 @@ import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
-import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileHouse } from '../jurisdictions/index.js';
+import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
@@ -117,20 +117,74 @@ export async function creditedOriginalsOf(store: LedgerStore, organizationId: st
   return new Map(found.flatMap((d) => (d ? [[d.id, { docType: d.docType, number: d.number }] as const] : [])));
 }
 
+const DAY_MS = 86_400_000;
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+const BOOKS_PAGE = 500;
+const OWED_CHUNK = 500;
+
+/** MUT-1156: a profile's live expenses dated in the range (either end open), every page. */
+async function expensesForBooks(store: LedgerStore, organizationId: string, range: { from?: string; to: string }): Promise<UniformFileExpense[]> {
+  const out: UniformFileExpense[] = [];
+  let cursor = null as Parameters<LedgerStore['expenses']['list']>[2]['cursor'];
+  do {
+    const page = await store.expenses.list(organizationId, { ...(range.from ? { from: range.from } : {}), to: range.to }, { limit: BOOKS_PAGE, cursor });
+    for (const e of page.items) {
+      out.push({ id: e.id, occurredOn: e.occurredOn, amountMinor: e.amountMinor, currency: e.currency, title: e.title, vendor: e.vendor, categoryId: e.categoryId, netMinor: e.netMinor, vatMinor: e.vatMinor, createdAt: e.createdAt });
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+}
+
+/**
+ * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the range's documents: the range's expenses and
+ * categories, everything before the range (opening balances), which tax invoices are settled (cash basis: they post
+ * income) and the refunds credit notes paid out.
+ */
+async function uniformFileBooksOf(store: LedgerStore, organizationId: string, documents: readonly IssuedDocumentRecord[], range: { from: string; to: string }): Promise<UniformFileBooks> {
+  const before = dayBefore(range.from);
+  const hasHistory = range.from > EARLIEST_ISSUING_DATE;
+  const [historyDocuments, expenses, historyExpenses, categories, refunds] = await Promise.all([
+    hasHistory ? store.issuing.inRange(organizationId, EARLIEST_ISSUING_DATE, before) : [],
+    expensesForBooks(store, organizationId, range),
+    hasHistory ? expensesForBooks(store, organizationId, { to: before }) : [],
+    store.expenseCategories.list(organizationId, { includeArchived: true }),
+    store.refunds.list(organizationId, {}),
+  ]);
+  const invoices = [...historyDocuments, ...documents].filter((d) => d.docType === 'TAX_INVOICE');
+  const owedIds = [...new Set(invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
+  const owed = new Map<string, { settled: boolean }>();
+  for (let i = 0; i < owedIds.length; i += OWED_CHUNK) {
+    for (const r of await store.receivables.getByIds(organizationId, owedIds.slice(i, i + OWED_CHUNK))) owed.set(r.id, { settled: r.paidMinor + r.creditedMinor >= r.grossMinor });
+  }
+  // An invoice with no Owed behind it was issued against money already received.
+  const settled = new Set(invoices.filter((d) => !d.receivableId || owed.get(d.receivableId)?.settled === true).map((d) => d.id));
+  return {
+    expenses,
+    categories: new Map(categories.map((c) => [c.id, c.name])),
+    historyDocuments,
+    historyExpenses,
+    settled,
+    refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
+  };
+}
+
 /**
  * MUT-569: the uniform file's zip for these documents. MUT-644: also the operator's archive of a closed profile.
  * MUT-741: built by the issuer's jurisdiction pack (Israel's uniform file); a country without one has nothing to download.
+ * MUT-1156: with `books` (the download), the file also carries the double-entry journal; the archive is documents only.
  */
 export async function uniformFileZipOf(
   store: LedgerStore,
   house: UniformFileHouse,
-  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he' },
+  input: { organizationId: string; issuer: IssuerDetailsRecord; documents: IssuedDocumentRecord[]; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
 ): Promise<{ file: UniformFile; zip: Uint8Array }> {
   const { organizationId, issuer, documents, range, now, lang } = input;
   const statutoryFile = packFor(issuer.country).statutoryFile;
   if (!statutoryFile) throw new ApiError('NOT_FOUND', 'This country has no uniform file');
   const originals = await creditedOriginalsOf(store, organizationId, documents);
-  return statutoryFile.zipOf({ house, coreVersion: ISSUING_CORE_VERSION, issuer, documents, originals, range, now, lang });
+  const books = input.books ? await uniformFileBooksOf(store, organizationId, documents, range) : null;
+  return statutoryFile.zipOf({ house, coreVersion: ISSUING_CORE_VERSION, issuer, documents, originals, range, now, lang, books });
 }
 
 /** No document predates this (the issuing core shipped in 2026; the uniform file's dates are 8 digits). */
@@ -1257,7 +1311,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Download the uniform file (מבנה אחיד 1.31) for a date range',
       description:
-        'MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents only (C100, D110, D120); no journal records. `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts.',
+        'MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents (C100, D110, D120) and, MUT-1156, the double-entry journal on a cash basis (B100, B110 balances; the report carries the trial balance). `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: UniformFileQuerySchema },
@@ -1279,7 +1333,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (to > todayFor(organization, now)) throw new ApiError('VALIDATION_FAILED', 'A range can’t reach past today', { reason: 'PERIOD_RANGE', field: 'to' });
       const issuer = await mustIssuer(organization.id);
       const documents = await store.issuing.inRange(organization.id, from, to);
-      const { file, zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range: { from, to }, now, lang });
+      const { file, zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range: { from, to }, now, lang, books: true });
       // A member's export is recorded; an accountant reads under a read-only store, like every issuing read (no audit).
       if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: documents.length, records: file.totalRecords });
       return c.body(new Uint8Array(zip), 200, {

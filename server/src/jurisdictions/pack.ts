@@ -3,7 +3,7 @@ import type { IssuedDocumentRecord, IssuerDetailsRecord } from '../repositories/
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
-import type { UniformFile, UniformFileHouse } from './il/uniform-file/export.js';
+import type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
 
 
 /**
@@ -96,6 +96,8 @@ export interface JurisdictionPack {
       range: { from: string; to: string };
       now: Date;
       lang: 'ar' | 'en' | 'he';
+      /** MUT-1156: the bookkeeping module's records (the journal); absent = documents only. */
+      books?: UniformFileBooks | null;
     }) => { file: UniformFile; zip: Uint8Array };
   };
 }
