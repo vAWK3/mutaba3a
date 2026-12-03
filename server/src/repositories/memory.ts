@@ -8,6 +8,7 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
+import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
@@ -5820,6 +5821,9 @@ export class MemoryLedgerStore implements LedgerStore {
     (organizationId) => this.orgs.has(organizationId),
   );
 
+  // ---- MUT-980 (epic MUT-977): accountant message templates ----
+  readonly accountantMessageTemplates: MemoryAccountantMessageTemplates = new MemoryAccountantMessageTemplates((userId) => this.people.has(userId));
+
   // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
@@ -6096,6 +6100,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.partners.forgetPerson(userId);
       // MUT-1072: the person's senders, and every sender pointing to a deleted profile.
       this.receiptEmailSenders.forget(userId, deleted);
+      // MUT-980: their message templates and office name.
+      this.accountantMessageTemplates.forget(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
