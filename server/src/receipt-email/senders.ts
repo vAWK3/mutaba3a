@@ -61,7 +61,8 @@ export function senderEmailKey(raw: string): string {
 /** Never add the receipts address itself (a loop), nor any address on our own domain. */
 export function isOwnAddress(raw: string): boolean {
   const email = displaySenderEmail(raw);
-  return email.endsWith('@mtb3a.com') || email.endsWith('.mtb3a.com');
+  const own = RECEIPTS_ADDRESS.slice(RECEIPTS_ADDRESS.indexOf('@') + 1);
+  return email.endsWith(`@${own}`) || email.endsWith(`.${own}`);
 }
 
 export interface SenderStateInput {
