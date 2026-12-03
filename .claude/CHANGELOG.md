@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Web 0.9.0 names no receipts-by-email address: the MUT-1079 privacy paragraph is pulled (MUT-1080) — TESTED
+**Why:** receipts by email waits for the next release (Basel, 2026-12-03): Cloudflare can't route a subdomain without onboarding the apex, whose mail is Microsoft 365, so `receipts@mtb3a.com` won't be used. The published policy must not name an address that doesn't exist.
+- `PrivacyPolicyPage.tsx` drops the `receiptsByEmail` section; its en/ar keys leave `landing.json` (the reverse of 3f89bce2d's src part).
+- The approved text stays in `docs/legal/drafts/privacy-receipts-by-email.md` (identical en/ar), with how to restore it and a note to change the address and provider first.
+- Nothing else user-visible names it: the help page `forward-receipts-by-email` is `status: draft` (QA build only), and every portal surface (strip, empty-state address, You › Account row, client book button, drawer) renders only from `GET /v1/receipt-email`, which answers 404 while `EMAIL_RECEIPTS` is off.
+- Test: `PrivacyPolicyPage.test.tsx` checks the policy names no `receipts@` (en, ar); drop it when the paragraph returns.
+
 ## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
 **Why:** Basel chose to send the three help clusters to the accountant before they publish.
 - `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.
