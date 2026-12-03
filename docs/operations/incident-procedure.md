@@ -27,7 +27,7 @@ someone act as a customer. For example:
 
 | Source | What it catches |
 |---|---|
-| `security_incidents` (`npm run security:incidents -- --open`) | Opened automatically (ADR-420): credential stuffing per IP or site-wide, lockouts, second-step lockouts, operator two-step resets, refused Tax Authority refreshes |
+| `security_incidents` (`npm run security:incidents -- --url "$URL" --open`) | Opened automatically (ADR-420): credential stuffing per IP or site-wide, lockouts, second-step lockouts, operator two-step resets, refused Tax Authority refreshes |
 | Cloud Monitoring policies "Sign-in attack suspected" and "Tax Authority refused a token refresh" (`monitoring.tf`) | The same, mailed to the operator at once |
 | Customers' own alerts (mail and in-app, MUT-1151) | A customer replying "this wasn't me" |
 | Sentry (`mutaba3a-web`, `mutaba3a-flutter`) and the uptime policies | Errors and outages that may hide an attack |
@@ -59,7 +59,7 @@ The `security_incidents` row's severity is the starting point; raise it if what 
 
 | Situation | Action |
 |---|---|
-| One account taken over | `npm run rotate:password -- --url "$URL" --email <email> --lock` (signs every session out), then `npm run users -- two-factor-reset --email <email>` (the attacker may have enrolled a factor). Send the person the printed link over a known channel. |
+| One account taken over | `npm run rotate:password -- --url "$URL" --email <email> --lock` (signs every session out), then `npm run two-factor:reset -- --url "$URL" --email <email>` (the attacker may have enrolled a factor). Send the person the printed link over a known channel. |
 | Many accounts attacked | Check `security:incidents`; block the source at the Cloudflare front door if it is a few IPs; consider `rotate --lock` for every account that had a successful sign-in from the attacking source (the auth-events log lists them). |
 | A Tax Authority token exposed or misused | Disconnect the profile (`DELETE /v1/issuing/tax-authority`, or ask the owner), then rotate `TAX_AUTHORITY_TOKEN_KEY` (every stored token must then be reconnected). |
 | The Tax Authority OAuth client secret exposed | Ask the Tax Authority to rotate it; put the new one in Secret Manager; redeploy. |
@@ -87,7 +87,7 @@ The `security_incidents` row's severity is the starting point; raise it if what 
 
 ## 8. Close and review
 
-1. Close the `security_incidents` row: `npm run users -- security-incident-close --id <uuid> --note "<what was found and done>"`.
+1. Close the `security_incidents` row: `npm run security:incident-close -- --url "$URL" --id <uuid> --note "<what was found and done>"`.
 2. In the Jira issue: the timeline, the cause, what was exposed, who was told and when, and the follow-ups (each its own
    ticket). Then close it.
 3. Within two weeks of a High incident: a short review (what let it happen, what would have caught it sooner), and
