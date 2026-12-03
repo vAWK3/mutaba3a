@@ -103,7 +103,8 @@ describe('PrivacyPolicyPage', () => {
   it('says the servers, the portal and the phone apps send error reports, what they hold, and that Sentry in the EU keeps them (MUT-148, MUT-149, MUT-151, ADR-091)', () => {
     renderPage('en');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings.indexOf('Error reports')).toBe(headings.indexOf('Anonymous usage counts') + 1);
+    expect(headings.indexOf('Reminders and the daily check-in')).toBe(headings.indexOf('Anonymous usage counts') + 1);
+    expect(headings.indexOf('Error reports')).toBe(headings.indexOf('Reminders and the daily check-in') + 1);
     const body = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
     const reports = body(/Error reports/);
     expect(reports).toMatch(/Before a report is sent, we remove amounts, names, notes, contact details, request contents, your IP address, and anything you type/);
@@ -402,7 +403,7 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(email).toMatch(/don't track whether you open any of them or click their links/);
     // MUT-535 (ADR-259): the one mail that carries amounts, named, with how to turn it off.
     expect(email).toMatch(/Once a month, while you pay or try MTB3A, we email you a summary of the month before/);
-    expect(email).toMatch(/turn it off with the link in it or in You › Account/);
+    expect(email).toMatch(/turn it off with the link in it or in You › Notifications/);
     expect(email).toMatch(/bounces permanently or you mark it as spam/);
   });
 

@@ -5611,3 +5611,32 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 
 - `server/src/__tests__/routes-payroll-payslips.test.ts` (15): start, PUT, complete (audited with ids and the month, metered once, repeat changes nothing; BULK detail); replace keeps one live, earlier file kept and 404 to the owner; withdraw; month rules (not active, future, bad month); PDF ≤ 5 MB; cross-employee and document-kind files refused; owner and co-owner read and download (60 s, pinned generation, scan first) and every write is 403 NOT_ACCOUNTANT_ACTION; strangers and foreign payslips 404; desk counts across month boundaries (mid-month start, end on the month's first day and the day before, withdrawn ignored), own clients only, default month; match-ids scoping, 500 limit; flag off 404 before auth.
 - `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): supersede and keep, concurrent completes leave one live, month status, withdraw, digest match scoped to the profile, purge. `test:db` covers the partial unique index and the CHECK.
+
+## MUT-834 — Handover, server (2026-12-04, ADR-387 amendment) — run (memory + Postgres :54329)
+
+| Layer | File | Covers |
+|---|---|---|
+| Pure | `server/src/__tests__/handover-rules.test.ts` | refusal matrix (Malafat, personal, Personal type, operator firm, not main owner, not co-owner, self); PROFILE_LIMIT and PLAN_LIMIT at the boundary; request refusals; audit shape |
+| Store contract | `server/src/repositories/__tests__/store-contract-handover.ts` (memory + Postgres) | immediate handover, old main owner stays and may leave, counts move; refusals; caps; request → accept / decline / cancel / expire; only the receiver answers; removal ends the request; operator ends a pending one; purge reuses the writes; race of a handover, an invite accept and a removal (Postgres) |
+| Route | `server/src/__tests__/routes-handover.test.ts` | OWNER_INVITES off → 404 ×4; request (mail, row, `handoverOffers`), NOT_CREATOR / NOT_CO_OWNER / HANDOVER_PENDING, Idempotency replay; accept in app and by token (mismatch for others), decline, cancel, expiry, removal; PROFILE_LIMIT, PLAN_LIMIT on Starter; operator route + audit |
+| CLI | `server/src/scripts/__tests__/users-cli.test.ts` | `transfer-owner` |
+
+## MUT-1099 — Co-owners on the portal (2026-12-04) — unit run; QA specs written, not run
+
+| Layer | File | Covers |
+|---|---|---|
+| Rules | `src/hosted/data/__tests__/ownerInvites.test.ts` | ownersView by role and state (seats, closed rows, handover, off), refusal maps, Levantine day |
+| Page state | `src/hosted/pages/owner-invite/__tests__/ownerInviteState.test.ts` | every view, accept and signup refusals |
+| Page | `src/hosted/pages/owner-invite/__tests__/OwnerInvitePage.test.tsx` | signed out, signup, accept, decline, mismatch, already, ended, gone, handover PLAN_LIMIT |
+| Section | `src/hosted/components/__tests__/ProfileOwnersSection.test.tsx` | invite, refusal, seats line, cancel, closed rows, co-owner read-only, hand over (one, two), take-over card, flag off |
+| Release QA | `qa/specs/portal/profiles.spec.ts` | `@portal.profiles.co-owner-invite`, `-invite-cancel`, `-invite-accept`, `-invite-signup`, `-invite-wrong-account`, `-invite-ended`, `co-owner-handover` |
+
+
+## MUT-1033 — the portal in Hebrew (2026-12-03)
+- `src/hosted/i18n/__tests__/parity.test.ts`: he/en parity (every key, same `{var}` names, plurals one/two/other, nothing empty) via `parityProblems(en, he, HEBREW)`; no Hebrew string without a Hebrew letter except names, units and codes that stay Latin.
+- `npm run i18n:glossary` (+ `i18n:glossary:test`): no ruled-out synonym or gendered pronoun in `he.json` or the Hebrew email copy.
+- release-qa `portal.direction.hebrew-signin`, `.hebrew-ledger`, `.hebrew-default` (`qa/specs/portal/direction.spec.ts`) with `VITE_HEBREW_UI=true`.
+
+## MUT-1080 — receipts by email switchable through Terraform (2026-12-03, run: terraform test, read-only production plan)
+- `server/infrastructure/terraform/tests/email_receipts.tftest.hcl` (5): off by default (no env, no job, the HMAC secret exists under its production name); on (EMAIL_RECEIPTS once, INBOUND_HMAC_SECRET from Secret Manager once, READ_QUEUE/API_ORIGIN/READ_INVOKER_SA present, the job at 00:10 Jerusalem with the job token); stage 3 and the auto-forward kill switch; `email_receipts` refused without `server_ocr_enabled`; `email_receipts_all_paid` refused without `email_receipts`.
+- Read-only `terraform plan` on `mtb3a-production` (no lock): on adds the secret, its version and accessor, the job, and the two env names on the API; off adds only the secret.

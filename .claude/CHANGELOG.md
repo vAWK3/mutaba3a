@@ -5,16 +5,64 @@
 
 ---
 
-## 2026-12-03 — Period download: the Documents zip, receipts plus issued documents (MUT-1170, epic MUT-966, API 1.284.0-mut1170, ADR-431) — TESTED (server)
+## 2026-12-03 — Period download: the Documents zip, receipts plus issued documents (MUT-1170, epic MUT-966, API 1.285.0-mut1170, ADR-431) — TESTED (server)
 **Why:** Basel's MUT-1091 pick: the period download exports all documents, receipts and invoices.
 - **API:** `GET /v1/period-downloads/ticket?type=documents` (same access, months rule and mint limit); the estimate adds `issued`; PERIOD_TOO_LARGE also over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500). The share link's ticket stays `report|receipts`. `type=receipts` unchanged.
 - **Zip:** `period-pack/receipts-zip.ts` has one streaming writer for both zips; `documentsZip` adds `issued/` (kept signed original, else a signed copy made for the zip) and an index with Kind, Status and Original or copy (`columns.ts` `DOCUMENTS_INDEX_COLUMNS`, ar/en/he). `rows.ts` `collectIssued`. Store: `issuing.countInRange` (memory, Postgres, store guard).
 - **Tests:** `__tests__/routes-period-downloads-documents.test.ts` (both folders and the index, mixed originals and copies, signing outage, cap, no invoicing, invoicing off after the mint, accountant, share link refused, audit, read-only guard), `routes-delegated.test.ts` (delegated mint: no issued), `writability-routes.test.ts` (documents mint writes nothing, no cross-profile id), issuing store contract (`countInRange`).
+
+## 2026-12-04 — Portal: invite a partner, pending invitations, Hand over, and the /owner-invite page (MUT-1099, epic MUT-1097, contract 2.26.0) — TESTED (unit; QA specs written, not run)
+**Why:** the main owner manages partners on the portal; an invitee accepts on `/owner-invite` (layout A "Owners, in place", Q2 = B).
+- Owners section (`ProfileOwnersSection.tsx`, rules in `data/ownerInvites.ts`): "Main owner" tag, Invite a partner in place, pending rows with Cancel, declined/ended rows with Invite again and Dismiss, "{n} of {limit} owners", Hand over (named directly with one co-owner, chosen with two), the waiting row with Cancel request, the receiver's Take over / Decline card (PLAN_LIMIT line + Plans). OWNER_INVITES off (`ownerInvites` null): unchanged, with the write-to-us line.
+- `/owner-invite` (`pages/owner-invite/`): checking, signed out, create account (address fixed), accept / decline, another account, already an owner, ended, gone, unreachable; a handover request's Take over. Context art: Claude Design CD-1 `owner-invite` (+ `-rtl`); the scene palette gains the three avatar tints (lavender, mint, peach tokens).
+- Client (`api/client.ts`), hooks (`profileQueries.ts`), copy ar/en (Hebrew waits for MUT-1033's dictionary; ux.md §5 has it), telemetry contract 2.26.0 (the phone's MUT-1100 fixture, byte for byte).
+- Tests: `ownerInvites.test.ts`, `ownerInviteState.test.ts`, `OwnerInvitePage.test.tsx`, `ProfileOwnersSection.test.tsx`, taxonomy and illustration-set; release-qa `portal.profiles.co-owner-*` (7 flows).
+
+## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.284.0-mut834, ADR-387 amendment) — TESTED (server)
+**Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
+- **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
+- **API:** `POST|DELETE /v1/profiles/{id}/handover`, `POST /v1/owner-invites/{inviteId}/accept-handover|decline-handover`, the HANDOVER token through `/v1/owner-invites/accept|decline`; `/v1/me` `handoverOffers` (additive); `POST /admin/v1/organizations/{id}/handover`; CLI `npm run transfer:owner`; `profile-rows.sh purge-user` points to it. Mails `owner-handover`, `owner-handed-over` (ar/en/he).
+- **Tests:** `handover-rules.test.ts`, `routes-handover.test.ts`, store contract `store-contract-handover.ts` (memory + Postgres, incl. a handover racing an invite accept and a removal, and the purge), `users-cli.test.ts`, template maps, store-guard / route-security / no-self-registration / billing gate lists.
+
+## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
+**Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
+- Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
+- Removed: `UsagePrompt.tsx`, `hosted.usage.title/body/turnOn/decline`, `.hp-usage-prompt*` CSS. The You › App switch reads "Share usage counts".
+- Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
+- Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
+- No API change (contract 1.281.0 already carries `consents` and the PUT).
+
+## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
+**Why:** Basel chose to send the three help clusters to the accountant before they publish.
+- `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.
+
+## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
+**Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
+- Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.
+- Customers' trial-balance group 300 → 100 (MUT-1155 placed them in 300).
+- Tests: `journal.test.ts`, `export-books.test.ts`, `format.test.ts` (B100 = 317), `routes-uniform-file.test.ts`, `uniform-file-fixture.test.ts` (about 300 expenses).
+
 ## 2026-12-04 — Fingerprints prefill the next receipt from the same sender and layout (MUT-1078, API 1.282.0-mut1078) — TESTED
 **Why:** the same shops send the same layout every month; what the person approved last time should fill the next one (epic MUT-1067).
 - Server: `receipts/fingerprint.ts` (layout hash of an HTML body or a PDF's first lines, digits removed; sender domain); `expense_receipts.fingerprintDomain` and `layoutHash` (migration `20261204120000_mut1078_receipt_fingerprints`); the reader fills only still-empty vendor, currency and category from the profile's latest approved, live receipt with the same pair, source `fingerprint`; a vendor known by registration number keeps its own category memory.
 - A fingerprint is the approved receipt itself, not a second table: deleted or moved receipts offer nothing, and every query is scoped to the profile. Edit rate by source lists `fingerprint`.
 - Tests: `receipts/__tests__/fingerprint.test.ts`.
+
+## 2026-12-03 — The portal ships in Hebrew (MUT-1033, epic MUT-682) — TESTED (unit, glossary lint, Hebrew direction QA)
+**Why:** Basel ships features with their switches on in the Dec 4 release (web-v0.9.0 + api-v0.26.0), portal Hebrew included.
+- **Dictionary:** `src/hosted/i18n/he.json` brought level with today's `en.json`: 481 missing strings (514 leaves with plurals) translated in formal Hebrew per `docs/i18n/he-glossary.md` (reminders and notifications, period cards, daily check-in, partner programme and operator partner tab, firm members and invitations, receipts by email, security alerts, statement range picker); the one stale key (`hosted.malafatSignIn.error.twoFactorLink`) dropped; 20 strings whose English changed since the first draft re-translated (Owed, Notifications path, VAT asks and Ready). Plurals carry one, two, other. Basel's picks kept: matter עניין / matters עניינים, Business plan עסקי, Profile פרופיל.
+- **Switch:** `server/scripts/deploy.sh` builds the portal with `VITE_HEBREW_UI=true` (override with `VITE_HEBREW_UI=false`); `server-ci.yml` builds the CI image the same way. The website (landing, /privacy, /terms) stays ar/en (MUT-689). Heading font unchanged (MUT-1035 not picked; the Hebrew fallback stack ships).
+- **Code:** `HostedLanguageProvider.tsx` imports `he.json` directly (the English fallback for a missing file is gone); `src/test/i18nParity.ts` takes a target (`HEBREW`: one, two, other); comments in `languages.ts`, `vite-env.d.ts`, `qa.config.mjs` say production sets the flag.
+- **Email copy:** the Hebrew "period sent" mail (`server/src/email/templates/copy.ts`) no longer says «שלח» (ruled out by the glossary lint): «התקופה … התקבלה מ-…».
+- **Tests:** `src/hosted/i18n/__tests__/parity.test.ts` unskips he/en parity and adds a no-English-left guard; `npm run i18n:glossary` clean.
+
+## 2026-12-03 — Receipts by email switchable in production through Terraform (MUT-1080, epic MUT-1067) — TESTED (terraform test)
+**Why:** the intake (MUT-1072/1073/1088/1139/1140/1148) is merged but had no Terraform wiring, so it could not go on in the 2026-12-04 release.
+- `server/infrastructure/terraform/email_receipts.tf` (new): the generated `mutaba3a-api-inbound-hmac-secret` (prevent_destroy, the API's accessor role) and the daily Scheduler job `POST /jobs/v1/receipt-email/maintenance` (00:10 Asia/Jerusalem, X-Job-Token), only while on.
+- `variables.tf`: `email_receipts` (false), `email_receipts_all_paid` (false), `email_receipts_auto_forward` (true; false sets the kill switch). `main.tf`: the env, `INBOUND_HMAC_SECRET` mounted only while on, preconditions (`email_receipts` needs `server_ocr_enabled`, so config.ts gets READ_QUEUE, API_ORIGIN, READ_INVOKER_SA; `email_receipts_all_paid` needs `email_receipts`).
+- `docs/operations/before-release.md` MUT-1080: Basel's go-live order, the Cloudflare Worker (`wrangler`), Email Routing rule and catch-all, apex MX/SPF, the turn-off, and the 25 MiB `dev-inbound` check.
+- Tests: `tests/email_receipts.tftest.hcl` (off by default, on, stage 3 and kill switch, both preconditions).
+- Fixed `tests/scanner.tftest.hcl` (MUT-56), red on HEAD: three runs read overridden values only known after apply (now mocked `apply`; `override_during` needs Terraform 1.11, CI runs 1.9.8), and the quarantine lifecycle assertion indexed a set. Full `terraform test`: 171 passed.
 
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).

@@ -16,7 +16,8 @@ import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
-import type { LedgerStore, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
+import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
+import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
@@ -251,6 +252,8 @@ export async function buildMe(
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;
   const invitations: Awaited<ReturnType<typeof invitationsFor>> | null = await invitationsFor(store, user, billingAt ?? new Date());
+  // MUT-834 (Q2 = B): the handovers asked of this person, from the invite rows already read (they co-own those profiles).
+  const handoverOffers = invites ? handoverOffersFor(user.id, invites.rows, invites.at, loaded.map(({ organization }) => organization), ownerEntries) : [];
   return {
     user: {
       id: user.id,
@@ -295,10 +298,24 @@ export async function buildMe(
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
+    // MUT-834: only when there are some (absent = none); never in a delegated Me.
+    ...(handoverOffers.length > 0 ? { handoverOffers } : {}),
     // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
     // delegated Me (Malafat's token sees the tenant's profile alone).
     ...(invitations ? { invitations } : {}),
   };
+}
+
+/** MUT-834: pending, unexpired HANDOVER invites naming `userId`, oldest first, with the asking main owner's name. */
+function handoverOffersFor(userId: string, rows: readonly OwnerInviteRecord[], at: Date, organizations: readonly Organization[], owners: readonly ProfileOwnerEntry[]) {
+  return rows
+    .filter((i) => i.kind === 'HANDOVER' && i.targetUserId === userId && ownerInviteStateOf(i, at) === 'pending')
+    .flatMap((i) => {
+      const organization = organizations.find((o) => o.id === i.organizationId);
+      if (!organization) return [];
+      const from = owners.find((o) => o.organizationId === i.organizationId && o.userId === i.invitedByUserId);
+      return [{ inviteId: i.id, profileId: i.organizationId, profileName: organization.name, fromName: from?.displayName.trim() || null, fromEmail: from?.email ?? null, expiresAt: i.expiresAt.toISOString() }];
+    });
 }
 
 /** MUT-306: the live invitations to the person's address, on firms that still manage their members here; oldest first. */

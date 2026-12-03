@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
 import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
@@ -13,9 +17,14 @@ import { FakeBills, type StubBill } from './billsApi';
 
 export const STAMP = '2026-10-01T09:00:00.000Z';
 /** The signed-in user meBody publishes (qa/support/portal.ts). */
+
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999';
 /** The receipt and document bucket, the origin the portal's CSP allows for uploads (server/src/app.ts). */
 export const STORAGE = 'https://storage.googleapis.com/qa-bucket';
+
+/** MUT-1115: the catalog's usage ask, the one entry the stub asks about. */
+const consentCatalog = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/src/consent/catalog.json'), 'utf8')) as { consents: (ConsentRuleEntry & { id: string })[] };
+const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_analytics')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
@@ -502,10 +511,22 @@ export interface StubVatPeriod {
 
 export interface FakeApiSeed {
   profiles: StubProfile[];
+  /**
+   * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
+   * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
+   */
+  ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
+  /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
+  handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
+  /**
+   * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
+   * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
+   */
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -594,6 +615,13 @@ export interface FakeApiSeed {
    * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
    * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
    */
+  /**
+   * MUT-1115 (MUT-1112): the person's `usage_analytics` consent in /v1/me `consents`. Absent: answered no under the
+   * current version (no ask, nothing sent), so specs that aren't about the ask never see the drawer. `{}`: never
+   * answered, so Home asks. `{ version, choice, source }`: an earlier answer (a phone yes, a v1 decline from the prompt).
+   * PUT /v1/me/consents/usage_analytics keeps the answer in memory, so a reload or a second tab reads it.
+   */
+  usageConsent?: { version?: number; choice?: 'yes' | 'no'; source?: 'prompt' | 'settings' | 'legacy' };
   /**
    * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
@@ -1005,6 +1033,9 @@ export class FakeApi {
   private termsAccepted: boolean;
   /** MUT-324: the version the server names; bumpTerms moves it, as a release would. */
   private termsVersion = QA_TERMS_VERSION;
+  /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
+  private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
+  private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
   private readonly gone = new Set<string>();
   /** MUT-175: per-profile Reports records. */
@@ -1030,7 +1061,9 @@ export class FakeApi {
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
@@ -1063,6 +1096,8 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.ownerInviteSeed = seed.ownerInvite ?? null;
+    this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
@@ -1115,9 +1150,11 @@ export class FakeApi {
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
@@ -1257,7 +1294,9 @@ export class FakeApi {
       user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : [])] },
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
+      ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       billingStanding: this.billingStanding,
+      consents: [this.usageConsentState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
@@ -1270,6 +1309,82 @@ export class FakeApi {
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
+  }
+
+  /** MUT-1099 (MUT-1098, MUT-834): invite, cancel or dismiss, ask for a handover or cancel it, on the main owner's profile. */
+  private ownerInvitesOnProfile(e: Logged, state: { stub: StubProfile }, sub: string, inviteId: string | undefined) {
+    const invites = state.stub.ownerInvites;
+    if (!invites) return notFound();
+    const expiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
+    if (sub === 'owner-invites' && e.method === 'POST') {
+      const email = String((e.body as { email?: string }).email ?? '').trim().toLowerCase();
+      if (invites.some((i) => i.email === email && i.state === 'pending')) return json({ error: { code: 'CONFLICT', message: 'Already invited', details: { reason: 'ALREADY_INVITED' } } }, 409);
+      const row = { id: this.nextId(0xa), email, kind: 'CO_OWNER' as const, state: 'pending' as const, invitedAt: new Date().toISOString(), expiresAt, targetUserId: null };
+      state.stub = { ...state.stub, ownerInvites: [...invites, row] };
+      return json(row, 201);
+    }
+    if (sub === 'owner-invites' && e.method === 'DELETE' && inviteId) {
+      const row = invites.find((i) => i.id === inviteId);
+      if (!row) return notFound();
+      state.stub = { ...state.stub, ownerInvites: invites.filter((i) => i.id !== inviteId) };
+      return json({ result: row.state === 'pending' ? 'cancelled' : 'dismissed' });
+    }
+    if (sub === 'handover' && e.method === 'POST') {
+      const toUserId = String((e.body as { toUserId?: string }).toUserId ?? '');
+      const to = (state.stub.owners ?? []).find((o) => o.userId === toUserId && !o.creator);
+      if (!to) return json({ error: { code: 'NOT_FOUND', message: 'Not a co-owner', details: { reason: 'NOT_CO_OWNER' } } }, 404);
+      const row = { id: this.nextId(0xb), email: to.email, kind: 'HANDOVER' as const, state: 'pending' as const, invitedAt: new Date().toISOString(), expiresAt, targetUserId: toUserId };
+      state.stub = { ...state.stub, ownerInvites: [...invites, row] };
+      return json(row, 201);
+    }
+    if (sub === 'handover' && e.method === 'DELETE') {
+      if (!invites.some((i) => i.kind === 'HANDOVER' && i.state === 'pending')) return notFound();
+      state.stub = { ...state.stub, ownerInvites: invites.filter((i) => !(i.kind === 'HANDOVER' && i.state === 'pending')) };
+      return json({ result: 'cancelled' });
+    }
+    return notFound();
+  }
+
+  /** MUT-1099: the `/owner-invite` page's check, accept, decline and signup; and the receiver's in-app handover answer. */
+  private ownerInviteAnswer(e: Logged, id: string | undefined, sub: string | undefined) {
+    const seed = this.ownerInviteSeed;
+    if (e.method === 'POST' && id && (sub === 'accept-handover' || sub === 'decline-handover')) {
+      const offer = this.handoverOffers?.find((o) => o.inviteId === id);
+      if (!offer) return notFound();
+      this.handoverOffers = this.handoverOffers!.filter((o) => o !== offer);
+      const state = this.profiles.find((p) => p.stub.id === offer.profileId);
+      if (state) {
+        const owners = (state.stub.owners ?? []).map((o) => (sub === 'accept-handover' ? { ...o, creator: o.userId === QA_USER_ID } : o));
+        state.stub = { ...state.stub, owners, ownerInvites: (state.stub.ownerInvites ?? []).filter((i) => i.id !== id) };
+      }
+      return json({ result: sub === 'accept-handover' ? 'accepted' : 'declined', profileId: offer.profileId, profileName: offer.profileName });
+    }
+    if (e.method !== 'POST') return notFound();
+    if (id === 'check') return seed?.check ? json(seed.check) : json({ error: { code: 'NOT_FOUND', message: 'Gone', details: { reason: 'INVITE_NOT_FOUND' } } }, 404);
+    if (id === 'decline') return { status: 204, body: '' };
+    if (id === 'accept' || id === 'signup') {
+      if (id === 'accept' && seed?.refuse) return json({ error: { code: seed.refuse.code, message: seed.refuse.code, details: seed.refuse.details ?? null } }, seed.refuse.status);
+      const joins = seed?.joins;
+      if (!joins) return notFound();
+      if (!this.profiles.some((p) => p.stub.id === joins.id)) this.profiles.push({ stub: joins, defaultCurrency: 'ILS', version: 1 });
+      return id === 'accept' ? json({ profileId: joins.id, profileName: joins.name }) : json({ email: 'reem@studio.ps', status: 'ACTIVE', profileId: joins.id, profileName: joins.name }, 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1115: the usage consent as the server's `consentStatesOf` shows it, `ask` by its own pure rule. */
+  private usageConsentState() {
+    const entry = USAGE_CONSENT_ENTRY;
+    const a = this.usageAnswer;
+    return { id: entry.id, version: entry.version, answer: a && { version: a.version, choice: a.choice, answeredAt: '2026-12-01T09:00:00.000Z' }, ask: shouldAsk(entry, a) };
+  }
+
+  /** MUT-1115: PUT /v1/me/consents/usage_analytics. A legacy answer is kept only when there is none; the latest otherwise wins. */
+  private consentAnswer(method: string, body: unknown) {
+    if (method !== 'PUT') return notFound();
+    const b = body as { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' };
+    if (b.source !== 'legacy' || !this.usageAnswer) this.usageAnswer = { version: b.version, choice: b.choice, source: b.source };
+    return json(this.usageConsentState());
   }
 
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
@@ -1570,7 +1685,9 @@ export class FakeApi {
       return true;
     }
     const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current';
-    if (!this.signedIn && !isSession) {
+    // MUT-1099: the owner invitation's check, decline and signup are public (the page opens signed out); the in-app handover answers need a session.
+    const isPublicInvite = /^\/v1\/owner-invites\/(check|accept|decline|signup)$/.test(entry.path);
+    if (!this.signedIn && !isSession && !isPublicInvite) {
       await route.fulfill(json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }, 401));
       return true;
     }
@@ -1600,8 +1717,22 @@ export class FakeApi {
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
+    // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.
+    if (resource === 'me' && id === 'reminders' && sub === 'daily-checkin') {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { email?: boolean; time?: string; days?: string[] };
+        if (patch.email !== undefined) c.email = patch.email;
+        if (patch.time !== undefined) c.time = patch.time;
+        if (patch.days !== undefined) c.days = patch.days;
+        if (c.email) c.offerDue = false;
+      }
+      return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
+    }
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
@@ -1613,6 +1744,50 @@ export class FakeApi {
         return json({ timesShown: 1, hiddenUntil: null, lastAnswer: this.featurePrompt.answer, stoppedAt: new Date().toISOString(), due: false });
       }
     }
+    // MUT-604 (MUT-601): the owner's period status, rhythm, its soft ask, Done on the status's period, and the reminder switches.
+    if (this.reminders && resource === 'profiles' && sub === 'period-status' && method === 'GET') return json(this.periodStatus(String(id)));
+    if (this.reminders && resource === 'profiles' && sub === 'reporting-rhythm' && method === 'PUT') {
+      const body = (e.body ?? {}) as { kind: string; recordsDueDay?: number };
+      this.reminders.rhythm = { kind: body.kind, recordsDueDay: body.recordsDueDay ?? 15, setBy: body.kind === 'UNSURE' ? 'OWNER_UNSURE' : 'OWNER' };
+      return json({ kind: body.kind, setBy: this.reminders.rhythm.setBy, recordsDueDay: this.reminders.rhythm.recordsDueDay, effectiveKind: body.kind === 'UNSURE' ? 'NONE' : body.kind, editable: true });
+    }
+    if (this.reminders && resource === 'profiles' && sub === 'prompts' && subId === 'rhythm' && method === 'POST') {
+      this.reminders.askAnswered = true;
+      return json({ timesShown: 1, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: false });
+    }
+    if (this.reminders?.previous && resource === 'profiles' && sub === 'vat-periods' && action === 'done' && method === 'POST') {
+      this.reminders.previous = { ...this.reminders.previous, state: 'CLIENT_DONE' };
+      return json({});
+    }
+    // no reminders seed: a server without them answers 404 (no Phone reminders group)
+    if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
+    if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+      }
+      return json(this.reminders.prefs);
+    }
+    // MUT-1004: the check-in's soft ask (restored; an earlier merge dropped it). A server without a seed has none.
+    if (resource === 'me' && id === 'prompts' && !this.featurePrompt) {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'POST' && sub === 'dailyCheckin') {
+        c.timesShown += 1;
+        c.offerDue = false;
+        return json({ timesShown: c.timesShown, hiddenUntil: null, lastAnswer: ((e.body ?? {}) as { answer?: string }).answer ?? 'later', stoppedAt: null, due: false });
+      }
+      return json({ prompts: { dailyCheckin: { timesShown: c.timesShown, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: c.offerDue } } });
+    }
+    // MUT-615: a reminder mail's mail-off page (restored).
+    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      if (change.token === 'dead.token') return notFound();
+      this.mailPrefs[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    // MUT-615: the reminder mail categories and the monthly summary switch (restored).
+    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -1654,6 +1829,7 @@ export class FakeApi {
     if (resource === 'me' && id === 'password' && method === 'POST') return this.changePasswordAnswer(e.body as { currentPassword?: string; newPassword?: string } | null);
 
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
+    if (resource === 'owner-invites') return this.ownerInviteAnswer(e, id, sub);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
 
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
@@ -2062,6 +2238,23 @@ export class FakeApi {
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
+  /** MUT-604: GET /v1/profiles/{id}/period-status for the seeded reminders. */
+  private periodStatus(profileId: string) {
+    const state = this.reminders!;
+    const unset = state.rhythm === null;
+    return {
+      profileId,
+      rhythm: unset ? { kind: null, setBy: null, recordsDueDay: 15, effectiveKind: 'NONE', editable: true } : { ...state.rhythm, effectiveKind: state.rhythm!.kind === 'UNSURE' ? 'NONE' : state.rhythm!.kind, editable: state.rhythm!.setBy !== 'ACCOUNTANT' },
+      period: state.previous ? { previous: state.previous, current: null } : null,
+      counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
+      countsAsOf: new Date().toISOString(),
+      accountant: { state: state.accountant },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      schedulesReminders: true,
+      reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
+    };
+  }
+
   private getStartedAnswer(method: string, sub: string | undefined) {
     const state = this.getStarted;
     if (!state) return notFound();
@@ -2521,6 +2714,7 @@ export class FakeApi {
       state.stub = { ...state.stub, firmRequestedAt: state.stub.firmRequestedAt ?? FIRM_REQUESTED_AT };
       return json({ firmRequest: { requestedAt: state.stub.firmRequestedAt } }, 202);
     }
+    if (sub === 'owner-invites' || sub === 'handover') return this.ownerInvitesOnProfile(e, state, sub, subId);
     if (e.method === 'DELETE' && sub === 'owners' && subId) {
       // MUT-373: yourself leaves; anyone else is removed (the spec seeds who may do which).
       if (subId === QA_USER_ID) {
