@@ -175,8 +175,8 @@ export interface AppDependencies {
   attachmentScanner?: MalwareScanner | null;
   /**
    * MUT-56: the malware scan (ATTACHMENT_SCAN). Off = files are served as before, `scanStatus` is never reported and the sweep job
-   * answers 404. Absent = on, so a test or caller that wires a scanner gets the whole scan; the server's index.ts always passes
-   * the configured value (default off).
+   * answers 404. Absent = off, as the env default; a caller that wants the scan passes true (index.ts passes
+   * the configured value).
    */
   attachmentScan?: boolean;
   /** MUT-56: how long one scan may take (SCAN_TIMEOUT_MS). */
@@ -530,7 +530,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const malafatDelegation = deps.malafatDelegation ?? false;
   const accountantPlan = deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
-  const scanOn = deps.attachmentScan ?? true;
+  const scanOn = deps.attachmentScan ?? false;
   const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, accountantPlan, partnerProgram: partnerProgram.on });
 
   // The store guard reads the request it runs in from here (store-guard.ts).

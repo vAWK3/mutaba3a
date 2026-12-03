@@ -49,7 +49,7 @@ function harness(opts: { attachments?: boolean } = {}): Harness {
   const storage = new MemoryAttachmentStorage();
   const clock = { now: new Date('2026-10-20T10:00:00Z') };
   const storeCalls = { count: 0 };
-  const app = createApp({ store: counting(store, storeCalls), logger: pino({ level: 'silent' }), rateLimiter: new SlidingWindowRateLimiter(100_000), adminToken: ADMIN_TOKEN, keyEnvironment: 'test', version: '0.6.0-test', now: () => clock.now, attachments: opts.attachments === false ? null : storage, attachmentUrlTtlSeconds: 600 });
+  const app = createApp({ store: counting(store, storeCalls), logger: pino({ level: 'silent' }), rateLimiter: new SlidingWindowRateLimiter(100_000), adminToken: ADMIN_TOKEN, keyEnvironment: 'test', version: '0.6.0-test', now: () => clock.now, attachments: opts.attachments === false ? null : storage, attachmentUrlTtlSeconds: 600, attachmentScan: true });
   return { app, store, storage, clock, storeCalls };
 }
 

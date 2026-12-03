@@ -37,6 +37,7 @@ function harness(storage: MemoryAttachmentStorage | null = new MemoryAttachmentS
     now: () => new Date('2026-10-20T09:00:00Z'),
     attachments: storage,
     attachmentUrlTtlSeconds: 900,
+    attachmentScan: true,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, store, storage, logger };
