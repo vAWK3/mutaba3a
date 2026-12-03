@@ -144,6 +144,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-980: the accountant's message templates and their office name (also ON DELETE CASCADE; the bodies go with their template).
+  'accountant_message_templates.accountantUserId': 'delete',
+  'accountant_message_settings.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.

@@ -39,6 +39,8 @@ if (!url) {
     'sign_in_codes',
     // MUT-780: a person's phone push tokens go with them (PURGE_USER_COLUMNS).
     'push_devices',
+    // MUT-980: an accountant's message templates, their bodies and office name go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE).
+    'accountant_message_templates', 'accountant_message_template_bodies', 'accountant_message_settings',
     // MUT-1002: the daily check-in send log, the person's own (PURGE_USER_COLUMNS).
     'daily_checkin_sends',
     // MUT-710: a person's two-step sign-in, recovery codes and challenges go with them (PURGE_USER_COLUMNS).

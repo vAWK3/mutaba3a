@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 — Accountant message templates: versions, languages, variables, preview (MUT-980, epic MUT-977, API 1.264.0-mut980) — PARTLY TESTED
+**Why:** an accountant writes the messages they send to clients once, in three languages, from ready-made starters (MUT-979), and sees exactly what one client would read. Sending is MUT-981.
+- **API (session-only, under `/v1/clients`, an accountant with an ACTIVE grant; `ACCOUNTANT_MESSAGES` off = 404):** `GET|POST /v1/clients/message-templates`, `GET|PATCH /v1/clients/message-templates/{id}` (`If-Match` = current version, every edit adds a version; stale = 409 `VERSION_MISMATCH`, the repo's convention, not 412), `POST …/{id}/archive`, `GET /v1/clients/message-templates/starters`, `POST …/starters/{key}/copy`, `GET|PUT /v1/clients/message-settings` (office name), `POST /v1/clients/messages/preview`. Someone else's template is 404. Errors: 422 `EMPTY_BODY`, `UNKNOWN_VARIABLE`, `AMOUNT_NOT_ALLOWED`.
+- **Rules:** six fixed variables; `fill` drops an unknown or empty one with the adjacent space or comma, isolates each value for bidi (FSI/PDI), reports `missing`, never emits `{{`; the VAT period is the latest ended one unless confirmed, else the current one, months Levantine in Arabic; the preview uses the same `fill` as the send will. No amounts. The text is never logged (a test pins it).
+- **Data:** `accountant_message_templates`, `…_bodies` (one row per version and language), `accountant_message_settings` (migration `20261203210000_mut980_message_templates`); purge catalog and memory store updated; Terraform `accountant_messages`.
+- **Files.** `server/src/accountant-messages/*`, `routes/accountant-message-templates.ts`, `repositories/{memory,prisma}-accountant-message-templates.ts`, `schemas.ts`, `prisma/schema.prisma`, `auth/store-guard.ts`, `src/hosted/api/schema.d.ts` (regenerated).
+- **Tests.** fill, amount guard, variables (39), routes (24 incl. dark flag, ownership, versions, preview equals fill, no logging), store contract (memory + Postgres), account-closure contract, purge catalog, route-security pins, openapi:check, lint, typecheck.
+
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.

@@ -9,6 +9,7 @@ import { usageEvent } from '../usage/event.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
+import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaConsents } from './prisma-consents.js';
@@ -5147,6 +5148,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly partners = prismaPartners(() => this.prisma);
   // MUT-1072 (epic MUT-1067): receipts-by-email senders.
   readonly receiptEmailSenders = prismaReceiptEmailSenders(() => this.prisma);
+  // MUT-980 (epic MUT-977): accountant message templates.
+  readonly accountantMessageTemplates = prismaAccountantMessageTemplates(() => this.prisma);
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
