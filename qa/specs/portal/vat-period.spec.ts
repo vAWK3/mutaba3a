@@ -71,14 +71,14 @@ test('An accountant sees who is waiting on the desk and confirms a client\'s per
     await expect(rowOf(page, 'Café Nour')).toContainText('Waiting for documents');
     await expect(rowOf(page, 'Café Nour')).toContainText('Sep – Oct 2026');
     await expect(rowOf(page, 'Café Nour')).toContainText('Nov 15');
-    await expect(rowOf(page, 'Bakery')).toContainText('Client sent everything');
+    await expect(rowOf(page, 'Bakery')).toContainText('Ready');
     await expect(rowOf(page, 'Studio')).toContainText('Filed');
     const chips = page.getByRole('group', { name: 'Status' });
-    await expect(chips.getByRole('button', { name: /Sent all/ })).toContainText('1');
+    await expect(chips.getByRole('button', { name: /Ready/ })).toContainText('1');
   });
 
   await step('Filter to the clients who sent', async () => {
-    await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /Sent all/ }).click();
+    await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /Ready/ }).click();
     await expect(rowOf(page, 'Bakery')).toBeVisible();
     await expect(rowOf(page, 'Café Nour')).toHaveCount(0);
   });
@@ -86,7 +86,7 @@ test('An accountant sees who is waiting on the desk and confirms a client\'s per
   await step('Open the client\'s VAT drawer and confirm', async () => {
     await rowOf(page, 'Bakery').getByRole('button', { name: 'VAT period: Bakery' }).click();
     const drawer = page.getByRole('dialog', { name: 'Bakery' });
-    await expect(drawer.getByText('Client sent everything')).toBeVisible();
+    await expect(drawer.getByText('Ready')).toBeVisible();
     await drawer.getByRole('button', { name: 'Confirm' }).click();
     await expect(drawer.getByText('Filed')).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
@@ -101,7 +101,7 @@ test('An accountant asks a client for more receipts with a note, and chooses how
   const drawer = page.getByRole('dialog', { name: 'Bakery' });
 
   await step('Open a client\'s VAT drawer and choose Ask for more', async () => {
-    await expect(drawer.getByText('Client sent everything')).toBeVisible();
+    await expect(drawer.getByText('Ready')).toBeVisible();
     await drawer.getByRole('button', { name: 'Ask for more' }).click();
     const note = drawer.getByRole('textbox', { name: 'Note' });
     await expect(note).toBeVisible();

@@ -435,3 +435,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-615: mail preferences (API 1.245.0-mut615)
 
 - [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
+
+## MUT-613: period ready (API 1.248.0-mut613)
+
+- [ ] No migration, flag or env var. "Send to my accountant" is the existing Done: it now mails every accountant with an ACTIVE grant once a day at most, and answers 409 NO_ACCOUNTANT when there is none (the owner-side Send button arrives with MUT-604/607; until then nothing in the apps calls Done for a profile without an accountant). The desk chip for a sent period reads Ready (portal and phone). Release after MUT-615, with the MUT-616 and MUT-602 sign-offs.

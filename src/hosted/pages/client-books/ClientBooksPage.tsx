@@ -230,7 +230,7 @@ function DeskChips({ rows, filter, onFilter }: { rows: DeskRow[]; filter: DeskFi
   );
 }
 
-/** MUT-783, desk v2: the status filter, one chip per status with its count (Waiting, Sent all, Filed). All filed shows its scene. */
+/** MUT-783, desk v2: the status filter, one chip per status with its count (Waiting, Ready, Filed). All filed shows its scene. */
 function VatChips({ items, filter, onFilter }: { items: readonly ClientVat[]; filter: VatFilter; onFilter: (filter: VatFilter) => void }) {
   const { t } = useLanguage();
   const counts = vatFilterCounts(items);
