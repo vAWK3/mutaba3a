@@ -29717,6 +29717,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/summaries/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
+         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period. On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description First day of the period, inclusive */
+                    from: string;
+                    /** @description Last day of the period, inclusive; at most 366 days after from */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatSummary"];
+                    };
+                };
+                /** @description Invalid period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/summaries/vat/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows behind one side of the VAT summary, in one currency (MUT-313)
+         * @description Newest first, keyset-paged. `side` output lists receivables, input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description First day of the period, inclusive */
+                    from: string;
+                    /** @description Last day of the period, inclusive; at most 366 days after from */
+                    to: string;
+                    currency: components["schemas"]["Currency"];
+                    side: "output" | "input" | "unrecorded";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatSummaryRows"];
+                    };
+                };
+                /** @description Invalid period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipts/uploads": {
         parameters: {
             query?: never;
@@ -51894,6 +52004,54 @@ export interface components {
                     days60Plus: string;
                 };
             }[];
+        };
+        VatSummary: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            /** @description Every month of the period is closed; otherwise it may still change (D11: never "final") */
+            closed: boolean;
+            /** @description Expenses waiting for approval in the period; not counted in any figure */
+            waitingApprovalCount: number;
+            /** @description One block per currency with a row in the period, by code; never summed across currencies */
+            currencies: components["schemas"]["VatSummaryBlock"][];
+        };
+        VatSummaryBlock: {
+            currency: components["schemas"]["Currency"];
+            /** @description VAT on sales: the VAT of the receivables posted in the period */
+            outputVat: string;
+            /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
+            inputVat: string;
+            /** @description outputVat minus inputVat; negative when purchases carry more VAT than sales */
+            difference: string;
+            /** @description Bills and expenses counted in the period that have no VAT recorded */
+            unrecordedCount: number;
+        };
+        VatSummaryRows: {
+            items: components["schemas"]["VatSummaryRow"][];
+            nextCursor: string | null;
+        };
+        VatSummaryRow: {
+            /** @enum {string} */
+            kind: "receivable" | "bill" | "expense";
+            /** Format: uuid */
+            id: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            net: string | null;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            vat: string | null;
+            /** @description The full amount of the item, VAT included */
+            gross: string;
+            title: string | null;
+            vendor: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** Format: uuid */
+            projectId: string | null;
         };
         CreateLibraryReceiptUploadRequest: {
             filename: string;

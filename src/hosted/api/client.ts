@@ -1216,6 +1216,11 @@ export const api = {
     request<Expense>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/decision`, { profileId, body, ifMatchVersion: version }),
   /** MUT-312: the firm's month close: closed through, the next month, and what blocks it. */
   monthClose: (profileId: string, signal?: AbortSignal) => request<Schemas['MonthClose']>('GET', '/v1/close', { profileId, signal }),
+  /** MUT-313: the VAT summary for the accountant, per currency, for one period (D9, invoice basis). */
+  vatSummary: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['VatSummary']>('GET', '/v1/summaries/vat', { profileId, query, signal }),
+  /** MUT-313: the rows behind one side of the summary, in one currency, newest first. */
+  vatSummaryRows: (profileId: string, query: { from: string; to: string; currency: Schemas['Currency']; side: 'output' | 'input' | 'unrecorded'; cursor?: string }, signal?: AbortSignal) =>
+    request<Schemas['VatSummaryRows']>('GET', '/v1/summaries/vat/rows', { profileId, query, signal }),
   closeMonth: (profileId: string, month: string) => request<Schemas['MonthClosed']>('POST', '/v1/close', { profileId, body: { month } }),
   reopenMonth: (profileId: string, month: string, reason: string) => request<Schemas['MonthClosed']>('POST', '/v1/close/reopen', { profileId, body: { month, reason } }),
   /** MUT-307: the firm owner's approval switch. */

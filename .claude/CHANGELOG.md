@@ -5,11 +5,19 @@
 
 ---
 
-## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189, epic MUT-977, API 1.293.0-mut1189) — TESTED (unit, Postgres)
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189, epic MUT-977, API 1.294.0-mut1189) — TESTED (unit, Postgres)
 **Why:** MUT-982's AC says the test send reaches the accountant; MUT-981 did not ship the route, so the portal editor had no test button.
 - Server: `POST /v1/clients/messages/test` `{templateId[, version] | bodies, profileId, locale?}` fills the message for one readable client book and writes it to the accountant only: their own From your accountant list (`sendId` null), plus push with a phone, else email unless accountant mail is off. Goes at once (no quiet hours). No recipient rows, no cap use; 20 a day (429 RATE_LIMITED, counted apart from sends). Audit `accountant_message.test_sent` on the client book (ids only); the log line carries the message id only. New store method `accountantMessages.createTest` (memory and Postgres, one contract). No migration.
 - Portal: the button «أرسل لي تجربة», the event `acct_msg_test_sent` (contract) and the `templates-test-send` QA flow are the portal step that follows.
 - Tests: `routes-accountant-messages.test.ts` (new describe), `store-contract-accountant-messages.ts`, `route-security.test.ts`.
+## 2026-12-05 — VAT for your accountant: Firm › VAT (MUT-313, epic MUT-298, API 1.293.0-mut313, ADR-099 amendment "VAT summary") — TESTED (QA: unit, Postgres)
+**Why:** an owner or bookkeeper hands the accountant one summary per VAT period, with the rows behind each figure (Basel picked layout B, 2026-12-03).
+- Server: `GET /v1/summaries/vat` and `GET /v1/summaries/vat/rows` (`routes/vat-summary.ts`, `summaries/vat-summary.ts`); store windows `receivables.list` `postedFrom/postedTo` and `bills.list` `issuedFrom/issuedTo`. Invoice basis (D9): a half-paid bill's VAT counts once; no-VAT rows counted apart; waiting and rejected expenses left out. Amounts are decimal strings.
+- Portal: Firm › VAT (`pages/members/VatSummaryPage.tsx`, tabs Members · VAT · Month close): the profile's VAT period with previous and next, a block per currency (On sales · On purchases · Difference), the no-VAT and waiting counts, a Closed / May still change pill, the rows by side with an expense or bill opening its own drawer. Event `vat_summary_opened`.
+- Tests: `vat-summary.test.ts`, `routes-vat-summary.test.ts`, `store-contract-vat-filters.ts` (memory + Postgres), `VatSummaryPage.test.tsx`, `vatSummaryRules.test.ts`; QA `vat.summary`.
+- Open: receivable credits (MUT-480) are not netted from sales VAT; an accountant reads the page only once MUT-799 lands (the routes carry `bills:read`).
+
+## 2026-12-05 — Month close on a firm (MUT-312, epic MUT-298, API 1.285.0-mut312, ADR-099 amendment "close") — TESTED (QA: unit, Postgres)
 
 ## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — TESTED (QA: unit, Postgres)
 **Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.

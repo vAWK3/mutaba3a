@@ -1,5 +1,5 @@
 {
-  "version": "2.32.0",
+  "version": "2.33.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -297,6 +297,10 @@
       "properties": {
         "source": { "type": "enum", "values": ["settings", "email"], "description": "settings = the switch under Notifications or Settings; email = the link in the email." }
       }
+    },
+    "vat_summary_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-313: an owner or bookkeeper opened Firm › VAT. Never the period, the figures or the firm."
     },
     "invite_accepted": {
       "emitters": ["portal", "ios", "android"],

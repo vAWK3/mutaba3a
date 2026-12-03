@@ -53,6 +53,7 @@ import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MonthClosePage } from './pages/members/MonthClosePage';
+import { VatSummaryPage } from './pages/members/VatSummaryPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
@@ -600,6 +601,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-313 (ux §3.5, Basel's pick B): Firm › VAT, the VAT summary for the accountant, for an owner and a bookkeeper. */
+  const firmVatRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/vat',
+    component: function FirmVat() {
+      return <VatSummaryPage profile={useProfile()} />;
+    },
+  });
+
   /** MUT-312 (ux §3.3): Firm › Month close, for an owner and a bookkeeper. */
   const firmCloseRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -805,6 +816,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         employeesRoute,
         invoicingRoute,
         firmRoute,
+        firmVatRoute,
         firmCloseRoute,
       ]),
     ]),

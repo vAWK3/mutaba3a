@@ -53,7 +53,11 @@ export class ApprovalApi {
   /** The last month that has ended, as the server would read it today (QA's fixed date). */
   readonly lastEnded: string;
 
-  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean; closedThrough?: string | null; lastEnded?: string } = {}) {
+  /** MUT-313: the VAT summary the server would answer for the period asked (`summary`), and its rows by `<currency>:<side>`. */
+  vat: { summary: Record<string, unknown>; rows: Record<string, Record<string, unknown>[]> } | null;
+
+  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean; closedThrough?: string | null; lastEnded?: string; vat?: ApprovalApi['vat'] } = {}) {
+    this.vat = options.vat ?? null;
     this.expenses = (options.expenses ?? []).map((e) => ({ ...e }));
     this.requireApproval = options.requireApproval ?? true;
     this.closedThrough = options.closedThrough ?? null;
@@ -129,6 +133,15 @@ export class ApprovalApi {
       if (this.options.viewer !== 'OWNER') return error(403, 'ROLE_NOT_PERMITTED', { action: 'firm:approval', role: this.options.viewer });
       this.requireApproval = body?.requireApproval === true;
       return json({ requireApproval: this.requireApproval });
+    }
+    // MUT-313: Firm › VAT. Owners and bookkeepers read it; a submitter has no summaries.
+    if (method === 'GET' && path === '/v1/summaries/vat' && this.vat) {
+      if (this.options.viewer === 'SUBMITTER') return error(403, 'ROLE_NOT_PERMITTED', { domain: 'summaries', role: 'SUBMITTER' });
+      return json({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), closed: false, waitingApprovalCount: 0, ...this.vat.summary });
+    }
+    if (method === 'GET' && path === '/v1/summaries/vat/rows' && this.vat) {
+      const key = `${url.searchParams.get('currency')}:${url.searchParams.get('side')}`;
+      return json({ items: this.vat.rows[key] ?? [], nextCursor: null });
     }
     if (method === 'GET' && path === '/v1/close') {
       const next = this.next();
