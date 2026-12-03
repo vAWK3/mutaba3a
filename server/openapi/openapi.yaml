@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.267.0-mut1088
+  version: 1.268.0-mut1075
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11414,6 +11414,12 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092."
+        source:
+          type: string
+          enum:
+            - upload
+            - email
+          description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -11434,6 +11440,7 @@ components:
         - createdAt
         - completedAt
         - uploadBatchId
+        - source
         - reading
     ReceiptFilingStatus:
       type: string

@@ -83,6 +83,12 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
           <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
         </span>
+        {/* MUT-1075: where it came from, in words (never colour alone) */}
+        {item.source === 'email' && (
+          <span className="hp-receipt-card-meta">
+            <span className="hp-receipt-card-day">{t('hosted.emailIn.fromEmail')}</span>
+          </span>
+        )}
         {/* MUT-441: the server is reading it (the review page fills in when it's done). */}
         {item.reading === 'pending' && (
           <span className="hp-receipt-card-meta">
