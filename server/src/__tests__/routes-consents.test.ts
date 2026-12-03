@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { get, harness, json, operator, passwordSignIn, person, read, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): GET /v1/me/consents, PUT /v1/me/consents/{consentId}, `consents` on GET /v1/me and
+ * MUT-1112 (epic MUT-1110, ADR-386): GET /v1/me/consents, PUT /v1/me/consents/{consentId}, `consents` on GET /v1/me and
  * GET /v1/operator/consents. The re-ask rules end to end, the anonymous counts (prompt only, once per new or changed
  * answer; device scope once per Idempotency-Key), the 404/422s, a phone token alongside the portal's session, and the
  * operator gate.

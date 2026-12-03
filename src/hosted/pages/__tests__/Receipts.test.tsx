@@ -40,6 +40,7 @@ function receipt(id: string, over: Partial<ReceiptListItem> = {}): ReceiptListIt
     uploadedByUserId: null,
     createdAt: '2026-10-24T09:00:00Z',
     completedAt: '2026-10-24T09:00:01Z',
+    uploadBatchId: null,
     reading: null,
     expense: null,
     ...over,

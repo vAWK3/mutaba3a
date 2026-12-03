@@ -39,6 +39,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: 'https://portal.example.test/client-books' },
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: 'https://portal.example.test/client-books' },
+  'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
   'sign-in-code': { code: '482913', validMinutes: 10 },
   'two-factor-code': { code: '482913', validMinutes: 10 },
@@ -326,6 +327,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'accountant-unclaimed-digest': { en: '7 clients haven’t claimed their MTB3A accounts', ar: '7 من عملائك لم يستلموا حساباتهم في متابعة بعد' },
   'vat-period-client': { en: 'All receipts for September – October 2026 sent?', ar: 'هل أُرسلت كل إيصالات أيلول – تشرين الأول 2026؟' },
   'vat-period-accountant-digest': { en: 'VAT periods ended for 4 clients', ar: 'انتهت فترة ضريبة القيمة المضافة لـ4 من عملائك' },
+  'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
 };
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
@@ -573,8 +575,8 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
   it('says how to turn it off, in the footer and the text part (AC3)', () => {
     expect(en.html).toContain('data-opt-out');
     expect(en.html).toContain('href="https://portal.example.test/mail-off#tok_ABC123def"');
-    expect(en.text).toContain("Don't want this monthly email? Turn it off. You can turn it back on in You › Account.");
-    expect(ar.text).toContain('لا تريد هذه الرسالة الشهرية؟ أوقفها. ويمكنك إعادتها من أنت › الحساب.');
+    expect(en.text).toContain("Don't want this monthly email? Turn it off. You can turn it back on in You › Notifications.");
+    expect(ar.text).toContain('لا تريد هذه الرسالة الشهرية؟ أوقفها. ويمكنك إعادتها من أنت › الإشعارات.');
   });
 
   it('counts entries in Arabic grammar', () => {

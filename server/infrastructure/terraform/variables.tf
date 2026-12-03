@@ -623,13 +623,24 @@ variable "open_signup" {
 }
 
 variable "device_signup" {
-  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
+  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile unless device_signup_captcha (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
   type        = bool
   default     = false
 
   validation {
     condition     = !var.device_signup || (var.self_signup_enabled && var.open_signup)
     error_message = "device_signup needs self_signup_enabled and open_signup: the server refuses DEVICE_SIGNUP without SELF_SIGNUP_ENABLED and OPEN_SIGNUP."
+  }
+}
+
+variable "device_signup_captcha" {
+  description = "MUT-1045 (ADR-378 §9): sets DEVICE_SIGNUP_CAPTCHA=true: the phone's create ask (POST /v1/device-sign-in-codes with a partnerCode) needs a passing Turnstile token (action device-signup, from the portal's /device-check page), 403 CHECK_FAILED otherwise; sign-in is unaffected. Needs device_signup (and so mail, which mounts the Turnstile secret; the server refuses to boot otherwise). Turn it on only once the minimum supported phone build sends the token (ios_min_build / android_min_build), or older builds get the refusal. false (default) = the token is ignored."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.device_signup_captcha || var.device_signup
+    error_message = "device_signup_captcha needs device_signup: the server refuses DEVICE_SIGNUP_CAPTCHA without DEVICE_SIGNUP."
   }
 }
 
@@ -659,6 +670,12 @@ variable "fcm_project_id" {
 
 variable "vat_period_reminders" {
   description = "MUT-782 (ADR-343): sets VAT_PERIOD_REMINDERS=true: when a client's VAT period ends, its owners are asked whether all receipts are sent and the accountant gets a digest; the client says Done, the accountant confirms or asks for more. Adds the daily sweep job (POST /jobs/v1/vat-periods/sweep). false (default) = every route and the job answer 404. Needs the MUT-782 migration applied first and a working mailer."
+  type        = bool
+  default     = false
+}
+
+variable "daily_checkin" {
+  description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool
   default     = false
 }

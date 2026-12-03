@@ -4,7 +4,7 @@ import type { ConsentAnswerRecord, ConsentCountRecord, ConsentRepository } from 
 export const byCountKey = (a: ConsentCountRecord, b: ConsentCountRecord): number =>
   a.consentId.localeCompare(b.consentId) || a.version - b.version || a.surface.localeCompare(b.surface) || a.choice.localeCompare(b.choice);
 
-/** MUT-1112 (ADR-382): the consent answers and counters in memory, one definition with the Postgres one (the contract tests). */
+/** MUT-1112 (ADR-386): the consent answers and counters in memory, one definition with the Postgres one (the contract tests). */
 export class MemoryConsents implements ConsentRepository {
   readonly #answers = new Map<string, ConsentAnswerRecord>();
   readonly #counts = new Map<string, ConsentCountRecord>();

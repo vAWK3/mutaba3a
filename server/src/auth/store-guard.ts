@@ -99,6 +99,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
+    setMailCategory: { write: 'identity' },
     // MUT-762: the person's own phone, from You › Account.
     setPhone: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
@@ -183,7 +184,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
-  // MUT-1112 (ADR-382): a person's own consent answers (no organization, so sessionOnly: never an API key); the
+  // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
   consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
@@ -412,6 +413,10 @@ export const STORE_ACCESS: StoreAccess = {
     // feature grant, on the unguarded store; no principal reaches them through a guard.
     claimRead: 'operator',
     releaseRead: 'operator',
+    // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
+    setContentHash: 'operator',
+    listUnhashed: 'operator',
+    getForJob: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -643,6 +648,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
+  // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
+  fxDaily: { get: 'operator', put: 'operator' },
   planLimits: {
     rows: 'read',
     apply: 'operator',
@@ -651,6 +658,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   vatPeriods: {
     settingOf: 'sessionOnly',
+    // MUT-603 (ADR-382): the owner's rhythm, from the owner's own session (the route checks ownership).
+    rhythmOf: 'sessionOnly',
+    setOwnerRhythm: 'sessionOnly',
     setKind: 'sessionOnly',
     sweepTargets: 'operator',
     announce: 'operator',
@@ -722,6 +732,23 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
+  // MUT-603 (ADR-383): a person's own asks and preferences, and the counts their reminders read (the routes check
+  // ownership of the profile); an API key has no person behind it. Nothing here is written from the job.
+  reminders: {
+    userPromptsOf: 'sessionOnly',
+    profilePromptsOf: 'sessionOnly',
+    answerUserPrompt: 'sessionOnly',
+    answerProfilePrompt: 'sessionOnly',
+    prefsOf: 'sessionOnly',
+    updatePrefs: 'sessionOnly',
+    updatePrefsRaw: 'sessionOnly',
+    periodCounts: 'sessionOnly',
+    unsortedCount: 'sessionOnly',
+    overdueCustomerCount: 'sessionOnly',
+    latestDeviceSessionId: 'sessionOnly',
+  },
+  // MUT-1002 (ADR-385): the sweep runs on the store beneath the guard; the prefs route reads the fallback zone.
+  dailyCheckin: { candidates: 'operator', fallbackTimezoneOf: 'sessionOnly', loggedBetween: 'operator', claimSend: 'operator', finishSend: 'operator', sendsOf: 'operator' },
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.

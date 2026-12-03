@@ -1,4 +1,4 @@
--- MUT-1112 (epic MUT-1110, ADR-382): the consent engine's server half. Additive: one enum and two new tables. Old code ignores them.
+-- MUT-1112 (epic MUT-1110, ADR-386): the consent engine's server half. Additive: one enum and two new tables. Old code ignores them.
 -- consent_answers: a person's latest answer per person-scope consent (deleted with the person).
 -- consent_counts: anonymous prompt-answer counts per consent, version, surface and choice (no person, no time).
 -- Rollback: DROP TABLE "consent_counts"; DROP TABLE "consent_answers"; DROP TYPE "ConsentChoice";

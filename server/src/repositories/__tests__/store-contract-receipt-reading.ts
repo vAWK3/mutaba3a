@@ -310,5 +310,30 @@ export function describeLedgerStoreReceiptReadingContract(name: string, makeStor
       expect(await store.vendors.findByRegistration(w.b.id, '520022732')).toBeNull();
       expect(await store.vendors.findByRegistration(w.a.id, '12')).toBeNull();
     });
+    it('MUT-1092: setContentHash writes a null hash once without a version bump; getForJob and listUnhashed see the rest', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const batch = '5d0c1a52-1f6e-4a5e-9a52-0b0c2f7f6a11';
+      const one = await w.pending({ uploadBatchId: batch });
+      const two = await w.pending();
+      expect(one.uploadBatchId).toBe(batch);
+      expect(two.uploadBatchId ?? null).toBeNull();
+      expect(await store.expenseReceipts.setContentHash(one.id, 'a'.repeat(64))).toBe(true);
+      expect(await store.expenseReceipts.setContentHash(one.id, 'b'.repeat(64))).toBe(false);
+      const after = await store.expenseReceipts.getForJob(one.id);
+      expect(after).toMatchObject({ contentSha256: 'a'.repeat(64), version: one.version, uploadBatchId: batch });
+      expect(await store.expenseReceipts.getForJob('00000000-0000-4000-8000-000000000000')).toBeNull();
+      // A shared database holds other tests' unhashed receipts: page through them (by id) instead of trusting the first page.
+      const ids: string[] = [];
+      for (let after: string | undefined; ; ) {
+        const page = await store.expenseReceipts.listUnhashed(50, after);
+        ids.push(...page.map((r) => r.id));
+        if (page.length < 50) break;
+        after = page[page.length - 1]!.id;
+      }
+      expect(ids).toContain(two.id);
+      expect(ids).not.toContain(one.id);
+      expect((await store.expenseReceipts.listUnhashed(1, two.id)).map((r) => r.id)).not.toContain(two.id);
+    });
   });
 }

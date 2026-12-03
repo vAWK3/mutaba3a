@@ -189,7 +189,7 @@ export async function buildMe(
     codeIsOwnWayIn(user) ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
     // MUT-710 (D8): three small reads by the person's id.
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
-    // MUT-1112 (ADR-382): the person's consents with `ask`, so a client decides on this launch read (one small read).
+    // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
   ]);
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.

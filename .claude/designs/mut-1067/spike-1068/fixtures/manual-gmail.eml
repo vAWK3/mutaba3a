@@ -1,0 +1,13 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=BC/ntA79vk7bQEyxo+3STx/v/rZPuoIByZ0i1TeOKVY=; b=gthN+HN0G9kipHmZL+KLYzVlB6rSLWhrdlJGK56T40q0U60HgovGN8K3yndnPGNS1KUtnlnt+IuI2D1hQpw/W/zOBO+LMPENoEYrMdvBTTTfrdCeSCGMirU0HnnpDTcMnHICPu4Z6yl6QBD0S6Fv51tHmvppiQD6fCLUh/iudRRvhLKeCNSsAsruXyh+SHS4o2agicnImobluKfKXShZ3oQ3+DvfN4dOxbyH5MVRzLm27skLQGC1ctVxZjtc1qICWoBV79G7JVOJETVAaZS3OoFLXZEDT5AyHRCd/a9v7qcnAZvJA96U0i5KevZ1lLQZ2ocU+zVQjivzO1bFK0Rx1g==
+From: Alice <alice@gmail.com>
+To: receipts@mtb3a.com
+Subject: Fwd: Your order #A1234 is confirmed
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <290b036c-e18c-41dc-9508-008ca1e34ad1@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+---------- Forwarded message ---------
+From: Shop <orders@shop.example>
+Total: 129.90 ILS

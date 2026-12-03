@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.247.0-mut1112
+  version: 1.250.0-mut1112
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1899,6 +1899,8 @@ components:
           type: boolean
         openSignup:
           type: boolean
+        deviceSignupCaptcha:
+          type: boolean
       required:
         - signup
         - recovery
@@ -1906,6 +1908,7 @@ components:
         - signInCode
         - starterPlan
         - openSignup
+        - deviceSignupCaptcha
     SelfServiceAccepted:
       type: object
       properties:
@@ -1978,6 +1981,10 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
       required:
         - email
     PartnerView:
@@ -2731,6 +2738,19 @@ components:
                 allOf:
                   - $ref: "#/components/schemas/VatPeriodKind"
                   - nullable: true
+              setBy:
+                type: string
+                nullable: true
+                enum:
+                  - ACCOUNTANT
+                  - OWNER
+                  - OWNER_UNSURE
+                  - null
+              recordsDueDay:
+                type: integer
+                nullable: true
+                minimum: 1
+                maximum: 28
               period:
                 allOf:
                   - $ref: "#/components/schemas/VatPeriodView"
@@ -2739,6 +2759,8 @@ components:
               - profileId
               - kind
               - chosenKind
+              - setBy
+              - recordsDueDay
               - period
       required:
         - items
@@ -2776,6 +2798,442 @@ components:
           maxLength: 200
       required:
         - decision
+    ReportingRhythm:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/ReportingRhythmKind"
+        setBy:
+          $ref: "#/components/schemas/VatPeriodSetBy"
+        recordsDueDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+        effectiveKind:
+          $ref: "#/components/schemas/VatPeriodKind"
+        editable:
+          type: boolean
+      required:
+        - kind
+        - setBy
+        - recordsDueDay
+        - effectiveKind
+        - editable
+    ReportingRhythmKind:
+      type: string
+      nullable: true
+      enum:
+        - MONTHLY
+        - BIMONTHLY
+        - YEARLY
+        - UNSURE
+        - null
+    VatPeriodSetBy:
+      type: string
+      nullable: true
+      enum:
+        - ACCOUNTANT
+        - OWNER
+        - OWNER_UNSURE
+        - null
+    SetReportingRhythmRequest:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/ReportingRhythmKind"
+        recordsDueDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+      required:
+        - kind
+    PeriodStatusResponse:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        rhythm:
+          allOf:
+            - $ref: "#/components/schemas/ReportingRhythm"
+            - nullable: true
+        period:
+          type: object
+          nullable: true
+          properties:
+            current:
+              $ref: "#/components/schemas/PeriodStatusPeriod"
+            previous:
+              $ref: "#/components/schemas/PeriodStatusPeriod"
+          required:
+            - current
+            - previous
+        counts:
+          type: object
+          properties:
+            unsorted:
+              type: integer
+            receiptsToReview:
+              type: integer
+            overdueClients:
+              type: integer
+          required:
+            - unsorted
+            - receiptsToReview
+            - overdueClients
+        countsAsOf:
+          type: string
+          format: date-time
+        accountant:
+          type: object
+          properties:
+            state:
+              type: string
+              enum:
+                - none
+                - pending
+                - active
+          required:
+            - state
+        prompts:
+          type: object
+          properties:
+            rhythm:
+              $ref: "#/components/schemas/PromptState"
+            inviteAccountant:
+              $ref: "#/components/schemas/PromptState"
+          required:
+            - rhythm
+            - inviteAccountant
+        schedulesReminders:
+          type: boolean
+        reminderDefaults:
+          $ref: "#/components/schemas/ReminderDefaults"
+      required:
+        - profileId
+        - rhythm
+        - period
+        - counts
+        - countsAsOf
+        - accountant
+        - prompts
+        - schedulesReminders
+        - reminderDefaults
+    PeriodStatusPeriod:
+      type: object
+      nullable: true
+      properties:
+        key:
+          type: string
+          example: 2026-B5
+        kind:
+          type: string
+          enum:
+            - MONTHLY
+            - BIMONTHLY
+            - YEARLY
+        year:
+          type: integer
+        firstMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        lastMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+        start:
+          type: string
+          example: 2026-09-01
+        end:
+          type: string
+          example: 2026-10-31
+        dueDate:
+          type: string
+          nullable: true
+        state:
+          allOf:
+            - $ref: "#/components/schemas/VatPeriodState"
+            - nullable: true
+        note:
+          type: string
+          nullable: true
+        askedCount:
+          type: integer
+        counts:
+          type: object
+          properties:
+            expenses:
+              type: integer
+            withReceipt:
+              type: integer
+            toFile:
+              type: integer
+          required:
+            - expenses
+            - withReceipt
+            - toFile
+      required:
+        - key
+        - kind
+        - year
+        - firstMonth
+        - lastMonth
+        - start
+        - end
+        - dueDate
+        - state
+        - note
+        - askedCount
+        - counts
+    PromptState:
+      type: object
+      properties:
+        timesShown:
+          type: integer
+        hiddenUntil:
+          type: string
+          nullable: true
+          format: date-time
+        lastAnswer:
+          type: string
+          nullable: true
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+            - null
+        stoppedAt:
+          type: string
+          nullable: true
+          format: date-time
+        due:
+          type: boolean
+      required:
+        - timesShown
+        - hiddenUntil
+        - lastAnswer
+        - stoppedAt
+        - due
+    ReminderDefaults:
+      type: object
+      properties:
+        slot:
+          type: string
+          enum:
+            - morning
+            - afternoon
+            - evening
+        caps:
+          type: object
+          properties:
+            perDay:
+              type: integer
+              minimum: 0
+            perWeek:
+              type: integer
+              minimum: 0
+          required:
+            - perDay
+            - perWeek
+        flags:
+          type: object
+          properties:
+            reminders:
+              type: boolean
+            dailyCheckin:
+              type: boolean
+          required:
+            - reminders
+            - dailyCheckin
+      required:
+        - slot
+        - caps
+        - flags
+    UserPromptsResponse:
+      type: object
+      properties:
+        prompts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/PromptState"
+      required:
+        - prompts
+    AnswerPromptRequest:
+      type: object
+      properties:
+        answer:
+          type: string
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+      required:
+        - answer
+      description: later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line.
+    ReminderPrefs:
+      type: object
+      properties:
+        kinds:
+          type: object
+          properties:
+            period:
+              type: boolean
+            receipts:
+              type: boolean
+            bankTexts:
+              type: boolean
+            quietDays:
+              type: boolean
+            owed:
+              type: boolean
+          required:
+            - period
+            - receipts
+            - bankTexts
+            - quietDays
+            - owed
+        bestTime:
+          type: string
+          enum:
+            - learn
+            - morning
+            - afternoon
+            - evening
+        daysOff:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+      required:
+        - kinds
+        - bestTime
+        - daysOff
+    UpdateReminderPrefsRequest:
+      type: object
+      properties:
+        kinds:
+          type: object
+          properties:
+            period:
+              type: boolean
+            receipts:
+              type: boolean
+            bankTexts:
+              type: boolean
+            quietDays:
+              type: boolean
+            owed:
+              type: boolean
+          additionalProperties: false
+        bestTime:
+          type: string
+          enum:
+            - learn
+            - morning
+            - afternoon
+            - evening
+        daysOff:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+          maxItems: 7
+      additionalProperties: false
+      description: Only the fields named change; a kind not named keeps its switch.
+    DailyCheckinPrefs:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+        timezone:
+          type: string
+      required:
+        - push
+        - email
+        - time
+        - days
+        - timezone
+    UpdateDailyCheckinRequest:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+          maxItems: 7
+        timezone:
+          type: string
+          minLength: 1
+      additionalProperties: false
     IntegrationStatusResponse:
       type: object
       properties:
@@ -6272,6 +6730,12 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: Calendar date in the organization timezone, YYYY-MM-DD
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059."
         amount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -6349,6 +6813,7 @@ components:
       required:
         - id
         - occurredOn
+        - occurredTime
         - amount
         - currency
         - title
@@ -9706,6 +10171,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        uploadBatchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -9725,6 +10195,7 @@ components:
         - uploadedByUserId
         - createdAt
         - completedAt
+        - uploadBatchId
         - reading
     ReceiptFilingStatus:
       type: string
@@ -10010,6 +10481,52 @@ components:
             - value
             - source
             - confidence
+        time:
+          type: object
+          properties:
+            value:
+              type: string
+              pattern: ^([01]\d|2[0-3]):[0-5]\d$
+              example: 14:32
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+        documentNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
       required:
         - readerVersion
     ApprovedReceiptFields:
@@ -10111,6 +10628,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
       required:
         - occurredOn
         - amount
@@ -10180,6 +10703,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059."
       additionalProperties: false
     ExpenseMovePreview:
       type: object
@@ -14919,7 +15448,8 @@ components:
           enum:
             - ocr
             - ai
-          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
+            - hash
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read."
       required:
         - receiptId
     StatementRead:
@@ -15732,6 +16262,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
             - description: What the device already read, when it read before uploading
+        batchId:
+          type: string
+          format: uuid
+          description: "MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092."
         capture:
           $ref: "#/components/schemas/ReceiptCapture"
       required:
@@ -15918,6 +16452,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
         suggested:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
@@ -18659,6 +19199,28 @@ components:
         - retried
         - failed
         - budgetSpent
+    DailyCheckinSweepSummary:
+      type: object
+      properties:
+        looked:
+          type: integer
+        due:
+          type: integer
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        incomplete:
+          type: boolean
+      required:
+        - looked
+        - due
+        - sent
+        - skipped
+        - failed
+        - incomplete
     VatPeriodSweepSummary:
       type: object
       properties:
@@ -20096,6 +20658,68 @@ components:
           type: boolean
       required:
         - on
+    MailPrefs:
+      type: object
+      properties:
+        accountantNotices:
+          $ref: "#/components/schemas/OfferMail"
+        periodNotices:
+          $ref: "#/components/schemas/OfferMail"
+        dailyCheckin:
+          $ref: "#/components/schemas/OfferMail"
+      required:
+        - accountantNotices
+        - periodNotices
+        - dailyCheckin
+    MailCategoryState:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - category
+        - on
+    MailPrefChange:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - category
+        - on
+      additionalProperties: false
+    MailCategoryOffRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - token
+        - category
+        - on
+      additionalProperties: false
     Unsubscribed:
       type: object
       properties:
@@ -23077,7 +23701,7 @@ paths:
       tags:
         - Device sessions
       summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with."
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it."
       security: []
       requestBody:
         required: true
@@ -23098,6 +23722,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
           content:
@@ -23105,7 +23735,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
-          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds"
+          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none"
           content:
             application/json:
               schema:
@@ -24255,6 +24885,330 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "VAT_PERIOD_STATE: the period is already confirmed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/reporting-rhythm:
+    put:
+      tags:
+        - Reminders
+      summary: Say how often your accountant wants your records (MUT-603)
+      description: MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReportingRhythmRequest"
+      responses:
+        "200":
+          description: The rhythm now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportingRhythm"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: details.reason SET_BY_ACCOUNTANT (the accountant chose it) or PERSONAL_PROFILE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/period-status:
+    get:
+      tags:
+        - Reminders
+      summary: The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)
+      description: Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodStatusResponse"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/prompts:
+    get:
+      tags:
+        - Reminders
+      summary: Your soft asks and whether each is due (MUT-603)
+      description: Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The asks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPromptsResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/prompts/{key}/answer:
+    post:
+      tags:
+        - Reminders
+      summary: Answer one of your soft asks (MUT-603)
+      description: "notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+            example: notifications
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerPromptRequest"
+      responses:
+        "200":
+          description: The ask now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/prompts/{key}/answer:
+    post:
+      tags:
+        - Reminders
+      summary: Answer one of this profile’s soft asks (MUT-603)
+      description: 'rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.'
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+            example: inviteAccountant
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerPromptRequest"
+      responses:
+        "200":
+          description: The ask now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptState"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you, or no such ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/reminders:
+    get:
+      tags:
+        - Reminders
+      summary: Your reminder preferences (MUT-603)
+      description: "Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Reminders
+      summary: Change your reminder preferences (MUT-603)
+      description: Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReminderPrefsRequest"
+      responses:
+        "200":
+          description: The preferences now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/reminders/daily-checkin:
+    get:
+      tags:
+        - Reminders
+      summary: Your daily check-in (MUT-1002)
+      description: "Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Reminders
+      summary: Change your daily check-in (MUT-1002)
+      description: Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.249.0-mut1002.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDailyCheckinRequest"
+      responses:
+        "200":
+          description: The check-in now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
           content:
             application/json:
               schema:
@@ -41594,7 +42548,7 @@ paths:
       tags:
         - Operator
       summary: "Consent answers per consent, version and surface: yes, no and the yes rate (MUT-1112)"
-      description: Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. A count under 5 is null (show "<5"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.247.0-mut1112.
+      description: Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. A count under 5 is null (show "<5"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.250.0-mut1112.
       security:
         - session: []
       responses:
@@ -42399,6 +43353,39 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: No scanner or no storage on this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/daily-checkin/sweep:
+    post:
+      tags:
+        - Reminders
+      summary: "Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)"
+      description: "For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.249.0-mut1002."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:
@@ -43489,6 +44476,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/mail-prefs:
+    get:
+      tags:
+        - Sessions
+      summary: Which reminder mail categories reach you (MUT-615)
+      description: "Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Sessions
+      summary: Turn a reminder mail category on or off (MUT-615)
+      description: Since 1.248.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailPrefChange"
+      responses:
+        "200":
+          description: The category now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailCategoryState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-preferences/category:
+    post:
+      tags:
+        - Sessions
+      summary: Turn a reminder mail category off (or back on) from its link (MUT-615)
+      description: "Since 1.248.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailCategoryOffRequest"
+      responses:
+        "200":
+          description: The category now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailCategoryState"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: the link no longer works"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/mail-preferences/unsubscribe:
     post:
       tags:
@@ -43502,6 +44600,9 @@ paths:
             enum:
               - offers
               - monthly-summary
+              - accountant-notices
+              - period-notices
+              - daily-checkin
           required: true
           name: mail
           in: query
@@ -43598,7 +44699,7 @@ paths:
       tags:
         - Sessions
       summary: "Your consents: each one’s current version, your answer and whether to ask you (MUT-1112)"
-      description: Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. GET /v1/me carries the same list as `consents`. Additive since 1.247.0-mut1112.
+      description: Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. GET /v1/me carries the same list as `consents`. Additive since 1.250.0-mut1112.
       security:
         - session: []
         - deviceSession: []
@@ -43626,7 +44727,7 @@ paths:
       tags:
         - Sessions
       summary: Answer a consent (MUT-1112)
-      description: "Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.247.0-mut1112."
+      description: "Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112."
       security:
         - session: []
         - deviceSession: []

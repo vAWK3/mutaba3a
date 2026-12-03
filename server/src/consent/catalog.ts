@@ -2,7 +2,7 @@ import catalogFile from './catalog.json' with { type: 'json' };
 import type { ConsentRuleEntry } from './rules.js';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): the one consent catalog. `catalog.json` beside this file is the canonical copy
+ * MUT-1112 (epic MUT-1110, ADR-386): the one consent catalog. `catalog.json` beside this file is the canonical copy
  * (the server's image carries only `server/src`); the portal imports it from here and the phone keeps a byte-identical
  * copy pinned by sha256 (`scripts/__tests__/consent-catalog.test.ts`, the events.json pattern). How to add an ask or
  * bump a version: `docs/consent/README.md`.

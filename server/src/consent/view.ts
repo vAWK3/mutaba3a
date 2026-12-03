@@ -4,7 +4,7 @@ import { answerableVersions, consentEntry, CONSENT_CATALOG, personConsents, type
 import { shouldAsk, type ConsentChoice, type ConsentSource } from './rules.js';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): what the routes and /v1/me say about consents, and how an answer is taken in.
+ * MUT-1112 (epic MUT-1110, ADR-386): what the routes and /v1/me say about consents, and how an answer is taken in.
  */
 export interface ConsentState {
   id: string;

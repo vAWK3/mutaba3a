@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConsentCountRecord } from '../../repositories/ports.js';
 import { checkedEntry, CONSENT_COUNT_MIN_SHOWN, consentStatesOf, operatorConsentRows } from '../view.js';
 
-/** MUT-1112 AC3, AC6, AC7, AC9 (ADR-382): the person's consent states, the answer checks and the operator's table. */
+/** MUT-1112 AC3, AC6, AC7, AC9 (ADR-386): the person's consent states, the answer checks and the operator's table. */
 const count = (consentId: string, version: number, surface: ConsentCountRecord['surface'], choice: 'yes' | 'no', n: number): ConsentCountRecord => ({ consentId, version, surface, choice, count: n });
 
 describe('consentStatesOf', () => {

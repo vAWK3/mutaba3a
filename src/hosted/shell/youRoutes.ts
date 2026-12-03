@@ -12,7 +12,7 @@
  * The You page's parts. `end` is the second screen of Account (Sign out and Close my account): its own route, under
  * the Account tab, and not a tab of its own.
  */
-export const YOU_PARTS = ['profiles', 'account', 'app', 'get-started', 'end'] as const;
+export const YOU_PARTS = ['profiles', 'account', 'notifications', 'app', 'get-started', 'end'] as const;
 export type YouPart = (typeof YOU_PARTS)[number];
 
 /**
@@ -24,7 +24,7 @@ export type SectionSegment = (typeof SECTION_SEGMENTS)[number];
 
 const SECTION_SEGMENT_INDEX = 3; // '' / 'p' / ':id' / section
 const YOU_SEGMENT = 'you';
-const PART_SUFFIX: Record<YouPart, string> = { profiles: '', account: '/account', app: '/app', 'get-started': '/get-started', end: '/account/end' };
+const PART_SUFFIX: Record<YouPart, string> = { profiles: '', account: '/account', notifications: '/notifications', app: '/app', 'get-started': '/get-started', end: '/account/end' };
 
 function isSection(value: unknown): value is SectionSegment {
   return typeof value === 'string' && (SECTION_SEGMENTS as readonly string[]).includes(value);

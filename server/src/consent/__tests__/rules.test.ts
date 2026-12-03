@@ -6,7 +6,7 @@ import { CONSENT_CATALOG, consentEntry } from '../catalog.js';
 import { shouldAsk, type ConsentRuleAnswer, type ConsentRuleEntry } from '../rules.js';
 
 /**
- * MUT-1112 AC1, AC2, AC8 (ADR-382): `shouldAsk` against the shared case table. The phone's Dart `shouldAsk` (MUT-1113)
+ * MUT-1112 AC1, AC2, AC8 (ADR-386): `shouldAsk` against the shared case table. The phone's Dart `shouldAsk` (MUT-1113)
  * runs the same file, copied byte for byte beside its catalog, so the two can't drift.
  */
 interface CaseTable {

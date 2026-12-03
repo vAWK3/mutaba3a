@@ -81,7 +81,8 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ## server
 
-- **MUT-1112 (API 1.247.0-mut1112, ADR-382, epic MUT-1110): the consent catalog, answers kept with the account, anonymous counts.** Apply migration `20261203130000_mut1112_consent` first (additive: one enum and two tables; merging it restarts the shared dev API). No env, no switch: the routes are additive and no client calls them yet. **Before this reaches production: MUT-1116 must be merged and its privacy policy wording live on the website** (the policy says today that the usage answer is kept only on the device; ADR-382 §3 keeps it with the account). The server deploys before any phone or portal build that sends v2 answers (MUT-1113, MUT-1115). **Open with Basel (doesn't block the deploy):** Q1, one answer per person across phone and portal, built as recommended (A).
+- **MUT-1112 (API 1.250.0-mut1112, ADR-386, epic MUT-1110): the consent catalog, answers kept with the account, anonymous counts.** Apply migration `20261203150000_mut1112_consent` first (additive: one enum and two tables; merging it restarts the shared dev API). No env, no switch: the routes are additive and no client calls them yet. **Before this reaches production: MUT-1116 must be merged and its privacy policy wording live on the website** (the policy says today that the usage answer is kept only on the device; ADR-386 §3 keeps it with the account). The server deploys before any phone or portal build that sends v2 answers (MUT-1113, MUT-1115). **Open with Basel (doesn't block the deploy):** Q1, one answer per person across phone and portal, built as recommended (A).
+- **MUT-1045 (API 1.243.0-mut1045, ADR-378 §9): captcha on the phone's Create an account, dark.** No migration. Nothing changes until Terraform `device_signup_captcha = true` (needs `device_signup`; the API also refuses `DEVICE_SIGNUP_CAPTCHA` without an explicit `TURNSTILE_SECRET`). The portal release carrying `/device-check` must be live first, then the phone 0.5.1 build that opens it; turn the switch on only once `ios_min_build` / `android_min_build` are at that build (older builds would get 403 CHECK_FAILED on Create an account). After turning it on, watch `sign_in_code.requested` with `create: true` and the 403 rate on `/v1/device-sign-in-codes`.
 
 - **MUT-1044 (API 1.239.0-partner, ADR-378): Create an account from the phone, dark.** Apply migration `20261202160000_mut1044_device_signup` first (additive: one nullable column on `users`; merging it restarts the shared dev API). Nothing changes until Terraform `device_signup = true` (needs `self_signup_enabled` and `open_signup`; the API refuses `DEVICE_SIGNUP` without them). Turn it on only with a phone build carrying MUT-584 (Flutter `feature/mut-584-join-link`). After turning it on, watch the logs for `device_signup.mail_cap_reached` and `device_signup.create_limited`, and `sign_in_code.requested` with `create: true` from many networks (ADR-378 §7: the signal to add App Attest / Play Integrity).
 
@@ -399,7 +400,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.
 - **Portal + API ship together:** the Partner tab reads the new `GET /v1/partner` shape (`counts` changed from by-status to the five chips; counts hidden until the terms are accepted). Nothing else reads `/v1/partner`.
 - **Analytics 2.19.0:** the Flutter copy of `events.json` follows when the phone emits `download` (it does not today).
-- **Before Done:** wire Claude Design's `partner-empty.svg` and `partner-empty-rtl.svg` (`npm run illustrations:generate`, drop `partner-empty` from `PlannedScene`).
+- **Art:** `partner-empty` (+ `-rtl`) from Claude Design is wired (generated scene, off the placeholder list).
 - **Check:** a partner opens Client books › Partner, accepts the terms, copies the link and downloads the QR; a client signs up through it; the tab shows Signed up 1 and "1 other"; a client who shares a book with him is named.
 
 ## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
@@ -407,6 +408,23 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Portal + API ship together:** the Partners page sends `source` on the report routes; an older API ignores it.
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
+
+## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
+- **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
+- **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
+- **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
+- **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
+
+## MUT-1059: the reader reads the printed time and the document number (API 1.247.0-mut1059, epic MUT-1055)
+- **Migration** `20261203101000_mut1059_expense_occurred_time` (additive: nullable `expenses.occurredTime` VARCHAR(5) and a shape CHECK, `HH:MM` 24h or NULL). Deploys with the API; an old revision neither reads nor writes it.
+- **Reader:** `ReceiptSuggestion` gains `time` and `documentNumber` (fill-absent, like every field); the OCR extractor and the AI fallback both fill them. Receipts read before the deploy keep none: they are not re-read automatically. A re-read of a chosen set is `npm --prefix server run receipts:reread` (it only fills absent fields).
+- **Approve** copies the read time into `expense.occurredTime` when the body sends none and the suggestion's date is the expense's date; changing an expense's date without a new time clears it.
+- **Exports:** the period pack's Expenses sheet gains a `Receipt time` column before `Id`.
+- **Clients:** `Expense.occurredTime` (nullable, always present) and `occurredTime` on create, update and approve; the phone model is MUT-1063.
+
+## MUT-1093: past ECB rates for the books check (API 1.246.0-mut1093, epic MUT-1055)
+- **Migration** `20261203100000_mut1093_fx_daily_rate` (additive: one new table `fx_daily_rates`, no profile or person columns). Deploys with the API; an old revision ignores it. Stacked on MUT-1092's branch (the API version pins): merge 1092 first.
+- **No route, no flag, no env.** `server/src/fx-history.ts` is internal to the books check (MUT-1060); it reads the same provider as `/v1/fx-rates` (`FX_RATES_URL`, its `…/latest` path becomes `…/{date}`), so the API must be able to reach it. A failed or slow provider only means no FX-based suggestions.
 
 ## MUT-56: every stored file is scanned for malware before it can be served (API 1.242.0-mut56, ADR-381)
 - **Production infrastructure, in this order (code and Terraform only here; nothing was applied):**
@@ -425,3 +443,20 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-1005: daily check-in dashboard
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
+
+## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
+
+- Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
+- New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
+- Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.
+
+## MUT-615: mail preferences (API 1.248.0-mut615)
+
+- [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
+
+## MUT-1002: the opt-in daily check-in (API 1.249.0-mut1002, ADR-385)
+
+- Migration `20261203140000_mut1002_daily_checkin` (additive: one enum, one table `daily_checkin_sends`). Needs MUT-603's migration first.
+- Terraform `daily_checkin` (default false) sets `DAILY_CHECKIN_ENABLED` and creates `google_cloud_scheduler_job.daily_checkin_sweep` (`mutaba3a-daily-checkin-sweep`, every 15 minutes, `POST /jobs/v1/daily-checkin/sweep`). Keep it off until the privacy policy (MUT-616) is approved and the MUT-602 copy is signed off. Push needs `fcm_project_id`.
+- The mail channel stays off until MUT-615's unsubscribe is wired into `createApp({ dailyCheckinUnsubscribe })` (category `dailyCheckin`); until then mail rows read MAIL_UNAVAILABLE and nothing is mailed.
+- Check after turning it on: `gcloud scheduler jobs run mutaba3a-daily-checkin-sweep --location=europe-west1` (200, counts only).

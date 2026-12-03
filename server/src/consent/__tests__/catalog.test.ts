@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerableVersions, catalogProblems, CONSENT_CATALOG, consentEntry, parseCatalog, personConsents } from '../catalog.js';
 
 /**
- * MUT-1112 AC4, AC5 (ADR-382): the catalog the server boots with, and the rules it is checked against (unique ids, 3–4
+ * MUT-1112 AC4, AC5 (ADR-386): the catalog the server boots with, and the rules it is checked against (unique ids, 3–4
  * items per list, string ids, every history version older than the current one, device asks never on the portal).
  */
 const clone = () => structuredClone(CONSENT_CATALOG) as unknown as { version: string; consents: Array<Record<string, unknown> & { strings: Record<string, unknown> }> };

@@ -3,7 +3,7 @@ import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
 import type { ConsentAnswerRecord, ConsentCountRecord, CreateUserInput, LedgerStore } from '../ports.js';
 
 /**
- * MUT-1112 storage contract (ADR-382): a person's latest consent answer and the anonymous counters. A legacy answer only
+ * MUT-1112 storage contract (ADR-386): a person's latest consent answer and the anonymous counters. A legacy answer only
  * fills an empty slot; a repeated answer changes nothing and counts nothing; a prompt answer counts once when new or
  * changed; a Settings answer never counts; device counts carry no person; the purge drops the answers and keeps the
  * counters. Run against both stores.

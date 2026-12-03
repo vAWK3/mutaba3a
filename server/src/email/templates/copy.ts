@@ -1101,7 +1101,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
       outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
-      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Account.' },
+      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Notifications.' },
     };
   },
   ar: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1131,7 +1131,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
-      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الحساب.' },
+      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الإشعارات.' },
     };
   },
   he: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1161,7 +1161,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
       outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
-      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "חשבון".' },
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "התראות".' },
     };
   },
 };
@@ -1449,6 +1449,42 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
   }),
 };
 
+/**
+ * MUT-1002 (copy deck MUT-602, `checkin.mail.*`): the opt-in daily check-in. No amount, no client, no count: one
+ * question and the way to log. Hebrew follows the deck's meaning (the deck is ar/en; the portal speaks Hebrew too).
+ */
+const CHECKIN_SUBJECT = {
+  en: { 1: 'Anything to log from today?', 2: 'Paid for anything for work today?', 3: 'A minute for today’s books' },
+  ar: { 1: 'شيء للتسجيل من اليوم؟', 2: 'دفعت شيئًا للعمل اليوم؟', 3: 'دقيقة لدفاتر اليوم' },
+  he: { 1: 'יש משהו לרשום מהיום?', 2: 'שילמתם היום על משהו לעבודה?', 3: 'דקה לספרים של היום' },
+} as const;
+const dailyCheckin: Copy<'daily-checkin'> = {
+  en: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.en[variant],
+    preheader: 'Log today’s expense while the receipt is at hand.',
+    headline: CHECKIN_SUBJECT.en[variant],
+    intro: [['Log today’s expense while the receipt is at hand.']],
+    action: { label: 'Log an expense', href: link },
+    optOut: { text: 'Don’t want this daily email?', label: 'Turn it off.', href: offLink, after: 'Emails about your account still reach you.' },
+  }),
+  ar: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.ar[variant],
+    preheader: 'سجّل مصروف اليوم والإيصال بين يديك.',
+    headline: CHECKIN_SUBJECT.ar[variant],
+    intro: [['سجّل مصروف اليوم والإيصال بين يديك.']],
+    action: { label: 'سجّل مصروفًا', href: link },
+    optOut: { text: 'لا تريد هذه الرسالة اليومية؟', label: 'أوقفها.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
+  }),
+  he: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.he[variant],
+    preheader: 'רשמו את ההוצאה של היום כשהקבלה עוד ביד.',
+    headline: CHECKIN_SUBJECT.he[variant],
+    intro: [['רשמו את ההוצאה של היום כשהקבלה עוד ביד.']],
+    action: { label: 'רישום הוצאה', href: link },
+    optOut: { text: 'לא רוצים את המייל היומי?', label: 'כיבוי.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1480,4 +1516,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
+  'daily-checkin': dailyCheckin,
 };

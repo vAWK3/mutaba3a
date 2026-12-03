@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Books Check Wireframes</title>
+<style>
+/* Tokens: MColors / MColorsDark (mutaba3a-flutter lib/presentation/theme/mutaba3a_theme.dart). Motion: MMotion. Type: label 13, body 16, headline 20, title 32. */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;
+--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--butter:#F6E8B3;--butterInk:#67450A;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--scrim:rgba(34,27,45,.35);
+--spring:cubic-bezier(.32,.72,0,1);--overshoot:cubic-bezier(.34,1.56,.64,1);--press:120ms;--toggle:350ms;--nav:420ms;--rmFade:200ms}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
+--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--butter:#57451E;--butterInk:#F0DE99;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
+--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--butter:#57451E;--butterInk:#F0DE99;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+button{font:inherit;cursor:pointer;color:inherit}
+.amt{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 11px;min-height:36px;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--onPrimary)}
+.groups{padding:8px 16px 0;display:grid;gap:6px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp b{font-size:12px;color:var(--ink2);min-width:120px}
+.grp button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:13px;min-height:30px}
+.grp button[aria-pressed="true"]{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
+.info{margin:10px 16px 0;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink2);max-width:1400px;direction:ltr;text-align:left}
+.info b{color:var(--ink)}
+.rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:0 8px;font-weight:700;font-size:12px}
+.stage{padding:14px 16px 30px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.slot{overflow:visible}
+.slot .cap{font-size:12px;color:var(--ink2);margin-bottom:6px;direction:ltr}
+.scaler{transform-origin:top left}
+[dir="rtl"] .scaler{transform-origin:top right}
+.dev{position:relative;overflow:hidden;background:var(--canvas)}
+.dev.phone{border:10px solid #1d1726;border-radius:48px}
+.dev.web{border:1px solid var(--line);border-radius:12px}
+/* UI */
+.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--primary);color:var(--onPrimary);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform var(--press) ease-out;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn.web{min-height:36px;padding:0 14px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--primary)}
+.btn.soft{background:var(--lavender);color:var(--lavenderInk)}
+.btn.line{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.4;cursor:default}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.h{font-size:13px;color:var(--ink2);margin:18px 2px 6px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rows{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.row{display:flex;gap:10px;align-items:center;padding:10px 14px;min-height:56px;border-top:1px solid var(--line);position:relative;cursor:pointer}
+.row:first-child{border-top:0}
+.row.sel{background:var(--lavender)}
+.row .m{min-width:0;flex:1}
+.row .t{overflow-wrap:anywhere;font-size:15px}
+.row .s{font-size:13px;color:var(--ink2);margin-top:2px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.row .acts{display:flex;gap:4px;flex:none;align-items:center}
+.pair{display:grid;grid-template-columns:1fr 22px 1fr;gap:8px;align-items:center;flex:1;min-width:0}
+.pair .arw{color:var(--ink2);text-align:center}
+.side1{min-width:0}
+.side1 .t{font-size:14px;font-weight:600}
+.side1 .s{font-size:12px}
+.none{color:var(--ink2);font-size:13px;border:1px dashed var(--line);border-radius:8px;padding:4px 8px;display:inline-block}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--fieldBg);color:var(--ink2)}
+.chip.ex{background:var(--mint);color:var(--mintInk)}
+.chip.po{background:var(--butter);color:var(--butterInk)}
+.chip.bad{background:var(--rose);color:var(--roseInk)}
+.chip.lav{background:var(--lavender);color:var(--lavenderInk)}
+.chev::after{content:"›"}
+[dir="rtl"] .chev::after{content:"‹"}
+.chev{color:var(--ink2);font-size:18px}
+.ph{border:1px dashed var(--ink2);border-radius:12px;background:var(--fieldBg);color:var(--ink2);display:flex;align-items:center;justify-content:center;text-align:center;font:11px/1.4 ui-monospace,Menlo,monospace;padding:6px;direction:ltr;flex-direction:column;margin-inline:auto}
+.ico{width:22px;height:22px;border:1px dashed currentColor;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:7px ui-monospace,Menlo,monospace;opacity:.85;flex:none;direction:ltr}
+.toast{position:absolute;inset-inline:12px;bottom:26px;background:var(--ink);color:var(--canvas);border-radius:12px;padding-block:6px;padding-inline:14px 6px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;z-index:30;animation:toastIn var(--toggle) var(--spring);max-width:520px}
+.web .toast{inset-inline:auto 24px;bottom:22px;min-width:360px}
+[dir="rtl"] .web .toast{inset-inline:auto 24px}
+.toast button{background:transparent;border:0;color:var(--lavender);font-weight:700;min-height:44px;padding:0 12px}
+.banner{border-radius:12px;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--lavender);color:var(--lavenderInk);min-height:52px;cursor:pointer;animation:flip var(--toggle) var(--spring)}
+.banner .tx{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.strip{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:56px;flex-wrap:wrap}
+.strip .tx{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;font-size:14px}
+.offl{background:var(--fieldBg);color:var(--ink2);font-size:13px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
+.sk{background:var(--fieldBg);border-radius:8px;height:14px;margin:8px 0}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:currentColor;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:40px 16px}
+.center h2{margin:4px 0 0;font-size:20px}
+.muted{color:var(--ink2);font-size:13px}
+/* phone screens */
+.ps{position:absolute;inset:0;display:flex;flex-direction:column}
+.sbar{height:44px;flex:none}
+.pt{display:flex;justify-content:space-between;align-items:center;padding:0 12px 8px;gap:8px;min-height:44px}
+.pt h2{margin:0;font-size:20px;flex:1;text-align:start}
+.pt.big h2{font-size:32px;line-height:1.1}
+.bk{color:var(--primary);font-size:15px;background:none;border:0;padding:0 4px;min-height:44px;min-width:44px;display:inline-flex;align-items:center;gap:4px}
+.pb{flex:1;overflow:auto;padding:0 16px 120px;position:relative}
+.pfoot{position:absolute;inset-inline:0;bottom:0;padding:10px 16px 28px;background:linear-gradient(to top,var(--canvas) 70%,transparent);z-index:5}
+.segp{display:flex;background:var(--fieldBg);border-radius:10px;padding:3px;margin-bottom:12px}
+.segp span{flex:1;text-align:center;padding:7px;border-radius:8px;font-size:14px;cursor:pointer}
+.segp span.cur{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dim{position:absolute;inset:0;background:var(--scrim);z-index:10;animation:fade var(--toggle) ease}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--canvas);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:11;animation:sheetUp var(--nav) var(--spring);max-height:88%}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px;flex:none}
+.shh{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.shh h3{margin:0;font-size:18px;flex:1}
+.xbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--fieldBg);color:var(--ink2);font-size:16px;flex:none}
+.shb{padding:0 16px 28px;overflow:auto}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cmp.stack{grid-template-columns:1fr}
+.doc{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;min-width:0}
+.doc .lb{font-size:12px;color:var(--ink2);display:flex;gap:6px;align-items:center;justify-content:space-between}
+.doc .v{font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+.doc .f{font-size:13px;color:var(--ink2);overflow-wrap:anywhere}
+.doc.empty{border-style:dashed;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--ink2);min-height:96px}
+.paper{margin-top:8px;border-radius:8px;background:#fff;color:#333;border:1px solid #ddd;font:11px/1.5 ui-monospace,Menlo,monospace;padding:8px;direction:ltr;text-align:left;height:120px;overflow:hidden}
+.diff{background:var(--butter);color:var(--butterInk);border-radius:6px;padding:0 4px}
+/* portal */
+.side{width:206px;background:var(--surface);border-inline-end:1px solid var(--line);padding:16px 10px;flex:none}
+.side .wm{font-weight:700;color:var(--primary);padding:0 8px 4px}
+.side .pf{font-size:12px;color:var(--ink2);padding:0 8px 14px}
+.side a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;text-decoration:none;font-size:14px;color:var(--ink);gap:6px}
+.side a.cur{background:var(--lavender);color:var(--lavenderInk)}
+.side a .n{font-size:12px;color:var(--ink2)}
+.main{flex:1;padding:22px 28px;overflow:auto;position:relative;min-width:0}
+.main h1{font-size:24px;margin:0}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.cols{display:flex;gap:22px;align-items:flex-start}
+.cols>.l{flex:1.35;min-width:0}
+.cols>.r{flex:1;min-width:0;position:sticky;top:0}
+.tabs2{display:flex;gap:6px;margin:4px 0 14px;flex-wrap:wrap}
+.tabs2 span{padding:5px 12px;border-radius:999px;font-size:13px;background:var(--surface);border:1px solid var(--line);cursor:pointer}
+.tabs2 span.cur{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:600px;background:var(--canvas);border-inline-start:1px solid var(--line);box-shadow:0 0 32px rgba(0,0,0,.14);display:flex;flex-direction:column;z-index:12;animation:panelIn var(--nav) var(--spring)}
+[dir="rtl"] .drawer{animation-name:panelInR}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);gap:10px;min-height:60px}
+.dh h3{font-size:18px;margin:0;flex:1}
+.db{flex:1;overflow:auto;padding:16px 18px 24px}
+.tbl .row{min-height:52px}
+.prog{height:4px;background:var(--fieldBg);border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--primary);transition:width var(--toggle) var(--spring)}
+.rail a{display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;font-size:14px;cursor:pointer;gap:6px}
+.rail a.cur{background:var(--lavender);color:var(--lavenderInk)}
+.rail a.done{color:var(--ink2);text-decoration:line-through}
+.big{max-width:860px;margin:0 auto}
+.actbar{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.flip{animation:flip var(--toggle) var(--spring) both}
+.cardin{animation:cardIn var(--nav) var(--spring) both}
+@keyframes fade{from{opacity:0}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes panelIn{from{transform:translateX(100%)}}
+@keyframes panelInR{from{transform:translateX(-100%)}}
+@keyframes toastIn{from{transform:translateY(140%)}}
+@keyframes flip{0%{opacity:.2;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@keyframes cardIn{0%{opacity:0;transform:translateX(24px) scale(.98)}100%{opacity:1;transform:none}}
+[dir="rtl"] .cardin{animation-name:cardInR}
+@keyframes cardInR{0%{opacity:0;transform:translateX(-24px) scale(.98)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-name:fade!important;animation-duration:200ms!important}.spin{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <strong>MUT-1055 · <span id="ttl"></span></strong>
+  <span class="seg" id="alt"><button data-v="A">A · Report</button><button data-v="B">B · In the receipts</button><button data-v="C">C · One at a time</button></span>
+  <span class="seg" id="lang"><button data-v="ar">عربي</button><button data-v="en">English</button><button data-v="he">עברית</button></span>
+  <span class="seg" id="theme"><button data-v="light">☀︎</button><button data-v="dark">☾</button></span>
+  <span class="seg" id="device"><button data-v="both">Portal + Phone</button><button data-v="portal">Portal</button><button data-v="phone">Phone</button></span>
+</div>
+<div class="groups" id="groups"></div>
+<div class="info" id="info"></div>
+<div class="stage" id="stage"></div>
+<script>
+const S={alt:'A',lang:'ar',theme:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light',device:'both',
+st:'banner',sel:null,sheet:false,more:false,done:new Set(),dis:new Set(),last:null,toast:null,ci:0,tab:'fix',showDis:false,catSet:false};
+const MON={ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+he:['בינו׳','בפבר׳','במרץ','באפר׳','במאי','ביוני','ביולי','באוג׳','בספט׳','באוק׳','בנוב׳','בדצמ׳']};
+const dt=(d,m)=>`${d} ${MON[S.lang][m]}`;
+const RUN=()=>`${dt(2,11)} · <span class="ltr">14:32</span>`;
+const usd=x=>`<span class="amt">$${x.toFixed(2)}</span>`, ils=x=>`<span class="amt">₪${x.toFixed(2)}</span>`;
+const ARR=()=>S.lang==='en'?'→':'←';
+/* ---------- copy deck (keys = ux.md §6) ---------- */
+const T={
+ar:{title:'فحص الدفاتر',checked:d=>`آخر فحص ${d}`,again:'افحص مجددًا',now:'افحص الآن',exactN:n=>`${n} تامة`,needN:n=>`${n} تحتاج إليك`,fixAll:n=>`صحّح التامة · ${n}`,exact:'تامة',possible:'محتملة',
+g:{copy:'نسخ مكررة',match:'إيصالات لمصاريف مسجّلة',unfiled:'إيصال بلا مصروف',noreceipt:'مصروف بلا إيصال',detail:'بيانات للتصحيح'},
+cause:{R1:'الملف نفسه',R2:n=>`الرقم نفسه · <span class="ltr">${n}</span>`,R5x:'بالتحويل المسجّل',R5s:'بسعر صرف تقديري',R6:'المبلغ والتاريخ نفسهما',R7a:(a,b)=>`المبلغ ${a} ${ARR()} ${b}`,R7c:'بلا فئة',R3:'لا مصروف مطابق',R4:'لا إيصال'},
+act:{R1:'احذف النسخة',R2:'سجّلهما مصروفًا واحدًا',R3:'وافق وأدرِج',R4:'أضف إيصالًا',R5:'أرفِقه بالمصروف',R6:'احذف الزائد',R7a:x=>`اعتمد ${x}`,R7c:'اختر فئة'},
+dismiss:'تجاهل',notMatch:'ليست مطابقة',undo:'تراجع',skip:'تخطَّ',
+toast:{R1:'حُذفت النسخة',R2:'سُجّلا مصروفًا واحدًا',R3:'أُدرج',R4:'أُرفق الإيصال',R5:'أُرفق بالمصروف',R6:'حُذف الزائد',R7:'صُحّح',all:n=>`صُحّحت ${n}`,undone:'تم التراجع',dismissed:'تم التجاهل',undoPart:(a,b)=>`تم التراجع عن ${a} من ${b} · ${b-a} تغيّر منذ الفحص`},
+changed:'تغيّر منذ الفحص',running:'جارٍ الفحص…',failed:'تعذّر الفحص.',retry:'حاول مجددًا',offline:'أنت غير متصل.',nothing:'لا شيء للتصحيح',
+dismissedH:n=>`المتجاهَلة · ${n}`,restore:'استعِد',more:n=>`${n} أخرى`,paidOnly:'في برامج الاشتراك المدفوعة',seePlans:'اطّلع على برامج الاشتراك',toFix:n=>`${n} للتصحيح`,
+banner:(m,n)=>`${m} مطابقة · ${n} تحتاج إليك`,view:'اعرض',receiptSide:'الإيصال',expenseSide:'المصروف',copySide:'النسخة',origSide:'الأصل',invSide:'الفاتورة',
+nav:['الرئيسية','المستحق','العملاء','المصاريف','الإيصالات','فحص الدفاتر','دفاتر العملاء','أنت'],receipts:'الإيصالات',all:'الكل',toReview:n=>`للمراجعة · ${n}`,toFixTab:n=>`للتصحيح · ${n}`,
+progress:(i,n)=>`${i} من ${n}`,clientBooks:'دفاتر العملاء',cat:'اتصالات',catL:'الفئة',close:'إغلاق',back:'رجوع',st:{rev:'للمراجعة',filed:'مُسجَّل'},upload:'ارفع إيصالات',reviewR:'مراجعة الإيصال',cats:{sw:'برمجيات',fuel:'وقود',comms:'اتصالات'},next:'التالي',allDone:'انتهى الفحص'},
+en:{title:'Books check',checked:d=>`Checked ${d}`,again:'Check again',now:'Check now',exactN:n=>`${n} exact`,needN:n=>`${n} need you`,fixAll:n=>`Fix ${n} exact`,exact:'Exact',possible:'Possible',
+g:{copy:'Copies and doubles',match:'Receipts for recorded expenses',unfiled:'Receipt with no expense',noreceipt:'Expense with no receipt',detail:'Details to fix'},
+cause:{R1:'Same file',R2:n=>`Same number · ${n}`,R5x:'By recorded conversion',R5s:'By estimated rate',R6:'Same amount and date',R7a:(a,b)=>`Amount ${a} ${ARR()} ${b}`,R7c:'No category',R3:'No matching expense',R4:'No receipt'},
+act:{R1:'Delete copy',R2:'Record as one expense',R3:'Approve',R4:'Add receipt',R5:'File onto expense',R6:'Delete the extra one',R7a:x=>`Use ${x}`,R7c:'Choose category'},
+dismiss:'Dismiss',notMatch:'Not a match',undo:'Undo',skip:'Skip',
+toast:{R1:'Copy deleted',R2:'Recorded as one expense',R3:'Approved',R4:'Receipt added',R5:'Filed',R6:'Extra one deleted',R7:'Updated',all:n=>`${n} fixed`,undone:'Undone',dismissed:'Dismissed',undoPart:(a,b)=>`Undid ${a} of ${b} · ${b-a} changed since the check`},
+changed:'Changed since the check',running:'Checking…',failed:'Couldn’t check.',retry:'Try again',offline:'You’re offline.',nothing:'Nothing to fix',
+dismissedH:n=>`Dismissed · ${n}`,restore:'Restore',more:n=>`${n} more`,paidOnly:'On paid plans',seePlans:'See plans',toFix:n=>`${n} to fix`,
+banner:(m,n)=>`${m} matched · ${n} need you`,view:'View',receiptSide:'Receipt',expenseSide:'Expense',copySide:'Copy',origSide:'Original',invSide:'Invoice',
+nav:['Home','Owed','Clients','Expenses','Receipts','Books check','Client books','You'],receipts:'Receipts',all:'All',toReview:n=>`To review · ${n}`,toFixTab:n=>`To fix · ${n}`,
+progress:(i,n)=>`${i} of ${n}`,clientBooks:'Client books',cat:'Communications',catL:'Category',close:'Close',back:'Back',st:{rev:'To review',filed:'Filed'},upload:'Upload receipts',reviewR:'Review receipt',cats:{sw:'Software',fuel:'Fuel',comms:'Communications'},next:'Next',allDone:'Check finished'},
+he:{title:'בדיקת הספרים',checked:d=>`נבדק ${d}`,again:'בדיקה חוזרת',now:'בדיקה עכשיו',exactN:n=>`${n} התאמות מדויקות`,needN:n=>`${n} לטיפול`,fixAll:n=>`תיקון המדויקות · ${n}`,exact:'מדויקת',possible:'אפשרית',
+g:{copy:'כפילויות',match:'קבלות להוצאות קיימות',unfiled:'קבלה ללא הוצאה',noreceipt:'הוצאה ללא קבלה',detail:'פרטים לתיקון'},
+cause:{R1:'אותו קובץ',R2:n=>`אותו מספר · <span class="ltr">${n}</span>`,R5x:'לפי ההמרה שנרשמה',R5s:'לפי שער משוער',R6:'אותו סכום ואותו תאריך',R7a:(a,b)=>`סכום ${a} ${ARR()} ${b}`,R7c:'ללא קטגוריה',R3:'אין הוצאה תואמת',R4:'אין קבלה'},
+act:{R1:'מחיקת העותק',R2:'רישום כהוצאה אחת',R3:'אישור',R4:'הוספת קבלה',R5:'צירוף להוצאה',R6:'מחיקת הכפולה',R7a:x=>`עדכון ל־${x}`,R7c:'בחירת קטגוריה'},
+dismiss:'התעלמות',notMatch:'אין התאמה',undo:'ביטול פעולה',skip:'דילוג',
+toast:{R1:'העותק נמחק',R2:'נרשם כהוצאה אחת',R3:'אושר',R4:'הקבלה צורפה',R5:'צורפה להוצאה',R6:'הכפולה נמחקה',R7:'עודכן',all:n=>`${n} תוקנו`,undone:'הפעולה בוטלה',dismissed:'הוסתר',undoPart:(a,b)=>`בוטלו ${a} מתוך ${b} · ${b-a} השתנו מאז הבדיקה`},
+changed:'השתנה מאז הבדיקה',running:'הבדיקה מתבצעת…',failed:'הבדיקה נכשלה.',retry:'ניסיון חוזר',offline:'אין חיבור לאינטרנט.',nothing:'אין מה לתקן',
+dismissedH:n=>`הוסתרו · ${n}`,restore:'שחזור',more:n=>`עוד ${n}`,paidOnly:'במסלולים בתשלום',seePlans:'צפייה במסלולים',toFix:n=>`${n} לתיקון`,
+banner:(m,n)=>`${m} הותאמו · ${n} לטיפול`,view:'צפייה',receiptSide:'קבלה',expenseSide:'הוצאה',copySide:'עותק',origSide:'מקור',invSide:'חשבונית',
+nav:['ראשי','לגבייה','לקוחות','הוצאות','קבלות','בדיקת הספרים','ספרי לקוחות','החשבון'],receipts:'קבלות',all:'הכול',toReview:n=>`לבדיקה · ${n}`,toFixTab:n=>`לתיקון · ${n}`,
+progress:(i,n)=>`${i} מתוך ${n}`,clientBooks:'ספרי לקוחות',cat:'תקשורת',catL:'קטגוריה',close:'סגירה',back:'חזרה',st:{rev:'לבדיקה',filed:'נרשמה'},upload:'העלאת קבלות',reviewR:'בדיקת קבלה',cats:{sw:'תוכנה',fuel:'דלק',comms:'תקשורת'},next:'הבא',allDone:'הבדיקה הסתיימה'}};
+const L=()=>T[S.lang];
+const PROFILE='نال للبرمجيات';
+/* ---------- seeded findings: Basel's نال batch, 2 Dec 2026 ---------- */
+const F=[];
+const R5=[[2569310412,41.36,30,9],[2571188203,38.12,3,10],[2571553019,52.90,4,10],[2572004418,12.80,6,10],[2572214470,7.45,7,10],[2572530981,64.20,9,10],[2572888412,41.36,10,10],[2573011245,29.99,12,10],[2573299870,18.04,13,10],[2573518822,55.10,16,10],[2573702201,33.33,18,10],[2573990045,9.87,20,10],[2574210378,71.40,23,10],[2574455019,26.15,25,10],[2574601130,47.62,27,10],[2574883302,19.30,28,10],[2575012947,22.08,29,10]];
+R5.forEach((r,i)=>{const ex=i<14;const rate=ex?3.7184:(3.70+i*0.004);const il=+(r[1]*rate).toFixed(2);
+ F.push({id:'m'+i,g:'match',r:'R5',ex,cause:ex?'R5x':'R5s',rc:{v:'AWS',file:`AWS-Invoice-${r[0]}.pdf`,d:r[2],m:r[3],u:r[1]},xp:{v:'AWS',d:ex?r[2]:Math.min(30,r[2]+1),m:r[3],i:ex?+(r[1]*3.7184).toFixed(2):+(il+0.6).toFixed(2),u:ex?r[1]:null}})});
+F.unshift({id:'c1',g:'copy',r:'R1',ex:true,cause:'R1',rc:{v:'AWS',file:'AWS-Invoice-2569310412 (1).pdf',d:30,m:9,u:41.36},orig:{v:'AWS',file:'AWS-Invoice-2569310412.pdf',d:30,m:9,u:41.36}},
+ {id:'c2',g:'copy',r:'R1',ex:true,cause:'R1',rc:{v:'AWS',file:'AWS-Invoice-2572888412 (1).pdf',d:10,m:10,u:41.36},orig:{v:'AWS',file:'AWS-Invoice-2572888412.pdf',d:10,m:10,u:41.36}},
+ {id:'d1',g:'copy',r:'R6',ex:false,cause:'R6',xp:{v:'AWS',d:5,m:10,i:187.40,u:50.40,rcp:true},xp2:{v:'AWS',d:5,m:10,i:187.40,u:50.40}});
+const mi=F.findIndex(f=>f.g==='match');
+F.splice(mi,0,{id:'p1',g:'match',r:'R2',ex:true,cause:'R2',num:'UESWCH-00020',rc:{v:'Netlify',file:'Receipt-UESWCH-00020.pdf',d:18,m:10,u:9},inv:{v:'Netlify',file:'Invoice-UESWCH-00020.pdf',d:18,m:10,u:9}});
+F.push({id:'u1',g:'unfiled',r:'R3',ex:false,cause:'R3',rc:{v:'AWS',file:'AWS-Invoice-2575230016.pdf',d:1,m:11,u:3.12}},
+ {id:'n1',g:'noreceipt',r:'R4',ex:false,cause:'R4',xp:{v:'AWS',d:28,m:9,i:96.20,u:25.87}},
+ {id:'n2',g:'noreceipt',r:'R4',ex:false,cause:'R4',xp:{v:'AWS',d:2,m:10,i:44.65,u:12.01}},
+ {id:'n3',g:'noreceipt',r:'R4',ex:false,cause:'R4',xp:{v:'Bezeq',d:10,m:10,i:119.90}},
+ {id:'n4',g:'noreceipt',r:'R4',ex:false,cause:'R4',xp:{v:'Paz',d:21,m:10,i:312.40}},
+ {id:'q1',g:'detail',r:'R7',sub:'a',ex:false,cause:'R7a',xp:{v:'AWS',d:14,m:9,i:153.00},rc:{v:'AWS',file:'AWS-Invoice-2566120734.pdf',d:14,m:9,i:153.03}},
+ {id:'q2',g:'detail',r:'R7',sub:'c',ex:false,cause:'R7c',xp:{v:'Partner',d:15,m:10,i:89.00}});
+const GORD=['copy','match','unfiled','noreceipt','detail'];
+const vis=()=>F.filter(f=>!S.done.has(f.id)&&!S.dis.has(f.id));
+const exL=()=>vis().filter(f=>f.ex), needL=()=>vis().filter(f=>!f.ex);
+const byId=id=>F.find(f=>f.id===id);
+const OFF=()=>S.st==='offline';
+/* ---------- finding pieces ---------- */
+function chip(f){return f.ex?`<span class="chip ex">${L().exact}</span>`:`<span class="chip po">${L().possible}</span>`}
+function cause(f){const c=L().cause;if(f.cause==='R2')return c.R2(f.num);if(f.cause==='R7a')return c.R7a(ils(153.00),ils(153.03));return c[f.cause]}
+function actLabel(f){const a=L().act;if(f.r==='R7')return f.sub==='a'?a.R7a(ils(153.03)):a.R7c;return a[f.r]}
+function disLabel(f){return f.r==='R5'||f.r==='R2'||f.r==='R6'?L().notMatch:L().dismiss}
+const isChanged=f=>S.st==='changed'&&f.id==='m14';
+function rcLine(x){return x?`<div class="side1"><div class="t">${x.v} · ${x.u!=null?usd(x.u):ils(x.i)}</div><div class="s"><span>${dt(x.d,x.m)}</span><span class="ltr" style="overflow-wrap:anywhere">${x.file}</span></div></div>`:''}
+function xpLine(x){return x?`<div class="side1"><div class="t">${x.v} · ${ils(x.i)}${x.u?` <span class="muted">(${usd(x.u)})</span>`:''}</div><div class="s"><span>${dt(x.d,x.m)}</span>${S.catSet&&x.v==='Partner'?`<span>${L().cat}</span>`:''}</div></div>`:''}
+function sides(f){const l=L();
+ if(f.r==='R1')return[rcLine(f.rc),rcLine(f.orig)];
+ if(f.r==='R2')return[rcLine(f.inv),rcLine(f.rc)];
+ if(f.r==='R3')return[rcLine(f.rc),`<span class="none">${l.cause.R3}</span>`];
+ if(f.r==='R4')return[`<span class="none">${l.cause.R4}</span>`,xpLine(f.xp)];
+ if(f.r==='R6')return[xpLine(f.xp),xpLine(f.xp2)];
+ if(f.r==='R7'&&f.sub==='c')return[xpLine(f.xp),''];
+ return[rcLine(f.rc),xpLine(f.xp)]}
+function primaryBtn(f,cls){const off=OFF()||isChanged(f);return `<button class="btn ${cls||'web'}" data-act="apply" data-id="${f.id}" ${off?'disabled':''}>${actLabel(f)}</button>`}
+function disBtn(f,cls){return `<button class="btn ghost ${cls||'web'}" data-act="dismiss" data-id="${f.id}" ${OFF()?'disabled':''}>${disLabel(f)}</button>`}
+/* full comparison (detail pane / sheet / session card) */
+function catOf(x){const c=L().cats;if(x.v==='Partner')return S.catSet?L().cat:'<span class="diff">—</span>';return x.v==='Paz'?c.fuel:x.v==='Bezeq'?c.comms:c.sw}
+function docBox(label,x,kind,hl){if(!x)return `<div class="doc empty">${label}</div>`;
+ const amt=x.u!=null&&kind!=='xp'?usd(x.u):ils(x.i);
+ return `<div class="doc"><div class="lb"><span>${label}</span>${kind==='xp'?'<span class="ico">expense</span>':'<span class="ico">receipt</span>'}</div><div class="v">${x.v} · <span class="${hl?'diff':''}">${kind==='xp'?ils(x.i):amt}</span>${kind==='xp'&&x.u?` <span class="muted">${usd(x.u)}</span>`:''}</div><div class="f">${dt(x.d,x.m)}</div>${x.file?`<div class="f ltr">${x.file}</div>`:''}${kind==='xp'?`<div class="f">${L().catL}: ${catOf(x)}</div>`:`<div class="paper">${x.v==='AWS'?'Amazon Web Services EMEA SARL<br>Invoice '+(x.file||'').replace(/\D/g,'').slice(0,10)+'<br>Total USD '+(x.u!=null?x.u.toFixed(2):'')+(x.i?'Total ILS '+x.i.toFixed(2):''):'Netlify, Inc.<br>'+(x.file||'').replace('.pdf','')+'<br>Amount paid $9.00'}</div>`}</div>`}
+function compare(f,stack){const l=L();let a,b,la,lb;
+ if(f.r==='R1'){a=docBox(l.copySide,f.rc,'rc');b=docBox(l.origSide,f.orig,'rc')}
+ else if(f.r==='R2'){a=docBox(l.invSide,f.inv,'rc');b=docBox(l.receiptSide,f.rc,'rc')}
+ else if(f.r==='R3'){a=docBox(l.receiptSide,f.rc,'rc');b=docBox(l.cause.R3,null)}
+ else if(f.r==='R4'){a=docBox(l.cause.R4,null);b=docBox(l.expenseSide,f.xp,'xp')}
+ else if(f.r==='R6'){a=docBox(l.expenseSide,f.xp,'xp');b=docBox(l.expenseSide,f.xp2,'xp')}
+ else if(f.r==='R7'&&f.sub==='c'){a=docBox(l.expenseSide,f.xp,'xp');b=''}
+ else if(f.r==='R7'){a=docBox(l.expenseSide,f.xp,'xp',true);b=docBox(l.receiptSide,f.rc,'rc',true)}
+ else{a=docBox(l.receiptSide,f.rc,'rc');b=docBox(l.expenseSide,f.xp,'xp')}
+ return `<div class="cmp ${stack||!b?'stack':''}">${a}${b}</div><div class="s muted" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${chip(f)}<span>${cause(f)}</span>${isChanged(f)?`<span class="chip bad">${l.changed}</span>`:''}</div>`}
+function compactRow(f,phone){const [a,b]=sides(f);const sel=S.sel===f.id&&!phone;
+ if(phone){const x=f.rc||f.xp||f.inv;return `<div class="row" data-act="pick" data-id="${f.id}"><div class="m"><div class="t">${x.v} · ${x.u!=null&&f.r!=='R4'&&f.r!=='R6'?usd(x.u):ils(x.i)}</div><div class="s">${chip(f)}<span>${dt(x.d,x.m)}</span><span>${cause(f)}</span>${isChanged(f)?`<span class="chip bad">${L().changed}</span>`:''}</div></div><span class="chev"></span></div>`}
+ return `<div class="row ${sel?'sel':''}" data-act="pick" data-id="${f.id}"><div class="pair"><div>${a}</div><div class="arw">${b!==''?'⟷':''}</div><div>${b}</div></div><div class="acts">${isChanged(f)?`<span class="chip bad">${L().changed}</span><button class="btn line web" data-act="rerun">${L().again}</button>`:primaryBtn(f)}</div></div>`}
+function groupBlock(g,list,phone,limit){const l=L();if(!list.length)return'';
+ const ex=list.filter(f=>f.ex),ne=list.filter(f=>!f.ex);
+ let rows=[...ne,...ex];let more='';
+ if(limit&&!S.more&&ex.length>3){rows=[...ne,...ex.slice(0,3)];more=`<div class="row" data-act="more"><span class="muted">+ ${l.more(ex.length-3)}</span></div>`}
+ return `<div class="h"><span>${l.g[g]} · ${list.length}</span>${ex.length&&ne.length?`<span>${l.exactN(ex.length)}</span>`:''}</div><div class="rows">${rows.map(f=>compactRow(f,phone)).join('')}${more}</div>`}
+function groupsAll(phone,limit){return GORD.map(g=>groupBlock(g,vis().filter(f=>f.g===g),phone,limit)).join('')}
+function dismissedBlock(){const l=L();const d=F.filter(f=>S.dis.has(f.id));if(!d.length)return'';
+ return `<div class="h"><span>${l.dismissedH(d.length)}</span></div><div class="rows">${d.map(f=>{const x=f.rc||f.xp;return `<div class="row"><div class="m"><div class="t">${x.v} · ${dt(x.d,x.m)}</div><div class="s">${cause(f)}</div></div><button class="btn ghost web" data-act="restore" data-id="${f.id}">${l.restore}</button></div>`}).join('')}</div>`}
+function summary(phone){const l=L();const e=exL().length,n=needL().length;
+ return `<div class="strip"><div class="tx">${e?`<span class="chip ex">${l.exactN(e)}</span>`:''}<span class="chip po">${l.needN(n)}</span></div>${e&&!phone?`<button class="btn web" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(e)}</button>`:''}</div>`}
+function toastHTML(){return S.toast?`<div class="toast" role="status"><span>${S.toast[0]}</span>${S.toast[1]?`<button data-act="undo">${S.toast[1]}</button>`:''}</div>`:''}
+/* ---------- shared state bodies ---------- */
+const PH=(id,txt,w,h)=>`<div class="ph" style="width:${w}px;height:${h}px">${id}<br>${txt}<br>${w}×${h}</div>`;
+function stateBody(phone){const l=L(),st=S.st;const w=phone?200:220;
+ if(st==='first')return `<div class="center">${PH('D3','first-run illustration',w,w*0.75|0)}<h2>${l.title}</h2><button class="btn" data-act="run">${l.now}</button></div>`;
+ if(st==='running')return `<div class="center">${PH('D5','motion: check running → findings settle',w,w*0.75|0)}<div class="muted"><span class="spin"></span> ${l.running}</div></div><div>${[1,2,3].map(()=>`<div class="sk" style="width:40%"></div><div class="rows" style="padding:8px 14px"><div class="sk" style="width:80%"></div><div class="sk" style="width:60%"></div></div>`).join('')}</div>`;
+ if(st==='empty')return `<div class="center">${PH('D2','“nothing to fix” illustration',w,w*0.75|0)}<h2>${l.nothing}</h2><div class="muted">${l.checked(RUN())}</div><button class="btn ghost" data-act="rerun">${l.again}</button></div>${dismissedBlock()}`;
+ if(st==='error')return `<div class="center"><span class="ico" style="width:40px;height:40px">error</span><h2>${l.failed}</h2><button class="btn" data-act="rerun">${l.retry}</button></div>`;
+ if(st==='starter'){const c=g=>F.filter(f=>f.g===g).length;return `<div class="strip" style="margin-bottom:12px"><div class="tx"><b>${l.toFix(F.length)}</b><span class="chip lav">${l.paidOnly}</span></div><button class="btn ${phone?'':'web'}" data-act="plans">${l.seePlans}</button></div><div class="rows">${GORD.map(g=>`<div class="row" style="cursor:default"><div class="m"><div class="t">${l.g[g]}</div></div><b class="amt">${c(g)}</b></div>`).join('')}</div>`}
+ return null}
+function afterNoFindings(){if(['report','offline','changed','acct','banner'].includes(S.st)&&vis().length===0){return true}return false}
+/* ---------- portal chrome ---------- */
+function side(cur,withCheck){const l=L();const items=l.nav.map((n,i)=>({n,i})).filter(x=>withCheck||x.i!==5);
+ const cnt=needL().length;return `<nav class="side"><div class="wm">MTB3A</div><div class="pf">${PROFILE}</div>${items.map(x=>`<a class="${x.i===cur?'cur':''}" ${x.i===5?'data-act="openA"':x.i===4?'data-act="toReceipts"':''}>${x.i===5?'<span style="display:flex;gap:6px;align-items:center"><span class="ico">D4</span>'+x.n+'</span>':x.n}${x.i===5&&S.st!=='starter'&&cnt&&!['first','running','empty','error'].includes(S.st)?`<span class="n">${cnt}</span>`:''}</a>`).join('')}</nav>`}
+function wrapP(cur,inner,withCheck){return `<div style="display:flex;height:100%">${side(cur,withCheck)}<div class="main">${OFF()?`<div class="offl">${L().offline}</div>`:''}${inner}${toastHTML()}</div></div>`}
+function receiptsHead(){const l=L();return `<div class="hrow"><h1>${S.st==='acct'?`${l.clientBooks} › <span dir="auto">${PROFILE}</span> › `:''}${l.receipts}</h1><button class="btn web">${l.upload}</button></div>`}
+function bannerP(){const l=L();return `<div class="banner" data-act="openFromBanner"><div class="tx"><span class="ico">D4</span><b>${l.banner(17,11)}</b></div><button class="btn web soft">${l.view} <span class="chev"></span></button></div>`}
+function receiptGallery(){const l=L();const rs=[['AWS','AWS-Invoice-2575230016.pdf',1,11,3.12],['AWS','AWS-Invoice-2575012947.pdf',29,10,22.08],['Netlify','Receipt-UESWCH-00020.pdf',18,10,9],['Netlify','Invoice-UESWCH-00020.pdf',18,10,9],['AWS','AWS-Invoice-2569310412 (1).pdf',30,9,41.36],['AWS','AWS-Invoice-2569310412.pdf',30,9,41.36]];
+ return `<div class="h"><span>${l.toReview(22)}</span></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${rs.map(r=>`<div class="card" style="padding:10px"><div class="paper" style="height:70px;margin:0 0 8px">${r[1]}</div><b>${r[0]}</b> · ${usd(r[4])}<div class="muted">${dt(r[2],r[3])} · <span class="chip po">${l.st.rev}</span></div></div>`).join('')}</div>`}
+/* phone chrome */
+function phoneShell(title,body,o={}){const l=L();return `<div class="ps"><div class="sbar"></div><div class="pt ${o.big?'big':''}">${o.back?`<button class="bk" data-act="${o.back}"><span class="chev" style="transform:scaleX(-1)"></span> ${l.back}</button>`:''}<h2>${title}</h2>${o.right||''}</div>${OFF()?`<div style="padding:0 16px"><div class="offl">${l.offline}</div></div>`:''}<div class="pb">${body}</div>${o.foot?`<div class="pfoot">${o.foot}</div>`:''}${toastHTML()}${o.sheet||''}</div>`}
+function phoneReceipts(o={}){const l=L();const rs=[['AWS',1,11,3.12],['AWS',29,10,22.08],['Netlify',18,10,9],['Netlify',18,10,9],['AWS',30,9,41.36],['AWS',30,9,41.36]];
+ return `${o.banner?`<div class="banner" data-act="openFromBanner" style="margin-bottom:12px"><div class="tx"><span class="ico">D4</span><span>${l.banner(17,11)}</span></div><span class="chev"></span></div>`:''}<div class="rows">${rs.map(r=>`<div class="row"><div class="ph" style="width:44px;height:56px;margin:0;font-size:8px">pdf</div><div class="m"><div class="t">${r[0]} · ${usd(r[3])}</div><div class="s">${dt(r[1],r[2])} · <span class="chip po">${l.st.rev}</span></div></div><span class="chev"></span></div>`).join('')}</div>`}
+function phoneSheet(f,extra){const l=L();if(!f)return'';
+ return `<div class="dim" data-act="closeSheet"></div><div class="sheet"><div class="grab"></div><div class="shh"><h3>${l.g[f.g]}</h3><button class="xbtn" data-act="closeSheet" aria-label="${l.close}">✕</button></div><div class="shb">${compare(f,true)}<div style="display:grid;gap:8px;margin-top:14px">${isChanged(f)?`<button class="btn block" data-act="rerun">${l.again}</button>`:primaryBtn(f,'block')}${disBtn(f,'block')}</div>${extra||''}</div></div>`}
+/* ========== ALTERNATIVE A · the report ========== */
+function A_portal(){const l=L(),st=S.st;
+ if(st==='banner')return wrapP(4,receiptsHead()+bannerP()+receiptGallery(),true);
+ const head=`<div class="hrow"><div><h1>${st==='acct'?`<span class="muted" style="font-size:16px">${l.clientBooks} › ${PROFILE} ›</span> `:''}${l.title}</h1>${['first','running'].includes(st)?'':`<div class="muted">${l.checked(RUN())}</div>`}</div>${['first','running','starter'].includes(st)?'':`<button class="btn line web" data-act="rerun" ${OFF()?'disabled':''}>${l.again}</button>`}</div>`;
+ const sb=stateBody(false);if(sb)return wrapP(st==='acct'?6:5,head+`<div style="max-width:760px">${sb}</div>`,true);
+ if(afterNoFindings())return wrapP(5,head+`<div style="max-width:760px">${(S.st='empty',stateBody(false))}</div>`,true);
+ const f=byId(S.sel)&&vis().includes(byId(S.sel))?byId(S.sel):needL()[0]||exL()[0];
+ return wrapP(st==='acct'?6:5,head+`<div class="cols"><div class="l">${summary(false)}${groupsAll(false,true)}${dismissedBlock()}</div><div class="r"><div class="card">${f?`<div class="h" style="margin-top:0"><span>${l.g[f.g]}</span></div>${compare(f)}<div class="actbar">${disBtn(f)}${isChanged(f)?`<button class="btn web" data-act="rerun">${l.again}</button>`:primaryBtn(f)}</div>`:''}</div></div></div>`,true)}
+function A_phone(){const l=L(),st=S.st;
+ if(st==='banner')return phoneShell(l.receipts,phoneReceipts({banner:true}),{big:true});
+ const sb=stateBody(true);
+ if(sb)return phoneShell(l.title,sb,{back:'toReceipts'});
+ if(afterNoFindings()){S.st='empty';return phoneShell(l.title,stateBody(true),{back:'toReceipts'})}
+ const e=exL().length;
+ const body=`<div class="muted" style="margin-bottom:10px">${l.checked(RUN())}</div>${summary(true)}${groupsAll(true,true)}${dismissedBlock()}`;
+ return phoneShell(l.title,body,{back:'toReceipts',right:`<button class="bk" data-act="rerun" ${OFF()?'disabled':''}>${l.again}</button>`,foot:e?`<button class="btn block" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(e)}</button>`:'',sheet:S.sheet?phoneSheet(byId(S.sel)):''})}
+/* ========== ALTERNATIVE B · in the receipts library ========== */
+function B_lane(phone){const l=L();const tot=vis().length;
+ return phone?`<div class="segp"><span class="${S.tab==='rev'?'cur':''}" data-act="tab" data-v="rev">${l.toReview(1)}</span><span class="${S.tab==='fix'?'cur':''}" data-act="tab" data-v="fix">${l.toFixTab(tot)}</span></div>`
+ :`<div class="tabs2"><span>${l.all}</span><span class="${S.tab==='rev'?'cur':''}" data-act="tab" data-v="rev">${l.toReview(1)}</span><span class="${S.tab==='fix'?'cur':''}" data-act="tab" data-v="fix">${l.toFixTab(tot)}</span></div>`}
+function B_list(phone){const l=L();
+ const chips=`<div class="tabs2" style="margin:0 0 10px">${GORD.map(g=>{const n=vis().filter(f=>f.g===g).length;return n?`<span>${l.g[g]} · ${n}</span>`:''}).join('')}</div>`;
+ const rows=[...needL(),...exL()];
+ const rowsH=rows.map(f=>{const x=f.rc||f.xp||f.inv;const isX=!f.rc&&!f.inv;return `<div class="row ${S.sel===f.id&&!phone?'sel':''}" data-act="pick" data-id="${f.id}">${phone?`<div class="ph" style="width:44px;height:56px;margin:0;font-size:8px">${isX?'exp':'pdf'}</div>`:`<span class="ico">${isX?'expense':'receipt'}</span>`}<div class="m"><div class="t">${x.v} · ${x.u!=null&&!isX?usd(x.u):ils(x.i)}</div><div class="s">${chip(f)}<span>${cause(f)}</span>${phone?'':`<span>${dt(x.d,x.m)}</span>`}${isChanged(f)?`<span class="chip bad">${l.changed}</span>`:''}</div></div>${phone?'<span class="chev"></span>':`<span class="muted">${dt(x.d,x.m)}</span>`}</div>`}).join('');
+ return `${phone?'':chips}<div class="rows tbl">${rowsH}</div>${dismissedBlock()}`}
+function B_portal(){const l=L(),st=S.st;
+ if(st==='banner')return wrapP(4,receiptsHead()+bannerP()+receiptGallery(),false);
+ const head=receiptsHead()+B_lane(false);
+ if(S.tab==='rev')return wrapP(4,head+receiptGallery(),false);
+ const sb=stateBody(false);
+ if(sb)return wrapP(4,head+`<div style="max-width:760px">${sb}</div>`,false);
+ if(afterNoFindings()){S.st='empty';return wrapP(4,head+`<div style="max-width:760px">${stateBody(false)}</div>`,false)}
+ const e=exL().length;const f=S.sel&&vis().includes(byId(S.sel))?byId(S.sel):null;
+ const strip=`<div class="strip" style="margin-bottom:12px"><div class="tx"><span class="muted">${l.checked(RUN())}</span>${e?`<span class="chip ex">${l.exactN(e)}</span>`:''}<span class="chip po">${l.needN(needL().length)}</span></div><div style="display:flex;gap:6px"><button class="btn line web" data-act="rerun" ${OFF()?'disabled':''}>${l.again}</button>${e?`<button class="btn web" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(e)}</button>`:''}</div></div>`;
+ const drawer=f?`<div class="drawer"><div class="dh"><h3>${f.rc||f.inv?l.reviewR:l.expenseSide}</h3><button class="xbtn" data-act="closeSheet">✕</button></div><div class="db">${compare(f)}<div class="actbar">${disBtn(f)}${isChanged(f)?`<button class="btn web" data-act="rerun">${l.again}</button>`:primaryBtn(f)}</div></div></div>`:'';
+ return wrapP(4,head+`<div style="max-width:820px">${strip}${B_list(false)}</div>${drawer}`,false)}
+function B_phone(){const l=L(),st=S.st;
+ if(st==='banner')return phoneShell(l.receipts,phoneReceipts({banner:true}),{big:true});
+ const top=B_lane(true);
+ if(S.tab==='rev')return phoneShell(l.receipts,top+phoneReceipts(),{big:true});
+ const sb=stateBody(true);
+ if(sb)return phoneShell(l.receipts,top+sb,{big:true});
+ if(afterNoFindings()){S.st='empty';return phoneShell(l.receipts,top+stateBody(true),{big:true})}
+ const e=exL().length;
+ return phoneShell(l.receipts,top+`<div class="muted" style="margin-bottom:8px">${l.checked(RUN())}</div>`+B_list(true),{big:true,foot:e?`<button class="btn block" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(e)}</button>`:'',sheet:S.sheet?phoneSheet(byId(S.sel)):''})}
+/* ========== ALTERNATIVE C · one at a time ========== */
+function C_queue(){const q=[];if(exL().length)q.push('EX');needL().forEach(f=>q.push(f.id));return q}
+function C_card(phone){const l=L();const q=C_queue();if(S.ci>=q.length)S.ci=Math.max(0,q.length-1);const cur=q[S.ci];
+ if(cur==='EX'){const ex=exL();return `<div class="cardin" key="${S.ci}"><div class="h" style="margin-top:0"><span>${l.exactN(ex.length)}</span></div><div class="rows">${ex.slice(0,phone?5:6).map(f=>{const [a,b]=sides(f);return phone?`<div class="row" style="cursor:default"><div class="m"><div class="t">${(f.rc||f.inv).v} · ${usd((f.rc||f.inv).u)}</div><div class="s"><span>${cause(f)}</span></div></div></div>`:`<div class="row" style="cursor:default"><div class="pair"><div>${a}</div><div class="arw">⟷</div><div>${b}</div></div></div>`}).join('')}${ex.length>(phone?5:6)?`<div class="row" style="cursor:default"><span class="muted">+ ${l.more(ex.length-(phone?5:6))}</span></div>`:''}</div>${phone?'':`<div class="actbar"><button class="btn ghost web" data-act="skip">${l.skip}</button><button class="btn web" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(ex.length)}</button></div>`}</div>`}
+ const f=byId(cur);return `<div class="cardin" key="${cur}"><div class="h" style="margin-top:0"><span>${l.g[f.g]}</span></div>${compare(f,phone)}${phone?'':`<div class="actbar"><button class="btn ghost web" data-act="skip">${l.skip}</button>${disBtn(f)}${isChanged(f)?`<button class="btn web" data-act="rerun">${l.again}</button>`:primaryBtn(f)}</div>`}</div>`}
+function C_footPhone(){const l=L();const q=C_queue();const cur=q[S.ci];
+ if(cur==='EX')return `<div style="display:grid;gap:8px"><button class="btn block" data-act="fixall" ${OFF()?'disabled':''}>${l.fixAll(exL().length)}</button><button class="btn ghost block" data-act="skip">${l.skip}</button></div>`;
+ const f=byId(cur);return `<div style="display:grid;gap:8px">${isChanged(f)?`<button class="btn block" data-act="rerun">${l.again}</button>`:primaryBtn(f,'block')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${disBtn(f,'')}<button class="btn ghost" data-act="skip">${l.skip}</button></div></div>`}
+function C_portal(){const l=L(),st=S.st;
+ if(st==='banner')return wrapP(4,receiptsHead()+bannerP()+receiptGallery(),false);
+ const sb=stateBody(false);const q=C_queue();
+ const head=`<div class="hrow"><div><h1>${st==='acct'?`<span class="muted" style="font-size:16px">${l.clientBooks} › ${PROFILE} ›</span> `:''}${l.title}</h1>${['first','running'].includes(st)?'':`<div class="muted">${l.checked(RUN())}</div>`}</div><button class="xbtn" data-act="toReceipts" aria-label="${l.close}">✕</button></div>`;
+ if(sb)return wrapP(4,`<div class="big">${head}${sb}</div>`,false);
+ if(afterNoFindings()||!q.length){S.st='empty';return wrapP(4,`<div class="big">${head}${stateBody(false)}</div>`,false)}
+ const n=q.length;const pct=Math.round((S.ci)/Math.max(1,n)*100);
+ const rail=`<div class="rail">${GORD.map(g=>{const c=vis().filter(f=>f.g===g&&!f.ex).length;const first=q.findIndex(id=>id!=='EX'&&byId(id).g===g);return c?`<a class="${first>=0&&q[S.ci]!=='EX'&&byId(q[S.ci]).g===g?'cur':''}" data-act="jump" data-i="${first}"><span>${l.g[g]}</span><span>${c}</span></a>`:''}).join('')}${exL().length?`<a class="${q[S.ci]==='EX'?'cur':''}" data-act="jump" data-i="0"><span>${l.exactN(exL().length)}</span></a>`:''}</div>`;
+ return wrapP(4,`<div class="big">${head}<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><div class="prog" style="flex:1"><i style="width:${pct}%"></i></div><span class="muted">${l.progress(S.ci+1,n)}</span></div><div style="display:flex;gap:22px;align-items:flex-start"><div style="width:220px;flex:none">${rail}</div><div class="card" style="flex:1;min-width:0">${C_card(false)}</div></div>${dismissedBlock()}</div>`,false)}
+function C_phone(){const l=L(),st=S.st;
+ if(st==='banner')return phoneShell(l.receipts,phoneReceipts({banner:true}),{big:true});
+ const sb=stateBody(true);const q=C_queue();
+ const close=`<button class="xbtn" data-act="toReceipts" aria-label="${l.close}">✕</button>`;
+ if(sb)return phoneShell(l.title,sb,{right:close});
+ if(afterNoFindings()||!q.length){S.st='empty';return phoneShell(l.title,stateBody(true),{right:close})}
+ const n=q.length;
+ return phoneShell(l.title,`<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div class="prog" style="flex:1"><i style="width:${Math.round(S.ci/Math.max(1,n)*100)}%"></i></div><span class="muted">${l.progress(S.ci+1,n)}</span></div>${C_card(true)}`,{right:close,foot:C_footPhone()})}
+/* ---------- alt meta ---------- */
+const ALT={
+A:{name:'A · The report',thesis:'One named place: every finding grouped by kind, worst first, with Fix all on top and the pair side by side.',best:'Before the accountant and the 100th time: one list to scan, a count in the nav, month close (MUT-971) can deep-link to it.',costs:'A new nav item and a new phone screen; a long list after a big batch until Fix all runs.',learns:'Google Password Checkup (fixed categories, severity order, restorable dismiss) + Dext Data Health (one check page) + Expensify (name the cause).'},
+B:{name:'B · In the receipts',thesis:'No new place: a “To fix” lane beside “To review” in the receipts library; each finding is a row with a chip, opened in the existing review drawer/sheet.',best:'Right after a batch: the person is already in Receipts; least new IA; MUT-1053/1054 flags live in the same drawer.',costs:'Expense-side findings (no receipt, doubles, missing category) sit in a receipts screen; no single “before the accountant” place; Receipts gets busier.',learns:'QuickBooks “For review” + Dext amber-circle duplicate flag in the Inbox + Expensify violations on the item.'},
+C:{name:'C · One at a time',thesis:'A guided session: the exact matches as one first card with Fix all, then one finding per card, Skip / Not a match / fix, until done.',best:'Phone and first time: one decision per screen, thumb-reach buttons, nothing to scan.',costs:'Slow for the 100th time and for an accountant scanning 30 items; no overview; leaving mid-way needs resume.',learns:'Apple Photos Duplicates (show the pair before the tap, merge one set at a time) + Password Checkup walk-through.'}};
+const NOTES={banner:'Entry: batch of ≥3 finished reading → banner on Receipts (portal) / Receipts screen (phone). Tap it.',report:'Main view. Click a row (portal) / tap (phone) → pair + fix. Fix all exact → one Undo. Dismiss / Not a match → Dismissed list with Restore.',
+first:'Never run on this profile (paid). One button.',running:'Run in progress (D5 motion slot). Views never compute; server run < 3 s on 5,000 expenses.',empty:'Nothing left to fix, with last run time. Dismissed list stays reachable.',error:'Run failed. Retry.',
+offline:'Last report readable; every action disabled until back online.',starter:'Starter (free) and trial: counts per kind + See plans. The server sends no details.',changed:'Data changed since the run (m14 AWS expense edited): apply refused; row says so and offers Check again.',
+acct:'Accountant with a grant, on the client profile نال للبرمجيات (Client books). Same report; acts when the client plan is paid.',undoPart:'Undo after Fix all where 1 of 17 changed since: partial undo is reported, nothing silent.'};
+const G=[['Main flow',[['banner','1 Batch banner'],['report','2 Report / lane / session']]],['States',[['first','First run'],['running','Running'],['empty','Nothing to fix'],['error','Error'],['offline','Offline'],['starter','Starter teaser'],['changed','Changed since check'],['undoPart','Partial undo'],['acct','Accountant on client']]],['Reset',[['reset','Reset seeded data']]]];
+const SIZE={portal:[1280,800],phone:[390,844]};
+/* ---------- render ---------- */
+function devHTML(kind){const A=S.alt;return kind==='phone'?(A==='A'?A_phone():A==='B'?B_phone():C_phone()):(A==='A'?A_portal():A==='B'?B_portal():C_portal())}
+function render(){const l=L();const de=document.documentElement;de.lang=S.lang;de.dir=S.lang==='en'?'ltr':'rtl';de.dataset.theme=S.theme;
+ for(const id of['alt','lang','theme','device'])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
+ document.getElementById('ttl').textContent=l.title;
+ document.getElementById('groups').innerHTML=G.map(g=>`<div class="grp"><b>${g[0]}</b>${g[1].map(s=>`<button data-state="${s[0]}" aria-pressed="${s[0]===S.st}">${s[1]}</button>`).join('')}</div>`).join('');
+ const m=ALT[S.alt];
+ document.getElementById('info').innerHTML=`<b>${m.name}</b>${S.alt==='A'?' <span class="rec">Recommended</span>':''} — ${m.thesis}<br><b>Best at:</b> ${m.best}<br><b>Costs:</b> ${m.costs}<br><b>Learns from:</b> ${m.learns}<br><b>This state:</b> ${NOTES[S.st]||NOTES.report} <span>Dashed boxes = Claude Design items (D2 empty, D3 first run, D4 entry icon, D5 run motion; D1 hero is landing/store only). Seed: profile نال للبرمجيات, batch 2 Dec 2026: 22 PDFs, 17 exact, 11 need you.</span>`;
+ const kinds=S.device==='both'?['portal','phone']:[S.device];const stage=document.getElementById('stage');const st0=S.st;
+ const avail=Math.max(320,stage.clientWidth-32);
+ stage.innerHTML=kinds.map(k=>{const [w,h]=SIZE[k];const bw=k==='phone'?20:2;let kk=Math.min(1,avail/(w+bw));if(S.device==='both'&&k==='portal'&&avail>1100)kk=Math.min(1,(avail-440)/(w+bw));
+  const html=devHTML(k);S.st=st0;return `<div class="slot" style="width:${(w+bw)*kk}px"><div class="cap">${k==='portal'?'Portal desktop 1280×800':'Phone 390×844 pt (Flutter)'}</div><div class="scaler" style="transform:scale(${kk});width:${w+bw}px;height:${(h+bw)*kk}px"><div class="dev ${k==='phone'?'phone':'web'}" style="width:${w+bw}px;height:${h+bw}px">${html}</div></div></div>`}).join('');}
+function reset(){S.done=new Set();S.dis=new Set();S.last=null;S.toast=null;S.sel=null;S.sheet=false;S.more=false;S.ci=0;S.tab='fix';S.catSet=false}
+function go(s){if(s==='reset'){reset();s='banner'}S.toast=null;S.sheet=false;
+ if(s==='undoPart'){reset();exL().forEach(f=>S.done.add(f.id));S.done.delete('c1');S.done.delete('c2');S.toast=[L().toast.undoPart(16,17)];S.st='report';render();return}
+ S.st=s;render()}
+window.addEventListener('resize',render);
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-act],[data-state]');if(!b)return;
+ const p=b.parentElement&&b.parentElement.id;
+ if(['alt','lang','theme','device'].includes(p)){S[p]=b.dataset.v;if(p==='alt'){S.sel=null;S.sheet=false;S.ci=0}render();return}
+ if(b.dataset.state){go(b.dataset.state);return}
+ const a=b.dataset.act,id=b.dataset.id,l=L();if(!a)return;e.stopPropagation();
+ const inPhone=!!b.closest('.dev.phone');
+ if(a==='openFromBanner'||a==='openA'){S.st='report';S.tab='fix';S.toast=null;S.ci=0;render()}
+ else if(a==='toReceipts'){S.st='banner';S.sheet=false;S.toast=null;if(S.alt==='B')S.tab='rev';render()}
+ else if(a==='pick'){S.sel=id;S.sheet=inPhone;render()}
+ else if(a==='closeSheet'){S.sheet=false;if(S.alt==='B')S.sel=null;render()}
+ else if(a==='apply'){const f=byId(id);if(f.r==='R7'&&f.sub==='c')S.catSet=true;S.done.add(id);S.last={done:[id]};S.toast=[l.toast[f.r],l.undo];S.sheet=false;if(S.alt==='B')S.sel=null;else S.sel=null;if(S.st!=='offline'&&S.st!=='acct')S.st='report';render()}
+ else if(a==='dismiss'){S.dis.add(id);S.last={dis:[id]};S.toast=[l.toast.dismissed,l.undo];S.sheet=false;S.sel=null;render()}
+ else if(a==='fixall'){const ids=exL().map(f=>f.id);ids.forEach(i=>S.done.add(i));S.last={done:ids};S.toast=[l.toast.all(ids.length),l.undo];S.ci=0;render()}
+ else if(a==='undo'){if(S.last){(S.last.done||[]).forEach(i=>{S.done.delete(i);if(i==='q2')S.catSet=false});(S.last.dis||[]).forEach(i=>S.dis.delete(i))}S.last=null;S.toast=[l.toast.undone];if(S.st==='empty')S.st='report';render()}
+ else if(a==='restore'){S.dis.delete(id);if(S.st==='empty')S.st='report';render()}
+ else if(a==='more'){S.more=true;render()}
+ else if(a==='skip'){S.ci=Math.min(C_queue().length-1,S.ci+1);render()}
+ else if(a==='jump'){S.ci=Math.max(0,+b.dataset.i);render()}
+ else if(a==='tab'){S.tab=b.dataset.v;S.sel=null;S.sheet=false;render()}
+ else if(a==='run'||a==='rerun'){S.st='running';S.toast=null;render();setTimeout(()=>{if(S.st==='running'){S.st='report';render()}},1400)}
+});
+go('banner');
+</script>
+</body>
+</html>

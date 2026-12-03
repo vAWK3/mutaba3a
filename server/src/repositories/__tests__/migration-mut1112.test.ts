@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { insertUserWithPersonalRow } from './fixtures/raw-rows.js';
 
 /**
- * MUT-1112 (ADR-382): the consent tables. Additive; afterwards a person has one answer per consent, the answer takes
+ * MUT-1112 (ADR-386): the consent tables. Additive; afterwards a person has one answer per consent, the answer takes
  * only YES or NO, a deleted person takes their answers along (cascade) while the anonymous counters stay, a counter is
  * unique per consent, version, surface and choice, the rollback in the migration's header drops it all cleanly, and
  * the schema matches.
@@ -19,7 +19,7 @@ const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const MIGRATIONS = join(SERVER, 'prisma/migrations');
 const PRISMA = join(SERVER, 'node_modules/.bin/prisma');
-const MIGRATION = '20261203130000_mut1112_consent';
+const MIGRATION = '20261203150000_mut1112_consent';
 
 const migrationDirs = () => readdirSync(MIGRATIONS, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const sqlOf = (dir: string) => readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8');

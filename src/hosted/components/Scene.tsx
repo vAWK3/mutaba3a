@@ -22,11 +22,10 @@ type DrawnScene = Exclude<SceneArtName, `${string}${typeof RTL_SUFFIX}`>;
 
 /**
  * Scenes a plan has ordered from Claude Design but not received yet; each renders the placeholder until drawn. MUT-558's
- * six scenes landed (b2a02e37). Add a name here when a plan orders one; remove it once its SVG is generated.
- *   partner-empty  MUT-583 (epic MUT-579): the Partner tab's empty state, brief `.claude/designs/mut-579/claude-design-brief.md`
- *                  (partner-empty.svg + partner-empty-rtl.svg). MUT-583 is not Done until it is drawn and wired.
+ * six scenes landed (b2a02e37) and so did MUT-583's `partner-empty`. Add a name here when a plan orders one; remove it once
+ * its SVG is generated.
  */
-type PlannedScene = 'partner-empty';
+type PlannedScene = never;
 export type SceneName = DrawnScene | PlannedScene;
 
 /** Every drawn scene a page can name (no `-rtl` drawings). */

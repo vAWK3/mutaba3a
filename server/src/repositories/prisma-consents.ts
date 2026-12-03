@@ -5,7 +5,7 @@ import { byCountKey } from './memory-consents.js';
 import type { ConsentAnswerRecord, ConsentCountRecord, ConsentRepository } from './ports.js';
 
 /**
- * MUT-1112 (ADR-382): consent answers and anonymous counters on Postgres. `recordAnswer` inserts first (ON CONFLICT DO
+ * MUT-1112 (ADR-386): consent answers and anonymous counters on Postgres. `recordAnswer` inserts first (ON CONFLICT DO
  * NOTHING), so two first answers racing can't both count; an existing row is locked (FOR UPDATE) before it is compared
  * and replaced, and the counter goes up in the same transaction.
  */

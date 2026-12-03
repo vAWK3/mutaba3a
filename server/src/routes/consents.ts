@@ -9,7 +9,7 @@ import { AnswerConsentRequestSchema, ConsentCountedSchema, ConsentListSchema, Co
 import { PERSON } from './security.js';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): a person's consents.
+ * MUT-1112 (epic MUT-1110, ADR-386): a person's consents.
  *
  *   GET /v1/me/consents               each person-scope consent: current version, the person's answer, whether to ask
  *   PUT /v1/me/consents/{consentId}   one answer: kept with the account (person scope) or only counted (device scope)
@@ -47,7 +47,7 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       description:
         'Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. ' +
         'A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. ' +
-        'GET /v1/me carries the same list as `consents`. Additive since 1.247.0-mut1112.',
+        'GET /v1/me carries the same list as `consents`. Additive since 1.250.0-mut1112.',
       security: PERSON,
       responses: {
         200: { description: 'Your consents', content: { 'application/json': { schema: ConsentListSchema } } },
@@ -73,7 +73,7 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         'Repeating the same answer changes nothing, so no Idempotency-Key. ' +
         'Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. ' +
         'Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. ' +
-        '404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.247.0-mut1112.',
+        '404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.',
       security: PERSON,
       middleware: [idempotentForDeviceScope(store)] as const,
       request: {

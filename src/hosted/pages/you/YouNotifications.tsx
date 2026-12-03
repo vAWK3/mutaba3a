@@ -1,0 +1,13 @@
+import { MailPrefsGroup } from '../../components/MailPrefsGroup';
+
+/**
+ * You › Notifications (MUT-615, epic MUT-601): the person's mail switches in one place. The Email group is here; the
+ * Phone reminders group joins it with MUT-604 (after the wireframe pick) and the Daily check-in group with MUT-1004.
+ */
+export function YouNotifications() {
+  return (
+    <>
+      <MailPrefsGroup />
+    </>
+  );
+}

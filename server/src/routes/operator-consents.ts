@@ -5,7 +5,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, OperatorConsentsSchema } from '../schemas.js';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): Operator › Consents, the yes rate per consent version from the anonymous counts.
+ * MUT-1112 (epic MUT-1110, ADR-386): Operator › Consents, the yes rate per consent version from the anonymous counts.
  * Behind the /v1 authenticate() and the operator gate (a non-operator gets 404), on the unguarded base store (the store
  * guard refuses `consents.counts` to every principal). A read, so no step-up.
  *
@@ -26,7 +26,7 @@ export function operatorConsentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Consent answers per consent, version and surface: yes, no and the yes rate (MUT-1112)',
       description:
         'Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. ' +
-        `A count under ${CONSENT_COUNT_MIN_SHOWN} is null (show "<${CONSENT_COUNT_MIN_SHOWN}"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.247.0-mut1112.`,
+        `A count under ${CONSENT_COUNT_MIN_SHOWN} is null (show "<${CONSENT_COUNT_MIN_SHOWN}"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.250.0-mut1112.`,
       security: [{ session: [] }],
       responses: {
         200: { description: 'The counts', content: { 'application/json': { schema: OperatorConsentsSchema } } },

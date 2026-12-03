@@ -1,4 +1,4 @@
-# Consent catalog (MUT-1110, ADR-382)
+# Consent catalog (MUT-1110, ADR-386)
 
 Every consent or permission ask in MTB3A is one entry of one catalog, rendered by one engine per client: an
 illustration, a title, a ✓ list of what is included, a ✗ list of what never is, and two buttons of equal weight.

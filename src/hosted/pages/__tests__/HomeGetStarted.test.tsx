@@ -153,10 +153,10 @@ describe('home: the Get started card (MUT-676)', () => {
 describe('You › Get started (MUT-676)', () => {
   const YOU = `/p/${ORG_A}/you/get-started`;
 
-  it('is a fourth part and lists every step with its state', async () => {
+  it('is a fifth part and lists every step with its state', async () => {
     portal({ [STATE]: () => ok(state(FOUR)) }, YOU);
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App', 'Get started']));
+    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App', 'Get started']));
     const rows = within(screen.getByRole('main')).getAllByRole('button');
     expect(words(rows)).toEqual(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
   });
@@ -179,7 +179,7 @@ describe('You › Get started (MUT-676)', () => {
     const { router } = portal({ [STATE]: () => ok(state([])) }, YOU);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you`));
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
   });
 
   it('reads in Arabic, right to left, with the Arabic tab and step names', async () => {
@@ -194,6 +194,6 @@ describe('You › Get started (MUT-676)', () => {
   it('the other parts show no Get started tab until the state says there are steps', async () => {
     portal({}, `/p/${ORG_A}/you/app`);
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
   });
 });

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
 /**
- * MUT-1112 (epic MUT-1110, ADR-382): `server/src/consent/catalog.json` is the one consent catalog. The portal imports it
+ * MUT-1112 (epic MUT-1110, ADR-386): `server/src/consent/catalog.json` is the one consent catalog. The portal imports it
  * and the phone keeps a byte-identical copy (`assets/consent/catalog.json` in mutaba3a-flutter, MUT-1113) pinned by the
  * same sha256 as below. The shared re-ask case table travels with it the same way. How to change either:
  * `docs/consent/README.md`.
