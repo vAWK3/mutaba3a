@@ -24,10 +24,19 @@ import { useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { clientVatVisible } from '../client-books/vatPeriodRules';
 import { VatPeriodGroup } from './VatPeriodGroup';
+import { PeriodCard } from './PeriodCard';
+import { RhythmCard } from './RhythmCard';
+import { periodCardOf, rhythmAskDue } from './periodCardRules';
+import { usePeriodStatus } from '../../data/periodStatusQueries';
 import { BillsDueGroup } from './BillsDueGroup';
 import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
+import { ToApproveGroup } from './ToApproveGroup';
+import { NotClosedGroup } from './NotClosedGroup';
+import { monthNotClosed } from '../../data/closeRules';
+import { usePendingExpenses } from '../../data/approvalQueries';
+import { mayApproveExpenses } from '../../data/roleAccess';
 
 /**
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
@@ -93,7 +102,7 @@ function AddLane({ profile, availability, onAddIncome, statements }: { profile: 
 }
 
 function WaitingLane({ profile, availability, toReview }: { profile: HostedProfile; availability: ReceiptsAvailability; toReview: number }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const id = useId();
   const summary = useOrganizationSummary(profile.id);
   const names = useCustomerDirectory(profile.id);
@@ -105,7 +114,12 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const toIssue = toIssueCount.data ?? 0;
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
-  const vatShown = vat !== null && clientVatVisible(vat, new Date());
+  // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
+  const status = usePeriodStatus(profile.id, !local && profile.type === 'BUSINESS' && profile.owned === true).data ?? null;
+  const periodCard = periodCardOf(status, todayInZone(profile.timezone), new Date(), language);
+  const rhythmAsk = rhythmAskDue(status);
+  // The period card is the VAT group grown: one or the other, never both.
+  const vatShown = periodCard === null && vat !== null && clientVatVisible(vat, new Date());
   // MUT-309 (S9): bills overdue or due this week, on a firm profile that reads bills; never asked elsewhere.
   const today = todayInZone(profile.timezone);
   const billsDue = useBillsDue(profile.id, today, billsVisible(profile, local)).data ?? [];
@@ -116,14 +130,20 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const needsCount = needsCountOf(needs.data);
   const needsItems = needs.data?.groups.flatMap((g) => g.items) ?? [];
   const statementsShown = statements.toReview.length > 0 || needsCount > 0;
+  // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
+  const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  // MUT-312 (U6): the month waiting to be closed, for the people who close it.
+  const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && !statementsShown) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown) body = <CalmLine />;
   else
     body = (
       <>
+        {toApprove > 0 && <ToApproveGroup profileId={profile.id} count={toApprove} />}
+        {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
         {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} count={needsCount} items={needsItems} />}
@@ -131,7 +151,8 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}
         {vatShown && vat && <VatPeriodGroup profileId={profile.id} period={vat} />}
-        {/* MUT-604's rhythm and period cards will sit under these groups */}
+        {periodCard && status && <PeriodCard profileId={profile.id} view={periodCard} accountant={status.accountant.state} firm={profile.managedInMalafat === true} />}
+        {rhythmAsk && <RhythmCard profileId={profile.id} />}
       </>
     );
 

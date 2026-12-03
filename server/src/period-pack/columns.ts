@@ -96,6 +96,24 @@ export const INDEX_COLUMNS: readonly Column[] = [
   col('rowId', 'Row id', 'معرّف القيد', 'מזהה רשומה', 0),
 ];
 
+/**
+ * MUT-1170: the documents zip's index.csv, one line per file in `receipts/` and `issued/`. Kind is `receipt` or `issued`;
+ * Party is a receipt's vendor or a document's client; Print is an issued file's `original` (the signed original as kept)
+ * or `copy` (a signed copy made for the zip), blank for a receipt. Row id: the expense's, or the document's.
+ */
+export const DOCUMENTS_INDEX_COLUMNS: readonly Column[] = [
+  col('kind', 'Kind', 'النوع', 'סוג', 0),
+  col('file', 'File', 'الملف', 'קובץ', 0),
+  col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 0),
+  col('date', 'Date', 'التاريخ', 'תאריך', 0),
+  col('party', 'Vendor or client', 'المورّد أو العميل', 'ספק או לקוח', 0),
+  col('currency', 'Currency', 'العملة', 'מטבע', 0),
+  col('amount', 'Amount', 'المبلغ', 'סכום', 0),
+  col('status', 'Status', 'الحالة', 'סטטוס', 0),
+  col('print', 'Original or copy', 'أصل أو نسخة', 'מקור או העתק', 0),
+  col('rowId', 'Row id', 'معرّف القيد', 'מזהה רשומה', 0),
+];
+
 export const VAT_TREATMENT_LABELS: Readonly<Record<string, Words>> = {
   STANDARD_RATED: { en: 'Standard rated', ar: 'خاضع للنسبة الأساسية', he: 'שיעור רגיל' },
   ZERO_RATED: { en: 'Zero rated', ar: 'نسبة صفرية', he: 'שיעור אפס' },

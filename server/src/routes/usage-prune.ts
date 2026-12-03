@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import type { Logger } from '../logger.js';
+import type { AttachmentStorage } from '../attachments/storage.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, UsagePruneSummarySchema } from '../schemas.js';
 import { pruneCutoffs, USAGE_RETENTION } from '../usage/retention.js';
@@ -12,7 +13,28 @@ import { USAGE_TIMEZONE } from '../usage/month.js';
  * older than this month and the 12 before it, counters older than 25 months and route statistics older than 90 days.
  * Answers counts only; a second run the same day deletes nothing new.
  */
-export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Logger, 'info'> }): OpenAPIHono<AppEnv> {
+/** MUT-1094: kept receipt files removed per run (the next day takes the rest). */
+export const BOOKS_CHECK_PURGE_BATCH = 500;
+
+/**
+ * MUT-1094 (plan D8): receipts the books check deleted keep their file 30 days for Undo; then the file goes and the
+ * receipt can no longer be restored. A failed removal is left for the next run. Counts only.
+ */
+export async function purgeBooksCheckReceiptFiles(store: Pick<LedgerStore, 'booksCheck'>, storage: Pick<AttachmentStorage, 'remove'>, now: Date): Promise<number> {
+  let removed = 0;
+  for (const { id, storageKey } of await store.booksCheck.receiptsDuePurge(now, BOOKS_CHECK_PURGE_BATCH)) {
+    try {
+      await storage.remove(storageKey);
+      await store.booksCheck.markReceiptPurged(id);
+      removed += 1;
+    } catch {
+      // Left for tomorrow's run.
+    }
+  }
+  return removed;
+}
+
+export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Logger, 'info'>; storage?: AttachmentStorage | null }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -32,8 +54,10 @@ export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Log
       const deleted = await options.store.usage.prune(before);
       // MUT-981: accountant message sends and deliveries, kept as long as the usage events (13 months).
       const accountantMessages = await options.store.accountantMessages.prune(startOfLocalDay(USAGE_TIMEZONE, `${before.eventsMonth}-01`));
-      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries }, 'usage pruned');
-      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages }, 200);
+      // MUT-1094: the books check's deleted receipts whose 30-day undo window has passed lose their file.
+      const booksCheckReceiptFiles = options.storage ? await purgeBooksCheckReceiptFiles(options.store, options.storage, c.get('now')()) : 0;
+      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries, booksCheckReceiptFiles }, 'usage pruned');
+      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages, booksCheckReceiptFiles }, 200);
     },
   );
   return app;

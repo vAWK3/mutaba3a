@@ -87,6 +87,12 @@ export const PRICES = [
 const COUPON_PRODUCT_IDS = [...Object.values(PLAN_PRODUCT_IDS), LEGACY_PRODUCT_ID];
 /** Stripe's `applies_to[products][n]` parameters for the offer coupons. */
 const appliesTo = () => Object.fromEntries(COUPON_PRODUCT_IDS.map((id, i) => [`applies_to[products][${i}]`, id]));
+/**
+ * MUT-703 (§3.2): a coupon makes an offer on a plan only if every product it covers sits inside that offer entry's plans'
+ * products. The stay and come-back specs buy the legacy Freelancer plan, whose entries cover its product alone, so their
+ * run coupons name that product only (the three-plan list above would be refused: no stay step, no come-back mail).
+ */
+const appliesToLegacy = () => ({ 'applies_to[products][0]': LEGACY_PRODUCT_ID });
 /** MUT-525: this run's launch coupon id; another session's run, sharing the sandbox, never sees it. */
 export const OFFER_COUPON_ID = `qa_launch_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const DAY_S = 24 * 60 * 60;
@@ -97,7 +103,7 @@ export const STAY_COUPON_ID = `qa_stay_${Date.now().toString(36)}${Math.random()
 export async function ensureStayCoupon(key, id = STAY_COUPON_ID) {
   const existing = await stripe(key, 'GET', `coupons/${id}`);
   if (existing.status !== 404) return existing.json;
-  const params = { id, name: 'Stay offer · عرض البقاء', percent_off: '50', duration: 'repeating', duration_in_months: '2', ...appliesTo() };
+  const params = { id, name: 'Stay offer · عرض البقاء', percent_off: '50', duration: 'repeating', duration_in_months: '2', ...appliesToLegacy() };
   return (await stripe(key, 'POST', 'coupons', params)).json;
 }
 
@@ -110,7 +116,7 @@ export async function ensureComebackCoupons(key, ids = COMEBACK_COUPON_IDS) {
   for (const [currency, id, amount] of [['ils', ids.ILS, '2000'], ['usd', ids.USD, '600']]) {
     const existing = await stripe(key, 'GET', `coupons/${id}`);
     if (existing.status !== 404) continue;
-    await stripe(key, 'POST', 'coupons', { id, name: 'Welcome back · عرض العودة', amount_off: amount, currency, duration: 'once', ...appliesTo() });
+    await stripe(key, 'POST', 'coupons', { id, name: 'Welcome back · عرض العودة', amount_off: amount, currency, duration: 'once', ...appliesToLegacy() });
   }
 }
 

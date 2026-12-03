@@ -1,3 +1,4 @@
+import { COUNTED } from '../expenses/approval.js';
 import { todayFor } from '../agreements/compose.js';
 import { postDueItems, type PostingActor } from '../agreements/posting.js';
 import { addDays, compareIsoDates, type IsoDate } from '../dates.js';
@@ -50,9 +51,10 @@ export async function readActivityWindow(store: LedgerStore, organizationId: str
   const before = addDays(start, -1);
   const [payments, expenses, paidEarlier, spentEarlier, refunds] = await Promise.all([
     listAll((cursor) => store.payments.list(organizationId, { status: 'POSTED', receivedAfter: start, receivedBefore: end }, { limit: 200, cursor })),
-    listAll<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(organizationId, { from: start, to: end }, { limit: 200, cursor })),
+    // MUT-307 (§5.2): spent counts approved expenses only.
+    listAll<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(organizationId, { from: start, to: end, ...COUNTED }, { limit: 200, cursor })),
     store.payments.list(organizationId, { status: 'POSTED', receivedBefore: before }, { limit: 1, cursor: null }),
-    store.expenses.list(organizationId, { to: before }, { limit: 1, cursor: null }),
+    store.expenses.list(organizationId, { to: before, ...COUNTED }, { limit: 1, cursor: null }),
     store.refunds.list(organizationId, { from: start, to: end }),
   ]);
   return { payments, expenses, refunds, earlierData: paidEarlier.items.length > 0 || spentEarlier.items.length > 0 };

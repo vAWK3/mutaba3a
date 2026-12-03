@@ -109,6 +109,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-1098: the existing art only (no new pictures): an invite to own a profile, and its acceptance.
   'owner-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'owner-invite-accepted': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
+  // MUT-834: a handover request, and its taking effect (the same existing art).
+  'owner-handover': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'owner-handed-over': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-765: an account an accountant set up, and its cancelled link; MUT-767's day 3/10/30/53 reminders are this same
   // customer-setup mail. Headers: Claude Design, 2026-11-27.
   'customer-setup': { mood: 'hello', header: 'customer-setup', chip: 'edit' },
@@ -135,6 +138,13 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
+  'pilot-end-d30': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d14': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d7': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d1': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-end': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-grace-over': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

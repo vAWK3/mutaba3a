@@ -1,3 +1,4 @@
+import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
 import { RECEIPT_AI_OFF, type ReceiptAiState } from '../receipts/ai/consent.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { addressColumnsFor } from '../organization-address.js';
@@ -13,6 +14,7 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -109,6 +111,9 @@ import type {
   FirmInvitationRecord,
   FirmInvitationRepository,
   AcceptOwnerInviteResult,
+  AnswerHandoverResult,
+  HandOverResult,
+  RequestHandoverResult,
   OwnerInviteRecord,
   OwnerInviteRepository,
   ProvisionApproval,
@@ -308,7 +313,7 @@ import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -693,6 +698,36 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(org, { firmEnabledAt: at, firmRequestedAt: null, firmRequestedByUserId: null, version: org.version + 1 });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
+    },
+    setRequireApproval: async (id, requireApproval, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      if ((org.requireApproval ?? false) === requireApproval) return { kind: 'updated', organization: { ...org }, changed: false };
+      org.requireApproval = requireApproval;
+      await this.audit.append(firmAuditRow(id, 'firm.approval_changed', audit, { requireApproval }));
+      return { kind: 'updated', organization: { ...org }, changed: true };
+    },
+    closeMonth: async (id, month, expectedThrough, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      const current = org.closedThroughMonth ?? null;
+      if (current !== expectedThrough) return { kind: 'moved', closedThrough: current };
+      const pending = [...this.exps.values()]
+        .filter((e) => e.organizationId === id && !e.deletedAt && e.approval === 'PENDING' && e.occurredOn <= `${month}-31` && (!expectedThrough || e.occurredOn > `${expectedThrough}-31`))
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? -1 : 1) : a.id < b.id ? -1 : 1));
+      if (pending.length > 0) return { kind: 'pending', count: pending.length, ids: pending.slice(0, CLOSE_PENDING_IDS).map((e) => e.id) };
+      org.closedThroughMonth = month;
+      await this.audit.append(closeAuditRow(id, 'period.closed', audit, { month }));
+      return { kind: 'closed', organization: { ...org } };
+    },
+    reopenMonth: async (id, month, reason, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      const current = org.closedThroughMonth ?? null;
+      if (current !== month) return { kind: 'not_latest', closedThrough: current };
+      org.closedThroughMonth = watermarkAfterReopen(month);
+      await this.audit.append(closeAuditRow(id, 'period.reopened', audit, { month, reason }));
+      return { kind: 'reopened', organization: { ...org } };
     },
     declineFirmRequest: async (id, _at, audit) => {
       const org = this.orgs.get(id);
@@ -1411,7 +1446,74 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return { kind: 'not_found' };
     },
+    requestHandover: async (input): Promise<RequestHandoverResult> => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const onProfile = this.ownerInvitesOn(input.organizationId).filter((i) => i.kind === 'HANDOVER');
+      for (const i of onProfile) if (i.status === 'PENDING' && i.expiresAt <= input.at) Object.assign(i, { status: 'CANCELLED', endedAt: input.at, dismissedAt: input.at });
+      const toRole = this.members.get(membershipKey(input.toUserId, input.organizationId))?.role ?? null;
+      const pending = onProfile.some((i) => i.status === 'PENDING');
+      const refusal = handoverRequestRefusal({ organization, actorId: input.actorId, toUserId: input.toUserId, toRole, pending });
+      if (refusal) return refusal;
+      const receiver = this.people.get(input.toUserId);
+      if (!receiver) return { kind: 'not_co_owner' };
+      if ([...this.ownerInviteMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('owner_invites.tokenDigest');
+      for (const i of onProfile) if (i.status === 'DECLINED' && i.dismissedAt === null) i.dismissedAt = input.at;
+      const invite: OwnerInviteRecord = {
+        id: randomUUID(), organizationId: input.organizationId, kind: 'HANDOVER', inviteEmail: receiver.email, locale: input.locale, invitedByUserId: input.actorId, targetUserId: input.toUserId,
+        status: 'PENDING', tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, acceptedUserId: null, endedAt: null, dismissedAt: null, createdAt: input.at,
+      };
+      this.ownerInviteMap.set(invite.id, invite);
+      this.pushEvents([ownerInviteAudit(invite, 'owner_invite.invited', input.actorId, input.requestId)], input.at);
+      return { kind: 'created', invite: { ...invite } };
+    },
+    answerHandover: async (input): Promise<AnswerHandoverResult> => {
+      const invite = [...this.ownerInviteMap.values()].find((i) => ('inviteId' in input.by ? i.id === input.by.inviteId : i.tokenDigest === input.by.tokenDigest)) ?? null;
+      if (!invite || invite.kind !== 'HANDOVER') return { kind: 'unusable', reason: 'not_found' };
+      if (input.answer === 'accept' && invite.status === 'ACCEPTED' && invite.acceptedUserId === input.userId) return { kind: 'already_accepted', invite: { ...invite } };
+      const reason = unusableReasonOf(invite, input.at);
+      if (reason) return { kind: 'unusable', reason };
+      if (invite.targetUserId !== input.userId) return { kind: 'not_target', inviteEmail: invite.inviteEmail };
+      const organization = this.orgs.get(invite.organizationId);
+      if (!organization || !invite.invitedByUserId || profileOwnerOf(organization) !== invite.invitedByUserId) return { kind: 'unusable', reason: 'cancelled' };
+      if (input.answer === 'decline') {
+        Object.assign(invite, { status: 'DECLINED', endedAt: input.at });
+        this.pushEvents([ownerInviteAudit(invite, 'owner_invite.declined', input.userId, input.requestId)], input.at);
+        return { kind: 'declined', invite: { ...invite } };
+      }
+      const refusal = this.handoverRefusalFor(organization, invite.invitedByUserId, input.userId, input.maxOwnedProfiles, input.businessCap);
+      if (refusal) return refusal;
+      const fromUserId = invite.invitedByUserId;
+      const handedOver = this.applyHandOver({ organizationId: invite.organizationId, fromUserId, toUserId: input.userId, at: input.at, keepFrom: true, keepInviteId: invite.id });
+      Object.assign(invite, { status: 'ACCEPTED', acceptedUserId: input.userId, endedAt: input.at });
+      this.pushEvents(
+        [
+          ownerInviteAudit(invite, 'owner_invite.accepted', input.userId, input.requestId),
+          ownerTransferredAudit(invite.organizationId, fromUserId, input.userId, 'handover', { actorType: 'USER', actorId: input.userId, requestId: input.requestId }),
+        ],
+        input.at,
+      );
+      return { kind: 'accepted', invite: { ...invite }, organization: handedOver, fromUserId };
+    },
   };
+
+  /** MUT-834: `handoverRefusal` on the receiver's role and owned count (single-threaded: nothing changes before the write). */
+  private handoverRefusalFor(organization: Organization, fromUserId: string | null, toUserId: string, maxOwnedProfiles: number, businessCap: number | null): HandoverRefusal | null {
+    const toRole = this.members.get(membershipKey(toUserId, organization.id))?.role ?? null;
+    return handoverRefusal({ organization, fromUserId, toUserId, toRole, toOwnedCount: this.ownedCount(toUserId), maxOwnedProfiles, businessCap });
+  }
+
+  /** MUT-834: a handover's writes, as the Prisma store's handOverTx (the operator's, an accept's and the purge's). */
+  private applyHandOver(input: { organizationId: string; fromUserId: string; toUserId: string; at: Date; keepFrom: boolean; keepInviteId?: string }): Organization {
+    const organization = this.orgs.get(input.organizationId)!;
+    Object.assign(organization, { ownerUserId: input.toUserId, updatedAt: input.at });
+    const key = membershipKey(input.fromUserId, input.organizationId);
+    if (input.keepFrom && !this.members.has(key)) this.members.set(key, { userId: input.fromUserId, organizationId: input.organizationId, role: 'OWNER', createdAt: input.at });
+    for (const i of this.ownerInvitesOn(input.organizationId)) {
+      if (i.kind === 'HANDOVER' && i.status === 'PENDING' && i.id !== input.keepInviteId) Object.assign(i, { status: 'CANCELLED', endedAt: input.at });
+    }
+    return { ...organization };
+  }
 
   private ownerInvitesOn(organizationId: string): OwnerInviteRecord[] {
     return [...this.ownerInviteMap.values()].filter((i) => i.organizationId === organizationId);
@@ -1480,6 +1582,15 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly planLimitsSeen = new Map<string, Date>();
 
   private readonly fxDailyRows = new Map<string, FxDailyRateRecord>();
+
+  /** MUT-1060 (ADR-432): the books check's runs, findings and dismissals, reading the ledger maps above. */
+  readonly booksCheck = new MemoryBooksCheck({
+    expenses: () => this.exps.values(),
+    receipts: () => this.expReceipts.values(),
+    conversions: () => this.convs.values(),
+    vendors: () => this.vendorMap.values(),
+    vendorNames: () => this.vendorNames.values(),
+  });
 
   /** MUT-1093: past ECB rates. */
   readonly fxDaily: FxDailyRateRepository = {
@@ -2177,6 +2288,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.issuedOriginals.set(documentId, kept);
       return { ...kept, bytes: new Uint8Array(kept.bytes) };
     },
+    countInRange: async (organizationId, from, to, issuedBy) =>
+      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
     inRange: async (organizationId, from, to) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)
@@ -3546,7 +3659,23 @@ export class MemoryLedgerStore implements LedgerStore {
       if (decision.kind !== 'removed') return decision;
       this.members.delete(membershipKey(input.userId, input.organizationId));
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
+      // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
+      const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
+      if (handover) {
+        Object.assign(handover, { status: 'CANCELLED', endedAt: input.at });
+        await this.audit.append(ownerInviteAudit(handover, 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' }));
+      }
       return decision;
+    },
+    handOver: async (input): Promise<HandOverResult> => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const refusal = this.handoverRefusalFor(organization, input.fromUserId, input.toUserId, input.maxOwnedProfiles, input.businessCap);
+      if (refusal) return refusal;
+      const fromUserId = profileOwnerOf(organization)!;
+      const handedOver = this.applyHandOver({ organizationId: input.organizationId, fromUserId, toUserId: input.toUserId, at: input.at, keepFrom: true });
+      await this.audit.append(ownerTransferredAudit(input.organizationId, fromUserId, input.toUserId, input.reason, input.actor));
+      return { kind: 'handed_over', organization: handedOver, fromUserId };
     },
     // MUT-305 (§2.9): single-threaded, so the owner count read here can't change before the write.
     setRole: async (input) => {
@@ -4973,6 +5102,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly bills: BillRepository = {
     create: async (input, at, audit) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bills_organizationId_fkey');
+      this.assertOpenMonths(input.organizationId, [input.issueDate]);
       if (!this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('bills_vendorId_fkey');
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
       const { receiptId, ...fields } = input;
@@ -5006,6 +5136,8 @@ export class MemoryLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch, at, audit) => {
       const b = this.liveBill(organizationId, id);
       if (!b) return { kind: 'not_found' };
+      // MUT-800: the old issue date and the new one (Postgres checks before its version check too).
+      this.assertOpenMonths(organizationId, [b.issueDate, patch.issueDate]);
       if (b.version !== expectedVersion) return { kind: 'stale', bill: { ...b } };
       if (changesPaidMoney(b, patch)) return { kind: 'has_payments', bill: { ...b } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
@@ -5021,6 +5153,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const b = this.billMap.get(id);
       if (!b || b.organizationId !== organizationId) return { kind: 'not_found' };
       if (b.deletedAt) return { kind: 'deleted', bill: { ...b }, changed: false };
+      this.assertOpenMonths(organizationId, [b.issueDate]);
       if (b.paidMinor > 0n) return { kind: 'has_payments' };
       Object.assign(b, { deletedAt: at, version: b.version + 1, updatedAt: at });
       // D8: deleting the record frees its receipt, back under To review.
@@ -5047,6 +5180,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((x, y) => compareNewestPaid(x.payment, y.payment) || (x.allocation.id < y.allocation.id ? 1 : -1)),
     recordPayment: async (input, at, audit) => {
       const { organizationId } = input;
+      this.assertOpenMonths(organizationId, [input.paidOn]);
       const candidates = [...this.billMap.values()]
         .filter((b) => b.organizationId === organizationId && !b.deletedAt)
         .filter((b) => (input.allocations ? input.allocations.some((a) => a.billId === b.id) : input.vendorId !== null && b.vendorId === input.vendorId && b.currency === input.currency && b.status === 'OPEN'))
@@ -5123,6 +5257,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.billPaymentMap.get(id);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status === 'REVERSED') return { kind: 'already_reversed', view: this.billPaymentView(p) };
+      this.assertOpenMonths(organizationId, [p.paidOn]);
       Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: reason, allocatedMinor: 0n, version: p.version + 1, updatedAt: at });
       for (const a of this.billAllocMap.values()) {
         if (a.billPaymentId !== id) continue;
@@ -5137,6 +5272,11 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-312 (close/period.ts): throws PeriodClosed when a date falls in the organization's closed months. */
+  private assertOpenMonths(organizationId: string, dates: ReadonlyArray<string | null | undefined>): void {
+    assertOpenPeriod(this.orgs.get(organizationId)?.closedThroughMonth ?? null, dates);
+  }
+
   readonly expenses: ExpenseRepository = {
     create: async (input: CreateExpenseInput, at) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('expenses.organizationId');
@@ -5144,8 +5284,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       // Like Postgres' foreign key: existence only. The routes resolve or check the vendor inside the profile.
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      // MUT-312 (§9.2): Postgres checks it under the org row's FOR SHARE; here nothing interleaves.
+      this.assertOpenMonths(input.organizationId, [input.occurredOn]);
       const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
+      assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
       this.exps.set(record.id, record);
       return { ...record };
@@ -5188,10 +5331,13 @@ export class MemoryLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own) => {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
+      // MUT-312 (§9.2): the old date and the new one (Postgres checks before its version check too).
+      this.assertOpenMonths(organizationId, [e.occurredOn, patch.occurredOn]);
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
       assertExpenseVatColumns({ ...e, ...definedOnly(patch) });
+      assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
       Object.assign(e, definedOnly(patch));
       e.version += 1;
@@ -5202,6 +5348,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || !ownsRow(e, own)) return null;
       if (e.deletedAt) return { record: { ...e }, changed: false, removedReceipts: [] };
+      this.assertOpenMonths(organizationId, [e.occurredOn]);
       e.deletedAt = at;
       // MUT-255: READY receipts go back to the library ('unlink'); everything left goes with the expense.
       const removedReceipts: ExpenseReceiptRecord[] = [];
@@ -5222,6 +5369,9 @@ export class MemoryLedgerStore implements LedgerStore {
       // No await between the checks and the writes: the memory store's stand-in for the expense and receipt locks.
       const e = this.exps.get(params.expenseId);
       if (!e || e.organizationId !== params.organizationId || e.deletedAt) return { kind: 'not_found' };
+      // MUT-312: out of a closed month here, or into one there, is refused.
+      this.assertOpenMonths(params.organizationId, [e.occurredOn]);
+      this.assertOpenMonths(params.targetOrganizationId, [e.occurredOn]);
       if (e.version !== params.expectedVersion) return { kind: 'stale', currentVersion: e.version };
       const live = [...this.expReceipts.values()].filter((r) => r.organizationId === params.organizationId && r.expenseId === e.id && !r.deletedAt);
       const abandoned = live.filter((r) => r.status === 'PENDING_UPLOAD' && r.createdAt < params.abandonedBefore);
@@ -6267,6 +6417,7 @@ export class MemoryLedgerStore implements LedgerStore {
     finishDelivery: async (id, outcome) => {
       for (const row of this.emailDeliveries.values()) if (row.id === id) row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
     },
+    countDeliveries: async ({ since, until }) => [...this.emailDeliveries.values()].filter((row) => row.status !== 'FAILED' && row.createdAt >= since && row.createdAt <= until).length,
     pruneDeliveries: async (before) => {
       let removed = 0;
       for (const [key, row] of this.emailDeliveries) {
@@ -6312,7 +6463,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // R18: never with other people's work in it; nothing is written.
       if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
       const deleted = new Set(decision.deleteProfileIds);
-      for (const { organizationId, toUserId } of decision.transfers) Object.assign(this.orgs.get(organizationId)!, { ownerUserId: toUserId });
+      // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
+      for (const { organizationId, toUserId } of decision.transfers) this.applyHandOver({ organizationId, fromUserId: userId, toUserId, at, keepFrom: false });
       // D8 / MUT-324 review: every acceptance the person ever recorded goes, wherever it was written.
       this.dropEvents((e) => (e.action === 'user.terms_accepted' && e.actorId === userId) || deleted.has(e.organizationId));
       this.dropProfiles(deleted);
@@ -6338,6 +6490,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.consents.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
       this.security.forgetPerson(userId);
+      // MUT-1060: their id leaves the books-check rows; a deleted profile's runs, findings and dismissals go.
+      this.booksCheck.forgetPerson(userId);
+      for (const id of deleted) this.booksCheck.forgetOrganization(id);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
@@ -6853,6 +7008,18 @@ export class MemoryLedgerStore implements LedgerStore {
           return person && person.status === 'ACTIVE' && !person.closure && inWindow ? [{ userId, email: person.email, locale: person.locale, trialStartedAt }] : [];
         })
         .sort((a, b) => a.trialStartedAt.getTime() - b.trialStartedAt.getTime() || a.userId.localeCompare(b.userId)),
+    pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
+      const pilotGrants = (userId: string) => [...this.grants.values()].filter((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT');
+      const userIds = new Set([...this.grants.values()].filter((g) => g.userId !== null && g.cohort !== null && g.tier !== 'ACCOUNTANT' && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo).map((g) => g.userId!));
+      return [...userIds]
+        .flatMap((userId) => {
+          const person = this.people.get(userId);
+          return person && person.status === 'ACTIVE' && !person.closure
+            ? [{ userId, email: person.email, locale: person.locale, displayName: person.displayName, grants: pilotGrants(userId).map((g) => ({ ...g })) }]
+            : [];
+        })
+        .sort((a, b) => Math.min(...a.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) - Math.min(...b.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) || a.userId.localeCompare(b.userId));
+    },
     offerRenewalCandidates: async ({ endsAfter, endsUpTo }) =>
       [...this.billingSubs.values()]
         .flatMap((sub) => {
@@ -7562,8 +7729,15 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     customerMatches &&
     (!f.projectId || e.projectId === f.projectId) &&
     // MUT-305 (O7): a firm SUBMITTER's own rows.
-    (!f.createdByUserId || e.createdByUserId === f.createdByUserId)
+    (!f.createdByUserId || e.createdByUserId === f.createdByUserId) &&
+    // MUT-307 (§5.2): a row without the column is APPROVED, as Postgres' default makes it.
+    (!f.approval || (e.approval ?? 'APPROVED') === f.approval)
   );
+}
+
+/** MUT-307: Postgres' `expenses_rejection_reason_check`: a reason exactly on a REJECTED row. */
+function assertRejectionReasonColumn(e: Pick<ExpenseRecord, 'approval' | 'rejectionReason'>): void {
+  if (((e.approval ?? 'APPROVED') === 'REJECTED') !== (e.rejectionReason != null)) throw new Error('violates check constraint "expenses_rejection_reason_check"');
 }
 
 /** MUT-305 (§2.5): on a profile named in `ownExpensesOnly`, only the person's own expenses pass; elsewhere every row. */

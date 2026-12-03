@@ -16,7 +16,7 @@ type PlanStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' |
  * own), from one `entitlementsFor` read. A profile whose entitlement source is MALAFAT is `malafat` (ADR-160 decision
  * 4: never capped). Run only on metered actions, whether or not BILLING_GATE is on.
  */
-export async function payerPlanOf(store: PlanStore, organization: Organization, now: Date): Promise<UsagePlan> {
+export async function payerPlanOf(store: PlanStore, organization: Organization, now: Date, options: { paidOnly?: boolean } = {}): Promise<UsagePlan> {
   const owner = profileOwnerOf(organization);
   const owned = owner ? await ownedProfilesOf(store, owner) : [];
   const profiles = owned.some((p) => p.id === organization.id) ? owned : [...owned, organization];
@@ -26,7 +26,8 @@ export async function payerPlanOf(store: PlanStore, organization: Organization, 
   const entitlements = await entitlementsFor(store, withMalafat, now);
   if (entitlements.get(organization.id)?.source === 'MALAFAT') return 'malafat';
   const payerOwn = owner ? owned.map((p) => entitlements.get(p.id)!) : [entitlements.get(organization.id)!];
-  return currentPlanOf(payerOwn.filter(Boolean)) ?? 'none';
+  // MUT-1060 (D9): `paidOnly` reads a running trial as no plan (a trial sees the books check's counts, not its findings).
+  return currentPlanOf(payerOwn.filter(Boolean).filter((e) => !options.paidOnly || e.source !== 'TRIAL')) ?? 'none';
 }
 
 /**

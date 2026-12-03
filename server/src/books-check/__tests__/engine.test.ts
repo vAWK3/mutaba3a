@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { countsOf, runBooksCheck } from '../engine.js';
+import { batchSnapshot, BATCH_CONVERTED, BATCH_PAIR, BATCH_SLIP, BATCH_UNMATCHED, BATCH_USD } from '../__fixtures__/batch-2026-12-02.js';
+import { expense, receipt, sha, snapshot } from '../__fixtures__/build.js';
+import { BILL_POSTED, BLANK_VENDOR, DISMISSED, FX_ONLY, ONE_PERCENT, TWO_CANDIDATES, TWO_SAME_DAY } from '../__fixtures__/hostile.js';
+import type { Finding, Snapshot } from '../types.js';
+
+const by = (findings: Finding[], rule: Finding['rule']) => findings.filter((f) => f.rule === rule);
+
+/** A deterministic shuffle (the engine must not depend on input order). */
+function shuffled<T>(items: readonly T[], seed: number): T[] {
+  const out = [...items];
+  let s = seed;
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    s = (s * 1103515245 + 12345) % 2 ** 31;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+describe('MUT-1060 the نال batch (synthetic mirror, plan D16)', () => {
+  const { findings } = runBooksCheck(batchSnapshot());
+
+  it('finds every expense: 17 sure receipt matches, the 153.03 one suggested, and the invoice + receipt pair as one', () => {
+    const r5 = by(findings, 'R5');
+    expect(r5.filter((f) => f.confidence === 'EXACT').map((f) => f.actionArgs.expenseId).sort()).toEqual([...BATCH_USD.map((x) => x.expense.id), BATCH_CONVERTED.expense.id].sort());
+    const slip = r5.find((f) => f.actionArgs.receiptId === BATCH_SLIP.receipt.id);
+    expect(slip).toMatchObject({ confidence: 'SUGGESTED', action: 'FILE_ONTO', actionArgs: { expenseId: BATCH_SLIP.expense.id } });
+    expect(slip!.refs.candidates[0]).toMatchObject({ expenseId: BATCH_SLIP.expense.id, amountMatch: 'slip' });
+    const [pair] = by(findings, 'R2');
+    expect(pair).toMatchObject({ confidence: 'EXACT', action: 'FILE_TOGETHER', actionArgs: { expenseId: BATCH_PAIR.expense.id, receiptIds: [BATCH_PAIR.invoice.id, BATCH_PAIR.receipt.id].sort() } });
+    const found = new Set([...r5.map((f) => f.actionArgs.expenseId), pair!.actionArgs.expenseId]);
+    expect(found.size).toBe(19);
+  });
+
+  it('flags the two copies, keeps the first upload, and the one receipt nothing matches', () => {
+    const r1 = by(findings, 'R1');
+    expect(r1).toHaveLength(2);
+    expect(r1.every((f) => f.confidence === 'EXACT' && f.action === 'DELETE_COPY')).toBe(true);
+    expect(r1.map((f) => f.actionArgs.keepReceiptId).sort()).toEqual([BATCH_USD[0]!.receipt.id, BATCH_USD[3]!.receipt.id].sort());
+    expect(by(findings, 'R3').map((f) => f.actionArgs.receiptId)).toEqual([BATCH_UNMATCHED.id]);
+  });
+
+  it('has nothing else to say: no expense without a receipt, no duplicates, no field to fix', () => {
+    expect(countsOf(findings).byRule).toEqual({ R1: 2, R2: 1, R3: 1, R4: 0, R5: 18, R6: 0, R7: 0 });
+  });
+
+  it('is deterministic: the same findings in the same order whatever order the rows came in', () => {
+    const base = batchSnapshot();
+    for (const seed of [1, 7, 42]) {
+      const again = runBooksCheck({ ...base, receipts: shuffled(base.receipts, seed), expenses: shuffled(base.expenses, seed + 1) });
+      expect(again.findings).toEqual(findings);
+    }
+  });
+});
+
+describe('MUT-1060 hostile set: never confidently wrong (AC2)', () => {
+  const exact = (s: Snapshot) => runBooksCheck(s).findings.filter((f) => f.confidence === 'EXACT');
+
+  it('two same-vendor same-day receipts for one expense: nothing sure', () => {
+    const { findings } = runBooksCheck(snapshot({ receipts: [TWO_SAME_DAY.a, TWO_SAME_DAY.b], expenses: [TWO_SAME_DAY.expense] }));
+    expect(findings.filter((f) => f.confidence === 'EXACT')).toEqual([]);
+    expect(findings.length).toBeGreaterThan(0);
+  });
+
+  it('a 1% slip, an FX-only match and a blank vendor are suggested, never applied by Fix all', () => {
+    for (const [s, match] of [
+      [snapshot({ receipts: [ONE_PERCENT.receipt], expenses: [ONE_PERCENT.expense] }), 'slip'],
+      [snapshot({ receipts: [FX_ONLY.receipt], expenses: [FX_ONLY.expense], fxRates: FX_ONLY.rates }), 'fx'],
+      [snapshot({ receipts: [BLANK_VENDOR.receipt], expenses: [BLANK_VENDOR.expense] }), 'exact'],
+    ] as const) {
+      const [r5] = by(runBooksCheck(s).findings, 'R5');
+      expect(r5).toMatchObject({ confidence: 'SUGGESTED' });
+      expect(r5!.refs.candidates[0]!.amountMatch).toBe(match);
+    }
+  });
+
+  it('without the day’s rate there is no FX match at all (never a guess)', () => {
+    const { findings } = runBooksCheck(snapshot({ receipts: [FX_ONLY.receipt], expenses: [FX_ONLY.expense] }));
+    expect(by(findings, 'R5')).toEqual([]);
+    expect(by(findings, 'R3')).toHaveLength(1);
+  });
+
+  it('a bill payment’s expense is never a candidate, never missing a receipt, never a duplicate', () => {
+    const { findings } = runBooksCheck(snapshot({ receipts: [BILL_POSTED.receipt], expenses: [BILL_POSTED.expense, { ...BILL_POSTED.expense, id: 'h-bill-e2' }] }));
+    expect(findings.map((f) => f.rule)).toEqual(['R3']);
+  });
+
+  it('two candidate expenses: suggested, both kept, nearest first', () => {
+    const { findings } = runBooksCheck(snapshot({ receipts: [TWO_CANDIDATES.receipt], expenses: [TWO_CANDIDATES.second, TWO_CANDIDATES.first] }));
+    const [r5] = by(findings, 'R5');
+    expect(r5).toMatchObject({ confidence: 'SUGGESTED', actionArgs: { expenseId: TWO_CANDIDATES.first.id } });
+    expect(r5!.refs.candidates.map((c) => c.expenseId)).toEqual([TWO_CANDIDATES.first.id, TWO_CANDIDATES.second.id]);
+    expect(exact(snapshot({ receipts: [TWO_CANDIDATES.receipt], expenses: [TWO_CANDIDATES.first, TWO_CANDIDATES.second] }))).toEqual([]);
+  });
+
+  it('a dismissed finding stays dismissed until its data changes', () => {
+    const s = snapshot({ receipts: [DISMISSED.receipt], expenses: [DISMISSED.expense] });
+    const [shown] = runBooksCheck(s).findings;
+    expect(shown).toMatchObject({ rule: 'R5', confidence: 'EXACT' });
+    const dismissals = new Map([[shown!.subjectKey, shown!.dataFingerprint]]);
+    expect(runBooksCheck({ ...s, dismissals })).toEqual({ findings: [], suppressed: 1 });
+    const edited = runBooksCheck({ ...s, dismissals, expenses: [{ ...DISMISSED.expense, version: 2 }] });
+    expect(edited.findings.map((f) => f.subjectKey)).toEqual([shown!.subjectKey]);
+    expect(edited.suppressed).toBe(0);
+  });
+
+  it('the whole hostile set together has no EXACT finding', () => {
+    const all = snapshot({
+      receipts: [TWO_SAME_DAY.a, TWO_SAME_DAY.b, ONE_PERCENT.receipt, FX_ONLY.receipt, BLANK_VENDOR.receipt, BILL_POSTED.receipt, TWO_CANDIDATES.receipt],
+      expenses: [TWO_SAME_DAY.expense, ONE_PERCENT.expense, FX_ONLY.expense, BLANK_VENDOR.expense, BILL_POSTED.expense, TWO_CANDIDATES.first, TWO_CANDIDATES.second],
+      fxRates: FX_ONLY.rates,
+    });
+    expect(exact(all)).toEqual([]);
+  });
+});
+
+describe('MUT-1060 rules one by one', () => {
+  it('R1: a FILED copy is kept; deleting a filed copy is only suggested', () => {
+    const filed = receipt({ id: 'a', contentSha256: sha('x'), filingStatus: 'FILED', expenseId: 'e1', createdAt: '2026-11-02T00:00:00.000Z' });
+    const older = receipt({ id: 'b', contentSha256: sha('x'), createdAt: '2026-11-01T00:00:00.000Z' });
+    const [r1] = by(runBooksCheck(snapshot({ receipts: [older, filed] })).findings, 'R1');
+    expect(r1).toMatchObject({ confidence: 'EXACT', actionArgs: { keepReceiptId: 'a', deleteReceiptIds: ['b'] } });
+    const twoFiled = by(runBooksCheck(snapshot({ receipts: [filed, { ...older, filingStatus: 'FILED', expenseId: 'e2' }] })).findings, 'R1');
+    expect(twoFiled[0]).toMatchObject({ confidence: 'SUGGESTED' });
+  });
+
+  it('R2: an invoice and its receipt with different numbers (same vendor, total, day) are one suggested payment', () => {
+    const a = receipt({ id: 'p1', date: '2026-11-05', totalMinor: 900n, currency: 'USD', vendorName: 'Static Sites', documentNumber: 'INV-1' });
+    const b = receipt({ id: 'p2', date: '2026-11-05', totalMinor: 900n, currency: 'USD', vendorName: 'Static Sites', documentNumber: 'RCPT-2207' });
+    const [r2] = by(runBooksCheck(snapshot({ receipts: [a, b] })).findings, 'R2');
+    expect(r2).toMatchObject({ confidence: 'SUGGESTED', actionArgs: { expenseId: null } });
+  });
+
+  it('R2: one of the pair already filed: the other files onto the same expense', () => {
+    const a = receipt({ id: 'f1', filingStatus: 'FILED', expenseId: 'e-filed', documentNumber: 'A-77', vendorName: 'Static Sites' });
+    const b = receipt({ id: 'f2', documentNumber: 'A-77', vendorName: 'Static Sites' });
+    const [r2] = by(runBooksCheck(snapshot({ receipts: [a, b], expenses: [expense({ id: 'e-filed', occurredOn: '2026-11-05', amountMinor: 900n, receiptIds: ['f1'] })] })).findings, 'R2');
+    expect(r2).toMatchObject({ confidence: 'EXACT', actionArgs: { expenseId: 'e-filed' } });
+  });
+
+  it('R4: business profiles only, the last three full months and this one, never a marked "No receipt"', () => {
+    const expenses = [
+      expense({ id: 'in', occurredOn: '2026-09-01', amountMinor: 100n }),
+      expense({ id: 'old', occurredOn: '2026-08-31', amountMinor: 200n }),
+      expense({ id: 'waived', occurredOn: '2026-11-01', amountMinor: 300n, receiptWaived: true }),
+    ];
+    expect(by(runBooksCheck(snapshot({ expenses })).findings, 'R4').map((f) => f.actionArgs.expenseId)).toEqual(['in']);
+    expect(by(runBooksCheck(snapshot({ expenses, business: false })).findings, 'R4')).toEqual([]);
+  });
+
+  it('R6: two look-alike expenses, keep the one with a receipt', () => {
+    const a = expense({ id: 'x1', occurredOn: '2026-11-03', amountMinor: 5000n, vendor: 'Garage', receiptIds: ['rr'] });
+    const b = expense({ id: 'x2', occurredOn: '2026-11-04', amountMinor: 5000n, vendor: 'Garage' });
+    const [r6] = by(runBooksCheck(snapshot({ expenses: [b, a], receipts: [receipt({ id: 'rr', filingStatus: 'FILED', expenseId: 'x1', totalMinor: 5000n, currency: 'ILS' })] })).findings, 'R6');
+    expect(r6).toMatchObject({ confidence: 'SUGGESTED', actionArgs: { keepExpenseId: 'x1', deleteExpenseId: 'x2' } });
+  });
+
+  it('R7: category from the vendor, vendor and VAT from the receipt, and 153.00 for a 153.03 receipt', () => {
+    const r = receipt({ id: 'q', filingStatus: 'FILED', expenseId: 'qe', totalMinor: 15303n, currency: 'ILS', vendorName: 'Phone Line', vatMinor: 2334n, vatRateBasisPoints: 1800 });
+    const e = expense({ id: 'qe', occurredOn: '2026-11-28', amountMinor: 15300n, categoryId: null, vendorId: 'v1', receiptIds: ['q'] });
+    const r7 = by(runBooksCheck(snapshot({ receipts: [r], expenses: [e], vendors: [{ id: 'v1', registrationKey: null, nameKeys: ['phone line'], lastCategoryId: 'cat-phone' }] })).findings, 'R7');
+    expect(r7.map((f) => [f.subjectKey, f.actionArgs.field, f.actionArgs.value ?? f.actionArgs.vatMinor])).toEqual([
+      ['R7:amount:e:qe', 'amountMinor', '15303'],
+      ['R7:category:e:qe', 'categoryId', 'cat-phone'],
+      ['R7:vat:e:qe', 'vat', '2334'],
+      ['R7:vendor:e:qe', 'vendor', 'Phone Line'],
+    ]);
+    expect(r7.every((f) => f.confidence === 'SUGGESTED')).toBe(true);
+  });
+});
+
+describe('MUT-1060 performance (plan D17)', () => {
+  it('5,000 expenses and 500 receipts in under 3 seconds', () => {
+    const expenses = Array.from({ length: 5000 }, (_, i) =>
+      expense({ id: `pe-${i}`, occurredOn: `2026-${String(1 + (i % 11)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, amountMinor: BigInt(1000 + ((i * 7919) % 90000)), vendor: `Vendor ${i % 300}`, notes: i % 5 === 0 ? `USD ${(i % 400) + 1}.00` : null }),
+    );
+    const receipts = Array.from({ length: 500 }, (_, i) =>
+      receipt({ id: `pr-${i}`, date: `2026-${String(1 + (i % 11)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, totalMinor: BigInt(1000 + ((i * 104729) % 90000)), currency: i % 4 === 0 ? 'USD' : 'ILS', vendorName: `Vendor ${i % 300}`, contentSha256: sha(`f-${i % 480}`) }),
+    );
+    const started = performance.now();
+    const { findings } = runBooksCheck(snapshot({ expenses, receipts, fxRates: new Map(receipts.map((r) => [`${r.date}|USD|ILS`, 3.7])) }));
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(findings.length).toBeGreaterThan(0);
+  });
+});

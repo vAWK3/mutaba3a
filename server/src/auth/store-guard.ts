@@ -58,6 +58,11 @@ export const STORE_ACCESS: StoreAccess = {
     setFirm: 'operator',
     declineFirmRequest: 'operator',
     listFirmRequests: 'operator',
+    // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
+    setRequireApproval: 'sessionOnly',
+    // MUT-312: close (OWNER, BOOKKEEPER) and reopen (OWNER); the month-close routes check the role.
+    closeMonth: 'sessionOnly',
+    reopenMonth: 'sessionOnly',
   },
   apiKeys: {
     create: 'operator',
@@ -119,7 +124,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -525,6 +530,7 @@ export const STORE_ACCESS: StoreAccess = {
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },
@@ -605,6 +611,7 @@ export const STORE_ACCESS: StoreAccess = {
     // (MUT-1108), all on the unguarded store.
     recordPilotEndNotice: 'operator',
     pilotEndNoticesOf: 'operator',
+    pilotEndCandidates: 'operator',
     // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
     pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
@@ -630,7 +637,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's
@@ -688,6 +695,9 @@ export const STORE_ACCESS: StoreAccess = {
     end: 'sessionOnly',
     signupAndAccept: 'operator',
     decline: 'operator',
+    // MUT-834: the main owner asks, and the receiver takes over or declines, from their own session (the routes check who).
+    requestHandover: 'sessionOnly',
+    answerHandover: 'sessionOnly',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
@@ -805,6 +815,11 @@ export const STORE_ACCESS: StoreAccess = {
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
     employeesByIdDigest: 'sessionOnly',
+    // MUT-1147: the retention sweep is a job on the store beneath the guard (no person), refused under every guard.
+    listPurgeable: 'operator',
+    claimForPurge: 'operator',
+    listFileKeys: 'operator',
+    purgeEmployee: 'operator',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
@@ -830,6 +845,43 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
+  // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
+  // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
+  booksCheck: {
+    snapshot: { read: 'expenses' },
+    dismissals: { read: 'expenses' },
+    startRun: 'control',
+    finishRun: 'control',
+    failRun: 'control',
+    latest: { read: 'expenses' },
+    newestRun: { read: 'expenses' },
+    openFindingsForReceipts: { read: 'expenses' },
+    // MUT-1061: the batch job and the sweep run beneath the guard; a person reads their own batch's summary.
+    getRun: { read: 'expenses' },
+    findingsOfRun: { read: 'expenses' },
+    runForBatch: { read: 'expenses' },
+    batchReceipts: { read: 'expenses' },
+    settledBatchesWithoutRun: 'operator',
+    // MUT-1094: applying, dismissing, Fix all and Undo write the profile's expenses and receipts (an accountant's
+    // read-only grant and a submitter are refused here as everywhere).
+    getFinding: { read: 'expenses' },
+    versionsOf: { read: 'expenses' },
+    markApplied: { write: 'expenses' },
+    setFindingStatus: { write: 'expenses' },
+    dismiss: { write: 'expenses' },
+    inverseOf: { read: 'expenses' },
+    createFixAll: { write: 'expenses' },
+    getFixAll: { read: 'expenses' },
+    markFixAllUndone: { write: 'expenses' },
+    deleteReceipt: { write: 'expenses' },
+    restoreReceipt: { write: 'expenses' },
+    unfileReceipt: { write: 'expenses' },
+    deleteExpense: { write: 'expenses' },
+    restoreExpense: { write: 'expenses' },
+    receiptsDuePurge: 'operator',
+    markReceiptPurged: 'operator',
+  },
   planLimits: {
     rows: 'read',
     apply: 'operator',

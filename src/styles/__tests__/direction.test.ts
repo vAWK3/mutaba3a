@@ -76,6 +76,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
+  'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 2 }, // MUT-1099: the inviter's name; the email and code
   'src/hosted/pages/operator/partnerLabels.tsx': { ltr: 2 }, // MUT-1020: money and codes read left to right
   'src/pages/landing/help/HelpArticlePage.tsx': { rtl: 1 }, // MUT-692: the page offered in Arabic reads right to left
   'src/pages/landing/help/HelpLayout.tsx': { ltr: 1 }, // MUT-692: the language links read left to right
@@ -86,7 +87,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/AttachExternalInvoiceDrawer.tsx': { ltr: 3 }, // MUT-647: the invoice's number, date and total (B)
   'src/hosted/components/ManualAllocationPanel.tsx': { ltr: 2 }, // MUT-711: the invoice facts to copy (number, date, amount, VAT id) and the 9-digit number field (B)
   'src/hosted/pages/operator/SignupHistory.tsx': { ltr: 1 }, // MUT-737: the sign-up's email address
-  'src/hosted/components/ProfileOwnersSection.tsx': { ltr: 2, auto: 1 }, // MUT-373: an owner's email and the support address; their name (D)
+  'src/hosted/components/ProfileOwnersSection.tsx': { ltr: 5, auto: 1 }, // MUT-373, MUT-1099: owners' and invited partners' emails and the support address; their name (D)
   'src/hosted/components/SharingEntryRow.tsx': { auto: 1 }, // MUT-561: the open profile's name under "Share with your accountant" (D)
   'src/hosted/pages/sharing/AccountantsColumn.tsx': { ltr: 2, auto: 1 }, // MUT-561: an accountant's email, or the email as the label; their name (D)
   'src/hosted/pages/sharing/InviteAccountantDrawer.tsx': { ltr: 1 }, // MUT-561: the accountant's email field
@@ -95,6 +96,13 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1 }, // MUT-660: the client's name heading a group
+  'src/hosted/pages/home/PeriodCard.tsx': { auto: 1 }, // MUT-604: a profile's name
+  'src/hosted/pages/employees/ClientPayroll.tsx': { auto: 1 }, // MUT-996: an employee's name
+  'src/hosted/pages/employees/EmployeePayslips.tsx': { ltr: 1 }, // MUT-996: a payslip's month and file figures
+  'src/hosted/pages/upload-link/UploadLinkPage.tsx': { auto: 2 }, // MUT-998: the employee's name and the file name
+  'src/hosted/pages/employees/EmployeeDocuments.tsx': { auto: 1 }, // MUT-995: who uploaded a document
+  'src/hosted/pages/employees/EmployeeDrawer.tsx': { auto: 3, ltr: 1 }, // MUT-995: an employee's name, email, phone; the ID number
+  'src/hosted/pages/employees/EmployeesPage.tsx': { auto: 2 }, // MUT-995: an employee's name and contact
   'src/hosted/pages/home/ToIssueGroup.tsx': { auto: 1 }, // MUT-660: a client's name
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview
@@ -134,6 +142,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // A′: Expenses' "coming up" amounts, left to right before MUT-109 and kept so (brief D2)
   // C: amount inputs and their currency groups
   'src/components/expenses/ExpenseFormFields.tsx': { ltr: 1 },
+  'src/hosted/components/ExpenseDrawer.tsx': { auto: 1 }, // MUT-307: the rejection reason a submitter typed
   'src/hosted/components/IncomeCaptureDrawer.tsx': { ltr: 1 },
   'src/hosted/components/CategoriesDrawer.tsx': { auto: 3 },
   'src/hosted/components/ConversionDrawer.tsx': { ltr: 2 },
@@ -150,6 +159,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2 },
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
+  'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter

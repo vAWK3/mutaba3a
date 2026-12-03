@@ -1,3 +1,4 @@
+import { enforcedBusinessCapsOf } from './plans.js';
 import { limitsOf } from './plan-limits-store.js';
 import type { LimitsTable } from './plan-limits.js';
 import { ownedProfilesOf } from '../personal-profile.js';
@@ -27,4 +28,15 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
   if (!store.billing.paidBusinessCaps) return { cap: null, plan: 'none' };
   const plan = (await ownedProfilesOf(store, userId)).length === 0 ? 'none' : await personPlanOf(store, userId, now);
   return { cap: ownerCapForPlan(plan, true, await limitsOf(store, now)), plan };
+}
+
+/**
+ * MUT-834: the businesses `userId`'s plan allows where a cap is enforced (MUT-731 Starter; MUT-734 the paid plans with
+ * PAID_BUSINESS_CAPS on), else null. POST /v1/profiles refuses a new business at it, and a handover refuses to make
+ * them the main owner of one more (409 PLAN_LIMIT, limit businesses), so the shared books never lapse to read-only.
+ */
+export async function businessCapFor(store: Parameters<typeof personPlanOf>[0] & Parameters<typeof limitsOf>[0] & Pick<LedgerStore, 'billing'>, userId: string, now: Date): Promise<{ plan: UsagePlan; cap: number } | null> {
+  const plan = await personPlanOf(store, userId, now);
+  const cap = stockLimitOf(plan, 'businesses', await limitsOf(store, now));
+  return plan && cap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan) ? { plan, cap } : null;
 }

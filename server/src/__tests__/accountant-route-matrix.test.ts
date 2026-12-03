@@ -6,7 +6,7 @@ import { buildRouteAccessIndex, type RouteAccessIndex } from '../auth/middleware
 import { ACCOUNTANT_EXCLUDED_ROUTES, accountantMayRead } from '../auth/writability.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
-import { issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-559 (ADR-245): every profile-scoped route a session can call, enumerated from the published contract and the
@@ -23,6 +23,15 @@ const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf'];
 const ALLOWED_GETS = [
   'GET /v1/attachments',
   'GET /v1/attachments/{attachmentId}/download',
+  // MUT-799 (TD-390): what a firm owes, read under the grant (bills:read; every bills write stays refused).
+  'GET /v1/bill-payments',
+  'GET /v1/bill-payments/{billPaymentId}',
+  'GET /v1/bills',
+  'GET /v1/bills/{billId}',
+  // MUT-1060, MUT-1061: the books check's reads (an accountant reads a client's report; every fix is a write, refused).
+  'GET /v1/books-check/batches/{batchId}',
+  'GET /v1/books-check/counts',
+  'GET /v1/books-check/latest',
   'GET /v1/conversions',
   'GET /v1/conversions/{conversionId}',
   'GET /v1/customer-balances', // MUT-664: the balances the statement already shows, every client at once
@@ -78,6 +87,7 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/customers/{customerId}',
   'GET /v1/summaries/expenses',
   'GET /v1/summaries/organization',
+  'GET /v1/summaries/payables',
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
   'GET /v1/vendors',
@@ -89,6 +99,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',
+  'GET /v1/books-check/counts': '?month=2026-11',
 };
 const PLACEHOLDER = '00000000-0000-4000-8000-0000000000aa';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -125,12 +136,19 @@ const call = (op: Operation, query = '') =>
 
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
-  h = issuingHarness({ receiptsLibrary: true, attachments: storage, periodDownloads: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
   await receiptedExpenseOn(h, owner, profileId, 'Shared paper');
   await expenseOn(h, owner, other, 'Private rent');
+  // MUT-799: the owner's other profile is a firm with a bill of its own; the accountant has no grant there.
+  expect((await h.app.request(`/admin/v1/organizations/${other}`, json({ firmEnabled: true, ownerUserIds: [owner.userId] }, ADMIN, 'PATCH'))).status).toBe(200);
+  const otherBill = await h.app.request('/v1/bills', json({ vendor: 'Private Landlord', currency: 'ILS', amount: '900.00', issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Private rent bill' }, { ...owner.on(other), ...idem() }));
+  expect(otherBill.status).toBe(201);
+  ids.otherBillId = (await read(otherBill)).id as string;
+  // MUT-799: the shared profile is a firm, so the bills routes answer for the accountant (bills are a firm feature).
+  expect((await h.app.request(`/admin/v1/organizations/${profileId}`, json({ firmEnabled: true, ownerUserIds: [owner.userId] }, ADMIN, 'PATCH'))).status).toBe(200);
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Haddad Trading' }, { ...owner.on(profileId), ...idem() })));
   await h.app.request('/v1/customers', json({ name: 'Hidden Client' }, { ...owner.on(other), ...idem() }));
   const as = () => ({ ...owner.on(profileId), ...idem() });
@@ -142,6 +160,8 @@ beforeAll(async () => {
   ids.customerId = customer.id;
   ids.projectId = (await seed('/v1/projects', { customerId: customer.id, name: 'Rebrand', currency: 'ILS' })).id;
   ids.paymentId = (await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
+  ids.billId = (await seed('/v1/bills', { vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '117.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Paper' })).id;
+  ids.billPaymentId = (await seed('/v1/bill-payments', { currency: 'ILS', amount: '50.00', paidOn: '2026-11-05', method: 'BANK', allocations: [{ billId: ids.billId, amount: '50.00' }] })).id;
   ids.receivableId = (await seed('/v1/income', { kind: 'owed', amount: '80.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
   ids.conversionId = (await seed('/v1/conversions', { occurredOn: '2026-11-01', amount: '100.00', currency: 'USD', toAmount: '365.00', toCurrency: 'ILS' })).id;
   ids.groupId = (await seed('/v1/expense-groups', { name: 'Jordan trip', startOn: '2026-11-01', endOn: '2026-11-03' })).id;
@@ -247,10 +267,11 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' ? PLACEHOLDER : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : 200;
+      // A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in.
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);
@@ -277,6 +298,12 @@ describe('the accountant route matrix (MUT-559)', () => {
     expect(payments.items).toHaveLength(1);
     expect(payments.items[0].id).toBe(ids.paymentId);
     expect(payments.items[0].amount).toBe('50.00');
+    // MUT-799: the firm's bills and payables, and only the shared profile's (the other profile's bill is never listed).
+    const bills = await get('/v1/bills');
+    expect(bills.items.map((b: Loose) => b.title)).toEqual(['Paper']);
+    expect((await get('/v1/bill-payments')).items.map((p: Loose) => p.id)).toEqual([ids.billPaymentId]);
+    expect(JSON.stringify(await get('/v1/summaries/payables'))).not.toContain('900.00');
+    expect((await h.app.request(`/v1/bills/${ids.otherBillId}`, { headers: accountant.on(profileId) })).status).toBe(404);
     const summary = JSON.stringify(await get('/v1/summaries/organization'));
     expect(summary).not.toContain('Hidden Client');
   });

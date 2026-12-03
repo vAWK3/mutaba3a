@@ -10,7 +10,8 @@ import { sessionDigest } from '../auth/sessions.js';
  */
 export const TICKET_TTL_MS = 120_000;
 
-export const DOWNLOAD_TYPES = ['report', 'receipts'] as const;
+/** MUT-1170: `documents` = the receipts plus the issued documents, in one zip. */
+export const DOWNLOAD_TYPES = ['report', 'receipts', 'documents'] as const;
 export type DownloadType = (typeof DOWNLOAD_TYPES)[number];
 export type DownloadKind = 'member' | 'accountant' | 'link';
 
@@ -28,6 +29,8 @@ const ClaimsSchema = z.object({
   sid: z.string().uuid().nullable(),
   /** MUT-593: the delegated grant that minted a member's ticket in place of a session (Malafat acting as the person). */
   gid: z.string().uuid().nullable().optional(),
+  /** MUT-1170: a `documents` ticket whose minter could read the profile's issued documents; the stream checks again. */
+  iss: z.boolean().optional(),
 });
 export type TicketClaims = z.infer<typeof ClaimsSchema>;
 

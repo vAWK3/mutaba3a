@@ -20,6 +20,7 @@ import { customerRoutes } from './customers.js';
 import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
+import { monthCloseRoutes } from './month-close.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
@@ -91,5 +92,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
+  // MUT-312: a firm's month close.
+  (deps) => monthCloseRoutes(deps.store),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),
 ];
