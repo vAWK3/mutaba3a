@@ -1,6 +1,11 @@
 # Privacy policy: receipts by email (APPROVED by Basel 2026-12-03, Cloudflare named)
 
-MUT-1079, epic MUT-1067. Drafted for Basel's approval and legal review together with the other privacy drafts. **Approved. English and Arabic are in the live policy (`landing.privacyPolicy.receiptsByEmail`, MUT-1079). The Hebrew below waits for legal Hebrew text support (MUT-686 D10: Hebrew readers get the English policy).** It must be approved and live before stage 2 of the launch (MUT-1080). Review the Arabic and Hebrew with the English; the policy's own translation files stay the source of truth once it is accepted.
+> **Pulled from the live policy for web 0.9.0 (2026-12-03, Basel: receipts by email waits for the next release).** The en/ar
+> text below is exactly what was live; put it back with the feature: `git show 3f89bce2d -- src | git apply` (the
+> `receiptsByEmail` key in `PrivacyPolicyPage.tsx` and both `landing.json` files). Before it returns, change the address
+> and the provider to the intake route chosen for the next release (the apex `mtb3a.com` is Microsoft 365's; MUT-1080).
+
+MUT-1079, epic MUT-1067. Drafted for Basel's approval and legal review together with the other privacy drafts. **Approved. English and Arabic were in the live policy (`landing.privacyPolicy.receiptsByEmail`, MUT-1079) until web 0.9.0 pulled them (see the note above). The Hebrew below waits for legal Hebrew text support (MUT-686 D10: Hebrew readers get the English policy).** It must be approved and live before stage 2 of the launch (MUT-1080). Review the Arabic and Hebrew with the English; the policy's own translation files stay the source of truth once it is accepted.
 
 Where it goes: the policy's section on what we collect and keep, after the paragraph on receipts you upload, and the list of service providers.
 
