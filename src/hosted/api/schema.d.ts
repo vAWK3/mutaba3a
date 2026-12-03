@@ -40768,6 +40768,362 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s live payslips, newest month first
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Live payslips */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipList"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start filing a payslip for a month: a short-lived signed PUT URL
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartPayslipUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish filing: the payslip is live for its month
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompletePayslipRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason PAYSLIP_CONCURRENT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a live payslip
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withdrawn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A 60-second signed link to a live payslip
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollDownload"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/payroll/employees": {
         parameters: {
             query?: never;
@@ -41475,6 +41831,494 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee’s live payslips, newest month first
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Live payslips */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayslipList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start filing a payslip for a month: a short-lived signed PUT URL
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartPayslipUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish filing: the payslip is live for its month
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompletePayslipRequest"];
+                };
+            };
+            responses: {
+                /** @description The payslip now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Payslip"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason PAYSLIP_CONCURRENT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a live payslip
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withdrawn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A 60-second signed link to a live payslip
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                    payslipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollDownload"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: ATTACHMENT_NOT_READY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/match-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which of these ID numbers are employees of this client
+         * @description An accountant with an ACTIVE grant on the client (else 404). MUT-997: the device reads candidate ID numbers from the payslip files and sends only those; the answer names the matching employees of this client and nothing else. At most 500 candidates of at most 20 characters. The body is never logged. Additive since 1.273.0-mut994.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MatchIdsRequest"];
+                };
+            };
+            responses: {
+                /** @description Matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MatchIdsResponse"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: more than 500 candidates, or one longer than 20 characters */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/payroll/month-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The desk: for each client, the employees active in a month and how many have a payslip
+         * @description An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description A payroll month, YYYY-MM. */
+                    month?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One item per readable client */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollMonthStatus"];
+                    };
+                };
+                /** @description Payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -51077,6 +51921,71 @@ export interface components {
             token: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        PayslipList: {
+            items: components["schemas"]["Payslip"][];
+        };
+        Payslip: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * @description A payroll month, YYYY-MM.
+             * @example 2026-11
+             */
+            month: string;
+            filename: string;
+            sizeBytes: number;
+            /** @enum {string} */
+            scanStatus: "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
+            /** Format: date-time */
+            uploadedAt: string;
+            /** Format: uuid */
+            uploadedByUserId: string | null;
+        };
+        StartPayslipUploadRequest: {
+            /**
+             * @description A payroll month, YYYY-MM.
+             * @example 2026-11
+             */
+            month: string;
+            filename: string;
+            /** @enum {string} */
+            mimeType: "application/pdf";
+            sizeBytes: number;
+        };
+        CompletePayslipRequest: {
+            /**
+             * @description A payroll month, YYYY-MM.
+             * @example 2026-11
+             */
+            month: string;
+            /** @enum {string} */
+            batch?: "SINGLE" | "BULK";
+        };
+        MatchIdsResponse: {
+            matches: {
+                candidate: string;
+                /** Format: uuid */
+                employeeId: string;
+            }[];
+        };
+        MatchIdsRequest: {
+            candidates: string[];
+        };
+        PayrollMonthStatus: {
+            /**
+             * @description A payroll month, YYYY-MM.
+             * @example 2026-11
+             */
+            month: string;
+            items: {
+                /** Format: uuid */
+                profileId: string;
+                active: number;
+                withPayslip: number;
+            }[];
         };
         UploadLinkCheck: {
             firstName: string;

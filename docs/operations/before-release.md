@@ -540,6 +540,10 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 
 ## MUT-992: payroll, server (API 1.271.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
+## MUT-994: payroll payslips and the desk's month status (API 1.273.0-mut994, epic MUT-989)
+
+- [ ] Server release applies migration `20261204040000_mut994_payslips` (additive: `payslips`, a partial unique index and a month CHECK). Same `PAYROLL` switch as MUT-992; the accountant's and the owner's screens are MUT-996 and MUT-995.
+
 ## MUT-993: payroll upload links (API 1.272.0-mut993, epic MUT-989)
 
 - [ ] Server release applies migration `20261204030000_mut993_upload_links` (additive: `employee_upload_links` and its partial unique index). Same `PAYROLL` switch as MUT-992; the public page is MUT-998.

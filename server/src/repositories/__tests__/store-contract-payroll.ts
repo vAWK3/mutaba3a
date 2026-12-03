@@ -197,6 +197,75 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await store.payroll.findUploadLinkByDigest(digest())).toBeNull();
     });
 
+    it('payslips (MUT-994): one live per employee and month; a replacement supersedes and keeps its file; withdraw; month status; digest match', async () => {
+      const store = await makeStore();
+      const { user, organization } = await owner(store);
+      const d1 = digest();
+      const e = await employee(store, organization.id, user.id, { idNumberDigest: d1 });
+      if (e.kind !== 'ok') throw new Error('create');
+      const slip = async (month: string, at: Date) => {
+        const id = randomUUID();
+        await store.payroll.startFile({ id, organizationId: organization.id, employeeId: e.employee.id, kind: 'PAYSLIP', filename: 'slip.pdf', mimeType: 'application/pdf', sizeBytes: 100, storageKey: `org/${organization.id}/payroll/${id}`, requestId: null, at });
+        const a = (action: string) => ({ ...audit(organization.id, user.id, action), entityType: 'payslip', metadata: { month } });
+        return { id, result: await store.payroll.completePayslip({ organizationId: organization.id, employeeId: e.employee.id, month, fileId: id, generation: null, userId: user.id, at, uploaded: a('payroll.payslip.uploaded'), replaced: a('payroll.payslip.replaced') }) };
+      };
+      const first = await slip('2026-11', plus(1000));
+      if (first.result.kind !== 'ok') throw new Error('first');
+      expect(first.result).toMatchObject({ filed: true, replacedPayslipId: null, payslip: { id: first.id, month: '2026-11', supersededAt: null, withdrawnAt: null }, file: { status: 'READY' } });
+      // Completing the same file again changes nothing.
+      const again = await store.payroll.completePayslip({ organizationId: organization.id, employeeId: e.employee.id, month: '2026-11', fileId: first.id, generation: null, userId: user.id, at: plus(1500), uploaded: audit(organization.id, user.id, 'payroll.payslip.uploaded'), replaced: audit(organization.id, user.id, 'payroll.payslip.replaced') });
+      expect(again).toMatchObject({ kind: 'ok', filed: false });
+      const second = await slip('2026-11', plus(2000));
+      if (second.result.kind !== 'ok') throw new Error('second');
+      expect(second.result.replacedPayslipId).toBe(first.id);
+      expect((await store.payroll.getPayslip(organization.id, first.id))?.supersededAt).toEqual(plus(2000));
+      expect(await store.payroll.getFile(organization.id, first.id)).not.toBeNull();
+      expect((await store.payroll.listLivePayslips(organization.id, e.employee.id)).map((r) => r.payslip.id)).toEqual([second.id]);
+      const october = await slip('2026-10', plus(3000));
+      expect((await store.payroll.listLivePayslips(organization.id, e.employee.id)).map((r) => r.payslip.month)).toEqual(['2026-11', '2026-10']);
+      const rows = (await store.audit.listByOrganization(organization.id, 50)).filter((r) => r.action.startsWith('payroll.payslip.')).reverse();
+      expect(rows.map((r) => [r.action, r.entityId])).toEqual([['payroll.payslip.uploaded', first.id], ['payroll.payslip.replaced', second.id], ['payroll.payslip.uploaded', october.id]]);
+      expect(rows[1]!.metadata).toMatchObject({ replacedPayslipId: first.id });
+      // A payslip file of another employee does not complete here; a document kind neither.
+      expect((await store.payroll.completePayslip({ organizationId: organization.id, employeeId: randomUUID(), month: '2026-11', fileId: second.id, generation: null, userId: user.id, at: T0, uploaded: audit(organization.id, user.id, 'x'), replaced: audit(organization.id, user.id, 'x') })).kind).toBe('not_found');
+      const doc = await fileOn(store, organization.id, e.employee.id);
+      expect((await store.payroll.completePayslip({ organizationId: organization.id, employeeId: e.employee.id, month: '2026-11', fileId: doc.id, generation: null, userId: user.id, at: T0, uploaded: audit(organization.id, user.id, 'x'), replaced: audit(organization.id, user.id, 'x') })).kind).toBe('not_found');
+
+      // Month status: employee started 2026-11-01, so October is not theirs; the live payslip counts in November.
+      const status = await store.payroll.monthStatusOf([organization.id, randomUUID()], '2026-11', '2026-11-01', '2026-11-30');
+      expect([...status.entries()]).toEqual([[organization.id, { active: 1, withPayslip: 1 }]]);
+      expect((await store.payroll.monthStatusOf([organization.id], '2026-10', '2026-10-01', '2026-10-31')).size).toBe(0);
+      expect((await store.payroll.monthStatusOf([], '2026-11', '2026-11-01', '2026-11-30')).size).toBe(0);
+
+      // Withdraw: not live any more, counts for nothing, a second withdraw is false.
+      const withdraw = () => store.payroll.withdrawPayslip({ organizationId: organization.id, employeeId: e.employee.id, payslipId: second.id, at: plus(4000), audit: { ...audit(organization.id, user.id, 'payroll.payslip.withdrawn'), entityType: 'payslip' } });
+      expect(await withdraw()).toBe(true);
+      expect(await withdraw()).toBe(false);
+      expect((await store.payroll.getPayslip(organization.id, second.id))?.withdrawnAt).toEqual(plus(4000));
+      expect((await store.payroll.monthStatusOf([organization.id], '2026-11', '2026-11-01', '2026-11-30')).get(organization.id)).toEqual({ active: 1, withPayslip: 0 });
+      // A foreign profile reads nothing.
+      expect(await store.payroll.getPayslip(randomUUID(), second.id)).toBeNull();
+
+      // The digest match is scoped to the profile and live employees.
+      expect(await store.payroll.employeesByIdDigest(organization.id, [d1, digest()])).toEqual([{ id: e.employee.id, idNumberDigest: d1 }]);
+      expect(await store.payroll.employeesByIdDigest((await owner(store)).organization.id, [d1])).toEqual([]);
+      expect(await store.payroll.employeesByIdDigest(organization.id, [])).toEqual([]);
+    });
+
+    it('payslips (MUT-994): two completes at once for one month leave exactly one live (the employee row serialises them)', async () => {
+      const store = await makeStore();
+      const { user, organization } = await owner(store);
+      const e = await employee(store, organization.id, user.id);
+      if (e.kind !== 'ok') throw new Error('create');
+      const ids = [randomUUID(), randomUUID(), randomUUID()];
+      for (const id of ids) await store.payroll.startFile({ id, organizationId: organization.id, employeeId: e.employee.id, kind: 'PAYSLIP', filename: 's.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${organization.id}/payroll/${id}`, requestId: null, at: T0 });
+      const results = await Promise.all(ids.map((id, i) => store.payroll.completePayslip({ organizationId: organization.id, employeeId: e.employee.id, month: '2026-11', fileId: id, generation: null, userId: user.id, at: plus(100 + i), uploaded: audit(organization.id, user.id, 'payroll.payslip.uploaded'), replaced: audit(organization.id, user.id, 'payroll.payslip.replaced') })));
+      expect(results.map((r) => r.kind)).toEqual(['ok', 'ok', 'ok']);
+      const live = await store.payroll.listLivePayslips(organization.id, e.employee.id);
+      expect(live).toHaveLength(1);
+      expect(ids).toContain(live[0]!.payslip.id);
+    });
+
     it('the profile purge removes every employee, item and file row; the person\'s name leaves a surviving profile', async () => {
       const store = await makeStore();
       const { user, organization } = await owner(store);
@@ -206,6 +275,11 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       await store.payroll.completeItemFile({ organizationId: organization.id, employeeId: e.employee.id, itemKey: 'il.form101', fileId: f.id, generation: null, userId: user.id, at: plus(1), audit: [] });
       const link = await store.payroll.createUploadLink({ id: randomUUID(), organizationId: organization.id, employeeId: e.employee.id, tokenDigest: digest(), expiresAt: plus(DAY), createdByUserId: user.id, at: T0, audit: [], revokedAudit: audit(organization.id, user.id, 'payroll.link.revoked') });
       if (link.kind !== 'ok') throw new Error('link');
+      // MUT-994: a payslip goes with the profile.
+      const slipId = randomUUID();
+      await store.payroll.startFile({ id: slipId, organizationId: organization.id, employeeId: e.employee.id, kind: 'PAYSLIP', filename: 's.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${organization.id}/payroll/${slipId}`, requestId: null, at: T0 });
+      const slip = await store.payroll.completePayslip({ organizationId: organization.id, employeeId: e.employee.id, month: '2026-11', fileId: slipId, generation: null, userId: user.id, at: plus(2), uploaded: audit(organization.id, user.id, 'payroll.payslip.uploaded'), replaced: audit(organization.id, user.id, 'payroll.payslip.replaced') });
+      expect(slip.kind).toBe('ok');
       const session = await store.sessions.create({ userId: user.id, tokenDigest: digest(), kind: 'cookie', at: T0, idleExpiresAt: plus(DAY), absoluteExpiresAt: plus(DAY), userAgent: null });
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
       const due = plus(GRACE_MS + 1000);
@@ -217,6 +291,8 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await store.payroll.getFile(organization.id, f.id)).toBeNull();
       expect(await store.payroll.listFiles(organization.id, e.employee.id)).toEqual([]);
       expect(await store.payroll.findUploadLinkByDigest(link.link.tokenDigest)).toBeNull();
+      expect(await store.payroll.listLivePayslips(organization.id, e.employee.id)).toEqual([]);
+      expect(await store.payroll.getPayslip(organization.id, slipId)).toBeNull();
     });
   });
 }
