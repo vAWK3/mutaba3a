@@ -66,6 +66,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.19.0': '021b09d95b4cb74d447d6660829ee44e01daab2dd9b03bd03a1f4e89cdaa5eba',
   // MUT-693: landing_cta_clicked gains the `signup` cta and optional enums from (home, help), help_page, help_cluster.
   '2.20.0': 'c4a32f233904af3f8c0fd76640204290d1cc69b46b688d8963996272e0f550c8',
+  // MUT-1005: the daily check-in and reminder events (prompt, permission, opened, setting, mail prefs, reminder, rhythm, invite offer), before any code sends them.
+  '2.21.0': '3572c27da73023da4530379002bb343238ff00528d1da1f98defbb33b3a50d5c',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -301,6 +303,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
       guide_opened: ['portal'],
       guide_finished: ['portal'],
+      daily_checkin_prompt_shown: ['portal', 'ios', 'android'],
+      daily_checkin_prompt_answered: ['portal', 'ios', 'android'],
+      push_permission_result: ['ios', 'android'],
+      daily_checkin_opened: ['portal', 'ios', 'android'],
+      daily_checkin_setting_changed: ['portal', 'ios', 'android'],
+      mail_prefs_changed: ['portal'],
+      reminder_opened: ['ios', 'android'],
+      reminder_settings_changed: ['portal', 'ios', 'android'],
+      reporting_rhythm_set: ['portal', 'ios', 'android'],
+      invite_offer_shown: ['portal', 'ios', 'android'],
+      invite_offer_answered: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
