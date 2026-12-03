@@ -167,7 +167,7 @@ const isWrite = (a: MethodAccess | undefined) => typeof a === 'object' && 'write
 const writes = (calls: Call[]) => calls.filter((c) => isWrite(accessOf(c))).map((c) => `${c.repo}.${c.method}`);
 
 /** Reads that refuse a request without these query parameters (MUT-478: a statement is in one currency). */
-const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31' };
+const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31', '/v1/books-check/counts': '?month=2026-10' };
 
 function send(h: Harness, op: Operation, headers: Record<string, string>, ids: Record<string, string> = {}) {
   const path = op.path.replace(/:([A-Za-z]+)/g, (_m, name: string) => ids[name] ?? PLACEHOLDER) + (REQUIRED_QUERY[op.path] ?? '');
