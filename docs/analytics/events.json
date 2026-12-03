@@ -1,5 +1,5 @@
 {
-  "version": "2.25.0",
+  "version": "2.26.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -231,6 +231,13 @@
       "description": "MUT-1130: a firm owner sent an invitation (the server answered 202), or sent one again. Never the address or the firm.",
       "properties": {
         "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
+      }
+    },
+    "expense_decided": {
+      "emitters": ["portal"],
+      "description": "MUT-307: an owner or bookkeeper approved or rejected a submitter's expense (the server answered 200). Never the amount, the reason, the person or the firm.",
+      "properties": {
+        "decision": { "type": "enum", "values": ["approved", "rejected"], "description": "What was decided." }
       }
     },
     "invite_accepted": {

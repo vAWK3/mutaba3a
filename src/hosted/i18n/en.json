@@ -5269,6 +5269,48 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "approval": {
+      "tab": "To approve",
+      "tabCount": "To approve · {count}",
+      "title": "To approve",
+      "waiting": "Waiting for approval",
+      "rejected": "Rejected",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "saveRejection": "Save rejection",
+      "cancel": "Cancel",
+      "approvedLeft": {
+        "one": "Approved. {count} left.",
+        "other": "Approved. {count} left."
+      },
+      "rejectedLeft": {
+        "one": "Rejected. {count} left.",
+        "other": "Rejected. {count} left."
+      },
+      "empty": "Nothing to approve",
+      "rejectedBanner": "Rejected: {reason}",
+      "resubmit": "Resubmit",
+      "switch": "Approve submitters' expenses",
+      "refreshed": "Showing the latest",
+      "by": "{name}",
+      "home": {
+        "title": "Expenses to approve",
+        "seeAll": "expenses to approve",
+        "count": {
+          "one": "{count} expense",
+          "other": "{count} expenses"
+        }
+      },
+      "columns": {
+        "what": "What",
+        "who": "Who",
+        "date": "Date",
+        "amount": "Amount",
+        "actions": "Decision"
+      },
+      "reasonRequired": "Say why"
     }
   }
 }

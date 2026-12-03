@@ -50,6 +50,8 @@ interface ExpenseRow {
   allocationNumberMissing: boolean;
   /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
   postedByBill: boolean;
+  /** MUT-307 (DR7): waiting or rejected gets a pill; approved has none. */
+  approval: Expense['approval'];
   madeIn: Expense['madeIn'];
 }
 
@@ -69,6 +71,7 @@ function shape(
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
     postedByBill: Boolean(e.postedBy),
+    approval: e.approval ?? 'APPROVED',
     madeIn: e.madeIn,
   }));
 }
@@ -142,6 +145,14 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
                 {' '}
                 <Badge variant="neutral" size="sm" data-testid="expense-from-bill">
                   {t('hosted.bills.posted.badge')}
+                </Badge>
+              </>
+            )}
+            {r.approval !== 'APPROVED' && (
+              <>
+                {' '}
+                <Badge variant={r.approval === 'REJECTED' ? 'overdue' : 'unpaid'} size="sm" data-testid={`expense-approval-${r.approval.toLowerCase()}`}>
+                  {t(r.approval === 'REJECTED' ? 'hosted.approval.rejected' : 'hosted.approval.waiting')}
                 </Badge>
               </>
             )}
@@ -239,6 +250,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
           firm={profile.firm}
+          submitter={profile.role === 'SUBMITTER'}
+          approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}
           onMove={canMove ? openMove : undefined}
         />

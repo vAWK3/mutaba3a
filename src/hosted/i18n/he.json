@@ -5380,6 +5380,51 @@
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
+    },
+    "approval": {
+      "tab": "לאישור",
+      "tabCount": "לאישור · {count}",
+      "title": "לאישור",
+      "waiting": "ממתין לאישור",
+      "rejected": "נדחה",
+      "approve": "אישור",
+      "reject": "דחייה",
+      "reason": "סיבה",
+      "saveRejection": "שמירת הדחייה",
+      "cancel": "ביטול",
+      "approvedLeft": {
+        "one": "אושר. נשאר {count}.",
+        "two": "אושר. נשארו {count}.",
+        "other": "אושר. נשארו {count}."
+      },
+      "rejectedLeft": {
+        "one": "נדחה. נשאר {count}.",
+        "two": "נדחה. נשארו {count}.",
+        "other": "נדחה. נשארו {count}."
+      },
+      "empty": "אין מה לאשר",
+      "rejectedBanner": "נדחה: {reason}",
+      "resubmit": "שליחה מחדש",
+      "switch": "אישור הוצאות של מגישי הוצאות",
+      "refreshed": "מוצג העדכני",
+      "by": "{name}",
+      "home": {
+        "title": "הוצאות לאישור",
+        "seeAll": "הוצאות לאישור",
+        "count": {
+          "one": "הוצאה אחת",
+          "two": "שתי הוצאות",
+          "other": "{count} הוצאות"
+        }
+      },
+      "columns": {
+        "what": "מה",
+        "who": "מי",
+        "date": "תאריך",
+        "amount": "סכום",
+        "actions": "החלטה"
+      },
+      "reasonRequired": "ציינו סיבה"
     }
   }
 }

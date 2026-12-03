@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-05 — Expense approval on a firm (MUT-307, epic MUT-298, API 1.284.0-mut307, ADR-099 amendment "approval") — NOT YET QA'd
+**Why:** firms want staff spending checked before it counts (D7); Basel lifted the pilot gate on 2026-12-03.
+- Server: migration `20261205090000_mut307_expense_approval`; `expenses/approval.ts`; `POST /v1/expenses/{id}/decision`, `PUT /v1/firm/approval`, `GET /v1/expenses?approval=`; `approval`, `rejectionReason`, `decidedAt` on Expense and `requireApproval` on the hosted profile; every money total counts approved rows only; a submitter's approved row is read-only while approval is on; rejected → edit → waiting (DR9).
+- Portal: Spent › To approve (`pages/views/ApprovalQueue.tsx`, DR8 focus and live region, no bulk), Home's "Expenses to approve" count (`pages/home/ToApproveGroup.tsx`), the owner's switch on Firm › Members, waiting/rejected pills on Expenses, the rejected banner and Resubmit in the drawer. Analytics contract 2.26.0 (`expense_decided`). Arabic operator role label BOOKKEEPER → مسؤول الحسابات (Q2).
+- Tests: `routes-expense-approval.test.ts`, `expenses/__tests__/approval.test.ts`, `store-contract-expense-approval.ts` (memory + Postgres); QA `qa/features/portal/approval.yaml`, `qa/specs/portal/approval.spec.ts`.
+
 ## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
 - Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.

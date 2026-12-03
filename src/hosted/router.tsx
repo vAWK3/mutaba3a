@@ -36,6 +36,7 @@ import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
 import { BillsPage } from './pages/views/BillsList';
+import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
@@ -398,6 +399,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-307 (ux §3.2): Spent › To approve, an owner's and a bookkeeper's queue of submitters' waiting expenses. */
+  const approvalRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/approve',
+    component: function Approve() {
+      return <ApprovalQueuePage />;
+    },
+  });
+
   /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
   const billsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -715,6 +726,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         receiptRoute,
         billsRoute,
+        approvalRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,

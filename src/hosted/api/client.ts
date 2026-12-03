@@ -1143,6 +1143,12 @@ export const api = {
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   deleteExpense: (profileId: string, expenseId: string) =>
     request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
+  /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */
+  decideExpense: (profileId: string, expenseId: string, body: Schemas['ExpenseDecisionRequest'], version: string) =>
+    request<Expense>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/decision`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-307: the firm owner's approval switch. */
+  setFirmApproval: (profileId: string, requireApproval: boolean) =>
+    request<Schemas['FirmApproval']>('PUT', '/v1/firm/approval', { profileId, body: { requireApproval } }),
   /** MUT-589 (ADR-255): what moving the expense to `targetProfileId` would change; the move's own gates. */
   expenseMovePreview: (profileId: string, expenseId: string, targetProfileId: string, signal?: AbortSignal) =>
     request<ExpenseMovePreview>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}/move-preview`, { profileId, query: { profileId: targetProfileId }, signal }),
