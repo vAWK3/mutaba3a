@@ -17107,6 +17107,8 @@ export interface paths {
                     groupId?: string;
                     /** @description Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`. */
                     groupMembership?: "member" | "excluded";
+                    /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307. */
+                    approval?: components["schemas"]["ExpenseApproval"] & unknown;
                 };
                 header?: never;
                 path?: never;
@@ -18136,6 +18138,196 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject an expense waiting for approval (MUT-307)
+         * @description An OWNER or BOOKKEEPER of a firm decides a PENDING expense (403 ROLE_NOT_PERMITTED, details.action expenses:approve, for any other role; 409 CONFLICT NOT_FIRM on a profile without team features). `reason` is required to reject (422 VALIDATION_FAILED, details.reason REASON_REQUIRED). 409 CONFLICT NOT_PENDING when it is not waiting (already decided, or never needed approval); 409 VERSION_MISMATCH when If-Match is stale. Approved rows count in every money total from then on; a rejected row stays with its submitter, who can edit it (back to waiting) or delete it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description Decided */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expense"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn expense approval on or off for the selected firm (MUT-307, OWNER only)
+         * @description While on, a SUBMITTER’s new expense waits for an OWNER or BOOKKEEPER to approve it, and only approved expenses count in money totals. Turning it off decides nothing: waiting expenses stay waiting until someone decides them. 403 ROLE_NOT_PERMITTED (details.action firm:approval) for any role but OWNER; 409 CONFLICT NOT_FIRM on a profile without team features. Answers the setting; the same body again is a no-op.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmApprovalRequest"];
+                };
+            };
+            responses: {
+                /** @description The setting */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmApproval"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -24068,6 +24260,187 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)
+         * @description OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile without team features).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The close */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClose"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a firm */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Close a month (MUT-312, OWNER or BOOKKEEPER)
+         * @description Only the month after the last closed one, once it has ended (before the first close: any month that has ended, which closes every month before it too). 409 CONFLICT with details.reason NOT_ENDED or NOT_NEXT otherwise; PENDING_EXPENSES (details.count, details.ids ≤ 50) while an expense in those months waits for approval (DR10); CLOSE_MOVED when another close or a reopen landed meanwhile. Closing the month already closed last answers 200 again. From then on every expense write dated in a closed month answers 409 PERIOD_CLOSED. Audited period.closed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/close/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen the latest closed month with a reason (MUT-312, OWNER only)
+         * @description Only the latest closed month (409 CONFLICT NOT_LATEST otherwise); a reason is required. 403 ROLE_NOT_PERMITTED (details.action close:reopen) for any role but OWNER. Audited period.reopened with the reason.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReopenMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Reopened */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -44459,6 +44832,8 @@ export interface components {
             firm: boolean;
             managedInMalafat: boolean;
             role: components["schemas"]["MembershipRole"];
+            requireApproval: boolean;
+            closedThroughMonth: string | null;
             /** Format: date-time */
             firmRequestedAt: string | null;
             firmRequestedBy: {
@@ -47255,6 +47630,14 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
+            approval: components["schemas"]["ExpenseApproval"];
+            /** @description MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307. */
+            rejectionReason: string | null;
+            /**
+             * Format: date-time
+             * @description MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.290.0-mut307.
+             */
+            decidedAt: string | null;
             /** @description MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665. */
             postedBy: {
                 /** Format: uuid */
@@ -47279,6 +47662,11 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             gross: string;
         } | null;
+        /**
+         * @description MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.
+         * @enum {string}
+         */
+        ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED";
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -48972,6 +49360,17 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
         };
+        ExpenseDecisionRequest: {
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            reason?: string;
+        };
+        FirmApproval: {
+            requireApproval: boolean;
+        };
+        FirmApprovalRequest: {
+            requireApproval: boolean;
+        };
         ExpenseSummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             from: string;
@@ -50047,6 +50446,26 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
             expired?: boolean;
+        };
+        MonthClose: {
+            closedThrough: string | null;
+            next: string | null;
+            lastEnded: string;
+            pending: {
+                count: number;
+                more: boolean;
+                ids: string[];
+            };
+        };
+        MonthClosed: {
+            closedThrough: string | null;
+        };
+        CloseMonthRequest: {
+            month: string;
+        };
+        ReopenMonthRequest: {
+            month: string;
+            reason: string;
         };
         SignupChoiceRequest: {
             /** @enum {string} */

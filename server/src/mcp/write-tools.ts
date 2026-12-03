@@ -1,3 +1,4 @@
+import { initialApprovalOf } from '../expenses/approval.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { todayFor } from '../agreements/compose.js';
@@ -186,7 +187,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
           const prepared = await prepareExpenseCreate(ctx.store, organization.id, userId, todayFor(organization, now), { ...fields, currency: fields.currency as Currency, captureSource: CAPTURE_SOURCE_MCP });
           await assertNoLookAlikes(ctx, { amountMinor: prepared.amountMinor, currency: prepared.currency, occurredOn: prepared.occurredOn, vendor: fields.vendor }, notDuplicateOf);
           // MUT-254: after the check, so a matched answer never leaves a vendor behind.
-          const input = await withResolvedVendor(ctx.store, organization.id, prepared, undefined, now);
+          // MUT-307 (§5.1): the person's own Claude writes as the person, so their approval rule applies.
+          const input = { ...(await withResolvedVendor(ctx.store, organization.id, prepared, undefined, now)), approval: await initialApprovalOf(ctx.store, organization, userId) };
           const expense = await withCategoryForeignKey(() => ctx.store.expenses.create(input, now));
           await touchExpenseVendor(ctx.store, expense, now, learnedFromNew(expense));
           await ctx.store.audit.append({

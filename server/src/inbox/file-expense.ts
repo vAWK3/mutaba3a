@@ -1,3 +1,4 @@
+import { initialApprovalOf } from '../expenses/approval.js';
 import { todayFor } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { assertCategoryChoosable, expenseOccurredOn, learnedFromNew, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -64,6 +65,8 @@ export async function prepareInboxExpenseFiling(
       ...NO_EXPENSE_VAT,
       // MUT-557: nor an allocation number.
       allocationNumber: null,
+      // MUT-307 (§5.1): filed by a submitter of a firm that requires approval, it waits.
+      approval: await initialApprovalOf(store, organization, userId),
     },
   };
 }

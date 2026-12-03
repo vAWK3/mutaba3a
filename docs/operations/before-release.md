@@ -485,6 +485,15 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - New plan-limit field `emailReceiptsPerMonth` (code defaults Starter 0, Solo 50, Business 200, Firm 1000); the operator console's plan-limits table needs its label (portal follow-up with MUT-1075).
 - No DNS, Cloudflare or mail-route change here: those are MUT-1073 / MUT-1080, on Basel's go.
 
+## MUT-312: month close (API 1.291.0-mut312, ADR-099 amendment "close")
+- **Migration** `20261205100000_mut312_month_close` (additive: nullable `organizations.closedThroughMonth` and a shape CHECK). Nothing is closed until someone closes a month. Deploys with the API, after MUT-307's.
+- **New error code `PERIOD_CLOSED` (409)**: tell Malafat (its error mapping) and the phone (outbox sentence, Flutter follow-up). No flag, no env. Analytics contract 2.31.0.
+
+## MUT-307: expense approval (API 1.290.0-mut307, ADR-099 amendment "approval")
+- **Migration** `20261205090000_mut307_expense_approval` (additive: enum `ExpenseApproval`, four `expenses` columns with a CHECK, `organizations.requireApproval` default false, one index). Every existing row reads APPROVED and every firm starts with approval off, so totals don't move. Deploys with the API.
+- **No flag, no env.** An owner turns it on per firm (Firm › Members). Analytics contract 2.30.0 (`expense_decided`, portal).
+- **Phone:** the pills, the reason and resubmit on Recent are the Flutter follow-up; until it ships, a phone submitter's rejected row shows no reason there (the portal shows it).
+
 ## MUT-306: firm invitations, members and roles (API 1.261.0-mut306, ADR-099 amendment "invites")
 - **Migration** `20261203180000_mut306_firm_invitations` (additive: enum `FirmInvitationStatus`, table `firm_invitations`). Deploys with the API; an old revision never reads it.
 - **Portal route** `/firm-invite#<token>` is the invite mail's link; the page is MUT-1130. Until it ships, a mailed invite opens the portal's not-found page: ship the server and MUT-1130 together, or invite nobody before it.

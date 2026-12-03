@@ -58,6 +58,11 @@ export const STORE_ACCESS: StoreAccess = {
     setFirm: 'operator',
     declineFirmRequest: 'operator',
     listFirmRequests: 'operator',
+    // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
+    setRequireApproval: 'sessionOnly',
+    // MUT-312: close (OWNER, BOOKKEEPER) and reopen (OWNER); the month-close routes check the role.
+    closeMonth: 'sessionOnly',
+    reopenMonth: 'sessionOnly',
   },
   apiKeys: {
     create: 'operator',

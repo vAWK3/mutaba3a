@@ -142,6 +142,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // A′: Expenses' "coming up" amounts, left to right before MUT-109 and kept so (brief D2)
   // C: amount inputs and their currency groups
   'src/components/expenses/ExpenseFormFields.tsx': { ltr: 1 },
+  'src/hosted/components/ExpenseDrawer.tsx': { auto: 1 }, // MUT-307: the rejection reason a submitter typed
   'src/hosted/components/IncomeCaptureDrawer.tsx': { ltr: 1 },
   'src/hosted/components/CategoriesDrawer.tsx': { auto: 3 },
   'src/hosted/components/ConversionDrawer.tsx': { ltr: 2 },
@@ -158,6 +159,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2 },
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
+  'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter

@@ -1,3 +1,5 @@
+// MUT-307 (§5.2): a group's money totals count approved expenses only.
+import { COUNTED } from '../expenses/approval.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -60,7 +62,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   }
 
   const totalsOf = (organizationId: string, group: ExpenseGroupRecord): Promise<ExpenseCurrencyTotal[]> =>
-    store.expenses.totalsByCurrency(organizationId, { group: groupFilter(group) });
+    store.expenses.totalsByCurrency(organizationId, { group: groupFilter(group), ...COUNTED });
 
   async function withTotals(organizationId: string, groups: ExpenseGroupRecord[]) {
     const out: Array<ReturnType<typeof serializeExpenseGroup>> = [];
@@ -138,7 +140,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = sessionAuth(c);
       const group = await mustGetGroup(organization.id, c.req.valid('param').groupId);
-      const [totals, excluded] = await Promise.all([totalsOf(organization.id, group), store.expenses.totalsByCurrency(organization.id, { group: groupFilter(group, 'excluded') })]);
+      const [totals, excluded] = await Promise.all([totalsOf(organization.id, group), store.expenses.totalsByCurrency(organization.id, { group: groupFilter(group, 'excluded'), ...COUNTED })]);
       return c.json({ ...serializeExpenseGroup(group, totals), excludedCount: excluded.reduce((n, x) => n + x.count, 0) }, 200);
     },
   );
@@ -259,7 +261,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const members: ExpenseRecord[] = [];
       let cursor = null;
       do {
-        const page = await store.expenses.list(organization.id, { group: groupFilter(group) }, { limit: SUMMARY_PAGE, cursor });
+        const page = await store.expenses.list(organization.id, { group: groupFilter(group), ...COUNTED }, { limit: SUMMARY_PAGE, cursor });
         members.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);

@@ -79,6 +79,13 @@ enum ExternalEntityType {
   PROJECT
 }
 
+/// MUT-307 (firm-books §5): an expense's approval on a firm that requires it. APPROVED is every other row.
+enum ExpenseApproval {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
 enum VatTreatment {
   STANDARD_RATED
   ZERO_RATED
@@ -196,6 +203,12 @@ model Organization {
   /// operator, in place on an owned Business profile or on an operator firm (eng review D4).
   /// Never on the built-in personal profile (CHECK).
   firmEnabledAt         DateTime?
+  /// MUT-307 (firm-books §5.1): a submitter's new expense waits for an owner or bookkeeper (PENDING) while this is on.
+  /// Set only by an OWNER; read only where team features are on (firm.ts `teamFeaturesOn`).
+  requireApproval       Boolean      @default(false)
+  /// MUT-312 (firm-books §9): every month up to and including this one (YYYY-MM) is closed; null = none. Close
+  /// advances it by one month, an owner's reopen lowers it by one (close/period.ts). CHECK (raw SQL): YYYY-MM.
+  closedThroughMonth    String?      @db.VarChar(7)
   /// MUT-603 (ADR-383): this profile's soft asks (rhythm, inviteAccountant), the shape of `users.prompts`. NULL = none answered.
   prompts               Json?
   /// MUT-300: the owner asked for firm features (POST /v1/profiles/{id}/firm-request); cleared
@@ -1767,6 +1780,13 @@ model Expense {
   statementLinkConfirmId String?               @db.Uuid
   /// MUT-1135: "No receipt": the person said this expense has none; it leaves Needs receipt.
   receiptWaived          Boolean               @default(false)
+  /// MUT-307 (firm-books §5): only APPROVED rows count in money totals. PENDING and REJECTED rows list with their state.
+  approval           ExpenseApproval  @default(APPROVED)
+  /// MUT-307: who approved or rejected it, and when; null on a row nobody decided (no FK: a decision outlives the account).
+  decidedByUserId    String?          @db.Uuid
+  decidedAt          DateTime?
+  /// MUT-307: required when REJECTED (CHECK), cleared on resubmit.
+  rejectionReason    String?
   version            Int              @default(1)
   createdAt          DateTime
   updatedAt          DateTime
@@ -1793,6 +1813,8 @@ model Expense {
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
   /// MUT-390: the entries feed by money date, newest day first, then newest logged.
   @@index([organizationId, occurredOn(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
+  /// MUT-307: a firm's To approve queue (approval = PENDING).
+  @@index([organizationId, approval])
   /// MUT-308: a bill payment's posted expenses (reversal).
   @@index([billPaymentId])
   /// MUT-1135: a Confirm's expenses (Undo) and Needs receipt.
