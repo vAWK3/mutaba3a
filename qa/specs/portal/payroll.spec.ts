@@ -1,6 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { BUSINESS, LEILA, PayrollApi, SAMER } from '../../support/payrollApi';
+import { BAKERY, ClientBooksApi, LINA, RANA, STUDIO } from '../../support/clientBooksApi';
+import { BUSINESS, LEILA, PayrollApi, SAMER, employee } from '../../support/payrollApi';
 
 /**
  * MUT-995 (epic MUT-989, pick A): the owner's Employees on an in-memory API that answers the way MUT-992 to MUT-994's
@@ -135,4 +136,112 @@ test('Employees is hidden where payroll is off', { tag: '@portal.payroll.owner-a
   await api.open(page, EMPLOYEES);
   await expect(page.getByRole('heading', { level: 1, name: 'Employees' })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/p/${BUSINESS}/you`));
+});
+
+/** The accountant's payroll month: the previous month until the 15th (Israel's calendar), then the current one. */
+function deskMonth(now = new Date()): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(now);
+  const [year, month, day] = today.split('-').map(Number);
+  if (day >= 15) return today.slice(0, 7);
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+const monthName = (month: string) => new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
+const longMonth = (month: string) => `${monthName(month)} ${month.slice(0, 4)}`;
+
+function accountantApis() {
+  const month = deskMonth();
+  const staff = [
+    employee({ id: SAMER.id, firstName: 'Samer', lastName: 'Haddad', startOn: '2020-01-01', payslips: [{ id: 'p-samer', month, scanStatus: 'CLEAN' }] }),
+    employee({ id: LEILA.id, firstName: 'Leila', lastName: 'Nasser', startOn: '2020-01-01', payslips: [] }),
+  ];
+  const payroll = new PayrollApi({ employees: staff });
+  payroll.clientId = STUDIO;
+  payroll.deskMonth = month;
+  const books = new ClientBooksApi({ clients: [RANA, LINA], features: ['payroll'], extend: (method, path, url, body) => payroll.respond(method, path, url, body) });
+  return { month, payroll, books };
+}
+
+test('An accountant files a payslip and the desk count goes up', { tag: '@portal.payroll.accountant-payslip-upload' }, async ({ page, step }) => {
+  const { month, payroll, books } = accountantApis();
+  await payroll.routeStorage(page);
+
+  await step('The desk shows the payslip column with 1 of 2', async () => {
+    await books.open(page, '/client-books');
+    const table = page.getByRole('table', { name: 'Client books' });
+    await expect(table.getByRole('columnheader', { name: `Payslips ${monthName(month)}` })).toBeVisible();
+    await expect(table.getByRole('link', { name: '1 of 2' })).toBeVisible();
+  });
+
+  await step('Open the client\'s Payroll from the count', async () => {
+    await page.getByRole('table', { name: 'Client books' }).getByRole('link', { name: '1 of 2' }).click();
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toBeChecked();
+    await expect(page.getByText(longMonth(month), { exact: true }).first()).toBeVisible();
+    const table = page.getByRole('table', { name: 'Employees' });
+    await expect(table.getByRole('row', { name: /Samer Haddad/ })).toContainText('Filed');
+    await expect(table.getByRole('row', { name: /Leila Nasser/ })).toContainText('Missing');
+  });
+
+  await step('File Leila\'s payslip: the part\'s count goes to 2 of 2', async () => {
+    const row = page.getByRole('table', { name: 'Employees' }).getByRole('row', { name: /Leila Nasser/ });
+    await row.locator('input[type=file]').setInputFiles({ name: 'leila.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect(row).toContainText('Filed');
+    await expect(page.getByTestId('payroll-count')).toHaveText('2 of 2');
+    expect(payroll.uploads).toHaveLength(1);
+  });
+
+  await step('Back on the desk the count went up', async () => {
+    await page.getByRole('link', { name: 'Client books' }).first().click();
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('link', { name: '2 of 2' })).toBeVisible();
+  });
+
+  await step('The drawer files and withdraws a payslip for another month', async () => {
+    await books.open(page, `/client-books/${STUDIO}?view=payroll&month=${month}&employee=${SAMER.id}`);
+    const drawer = page.getByRole('dialog', { name: 'Samer Haddad' });
+    await drawer.getByRole('radio', { name: 'Payslips' }).click();
+    await expect(drawer.getByTestId(`payslip-${month}`)).toBeVisible();
+    await drawer.getByTestId(`payslip-${month}`).getByRole('button', { name: 'Withdraw' }).click();
+    await expect(drawer.getByTestId(`payslip-${month}`)).toHaveCount(0);
+  });
+});
+
+test('The desk\'s payslip count and the Payroll part in Arabic at 375 px', { tag: '@portal.payroll.accountant-desk-count' }, async ({ page, step }) => {
+  const { payroll, books } = accountantApis();
+  await payroll.routeStorage(page);
+  await page.setViewportSize(PHONE);
+
+  await step('The phone desk says the count under the client', async () => {
+    await books.open(page, '/client-books', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByText(/1 من 2/).first()).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Desk, payslips, Arabic, 375');
+  });
+
+  await step('The Payroll part has no horizontal overflow', async () => {
+    await books.open(page, `/client-books/${STUDIO}?view=payroll`, 'ar');
+    await expect(page.getByRole('radio', { name: 'الرواتب' })).toBeChecked();
+    await expectNoHorizontalOverflow(page, 'Payroll, Arabic, 375');
+  });
+});
+
+test('An ended grant shows no Payroll', { tag: '@portal.payroll.accountant-ended' }, async ({ page, step }) => {
+  const { payroll, books } = accountantApis();
+
+  await step('The ended client\'s book says it is no longer shared and has no Payroll', async () => {
+    await books.open(page, `/client-books/${BAKERY}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
+    expect(payroll.log.some((call) => call.path.includes(`/${BAKERY}/payroll`))).toBe(false);
+  });
+
+  await step('The desk shows no payslip count on the ended row', async () => {
+    await books.open(page, '/client-books');
+    const row = page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Bakery' });
+    await expect(row.getByRole('link', { name: /of/ })).toHaveCount(0);
+  });
+
+  await step('Where payroll is off for the accountant there is no column and no tab', async () => {
+    const off = new ClientBooksApi({ clients: [RANA, LINA], features: [] });
+    await off.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByRole('radio', { name: 'Payroll' })).toHaveCount(0);
+  });
 });

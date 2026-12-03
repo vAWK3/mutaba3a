@@ -15,6 +15,10 @@ import {
   sortEmployees,
   updateBodyOf,
   uploadLinkUrl,
+  activeInMonth,
+  monthCount,
+  payrollMonthOf,
+  shiftMonth,
 } from '../employeeRules';
 
 const ON = { user: { features: ['payroll'] } };
@@ -125,5 +129,30 @@ describe('the list', () => {
   it('names a payroll month in the viewer\'s language', () => {
     expect(monthLabel('2026-11', 'en')).toBe('November 2026');
     expect(monthLabel('2026-11', 'ar')).toMatch(/2026|٢٠٢٦/);
+  });
+});
+
+describe('the accountant\'s payroll month (MUT-996)', () => {
+  it('is the previous month until the 15th, then the current one', () => {
+    expect(payrollMonthOf('2026-12-03')).toBe('2026-11');
+    expect(payrollMonthOf('2026-12-14')).toBe('2026-11');
+    expect(payrollMonthOf('2026-12-15')).toBe('2026-12');
+    expect(payrollMonthOf('2026-01-02')).toBe('2025-12');
+  });
+  it('knows who was on the books in a month', () => {
+    expect(activeInMonth({ startOn: '2026-11-30', endOn: null }, '2026-11')).toBe(true);
+    expect(activeInMonth({ startOn: '2026-12-01', endOn: null }, '2026-11')).toBe(false);
+    expect(activeInMonth({ startOn: '2026-01-01', endOn: '2026-10-31' }, '2026-11')).toBe(false);
+    expect(activeInMonth({ startOn: '2026-01-01', endOn: '2026-11-01' }, '2026-11')).toBe(true);
+  });
+  it('sums a desk row as filed of active, or nothing where there is no employee', () => {
+    expect(monthCount({ active: 5, withPayslip: 3 })).toEqual({ done: 3, of: 5 });
+    expect(monthCount({ active: 0, withPayslip: 0 })).toBeNull();
+    expect(monthCount(undefined)).toBeNull();
+  });
+  it('steps a month across a year', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2025-12', 1)).toBe('2026-01');
+    expect(shiftMonth('2026-11', 0)).toBe('2026-11');
   });
 });

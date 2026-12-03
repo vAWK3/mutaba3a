@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateEmployeeRequest, type Employee, type PayrollChecklistItem, type PayrollDoor, type UpdateEmployeeRequest } from '../api/client';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type CreateEmployeeRequest, type EmployeeSummary, type Payslip, type Employee, type PayrollChecklistItem, type PayrollDoor, type UpdateEmployeeRequest } from '../api/client';
 import { profileKey } from '../session/me';
 import { putToSignedUrl } from './receiptUpload';
 
@@ -15,8 +15,8 @@ export const employeesKey = (door: PayrollDoor) => profileKey(door.profileId, 'p
 export const employeeKey = (door: PayrollDoor, employeeId: string) => profileKey(door.profileId, 'payroll', doorKey(door), 'employee', employeeId);
 export const payslipsKey = (door: PayrollDoor, employeeId: string) => profileKey(door.profileId, 'payroll', doorKey(door), 'payslips', employeeId);
 
-export function useEmployees(door: PayrollDoor) {
-  return useQuery({ queryKey: employeesKey(door), queryFn: ({ signal }) => api.payrollEmployees(door, signal) });
+export function useEmployees(door: PayrollDoor, enabled = true) {
+  return useQuery({ enabled, queryKey: employeesKey(door), queryFn: ({ signal }) => api.payrollEmployees(door, signal) });
 }
 
 export function useEmployee(door: PayrollDoor, employeeId: string | null) {
@@ -33,6 +33,20 @@ export function usePayslips(door: PayrollDoor, employeeId: string, enabled = tru
   return useQuery({ enabled, queryKey: payslipsKey(door, employeeId), queryFn: ({ signal }) => api.payrollPayslips(door, employeeId, signal) });
 }
 
+/** The desk's month status (outside any profile: the accountant's clients). */
+export const MONTH_STATUS_KEY = ['payroll', 'month-status'] as const;
+
+export function useMonthStatus(month: string | undefined, enabled: boolean) {
+  return useQuery({ enabled, queryKey: [...MONTH_STATUS_KEY, month ?? 'default'], queryFn: ({ signal }) => api.payrollMonthStatus(month, signal), staleTime: 30_000 });
+}
+
+/** Each employee's payslips (shared with the drawer's Payslips part), for the month column of one client's Payroll. */
+export function useEmployeesPayslips(door: PayrollDoor, employees: readonly EmployeeSummary[]) {
+  return useQueries({
+    queries: employees.map((employee) => ({ queryKey: payslipsKey(door, employee.id), queryFn: ({ signal }: { signal: AbortSignal }) => api.payrollPayslips(door, employee.id, signal) })),
+  });
+}
+
 export function useRefetchPayroll(door: PayrollDoor) {
   const queryClient = useQueryClient();
   return (employeeId?: string) => {
@@ -41,7 +55,7 @@ export function useRefetchPayroll(door: PayrollDoor) {
       void queryClient.invalidateQueries({ queryKey: employeeKey(door, employeeId) });
       void queryClient.invalidateQueries({ queryKey: payslipsKey(door, employeeId) });
     }
-    void queryClient.invalidateQueries({ queryKey: profileKey(door.profileId, 'payroll', 'month-status') });
+    void queryClient.invalidateQueries({ queryKey: MONTH_STATUS_KEY });
   };
 }
 
@@ -87,6 +101,23 @@ export function useCreateUploadLink(door: PayrollDoor, employeeId: string) {
 export function useRevokeUploadLink(door: PayrollDoor, employeeId: string) {
   const refetch = useRefetchPayroll(door);
   return useMutation({ mutationFn: () => api.revokePayrollUploadLink(door, employeeId), onSuccess: () => refetch(employeeId) });
+}
+
+/** A payslip PDF for an employee and month: start, PUT the bytes, complete (the desk's count goes up on the refetch). */
+export async function uploadPayslipFile(door: PayrollDoor, employeeId: string, month: string, file: File, batch: 'SINGLE' | 'BULK' = 'SINGLE'): Promise<Payslip> {
+  const { fileId, upload } = await api.startPayslipUpload(door, employeeId, { month, filename: file.name, sizeBytes: file.size });
+  await putToSignedUrl(upload.url, upload.headers, file);
+  return api.completePayslipUpload(door, employeeId, fileId, { month, batch });
+}
+
+export function useUploadPayslip(door: PayrollDoor, employeeId: string) {
+  const refetch = useRefetchPayroll(door);
+  return useMutation({ mutationFn: ({ month, file }: { month: string; file: File }) => uploadPayslipFile(door, employeeId, month, file), onSuccess: () => refetch(employeeId) });
+}
+
+export function useWithdrawPayslip(door: PayrollDoor, employeeId: string) {
+  const refetch = useRefetchPayroll(door);
+  return useMutation({ mutationFn: (payslipId: string) => api.withdrawPayslip(door, employeeId, payslipId), onSuccess: () => refetch(employeeId) });
 }
 
 /** A signed 60-second link, opened or saved at once: it is never kept, shown or logged. */

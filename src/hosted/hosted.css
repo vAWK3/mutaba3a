@@ -2908,3 +2908,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-emp-link { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-5); }
 .hp-emp-link-state { margin: 0; color: var(--muted); }
 .hp-emp-empty { color: var(--muted); }
+.hp-emp-payroll { display: grid; gap: var(--space-3); }
+.hp-emp-month { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-emp-month .btn:last-child { margin-inline-start: auto; }
+.hp-emp-cell { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-desk-payslips { font-variant-numeric: tabular-nums; }
+.hp-desk-payslips[data-complete] { color: var(--success); }

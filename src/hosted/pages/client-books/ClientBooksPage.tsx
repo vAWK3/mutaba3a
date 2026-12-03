@@ -35,6 +35,9 @@ import { buildDeskRows, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow,
 import { ClientContactDrawer } from './ClientContactDrawer';
 import { DeskList } from './DeskList';
 import { CountCell } from './DeskCells';
+import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
+import { useMonthStatus } from '../../data/payrollQueries';
+import { useMe } from '../../session/me';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**
@@ -305,6 +308,14 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
     return sortByUrgency(shown, vatBy, now);
   }, [items, query, filter, vatBy, vatFilter, filing, now]);
   const itemOf = (row: DeskRow) => (row.client ? vatBy?.get(row.client.profileId) : undefined);
+  // MUT-996: the payslip column, where payroll is on for this accountant and at least one client has an employee that month
+  const payrollOn = useMe().user.features.includes(PAYROLL_FEATURE);
+  const payrollStatus = useMonthStatus(undefined, payrollOn);
+  const payslips = useMemo(() => {
+    const data = payrollStatus.data;
+    if (!data || !data.items.some((item) => item.active > 0)) return null;
+    return { month: data.month, by: new Map(data.items.map((item) => [item.profileId, item])) };
+  }, [payrollStatus.data]);
   const columns = useMemo<Column<DeskRow>[]>(
     () => [
       {
@@ -432,6 +443,24 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
           );
         },
       },
+      ...(payslips
+        ? [
+            {
+              key: 'payslips',
+              header: t('hosted.desk.cols.payslips', { month: monthName(payslips.month, language) }),
+              numeric: true,
+              cell: (row) => {
+                const count = row.client && row.state !== 'ended' && !needsPlan(row.client) ? monthCount(payslips.by.get(row.client.profileId)) : null;
+                if (!row.client || !count) return '—';
+                return (
+                  <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} search={{ view: 'payroll', month: payslips.month } as never} className="hp-desk-payslips" data-complete={count.done >= count.of || undefined}>
+                    {t('hosted.employees.payroll.count', { n: String(count.done), total: String(count.of) })}
+                  </Link>
+                );
+              },
+            } satisfies Column<DeskRow>,
+          ]
+        : []),
       {
         key: 'action',
         header: t('hosted.clientBooks.cols.action'),
@@ -458,10 +487,10 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips],
   );
   if (rows.length === 0) return <p className="hp-muted">{query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
-  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} />;
+  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} />;
   return (
     <HostedTable
       columns={columns}
