@@ -16,7 +16,7 @@
 > - the VAT wording: "Prices exclude VAT. Israeli VAT is added for an Israeli address.";
 > - firms pay the Freelancer price until firm books v1 ships, then move to the Firm founder price (§2).
 >
-> **Decided 2026-10-31** (pricing program MUT-528, MUT-530, ADR-235): the founder prices drop to **₪21 / $6** (Freelancer) and **₪109 / $33** (Firm) a month, below the list prices ₪29 / $9 and ₪149 / $45. They were ₪39 / $10 and ₪299 / $80.
+> **Decided 2026-10-31** (pricing program MUT-528, MUT-530, ADR-235; the single list price below was replaced by three plans in MUT-701, see §5): the founder prices drop to **₪21 / $6** (Freelancer) and **₪109 / $33** (Firm) a month, below the then list prices (Freelancer ₪29 / $9, Firm ₪149 / $45, now legacy). They were ₪39 / $10 and ₪299 / $80.
 >
 > The rate per country is open in MUT-355. It blocks the first invoice, not this sign-off. §6 lists what else is open.
 
@@ -43,7 +43,7 @@ Founder prices, monthly, excluding VAT:
 - Customers in Israel pay in **ILS**; everyone else (Jordan, the Gulf, elsewhere) pays in **USD**.
 - **The founder price stays locked for 12 months** from the day the account opens, whatever the list price becomes.
 - **A yearly plan costs 10× the monthly price.**
-- **The list prices** after the lock, for reference: Freelancer ₪29 / $9, Firm ₪149 / $45 a month (MUT-528). The founder price is never shown to anyone outside the pilot.
+- **The list prices** after the lock, for reference (three plans, MUT-701, ADR-275; the amounts live in `server/src/scripts/stripe-plans.ts` and are set with `npm --prefix server run billing:plans`): Solo ₪39 / $12, Business ₪89 / $27, Firm ₪249 / $75 a month, VAT-exclusive; a year costs 10× the month. The founder price (§1) stays locked for its 12 months on the plan the person holds, whatever the list price becomes. The old single Freelancer list price (₪29 / $9, MUT-528) is **legacy**: its keys stay active only until MUT-707 has moved everyone. The founder price is never shown to anyone outside the pilot.
 - **VAT:** say exactly this: "Prices exclude VAT. Israeli VAT is added for an Israeli address." (MUT-750, ADR-290; the rate is `billing-countries.json` `vatRates.IL`, not named in copy.) The rate for each customer country is MUT-355 (Barmajiyat Ltd's accountant), which must be settled before the first invoice. Stripe Tax takes this over in MUT-332.
 - **Pilot length:** the pilot runs **3 months**. After that the founder price continues until its 12 months are up.
 - **Firms during the pilot:** until firm books v1 ships, the Firm tier has nothing the Freelancer tier lacks (staff invites come later, MUT-305/306). So a firm joins at the **Freelancer founder price** (₪21 / $6). When firm books v1 ships, tell the firm first, then move it to the **Firm founder price** (₪109 / $33), locked for 12 months from that day.
@@ -156,7 +156,7 @@ Beside the paying pilot above, which is unchanged. Plan: `docs/designs/pilot-tes
 - الدفع **بالشيكل** داخل فلسطين، و**بالدولار** لبقية الدول.
 - **السعر ثابت 12 شهرًا** من يوم فتح الحساب.
 - السعر السنوي يعادل **10 أشهر**.
-- **أسعار القائمة** بعد انتهاء التثبيت، للمرجع: المستقل ‏29 ₪ / ‏9 $، والمكتب ‏149 ₪ / ‏45 $ شهريًا. لا يُعرض سعر المؤسسين على أحد خارج التجربة.
+- **أسعار القائمة** بعد انتهاء التثبيت، للمرجع (ثلاث خطط، MUT-701): Solo ‏39 ₪ / ‏12 $، وBusiness ‏89 ₪ / ‏27 $، وFirm ‏249 ₪ / ‏75 $ شهريًا، والسنة بعشرة أشهر. يبقى سعر المؤسسين ثابتًا 12 شهرًا على الخطة التي يملكها الشخص. سعر «المستقل» القديم (29 ₪ / 9 $) قديم ويُسحب بعد MUT-707. لا يُعرض سعر المؤسسين على أحد خارج التجربة.
 - **ضريبة القيمة المضافة:** نقول هذا بالضبط: «الأسعار لا تشمل ضريبة القيمة المضافة، وتُضاف الضريبة حيث يفرضها القانون.» لا نذكر نسبة. نسبة كل بلد يحددها محاسب الشركة في MUT-355 قبل أول فاتورة.
 - **مدة التجربة:** **3 أشهر**. بعدها يستمر سعر المؤسسين حتى تكتمل أشهره الاثنا عشر.
 - **المكاتب خلال التجربة:** يدفع المكتب **سعر المؤسسين لباقة المستقل** (‏21 ₪ / ‏6 $) حتى تصدر النسخة الأولى من دفاتر المكتب. عندها نُبلغه أولًا، ثم ينتقل إلى سعر المؤسسين لباقة المكتب (‏109 ₪ / ‏33 $)، ثابتًا 12 شهرًا من ذلك اليوم.

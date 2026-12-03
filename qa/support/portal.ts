@@ -46,7 +46,7 @@ export interface StubProfile {
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
-  billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'FREELANCER' | 'FIRM' | null; until: string | null };
+  billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | 'BUSINESS' | 'FIRM' | 'FREELANCER' | null; until: string | null };
   /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
   hasLogo?: boolean;
 }

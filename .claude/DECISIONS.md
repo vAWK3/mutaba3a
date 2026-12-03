@@ -6227,6 +6227,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Amendment (MUT-530, Basel, 2026-10-31): founder prices.** The founder prices drop below the new list prices: **Freelancer ₪21 / $6 a month, ₪210 / $60 a year** (was ₪39 / $10) and **Firm ₪109 / $33 a month, ₪1,090 / $330 a year** (was ₪299 / $80; about the same 28% under the Firm list price ₪149 / $45 as Freelancer's under ₪29). Still locked 12 months, then the list price through the subscription schedule (ADR-160 D4); pilot firms pay the Freelancer founder price until firm books v1 ships. The prices live under `freelancer_founder_*` and `firm_founder_*` (product `mtb3a_firm`); Checkout sells only `freelancer_list_*` (`server/src/billing/checkout.ts`), so a founder price is never offered to anyone outside the pilot. Live had no subscriptions on 2026-10-31, so no pilot subscription moved and no notice was owed.
 
+**Superseded in part by ADR-275 and MUT-701 (2026-12-03, MUT-708):** the single Freelancer list price is **legacy**. Three plans are sold, Solo ₪39 / $12, Business ₪89 / $27 and Firm ₪249 / $75 a month (a year 10×), made only by `npm --prefix server run billing:plans`; the `freelancer_list_*` prices stay active until MUT-707 has moved every subscription. The founder prices above keep their 12-month lock on the plan held.
+
 ## ADR-236: Release-Only Telemetry: Sentry and PostHog Send Only From a Production Build on a Production Host
 
 **Status:** Accepted (Basel, 2026-10-31: one rule for every Barmajiyat app, after a PostHog digest mixed dev, QA, demo and preview traffic into production analytics). No Jira ticket. Amends ADR-090 (the contract gains a fourth shared property) and ADR-091 (when Sentry starts).
