@@ -2177,6 +2177,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.issuedOriginals.set(documentId, kept);
       return { ...kept, bytes: new Uint8Array(kept.bytes) };
     },
+    countInRange: async (organizationId, from, to, issuedBy) =>
+      [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to && d.issuedAt.getTime() <= issuedBy.getTime()).length,
     inRange: async (organizationId, from, to) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && d.documentDate >= from && d.documentDate <= to)

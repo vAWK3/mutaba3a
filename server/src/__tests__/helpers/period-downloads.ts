@@ -20,7 +20,7 @@ export function downloadHarness(overrides: Partial<AppDependencies> = {}) {
 export type DownloadHarness = ReturnType<typeof downloadHarness>;
 
 export interface MintQuery {
-  type?: 'report' | 'receipts';
+  type?: 'report' | 'receipts' | 'documents';
   from?: string;
   to?: string;
   lang?: string;

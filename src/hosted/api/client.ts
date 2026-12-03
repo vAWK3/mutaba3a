@@ -50,7 +50,8 @@ export type ShareLinkReceiptList = Schemas['ShareLinkReceiptList'];
 export type ShareLinkEntriesRequest = Schemas['ShareLinkEntriesRequest'];
 /** MUT-562 (MUT-314's routes): a period download's ticket, minted per file, posted to the stream by a form. */
 export type PeriodDownloadTicket = Schemas['PeriodDownloadTicket'];
-export type PeriodDownloadType = PeriodDownloadTicket['type'];
+/** The downloads the portal offers; MUT-1170's `documents` zip comes to the portal with MUT-1173. */
+export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents'>;
 /**
  * MUT-562 (MUT-565's contract, ADR-251, not merged here yet): read defensively, so every Accountant-plan surface shows
  * only when the server sends these fields. They become generated types when MUT-565 merges.

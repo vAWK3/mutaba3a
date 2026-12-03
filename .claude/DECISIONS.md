@@ -8424,6 +8424,20 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ---
 
+## ADR-431: The Period Download's Documents Zip Holds Each Issued Document as Its Kept Signed Original, Else a Signed Copy Made for the Zip (MUT-1170; follows ADR-277's archive, extends ADR-248)
+
+**Date**: 2026-12-03 · **Status**: Accepted (dispatcher mutaba3a-da for Basel's "export receipts + invoices (all documents)", MUT-1091 pick) · **Number**: reserved; renumber at merge if needed.
+
+**Context.** Basel asked the period download to export all documents. The only signed bytes the server keeps are each document's original (MUT-641), kept the first time a copy is produced (POST …/pdf). A document only ever viewed (GET, a signed copy rendered on demand, as the phone does) has none, so a zip of kept bytes alone would have gaps.
+
+**Decision.**
+1. `type=documents` (additive; `report` and `receipts` unchanged): one streamed zip with `receipts/` (what the receipts zip holds, same names), `issued/` (every document dated in the months and issued by `asOf`, cancelled payment requests too, `<type>-<number>.pdf` in the download's language) and one `index.csv` with Kind (`receipt`/`issued`), Status (`ok`/`missing`) and Original or copy (`original`/`copy`).
+2. A document with a kept original goes in as those bytes, never rendered again. One without goes in as a copy ("העתק") rendered and signed for the zip, as the closed-profile archive does (ADR-277). The download records no copy and keeps no original: the first produced copy is still the original.
+3. Failures cost one file, never the zip: a render or signing failure lists that document `missing`; after the first signing failure no more are tried in that zip (an outage would stall every document), and one error is logged per zip with the counts.
+4. Only a session that can read the profile's issued documents gets `issued/` (the issuing routes' own gate, `issuingProfileOf`, and the `issuing:read` scope); the ticket carries it (`iss`), and the stream checks again (issuing still on, not Malafat's, not delegated). A share link never mints `documents`. The estimate gains `issued` (0 without access); over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500) it is 422 PERIOD_TOO_LARGE.
+
+**Consequences.** Each document without a kept original costs one KMS signature and one time-stamp per download (about a second each with the TSA round trip), bounded by the 500 cap and streamed one at a time (memory: one PDF). The portal offers it later (MUT-1173); the phone's Documents row is MUT-1171.
+
 ## ADR-421: Linking Malafat to an Account With Two-Step Sign-In On Asks Its Second Step Before Consent (MUT-835, TD-324; amends ADR-274 decision 6)
 
 **Date**: 2026-12-04 · **Status**: Accepted (MUT-710 plan, comment 14756) · **Number**: reserved; renumber at merge if needed.
