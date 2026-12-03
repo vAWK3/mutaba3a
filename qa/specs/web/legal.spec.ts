@@ -114,6 +114,36 @@ test('a link from the phone or the portal opens the privacy policy in its langua
   });
 });
 
+test('the privacy policy says the usage answer is kept with the account and when it is asked again, and what a push token is', { tag: '@web.legal.privacy-usage-answers' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "Anonymous usage counts" and the phone section', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const usage = section(privacy.en.usageAnalytics.title);
+    await expect(usage).toContainText("are kept with your account, so your other devices don't ask again");
+    await expect(usage).toContainText('After a yes we never ask again');
+    await expect(usage).toContainText('we ask once more only if we later change what the question means');
+    await expect(usage).toContainText('a no you set yourself in Settings or the account menu is never asked again');
+    await expect(usage).toContainText('never together with your account or the time');
+    await expect(usage).toContainText('start only after you say yes');
+    const mobile = section(privacy.en.mobile.title);
+    await expect(mobile).toContainText("we keep that phone's push token with your account for as long as you stay signed in on it");
+    await expect(mobile).toContainText('A notification carries only a count');
+    await expect(mobile).toContainText('removes it');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.usageAnalytics.title)).toContainText('فلا تسألك أجهزتك الأخرى مجددًا');
+    await expect(section(privacy.ar.usageAnalytics.title)).toContainText('لا نسألك مرة أخرى إلا إذا غيّرنا لاحقًا معنى السؤال');
+    await expect(section(privacy.ar.mobile.title)).toContainText('نحتفظ برمز الإشعارات الخاص بذلك الهاتف مع حسابك');
+    await expect(section(privacy.ar.mobile.title)).toContainText('ولا يحمل الإشعار إلا عددًا');
+  });
+});
+
 test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 

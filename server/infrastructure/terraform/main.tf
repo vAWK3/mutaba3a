@@ -57,6 +57,8 @@ locals {
   partner_referral_sweep_job = "mutaba3a-partner-referral-sweep${local.suffix}"
   # MUT-782 (ADR-343): the daily VAT period reminders (clients and accountants).
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
+  # MUT-981 (epic MUT-977): accountant messages: due sends and waiting push/email, every minute.
+  accountant_message_dispatch_job = "mutaba3a-accountant-message-dispatch${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -556,10 +558,12 @@ resource "google_cloud_run_v2_service" "api" {
           container_port = 8787
         }
 
+        # MUT-1148: one inbound 25 MiB message needs ~300 MiB (spike §5); Cloud Run's default concurrency of 80 can put
+        # two on an instance, which 512Mi could not hold.
         resources {
           limits = {
             cpu    = "1000m"
-            memory = "512Mi"
+            memory = "1Gi"
           }
           cpu_idle = true
         }
@@ -887,6 +891,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1045 (ADR-378 §9): the Turnstile check on the phone's create ask; needs device_signup (and mail, so the secret).
         dynamic "env" {
           for_each = var.device_signup_captcha ? { DEVICE_SIGNUP_CAPTCHA = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-980/981 (epic MUT-977): accountant message templates, preview, sending and the minute dispatch; off = those routes answer 404.
+        dynamic "env" {
+          for_each = var.accountant_messages ? { ACCOUNTANT_MESSAGES = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1589,6 +1601,37 @@ resource "google_cloud_scheduler_job" "partner_referral_sweep" {
 # owners are asked whether all receipts are sent and each accountant gets one digest; a follow-up goes 5 days later
 # while the period is open. Each period is announced once (a unique row), so a retry or a second run sends nothing new.
 # Only with vat_period_reminders: while it is off the route answers 404.
+# MUT-981 (epic MUT-977): every minute, the scheduled accountant messages whose time has come are written for each
+# client, and waiting push and email rows (quiet hours end at 08:30) are delivered. Claims are row-locked, so a retry
+# or an overlapping run sends nothing twice. Only with accountant_messages: while it is off the route answers 404.
+resource "google_cloud_scheduler_job" "accountant_message_dispatch" {
+  count = var.accountant_messages ? 1 : 0
+
+  project          = var.project_id
+  name             = local.accountant_message_dispatch_job
+  region           = var.region
+  description      = "Accountant messages: due sends and waiting deliveries (MUT-981)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "55s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/accountant-messages/dispatch"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_cloud_scheduler_job" "vat_period_sweep" {
   count = var.vat_period_reminders ? 1 : 0
 

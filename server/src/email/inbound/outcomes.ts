@@ -8,7 +8,7 @@
  *   OVER_CAP            held: kept with its .eml up to 31 days, filed on the 1st or after an upgrade
  *   EXPIRED             held past 31 days; its .eml is deleted
  *   NOT_A_PURCHASE      reserved for MUT-1074 (shipping, delivery, cancel)
- *   GMAIL_CONFIRMATION  reserved for MUT-1088 (Gmail's forwarding confirmation)
+ *   GMAIL_CONFIRMATION  MUT-1088: Gmail's forwarding confirmation for a verified sender, its link sealed, kept 7 days
  *   NO_RECEIPT          nothing in it to file (no attachment and no body)
  *
  * Counted in the log line only, never stored (no row, no .eml): NO_PLAN, UNKNOWN_SENDER, SPOOFED, AUTO_UNATTRIBUTABLE,

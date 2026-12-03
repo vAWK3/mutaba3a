@@ -303,3 +303,61 @@ describe('POST /v1/billing/checkout-session with the pilot offer (MUT-1105)', ()
     expect(lastSession(h).discounts).toBeUndefined();
   });
 });
+
+describe('POST /v1/billing/checkout-session: a tester who pays mid-pilot starts billing when the pilot ends (MUT-1138)', () => {
+  const ENDS_SECONDS = Math.floor(ENDS.getTime() / 1000);
+
+  it('subscribing 10 days before the end: trial_end is the pilot’s end, the pilot offer still applies', async () => {
+    const h = harness();
+    const t = await tester(h, new Date(ENDS.getTime() - 10 * DAY));
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    const session = lastSession(h);
+    expect(session.subscription_data?.trial_end).toBe(ENDS_SECONDS);
+    expect(session.discounts).toEqual([{ coupon: PILOT }]);
+  });
+
+  it('a monthly plan (no offer) also starts at the pilot’s end', async () => {
+    const h = harness();
+    const t = await tester(h, new Date(ENDS.getTime() - 10 * DAY));
+    expect((await t.send('POST', CHECKOUT, checkoutBody({ interval: 'month' }))).status).toBe(200);
+    const session = lastSession(h);
+    expect(session.subscription_data?.trial_end).toBe(ENDS_SECONDS);
+    expect(session.discounts).toBeUndefined();
+  });
+
+  it('less than 48 h before the end (Stripe’s minimum): billing starts now, no trial_end', async () => {
+    const h = harness();
+    const t = await tester(h, new Date(ENDS.getTime() - 47 * HOUR));
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    expect(lastSession(h).subscription_data).not.toHaveProperty('trial_end');
+  });
+
+  it('exactly 48 h before the end it is carried', async () => {
+    const h = harness();
+    const t = await tester(h, new Date(ENDS.getTime() - 48 * HOUR));
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    expect(lastSession(h).subscription_data?.trial_end).toBe(ENDS_SECONDS);
+  });
+
+  it('in the grace after the end: billing starts now', async () => {
+    const h = harness();
+    const t = await tester(h, new Date(ENDS.getTime() + 2 * DAY));
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    expect(lastSession(h).subscription_data).not.toHaveProperty('trial_end');
+  });
+
+  it('a non-tester gets no trial_end', async () => {
+    const h = harness();
+    const t = await person(h);
+    h.clock.now = new Date(ENDS.getTime() - 10 * DAY);
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    expect(lastSession(h).subscription_data).not.toHaveProperty('trial_end');
+  });
+
+  it('with PILOT_END off nothing changes: billing starts now', async () => {
+    const h = harness({ pilotEnd: false });
+    const t = await tester(h, new Date(ENDS.getTime() - 10 * DAY));
+    expect((await t.send('POST', CHECKOUT, checkoutBody())).status).toBe(200);
+    expect(lastSession(h).subscription_data).not.toHaveProperty('trial_end');
+  });
+});

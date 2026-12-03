@@ -1,5 +1,5 @@
 {
-  "version": "2.23.0",
+  "version": "2.24.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -545,6 +545,25 @@
         "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip." },
         "answer": { "type": "enum", "values": ["show_me", "not_now"], "description": "Which button." }
       }
+    },
+    "statement_confirmed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1135 (epic MUT-790): a reviewed bank or card statement was written to the books. Counts of rows only, from the Confirm's answer; never an amount, a description or a name.",
+      "properties": {
+        "added_expense": { "type": "integer", "description": "Rows added as expenses." },
+        "added_income": { "type": "integer", "description": "Rows added as income." },
+        "linked": { "type": "integer", "description": "Rows matched to an expense already there." },
+        "skipped": { "type": "integer", "description": "Rows skipped, duplicates included." },
+        "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." }
+      }
+    },
+    "statement_confirm_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1135: the person undid a statement's Confirm (it went through: nothing it made had been touched)."
+    },
+    "needs_receipt_waived": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1135: the person marked an expense from a statement No receipt."
     }
   }
 }

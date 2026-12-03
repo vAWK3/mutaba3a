@@ -260,8 +260,14 @@ model Organization {
   vatPeriodRecords   VatPeriodRecord[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
+  /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
+  bankStatementRowKeys BankStatementRowKey[]
+  /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
+  bankStatementConfirms BankStatementConfirm[]
   /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-981 (epic MUT-977): the accountant messages this client book received.
+  accountantMessages AccountantMessage[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
   inboundEmails    InboundEmail[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
@@ -458,6 +464,15 @@ model User {
   billPayments        BillPayment[]
   /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
+  accountantMessageTemplates AccountantMessageTemplate[]
+  accountantMessageSettings  AccountantMessageSettings?
+  /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
+  accountantMessageSends     AccountantMessageSend[]
+  accountantMessagesWritten  AccountantMessage[]     @relation("AccountantMessageAuthor")
+  accountantMessagesReceived AccountantMessage[]     @relation("AccountantMessageRecipient")
+  accountantMessageMutes     AccountantMessageMute[] @relation("AccountantMessageMuteRecipient")
+  accountantMessageMutedBy   AccountantMessageMute[] @relation("AccountantMessageMuteAccountant")
   /// MUT-1073: emails this person's senders forwarded.
   inboundEmails       InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
@@ -1425,11 +1440,16 @@ model Payment {
   /// MUT-709: sha256 of the recording request's Idempotency-Key. A retry after a 5xx (which releases the key) finds
   /// this payment instead of recording it again. Null for payments recorded before it and for writers with no key.
   clientRequestKey   String?       @db.VarChar(64)
+  /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
+  /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
+  statementConfirmId String?       @db.Uuid
 
   allocations PaymentAllocation[]
 
   @@unique([organizationId, number])
   @@unique([organizationId, clientRequestKey])
+  /// MUT-1135: a Confirm's income (Undo, Needs invoice).
+  @@index([organizationId, statementConfirmId])
   @@index([organizationId, customerId])
   @@index([organizationId, projectId])
   /// MUT-481: GET /v1/payments?receiptNumber= (exact match).
@@ -1703,6 +1723,14 @@ model Expense {
   billPayment        BillPayment?     @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
   billId             String?          @db.Uuid
   bill               Bill?            @relation("PostedExpenses", fields: [billId], references: [id], onDelete: Restrict)
+  /// MUT-1135 (epic MUT-790): the statement Confirm that made this expense (captureSource 'statement'); Undo deletes
+  /// exactly these, and they list on Needs receipt until a receipt is attached or waived.
+  statementConfirmId     String?               @db.Uuid
+  statementConfirm       BankStatementConfirm? @relation(fields: [statementConfirmId], references: [id], onDelete: SetNull)
+  /// MUT-1135: the statement Confirm that matched this existing expense to a statement row (LINK); a mark, not an edit.
+  statementLinkConfirmId String?               @db.Uuid
+  /// MUT-1135: "No receipt": the person said this expense has none; it leaves Needs receipt.
+  receiptWaived          Boolean               @default(false)
   version            Int              @default(1)
   createdAt          DateTime
   updatedAt          DateTime
@@ -1731,6 +1759,8 @@ model Expense {
   @@index([organizationId, occurredOn(sort: Desc), createdAt(sort: Desc), id(sort: Desc)])
   /// MUT-308: a bill payment's posted expenses (reversal).
   @@index([billPaymentId])
+  /// MUT-1135: a Confirm's expenses (Undo) and Needs receipt.
+  @@index([organizationId, statementConfirmId])
   @@map("expenses")
 }
 
@@ -3435,7 +3465,7 @@ model BankStatementRead {
   fileSha256       String       @db.Char(64)
   mimeType         String       @db.VarChar(64)
   sizeBytes        Int
-  /// 'PENDING' (being read) | 'DONE' | 'FAILED'
+  /// 'PENDING' (being read) | 'DONE' | 'FAILED' | 'REVIEW' (MUT-792: a choice was saved) | 'CONFIRMED' (MUT-1135)
   status           String       @default("PENDING") @db.VarChar(16)
   /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.
   failReason       String?      @db.VarChar(32)
@@ -3455,11 +3485,89 @@ model BankStatementRead {
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
+  confirmId        String?      @db.Uuid
+  confirmedAt      DateTime?
+  /// MUT-792: the person's per-row choices; deleted with the read.
+  choices          BankStatementChoice[]
 
   @@index([organizationId, fileSha256])
   @@index([status, leaseUntil])
   @@index([expiresAt])
   @@map("bank_statement_reads")
+}
+
+/// MUT-792 (epic MUT-790): the person's choice for one statement row, stored server-side so a second device sees it.
+/// A row with no choice here follows the suggestion. Amount and currency are never stored: the bank's are the row's.
+/// Deleted with the read (cascade), so the 7-day sweep keeps working. Never logged.
+model BankStatementChoice {
+  readId      String            @db.Uuid
+  read        BankStatementRead @relation(fields: [readId], references: [id], onDelete: Cascade)
+  /// The row's key (bank-statements/read.ts rowKeyOf).
+  rowKey      String            @db.VarChar(64)
+  /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'
+  choice      String            @db.VarChar(8)
+  categoryId  String?           @db.Uuid
+  customerId  String?           @db.Uuid
+  /// Only 'expense' today (the entry a LINK points to).
+  linkKind    String?           @db.VarChar(16)
+  linkId      String?           @db.Uuid
+  description String?           @db.VarChar(200)
+  occurredOn  String?           @db.VarChar(10)
+  /// 'IN' | 'OUT': only for a row the reader could not sign.
+  sign        String?           @db.VarChar(3)
+  updatedAt   DateTime
+  /// The user who set it (no foreign key: the row is gone within 7 days).
+  updatedBy   String?           @db.Uuid
+
+  @@id([readId, rowKey])
+  @@map("bank_statement_choices")
+}
+
+/// MUT-792 (epic MUT-790; written by MUT-1135's Confirm): a row this profile already took from a statement, by the
+/// SHA-256 of its row key, never its description or amount. What makes a re-uploaded statement's rows duplicates after
+/// the read itself is gone. Kept while the profile exists.
+model BankStatementRowKey {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rowKeySha256   String       @db.Char(64)
+  /// YYYY-MM of the statement it came from.
+  statementMonth String       @db.VarChar(7)
+  /// 'expense' | 'income' | 'link' | 'skip'
+  entryKind      String       @db.VarChar(16)
+  entryId        String?      @db.Uuid
+  confirmedAt    DateTime
+  /// MUT-1135: the Confirm that took the row first; Undo deletes only its own keys (a key already there stays its first Confirm's).
+  confirmId      String?      @db.Uuid
+
+  @@id([organizationId, rowKeySha256])
+  @@index([organizationId, confirmId])
+  @@map("bank_statement_row_keys")
+}
+
+/// MUT-1135 (epic MUT-790): one Confirm of a statement read. Outlives the read (deleted on day 7), so Needs receipt can
+/// group by statement month and an Idempotency-Key retry answers the same counts. Counts and ids only, never text.
+model BankStatementConfirm {
+  id                String       @id @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The read it confirmed (no foreign key: the read is deleted after 7 days).
+  readId            String?      @db.Uuid
+  /// YYYY-MM of the statement.
+  statementMonth    String       @db.VarChar(7)
+  /// SHA-256 of the request's Idempotency-Key claim (idempotency.ts), so a retry of the same Confirm is told apart.
+  requestKey        String?      @db.VarChar(64)
+  /// { addedExpense, addedIncome, linked, skipped, duplicates }
+  counts            Json
+  /// Who confirmed (no foreign key; anonymized on account deletion).
+  confirmedByUserId String?      @db.Uuid
+  confirmedAt       DateTime
+  /// Set by Undo; the entries it made are gone (expenses deleted, income reversed).
+  undoneAt          DateTime?
+  expenses          Expense[]
+
+  @@index([organizationId, readId])
+  @@map("bank_statement_confirms")
 }
 
 /// MUT-950 (epic MUT-949): one change to a plan's limit, append-only. `plan` is starter|solo|business|firm and `field`
@@ -3470,7 +3578,8 @@ model BankStatementRead {
 model PlanLimitChange {
   id            String    @id @default(uuid()) @db.Uuid
   plan          String    @db.VarChar(16)
-  field         String    @db.VarChar(24)
+  /// MUT-981: widened from 24 for `accountantMessagesPerMonth` (26).
+  field         String    @db.VarChar(40)
   value         Int
   previousValue Int
   effectiveFrom DateTime
@@ -3625,4 +3734,148 @@ model ConsentCount {
 enum ConsentChoice {
   YES
   NO
+}
+
+/// MUT-980 (epic MUT-977): an accountant's message template. Owned by the accountant (a person, not a profile). An edit
+/// adds a version (rows in AccountantMessageTemplateBody); a message already sent keeps the text it went with.
+/// `copiedFromStarter` is the starter's key (analytics only). Archived templates are hidden, never deleted.
+model AccountantMessageTemplate {
+  id                String   @id @db.Uuid
+  accountantUserId  String   @db.Uuid
+  accountant        User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  name              String   @db.VarChar(80)
+  currentVersion    Int
+  copiedFromStarter String?  @db.VarChar(40)
+  archivedAt        DateTime?
+  createdAt         DateTime
+  updatedAt         DateTime
+  bodies            AccountantMessageTemplateBody[]
+
+  @@index([accountantUserId, archivedAt])
+  @@map("accountant_message_templates")
+}
+
+/// MUT-980: one row per version and language. The body holds tokens ({{clientName}}, ...); never logged.
+model AccountantMessageTemplateBody {
+  templateId String                    @db.Uuid
+  template   AccountantMessageTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version    Int
+  /// ar | en | he (CHECK)
+  locale     String                    @db.VarChar(5)
+  body       String                    @db.VarChar(1000)
+  createdAt  DateTime
+
+  @@id([templateId, version, locale])
+  @@map("accountant_message_template_bodies")
+}
+
+/// MUT-980: the accountant's office name, one of the fixed message variables.
+model AccountantMessageSettings {
+  accountantUserId String   @id @db.Uuid
+  accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  officeName       String?  @db.VarChar(80)
+  updatedAt        DateTime
+
+  @@map("accountant_message_settings")
+}
+
+/// MUT-981 (epic MUT-977): one accountant's send (now or scheduled) to a list of client books. The bodies are a snapshot
+/// with tokens (never logged); `recipientProfileIds` is the list the accountant confirmed. The dispatcher (every minute)
+/// claims a due send (SCHEDULED -> SENDING), writes one AccountantMessage per client book and owner, then delivers.
+model AccountantMessageSend {
+  id                   String              @id @db.Uuid
+  accountantUserId     String              @db.Uuid
+  accountant           User                @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  templateId           String?             @db.Uuid
+  templateVersion      Int?
+  bodies               Json
+  /// The Who choice as the accountant gave it (all | pick | vatPeriod | noReceipts).
+  filter               Json
+  /// SCHEDULED | SENDING | SENT | CANCELLED | FAILED (CHECK)
+  status               String              @db.VarChar(16)
+  /// FAILED only: CAPPED (the monthly cap was reached at dispatch).
+  failedReason         String?             @db.VarChar(32)
+  scheduledFor         DateTime
+  whatsapp             Boolean             @default(false)
+  recipientProfileIds  String[]            @db.Uuid
+  recipientCount       Int
+  idempotencyKeyDigest String              @unique @db.VarChar(64)
+  /// When the dispatcher took it (a SENDING send older than 10 minutes is taken again).
+  claimedAt            DateTime?
+  /// When its messages were written (the dispatcher writes them once).
+  materializedAt       DateTime?
+  createdAt            DateTime
+  sentAt               DateTime?
+  cancelledAt          DateTime?
+  messages             AccountantMessage[]
+
+  @@index([status, scheduledFor])
+  @@index([accountantUserId, createdAt])
+  @@map("accountant_message_sends")
+}
+
+/// MUT-981: what one owner of one client book reads. Kept after the send is pruned (13 months) and after the grant
+/// ends: it was received. Only the recipient ever reads it (cross-client privacy).
+model AccountantMessage {
+  id               String                      @id @db.Uuid
+  sendId           String?                     @db.Uuid
+  send             AccountantMessageSend?      @relation(fields: [sendId], references: [id], onDelete: SetNull)
+  organizationId   String                      @db.Uuid
+  organization     Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipientUserId  String                      @db.Uuid
+  recipient        User                        @relation("AccountantMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  /// Null once the accountant's account is deleted (the message stays with its reader).
+  accountantUserId String?                     @db.Uuid
+  accountant       User?                       @relation("AccountantMessageAuthor", fields: [accountantUserId], references: [id], onDelete: SetNull)
+  /// The accountant's name when it was sent, for the reader's list.
+  accountantName   String                      @db.VarChar(120)
+  locale           String                      @db.VarChar(5)
+  /// The filled text. Never logged.
+  body             String                      @db.VarChar(1200)
+  missingVars      String[]
+  readAt           DateTime?
+  createdAt        DateTime
+  deliveries       AccountantMessageDelivery[]
+
+  @@unique([sendId, organizationId, recipientUserId])
+  @@index([recipientUserId, createdAt])
+  @@index([accountantUserId, organizationId, createdAt])
+  @@map("accountant_messages")
+}
+
+/// MUT-981: one channel of one message. APP is SENT when the message is written; PUSH and EMAIL wait as PENDING
+/// (after `notBefore` in quiet hours) for the dispatcher. One row per (message, channel): a delivery is never doubled.
+model AccountantMessageDelivery {
+  messageId   String            @db.Uuid
+  message     AccountantMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  /// APP | PUSH | EMAIL | WHATSAPP (CHECK)
+  channel     String            @db.VarChar(10)
+  /// PENDING | SENT | FAILED | SKIPPED (CHECK)
+  status      String            @db.VarChar(10)
+  /// A closed list (accountant-messages/channels.ts).
+  reason      String?           @db.VarChar(32)
+  notBefore   DateTime?
+  /// The dispatcher's hold on a PENDING row while it sends (a crashed run's hold runs out).
+  leaseUntil  DateTime?
+  attempts    Int               @default(0)
+  providerRef String?           @db.VarChar(128)
+  updatedAt   DateTime
+
+  @@id([messageId, channel])
+  @@index([status, notBefore])
+  @@map("accountant_message_deliveries")
+}
+
+/// MUT-981: a client (a person) muted one accountant's messages on email (and WhatsApp, MUT-988). The app always gets them.
+model AccountantMessageMute {
+  recipientUserId  String   @db.Uuid
+  recipient        User     @relation("AccountantMessageMuteRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  accountantUserId String   @db.Uuid
+  accountant       User     @relation("AccountantMessageMuteAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  /// SETTINGS | EMAIL (the one-click link)
+  source           String   @db.VarChar(16)
+  createdAt        DateTime
+
+  @@id([recipientUserId, accountantUserId])
+  @@map("accountant_message_mutes")
 }

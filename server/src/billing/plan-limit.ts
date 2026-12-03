@@ -12,7 +12,7 @@ import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
  *   nextPlan   the plan to upgrade to (solo); null above Firm
  *   canUpgrade a paid plan can be bought on this server now (Checkout configured); false = no Upgrade button
  */
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages';
 
 export interface PlanLimitDetails {
   limit: PlanLimitKind;
@@ -42,6 +42,8 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   partners: 'Your plan includes no partners',
   taxAuthority: 'The Tax Authority connection is on Solo and above',
   members: 'Your plan includes no more staff',
+  // MUT-981: client books an accountant's messages reach a month (monthly, with used, cap, resetsOn; never a gift).
+  accountantMessages: 'This month’s messages on your plan are used up',
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {

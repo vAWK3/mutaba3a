@@ -38,6 +38,8 @@ describe('POST /jobs/v1/usage/prune (Cloud Scheduler)', () => {
       deleted: { events: 3, counters: 1, routes: 1 },
       before: { eventsMonth: '2025-11', countersMonth: '2024-11', routesDay: '2026-08-28' },
       retention: { eventMonths: 13, counterMonths: 25, routeDays: 90 },
+      // MUT-981: accountant message sends and deliveries, kept as long as the events.
+      accountantMessages: { sends: 0, deliveries: 0 },
     });
     expect(h.store.usage.allEvents().map((e) => e.month)).toEqual(['2025-11']);
     expect(((await (await run()).json()) as { deleted: unknown }).deleted).toEqual({ events: 0, counters: 0, routes: 0 });

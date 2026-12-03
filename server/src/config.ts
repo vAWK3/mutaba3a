@@ -370,12 +370,19 @@ const envSchema = z.object({
   EMAIL_RECEIPTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   EMAIL_RECEIPTS_ALL_PAID: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1088: Gmail automatic forwards (a filter, or "forward a copy") file as AUTO under EMAIL_RECEIPTS. On by default;
+   * only "false" turns it off (the kill switch while the first live Gmail filter sample is checked, spike §7 sample 7).
+   */
+  EMAIL_RECEIPTS_AUTO_FORWARD: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
    * MUT-1073 (ADR-390): the Cloudflare Email Worker's shared secret (Secret Manager mutaba3a-api-inbound-hmac-secret,
    * the same value as the Worker's INBOUND_HMAC_SECRET binding). Absent: POST /v1/email/inbound answers 503.
    */
   INBOUND_HMAC_SECRET: z.string().min(32, 'at least 32 characters').optional(),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
+  ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
    * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.

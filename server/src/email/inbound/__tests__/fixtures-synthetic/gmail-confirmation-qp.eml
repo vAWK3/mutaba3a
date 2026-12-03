@@ -1,0 +1,18 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=mut1088; t=1764633600; h=from:to:subject:date:message-id; bh=hzYhLiWqDq8sO8rGWQ+FjBe4GjsW0c9mD9luVonzY1o=; b=GezG+G2EAHVUV2a6sdAUb/FBDxoSN+Dg4vFDfzLMm3RZRO41yz9lfZ2BupSAHynjX+ot0pKwhX2tkoEcP64tD1lemylbIy/yPFHLZgPxKdg0e0BOYDuQ81lDjQjlFg/tgW8fxDGq7/KL9MWhtqnnRV105GSGzyXkVTk05/zL//fT8ars9z2LF2/ps9qY4tLUPsJFyFyQ6ziGPZ77k9GpTQ7BNSvA2xNMSARjK1Mfs7zeHrWEpKkapufqrCdD/7eoyYv8zgukVkXVGP/SqFVqP0+vWr/vv9eh1tozuJcBPVsOgyNByIXkedISl4Ag+8rfzeJi0ZaHaotBXBbOmA2Tmg==
+From: Gmail Team <forwarding-noreply@google.com>
+To: receipts@mtb3a.com
+Subject: (#135792468) Gmail Forwarding Confirmation - Receive Mail from alice@gmail.com
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <ea0b26de-f89c-4c39-a860-f4c64aa72d50@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+alice@gmail.com has requested to automatically forward mail to your email=
+address receipts@mtb3a.com.
+Confirmation code: 135792468
+
+https://mail-settings.google.com/mail/vf-%5BANGjdJ_QP_EXAMPLE_LONG_TOKEN_0123456789=
+abcdef%5D-qp135792468
+

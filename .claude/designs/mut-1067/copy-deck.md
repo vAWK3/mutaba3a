@@ -265,3 +265,23 @@ Arabic and Hebrew marketing copy is written fresh later by a native-briefed agen
   - «תקופת ההמתנה הסתיימה»
   - «אפשר להעביר קבלות אל»
   - «ממתין/ממתינים» agreement with «מייל» (masculine)
+
+---
+
+## Builder resolutions (MUT-1069, epic-ops builder, 2026-12-03)
+
+Decided so MUT-1075/1076/1077/1079 build on one wording. Each is the deck's own recommendation; a native reader can still change a string (one i18n value, no code).
+
+| Open point | Used in the build |
+|---|---|
+| ar «موثَّق» vs «مؤكَّد» | «موثَّق» (Verified), as the verification page uses «تمّ التوثيق». |
+| ar «أضافه {name}» | «أُضيف بواسطة {name}» (gender-neutral). |
+| ar «لم يُضَف» vs «لم تُضَف» | «لم يُضَف» everywhere (the row's subject is «البريد»). |
+| ar «م.ب» | «ميغابايت». |
+| ar «{max} عناوين» | «حتى {max} عنوانًا». |
+| ar «بالانتظار حتى» | kept. |
+| he strings marked [n] | kept as written; the portal has no he.json until MUT-1033, so the Hebrew column goes in with it. |
+| Portal key prefix | `hosted.emailIn.*` (portal); phone `emailIn*`. |
+| Portal «Sender» in the From line | The sender address is not stored (plan D4); the From line reads «من البريد · {date}» and the date is the arrival day. |
+
+Still open for Basel / a native reader: sign-off on the deck, the [n] terms above, the Arabic and Hebrew marketing lines (slots in section 11, authored fresh later).

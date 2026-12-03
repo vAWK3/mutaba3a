@@ -56,6 +56,8 @@ export const TEMPLATE_IDS = [
   'daily-checkin',
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
+  'receipt-email-gmail-confirm',
+  'accountant-message',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -264,6 +266,18 @@ export interface TemplateVars {
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
   /**
+   * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to
+   * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.
+   */
+  'receipt-email-gmail-confirm': { email: string; link: string };
+  /**
+   * MUT-981 (epic MUT-977, ADR draft A): a message the person's accountant wrote, already filled for them, as plain-text
+   * lines (escaped by the frame; no HTML from the accountant). Never an amount (the send refuses one, ADR-159 §5); a VAT
+   * period or due date the accountant chose to name may appear. `link` opens the message; `offLink` mutes this accountant
+   * by email (the mute token, accountant-messages/mute-token.ts). Reply-To is the accountant's own address.
+   */
+  'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
+  /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
    * currency and the Switch link, or null; `offLink` the opt-out page, `{portal}/mail-off#{token}`.
@@ -363,6 +377,8 @@ export interface SendInput<T extends MailTemplateId> {
   idempotencyKey: string;
   /** ADR-279: List-Unsubscribe headers for a mail a person can opt out of (unsubscribeHeaders). */
   headers?: Record<string, string>;
+  /** MUT-981: a reply goes to this address instead of the server's (an accountant's message: ADR-174 d6). */
+  replyTo?: string;
 }
 
 export type SendResult =

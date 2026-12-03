@@ -325,6 +325,8 @@ export const STORE_ACCESS: StoreAccess = {
     correct: { write: 'payments' },
     findReplacedBy: 'read',
     findByClientRequestKey: 'read',
+    // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
+    statementIncomeWithoutInvoice: 'read',
     allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
@@ -356,6 +358,9 @@ export const STORE_ACCESS: StoreAccess = {
     countsByCategory: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
+    // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
+    needsReceipt: { read: 'expenses' },
+    setReceiptWaived: { write: 'expenses' },
   },
   // MUT-267 (ADR-094): groups are part of the expenses domain — same session-only scopes, nothing an API key may read.
   expenseGroups: {
@@ -707,6 +712,43 @@ export const STORE_ACCESS: StoreAccess = {
     restore: 'sessionOnly',
     remove: 'sessionOnly',
   },
+  // MUT-980 (epic MUT-977): an accountant's own templates, from their session on the /v1/clients routes; each call carries
+  // the caller's own id, so someone else's template reads as not found.
+  accountantMessageTemplates: {
+    list: 'sessionOnly',
+    get: 'sessionOnly',
+    create: 'sessionOnly',
+    update: 'sessionOnly',
+    archive: 'sessionOnly',
+    getOfficeName: 'sessionOnly',
+    setOfficeName: 'sessionOnly',
+  },
+  // MUT-981 (epic MUT-977): accountant messages. The accountant's sends and the client's own messages and mutes go through
+  // their own session, each call keyed by the caller's id (someone else's reads as not found). The dispatcher (a job)
+  // and the retention prune run on the store beneath the guard. GET /v1/me reads the unread count for any principal
+  // that may read /v1/me, keyed by the person's own id.
+  accountantMessages: {
+    createSend: 'sessionOnly',
+    getSend: 'sessionOnly',
+    listSends: 'sessionOnly',
+    rowsOf: 'sessionOnly',
+    cancel: 'sessionOnly',
+    cadenceOf: 'sessionOnly',
+    pendingOf: 'sessionOnly',
+    claimDue: 'operator',
+    materialize: 'operator',
+    claimDeliveries: 'operator',
+    finishDelivery: 'operator',
+    retry: 'sessionOnly',
+    listReceived: 'sessionOnly',
+    getReceived: 'sessionOnly',
+    markRead: 'sessionOnly',
+    unreadCount: 'read',
+    listMutes: 'sessionOnly',
+    setMute: 'sessionOnly',
+    mutedAmong: 'sessionOnly',
+    prune: 'operator',
+  },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
   inboundEmails: {
@@ -720,6 +762,12 @@ export const STORE_ACCESS: StoreAccess = {
     listStuck: 'operator',
     deleteOutcomeRowsBefore: 'operator',
     receiptIdsOf: 'sessionOnly',
+    // MUT-1088: the task keeps Gmail's confirmation and the daily job drops expired ones; a person reads and dismisses
+    // their own (keyed by their own id).
+    saveGmailConfirmation: 'operator',
+    listGmailConfirmations: 'sessionOnly',
+    dismissGmailConfirmation: 'sessionOnly',
+    deleteExpiredGmailConfirmations: 'operator',
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
@@ -832,6 +880,17 @@ export const STORE_ACCESS: StoreAccess = {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     remove: { write: 'expenses' },
+    // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
+    choices: { read: 'expenses' },
+    saveChoices: { write: 'expenses' },
+    priorRowKeys: { read: 'expenses' },
+    recordRowKeys: { write: 'expenses' },
+    accountTails: { read: 'expenses' },
+    // MUT-1135: Confirm and Undo write the books from a statement; an accountant reads, never confirms.
+    confirm: { write: 'expenses' },
+    confirmOf: { read: 'expenses' },
+    undoConfirm: { write: 'expenses' },
+    fileRemoved: { write: 'expenses' },
     claim: 'operator',
     saveWindow: 'operator',
     finish: 'operator',
