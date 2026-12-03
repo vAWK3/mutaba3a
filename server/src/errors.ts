@@ -44,7 +44,7 @@ export const ERROR_CODES = {
   ROLE_NOT_PERMITTED: 403,
   /**
    * MUT-312 (firm-books §9, D2): a write dated in a firm's closed month (an expense, its approval decision, a receipt
-   * approve, an inbox filing, a move; bills with MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
+   * approve, an inbox filing, a move; a bill create, change, delete, payment or reversal, MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
    * means an owner reopening the month.
    */
   PERIOD_CLOSED: 409,

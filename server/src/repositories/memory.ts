@@ -5102,6 +5102,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly bills: BillRepository = {
     create: async (input, at, audit) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bills_organizationId_fkey');
+      this.assertOpenMonths(input.organizationId, [input.issueDate]);
       if (!this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('bills_vendorId_fkey');
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
       const { receiptId, ...fields } = input;
@@ -5135,6 +5136,8 @@ export class MemoryLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch, at, audit) => {
       const b = this.liveBill(organizationId, id);
       if (!b) return { kind: 'not_found' };
+      // MUT-800: the old issue date and the new one (Postgres checks before its version check too).
+      this.assertOpenMonths(organizationId, [b.issueDate, patch.issueDate]);
       if (b.version !== expectedVersion) return { kind: 'stale', bill: { ...b } };
       if (changesPaidMoney(b, patch)) return { kind: 'has_payments', bill: { ...b } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
@@ -5150,6 +5153,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const b = this.billMap.get(id);
       if (!b || b.organizationId !== organizationId) return { kind: 'not_found' };
       if (b.deletedAt) return { kind: 'deleted', bill: { ...b }, changed: false };
+      this.assertOpenMonths(organizationId, [b.issueDate]);
       if (b.paidMinor > 0n) return { kind: 'has_payments' };
       Object.assign(b, { deletedAt: at, version: b.version + 1, updatedAt: at });
       // D8: deleting the record frees its receipt, back under To review.
@@ -5176,6 +5180,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((x, y) => compareNewestPaid(x.payment, y.payment) || (x.allocation.id < y.allocation.id ? 1 : -1)),
     recordPayment: async (input, at, audit) => {
       const { organizationId } = input;
+      this.assertOpenMonths(organizationId, [input.paidOn]);
       const candidates = [...this.billMap.values()]
         .filter((b) => b.organizationId === organizationId && !b.deletedAt)
         .filter((b) => (input.allocations ? input.allocations.some((a) => a.billId === b.id) : input.vendorId !== null && b.vendorId === input.vendorId && b.currency === input.currency && b.status === 'OPEN'))
@@ -5252,6 +5257,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.billPaymentMap.get(id);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status === 'REVERSED') return { kind: 'already_reversed', view: this.billPaymentView(p) };
+      this.assertOpenMonths(organizationId, [p.paidOn]);
       Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: reason, allocatedMinor: 0n, version: p.version + 1, updatedAt: at });
       for (const a of this.billAllocMap.values()) {
         if (a.billPaymentId !== id) continue;

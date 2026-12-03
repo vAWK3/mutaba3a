@@ -146,4 +146,30 @@ describe('month close (MUT-312)', () => {
     const late = await h.app.request('/v1/expenses', json({ occurredOn: '2026-10-29', amount: '1.00', currency: 'ILS' }, omar.on(idem())));
     expect((await errorOf(late)).code).toBe('PERIOD_CLOSED');
   });
+  it('a closed month refuses bill and bill-payment writes with PERIOD_CLOSED (MUT-800); reopening lets the reversal through', async () => {
+    const { h, rana, lina } = await setup();
+    const bill = (issueDate: string, title: string) => h.app.request('/v1/bills', json({ vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '117.00', issueDate, dueDate: '2026-12-15', title }, lina.on(idem())));
+    const pay = (billId: string, paidOn: string) => h.app.request('/v1/bill-payments', json({ currency: 'ILS', amount: '50.00', paidOn, method: 'BANK', allocations: [{ billId, amount: '50.00' }] }, lina.on(idem())));
+    const oct = (await read(await bill('2026-10-10', 'Paper'))) as { id: string; version: number };
+    const nov = (await read(await bill('2026-11-03', 'Toner'))) as { id: string; version: number };
+    const octPayment = (await read(await pay(oct.id, '2026-10-20'))) as { id: string };
+    oct.version = ((await read(await h.app.request(`/v1/bills/${oct.id}`, { headers: lina.on() }))) as { version: number }).version;
+    expect((await close(h, lina, '2026-10')).status).toBe(200);
+
+    expect(await errorOf(await bill('2026-10-05', 'Late'))).toMatchObject({ code: 'PERIOD_CLOSED', details: { month: '2026-10', closedThrough: '2026-10' } });
+    const edit = (id: string, version: number, body: object) => h.app.request(`/v1/bills/${id}`, json(body, lina.on({ 'if-match': `"${version}"` }), 'PATCH'));
+    expect((await errorOf(await edit(oct.id, oct.version, { title: 'x' }))).code).toBe('PERIOD_CLOSED');
+    expect((await errorOf(await edit(nov.id, nov.version, { issueDate: '2026-10-30' }))).code).toBe('PERIOD_CLOSED');
+    expect((await errorOf(await h.app.request(`/v1/bills/${oct.id}`, { method: 'DELETE', headers: lina.on() }))).code).toBe('PERIOD_CLOSED');
+    expect((await errorOf(await pay(nov.id, '2026-10-31'))).code).toBe('PERIOD_CLOSED');
+    const reverse = () => h.app.request(`/v1/bill-payments/${octPayment.id}/reverse`, json({ reason: 'Wrong account' }, lina.on(idem())));
+    expect((await errorOf(await reverse())).code).toBe('PERIOD_CLOSED');
+    expect((await h.app.request(`/v1/bill-payments/${octPayment.id}`, { headers: lina.on() })).status).toBe(200);
+    expect((await read(await h.app.request(`/v1/bill-payments/${octPayment.id}`, { headers: lina.on() }))).status).toBe('POSTED');
+
+    expect((await edit(nov.id, nov.version, { title: 'Toner (Nov)' })).status).toBe(200);
+    expect((await pay(nov.id, '2026-11-05')).status).toBe(201);
+    expect((await reopen(h, rana, '2026-10', 'Wrong account')).status).toBe(200);
+    expect((await reverse()).status).toBe(200);
+  });
 });
