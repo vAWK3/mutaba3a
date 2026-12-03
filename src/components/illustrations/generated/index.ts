@@ -14,6 +14,8 @@ import { ClientBooksEmptyScene } from './ClientBooksEmptyScene';
 import { CodeLockedScene } from './CodeLockedScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
+import { EmailInRtlScene } from './EmailInRtlScene';
+import { EmailInScene } from './EmailInScene';
 import { EmptyStateScene } from './EmptyStateScene';
 import { GetstartedCardRtlScene } from './GetstartedCardRtlScene';
 import { GetstartedCardScene } from './GetstartedCardScene';
@@ -163,6 +165,8 @@ export const SCENE_ART = {
   'code-locked': CodeLockedScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
+  'email-in-rtl': EmailInRtlScene,
+  'email-in': EmailInScene,
   'empty-state': EmptyStateScene,
   'getstarted-card-rtl': GetstartedCardRtlScene,
   'getstarted-card': GetstartedCardScene,

@@ -699,6 +699,8 @@ export const STORE_ACCESS: StoreAccess = {
   // check the profile: theirs to write, or a client's under an active grant). The public verify and the intake (MUT-1073)
   // run on the store beneath the guard, so those reads are refused to every principal.
   receiptEmailSenders: {
+    introSeenOf: 'sessionOnly',
+    markIntroSeen: 'sessionOnly',
     listForUser: 'sessionOnly',
     listOthersForOrganizations: 'sessionOnly',
     getById: 'sessionOnly',

@@ -3,6 +3,8 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import { ApiError, api, type HostedProfile, type ReceiptEmail, type ReceiptEmailArrival, type ReceiptEmailSender } from '../api/client';
+import { trackPortal } from '../analytics/portalAnalytics';
+import { takeEmailDoor } from '../data/receiptEmailDoor';
 import { useAttemptKey } from '../data/attemptKey';
 import { atSenderLimit, canRemove, canResend, localDayOf, orderedSenders } from '../data/receiptEmail';
 import { isReceiptEmailOff, useInvalidateReceiptEmail, useReceiptEmail, useReceiptEmailArrivals } from '../data/receiptEmailQueries';
@@ -33,6 +35,12 @@ export interface ReceiptEmailDrawerProps {
 export function ReceiptEmailDrawer({ onClose, profileId, profileName }: ReceiptEmailDrawerProps) {
   const { t } = useLanguage();
   const state = useReceiptEmail(profileId);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !state.data?.available) return;
+    opened.current = true;
+    void trackPortal('receipt_email_sheet_opened', { from: takeEmailDoor() });
+  }, [state.data?.available]);
   const title = profileName ? t('hosted.emailIn.sendersFor', { profile: profileName }) : t('hosted.emailIn.title');
   // 404 means receipts by email is off for this person: close rather than show an empty drawer.
   const off = state.isError && isReceiptEmailOff(state.error);
@@ -88,7 +96,7 @@ function Body({ data, profileId }: { data: ReceiptEmail; profileId: string | und
         </section>
       ))}
       <section className="hp-email-in-section">
-        <CopyField label={t('hosted.emailIn.addressLabel')} value={data.address} />
+        <CopyField label={t('hosted.emailIn.addressLabel')} value={data.address} onCopied={() => void trackPortal('receipt_email_address_copied', {})} />
       </section>
       <Senders data={data} profileId={profileId} />
       {profileId === undefined && <Recent arrivals={arrivals.data?.arrivals ?? []} failed={arrivals.isError && !isReceiptEmailOff(arrivals.error)} />}
@@ -263,8 +271,9 @@ function AddForm({ data, profileId, choices }: { data: ReceiptEmail; profileId: 
 
   const add = useMutation({
     mutationFn: (body: { email: string; profileId: string }) => api.addReceiptEmailSender(body, attempt.keyFor(body)),
-    onSuccess: (_row, body) => {
+    onSuccess: (row, body) => {
       attempt.succeeded();
+      void trackPortal('receipt_email_sender_added', { verified: row.status === 'verified' });
       setSentTo(body.email);
       setEmail('');
       setProblem(null);
