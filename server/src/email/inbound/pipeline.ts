@@ -39,7 +39,7 @@ import { arrivalSubject, unwrapOriginal, type Original } from './unwrap.js';
  * file stage.
  *
  *   attribute (D3) → liveSenderFor (MUT-1072: VERIFIED, owner can still write) → the person's door (EMAIL_RECEIPTS,
- *   their grant or ALL_PAID) → the payer's plan (Solo, Business, Firm; else NO_PLAN, nothing stored, one notice a month)
+ *   their grant or ALL_PAID) → the person's switch (MUT-1141, off: TURNED_OFF, nothing stored) → the payer's plan (Solo, Business, Firm; else NO_PLAN, nothing stored, one notice a month)
  *   → split (PDF/JPEG/PNG; body-only → the body as a PDF until MUT-1074) → same bytes within 90 days = DUPLICATE
  *   → the row (one per Message-ID per profile) and the kept .eml → intakeDocuments under the cap → FILED, or HELD
  *   (OVER_CAP, 31 days, one notice a month), filed oldest first by releaseHeldEmails on the 1st or after an upgrade.
@@ -228,6 +228,8 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   }
 
   if (!(await doorOpen(deps, sender.userId))) return log(deps, 'UNKNOWN_SENDER', { mode, reason: 'door_closed' });
+  // MUT-1141: the person switched receipts by email off: nothing stored, no notice, nothing filed.
+  if (!(await deps.store.receiptEmailSenders.enabledOf(sender.userId))) return log(deps, 'TURNED_OFF', { mode });
   const organization = await deps.store.organizations.getById(sender.organizationId);
   if (!organization) return log(deps, 'UNKNOWN_SENDER', { mode, reason: 'profile_gone' });
 
@@ -292,6 +294,8 @@ async function refile(deps: InboundPipelineDeps, row: InboundEmailRecord, from: 
     await deps.store.inboundEmails.settle(row.id, { outcome: from === 'OVER_CAP' ? 'EXPIRED' : 'NO_RECEIPT', from: [from], rawStorageKey: null }, deps.now());
     return 'gone';
   }
+  // MUT-1141: switched off, held mail waits (and expires at 31 days) like a lapsed plan's; switched back on, it files.
+  if (!(await deps.store.receiptEmailSenders.enabledOf(row.userId))) return 'no_plan';
   // A plan that lapsed keeps the mail held until it expires; a stuck row of a lapsed plan waits the same way.
   if (!EMAIL_RECEIPT_PLANS.has(await payerPlanOf(deps.store, organization, deps.now()))) return 'no_plan';
   const msg = splitMessage(toBinary(raw));

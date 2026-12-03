@@ -13,13 +13,14 @@
  *
  * Counted in the log line only, never stored (no row, no .eml): NO_PLAN, UNKNOWN_SENDER, SPOOFED, AUTO_UNATTRIBUTABLE,
  * NOT_ADDRESSED (a sender's mail not addressed to us under its signature), REFUSED (not via Cloudflare / not our
- * address), UNREADABLE (the stored .eml is gone or unparseable).
+ * address), UNREADABLE (the stored .eml is gone or unparseable), TURNED_OFF (MUT-1141: the account switched receipts by
+ * email off; the mail is refused like an unknown sender's).
  */
 
 export const STORED_OUTCOMES = ['RECEIVED', 'FILED', 'DUPLICATE', 'OVER_CAP', 'EXPIRED', 'NOT_A_PURCHASE', 'GMAIL_CONFIRMATION', 'NO_RECEIPT'] as const;
 export type StoredOutcome = (typeof STORED_OUTCOMES)[number];
 
-export const COUNTED_OUTCOMES = ['NO_PLAN', 'UNKNOWN_SENDER', 'SPOOFED', 'AUTO_UNATTRIBUTABLE', 'NOT_ADDRESSED', 'REFUSED', 'UNREADABLE'] as const;
+export const COUNTED_OUTCOMES = ['NO_PLAN', 'UNKNOWN_SENDER', 'SPOOFED', 'AUTO_UNATTRIBUTABLE', 'NOT_ADDRESSED', 'REFUSED', 'UNREADABLE', 'TURNED_OFF'] as const;
 export type CountedOutcome = (typeof COUNTED_OUTCOMES)[number];
 
 export type InboundOutcome = Exclude<StoredOutcome, 'RECEIVED'> | CountedOutcome;

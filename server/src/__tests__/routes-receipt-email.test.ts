@@ -97,6 +97,47 @@ describe('MUT-1077 the first-run card', () => {
   });
 });
 
+describe('MUT-1141 the account switch', () => {
+  const put = (h: Harness, token: string, body: unknown) => h.app.request('/v1/receipt-email/enabled', json(body, withSession(token, SAME_ORIGIN), 'PUT'));
+
+  it('is on by default; off and on again follow the person; repeating changes nothing', async () => {
+    const h = harness({ emailReceipts: ON });
+    const p = await signedIn(h, 'SOLO');
+    expect(await view(h, p.token)).toMatchObject({ enabled: true });
+    const off = await put(h, p.token, { enabled: false });
+    expect(off.status).toBe(200);
+    expect(await off.json()).toEqual({ enabled: false });
+    expect((await put(h, p.token, { enabled: false })).status).toBe(200);
+    expect(await view(h, p.token)).toMatchObject({ enabled: false });
+    expect(await h.store.receiptEmailSenders.enabledOf(p.id)).toBe(false);
+    expect(await (await put(h, p.token, { enabled: true })).json()).toEqual({ enabled: true });
+    expect(await view(h, p.token)).toMatchObject({ enabled: true });
+  });
+
+  it('is per person: one account off leaves another on', async () => {
+    const h = harness({ emailReceipts: ON });
+    const a = await signedIn(h, 'SOLO');
+    const b = await signedIn(h, 'SOLO');
+    await put(h, a.token, { enabled: false });
+    expect(await view(h, b.token)).toMatchObject({ enabled: true });
+  });
+
+  it('needs no paid plan to switch off, refuses a bad body, answers 404 where the feature is off and 401 signed out', async () => {
+    const h = harness({ emailReceipts: ON });
+    const starter = await signedIn(h, null);
+    expect((await put(h, starter.token, { enabled: false })).status).toBe(200);
+    expect((await put(h, starter.token, { enabled: 'no' })).status).toBe(422);
+    expect((await put(h, starter.token, {})).status).toBe(422);
+    expect((await h.app.request('/v1/receipt-email/enabled', json({ enabled: false }, SAME_ORIGIN, 'PUT'))).status).toBe(401);
+    const gated = harness({ emailReceipts: { on: true, allPaid: false } });
+    const p = await signedIn(gated, 'SOLO');
+    expect((await put(gated, p.token, { enabled: false })).status).toBe(404);
+    const dark = harness();
+    const q = await signedIn(dark, 'SOLO');
+    expect((await put(dark, q.token, { enabled: false })).status).toBe(404);
+  });
+});
+
 describe('MUT-1072 GET /v1/receipt-email', () => {
   it('the address, the cap of the payer’s plan (Solo 50) and no senders until the account email is verified', async () => {
     const h = harness({ emailReceipts: ON });
