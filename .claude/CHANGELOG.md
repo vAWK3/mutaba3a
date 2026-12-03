@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-03 — Co-owner invites, server (MUT-1098, epic MUT-1097, ADR-387, API 1.251.0-mut1098) — UNTESTED
+## 2026-12-03 — Co-owner invites, server (MUT-1098, epic MUT-1097, ADR-387, API 1.253.0-mut1098) — UNTESTED
 **Why (Basel, 2026-12-03):** most clients have partners; only the operator could add a co-owner (ADR-163 D3).
 - **Data:** table `owner_invites` (migration `20261203160000_mut1098_owner_invites`; kind CO_OWNER, HANDOVER reserved for MUT-834), purge catalog updated.
 - **Rules (`server/src/co-owner-invites.ts`):** a pending invite holds an owner seat; owners + held seats ≤ `ownerCapOf` (3) under the organization's row lock, for invites and the operator grant; an accept counts owners only; exact invited address only; 14-day computed expiry; `OWNER_INVITE_SIGNUP_TRIAL` (Q3).

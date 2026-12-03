@@ -8158,7 +8158,7 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 11. **Dark launch.** `OWNER_INVITES` (default off; dev `.env.example` on; Terraform `owner_invites_enabled`, default false, set true at the release of MUT-1099/1100). Off, every new route answers 404 before authentication. The AASA lists `/owner-invite*` now; Apple's CDN caches it ~1 day, so the API deploys before the phone release that opens the link.
 12. **Audit.** `owner_invite.invited|accepted|declined|cancelled` (entity `owner_invite`, metadata `kind`, never the address or token), and `membership.granted` {role OWNER, via invite} with each accept.
 
-**Consequences:** API 1.251.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203160000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
+**Consequences:** API 1.253.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203160000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
 
 **Alternatives rejected:** a pending Membership row (every reader would need a status filter: the default-deny we keep for accountants); reusing `accountant_grants` (different life and refusals); a sweep job for expiry (computed is enough); a GET list route (`/v1/me` already carries it).
 ## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)

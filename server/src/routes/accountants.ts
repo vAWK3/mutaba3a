@@ -8,9 +8,11 @@ import {
   clientOf,
   grantAudit,
   grantStatusView,
+  LEFT_LINE_DAYS,
   maskEmail,
   ownerNameOf,
 } from '../accountants/grants.js';
+import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
 import { generateSetupToken } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
@@ -146,7 +148,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
 
   async function grantView(grant: AccountantGrantRecord, now: Date) {
     // An ACTIVE grant shows who really accepted (a colleague on the invited domain may have, D4); an invite, its address.
-    const accountant = grant.status === 'ACTIVE' && grant.accountantUserId ? await store.users.getById(grant.accountantUserId) : null;
+    const accountant = (grant.status === 'ACTIVE' || grant.status === 'LEFT') && grant.accountantUserId ? await store.users.getById(grant.accountantUserId) : null;
     return {
       id: grant.id,
       email: accountant?.email ?? grant.inviteEmail,
@@ -156,6 +158,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       expiresAt: grant.inviteExpiresAt.toISOString(),
       acceptedAt: grant.acceptedAt?.toISOString() ?? null,
       lastViewedAt: grant.lastViewedAt?.toISOString() ?? null,
+      ...(grant.status === 'LEFT' ? { leftAt: grant.revokedAt?.toISOString() ?? null } : {}),
     };
   }
 
@@ -273,7 +276,9 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await ownedBy(user, c.req.valid('param').profileId);
       const now = c.get('now')();
       const grants = await store.accountantGrants.listByOrganization(organization.id);
-      return c.json({ items: await Promise.all(grants.map((g) => grantView(g, now))), limit: maxPerProfile }, 200);
+      // MUT-612: an accountant who left stays on the list for 30 days as a quiet line, never counted against the limit
+      const left = await store.accountantGrants.listLeft(organization.id, new Date(now.getTime() - LEFT_LINE_DAYS * 86_400_000));
+      return c.json({ items: await Promise.all([...grants, ...left].map((g) => grantView(g, now))), limit: maxPerProfile }, 200);
     },
   );
 
@@ -385,6 +390,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         if (plan && planCovers(plan)) throw new ApiError('CONFLICT', 'You have reached the most client books we open online; contact us to add more', { reason: 'CLIENT_BOOKS_CEILING' });
         throw accountantPlanRequired({ freeLimit: planConfig.freeClients, active: accepted.active, inviteExpiresAt: grant.inviteExpiresAt.toISOString() });
       }
+      await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, accepted.grant, user);
       return c.json(await clientView(accepted.grant), 200);
     },
   );
@@ -440,6 +446,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       });
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteNotFound();
+      await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, result.grant, result.user);
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, client: await clientView(result.grant) }, 201);
     },
   );

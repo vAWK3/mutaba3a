@@ -1376,7 +1376,7 @@ export const HostedProfileSchema = z
      * MUT-1098 (ADR-387): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
      * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until
      * dismissed. Null on a profile you don't own, one that can't be co-owned, and while the server's OWNER_INVITES is
-     * off (hide Invite). Additive since 1.251.0-mut1098.
+     * off (hide Invite). Additive since 1.253.0-mut1098.
      */
     ownerInvites: z.array(OwnerInviteSchema).nullable(),
     /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
@@ -2117,12 +2117,14 @@ export const AccountantGrantSchema = z
     /** The accountant's name once they have accepted; null while pending. */
     name: z.string().nullable(),
     /** `expired`: pending past its 14 days; invite again (the old invite is replaced). */
-    status: z.enum(['pending', 'expired', 'active']),
+    status: z.enum(['pending', 'expired', 'active', 'left']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
     acceptedAt: z.string().datetime().nullable(),
     /** Stamped at most once an hour. */
     lastViewedAt: z.string().datetime().nullable(),
+    /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
+    leftAt: z.string().datetime().nullable().optional(),
   })
   .openapi('AccountantGrant');
 

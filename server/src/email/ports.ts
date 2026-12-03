@@ -48,6 +48,8 @@ export const TEMPLATE_IDS = [
   'accountant-unclaimed-digest',
   'vat-period-client',
   'vat-period-accountant-digest',
+  'period-ready',
+  'accountant-accepted',
   'daily-checkin',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
@@ -213,6 +215,18 @@ export interface TemplateVars {
    * MUT-782 (ADR-343): to a client profile's owner when a VAT period ends (and again as a follow-up): are all receipts
    * sent? `period` names the months; `dueOn` is the filing day, the filing day. No amount.
    */
+  /**
+   * MUT-613 (MUT-601, ADR-384): to every accountant with an ACTIVE grant when the owner sends a period ("Send to my
+   * accountant" is the Done). The profile's name, the period, two counts and one link to the client's books, where the
+   * Excel report and receipts download. No amounts. `offLink` is the accountant-notices category's mail-off page.
+   */
+  'period-ready': { profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; expenses: number; withReceipt: number; link: string; offLink: string };
+  /**
+   * MUT-612 (MUT-601, ADR-384): to an owner when their accountant accepts the invite. `link` is the profile's Sharing page,
+   * `offLink` the mail-off page of the accountant-notices category. An account mail with its own switch: no amounts, and
+   * the accountant's name is in the mail only (never on a lock screen).
+   */
+  'accountant-accepted': { accountantName: string; profileName: string; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };

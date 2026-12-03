@@ -159,7 +159,7 @@ describe('dueInDays', () => {
 });
 
 describe('the pill', () => {
-  it('is Late, Due in, Waiting, Sent all or Filed, the one most urgent word', () => {
+  it('is Late, Due in, Waiting, Ready or Filed, the one most urgent word', () => {
     expect(pillOf(vat('OPEN', '2026-11-09'), NOW)).toEqual({ kind: 'late', days: 3 });
     expect(pillOf(vat('OPEN', '2026-11-15'), NOW)).toEqual({ kind: 'due', days: 3 });
     expect(pillOf(vat('MORE_NEEDED', '2026-11-30'), NOW)).toEqual({ kind: 'waiting', days: null });

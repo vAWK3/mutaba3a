@@ -63,7 +63,7 @@ describe('the desk: VAT period column and chips', () => {
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Sep – Oct 2026');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Nov 15');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Waiting for documents');
-    expect(rowOf(table, 'Bakery')).toHaveTextContent('Client sent everything');
+    expect(rowOf(table, 'Bakery')).toHaveTextContent('Ready');
     expect(rowOf(table, 'Studio')).toHaveTextContent('Filed');
     expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe('the desk: VAT period column and chips', () => {
     const { user } = desk([...THREE, item(OLD, null)]);
     const chips = await screen.findByRole('group', { name: 'Status' });
     expect(within(chips).getByRole('button', { name: /^All/ })).toHaveTextContent('4');
-    expect(within(chips).getByRole('button', { name: /Sent all/ })).toHaveTextContent('1');
+    expect(within(chips).getByRole('button', { name: /Ready/ })).toHaveTextContent('1');
     await user.click(within(chips).getByRole('button', { name: /Filed/ }));
     const table = screen.getByRole('table', { name: 'Client books' });
     expect(within(table).queryByText('Café Nour')).toBeNull();
@@ -104,7 +104,7 @@ describe('the desk: VAT period column and chips', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     desk([item(CAFE, view('CLIENT_DONE', { firstMonth: 1, lastMonth: 2 }))]);
     const table = await screen.findByRole('table');
-    await within(table).findByText('أرسل العميل كل شي');
+    await within(table).findByText('جاهزة');
     expect(table).toHaveTextContent('كانون الثاني');
   });
 });
