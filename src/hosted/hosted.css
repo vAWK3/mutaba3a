@@ -2805,8 +2805,8 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 }
 
 /* MUT-1004: the daily check-in's days (a row of toggles) and its one calm Home offer */
-.hp-checkin-days { display: flex; flex-wrap: wrap; gap: var(--space-1, 4px); justify-content: flex-end; }
-.hp-checkin-days button { min-block-size: 44px; padding-inline: 10px; border-radius: 999px; border: 1px solid var(--border, currentColor); background: transparent; }
-.hp-checkin-days button[aria-pressed='true'] { background: var(--accent-soft, rgba(0, 0, 0, 0.08)); font-weight: 600; }
+.hp-checkin-days { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
+.hp-checkin-days button { min-block-size: 44px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border, currentColor); background: transparent; }
+.hp-checkin-days button[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
 .hp-checkin-offer { padding: var(--space-4); }
-.hp-checkin-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); margin-block-start: var(--space-2, 8px); }
+.hp-checkin-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
