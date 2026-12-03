@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
+**Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
+- **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
+- **Fixture files regenerated** (Narabnd 517108775 as the software house): 2,579 records, 839 documents (52 of them 300), 928 KB; `report.html` lists the 300 row. No product code changed.
+- **Files.** `server/src/__tests__/uniform-file-fixture.test.ts`, `docs/operations/tax-authority/uniform-file/{README.md,fixture/*}`, `.claude/TEST_PLAN.md`.
+- **Tests.** The fixture test passes; ESLint clean on the file.
+
 ## 2026-12-03 — Receipts by email: the intake (MUT-1073, epic MUT-1067, API 1.262.0-mut1073, ADR-390) — PARTLY TESTED
 **Why:** a forward to receipts@mtb3a.com becomes To-review receipts in the right profile, once, safely; over the month's cap it is held and files itself later (Basel, 2026-12-02).
 - **API:** `POST /v1/email/inbound` (public, Worker HMAC over the envelope, 202; 401 + IP fail budget), `POST /jobs/v1/email/inbound` (Cloud Task, OIDC), `POST /jobs/v1/receipt-email/maintenance` (daily: retry stuck, release held, expire, prune), `GET /v1/receipt-email/arrivals` (Recent emails), `GET /v1/receipt-email` fills `lastReceivedAt`; dev-only `POST /admin/v1/dev-inbound?from=`. All dark with `EMAIL_RECEIPTS` off.
