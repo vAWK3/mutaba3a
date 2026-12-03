@@ -250,7 +250,8 @@
       "owed": "Owed",
       "paid": "Paid",
       "spent": "Spent",
-      "clients": "Clients"
+      "clients": "Clients",
+      "firm": "Firm"
     },
     "deeper": {
       "label": "More in {destination}",
@@ -270,7 +271,8 @@
         "profiles": "Profiles",
         "account": "Account",
         "app": "App",
-        "getStarted": "Get started"
+        "getStarted": "Get started",
+        "notifications": "Notifications"
       },
       "endRow": "Sign out or close account",
       "groups": {
@@ -3055,6 +3057,29 @@
         "body": "Write to {email} and we'll add more."
       }
     },
+    "firmInvite": {
+      "title": "Join {firm}?",
+      "line": "As {role} · invited by {name}",
+      "lineNoName": "As {role}",
+      "join": "Join",
+      "notNow": "Not now",
+      "decline": "Decline",
+      "signIn": "Sign in",
+      "name": "Name",
+      "password": "Password",
+      "continue": "Continue",
+      "checking": "Checking the invitation…",
+      "wrongEmail": "This invitation is for {masked}.",
+      "signOut": "Sign out and continue",
+      "gone": {
+        "expired": "This invitation has expired. Ask for a new one.",
+        "used": "This invitation was already used.",
+        "revoked": "This invitation was withdrawn.",
+        "invalid": "This invitation isn't valid. Ask for a new one."
+      },
+      "full": "{firm} is full. Ask {name}.",
+      "fullNoName": "{firm} is full."
+    },
     "accountantPlan": {
       "name": "Accountant plan · unlimited client books",
       "price": "{price} a month",
@@ -3090,7 +3115,8 @@
         "chip": {
           "active": "Active",
           "pending": "Pending",
-          "expired": "Expired"
+          "expired": "Expired",
+          "left": "Left"
         },
         "stop": "Stop",
         "stopAria": "Stop {name}'s access",
@@ -3105,7 +3131,8 @@
         "inviteAgainAria": "Invite {name} again",
         "stopped": "{name} can no longer open {profile}",
         "cancelled": "Invite to {name} cancelled",
-        "revokeFailed": "That didn't go through. Check your connection and try again."
+        "revokeFailed": "That didn't go through. Check your connection and try again.",
+        "left": "Left {date}"
       },
       "invite": {
         "title": "Invite an accountant",
@@ -3282,6 +3309,42 @@
         "OWNER": "owner",
         "BOOKKEEPER": "keeps the books",
         "SUBMITTER": "submits expenses"
+      },
+      "firmRole": {
+        "OWNER": "Owner",
+        "BOOKKEEPER": "Bookkeeper",
+        "SUBMITTER": "Submitter"
+      },
+      "invited": "Invited",
+      "invite": "Invite",
+      "email": "Email",
+      "roleLabel": "Role",
+      "send": "Send invitation",
+      "sent": "Invitation sent to {email}",
+      "expires": "Expires {date}",
+      "done": "Done",
+      "seats": "{n} of {max}",
+      "invitedUntil": "Invited · expires {date}",
+      "invitedExpired": "Invited · expired",
+      "resend": "Resend",
+      "revoke": "Revoke",
+      "revokeAsk": "Revoke the invitation to {name}?",
+      "remove": "Remove",
+      "removeAsk": "Remove {name}?",
+      "leave": "Leave firm",
+      "leaveAsk": "Leave this firm?",
+      "lastOwner": "Last owner",
+      "saved": "Saved",
+      "undo": "Undo",
+      "failed": "Couldn't reach MTB3A. Check your connection and try again.",
+      "rateLimited": {
+        "one": "Too many invitations. Try again in {count} minute.",
+        "other": "Too many invitations. Try again in {count} minutes."
+      },
+      "limit": {
+        "title": "Firm includes {max} members",
+        "line": "Limit reached: {n} of {max}",
+        "revoke": "Revoke an invite"
       }
     },
     "viaMalafat": "via {malafat}",
@@ -3330,7 +3393,7 @@
       "offDone": "The monthly summary is off.",
       "onButton": "Turn it back on",
       "onDone": "The monthly summary is on.",
-      "linkBroken": "This link no longer works. You can turn it off in You › Account."
+      "linkBroken": "This link no longer works. You can turn it off in You › Notifications."
     },
     "offerMail": {
       "offAsk": "Stop offers from MTB3A?",
@@ -4347,7 +4410,7 @@
       "title": "VAT · {period}",
       "done": "Done",
       "confirm": "Confirm",
-      "ask": "Ask for more",
+      "ask": "Ask for missing receipts",
       "note": "Note",
       "col": "VAT",
       "unset": "VAT period",
@@ -4356,7 +4419,7 @@
       "openAria": "VAT period: {profile}",
       "states": {
         "OPEN": "Waiting for documents",
-        "CLIENT_DONE": "Client sent everything",
+        "CLIENT_DONE": "Ready",
         "CONFIRMED": "Filed",
         "MORE_NEEDED": "More needed"
       },
@@ -4370,7 +4433,7 @@
         "all": "All",
         "waiting": "Waiting",
         "filed": "Filed",
-        "sent": "Sent all"
+        "sent": "Ready"
       },
       "period": {
         "label": "VAT period",
@@ -4378,7 +4441,10 @@
         "MONTHLY": "Monthly",
         "YEARLY": "Yearly",
         "NONE": "None"
-      }
+      },
+      "count": "Receipts asked for",
+      "preview": "What the owner receives",
+      "askLimit": "You have already asked twice for this period."
     },
     "bills": {
       "tab": "Bills",
@@ -5042,6 +5108,16 @@
         "title": "Notifications are off for MTB3A",
         "open": "Open Settings",
         "email": "Or by email"
+      },
+      "emailSwitch": "By email",
+      "weekday": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
       }
     },
     "mailPrefs": {
@@ -5092,6 +5168,14 @@
       },
       "showMe": "Show me how",
       "notNow": "Not now"
+    },
+    "mailCategory": {
+      "offAsk": "Turn off “{kind}”?",
+      "offButton": "Turn it off",
+      "offDone": "Turned off: {kind}",
+      "onButton": "Turn it back on",
+      "onDone": "Turned on: {kind}",
+      "linkBroken": "This link no longer works. You can change it in You › Notifications."
     }
   }
 }

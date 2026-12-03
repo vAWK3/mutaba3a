@@ -3,10 +3,12 @@ import { buyerOf, normalizeIdentifier } from './buyer.js';
 import { isConfident, round2 } from './confidence.js';
 import { exponentOf, inferFromDecimals, readCurrency, readUnsupportedCurrency } from './currency.js';
 import { dateWindow, readDate } from './dates.js';
+import { readDocumentNumber } from './docno.js';
 import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
 import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
 import { orderedRows, pdfRows } from './rows.js';
+import { readTime } from './time.js';
 import { knownVatRates, readMoney } from './total.js';
 import type { ExtractInput } from './types.js';
 
@@ -36,7 +38,7 @@ export interface ReceiptReading {
 
 /**
  * MUT-441: what a receipt says, from its PDF text layer when it has one (placed on the page, MUT-590), else its OCR lines: date, total, currency,
- * VAT and its rate, the vendor's name, registration no., phone and email, and an Israeli allocation number (MUT-557). Pure: no I/O, and nothing it reads is logged.
+ * VAT and its rate, the vendor's name, registration no., phone and email, an Israeli allocation number (MUT-557), the printed time and the document's own number (MUT-1059). Pure: no I/O, and nothing it reads is logged.
  * Money is minor units of the currency read (two decimals assumed when none is). Fields under the threshold are absent.
  */
 export function extractReceipt(input: ExtractInput, options: ExtractOptions): ReceiptSuggestion {
@@ -71,6 +73,9 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   const phone = readPhone(rows, buyer);
   const email = readEmail(rows, buyer);
   const allocationNumber = readAllocationNumber(rows);
+  // MUT-1059: the time only beside a date that was read (a receipt printing only a date stays date-only), and the document's own number.
+  const time = date ? readTime(rows, date.iso) : null;
+  const documentNumber = readDocumentNumber(rows);
 
   const suggestion: ReceiptSuggestion = {
     readerVersion: options.readerVersion,
@@ -85,6 +90,8 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     phone: phone ? field(phone.value, phone.rule, phone.conf) : undefined,
     email: email ? field(email.value, email.rule, email.conf) : undefined,
     allocationNumber: allocationNumber ? field(allocationNumber.value, allocationNumber.rule, allocationNumber.conf) : undefined,
+    time: time ? field(time.value, time.rule, time.conf) : undefined,
+    documentNumber: documentNumber ? field(documentNumber.value, documentNumber.rule, documentNumber.conf) : undefined,
   };
   const read = Object.fromEntries(Object.entries(suggestion).filter(([, v]) => v !== undefined));
   // MUT-490: a QR's exact fields win over the printed text's reading of the same field. A QR money reading replaces the

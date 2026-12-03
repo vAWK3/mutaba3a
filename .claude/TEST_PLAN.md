@@ -3600,6 +3600,15 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | Portal (review) | `ProfileOwnersSection.test.tsx`, `endSession.test.ts`, `RedateDrawer.test.tsx`, `incomeAffordances.test.ts` | focus to next Remove (fails on the old code), cancel, NOT_CREATOR, close while pending, leave errors/404/not-open, lost-access dismiss/deep link/sign-out reset, partner's Owed entry not re-datable |
 | Release-QA | `portal.profiles.co-owner-write|remove|leave|removed|full-rights` | recorded flows |
 
+## MUT-1098 — Co-owner invites, server (2026-12-03, ADR-387) — written, not yet run
+
+| Layer | Where | Covers |
+|---|---|---|
+| Unit (server) | `server/src/__tests__/co-owner-invites.test.ts` | refusal matrix (AC1–AC3); seats at cap − 1, cap, cap + 1 with 0/1/2 pending; expired, declined, cancelled hold no seat; listed states; unusable reasons; URL; audit rows |
+| Store contract | `store-contract-owner-invites.ts` (memory + Prisma; concurrent on Prisma) | lifecycle (invite, accept, decline, cancel, dismiss), expired re-invite, wrong address, accept after cancel/decline/expiry → reason, owner grant counts held seats, accountant grant ends, closure cancels, signup; races: two invites at the last seat, one invite accepted twice, two accepts on an over-subscribed table, invite vs operator grant |
+| Route (server) | `server/src/__tests__/routes-owner-invites.test.ts` | OWNER_INVITES off → 404 on all six; NOT_CREATOR / NOT_OWNER / 404; refusals; 429; Idempotency replay; mails in ar/en/he, only to the invitee, accepted note to the main owner; check states; mismatch; decline signed out; signup (trial, terms, ACCOUNT_EXISTS); `/v1/me` ownerInvites for owner and co-owner; closure cancels |
+| Existing (updated) | `route-security`, `no-self-registration`, `billing-gate-routes`, `well-known-routes`, `smoke`, mail template tests, purge catalog | the new routes classified, AASA path, the two mails |
+
 ## API error reports to Sentry (MUT-148, added 2026-10-22)
 
 | Layer | File | Covers |
@@ -4807,7 +4816,7 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 | Package | `…/__tests__/package.test.ts` | the zip's OPENFRMT folder, inner BKMVDATA.zip and report; the report in ar/en, escaped, empty case |
 | Routes | `server/src/__tests__/routes-uniform-file.test.ts` | every type in range with headers and audit; out of range and another profile left out; AC3 empty; reversed, future and malformed ranges 422; accountant 200; personal and feature-off 404 |
 | Store | `store-contract-issuing.ts` | `inRange` inclusive bounds, order, lines, per profile (memory locally; Prisma in CI, TD-323) |
-| Fixture | `server/src/__tests__/uniform-file-fixture.test.ts` | AC1 ≥ 2,000 records (2,345), < 4 MB, every type, Hebrew and Arabic; writes the simulator files with `UNIFORM_FILE_FIXTURE_OUT` |
+| Fixture | `server/src/__tests__/uniform-file-fixture.test.ts` | AC1 ≥ 2,000 records (2,579), < 4 MB, every type (300, 305, 320, 330, 400; 300s added 2026-12-03 for MUT-567), Hebrew and Arabic; writes the simulator files with `UNIFORM_FILE_FIXTURE_OUT` |
 | Portal | `src/hosted/pages/invoicing/__tests__/UniformFileExport.test.tsx` | last year by default, download call and counts, empty, reversed dates refused, failure toast and retry, reader copy |
 | Release QA | `qa/specs/portal/invoicing.spec.ts` | `@portal.invoicing.uniform-file`, `@portal.invoicing.uniform-file-empty` |
 
@@ -5414,6 +5423,13 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
 - Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
 
+## MUT-792 — statement suggestions, matches and choices (2026-12-03, ADR-362 amended)
+- `server/src/bank-statements/__tests__/suggest.test.ts`: each rule at its boundary: matcher 3 days apart yes and 4 no, one minor unit off, other currency; best-first matches, at most 5; refund (same vendor and amount, earlier date, even on Malafat); dup ahead of every rule and across two statements; card payment vs card statement; own transfer by tail, tail boundary, own tail; undecided rows SKIP `sign` and dup; Income's client by payment reference, by name, none when two payments disagree; Malafat income SKIP.
+- `server/src/__tests__/routes-bank-statement-choices.test.ts`: suggestions on a read (LINK with its match, nothing written, dup after a recorded key and on re-upload), a batch stored (DONE to REVIEW, version, choice wins, amount untouched), retry of the same batch 200 and a different one 409, clear with null, every 422 reason, If-Match required, not ready 409, 404, same file again returns the choices, another profile 404, bookkeeper read and write, submitter 403 on both, accountant read-only.
+- `store-contract-statement-choices.ts` (memory and Postgres): saveChoices under the version, stale, not ready, other profile, cascade on delete, row keys by hash per profile, account tails.
+- `read.test.ts`: the unsigned row is `undecided` with its own stable key.
+- Run in the build session (light lane): the files above, store-guard and route-security, purge catalogs against a throwaway Postgres. The full server suite is QA's.
+
 ## Landing refresh (2026-11-29, ADR-365)
 - `LandingPage.test.tsx`: the twelve parts in order (Starter off) and the invoices chapter after receipts only while Starter is on; receipts, accountant, Soon and the sign-in line; no bill, statement or live link in the live chapters; FAQ order and counts (8, 9 with Starter); Start free buttons; Arabic reads; no banned claim or price in the new parts.
 - `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.
@@ -5525,3 +5541,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Portal: `periodDownload.test.ts` (returnTo, `readDownloadError`, `takeRefusedDownload`), ClientBooks / ShareLinkPage / DownloadPeriodRow tests (message in the pressed slot, fragment stripped, never a link token, open link not PIN, locked wins).
 - QA: `@portal.client-books.download-refused`, `@portal.share-link.download-refused`.
 
+
+## MUT-306 — firm invitations, members and roles (2026-12-03, run: memory + Postgres)
+
+| File | Kind | Covers |
+|---|---|---|
+| `server/src/repositories/__tests__/store-contract-firm-invitations.ts` (+ `store-memory-firm-invitations`, `store-prisma-firm-invitations`) | contract, both stores | pending state (no membership until accept), accept with the invited role, single use, only the invited address decides, revoked/expired states, one PENDING per address (renew, expired replaced), resend, refusals (member, not firm, Malafat), staff seats (owners never count, revoke/expiry free a seat, concurrent invitations never pass the limit), signup only for a new address and never accepting, `removeMember` (records stay, last owner, creator, concurrent owner removals) |
+| `server/src/__tests__/routes-firm-members.test.ts` | route | AC1–AC8: identical 202 for known/unknown/member addresses and the link only in the invitee's mail; OWNER-only management (BOOKKEEPER and SUBMITTER 403); NOT_FIRM and MANAGED_IN_MALAFAT; idempotency; the 6th staff seat 409 PLAN_LIMIT members (Firm and Business plans), the race; new-address redeem then sign in then accept; existing account never has its password set; INVITE_EMAIL_MISMATCH; 410 used/revoked/expired/invalid; resend; GET /v1/members invitations; role change, CREATOR, LAST_OWNER; removal ends firm access and keeps records; a SUBMITTER can't export; owner and firm rate limits |
+| `server/src/__tests__/no-self-registration.test.ts` | inventory | the firm invitation paths are listed on purpose (ADR-037 decision 1 override) |

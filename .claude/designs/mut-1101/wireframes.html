@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot End Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Brand v2 tokens (src/styles/brand/mutaba3a-theme.css = Flutter MColors). Thmanyah is licensed and not on a CDN:
+   IBM Plex Sans Arabic stands in for Thmanyah Sans / Serif Display in this wireframe only. */
+:root{
+  --m-canvas:#FCF6ED;--m-surface:#FFFCF7;--m-line:#E6E2ED;--m-field-bg:#F4F2FB;--m-ink:#392F4B;--m-ink2:#564E68;
+  --m-primary:#795DBA;--m-primary-hover:#5E439E;--m-on-primary:#FDF8F0;--m-focus:#866EC5;
+  --m-lavender:#E0D7FF;--m-lavender-ink:#4D387E;--m-mint:#BAEBD4;--m-mint-ink:#00513E;--m-mint-strong:#51B48D;
+  --m-rose:#FFCED5;--m-rose-ink:#742B35;--m-peach:#FED4B9;--m-peach-ink:#723300;--m-butter:#F6E8B3;--m-butter-ink:#67450A;
+  --m-muted:#746C86;--m-shadow:0 1px 2px rgba(80,60,110,.06),0 12px 40px rgba(80,60,110,.07);
+  --f-body:"IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;
+  --f-display:"IBM Plex Sans Arabic","Frank Ruhl Libre","IBM Plex Sans Hebrew",serif;
+  --f-num:"IBM Plex Mono","IBM Plex Sans Arabic",ui-monospace,monospace;
+  --chrome:#efe9df;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --m-canvas:#221B2D;--m-surface:#2E273C;--m-line:#4B435A;--m-field-bg:#3B334C;--m-ink:#F4EEE4;--m-ink2:#BAB3C8;
+  --m-primary:#BCA9F7;--m-primary-hover:#C8B7FF;--m-on-primary:#2B1F3F;--m-focus:#B39EF2;
+  --m-lavender:#453A64;--m-lavender-ink:#DBCEFF;--m-mint:#134E39;--m-mint-ink:#A5E9CA;--m-mint-strong:#62C49D;
+  --m-rose:#62313A;--m-rose-ink:#FFC2CB;--m-peach:#5F371B;--m-peach-ink:#FFCAA5;--m-butter:#57451E;--m-butter-ink:#F0DE99;
+  --m-muted:#A8A0B8;--m-shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--chrome:#18131f;}}
+:root[data-theme="dark"]{
+  --m-canvas:#221B2D;--m-surface:#2E273C;--m-line:#4B435A;--m-field-bg:#3B334C;--m-ink:#F4EEE4;--m-ink2:#BAB3C8;
+  --m-primary:#BCA9F7;--m-primary-hover:#C8B7FF;--m-on-primary:#2B1F3F;--m-focus:#B39EF2;
+  --m-lavender:#453A64;--m-lavender-ink:#DBCEFF;--m-mint:#134E39;--m-mint-ink:#A5E9CA;--m-mint-strong:#62C49D;
+  --m-rose:#62313A;--m-rose-ink:#FFC2CB;--m-peach:#5F371B;--m-peach-ink:#FFCAA5;--m-butter:#57451E;--m-butter-ink:#F0DE99;
+  --m-muted:#A8A0B8;--m-shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);--chrome:#18131f;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--chrome);color:var(--m-ink);font:16px/1.6 var(--f-body)}
+button{font:inherit;color:inherit;cursor:pointer}
+.fig{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+/* control bar (wireframe chrome, always LTR) */
+.bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:10px 16px;background:var(--m-surface);border-bottom:1px solid var(--m-line);direction:ltr;font-size:13px}
+.bar b{font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--m-line);border-radius:999px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 11px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--m-primary);color:var(--m-on-primary)}
+.grp{display:flex;gap:6px;align-items:center}
+.grp>span{color:var(--m-muted)}
+.wrap{padding:16px;max-width:1720px;margin:0 auto}
+.thesis{direction:ltr;background:var(--m-surface);border:1px solid var(--m-line);border-radius:18px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 24px;font-size:14px}
+.thesis h2{grid-column:1/-1;margin:0;font-size:18px}
+.thesis div b{display:block;color:var(--m-muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.rec{background:var(--m-mint);color:var(--m-mint-ink);border-radius:999px;padding:1px 8px;font-size:12px;margin-inline-start:8px}
+.label{direction:ltr;font-size:12px;color:var(--m-muted);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.note{direction:ltr;font-size:12px;color:var(--m-muted);border:1px dashed var(--m-line);border-radius:10px;padding:6px 10px;margin-top:8px;max-width:1100px}
+.ph{display:grid;place-items:center;text-align:center;border:1.5px dashed var(--m-focus);border-radius:14px;color:var(--m-lavender-ink);background:color-mix(in oklab,var(--m-lavender) 45%,transparent);font-size:11px;padding:8px;direction:ltr}
+.cat{font-size:10px;color:var(--m-muted);border:1px dashed var(--m-line);border-radius:6px;padding:0 4px;margin-inline-start:6px;direction:ltr;display:inline-block;line-height:1.5}
+
+/* Portal frame */
+.portal{flex:1 1 1040px;min-width:0;max-width:1180px;height:720px;background:var(--m-canvas);border-radius:14px;box-shadow:var(--m-shadow);overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--m-line)}
+.browser{height:34px;flex:none;background:var(--m-field-bg);display:flex;align-items:center;gap:6px;padding:0 12px;direction:ltr;font-size:12px;color:var(--m-muted)}
+.browser i{width:10px;height:10px;border-radius:50%;background:var(--m-line);display:inline-block}
+.browser span{margin-inline-start:12px;background:var(--m-surface);border-radius:8px;padding:2px 10px}
+.pbody{flex:1;display:flex;min-height:0;position:relative}
+.side{width:210px;flex:none;border-inline-end:1px solid var(--m-line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--m-surface)}
+.brand{font-family:var(--f-display);font-weight:700;font-size:20px;padding:0 8px 12px}
+.biz{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;background:var(--m-field-bg);margin-bottom:12px;font-size:14px}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--m-peach);flex:none}
+.nav{padding:7px 10px;border-radius:10px;font-size:14px;color:var(--m-ink2)}
+.nav.on{background:var(--m-lavender);color:var(--m-lavender-ink);font-weight:500}
+.side .spacer{flex:1}
+.main{flex:1;min-width:0;padding:22px 28px;overflow:auto}
+.main h1{font-family:var(--f-display);font-size:28px;margin:0 0 14px;line-height:1.3}
+.homeline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;font-size:14px;color:var(--m-ink2)}
+.homeline.strong{background:var(--m-butter);color:var(--m-butter-ink);border-radius:12px;padding:8px 12px}
+.link{background:none;border:0;padding:0;color:var(--m-primary);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.strong .link{color:var(--m-butter-ink)}
+.quiet{background:none;border:0;padding:0;color:inherit;opacity:.8;font-size:13px}
+.list{background:var(--m-surface);border:1px solid var(--m-line);border-radius:18px;overflow:hidden}
+.li{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--m-line);font-size:14px}
+.li:first-child{border-top:0}
+.li small{display:block;color:var(--m-muted);font-size:12px}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:440px;background:var(--m-surface);border-inline-start:1px solid var(--m-line);box-shadow:var(--m-shadow);padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.dhead{display:flex;justify-content:space-between;align-items:center}
+.dhead h3{margin:0;font-size:20px;font-weight:500}
+.x{border:0;background:var(--m-field-bg);border-radius:50%;width:30px;height:30px}
+.status{border:1px solid var(--m-line);border-radius:18px;padding:14px 16px;display:grid;gap:4px}
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500;background:var(--m-lavender);color:var(--m-lavender-ink);justify-self:start}
+.chip.butter{background:var(--m-butter);color:var(--m-butter-ink)}
+.chip.mint{background:var(--m-mint);color:var(--m-mint-ink)}
+.chip.muted{background:var(--m-field-bg);color:var(--m-ink2)}
+.status .hl{font-size:18px;font-weight:500}
+.status .sub{font-size:13px;color:var(--m-muted)}
+.recap{border-radius:18px;padding:14px 16px;background:var(--m-field-bg);display:grid;gap:10px}
+.recap .rt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.recap h4{margin:0;font-size:15px;font-weight:500}
+.recap .since{font-size:12px;color:var(--m-muted)}
+.nums{display:flex;gap:22px;flex-wrap:wrap}
+.nums div{display:grid}
+.nums b{font-family:var(--f-num);font-size:32px;font-weight:500;line-height:1.15;letter-spacing:-.5px}
+.nums span{font-size:13px;color:var(--m-ink2)}
+.time{border:0;background:none;padding:0;text-align:start;font-size:14px;color:var(--m-ink);display:flex;gap:6px;align-items:center}
+.time .i{width:16px;height:16px;border-radius:50%;border:1px solid var(--m-muted);font-size:10px;display:inline-grid;place-items:center;color:var(--m-muted)}
+.basis{font-size:12px;color:var(--m-muted)}
+.recap.err{background:var(--m-surface);border:1px dashed var(--m-line);display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.asof{font-size:12px;color:var(--m-muted)}
+.drops{border:1px solid var(--m-line);border-radius:18px;padding:12px 16px;display:grid;gap:6px;font-size:14px}
+.drops h5{margin:0;font-size:13px;color:var(--m-muted);font-weight:500}
+.drops ul{margin:0;padding-inline-start:18px}
+.drops .kept{font-weight:500}
+.offer{font-size:13px;color:var(--m-ink2)}
+.btn{border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:var(--m-primary);color:var(--m-on-primary);font-weight:500;transition:transform 120ms}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:var(--m-field-bg);color:var(--m-ink)}
+.btn.full{width:100%}
+.managed{display:flex;align-items:center;gap:10px;font-size:14px;border:1px solid var(--m-line);border-radius:14px;padding:10px 12px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--m-rose);color:var(--m-rose-ink);display:grid;place-items:center;font-size:12px;font-weight:500;flex:none}
+.meters{display:grid;gap:8px;font-size:13px}
+.meter{display:grid;gap:3px}
+.meter .mrow{display:flex;justify-content:space-between}
+.bar2{height:6px;border-radius:4px;background:var(--m-field-bg);overflow:hidden}
+.bar2 i{display:block;height:100%;background:var(--m-primary)}
+.plans{display:grid;gap:6px;font-size:13px}
+.plan{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--m-line);border-radius:12px;padding:8px 12px}
+.plan small{color:var(--m-muted);display:block}
+.pwrite{font-size:14px;color:var(--m-primary)}
+.toggle{display:inline-flex;background:var(--m-field-bg);border-radius:999px;padding:3px}
+.toggle button{border:0;background:none;border-radius:999px;padding:5px 14px;font-size:13px}
+.toggle button[aria-pressed="true"]{background:var(--m-surface);box-shadow:var(--m-shadow)}
+.price{font-family:var(--f-num);font-size:30px;font-weight:500}
+.back{border:0;background:none;padding:0;color:var(--m-primary);font-size:14px;justify-self:start}
+.choose{display:grid;gap:6px}
+.choose label{display:flex;justify-content:space-between;border:1px solid var(--m-line);border-radius:12px;padding:8px 12px;font-size:14px}
+.choose label.on{border-color:var(--m-primary);background:color-mix(in oklab,var(--m-lavender) 40%,transparent)}
+.scrim{position:absolute;inset:0;background:rgba(30,20,45,.35);display:grid;place-items:center}
+.sheet{width:460px;max-width:92%;background:var(--m-surface);border-radius:24px;padding:22px;display:grid;gap:12px;box-shadow:var(--m-shadow)}
+.sheet h3{margin:0;font-family:var(--f-display);font-size:24px;line-height:1.3}
+.sheetacts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* B page */
+.bpage{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:start}
+.bpage .big b{font-size:48px}
+.bcard{background:var(--m-surface);border:1px solid var(--m-line);border-radius:24px;padding:20px;display:grid;gap:12px}
+
+/* Phone frame 390x844 */
+.phonecol{display:grid;gap:8px;justify-items:center;flex:none}
+.push{width:370px;background:color-mix(in oklab,var(--m-surface) 85%,transparent);border:1px solid var(--m-line);border-radius:18px;padding:10px 12px;font-size:13px;display:grid;gap:2px;box-shadow:var(--m-shadow)}
+.push b{font-size:12px;color:var(--m-muted);font-weight:500}
+.phone{width:390px;height:844px;border-radius:48px;background:var(--m-canvas);border:10px solid #111;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.pnav{flex:none;padding:4px 16px 0;display:grid;gap:2px}
+.pnav .bk{color:var(--m-primary);font-size:16px;border:0;background:none;padding:0;justify-self:start}
+.pnav h2{margin:0;font-family:var(--f-display);font-size:32px;line-height:1.3}
+.pscroll{flex:1;overflow:auto;padding:10px 16px 30px;display:grid;gap:14px;align-content:start}
+.cap{font-size:13px;color:var(--m-ink2)}
+.grouped{background:var(--m-surface);border-radius:18px;overflow:hidden}
+.grouped>div{padding:14px 16px;border-top:1px solid var(--m-line)}
+.grouped>div:first-child{border-top:0}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--m-ink);opacity:.8}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px}
+.keypad span{height:64px;border-radius:18px;background:var(--m-surface);display:grid;place-items:center;font-family:var(--f-num);font-size:24px}
+.amount{font-family:var(--f-num);font-size:56px;text-align:center;padding:40px 0 10px}
+.psheet{position:absolute;inset-inline:0;bottom:0;background:var(--m-surface);border-radius:28px 28px 0 0;padding:10px 18px 34px;display:grid;gap:12px;box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--m-line);justify-self:center}
+.pdim{position:absolute;inset:0;background:rgba(30,20,45,.35)}
+
+/* Operator */
+.op{background:var(--m-canvas);border:1px solid var(--m-line);border-radius:14px;box-shadow:var(--m-shadow);overflow:hidden;max-width:1400px}
+.ophead{display:flex;gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--m-line);background:var(--m-surface);flex-wrap:wrap}
+.ophead h3{margin:0;font-size:18px}
+.tabs{display:flex;gap:4px;font-size:13px}
+.tabs span{padding:4px 10px;border-radius:999px;color:var(--m-ink2)}
+.tabs span.on{background:var(--m-lavender);color:var(--m-lavender-ink)}
+.optable{width:100%;border-collapse:collapse;font-size:13px}
+.optable th{text-align:start;font-weight:500;color:var(--m-muted);padding:8px 12px;border-bottom:1px solid var(--m-line);white-space:nowrap}
+.optable td{padding:10px 12px;border-bottom:1px solid var(--m-line);vertical-align:top}
+.optable td small{display:block;color:var(--m-muted)}
+.opscroll{overflow-x:auto}
+.wa{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--m-mint);color:var(--m-mint-ink);font-size:11px;font-weight:600;text-decoration:none;margin-inline-end:6px}
+.copybtn{border:1px solid var(--m-line);background:var(--m-surface);border-radius:10px;padding:5px 10px;font-size:12px;min-height:32px}
+.lowuse{color:var(--m-muted)}
+.msgprev{margin:12px 20px 16px;padding:10px 14px;border-radius:14px;background:var(--m-mint);color:var(--m-mint-ink);font-size:14px;display:none}
+
+/* Mails */
+.mails{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.mail{background:#fff;color:#2a2238;border-radius:14px;border:1px solid var(--m-line);overflow:hidden;font-size:14px}
+[data-theme="dark"] .mail{background:#2b2536;color:#f1ebe2}
+.mail.cur{outline:3px solid var(--m-primary);outline-offset:2px}
+.mhead{padding:10px 14px;background:var(--m-field-bg);font-size:12px;color:var(--m-ink2);display:grid;gap:2px}
+.mhead b{font-size:14px;color:var(--m-ink)}
+.mstage{direction:ltr;font-size:11px;color:var(--m-muted)}
+.mbody{padding:16px 18px;display:grid;gap:10px}
+.mbody .mdate{font-size:20px;font-weight:500;line-height:1.35}
+.mrecap{display:flex;gap:18px;border-block:1px solid var(--m-line);padding:10px 0;flex-wrap:wrap}
+.mrecap div{display:grid}
+.mrecap b{font-family:var(--f-num);font-size:22px;font-weight:500}
+.mrecap span{font-size:12px;opacity:.75}
+.mbtn{display:inline-block;justify-self:start;background:#795DBA;color:#FDF8F0;border-radius:12px;padding:10px 16px;font-weight:500;text-decoration:none}
+.mfoot{font-size:11px;opacity:.65;border-top:1px solid var(--m-line);padding:10px 18px}
+.mfoot u{cursor:pointer}
+@media (prefers-reduced-motion: reduce){.btn{transition:none}}
+@media (max-width:700px){.drawer{width:100%}.side{display:none}.bpage{grid-template-columns:1fr}.phone{transform:scale(.85);transform-origin:top center}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="wrap">
+  <div class="thesis" id="thesis"></div>
+  <div class="label">Portal (desktop) · Phone (390 × 844)</div>
+  <div class="row">
+    <div class="portal" id="portal"></div>
+    <div class="phonecol" id="phonecol"></div>
+  </div>
+  <div class="note" id="surfNote"></div>
+  <div class="label">Operator console · Pilot ending (all alternatives)</div>
+  <div class="op" id="op"></div>
+  <div class="label" id="mailLabel">Mails</div>
+  <div class="mails" id="mails"></div>
+  <div class="note">Six stages per role. Every mail: plain, one button, List-Unsubscribe for this series only, reply reaches Basel. Suppressed once paid, revoked or unsubscribed. The highlighted mail is the one sent on the selected state's day.</div>
+</div>
+<script>
+const ST = { alt:'A', lang:'ar', theme:'light', role:'creator', state:'d7', checkout:false, interval:'yearly', plan:'business', changePlan:false, hidden:false, sheetClosed:false, basis:false, retried:false, copied:null, phoneB:'page' };
+try{ const s=JSON.parse(localStorage.getItem('mut1101')||'{}'); Object.assign(ST, {alt:s.alt||ST.alt, lang:s.lang||ST.lang, theme:s.theme||ST.theme}); }catch(e){}
+
+const DAY=86400000, U=(y,m,d)=>Date.UTC(y,m,d);
+const START=U(2026,11,30), END=U(2027,1,28), LASTGRACE=U(2027,2,7), STARTER=U(2027,2,8);
+const STATES = {
+  d30:{label:'30 days', today:U(2027,0,29)}, d14:{label:'14 days', today:U(2027,1,14)}, d7:{label:'7 days', today:U(2027,1,21)},
+  d1:{label:'1 day', today:U(2027,1,27)}, end:{label:'End day', today:END}, grace:{label:'Grace (day 3)', today:U(2027,2,3)},
+  starter:{label:'Starter', today:STARTER}, paid:{label:'Paid (silent)', today:U(2027,1,22)},
+  short:{label:'Recap < 1 hour', today:U(2027,1,21), short:true}, error:{label:'Offline / error', today:U(2027,1,21), error:true}
+};
+const MAILSTAGES=[['d30',U(2027,0,29)],['d14',U(2027,1,14)],['d7',U(2027,1,21)],['d1',U(2027,1,27)],['end',END],['starter',STARTER]];
+const PRICES={solo:[29,290],business:[79,790],firm:[149,1490]};
+
+const MONTHS={en:['January','February','March','April','May','June','July','August','September','October','November','December'],
+ ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+ he:['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר']};
+const WD={en:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+ ar:['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],
+ he:['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']};
+function fd(ts,style){ const d=new Date(ts), L=ST.lang, day=d.getUTCDate(), m=d.getUTCMonth(), y=d.getUTCFullYear(), w=d.getUTCDay();
+  if(L==='en'){ const M=MONTHS.en[m]; if(style==='short') return WD.en[w].slice(0,3)+' '+day+' '+M.slice(0,3); if(style==='dm') return day+' '+M; if(style==='long') return WD.en[w]+' '+day+' '+M; return day+' '+M+' '+y; }
+  if(L==='ar'){ const M=MONTHS.ar[m]; if(style==='short'||style==='long') return WD.ar[w]+' '+day+' '+M; if(style==='dm') return day+' '+M; return day+' '+M+' '+y; }
+  const M=MONTHS.he[m]; if(style==='short'||style==='long') return 'יום '+WD.he[w]+', '+day+' ב'+M; if(style==='dm') return day+' ב'+M; return day+' ב'+M+' '+y; }
+function money(n){ const s=n.toLocaleString('en-US'); return ST.lang==='ar'? s+' ₪' : '₪'+s; }
+
+const NAMES={ biz:{en:'Sima Laundry',ar:'مغسلة سيما',he:'מכבסת סימה'}, creator:{en:'Sima Khoury',ar:'سيما خوري',he:"סימה ח'ורי"}, co:{en:'Rami Haddad',ar:'رامي حداد',he:'רמי חדאד'} };
+const nm=k=>NAMES[k][ST.lang];
+
+const T={
+ en:{ choose:'Choose a plan', hide:'Hide for 3 days', endsLine:'Pilot · ends {d}', daysLine:'{n} · ends {d}', tomorrow:'Pilot ends tomorrow', today:'Pilot ends today', grace:'Pilot ended · Starter on {d}',
+  pilotChip:'Pilot', endedChip:'Ended', starterChip:'Starter', freeUntil:'Free until {d}', endsOn:'Ends {d}', offLine:'Business · 100% off', thenFree:'Then free Starter', pilotEnded:'Pilot ended',
+  recapT:'Your pilot', since:'Since {d}', tx:'transactions recorded', alloc:'allocation numbers', hours:'about {n} hours saved', mins:'about {n} minutes saved', basis:'4 min per transaction · 8 min per allocation number',
+  err:"Can't load the recap", retry:'Try again', asOf:'As of {t}', dropsT:'On Starter', dTax:'Allocation numbers by hand', dBiz:'{u} businesses → 1', dDocs:'{u} documents in {m} → 3 a month', dScans:'{u} scans in {m} → 12 a month', kept:'Nothing is deleted.',
+  offer:'50% off the first year · until {d}', yearly:'Yearly', monthly:'Monthly', firstYear:'{p} first year + VAT', thenYear:'then {p} a year', perYear:'{p} a year + VAT', perMonth:'{p} a month + VAT', cont:'Continue to payment', change:'Change plan', managed:'Managed by {n}',
+  billing:'Billing', usage:'This month', plans:'Plans', write:'Write to us', settings:'Settings', solo:'Solo', business:'Business', firm:'Firm', starter:'Starter',
+  lDocs:'{u} of {c} documents', lScans:'{u} of {c} scans', lBiz:'{u} of {c} businesses', active:'{p} · {i}', renews:'Renews {d}', later:'Later', done:'Done', openPilot:'Your pilot', back:'Billing',
+  nav:['Owed','Recent','Clients','Documents','Receipts'], owedT:'Owed', viewPlan:'View the plan', pushApp:'MTB3A', pushD7:'Pilot ends {d}', pushD1:'Pilot ends tomorrow',
+  m:{ d30s:'Your pilot ends {L}', d30l:'Then Starter, free.', d14s:'14 days left · {n} transactions so far', d7s:'7 days left in your pilot', d7l:'50% off the first year of a yearly plan, until {dm}.', d1s:'Your pilot ends tomorrow', ends:'Your pilot ends {L}', endS:'Your pilot ends today', endL:'Business stays on until {g}. Starter from {s}.', stS:"You're now on Starter", coLine:'{n} manages the plan.', btnOffer:'Business yearly · {p} first year', stop:'Stop these mails', reply:'Reply to reach Basel', today:'Today, {L}' } },
+ ar:{ choose:'اختيار البرنامج', hide:'إخفاء لمدة 3 أيام', endsLine:'التجربة · تنتهي {d}', daysLine:'{n} · تنتهي {d}', tomorrow:'تنتهي التجربة غدًا', today:'تنتهي التجربة اليوم', grace:'انتهت التجربة · البداية من {d}',
+  pilotChip:'تجريبي', endedChip:'انتهت', starterChip:'البداية', freeUntil:'مجاني حتى {d}', endsOn:'تنتهي في {d}', offLine:'تجاري · خصم 100%', thenFree:'ثم البداية مجانًا', pilotEnded:'انتهت التجربة',
+  recapT:'تجربتك', since:'منذ {d}', tx:'حركة مسجّلة', alloc:'رقم تخصيص', hours:'نحو {n} ساعة وُفّرت', mins:'نحو {n} دقيقة وُفّرت', basis:'4 دقائق لكل حركة · 8 دقائق لكل رقم تخصيص',
+  err:'تعذّر تحميل الملخّص', retry:'إعادة المحاولة', asOf:'حتى {t}', dropsT:'على برنامج البداية', dTax:'أرقام التخصيص يدويًا', dBiz:'{u} ملفات تجارية ← 1', dDocs:'{u} مستندًا في {m} ← 3 في الشهر', dScans:'{u} مسحًا في {m} ← 12 في الشهر', kept:'لن يُحذف أي شيء.',
+  offer:'خصم 50% على السنة الأولى · حتى {d}', yearly:'سنوي', monthly:'شهري', firstYear:'{p} للسنة الأولى + ض.ق.م', thenYear:'ثم {p} في السنة', perYear:'{p} في السنة + ض.ق.م', perMonth:'{p} في الشهر + ض.ق.م', cont:'المتابعة إلى الدفع', change:'تغيير البرنامج', managed:'يديره {n}',
+  billing:'الاشتراك', usage:'هذا الشهر', plans:'برامج الاشتراك', write:'راسلنا', settings:'الإعدادات', solo:'مستقل', business:'تجاري', firm:'مؤسسة', starter:'البداية',
+  lDocs:'{u} من {c} مستندًا', lScans:'{u} من {c} مسحًا', lBiz:'{u} من {c} ملفات تجارية', active:'{p} · {i}', renews:'يتجدّد في {d}', later:'لاحقًا', done:'تم', openPilot:'تجربتك', back:'الاشتراك',
+  nav:['المستحق','الأخيرة','العملاء','المستندات','الإيصالات'], owedT:'المستحق', viewPlan:'عرض الاشتراك', pushApp:'متابعة', pushD7:'تنتهي التجربة {d}', pushD1:'تنتهي التجربة غدًا',
+  m:{ d30s:'تنتهي تجربتك يوم {L}', d30l:'ثم برنامج البداية مجانًا.', d14s:'بقي 14 يومًا · {n} حركة حتى الآن', d7s:'بقيت 7 أيام على نهاية تجربتك', d7l:'خصم 50% على السنة الأولى من الاشتراك السنوي، حتى {dm}.', d1s:'تنتهي تجربتك غدًا', ends:'تنتهي تجربتك يوم {L}', endS:'تنتهي تجربتك اليوم', endL:'يبقى برنامج تجاري حتى {g}. البداية من {s}.', stS:'أنت الآن على برنامج البداية', coLine:'تدير {n} الاشتراك.', btnOffer:'تجاري سنوي · {p} للسنة الأولى', stop:'إيقاف هذه الرسائل', reply:'للرد على باسل، أجب على هذه الرسالة', today:'اليوم، {L}' } },
+ he:{ choose:'בחירת מסלול', hide:'הסתרה ל-3 ימים', endsLine:'פיילוט · מסתיים {d}', daysLine:'{n} · מסתיים {d}', tomorrow:'הפיילוט מסתיים מחר', today:'הפיילוט מסתיים היום', grace:'הפיילוט הסתיים · התחלה מ{d}',
+  pilotChip:'פיילוט', endedChip:'הסתיים', starterChip:'התחלה', freeUntil:'בחינם עד {d}', endsOn:'מסתיים ב{d}', offLine:'עסקי · הנחה של 100%', thenFree:'לאחר מכן התחלה בחינם', pilotEnded:'הפיילוט הסתיים',
+  recapT:'הפיילוט שלך', since:'מאז {d}', tx:'תנועות נרשמו', alloc:'מספרי הקצאה', hours:'כ-{n} שעות נחסכו', mins:'כ-{n} דקות נחסכו', basis:'4 דק׳ לתנועה · 8 דק׳ למספר הקצאה',
+  err:'לא ניתן לטעון את הסיכום', retry:'ניסיון חוזר', asOf:'נכון ל-{t}', dropsT:'במסלול התחלה', dTax:'מספרי הקצאה ידנית', dBiz:'{u} עסקים ← 1', dDocs:'{u} מסמכים ב{m} ← 3 בחודש', dScans:'{u} סריקות ב{m} ← 12 בחודש', kept:'שום דבר לא נמחק.',
+  offer:'50% הנחה על השנה הראשונה · עד {d}', yearly:'שנתי', monthly:'חודשי', firstYear:'{p} לשנה הראשונה + מע״מ', thenYear:'לאחר מכן {p} לשנה', perYear:'{p} לשנה + מע״מ', perMonth:'{p} לחודש + מע״מ', cont:'המשך לתשלום', change:'שינוי מסלול', managed:'מנוהל על ידי {n}',
+  billing:'חיוב', usage:'החודש', plans:'מסלולים', write:'כתבו לנו', settings:'הגדרות', solo:'עצמאי', business:'עסקי', firm:'משרד', starter:'התחלה',
+  lDocs:'{u} מתוך {c} מסמכים', lScans:'{u} מתוך {c} סריקות', lBiz:'{u} מתוך {c} עסקים', active:'{p} · {i}', renews:'מתחדש ב{d}', later:'אחר כך', done:'סיום', openPilot:'הפיילוט שלך', back:'חיוב',
+  nav:['לגבייה','אחרונים','לקוחות','מסמכים','קבלות'], owedT:'לגבייה', viewPlan:'צפייה במסלול', pushApp:'MTB3A', pushD7:'הפיילוט מסתיים {d}', pushD1:'הפיילוט מסתיים מחר',
+  m:{ d30s:'הפיילוט שלך מסתיים {L}', d30l:'לאחר מכן מסלול התחלה, בחינם.', d14s:'נותרו 14 ימים · {n} תנועות עד עכשיו', d7s:'נותרו 7 ימים לפיילוט', d7l:'50% הנחה על השנה הראשונה במסלול שנתי, עד {dm}.', d1s:'הפיילוט שלך מסתיים מחר', ends:'הפיילוט שלך מסתיים {L}', endS:'הפיילוט שלך מסתיים היום', endL:'מסלול עסקי נשאר עד {g}. התחלה מ{s}.', stS:'עברת למסלול התחלה', coLine:'{n} מנהלת את המסלול.', btnOffer:'עסקי שנתי · {p} לשנה הראשונה', stop:'הפסקת המיילים האלה', reply:'אפשר להשיב למייל כדי להגיע לבסל', today:'היום, {L}' } }
+};
+function t(k,v){ let s=k.split('.').reduce((o,p)=>o&&o[p],T[ST.lang]); if(s===undefined) s=k; if(v) for(const x in v) s=s.split('{'+x+'}').join(v[x]); return s; }
+function daysLeftText(n){ const L=ST.lang;
+  if(L==='ar') return n===1?'بقي يوم واحد':n===2?'بقي يومان':n<=10?'بقيت '+n+' أيام':'بقي '+n+' يومًا';
+  if(L==='he') return n===1?'נותר יום אחד':'נותרו '+n+' ימים'; return n===1?'1 day left':n+' days left'; }
+
+/* model */
+function model(){ const s=STATES[ST.state], today=s.today; const left=Math.round((END-today)/DAY);
+  let phase = ST.state==='paid'?'paid' : today>LASTGRACE?'starter' : today>END?'grace':'pilot';
+  const co=ST.role==='co';
+  let tx=Math.round(10+127*Math.min(1,(today-START)/(END-START))), al=Math.round(41*Math.min(1,(today-START)/(END-START)));
+  if(s.short){tx=10;al=0}
+  const mins=tx*4+al*8;
+  return {s,today,left,phase,co,tx,al,mins,offerOpen:phase==='pilot',strong:(phase==='pilot'&&left<=7)||phase==='grace',hideable:phase==='pilot'&&left>3,err:!!s.error&&!ST.retried};
+}
+function hoursText(n){ if(ST.lang==='ar'){ if(n===1) return 'نحو ساعة وُفّرت'; if(n===2) return 'نحو ساعتين وُفّرتا'; if(n<=10) return 'نحو '+n+' ساعات وُفّرت'; } if(ST.lang==='he'&&n===1) return 'כשעה נחסכה'; if(ST.lang==='en'&&n===1) return 'about 1 hour saved'; return t('hours',{n}); }
+function timeText(mins){ return mins<60? t('mins',{n:Math.floor(mins/10)*10||mins}) : hoursText(Math.floor(mins/60)); }
+
+/* shared pieces */
+function recapHTML(M,opts={}){
+  if(M.err && !opts.cached) return `<div class="recap err"><span>${t('err')}</span><button class="link" data-act="retry">${t('retry')}</button></div>`;
+  const nums=[`<div><b>${M.tx}</b><span>${t('tx')}</span></div>`]; if(M.al>0) nums.push(`<div><b>${M.al}</b><span>${t('alloc')}</span></div>`);
+  return `<section class="recap" id="recap"><div class="rt"><h4>${t('recapT')}</h4><span class="since">${opts.cached?t('asOf',{t:'09:14'}):t('since',{d:fd(START,'full')})}</span></div>
+   <div class="nums ${opts.big?'big':''}">${nums.join('')}</div>
+   <button class="time" data-act="basis" aria-expanded="${ST.basis}">${timeText(M.mins)} <span class="i">i</span></button>
+   ${ST.basis?`<div class="basis">${t('basis')}</div>`:''}</section>`;
+}
+function dropsHTML(M){ if(M.phase!=='starter') return ''; const jan=MONTHS[ST.lang][0]; const items=[];
+  if(M.al>0) items.push(t('dTax')); items.push(t('dBiz',{u:2})); items.push(t('dDocs',{u:31,m:jan})); items.push(t('dScans',{u:58,m:jan}));
+  return `<div class="drops"><h5>${t('dropsT')}</h5><ul>${items.map(i=>`<li>${i}</li>`).join('')}</ul><div class="kept">${t('kept')}</div></div>`; }
+function statusHTML(M){ let chip,hl,sub;
+  if(M.phase==='pilot'){ if(M.left>14){chip=`<span class="chip">${t('pilotChip')}</span>`;hl=t('freeUntil',{d:fd(END,'short')});sub=t('offLine');}
+    else {chip=`<span class="chip ${M.left<=7?'butter':''}">${M.left===0?t('today'):daysLeftText(M.left)}</span>`;hl=t('endsOn',{d:fd(END,'short')});sub=t('thenFree');} }
+  else if(M.phase==='grace'){chip=`<span class="chip butter">${t('endedChip')}</span>`;hl=t('grace',{d:fd(STARTER,'short')});sub=t('offLine');}
+  else {chip=`<span class="chip muted">${t('starterChip')}</span>`;hl=t('pilotEnded');sub=t('starter');}
+  return `<div class="status">${chip}<div class="hl">${hl}</div><div class="sub">${sub}</div></div>`; }
+function managedHTML(){ return `<div class="managed"><span class="av">${nm('creator').slice(0,1)}</span>${t('managed',{n:nm('creator')})}</div>`; }
+function homeLineHTML(M,inSheetAlt){
+  if(M.phase==='paid'||M.phase==='starter') return ''; if(M.left>30) return '';
+  if(ST.hidden && M.hideable) return '';
+  let txt; if(M.phase==='grace') txt=t('grace',{d:fd(STARTER,'short')}); else if(M.left===0) txt=t('today'); else if(M.left===1) txt=t('tomorrow');
+  else if(M.left<=7) txt=t('daysLine',{n:daysLeftText(M.left),d:fd(END,'short')}); else txt=t('endsLine',{d:fd(END,'short')});
+  const act = M.co? `<button class="link" data-act="openPanel">${t('viewPlan')}</button>` : `<button class="link" data-act="openPanel">${t('choose')}</button>`;
+  return `<div class="homeline ${M.strong?'strong':''}"><span>${txt}</span>${act}${M.hideable?`<button class="quiet" data-act="hide">${t('hide')}</button>`:''}</div>`; }
+function checkoutPrice(M){ const [mo,yr]=PRICES[ST.plan]; if(ST.interval==='monthly') return `<div class="price">${money(mo)}</div><div class="offer">${t('perMonth',{p:money(mo)})}</div>`;
+  if(M.offerOpen) return `<div class="price">${money(yr/2)}</div><div class="offer">${t('firstYear',{p:money(yr/2)})} · ${t('thenYear',{p:money(yr)})}</div>`;
+  return `<div class="price">${money(yr)}</div><div class="offer">${t('perYear',{p:money(yr)})}</div>`; }
+function checkoutHTML(M){
+  const planList = ST.changePlan? `<div class="choose">${['solo','business','firm'].map(p=>`<label class="${ST.plan===p?'on':''}" data-act="plan" data-v="${p}"><span>${t(p)}</span><span class="fig">${money(PRICES[p][ST.interval==='yearly'?1:0])}<span class="cat">catalog</span></span></label>`).join('')}</div>` : '';
+  return `<button class="back" data-act="closeCheckout">‹ ${t('recapT')}</button>
+   <div class="status"><span class="chip">${t(ST.plan)}</span>
+    <div class="toggle" role="group"><button aria-pressed="${ST.interval==='yearly'}" data-act="interval" data-v="yearly">${t('yearly')}</button><button aria-pressed="${ST.interval==='monthly'}" data-act="interval" data-v="monthly">${t('monthly')}</button></div>
+    ${checkoutPrice(M)}<span class="cat" style="justify-self:start">prices: catalog placeholders</span></div>
+   ${planList}<button class="link" data-act="changePlan" style="justify-self:start">${t('change')}</button>
+   <button class="btn full" data-act="pay">${t('cont')}</button><div class="note" style="margin:0">→ Stripe Checkout (grant tier, interval, pilot coupon applied server-side). Back returns here.</div>`; }
+function paidHTML(){ return `<div class="status"><span class="chip mint">${t('business')}</span><div class="hl">${t('active',{p:t('business'),i:t('yearly')})}</div><div class="sub">${t('renews',{d:fd(U(2028,1,22),'full')})}</div></div>`; }
+function pilotPanelHTML(M){
+  if(M.phase==='paid') return paidHTML();
+  if(ST.checkout && !M.co) return checkoutHTML(M);
+  const scene = M.phase==='starter'? `<div class="ph" style="height:110px">Existing scene <b>pilot-ended</b> (web + phone, MUT-753/756) · no new brief</div>`:'';
+  const offer = (!M.co && M.offerOpen)? `<div class="offer">${t('offer',{d:fd(END,'dm')})}</div>`:'';
+  const act = M.co? managedHTML() : `<button class="btn full" data-act="checkout">${t('choose')}</button>`;
+  const meters = M.phase==='starter'? '' : `<div class="meters"><div class="cap">${t('usage')}</div>${meter(t('lDocs',{u:23,c:250}),23/250)}${meter(t('lScans',{u:58,c:500}),58/500)}${meter(t('lBiz',{u:2,c:3}),2/3)}</div>`;
+  return `${scene}${statusHTML(M)}${recapHTML(M)}${dropsHTML(M)}${offer}${act}${meters}<a class="pwrite">${t('write')}</a>`; }
+function meter(label,f){ return `<div class="meter"><div class="mrow"><span>${label}</span></div><div class="bar2"><i style="width:${Math.round(f*100)}%"></i></div></div>`; }
+
+/* portal */
+function portalHTML(M){
+  const L=ST.lang; const nav=T[L].nav.map((n,i)=>`<div class="nav ${i===0&&!(ST.alt==='B')?'on':''}">${n}</div>`).join('');
+  const side=`<aside class="side"><div class="brand">${L==='ar'?'متابعة':'MTB3A'}</div><div class="biz"><span class="dot"></span>${nm('biz')}</div>${nav}<div class="spacer"></div>${ST.alt==='B'?`<div class="nav on">${t('openPilot')}</div>`:''}<div class="nav" data-act="openPanel" style="cursor:pointer">${t('billing')}</div><div class="nav">${M.co?nm('co'):nm('creator')}</div></aside>`;
+  const rows=[['DEEK DUKE','#1042 · '+fd(U(2027,2,3),'dm'),'₪1,180'],[L==='ar'?'فندق الريف':L==='he'?'מלון הכפר':'Village Hotel','#1039 · '+fd(U(2027,2,10),'dm'),'₪2,450'],[L==='ar'?'مطعم أبو سليم':L==='he'?'מסעדת אבו סלים':'Abu Salim Restaurant','#1036 · '+fd(U(2027,1,26),'dm'),'₪640']];
+  const home=`<h1>${t('owedT')}</h1>${homeLineHTML(M)}<div class="list">${rows.map(r=>`<div class="li"><span>${r[0]}<small>${r[1]}</small></span><span class="fig">${r[2]}</span></div>`).join('')}</div>`;
+  let main=home, overlay='';
+  if(ST.alt==='A'){ overlay=`<div class="drawer"><div class="dhead"><h3>${t('billing')}</h3><button class="x" aria-label="close">×</button></div>${pilotPanelHTML(M)}</div>`; }
+  if(ST.alt==='B'){ main = M.phase==='paid'? home+`<div class="drawer"><div class="dhead"><h3>${t('billing')}</h3><button class="x">×</button></div>${paidHTML()}</div>` : bPageHTML(M); }
+  if(ST.alt==='C'){ const sheetStage=['d30','d7','d1','end','starter','short','error'].includes(ST.state);
+    if(sheetStage && !ST.sheetClosed && M.phase!=='paid') overlay=`<div class="scrim"><div class="sheet">${ST.checkout&&!M.co?checkoutHTML(M):cSheetBody(M)}</div></div>`;
+    else if(ST.checkout||M.phase==='paid'||M.phase==='grace') overlay=`<div class="drawer"><div class="dhead"><h3>${t('billing')}</h3><button class="x">×</button></div>${pilotPanelHTML(M)}</div>`; }
+  const url = ST.alt==='B'&&M.phase!=='paid' ? 'app.mtb3a.com/pilot' : 'app.mtb3a.com/?billing=pilot';
+  return `<div class="browser" dir="ltr"><i></i><i></i><i></i><span>${url}</span></div><div class="pbody">${side}<main class="main">${main}</main>${overlay}</div>`; }
+function bPageHTML(M){
+  const right = ST.checkout&&!M.co ? `<div class="bcard">${checkoutHTML(M)}</div>` :
+   `<div class="bcard">${M.co?managedHTML():`${(M.offerOpen)?`<div class="offer">${t('offer',{d:fd(END,'dm')})}</div>`:''}<div class="toggle"><button aria-pressed="${ST.interval==='yearly'}" data-act="interval" data-v="yearly">${t('yearly')}</button><button aria-pressed="${ST.interval==='monthly'}" data-act="interval" data-v="monthly">${t('monthly')}</button></div>
+     <div class="choose">${['solo','business','firm'].map(p=>`<label class="${ST.plan===p?'on':''}" data-act="plan" data-v="${p}"><span>${t(p)}</span><span class="fig">${ST.interval==='yearly'&&M.offerOpen?money(PRICES[p][1]/2):money(PRICES[p][ST.interval==='yearly'?1:0])}<span class="cat">catalog</span></span></label>`).join('')}</div>
+     <button class="btn full" data-act="checkout">${t('cont')}</button>`}</div>`;
+  return `<h1>${t('recapT')}</h1>${statusHTML(M)}<div style="height:16px"></div><div class="bpage"><div style="display:grid;gap:14px">${M.phase==='starter'?`<div class="ph" style="height:120px">Existing scene <b>pilot-ended</b></div>`:''}${recapHTML(M,{big:true})}${dropsHTML(M)}</div>${right}</div>`; }
+function cSheetBody(M){ const h = M.phase==='starter'? t('m.stS') : M.left===0? t('m.endS') : M.left===1? t('m.d1s') : t('m.ends',{L:fd(END,'long')});
+  return `${M.phase==='starter'?`<div class="ph" style="height:100px">Existing scene <b>pilot-ended</b></div>`:`<div class="ph" style="height:60px">Sheet entrance: existing pilot-sheet motion (docs/design/motion/2026-11-27/pilot-sheet) · no new brief</div>`}
+   <h3>${h}</h3>${recapHTML(M)}${dropsHTML(M)}${!M.co&&M.offerOpen?`<div class="offer">${t('offer',{d:fd(END,'dm')})}</div>`:''}${M.co?managedHTML():''}
+   <div class="sheetacts"><button class="btn sec" data-act="closeSheet">${t('later')}</button>${M.co?'':`<button class="btn" data-act="checkout">${t('choose')}</button>`}</div>`; }
+
+/* phone */
+function phoneHTML(M){
+  const time='9:41';
+  const sb=`<div class="sb"><span>${time}</span><span>●●● ▮</span></div>`;
+  const off = STATES[ST.state].error;
+  const billingBody = ()=>{
+    if(M.phase==='paid') return `<div class="grouped"><div>${paidHTML()}</div></div>`;
+    const plans=`<div class="cap">${t('plans')}</div><div class="grouped">${[['starter','1 · 3 · 12'],['solo','catalog limits'],['business','3 · 250 · 500'],['firm','catalog limits']].map(p=>`<div style="display:flex;justify-content:space-between"><span>${t(p[0])}</span><span class="cap fig">${p[1]}</span></div>`).join('')}</div>`;
+    return `${M.phase==='starter'?`<div class="ph" style="height:120px">Existing scene <b>pilot_ended_scene</b> (Flutter)</div>`:''}${statusHTML(M)}${M.co?managedHTML():''}
+     ${off? recapHTML({...M,err:false},{cached:true}) : recapHTML(M)}${dropsHTML(M)}
+     ${M.phase==='starter'?'':`<div class="cap">${t('usage')}</div><div class="grouped"><div>${meter(t('lDocs',{u:23,c:250}),.09)}</div><div>${meter(t('lScans',{u:58,c:500}),.12)}</div><div>${meter(t('lBiz',{u:2,c:3}),.66)}</div></div>`}
+     ${plans}<a class="pwrite" style="min-height:44px;display:flex;align-items:center">${t('write')}</a>`; };
+  let screen;
+  if(ST.alt==='B' && M.phase!=='paid'){
+    screen=`<div class="pnav"><button class="bk">‹ ${t('back')}</button><h2>${t('recapT')}</h2></div><div class="pscroll">${M.phase==='starter'?`<div class="ph" style="height:120px">Existing scene <b>pilot_ended_scene</b></div>`:''}${statusHTML(M)}${M.co?managedHTML():''}${off?recapHTML({...M,err:false},{cached:true}):recapHTML(M,{big:true})}${dropsHTML(M)}</div>`;
+  } else if(ST.alt==='C' && ['d30','d7','d1','end','starter','short','error'].includes(ST.state) && !ST.sheetClosed && M.phase!=='paid'){
+    const h = M.phase==='starter'? t('m.stS') : M.left===0? t('m.endS') : M.left===1? t('m.d1s') : t('m.ends',{L:fd(END,'long')});
+    screen=`<div class="amount">₪ 0</div><div class="keypad">${[1,2,3,4,5,6,7,8,9,'.',0,'⌫'].map(k=>`<span>${k}</span>`).join('')}</div><div class="pdim"></div>
+      <div class="psheet"><div class="grab"></div><h3 style="margin:0;font-family:var(--f-display);font-size:22px;line-height:1.3">${h}</h3>${off?recapHTML({...M,err:false},{cached:true}):recapHTML(M)}${dropsHTML(M)}${M.co?managedHTML():''}<button class="btn full" data-act="closeSheet">${t('done')}</button></div>`;
+  } else {
+    screen=`<div class="pnav"><button class="bk">‹ ${t('settings')}</button><h2>${t('billing')}</h2></div><div class="pscroll">${billingBody()}</div>`;
+  }
+  return `${sb}${screen}<div class="home"></div>`; }
+
+/* operator */
+const TESTERS=[
+ {biz:{ar:'مغسلة سيما',en:'Sima Laundry'}, who:{ar:'سيما خوري',en:'Sima Khoury'}, tier:'business', end:END, tx:137, al:41, last:'08:12', co:{ar:'رامي حداد',en:'Rami Haddad'}, phone:'972501234567', lang:'ar', first:{ar:'سيما',en:'Sima',he:'סימה'}},
+ {biz:{ar:'DEEK DUKE',en:'DEEK DUKE'}, who:{ar:'يوآف ليفي',en:'Yoav Levi'}, tier:'business', end:U(2027,1,27), tx:212, al:63, last:'yesterday', co:{ar:'دانا ليفي، أمير كوهين',en:'Dana Levi, Amir Cohen'}, phone:'972527654321', lang:'he', first:{ar:'يوآف',en:'Yoav',he:'יואב'}},
+ {biz:{ar:'عيادة د. نور منصور',en:'Dr. Nour Mansour Clinic'}, who:{ar:'نور منصور',en:'Nour Mansour'}, tier:'firm', end:U(2027,2,1), tx:88, al:0, last:'4 days', co:null, phone:null, lang:'ar', first:{ar:'نور',en:'Nour',he:'נור'}},
+ {biz:{ar:'نجارة الأمل',en:'Al-Amal Carpentry'}, who:{ar:'خالد أبو أحمد',en:'Khaled Abu Ahmad'}, tier:'business', end:U(2027,2,2), tx:96, al:22, last:'11:40', co:null, phone:'972549876543', lang:'ar', paidAt:U(2027,1,10), first:{ar:'خالد',en:'Khaled',he:'ח׳אלד'}},
+ {biz:{ar:'ستوديو كرم',en:'Studio Karam'}, who:{ar:'لينا كرم',en:'Lina Karam'}, tier:'business', end:U(2027,2,3), tx:10, al:0, last:'19 days', co:null, phone:'972531112233', lang:'ar', low:true, first:{ar:'لينا',en:'Lina',he:'לינה'}}
+];
+function opLang(){ return ST.lang==='ar'?'ar':'en'; }
+function opT(en,ar){ return opLang()==='ar'?ar:en; }
+function waMsg(r,today){ const L=r.lang, gr=today>r.end; const save=r.tx*4+r.al*8; const prevLang=ST.lang; ST.lang=L;
+  const d=fd(r.end,'long'), dm=fd(r.end,'dm'), s=fd(r.end+9*DAY,'long'); let msg;
+  if(L==='ar') msg=`مرحبًا ${r.first.ar}، ${gr?'انتهت':'تنتهي'} تجربة متابعة يوم ${d}. سجّلت ${r.tx} حركة${r.al?` و${r.al} رقم تخصيص`:''}. ${gr?`البداية من ${fd(r.end+8*DAY,'long')}`:`خصم 50% على السنة الأولى حتى ${dm}`}: https://app.mtb3a.com/?billing=pilot`;
+  else if(L==='he') msg=`שלום ${r.first.he}, הפיילוט של MTB3A ${gr?'הסתיים':'מסתיים'} ${d}. רשמת ${r.tx} תנועות${r.al?` ו-${r.al} מספרי הקצאה`:''}. ${gr?`התחלה מ${fd(r.end+8*DAY,'long')}`:`50% הנחה על השנה הראשונה עד ${dm}`}: https://app.mtb3a.com/?billing=pilot`;
+  else msg=`Hi ${r.first.en}, your MTB3A pilot ${gr?'ended':'ends'} ${d}. You recorded ${r.tx} transactions${r.al?` and ${r.al} allocation numbers`:''}. ${gr?`Starter from ${fd(r.end+8*DAY,'long')}`:`50% off the first year until ${dm}`}: https://app.mtb3a.com/?billing=pilot`;
+  ST.lang=prevLang; return msg; }
+function stageOf(r,today){ const d=Math.round((r.end-today)/DAY); if(d<-7) return 'Starter'; if(d<=0) return d===0?'End day':'End day'; if(d<=1) return '1 d'; if(d<=7) return '7 d'; if(d<=14) return '14 d'; if(d<=30) return '30 d'; return '—'; }
+function operatorHTML(M){
+  const today=M.today; const L=opLang(); const isPaidSima = ST.state==='paid';
+  const rows=TESTERS.map((r,i)=>{ const paid = r.paidAt? true : (i===0&&isPaidSima); const d=Math.round((r.end-today)/DAY);
+    let left; if(d>0) left=`<span class="chip ${d<=7?'butter':''}">${opT(d+' days left',daysLeftAr(d))}</span>`; else if(d>=-7) left=`<span class="chip butter">${opT((7+d)+' grace days left','بقيت '+(7+d)+' أيام سماح')}</span>`; else left=`<span class="chip muted">${opT('On Starter','على البداية')}</span>`;
+    if(d===0) left=`<span class="chip butter">${opT('Ends today','تنتهي اليوم')}</span>`;
+    const recap = `<span class="fig ${r.low?'lowuse':''}">${r.tx} · ${r.al} · ~${(r.tx*4+r.al*8)<60?(r.tx*4+r.al*8)+' min':Math.floor((r.tx*4+r.al*8)/60)+' h'}</span>${r.low?`<small>${opT('low use: offer an extension','استخدام قليل: اعرض تمديدًا')}</small>`:''}`;
+    const plan = paid? `<span class="chip mint">${opT('Paid','مدفوع')}</span><small>${opT('Business yearly · offer','تجاري سنوي · العرض')}</small>` : `<span class="cap">${opT('Pilot · ','تجريبي · ')}${r.tier==='firm'?opT('Firm','مؤسسة'):opT('Business','تجاري')}</span>`;
+    const act = paid? '' : `${r.phone?`<a class="wa" title="wa.me/${r.phone}" href="#" data-act="wa" data-i="${i}">WA</a>`:''}<button class="copybtn" data-act="copy" data-i="${i}">${ST.copied===i?opT('Copied','نُسخت'):opT('Copy message','نسخ الرسالة')}</button><small>${r.lang==='he'?'עברית':r.lang==='ar'?'العربية':'English'}${r.phone?'':opT(' · no phone',' · لا هاتف')}</small>`;
+    return {d,html:`<tr><td><b>${r.biz[L]}</b><small>${r.who[L]} · dec-2026</small></td><td>${left}<small>${opT('ends ','تنتهي ')}${(()=>{const p=ST.lang;ST.lang=L;const x=fd(r.end,'short');ST.lang=p;return x})()}</small></td><td>${paid?'—':stageOf(r,today)}</td><td>${plan}</td><td>${recap}</td><td>${r.last}</td><td>${r.co?r.co[L]:'—'}</td><td style="white-space:nowrap">${act}</td></tr>`}; }).sort((a,b)=>a.d-b.d);
+  return `<div class="ophead" dir="${L==='ar'?'rtl':'ltr'}"><h3>${opT('Pilot ending','تجارب تنتهي')}</h3><div class="tabs"><span>${opT('Accounts','الحسابات')}</span><span>${opT('Signups','التسجيلات')}</span><span class="on">${opT('Pilot ending','تجارب تنتهي')}</span><span>${opT('Usage','الاستخدام')}</span></div><span class="cap">${opT('Today ','اليوم ')}${(()=>{const p=ST.lang;ST.lang=L;const x=fd(today,'short');ST.lang=p;return x})()}</span></div>
+   <div class="opscroll" dir="${L==='ar'?'rtl':'ltr'}"><table class="optable"><thead><tr>${(L==='ar'?['المختبِر','المتبقّي','المرحلة','الاشتراك','الملخّص','آخر دخول','الشركاء','']:['Tester','Left','Stage reached','Plan','Recap (tx · alloc · saved)','Last sign-in','Co-owners','']).map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>r.html).join('')}</tbody></table></div>
+   <div class="msgprev" id="msgprev" dir="auto"></div>`; }
+function daysLeftAr(n){ return n===1?'بقي يوم واحد':n===2?'بقي يومان':n<=10?'بقيت '+n+' أيام':'بقي '+n+' يومًا'; }
+
+/* mails */
+function mailsHTML(M){ const co=M.co;
+  return MAILSTAGES.map(([k,ts])=>{ const tx=Math.round(10+127*Math.min(1,(ts-START)/(END-START))), al=Math.round(41*Math.min(1,(ts-START)/(END-START))); const mins=tx*4+al*8;
+    let subj, lines=[], btn, open=(k==='d7'||k==='d1'||k==='end');
+    const L=fd(END,'long');
+    if(k==='d30'){subj=t('m.d30s',{L}); lines.push(t('m.d30l'));}
+    if(k==='d14'){subj=t('m.d14s',{n:tx}); lines.push(t('m.ends',{L}));}
+    if(k==='d7'){subj=t('m.d7s'); lines.push(t('m.ends',{L})); if(!co) lines.push(t('m.d7l',{dm:fd(END,'dm')}));}
+    if(k==='d1'){subj=t('m.d1s'); lines.push(t('m.ends',{L}));}
+    if(k==='end'){subj=t('m.endS'); lines.push(t('m.endL',{g:fd(LASTGRACE,'long'),s:fd(STARTER,'long')}));}
+    if(k==='starter'){subj=t('m.stS');}
+    if(co) lines.push(t('m.coLine',{n:nm('creator')}));
+    btn = co? t('viewPlan') : (open? t('m.btnOffer',{p:money(395)}) : t('choose'));
+    const drops = k==='starter'? `<div class="drops"><h5>${t('dropsT')}</h5><ul><li>${t('dTax')}</li><li>${t('dBiz',{u:2})}</li><li>${t('dDocs',{u:31,m:MONTHS[ST.lang][0]})}</li></ul><div class="kept">${t('kept')}</div></div>`:'';
+    const cur = (ST.state===k)||(k==='d7'&&(ST.state==='short'||ST.state==='error'));
+    const recap = `<div class="mrecap"><div><b>${tx}</b><span>${t('tx')}</span></div>${al?`<div><b>${al}</b><span>${t('alloc')}</span></div>`:''}<div><b style="font-size:16px;font-family:var(--f-body)">${timeText(mins)}</b></div></div>`;
+    return `<article class="mail ${cur&&ST.state!=='paid'?'cur':''}"><div class="mhead"><span class="mstage">${k.toUpperCase()} · ${co?'co-owner':'creator'} · sent ${(()=>{const p=ST.lang;ST.lang='en';const x=fd(ts,'short');ST.lang=p;return x})()}</span><span>MTB3A &lt;basel@mtb3a.com&gt; → ${co?nm('co'):nm('creator')}</span><b>${subj}</b></div>
+      <div class="mbody"><div class="mdate">${k==='starter'?t('m.stS'):k==='end'?t('m.today',{L}):k==='d1'?t('m.d1s'):t('m.ends',{L})}</div>${recap}${drops}${lines.filter(l=>l!==t('m.ends',{L})||k==='d14').map(l=>`<div>${l}</div>`).join('')}<a class="mbtn">${btn}</a></div>
+      <div class="mfoot"><u>${t('m.stop')}</u> · ${t('m.reply')}</div></article>`; }).join(''); }
+
+/* chrome */
+const THESIS={
+ A:{t:'A · Inline',rec:true,th:'The end of the pilot lives where the pilot already lives: one quiet Home line, and the Pilot panel in Billing grows a recap card and a one-step "Choose a plan".',best:'Least new surface; reuses MUT-753/754 and the pilotEnded state; calm at month end; one destination for every link.',cost:'Recap is inside a drawer, so smaller and less memorable; the panel gets longer.',learn:'Xero (change plan in place, data stays), Wave (free tier as landing), the MUT-418 trial line.'},
+ B:{t:'B · "Your pilot" page',th:'The recap gets its own place: one page that every mail, the Home line and the phone open, recap on one side, plan on the other.',best:'Most memorable recap; uses the desktop width; one URL for Basel to send on WhatsApp.',cost:'A new route and a new phone screen; two places show plan state and must agree.',learn:'Spotify Wrapped / Grammarly insights (big personal numbers, one button), Loom "now on Starter".'},
+ C:{t:'C · Moments',th:'Speak only at the moments that matter: at 30, 7 and 1 days, the end day and Starter, a sheet appears once on the next visit; quiet otherwise.',best:'No one misses the date, even without opening Billing.',cost:'Interrupts work in VAT week; five sheets per person; "shown once per stage" state across devices; reads most like a sales push.',learn:'YNAB (7 days), Grain/Squarespace (1 day), Loom (downgraded), the pilot Welcome sheet (MUT-755/756).'}
+};
+function seg(name,opts,cur){ return `<div class="seg">${opts.map(([v,l])=>`<button aria-pressed="${cur===v}" data-set="${name}" data-v="${v}">${l}</button>`).join('')}</div>`; }
+function render(){
+  document.documentElement.dataset.theme=ST.theme; document.documentElement.lang=ST.lang;
+  const dir = ST.lang==='en'?'ltr':'rtl';
+  try{localStorage.setItem('mut1101',JSON.stringify({alt:ST.alt,lang:ST.lang,theme:ST.theme}))}catch(e){}
+  const M=model();
+  document.getElementById('bar').innerHTML = `<b>MUT-1101 · pilot end</b>
+   <div class="grp"><span>Alt</span>${seg('alt',[['A','A · Inline ★'],['B','B · Page'],['C','C · Moments']],ST.alt)}</div>
+   <div class="grp"><span>Lang</span>${seg('lang',[['ar','العربية'],['en','English'],['he','עברית']],ST.lang)}</div>
+   <div class="grp"><span>Theme</span>${seg('theme',[['light','Light'],['dark','Dark']],ST.theme)}</div>
+   <div class="grp"><span>Role</span>${seg('role',[['creator','Creator'],['co','Co-owner']],ST.role)}</div>
+   <div class="grp"><span>State</span>${seg('state',Object.entries(STATES).map(([k,v])=>[k,v.label]),ST.state)}</div>`;
+  const th=THESIS[ST.alt];
+  document.getElementById('thesis').innerHTML=`<h2>${th.t}${th.rec?'<span class="rec">recommended</span>':''}</h2><div><b>Thesis</b>${th.th}</div><div><b>Best at</b>${th.best}</div><div><b>Costs</b>${th.cost}</div><div><b>Learns from</b>${th.learn}</div>`;
+  const P=document.getElementById('portal'); P.innerHTML=portalHTML(M); P.querySelector('.pbody').dir=dir;
+  const pushOn = ['d7','d1','short','error'].includes(ST.state) && ST.state!=='paid';
+  document.getElementById('phonecol').innerHTML = `${pushOn?`<div class="push" dir="${dir}"><b>${t('pushApp')} · ${ST.lang==='en'?'now':ST.lang==='ar'?'الآن':'עכשיו'}</b>${ST.state==='d1'?t('pushD1'):t('pushD7',{d:fd(END,'short')})}</div>`:'<div class="push" style="visibility:hidden">.</div>'}<div class="phone" dir="${dir}">${phoneHTML(M)}</div><div class="note" style="max-width:390px">Phone: no price, no plan button, no website link (store rule, ux.md §7 option 1). Push at 7 and 1 days opens Billing; never the only channel.${STATES[ST.state].error?' Offline: cached recap with "As of".':''}</div>`;
+  document.getElementById('surfNote').textContent = ({A:'A: the Billing drawer is shown open at the Pilot panel (what every link opens). Tap "Choose a plan" for the one-step checkout; "Hide for 3 days" hides the Home line (not offered in the last 3 days or in grace).',B:'B: /pilot page; the Billing drawer\'s Pilot panel shows one "Your pilot" row linking here.',C:'C: the sheet shows once on the first visit after each stage (30, 7, 1, end day, Starter). "Later" closes it and leaves the A Home line; d14 and grace show no sheet.'})[ST.alt] + (ST.lang==='he'?' Portal Hebrew is not shipped yet (portal is ar/en; MUT-682); shown here for the copy deck. Operator stays ar/en.':'');
+  document.getElementById('op').innerHTML=operatorHTML(M);
+  document.getElementById('mailLabel').textContent = `Mails · ${ST.role==='co'?'co-owner (Rami)':'creator (Sima)'} · ${ST.lang}`;
+  const ml=document.getElementById('mails'); ml.innerHTML=mailsHTML(M); ml.dir=dir;
+}
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-set]'); if(s){ ST[s.dataset.set]=s.dataset.v; if(s.dataset.set==='state'||s.dataset.set==='alt'||s.dataset.set==='role'){ST.checkout=false;ST.sheetClosed=false;ST.hidden=false;ST.retried=false;ST.changePlan=false;ST.plan='business';ST.interval='yearly';ST.copied=null;} render(); return; }
+  const a=e.target.closest('[data-act]'); if(!a) return; e.preventDefault(); const act=a.dataset.act;
+  if(act==='checkout'){ST.checkout=true;} if(act==='closeCheckout'){ST.checkout=false;}
+  if(act==='interval'){ST.interval=a.dataset.v;} if(act==='plan'){ST.plan=a.dataset.v;} if(act==='changePlan'){ST.changePlan=!ST.changePlan;}
+  if(act==='hide'){ST.hidden=true;} if(act==='openPanel'){ST.sheetClosed=true; if(ST.alt==='C') ST.checkout=false;}
+  if(act==='closeSheet'){ST.sheetClosed=true;} if(act==='basis'){ST.basis=!ST.basis;} if(act==='retry'){ST.retried=true;}
+  if(act==='pay'){ alert('→ Stripe Checkout (wireframe stops here)'); return; }
+  if(act==='copy'||act==='wa'){ const i=+a.dataset.i; const msg=waMsg(TESTERS[i],model().today); ST.copied=i; render(); const box=document.getElementById('msgprev'); box.style.display='block'; box.dir=TESTERS[i].lang==='en'?'ltr':'rtl'; box.textContent=(act==='wa'?'wa.me/'+TESTERS[i].phone+'?text= ':'')+msg; try{navigator.clipboard&&navigator.clipboard.writeText(msg)}catch(_){} return; }
+  render();
+});
+render();
+</script>
+</body>
+</html>

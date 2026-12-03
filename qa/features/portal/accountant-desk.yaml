@@ -116,7 +116,7 @@ features:
     expect:
       - The rows run late VAT, due soon, waiting, sent everything, then filed; late and due-soon rows carry the danger and warning edge
       - The columns are Client, Contact, Last filed, Status, Invoices and Receipts; receipts that cannot claim show under the count
-      - The Status cell says Waiting for documents, Client sent everything or Filed, with how late or how soon
+      - The Status cell says Waiting for documents, Ready or Filed, with how late or how soon
       - At 375 px the desk is one line per client with the counts and the one urgent pill, right to left in Arabic, no overflow
   - id: filing-filter
     title: Filter the desk by how a client files and by status

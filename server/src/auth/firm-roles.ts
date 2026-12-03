@@ -1,4 +1,5 @@
 import { ApiError } from '../errors.js';
+import { teamFeaturesOn } from '../firm.js';
 import type { LedgerStore, MembershipRecord, MembershipRole, Organization } from '../repositories/ports.js';
 import type { Access, Domain } from './writability.js';
 
@@ -57,7 +58,7 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
  */
 export function firmRoleOf(organization: Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>, membershipRole: MembershipRole | null): FirmRole | null {
   if (!membershipRole) return null;
-  return organization.firmEnabledAt !== null || organization.memberSyncAt !== null ? membershipRole : null;
+  return teamFeaturesOn(organization) ? membershipRole : null;
 }
 
 export function roleCell(domain: RoleDomain, role: FirmRole): RoleCell {
@@ -134,6 +135,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
   'bankStatementReads.create',
   'bankStatementReads.remove',
+  'bankStatementReads.saveChoices',
+  'bankStatementReads.recordRowKeys',
 ]);
 
 type MethodAccessLike = 'read' | 'control' | 'operator' | 'sessionOnly' | 'provision' | { read: Domain } | { write: Domain };

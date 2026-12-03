@@ -24,6 +24,7 @@ describe('destinationOf', () => {
     [`/p/${P}/clients`, 'clients'],
     [`/p/${P}/clients/c1?tab=documents`, 'clients'],
     [`/p/${P}/documents`, 'clients'],
+    [`/p/${P}/firm`, 'firm'],
   ])('%s is %s', (path, destination) => {
     expect(destinationOf(path)).toBe(destination);
   });
@@ -37,7 +38,7 @@ describe('destinationOf', () => {
   });
 
   it('lists home first, then the four destinations, in the pill order', () => {
-    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'owed', 'paid', 'spent', 'clients']);
-    expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/payments`, `/p/${P}/expenses`, `/p/${P}/clients`]);
+    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'owed', 'paid', 'spent', 'clients', 'firm']);
+    expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/payments`, `/p/${P}/expenses`, `/p/${P}/clients`, `/p/${P}/firm`]);
   });
 });

@@ -68,6 +68,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.20.0': 'c4a32f233904af3f8c0fd76640204290d1cc69b46b688d8963996272e0f550c8',
   // MUT-1005: the daily check-in and reminder events (prompt, permission, opened, setting, mail prefs, reminder, rhythm, invite offer), before any code sends them.
   '2.21.0': '3572c27da73023da4530379002bb343238ff00528d1da1f98defbb33b3a50d5c',
+  // MUT-611: prompt_shown and prompt_answered (the one well-timed feature prompt), before any code sends them.
+  '2.22.0': '8ece3f094475ca77f48fa6274e796963c04ccd824edc87c84c4ba73506eec52e',
+  // MUT-1130: member_invited and invite_accepted (portal; the phone adds itself in MUT-1131), the members plan limit.
+  '2.23.0': 'c8adff59c51a703c7a69bcc40bd3c1a9db8961ef9ecde399e04d1d88463940c9',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -265,6 +269,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       portal_welcome_choice: ['portal'],
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
+      // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
+      member_invited: ['portal'],
+      invite_accepted: ['portal', 'ios', 'android'],
       accountant_invited: ['portal'],
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],
@@ -314,6 +321,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       reporting_rhythm_set: ['portal', 'ios', 'android'],
       invite_offer_shown: ['portal', 'ios', 'android'],
       invite_offer_answered: ['portal', 'ios', 'android'],
+      prompt_shown: ['portal', 'ios', 'android'],
+      prompt_answered: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
@@ -367,7 +376,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
     expect(shape('plan_upgrade_chosen')).toEqual({ from: ['starter', 'solo', 'business', 'firm', 'freelancer'], to: ['solo', 'business', 'firm'] });
-    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority'], plan: ['starter', 'solo', 'business', 'firm'] });
+    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority', 'members'], plan: ['starter', 'solo', 'business', 'firm'] });
     expect(shape('plan_gift_shown')).toEqual({ limit: ['documents', 'scans'] });
     expect(shape('plan_change_confirmed')).toEqual({ from: ['solo', 'business', 'firm', 'freelancer', 'starter'], to: ['starter', 'solo', 'business', 'firm'], kind: ['upgrade', 'downgrade', 'to_starter'] });
     expect(shape('plan_change_undone')).toEqual({});

@@ -41,7 +41,8 @@ const RETIRED_HOST_REFUSERS = new Set(['server/src/email/ports.ts']);
  * A host as a host: not part of a longer name, and not the domain of a mailbox. A mail address such as info@mtb3a.com
  * names who to write to, not where the apps are served, so it doesn't move with a domain change (Basel, 2026-10-26).
  */
-const hostPattern = (host: string) => new RegExp(`(?<![a-z0-9@-])${escape(host)}(?![a-z0-9-])`, 'i');
+// Gmail's automatic-forward envelope writes the receipts mailbox as `user+caf_=receipts=<domain>@gmail.com` (MUT-1073): a mailbox too.
+const hostPattern = (host: string) => new RegExp(`(?<![a-z0-9@-])(?<!\\+caf_=receipts=)${escape(host)}(?![a-z0-9-])`, 'i');
 
 /** The legacy hosts the config names, plus any Mutaba3a Cloud Run or Netlify host (a new service URL must go through the config too). */
 function legacyPatterns(config: unknown): RegExp[] {

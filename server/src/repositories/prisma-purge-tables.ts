@@ -51,6 +51,10 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_counters',
   // MUT-559: accountants' access to the deleted profile (also ON DELETE CASCADE).
   'accountant_grants',
+  // MUT-306: invitations into the deleted firm (also ON DELETE CASCADE).
+  'firm_invitations',
+  // MUT-1098: invites to own the deleted profile (also ON DELETE CASCADE).
+  'owner_invites',
   // MUT-560: share links to the deleted profile (their viewers cascade; also ON DELETE CASCADE).
   'share_links',
   // MUT-594: the firm's Malafat seats (also ON DELETE CASCADE).
@@ -68,6 +72,13 @@ export const PURGE_PROFILE_TABLES = [
   'vat_period_settings',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
+  // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
+  'bank_statement_row_keys',
+  // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
+  'receipt_email_senders',
+  // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
+  // are under the profile's prefix).
+  'inbound_emails',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -126,11 +137,21 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).
   'billing_plan_changes.userId': 'delete',
+  // MUT-1102 (ADR-388): the pilot-end notices sent to the person (also ON DELETE CASCADE, and with their grant's).
+  'pilot_end_notices.userId': 'delete',
   'inbox_entries.userId': 'delete',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
+  'receipt_email_senders.userId': 'delete',
+  // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
+  'consent_answers.userId': 'delete',
+  // MUT-1002: the daily check-in send log.
+  'daily_checkin_sends.userId': 'delete',
+  // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).
+  'inbound_emails.userId': 'delete',
   'sessions.userId': 'delete',
   'signup_reviews.userId': 'delete',
   'terms_acceptances.userId': 'delete',
@@ -161,6 +182,14 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
+  // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
+  'firm_invitations.invitedByUserId': 'anonymize',
+  'firm_invitations.decidedByUserId': 'anonymize',
+  // MUT-1098: owner invites on surviving profiles keep their history with no person named (SET NULL). A PENDING invite to
+  // the person's address stays: it can only be accepted by a new account on that address, and it expires (plan T10).
+  'owner_invites.invitedByUserId': 'anonymize',
+  'owner_invites.acceptedUserId': 'anonymize',
+  'owner_invites.targetUserId': 'anonymize',
   // MUT-665: a statement link the person made on a profile that survives stays, revocable by the remaining owners.
   'statement_links.createdByUserId': 'anonymize',
   // MUT-763: accounts an accountant provisioned for customers stay, with no accountant on record (SET NULL).

@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
+import type { ConsentAnswerRecord, ConsentCountRecord, CreateUserInput, LedgerStore } from '../ports.js';
+
+/**
+ * MUT-1112 storage contract (ADR-386): a person's latest consent answer and the anonymous counters. A legacy answer only
+ * fills an empty slot; a repeated answer changes nothing and counts nothing; a prompt answer counts once when new or
+ * changed; a Settings answer never counts; device counts carry no person; the purge drops the answers and keeps the
+ * counters. Run against both stores.
+ */
+export function describeLedgerStoreConsentsContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  const unique = () => Math.random().toString(36).slice(2, 10);
+  const T0 = new Date(Date.UTC(2032, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
+  const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+  const userInput = (): CreateUserInput => ({
+    email: `consent-${unique()}@shop${unique()}.ps`,
+    displayName: 'Rana',
+    passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
+    locale: 'ar',
+    personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    at: T0,
+  });
+  // Counters are shared by every test on a store, so each test uses a consent id of its own.
+  const consentId = () => `test_${unique()}`;
+  const answer = (userId: string, id: string, over: Partial<ConsentAnswerRecord> = {}): ConsentAnswerRecord => ({
+    userId,
+    consentId: id,
+    version: 2,
+    choice: 'yes',
+    source: 'prompt',
+    surface: 'ios',
+    answeredAt: T0,
+    ...over,
+  });
+  const countsOf = async (store: LedgerStore, id: string): Promise<Array<Omit<ConsentCountRecord, 'consentId'>>> =>
+    (await store.consents.counts()).filter((c) => c.consentId === id).map((c) => ({ version: c.version, surface: c.surface, choice: c.choice, count: c.count }));
+
+  describe(`${name} LedgerStore consents contract (MUT-1112)`, () => {
+    it('stores a first answer and counts a prompt answer once', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      const first = await store.consents.recordAnswer(answer(user.id, id));
+      expect(first).toEqual({ answer: answer(user.id, id), changed: true, counted: true });
+      expect(await store.consents.answersOf(user.id)).toEqual([answer(user.id, id)]);
+      expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'yes', count: 1 }]);
+    });
+
+    it('a repeated answer changes nothing and counts nothing, and keeps the first time', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordAnswer(answer(user.id, id));
+      const again = await store.consents.recordAnswer(answer(user.id, id, { answeredAt: plus(5), surface: 'portal' }));
+      expect(again).toEqual({ answer: answer(user.id, id), changed: false, counted: false });
+      expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'yes', count: 1 }]);
+    });
+
+    it('a changed prompt answer replaces the row and counts under its own version, surface and choice', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordAnswer(answer(user.id, id, { version: 1, choice: 'no' }));
+      const changed = await store.consents.recordAnswer(answer(user.id, id, { version: 2, choice: 'yes', surface: 'portal', answeredAt: plus(10) }));
+      expect(changed.changed).toBe(true);
+      expect(changed.counted).toBe(true);
+      expect(await store.consents.answersOf(user.id)).toEqual([answer(user.id, id, { version: 2, choice: 'yes', surface: 'portal', answeredAt: plus(10) })]);
+      expect(await countsOf(store, id)).toEqual([
+        { version: 1, surface: 'ios', choice: 'no', count: 1 },
+        { version: 2, surface: 'portal', choice: 'yes', count: 1 },
+      ]);
+    });
+
+    it('a Settings answer is stored but never counted; changing only the source is a change', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordAnswer(answer(user.id, id, { choice: 'no' }));
+      const off = await store.consents.recordAnswer(answer(user.id, id, { choice: 'no', source: 'settings', answeredAt: plus(1) }));
+      expect(off).toMatchObject({ changed: true, counted: false });
+      const on = await store.consents.recordAnswer(answer(user.id, id, { choice: 'yes', source: 'settings', answeredAt: plus(2) }));
+      expect(on).toMatchObject({ changed: true, counted: false });
+      expect((await store.consents.answersOf(user.id))[0]).toMatchObject({ choice: 'yes', source: 'settings' });
+      expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'no', count: 1 }]);
+    });
+
+    it('a legacy answer fills only an empty slot and is never counted', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      const legacy = await store.consents.recordAnswer(answer(user.id, id, { version: 1, choice: 'no', source: 'legacy' }));
+      expect(legacy).toMatchObject({ changed: true, counted: false });
+      expect(await countsOf(store, id)).toEqual([]);
+
+      const other = await store.users.create(userInput());
+      await store.consents.recordAnswer(answer(other.user.id, id, { choice: 'yes' }));
+      const late = await store.consents.recordAnswer(answer(other.user.id, id, { version: 1, choice: 'no', source: 'legacy', answeredAt: plus(3) }));
+      expect(late).toEqual({ answer: answer(other.user.id, id, { choice: 'yes' }), changed: false, counted: false });
+      expect(await store.consents.answersOf(other.user.id)).toEqual([answer(other.user.id, id, { choice: 'yes' })]);
+    });
+
+    it('two first answers racing count once', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      const results = await Promise.all([store.consents.recordAnswer(answer(user.id, id)), store.consents.recordAnswer(answer(user.id, id))]);
+      expect(results.filter((r) => r.counted)).toHaveLength(1);
+      expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'yes', count: 1 }]);
+    });
+
+    it('device counts carry no person, and add up', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.countAnswer({ consentId: id, version: 1, surface: 'android', choice: 'no' });
+      await store.consents.countAnswer({ consentId: id, version: 1, surface: 'android', choice: 'no' });
+      await store.consents.countAnswer({ consentId: id, version: 1, surface: 'ios', choice: 'yes' });
+      expect(await countsOf(store, id)).toEqual([
+        { version: 1, surface: 'android', choice: 'no', count: 2 },
+        { version: 1, surface: 'ios', choice: 'yes', count: 1 },
+      ]);
+      expect(await store.consents.answersOf(user.id)).toEqual([]);
+    });
+
+    it('answers are each person’s own', async () => {
+      const store = await makeStore();
+      const a = await store.users.create(userInput());
+      const b = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordAnswer(answer(a.user.id, id));
+      expect(await store.consents.answersOf(b.user.id)).toEqual([]);
+    });
+
+    it('the purge drops the person’s answers and keeps the counters', async () => {
+      const store = await makeStore();
+      const created = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordAnswer(answer(created.user.id, id));
+      const session = await store.sessions.create({ userId: created.user.id, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: T0, idleExpiresAt: plus(60), absoluteExpiresAt: plus(60), userAgent: null });
+      await store.users.requestClosure({ userId: created.user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = new Date(T0.getTime() + GRACE_MS + 1000);
+      await store.accountPurge.claim(created.user.id, due);
+      await store.accountPurge.purge(created.user.id, due);
+      expect(await store.consents.answersOf(created.user.id)).toEqual([]);
+      expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'yes', count: 1 }]);
+    });
+  });
+}

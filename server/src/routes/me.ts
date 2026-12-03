@@ -22,6 +22,8 @@ import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
+import { teamRefusal } from '../firm.js';
+import { consentStatesFor } from '../consent/view.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
@@ -63,7 +65,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -143,6 +145,8 @@ export async function buildMe(
   soloTrialOfferSince: Date | null = null,
   receiptAiOn = false,
   partnerProgramOn = false,
+  /** MUT-1098 (OWNER_INVITES): list each owned profile's owner invites; off = `ownerInvites: null`. */
+  ownerInvitesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -150,11 +154,14 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
+    // MUT-1098: one read of the owned profiles' invites, like the owners read.
+    ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
   ]);
+  const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
   // MUT-565: the Accountant plan from the facts just read (no query of its own). Without that read (billing off), the
   // same resolution as the accountant door, so `readable` never disagrees with what opens.
@@ -167,7 +174,7 @@ export async function buildMe(
   const profiles = loaded.map(({ organization, membership, malafatConnected }) => {
     const entitlement = entitlements?.get(organization.id);
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id)),
+      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
     };
   });
@@ -176,7 +183,7 @@ export async function buildMe(
   // the caller created (MUT-182), then the caller's personal profile last. The portal opens profiles[0].
   const rank = (p: { isPersonalDefault: boolean; owned: boolean }) => (p.isPersonalDefault ? 2 : p.owned ? 1 : 0);
   profiles.sort((a, b) => rank(a) - rank(b));
-  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor] = await Promise.all([
+  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents] = await Promise.all([
     store.organizations.countOwnedBy(user.id),
     terms && termsStatus(store, user.id, terms),
     passkeysAt ? store.passkeys.promptOf(user.id) : null,
@@ -188,6 +195,8 @@ export async function buildMe(
     codeIsOwnWayIn(user) ? 0 : store.passkeys.listByUser(user.id).then((keys) => keys.length),
     // MUT-710 (D8): three small reads by the person's id.
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
+    // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
+    consentStatesFor(store, user.id),
   ]);
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
@@ -200,6 +209,7 @@ export async function buildMe(
   const planView = billingRead
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;
+  const invitations: Awaited<ReturnType<typeof invitationsFor>> | null = await invitationsFor(store, user, billingAt ?? new Date());
   return {
     user: {
       id: user.id,
@@ -237,8 +247,26 @@ export async function buildMe(
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
     ...(planView ? { plan: planView } : {}),
     ...(receiptAi ? { receiptAi } : {}),
+    // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
+    ...(consents.length > 0 ? { consents } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
+    // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
+    // delegated Me (Malafat's token sees the tenant's profile alone).
+    ...(invitations ? { invitations } : {}),
   };
+}
+
+/** MUT-306: the live invitations to the person's address, on firms that still manage their members here; oldest first. */
+async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
+  const pending = await store.firmInvitations.listPendingForEmail(user.email, at);
+  const rows = await Promise.all(
+    pending.map(async (i) => {
+      const [organization, inviter] = await Promise.all([store.organizations.getById(i.organizationId), i.invitedByUserId ? store.users.getById(i.invitedByUserId) : null]);
+      if (!organization || teamRefusal(organization) !== null) return null;
+      return { id: i.id, firmName: organization.name, role: i.role, invitedByName: inviter?.displayName ?? null, expiresAt: i.expiresAt.toISOString() };
+    }),
+  );
+  return rows.filter((r) => r !== null);
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */

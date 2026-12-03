@@ -228,6 +228,16 @@ export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 export type ConnectedApp = Schemas['ConnectedApp'];
 /** MUT-596: who is on a profile, read-only; a Malafat firm's seats. */
 export type ProfileMembers = Schemas['ProfileMembers'];
+/** MUT-1130 (MUT-306): one row of that list, a member or a pending invitation. */
+export type ProfileMember = Schemas['ProfileMember'];
+export type FirmRole = NonNullable<Schemas['MembershipRole']>;
+export type FirmInviteRequest = Schemas['FirmInviteRequest'];
+export type FirmInviteSent = Schemas['FirmInviteSent'];
+export type FirmInvitationCheck = Schemas['FirmInvitationCheck'];
+export type FirmInvitationRedeemRequest = Schemas['FirmInvitationRedeemRequest'];
+export type FirmInvitationAccepted = Schemas['FirmInvitationAccepted'];
+/** MUT-1130: an invitation to a firm waiting for the signed-in person (`GET /v1/me` `invitations`). */
+export type MeFirmInvitation = Schemas['MeFirmInvitation'];
 export type SignupRequest = Schemas['SignupRequest'];
 export type AccountRecoveryRequest = Schemas['AccountRecoveryRequest'];
 export type SignInCodeRequest = Schemas['SignInCodeRequest'];
@@ -487,11 +497,12 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
  */
 // MUT-434: connecting an agent (/v1/oauth) is the server's alone: the agent talks to the hosted service, never this page.
 // MUT-562: an accountant invite and a share link are the server's too: public pages a stranger opens, signed in or not.
+// MUT-1130: a firm invitation's check, redeem, accept and decline are the server's too (the same public page, signed in or not).
 // MUT-596: Sign in with Malafat (office, exchange, link, consent) is the server's: the page is signed out while it runs.
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -706,6 +717,8 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
@@ -850,6 +863,18 @@ export const api = {
   revokeConnectedApp: (grantId: string) => request<void>('DELETE', `/v1/me/connected-apps/${encodeURIComponent(grantId)}`),
   /** MUT-596: who is on the profile, read-only (a Malafat firm's seats, managed in Malafat). */
   profileMembers: (profileId: string, signal?: AbortSignal) => request<ProfileMembers>('GET', '/v1/members', { profileId, signal }),
+  // MUT-1130 (MUT-306): a firm owner invites, re-sends, withdraws, re-roles and removes; an invitee checks, redeems, accepts or declines.
+  inviteFirmMember: (profileId: string, body: FirmInviteRequest) => request<FirmInviteSent>('POST', '/v1/members/invitations', { profileId, body }),
+  resendFirmInvite: (profileId: string, invitationId: string) =>
+    request<FirmInviteSent>('POST', `/v1/members/invitations/${encodeURIComponent(invitationId)}/resend`, { profileId }),
+  revokeFirmInvite: (profileId: string, invitationId: string) => request<void>('POST', `/v1/members/invitations/${encodeURIComponent(invitationId)}/revoke`, { profileId }),
+  setMemberRole: (profileId: string, userId: string, role: FirmRole) =>
+    request<Schemas['MemberRole']>('PATCH', `/v1/members/${encodeURIComponent(userId)}`, { profileId, body: { role } }),
+  removeMember: (profileId: string, userId: string) => request<void>('DELETE', `/v1/members/${encodeURIComponent(userId)}`, { profileId }),
+  checkFirmInvitation: (token: string, signal?: AbortSignal) => request<FirmInvitationCheck>('POST', '/v1/invitations/check', { body: { token }, signal }),
+  redeemFirmInvitation: (body: FirmInvitationRedeemRequest) => request<Schemas['FirmInvitationRedeemed']>('POST', '/v1/invitations/redeem', { body }),
+  acceptFirmInvitation: (invitationId: string) => request<FirmInvitationAccepted>('POST', `/v1/invitations/${encodeURIComponent(invitationId)}/accept`),
+  declineFirmInvitation: (invitationId: string) => request<void>('POST', `/v1/invitations/${encodeURIComponent(invitationId)}/decline`),
   /** MUT-368: which self-service doors this server opens (public; says nothing about any account). */
   selfService: (signal?: AbortSignal) => request<SelfServiceDoors>('GET', '/v1/self-service', { signal }),
   /** MUT-366/368: always 202 {status:"sent"} for an address, whatever exists; 404 while signup is closed. */
@@ -899,10 +924,26 @@ export const api = {
   /** MUT-787 (ADR-363): You › Account's business switch; only `business` (the accountant role is the operator's). */
   /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
   getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
+  /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
+  nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
+  /** MUT-611: Show me how = accept, Not now = stop; each ends the prompt for good, on every device. */
+  answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
+  /** MUT-1004 (MUT-1002): the daily check-in: email, time, days, whether it is offered, live phones, whether to show the offer. */
+  dailyCheckin: (signal?: AbortSignal) => request<Schemas['DailyCheckinPrefs']>('GET', '/v1/me/reminders/daily-checkin', { signal }),
+  updateDailyCheckin: (body: Schemas['UpdateDailyCheckinRequest']) => request<Schemas['DailyCheckinPrefs']>('PUT', '/v1/me/reminders/daily-checkin', { body }),
+  /** MUT-1004: the person's soft asks (MUT-603) and whether each is due. */
+  userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
+  /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
+  answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
+  /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
+  mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
+  setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
+  /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
+  categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
   offerMailPreference: (token: string, on: boolean) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/offers', { body: { token, on } }),
   /** MUT-418: answer the first-run trial step, or hide the Home trial banner for 3 days. */
@@ -1290,6 +1331,9 @@ export const api = {
   clientVatPeriods: (signal?: AbortSignal) => request<Schemas['ClientVatPeriodsResponse']>('GET', '/v1/clients/vat-periods', { signal }),
   setClientVatPeriod: (profileId: string, kind: Schemas['VatPeriodKind']) =>
     request<Schemas['SetVatPeriodKindResponse']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/vat-period`, { body: { kind } }),
+  /** MUT-614: how many of the client's expenses in the period lack a receipt: Ask for missing receipts' default. */
+  missingReceipts: (profileId: string, periodKey: string, signal?: AbortSignal) =>
+    request<Schemas['MissingReceipts']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/missing-receipts`, { signal }),
   reviewVatPeriod: (profileId: string, periodKey: string, body: Schemas['ReviewVatPeriodRequest']) =>
     request<Schemas['VatPeriodView']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/review`, { body }),
   // MUT-768 (accountant channel): the accounts an approved accountant created for customers. No profile header: the

@@ -82,7 +82,7 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 
 /** MUT-161: logged currency conversions — session-only. MUT-194 (ADR-075) adds PATCH and DELETE. */
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
-const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}'];
+const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices'];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
@@ -173,7 +173,17 @@ const INBOX_OPERATIONS = [
 
 /** MUT-182: a person's own standalone profiles — session-only, naming no X-Mutaba3a-Profile (like /v1/me). MUT-300: the owner's firm request. */
 // MUT-373: a co-owner leaves, or the creator removes one, from their session.
-const PROFILE_OPERATIONS = ['POST /v1/profiles', 'PATCH /v1/profiles/{profileId}', 'GET /v1/profiles/{profileId}/type-change', 'POST /v1/profiles/{profileId}/firm-request', 'DELETE /v1/profiles/{profileId}/owners/{userId}'];
+// MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
+const PROFILE_OPERATIONS = [
+  'POST /v1/profiles',
+  'PATCH /v1/profiles/{profileId}',
+  'GET /v1/profiles/{profileId}/type-change',
+  'POST /v1/profiles/{profileId}/firm-request',
+  'DELETE /v1/profiles/{profileId}/owners/{userId}',
+  'POST /v1/profiles/{profileId}/owner-invites',
+  'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
+  'POST /v1/owner-invites/accept',
+];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */
 const ACCOUNTANT_OPERATIONS = [
@@ -199,6 +209,19 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
+  'GET /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts',
+  // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
+  'PUT /v1/profiles/{profileId}/reporting-rhythm',
+  'GET /v1/profiles/{profileId}/period-status',
+  'GET /v1/me/prompts',
+  'GET /v1/me/prompts/next',
+  'POST /v1/me/prompts/{key}/answer',
+  'POST /v1/profiles/{profileId}/prompts/{key}/answer',
+  'GET /v1/me/reminders',
+  'PUT /v1/me/reminders',
+  // MUT-1002 (ADR-385): the daily check-in's settings.
+  'GET /v1/me/reminders/daily-checkin',
+  'PUT /v1/me/reminders/daily-checkin',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -303,12 +326,24 @@ const OPERATOR_OPERATIONS = [
   // MUT-1065: the partner terms' status (make final, back to draft).
   'GET /v1/operator/partner-terms',
   'PUT /v1/operator/partner-terms/status',
+  // MUT-1112: the anonymous consent answer counts.
+  'GET /v1/operator/consents',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
 const CONNECTED_APP_OPERATIONS = ['GET /v1/me/connected-apps', 'DELETE /v1/me/connected-apps/{grantId}'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */
-const MEMBER_OPERATIONS = ['GET /v1/members'];
+const MEMBER_OPERATIONS = [
+  'GET /v1/members',
+  // MUT-306: the firm owner's invitations, role changes and removals; the invitee's accept and decline.
+  'POST /v1/members/invitations',
+  'POST /v1/members/invitations/{invitationId}/resend',
+  'POST /v1/members/invitations/{invitationId}/revoke',
+  'PATCH /v1/members/{userId}',
+  'DELETE /v1/members/{userId}',
+  'POST /v1/invitations/{invitationId}/accept',
+  'POST /v1/invitations/{invitationId}/decline',
+];
 
 /**
  * MUT-593 (ADR-254 §4.2): what Malafat's delegated token may never reach, by path prefix — the person's own
@@ -324,6 +359,8 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/me/malafat-suggestions',
   '/v1/me/trial-prompt',
   '/v1/me/receipt-ai',
+  // MUT-1112: a person's consents are their own act, never an agent's or Malafat's.
+  '/v1/me/consents',
   '/v1/passkeys',
   '/v1/sessions',
   '/v1/device-sessions',
@@ -335,6 +372,7 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/entries',
   '/v1/summaries/verdict',
   '/v1/accountant-invites',
+  '/v1/owner-invites',
   '/v1/clients',
 ];
 
@@ -410,6 +448,9 @@ const SESSION_OPERATIONS = [
   // MUT-535: the person's monthly summary switch (organization-independent, like GET /v1/me)
   'GET /v1/me/monthly-summary-mail',
   'PATCH /v1/me/monthly-summary-mail',
+  // MUT-615: the person's reminder mail categories (organization-independent)
+  'GET /v1/me/mail-prefs',
+  'PUT /v1/me/mail-prefs',
   'GET /v1/me/get-started',
   'POST /v1/me/get-started/dismiss',
   // MUT-787: the person's business role switch (organization-independent, like GET /v1/me)
@@ -419,10 +460,21 @@ const SESSION_OPERATIONS = [
   // MUT-1013: the person's own AI receipt reading opt-in and its offer answer (a person's consent, never an agent's or Malafat's).
   'PUT /v1/me/receipt-ai',
   'POST /v1/me/receipt-ai/offer-dismissed',
+  // MUT-1112: the person's own consents and answers (organization-independent, like GET /v1/me).
+  'GET /v1/me/consents',
+  'PUT /v1/me/consents/{consentId}',
   // MUT-580: a partner's own link and counts (organization-independent, like GET /v1/me).
   'GET /v1/partner',
   // MUT-585: a partner accepting the partner terms himself.
   'POST /v1/partner/terms',
+  // MUT-1072: a person's own receipts-by-email senders (organization-independent, PERSON only).
+  'GET /v1/receipt-email',
+  'POST /v1/receipt-email/senders',
+  'POST /v1/receipt-email/senders/{senderId}/resend',
+  'PATCH /v1/receipt-email/senders/{senderId}',
+  'DELETE /v1/receipt-email/senders/{senderId}',
+  // MUT-1073: the person's Recent emails.
+  'GET /v1/receipt-email/arrivals',
   'GET /v1/payments',
   'GET /v1/payments/{paymentId}',
   'GET /v1/projects',
@@ -462,6 +514,10 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/account-setup/claim-code',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
+  'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
+  // MUT-1098: an owner invite's check, decline and signup (the token in the body).
+  'POST /v1/owner-invites/check', 'POST /v1/owner-invites/decline', 'POST /v1/owner-invites/signup',
   // MUT-560: a share link's visitor has no account; the token and the viewer token travel in the body.
   'POST /v1/share-links/check', 'POST /v1/share-links/unlock', 'POST /v1/share-links/entries', 'POST /v1/share-links/summary', 'POST /v1/share-links/expense-receipts',
   // MUT-314: the period download's stream (the ticket is its credential) and a share link's mint.
@@ -473,18 +529,22 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
   'POST /v1/mail-preferences/monthly-summary',
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
-  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe',
+  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category',
   // MUT-580: whether a /join code opens; answers {valid} only.
   'GET /v1/join/{code}',
   // MUT-1065: whether the partner terms are in force (the website's /partner-terms reads it).
-  'GET /v1/partner-terms'];
+  'GET /v1/partner-terms',
+  // MUT-1072: confirming a receipts sender from its link (the token in the body).
+  'POST /v1/receipt-email/verify',
+  // MUT-1073: the Cloudflare Email Worker's inbound mail (an HMAC over the envelope, checked before the body is read).
+  'POST /v1/email/inbound'];
 /** MUT-115: a person's own passkeys, from either transport. */
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;
@@ -525,9 +585,13 @@ beforeAll(async () => {
     accountantProvisioning: true,
     vatPeriodReminders: true,
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
+    // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
+    emailReceipts: { on: true, allPaid: true },
     malafatDelegation: true,
     // MUT-560: and share links (SHARE_LINKS).
     shareLinks: true,
+    // MUT-1098: and owner invites (OWNER_INVITES), whose routes otherwise answer 404 first.
+    ownerInvites: true,
     // MUT-314: and period downloads (PERIOD_DOWNLOADS).
     periodDownloads: true,
     // MUT-791: and bank statements (BANK_STATEMENTS), which mount only with a reader and a bucket.

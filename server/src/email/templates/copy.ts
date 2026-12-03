@@ -1,4 +1,5 @@
 import type { UserLocale } from '../../repositories/ports.js';
+import { categoryOptOut } from './opt-out.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
@@ -590,6 +591,31 @@ const accountClosing: Copy<'account-closing'> = {
  * MUT-559 (ADR-245): an owner invites their accountant to read one profile. Who invited, which profile, that it is
  * read-only, and the last day the link works (ADR-245 override log: a calendar day, never a money date).
  */
+/** MUT-306 (D10): one line naming the firm and who invited, one button. */
+const firmInvite: Copy<'firm-invite'> = {
+  ar: ({ inviterName, firmName, link }) => ({
+    subject: `${inviterName} يدعوك إلى «${firmName}» في متابعة`,
+    preheader: `دعوة للانضمام إلى «${firmName}».`,
+    headline: `انضم إلى «${firmName}»`,
+    intro: [[`دعاك ${inviterName} للانضمام إلى «${firmName}» في متابعة.`]],
+    action: { label: 'عرض الدعوة', href: link },
+  }),
+  en: ({ inviterName, firmName, link }) => ({
+    subject: `${inviterName} invited you to “${firmName}” on MTB3A`,
+    preheader: `An invitation to join “${firmName}”.`,
+    headline: `Join “${firmName}”`,
+    intro: [[`${inviterName} invited you to join “${firmName}” on MTB3A.`]],
+    action: { label: 'View the invitation', href: link },
+  }),
+  he: ({ inviterName, firmName, link }) => ({
+    subject: `הזמנה מ-${inviterName} להצטרף ל«${firmName}» ב-MTB3A`,
+    preheader: `הזמנה להצטרף ל«${firmName}».`,
+    headline: `הצטרפות ל«${firmName}»`,
+    intro: [[`התקבלה מ-${inviterName} הזמנה להצטרף ל«${firmName}» ב-MTB3A.`]],
+    action: { label: 'לצפייה בהזמנה', href: link },
+  }),
+};
+
 const accountantInvite: Copy<'accountant-invite'> = {
   ar: ({ ownerName, profileName, link, expiresOn }) => ({
     subject: `${ownerName} يشاركك ملف «${profileName}» في متابعة`,
@@ -635,6 +661,219 @@ const accountantInvite: Copy<'accountant-invite'> = {
     ],
     action: { label: 'אישור ההזמנה', href: link },
     outro: [['ניתן לאשר את ההזמנה בחשבון הקשור לכתובת דוא״ל זו, או ליצור חשבון חדש מההזמנה. אם ההזמנה לא צפויה, ניתן להתעלם מהודעה זו.']],
+  }),
+};
+
+/**
+ * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. Subject, one line, one button
+ * (ux.md §8); the line names the last day the link works (ADR-387 override log: a calendar day, never a money date).
+ */
+const ownerInvite: Copy<'owner-invite'> = {
+  ar: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `دعاك ${inviterName} إلى «${profileName}» على متابعة`,
+    preheader: `تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`,
+    headline: `دعاك ${inviterName} إلى «${profileName}»`,
+    intro: [[`تنتهي الدعوة في ${mailDay(expiresOn, 'ar')}.`]],
+    action: { label: 'فتح الدعوة', href: link },
+  }),
+  en: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `${inviterName} invited you to ${profileName} on MTB3A`,
+    preheader: `The invitation ends ${mailDay(expiresOn, 'en')}.`,
+    headline: `${inviterName} invited you to ${profileName}`,
+    intro: [[`The invitation ends ${mailDay(expiresOn, 'en')}.`]],
+    action: { label: 'Open the invitation', href: link },
+  }),
+  he: ({ inviterName, profileName, link, expiresOn }) => ({
+    subject: `${inviterName} הזמינו אותך אל ${profileName} ב-MTB3A`,
+    preheader: `ההזמנה בתוקף עד ${mailDay(expiresOn, 'he')}.`,
+    headline: `${inviterName} הזמינו אותך אל ${profileName}`,
+    intro: [[`ההזמנה בתוקף עד ${mailDay(expiresOn, 'he')}.`]],
+    action: { label: 'פתיחת ההזמנה', href: link },
+  }),
+};
+
+/** MUT-1098: to the main owner, once, when the partner accepts (ux.md §8: a subject and a button, no line). */
+const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
+  ar: ({ name, profileName, link }) => ({
+    subject: `انضم ${name} إلى «${profileName}»`,
+    preheader: `انضم ${name} إلى «${profileName}»`,
+    headline: `انضم ${name} إلى «${profileName}»`,
+    intro: [],
+    action: { label: `فتح «${profileName}»`, href: link },
+  }),
+  en: ({ name, profileName, link }) => ({
+    subject: `${name} joined ${profileName}`,
+    preheader: `${name} joined ${profileName}`,
+    headline: `${name} joined ${profileName}`,
+    intro: [],
+    action: { label: `Open ${profileName}`, href: link },
+  }),
+  he: ({ name, profileName, link }) => ({
+    subject: `${name} הצטרפו אל ${profileName}`,
+    preheader: `${name} הצטרפו אל ${profileName}`,
+    headline: `${name} הצטרפו אל ${profileName}`,
+    intro: [],
+    action: { label: `פתיחת ${profileName}`, href: link },
+  }),
+};
+
+/**
+ * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
+ * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
+ * Counts only, never an amount (ADR-159). The footer is the accountant-notices category's way out.
+ */
+const periodReady: Copy<'period-ready'> = {
+  ar: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'ar');
+    return {
+      subject: `${profileName} أرسل ${label}`,
+      preheader: 'افتحها أو نزّل تقرير Excel والإيصالات.',
+      headline: `${profileName} أرسل ${label}`,
+      intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
+      details: [
+        { label: 'المصروفات', value: String(expenses) },
+        { label: 'بإيصال', value: String(withReceipt) },
+      ],
+      action: { label: 'افتح الفترة', href: link },
+      secondary: { label: 'نزّل تقرير Excel والإيصالات', href: link },
+      optOut: categoryOptOut('ar', offLink),
+    };
+  },
+  en: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'en');
+    return {
+      subject: `${profileName} sent ${label}`,
+      preheader: 'Open it, or download the Excel report and receipts.',
+      headline: `${profileName} sent ${label}`,
+      intro: [[`${profileName} sent ${label}. It is ready for you to review.`]],
+      details: [
+        { label: 'Expenses', value: String(expenses) },
+        { label: 'With receipt', value: String(withReceipt) },
+      ],
+      action: { label: 'Open the period', href: link },
+      secondary: { label: 'Download the Excel report and receipts', href: link },
+      optOut: categoryOptOut('en', offLink),
+    };
+  },
+  he: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'he');
+    return {
+      subject: `${profileName} שלח את ${label}`,
+      preheader: 'ניתן לפתוח אותה או להוריד את דוח האקסל והקבלות.',
+      headline: `${profileName} שלח את ${label}`,
+      intro: [[`${profileName} שלח את ${label}, והיא מוכנה לעיון.`]],
+      details: [
+        { label: 'הוצאות', value: String(expenses) },
+        { label: 'עם קבלה', value: String(withReceipt) },
+      ],
+      action: { label: 'פתיחת התקופה', href: link },
+      secondary: { label: 'הורדת דוח אקסל וקבלות', href: link },
+      optOut: categoryOptOut('he', offLink),
+    };
+  },
+};
+
+/**
+ * MUT-614 (epic MUT-601, ADR-384): the owner hears from their accountant, by name, how many receipts are missing on a period.
+ * The accountant's own note is quoted; the copy is theirs, not MTB3A's. Counts only, never an amount. Deck: `mailPrefs.asks.*`.
+ * Arabic counts are an object noun phrase (dual, plural and singular forms), so no verb has to agree with the number.
+ */
+function arReceipts(n: number): string {
+  if (n === 1) return 'إيصالًا واحدًا';
+  if (n === 2) return 'إيصالين';
+  return n >= 3 && n <= 10 ? `${n} إيصالات` : `${n} إيصالًا`;
+}
+const receiptsRequested: Copy<'receipts-requested'> = {
+  ar: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'ar');
+    return {
+      subject: `${accountantName} يطلب ${arReceipts(count)} لـ${label}`,
+      preheader: 'أضف صورة لكل مصروف بلا إيصال وسيراها.',
+      headline: `${accountantName} يطلب إيصالات`,
+      intro: [[`يطلب ${accountantName} ${arReceipts(count)} لفترة ${label} في ملف «${profileName}».`], ...(note ? [[`«${note}»`]] : []), ['أضف صورة لكل مصروف بلا إيصال وسيراها.']],
+      details: [
+        { label: 'الفترة', value: label },
+        { label: 'المطلوب', value: String(count) },
+      ],
+      action: { label: 'افتح الإيصالات', href: link },
+      optOut: categoryOptOut('ar', offLink),
+    };
+  },
+  en: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'en');
+    const receipts = count === 1 ? '1 receipt' : `${count} receipts`;
+    return {
+      subject: `${accountantName} asks for ${receipts} for ${label}`,
+      preheader: 'Add a photo to each expense without a receipt and they’ll see it.',
+      headline: `${accountantName} asks for receipts`,
+      intro: [[`${accountantName} asks for ${receipts} for ${label} on “${profileName}”.`], ...(note ? [[`“${note}”`]] : []), ['Add a photo to each expense without a receipt and they’ll see it.']],
+      details: [
+        { label: 'Period', value: label },
+        { label: 'Asked for', value: String(count) },
+      ],
+      action: { label: 'Open the receipts', href: link },
+      optOut: categoryOptOut('en', offLink),
+    };
+  },
+  he: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'he');
+    const receipts = count === 1 ? 'קבלה אחת' : `${count} קבלות`;
+    return {
+      subject: `${accountantName} מבקש ${receipts} עבור ${label}`,
+      preheader: 'ניתן להוסיף תמונה לכל הוצאה ללא קבלה.',
+      headline: `${accountantName} מבקש קבלות`,
+      intro: [[`${accountantName} מבקש ${receipts} עבור ${label} בפרופיל «${profileName}».`], ...(note ? [[`«${note}»`]] : []), ['ניתן להוסיף תמונה לכל הוצאה ללא קבלה.']],
+      details: [
+        { label: 'תקופה', value: label },
+        { label: 'מבוקשות', value: String(count) },
+      ],
+      action: { label: 'פתיחת הקבלות', href: link },
+      optOut: categoryOptOut('he', offLink),
+    };
+  },
+};
+
+/**
+ * MUT-612 (epic MUT-601, ADR-384): the owner hears once when their accountant accepts. Who, which profile, that the access is
+ * read-only and where to remove it; one button to Sharing. The accountant's name is fine in a mail, never on a lock screen.
+ * Deck: `mailPrefs.accepted.subject` (MUT-602). The footer is the accountant-notices category's own way out.
+ */
+const accountantAccepted: Copy<'accountant-accepted'> = {
+  ar: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `قبل ${accountantName} الدعوة`,
+    preheader: 'يطّلع على الملف دون تعديل.',
+    headline: `قبل ${accountantName} دعوتك`,
+    intro: [
+      [`قبل ${accountantName} دعوتك إلى ملف «${profileName}».`],
+      ['يطّلع على هذا الملف دون تعديل، ويمكنك إلغاء الوصول من «المشاركة».'],
+    ],
+    details: [{ label: 'الملف', value: profileName }],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} accepted your invite`,
+    preheader: 'They see this profile read-only.',
+    headline: `${accountantName} accepted your invite`,
+    intro: [
+      [`${accountantName} accepted your invite to “${profileName}”.`],
+      ['They see this profile read-only. You can remove access in Sharing.'],
+    ],
+    details: [{ label: 'Profile', value: profileName }],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} אישר את ההזמנה`,
+    preheader: 'לקריאה בלבד.',
+    headline: `${accountantName} אישר את ההזמנה`,
+    intro: [
+      [`${accountantName} אישר את ההזמנה לפרופיל «${profileName}».`],
+      ['הוא רואה את הפרופיל לקריאה בלבד. ניתן להסיר את הגישה ב"שיתוף".'],
+    ],
+    details: [{ label: 'פרופיל', value: profileName }],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 
@@ -1101,7 +1340,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
       outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
-      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Account.' },
+      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Notifications.' },
     };
   },
   ar: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1131,7 +1370,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
-      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الحساب.' },
+      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الإشعارات.' },
     };
   },
   he: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1161,7 +1400,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
       outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
-      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "חשבון".' },
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "התראות".' },
     };
   },
 };
@@ -1387,6 +1626,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
 
 /** MUT-782: the period in words: a month, two months, or the year (Levantine month names in Arabic, ADR-253). */
 function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], locale: UserLocale): string {
+  // MUT-613: `period-ready` carries the same period shape
   if (period.kind === 'YEARLY') return String(period.year);
   if (period.kind === 'MONTHLY') return monthName({ year: period.year, month: period.firstMonth }, locale, true);
   return `${monthName({ year: period.year, month: period.firstMonth }, locale, false)} – ${monthName({ year: period.year, month: period.lastMonth }, locale, true)}`;
@@ -1449,6 +1689,126 @@ const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
   }),
 };
 
+/**
+ * MUT-1072 (epic MUT-1067): confirm an address for receipts by email (copy deck §9.1). Who added it, the profile its
+ * forwards file into, how long the link works.
+ */
+const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
+  ar: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `أكِّد ${email} لإيصالات متابعة`,
+    preheader: `الرابط صالح ${hours} ساعة.`,
+    headline: 'أكِّد هذا العنوان',
+    intro: [[`أضاف ${ownerName} هذا العنوان لإرسال الإيصالات إلى «${profileName}».`]],
+    details: [{ label: 'الملف', value: profileName }],
+    action: { label: 'أكِّد العنوان', href: link },
+    outro: [[`الرابط صالح ${hours} ساعة. إن لم يكن هذا طلبك، تجاهل هذه الرسالة.`]],
+  }),
+  en: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `Confirm ${email} for MTB3A receipts`,
+    preheader: `The link works for ${hours} hours.`,
+    headline: 'Confirm this address',
+    intro: [[`${ownerName} added this address to send receipts to ${profileName}.`]],
+    details: [{ label: 'Profile', value: profileName }],
+    action: { label: 'Confirm address', href: link },
+    outro: [[`The link works for ${hours} hours. Not you? Ignore this email.`]],
+  }),
+  he: ({ ownerName, email, profileName, link, hours }) => ({
+    subject: `אישור ${email} לקבלות ב-MTB3A`,
+    preheader: `הקישור בתוקף ${hours} שעות.`,
+    headline: 'אישור הכתובת',
+    intro: [[`${ownerName} הוסיפו את הכתובת הזו לשליחת קבלות אל «${profileName}».`]],
+    details: [{ label: 'פרופיל', value: profileName }],
+    action: { label: 'אישור הכתובת', href: link },
+    outro: [[`הקישור בתוקף ${hours} שעות. לא ביקשתם? אפשר להתעלם מהמייל.`]],
+  }),
+};
+
+/**
+ * MUT-1002 (copy deck MUT-602, `checkin.mail.*`): the opt-in daily check-in. No amount, no client, no count: one
+ * question and the way to log. Hebrew follows the deck's meaning (the deck is ar/en; the portal speaks Hebrew too).
+ */
+const CHECKIN_SUBJECT = {
+  en: { 1: 'Anything to log from today?', 2: 'Paid for anything for work today?', 3: 'A minute for today’s books' },
+  ar: { 1: 'شيء للتسجيل من اليوم؟', 2: 'دفعت شيئًا للعمل اليوم؟', 3: 'دقيقة لدفاتر اليوم' },
+  he: { 1: 'יש משהו לרשום מהיום?', 2: 'שילמתם היום על משהו לעבודה?', 3: 'דקה לספרים של היום' },
+} as const;
+const dailyCheckin: Copy<'daily-checkin'> = {
+  en: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.en[variant],
+    preheader: 'Log today’s expense while the receipt is at hand.',
+    headline: CHECKIN_SUBJECT.en[variant],
+    intro: [['Log today’s expense while the receipt is at hand.']],
+    action: { label: 'Log an expense', href: link },
+    optOut: { text: 'Don’t want this daily email?', label: 'Turn it off.', href: offLink, after: 'Emails about your account still reach you.' },
+  }),
+  ar: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.ar[variant],
+    preheader: 'سجّل مصروف اليوم والإيصال بين يديك.',
+    headline: CHECKIN_SUBJECT.ar[variant],
+    intro: [['سجّل مصروف اليوم والإيصال بين يديك.']],
+    action: { label: 'سجّل مصروفًا', href: link },
+    optOut: { text: 'لا تريد هذه الرسالة اليومية؟', label: 'أوقفها.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
+  }),
+  he: ({ variant, link, offLink }) => ({
+    subject: CHECKIN_SUBJECT.he[variant],
+    preheader: 'רשמו את ההוצאה של היום כשהקבלה עוד ביד.',
+    headline: CHECKIN_SUBJECT.he[variant],
+    intro: [['רשמו את ההוצאה של היום כשהקבלה עוד ביד.']],
+    action: { label: 'רישום הוצאה', href: link },
+    optOut: { text: 'לא רוצים את המייל היומי?', label: 'כיבוי.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
+  }),
+};
+
+/** MUT-1073 (copy deck §9.4): a forwarded email waits over this month's cap. Hold, never "not filed" (Basel). */
+const receiptEmailCapReached: Copy<'receipt-email-cap-reached'> = {
+  ar: ({ used, cap, month, until, plansLink }) => ({
+    subject: `اكتمل حدّ الإيصالات بالبريد لشهر ${monthName(month, 'ar', true)}`,
+    preheader: `${used} من ${cap}.`,
+    headline: 'اكتمل حدّ هذا الشهر',
+    intro: [[`${used} من ${cap}. ما تُعيد توجيهه الآن ينتظر حتى ${mailDay(until, 'ar')}.`]],
+    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+  }),
+  en: ({ used, cap, month, until, plansLink }) => ({
+    subject: `Receipts by email: ${monthName(month, 'en', true)}'s limit is reached`,
+    preheader: `${used} of ${cap}.`,
+    headline: "This month's limit is reached",
+    intro: [[`${used} of ${cap}. What you forward now waits until ${mailDay(until, 'en')}.`]],
+    action: { label: 'See plans', href: plansLink },
+  }),
+  he: ({ used, cap, month, until, plansLink }) => ({
+    subject: `קבלות במייל: המכסה של ${monthName(month, 'he', true)} נוצלה`,
+    preheader: `${used} מתוך ${cap}.`,
+    headline: 'המכסה החודשית נוצלה',
+    intro: [[`${used} מתוך ${cap}. מה שיועבר עכשיו ימתין עד ${mailDay(until, 'he')}.`]],
+    action: { label: 'צפייה במסלולים', href: plansLink },
+  }),
+};
+
+/** MUT-1073 (copy deck §9.5): a forwarded email from an account with no paid plan. */
+const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
+  ar: ({ plansLink }) => ({
+    subject: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
+    preheader: 'لم تُضَف الرسالة التي أعدت توجيهها.',
+    headline: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
+    intro: [['لم تُضَف الرسالة التي أعدت توجيهها.']],
+    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+  }),
+  en: ({ plansLink }) => ({
+    subject: 'Receipts by email is on paid plans',
+    preheader: "The email you forwarded wasn't added.",
+    headline: 'Receipts by email is on paid plans',
+    intro: [["The email you forwarded wasn't added."]],
+    action: { label: 'See plans', href: plansLink },
+  }),
+  he: ({ plansLink }) => ({
+    subject: 'קבלות במייל זמינות במסלולים בתשלום',
+    preheader: 'המייל שהועבר לא נוסף.',
+    headline: 'קבלות במייל זמינות במסלולים בתשלום',
+    intro: [['המייל שהועבר לא נוסף.']],
+    action: { label: 'צפייה במסלולים', href: plansLink },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1469,6 +1829,9 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
   'accountant-invite': accountantInvite,
+  'firm-invite': firmInvite,
+  'owner-invite': ownerInvite,
+  'owner-invite-accepted': ownerInviteAccepted,
   'sign-in-code': signInCode,
   'two-factor-code': twoFactorCode,
   'two-factor-changed': twoFactorChanged,
@@ -1479,5 +1842,12 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'customer-setup-cancelled': customerSetupCancelled,
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
+  'period-ready': periodReady,
+  'receipts-requested': receiptsRequested,
+  'accountant-accepted': accountantAccepted,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
+  'receipt-sender-verify': receiptSenderVerify,
+  'daily-checkin': dailyCheckin,
+  'receipt-email-cap-reached': receiptEmailCapReached,
+  'receipt-email-no-plan': receiptEmailNoPlan,
 };

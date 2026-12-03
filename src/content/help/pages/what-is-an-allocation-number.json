@@ -3,7 +3,11 @@
   "type": "explainer",
   "cluster": "allocation",
   "status": "draft",
-  "languages": ["ar", "en", "he"],
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
   "title": {
     "ar": "ما هو رقم التخصيص للفاتورة الضريبية؟",
     "en": "What is an allocation number?",
@@ -20,7 +24,14 @@
     "he": "מספר הקצאה הוא מספר בן תשע ספרות שרשות המסים מקצה לחשבונית מס. הקונה זקוק לו כדי לנכות את מס התשומות בגין החשבונית."
   },
   "blocks": [
-    { "kind": "h2", "text": { "ar": "ماذا يعني", "en": "What it means", "he": "מה משמעותו" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ماذا يعني",
+        "en": "What it means",
+        "he": "מה משמעותו"
+      }
+    },
     {
       "kind": "list",
       "items": [
@@ -41,7 +52,14 @@
         }
       ]
     },
-    { "kind": "h2", "text": { "ar": "كيف تحصل عليه", "en": "How you get it", "he": "איך מקבלים אותו" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "كيف تحصل عليه",
+        "en": "How you get it",
+        "he": "איך מקבלים אותו"
+      }
+    },
     {
       "kind": "list",
       "items": [
@@ -56,15 +74,39 @@
           "he": "אם הפרופיל אינו מחובר, יש לבקש את המספר באתר רשות המסים ולהזין אותו בחשבונית לפני ההוצאה."
         }
       ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "مصدر المعلومة",
+        "en": "Source",
+        "he": "ברשות המסים"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "صفحة سلطة الضرائب: «طلب رقم تخصيص لفاتورة ضريبية». الصياغة الملزمة هي ما تنشره السلطة، ويسود النص العبري عند الاختلاف.",
+        "en": "The Tax Authority's page \"Request an allocation number for a tax invoice\". What the Authority publishes is binding, and the Hebrew text prevails where they differ.",
+        "he": "המודל של רשות המסים נקרא «חשבוניות ישראל». הנוסח המחייב הוא זה שהרשות מפרסמת, וכשיש הבדל גובר הנוסח העברי."
+      }
     }
   ],
   "sources": [
     {
       "url": "https://www.gov.il/he/departments/israel_tax_authority",
-      "label": { "ar": "صفحة سلطة الضرائب", "en": "The Tax Authority's page", "he": "אתר רשות המסים" },
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
       "authority": "tax-authority"
     }
   ],
   "citesRule": true,
-  "related": ["allocation-number-when-required", "tax-authority", "allocation-number-not-issued"]
+  "related": [
+    "allocation-number-when-required",
+    "tax-authority",
+    "allocation-number-not-issued"
+  ]
 }

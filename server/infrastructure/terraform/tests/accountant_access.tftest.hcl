@@ -33,6 +33,10 @@ run "defaults_turn_the_three_switches_on_and_leave_the_plan_dormant" {
     error_message = "By default the service gets ACCOUNTANT_ACCESS=true, exactly once (MUT-577/579)."
   }
   assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "OWNER_INVITES"]) == 0
+    error_message = "By default co-owner invites stay off: no OWNER_INVITES (MUT-1098, on with the release of MUT-1099/1100)."
+  }
+  assert {
     condition     = [for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "SHARE_LINKS"] == ["true"]
     error_message = "By default the service gets SHARE_LINKS=true, exactly once."
   }

@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Co-owners Wireframes</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--muted:#746C86;
+  --primary:#795DBA;--primary-h:#5E439E;--on-primary:#FDF8F0;--focus:#866EC5;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--rose-s:#D16B7A;
+  --peach:#FED4B9;--peach-ink:#723300;--butter:#F6E8B3;--butter-ink:#67450A;
+  --danger:#B23A4C;--scrim:rgba(34,27,45,.35);
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;
+  --spring:cubic-bezier(.32,.72,0,1);--toggle:350ms;--press:120ms;
+  --font:"ThmanyahSans","IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Tahoma,sans-serif;
+  --font-d:"ThmanyahSerifDisplay","Noto Naskh Arabic",Georgia,serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--rose-s:#E58491;
+  --peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--danger:#E58491;--scrim:rgba(0,0,0,.5);}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--rose-s:#E58491;
+  --peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--danger:#E58491;--scrim:rgba(0,0,0,.5);}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font:16px/1.6 var(--font);overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.press{transition:transform var(--press) ease-out}.press:active{transform:scale(.96)}
+/* controls */
+.bar{position:sticky;top:0;z-index:50;background:color-mix(in oklab,var(--surface) 88%,transparent);backdrop-filter:blur(16px) saturate(160%);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.bar h1{font:700 17px/1.2 var(--font-d);margin:0;margin-inline-end:8px}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:999px;font-size:13px;color:var(--ink2);min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.lbl{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 0}
+.chip{border:1px dashed var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--ink2);min-height:30px}
+.chip[aria-pressed="true"]{border-style:solid;border-color:var(--primary);color:var(--primary-h)}
+.thesis{padding:10px 16px 0;font-size:14px;color:var(--ink2);max-width:1200px}
+.thesis b{color:var(--ink)}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:0 8px;font-size:12px;margin-inline-start:6px}
+.stage{display:flex;gap:20px;padding:16px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--muted);margin:0 0 6px}
+.col-portal{flex:1 1 640px;min-width:0}
+.col-phone{flex:0 0 390px;max-width:100%}
+/* portal */
+.portal{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;background:var(--canvas);height:720px;display:flex;flex-direction:column;position:relative}
+.ptop{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font:700 18px var(--font-d);color:var(--primary-h)}
+.switcher{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;background:var(--surface)}
+.pbody{flex:1;display:flex;min-height:0;position:relative}
+.side{width:200px;border-inline-end:1px solid var(--line);padding:12px 8px;background:var(--surface);flex-shrink:0}
+.side a{display:block;padding:8px 12px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:14px}
+.side a.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.pmain{flex:1;padding:24px;overflow:auto;min-width:0}
+.pmain h2{font:700 24px/1.3 var(--font-d);margin:0 0 16px}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:min(440px,100%);background:var(--surface);border-inline-start:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.12);padding:20px;overflow:auto}
+.drawer h3{margin:0 0 12px;font:700 20px var(--font-d)}
+.dim{position:absolute;inset:0;background:var(--scrim)}
+@media (max-width:900px){.side{display:none}}
+@media (max-width:640px){.portal{height:auto;min-height:640px}.drawer{position:relative;width:100%;box-shadow:none;border:0}.dim{display:none}.pbody{flex-direction:column}}
+/* shared bits */
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.field span{font-size:13px;color:var(--ink2)}
+.input{border:1px solid var(--line);background:var(--field);border-radius:var(--r-sm);padding:10px 12px;font:inherit;color:var(--ink);width:100%;min-height:44px}
+.input.err{border-color:var(--danger)}
+.hint{font-size:13px;color:var(--muted)}
+.errt{font-size:13px;color:var(--danger);margin-top:4px}
+.btn{border:0;border-radius:var(--r-sm);padding:10px 16px;min-height:44px;font-weight:600;font-size:15px}
+.btn-p{background:var(--primary-h);color:var(--on-primary)}
+:root[data-theme="dark"] .btn-p{background:var(--primary)}
+.btn-s{background:var(--field);color:var(--ink)}
+.btn-d{background:var(--danger);color:#fff}
+.btn-l{background:none;color:var(--primary-h);padding:6px 4px;min-height:36px;font-weight:600}
+.btn-ld{background:none;color:var(--danger);padding:6px 4px;min-height:36px;font-weight:600}
+.btn[disabled],.btn-l[disabled],.btn-ld[disabled]{opacity:.45;cursor:not-allowed}
+.block{display:block;width:100%}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sect{margin-top:20px}
+.sect h4{font-size:13px;color:var(--ink2);margin:0 0 8px;font-weight:600;letter-spacing:.01em}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);min-height:56px;animation:enter var(--toggle) var(--spring)}
+.item:first-child{border-top:0}
+.item.muted{opacity:.7}
+.item .tx{flex:1;min-width:0}
+.item .nm{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .sub{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12px;border-radius:999px;padding:1px 8px;background:var(--lav);color:var(--lav-ink);margin-inline-start:6px;font-weight:500}
+.tag.y{background:var(--field);color:var(--ink2)}
+.tag.p{background:var(--butter);color:var(--butter-ink)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;flex-shrink:0}
+.av.lav{background:var(--lav);color:var(--lav-ink)}.av.mint{background:var(--mint);color:var(--mint-ink)}.av.peach{background:var(--peach);color:var(--peach-ink)}.av.rose{background:var(--rose);color:var(--rose-ink)}
+.av.dash{background:none;border:1.5px dashed var(--muted);color:var(--muted)}
+.confirm{border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:14px;margin:8px 0;animation:enter var(--toggle) var(--spring)}
+.confirm h5{margin:0 0 4px;font-size:16px}
+.confirm p{margin:0 0 10px;font-size:14px;color:var(--ink2)}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-card);padding:16px}
+.card.hl{border-color:var(--primary);background:color-mix(in oklab,var(--lav) 40%,var(--surface))}
+.status{font-size:13px;color:var(--ink2);display:flex;gap:6px;align-items:center;padding:6px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--rose-s)}
+.toast{position:absolute;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:90%;background:var(--ink);color:var(--canvas);border-radius:12px;padding:10px 16px;font-size:14px;z-index:20;animation:enter var(--toggle) var(--spring)}
+.art{border:1.5px dashed var(--primary);border-radius:var(--r-card);display:grid;place-items:center;text-align:center;color:var(--primary-h);font-size:12px;padding:12px;background:color-mix(in oklab,var(--lav) 30%,transparent)}
+.ltr{direction:ltr;unicode-bidi:isolate}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition-duration:1ms!important}}
+/* two-panel accept */
+.two{display:flex;flex:1;min-height:0}
+.two .ctx{flex:1;background:color-mix(in oklab,var(--lav) 45%,var(--canvas));display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:32px;text-align:center}
+.two .form{width:min(440px,100%);padding:40px 32px;display:flex;flex-direction:column;justify-content:center;gap:12px;background:var(--surface)}
+.two h2{font:700 24px/1.3 var(--font-d);margin:0}
+.lead{color:var(--ink2);margin:0}
+@media (max-width:640px){.two{flex-direction:column}.two .ctx{padding:20px}}
+/* phone */
+.phone{width:390px;max-width:100%;height:844px;border:10px solid #1d1726;border-radius:54px;background:var(--canvas);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{height:47px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 28px 6px;font-size:14px;font-weight:600;direction:ltr}
+.nav{display:flex;align-items:center;gap:6px;padding:4px 12px 8px;min-height:44px}
+.nav .back{border:0;background:none;color:var(--primary-h);font-size:16px;padding:6px;min-height:44px}
+.nav .tt{flex:1;text-align:center;font-weight:600;font-size:17px;margin-inline-end:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pscroll{flex:1;overflow:auto;padding:0 16px 24px}
+.large{font:700 30px/1.25 var(--font-d);margin:4px 0 12px}
+.grp{font-size:13px;color:var(--muted);margin:18px 4px 6px}
+.cell{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--line);min-height:48px;background:var(--surface)}
+.cell:first-child{border-top:0}
+.cells{border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line)}
+.cell .v{color:var(--muted)}
+.chev{color:var(--muted)}[dir="rtl"] .chev{display:inline-block;transform:scaleX(-1)}
+.sheetwrap{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:10;animation:fade 200ms}
+.sheet{background:var(--surface);width:100%;border-radius:24px 24px 0 0;padding:8px 20px 28px;animation:up 420ms var(--spring)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.sheet h5{font-size:18px;margin:0 0 6px}
+.sheet p{margin:0 0 12px;color:var(--ink2);font-size:15px}
+.sheet .btn{width:100%;margin-top:8px}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}}
+.home-ind{height:5px;width:134px;background:var(--ink);opacity:.8;border-radius:3px;margin:8px auto}
+.capture{flex:1;display:flex;flex-direction:column;padding:0 16px}
+.chiprow{display:flex;justify-content:space-between;align-items:center;padding:4px 0 8px}
+.pchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;min-height:40px}
+.stack{display:inline-flex;border:0;background:none;padding:4px;min-height:44px;align-items:center}
+.stack .av{width:30px;height:30px;font-size:13px;border:2px solid var(--canvas);margin-inline-start:-8px}
+.stack .av:first-child{margin-inline-start:0}
+.amount{font:500 52px var(--font);text-align:center;margin:40px 0 8px;font-variant-numeric:tabular-nums;direction:ltr}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto;padding-bottom:8px;direction:ltr}
+.keypad span{background:var(--surface);border-radius:16px;height:56px;display:grid;place-items:center;font-size:24px}
+.kind{display:flex;gap:8px;justify-content:center}
+.kind span{padding:6px 16px;border-radius:999px;background:var(--field);font-size:14px}.kind span.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.pop{position:absolute;top:60px;inset-inline-start:200px;width:min(380px,90%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 18px 50px rgba(0,0,0,.18);padding:16px;z-index:5;animation:enter 300ms var(--spring);transform-origin:top}
+@media (max-width:900px){.pop{inset-inline-start:16px}}
+.entries{list-style:none;padding:0;margin:0}
+.entries li{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.welcome{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;padding:24px}
+.welcome h2{font:700 28px/1.3 var(--font-d);margin:0}
+.note{max-width:1200px;margin:0 16px 24px;font-size:13px;color:var(--muted)}
+.note code{font-size:12px}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="chips" id="chips"></div>
+<p class="thesis" id="thesis"></p>
+<div class="stage">
+  <div class="col-portal"><p class="cap" id="capP"></p><div id="portal"></div></div>
+  <div class="col-phone"><p class="cap" id="capM"></p><div id="phone"></div></div>
+</div>
+<p class="note" id="note"></p>
+<script>
+const T={
+ profile:['مكتب الأفق للهندسة','Al-Ofoq Engineering Office'],personal:['شخصي','Personal'],
+ owners:['المالكون','Owners'],main:['المالك الرئيسي','Main owner'],you:['أنت','You'],solo:['أنت المالك الوحيد لهذا الملف.','Only you own this profile.'],
+ invite:['دعوة شريك','Invite a partner'],emailLabel:['البريد الإلكتروني للشريك','Partner’s email'],send:['إرسال الدعوة','Send invitation'],
+ sent:['أُرسلت الدعوة إلى {e}','Invitation sent to {e}'],pending:['بانتظار القبول · تنتهي {d}','Pending · ends {d}'],
+ seats:['{n} من 3 مالكين','{n} of 3 owners'],cancelInv:['إلغاء الدعوة','Cancel invitation'],cancelTitle:['إلغاء الدعوة المرسلة إلى {e}؟','Cancel the invitation to {e}?'],
+ keep:['إبقاء','Keep'],cancelled:['أُلغيت الدعوة','Invitation cancelled'],declinedRow:['رفض الدعوة','Declined'],endedRow:['انتهت في {d}','Ended {d}'],
+ inviteAgain:['دعوة مجددًا','Invite again'],dismiss:['إخفاء','Dismiss'],
+ errEmail:['أدخل بريدًا إلكترونيًا صحيحًا.','Enter a valid email.'],errSelf:['هذا عنوانك أنت.','That’s your own address.'],
+ errOwner:['{e} من مالكي هذا الملف.','{e} already owns this profile.'],errInvited:['لهذا العنوان دعوة قائمة.','This address already has an invitation.'],
+ offline:['يحتاج إلى اتصال','Needs a connection'],
+ remove:['إزالة','Remove'],removeTitle:['إزالة {n}؟','Remove {n}?'],removeBody:['سيُزال وصول {n} إلى {p}، وتبقى السجلات كما هي.','{n} loses access to {p}. What they recorded stays.'],
+ removeConfirm:['إزالة {n}','Remove {n}'],removed:['أُزيل {n} من {p}','{n} removed from {p}'],hoEnds:['ينتهي طلب نقل الملكية.','The handover request ends.'],
+ handover:['نقل الملكية','Hand over'],choose:['إلى من؟','To whom?'],hoTitle:['نقل ملكية «{p}» إلى {n}؟','Hand over {p} to {n}?'],
+ hoFact1:['يصبح {n} المالك الرئيسي.','{n} becomes the main owner.'],hoFact2:['تنتقل الفوترة إلى {n}.','Billing moves to {n}.'],
+ hoConfirm:['نقل الملكية إلى {n}','Hand over to {n}'],hoDone:['{n} هو المالك الرئيسي الآن','{n} is now the main owner'],
+ hoWaiting:['نقل الملكية إلى {n}','Handover to {n}'],hoWaitSub:['بانتظار القبول · ينتهي {d}','Waiting · ends {d}'],hoCancel:['إلغاء الطلب','Cancel request'],
+ hoDeclined:['رفض {n} نقل الملكية','{n} declined the handover'],hoCancelled:['أُلغي طلب نقل الملكية','Handover request cancelled'],hoSent:['أُرسل الطلب إلى {n}','Request sent to {n}'],
+ takeTitle:['يطلب {n} نقل ملكية «{p}» إليك','{n} asks you to take over {p}'],takeFact:['تنتقل الفوترة إليك.','Billing moves to you.'],
+ takeAccept:['قبول نقل الملكية','Take over'],decline:['رفض','Decline'],planLimit:['يتسع برنامج اشتراكك لـ {k} أنشطة تجارية.','Your plan has room for {k} businesses.'],
+ plans:['برامج الاشتراك','Plans'],planLimitA:['لا يتسع برنامج اشتراك {n} لنشاط تجاري آخر.','{n}’s plan has no room for another business.'],
+ leave:['مغادرة','Leave'],leaveTitle:['مغادرة «{p}»؟','Leave {p}?'],leaveBody:['لن يعود لك وصول إلى {p}، وتبقى سجلاتك كما هي.','You’ll lose access to {p}. What you recorded stays.'],
+ leaveConfirm:['مغادرة «{p}»','Leave {p}'],left:['غادرت «{p}»','You left {p}'],
+ invited:['دعاك {n} إلى «{p}»','{n} invited you to {p}'],forAddr:['الدعوة لـ {e} · تنتهي {d}','For {e} · ends {d}'],
+ signIn:['تسجيل الدخول للقبول','Sign in to accept'],create:['إنشاء حساب','Create an account'],createJoin:['إنشاء الحساب والانضمام','Create account and join'],
+ joinTitle:['الانضمام إلى «{p}»؟','Join {p}?'],signedAs:['أنت مسجّل باسم {e}.','Signed in as {e}.'],accept:['قبول','Accept'],
+ joined:['أصبحت من مالكي «{p}»','You now co-own {p}'],declined:['رُفضت الدعوة','Invitation declined'],
+ mmTitle:['أُرسلت هذه الدعوة إلى بريد آخر','This invitation was sent to another address'],mmBody:['أُرسلت إلى {m}، وأنت مسجّل باسم {e}.','Sent to {m}. You’re signed in as {e}.'],
+ signOut:['تسجيل الخروج والدخول بحساب آخر','Sign out and use another account'],back:['العودة إلى «متابعة»','Back to MTB3A'],
+ unsent:['{k} إدخالات لم تُرسل بعد','{k} entries haven’t been sent yet'],
+ already:['أنت من مالكي «{p}»','You already own {p}'],open:['فتح «{p}»','Open {p}'],endedT:['انتهت هذه الدعوة','This invitation has ended'],
+ goneT:['هذه الدعوة لم تعد متاحة','This invitation is no longer available'],goneBody:['اطلب دعوة جديدة من {n}.','Ask {n} for a new one.'],
+ unreach:['تعذّر فتح الدعوة.','Couldn’t open the invitation.'],retry:['حاول مجددًا','Try again'],signInHeader:['دعوة إلى «{p}»','Invitation to {p}'],
+ name:['الاسم','Name'],password:['كلمة المرور','Password'],terms:['أوافق على الشروط','I agree to the terms'],emailF:['البريد الإلكتروني','Email'],cont:['متابعة','Continue'],
+ cancel:['إلغاء','Cancel'],home:['الرئيسية','Home'],owed:['المستحق','Owed'],income:['الدخل','Income'],expenses:['المصروفات','Expenses'],reports:['التقارير','Reports'],
+ profiles:['الملفات','Profiles'],partners:['الشركاء','Partners'],sharing:['المشاركة','Sharing'],settings:['الإعدادات','Settings'],account:['الحساب','Account'],
+ type:['النوع','Type'],business:['تجاري','Business'],currency:['العملة','Currency'],shekel:['شيكل ₪','Shekel ₪'],save:['حفظ','Save'],
+ recent:['آخر ما سُجّل','Recently recorded'],expense:['مصروف','Expense'],incomeK:['دخل','Income'],ownership:['الملكية','Ownership'],
+ e1:['إسمنت وحديد · مواد البناء','Cement and steel · Materials'],e2:['دفعة · بلدية رام الله','Payment · Ramallah Municipality'],e3:['ترخيص برنامج التصميم','Design software licence'],
+ statusLbl:['الحالة','Status'],person:['الشخص','Person'],
+ checking:['جارٍ التحقق…','Checking…'],peopleOf:['شركاء «{p}»','Partners of {p}'],
+};
+const PEOPLE={
+ samer:{n:['سامر حداد','Samer Haddad'],e:'samer@alofoq-eng.com',i:['س','S'],c:'lav'},
+ reem:{n:['ريم خوري','Reem Khoury'],e:'reem.khoury@gmail.com',i:['ر','R'],c:'mint'},
+ nader:{n:['نادر سلامة','Nader Salameh'],e:'nader.salameh@outlook.com',i:['ن','N'],c:'peach'},
+ lina:{n:['لينا عوض','Lina Awad'],e:'lina.awad@gmail.com',i:['ل','L'],c:'rose'},
+};
+const DATES={end:['17 كانون الأول','17 Dec'],ended:['28 تشرين الثاني','28 Nov'],ho:['17 كانون الأول','17 Dec']};
+const ALTS={
+ A:{ar:'<b>A · المالكون، في مكانهم.</b> كل ما يخص الملكية يبقى في قسم «المالكون» الذي يعرفه الناس؛ تُفتح الإجراءات في مكانها تحت ما تخصه.',
+    en:'<b>A · Owners, in place.</b> Everything about who owns the business stays in the Owners section people already know; actions open in place under what they act on.',rec:true,
+    learns:'Wafeq users list · MUT-373 Owners (DR1–DR14)'},
+ B:{ar:'<b>B · صفحة للشركاء.</b> لكل نشاط تجاري صفحة «الشركاء» بعدد المقاعد وحقل دعوة دائم وبطاقة للملكية، مثل شاشة وصول المحاسب.',
+    en:'<b>B · A Partners place.</b> Each business gets its own Partners page with the seat count, a standing invite field and an Ownership card, like Accountant access.',
+    learns:'QuickBooks Manage users · MUT-563 Accountant access'},
+ C:{ar:'<b>C · الشركاء عند مبدّل الملف.</b> صور الشركاء ظاهرة حيث يُستخدم النشاط: بجانب اسم الملف في الالتقاط وأعلى البوابة، وتفتح ورقة الأشخاص؛ والقبول لحظة ترحيب.',
+    en:'<b>C · People at the switcher.</b> Partners are visible where the business is used: an avatar stack beside the profile name on Capture and the portal top bar opens a people sheet; accepting is a welcome moment.',
+    learns:'Notion / 1Password avatars · Wave “Join”'},
+};
+const S0=()=>({owners:['samer','reem'],main:'samer',pending:[],ended:[],handover:null,inviteOpen:false,inviteErr:null,confirm:null,
+  inv:'signedOut',joined:false,planLimitOn:false,takeRefused:false,left:false,toast:null,phoneScreen:'profile',peopleOpen:false,sending:false});
+let S=Object.assign({alt:'A',lang:'ar',theme:'light',who:'samer',q2:'B',offline:false},S0());
+const L=()=>S.lang==='ar'?0:1;
+function t(k,v={}){let s=(T[k]||[k,k])[L()];for(const[a,b]of Object.entries(v))s=s.split('{'+a+'}').join(b);return s}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nm=id=>PEOPLE[id].n[L()];
+const em=id=>`<bdi class="ltr">${PEOPLE[id].e}</bdi>`;
+const av=(id,cls='')=>`<span class="av ${PEOPLE[id].c} ${cls}" aria-hidden="true">${PEOPLE[id].i[L()]}</span>`;
+const P=()=>t('profile');
+const d=k=>DATES[k][L()];
+const isMain=()=>S.main===S.who;
+const seats=()=>S.owners.length+S.pending.length;
+const full=()=>seats()>=3;
+const off=surface=>surface==='m'&&S.offline;
+const dis=surface=>off(surface)?'disabled':'';
+let toastTimer;
+function toast(msg){S.toast=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{S.toast=null;render()},2600)}
+
+/* ---------- owners list (shared by A/B/C) ---------- */
+function ownersBlock(sf){
+  const me=S.who, main=isMain();
+  let h='';
+  if(S.handover&&S.handover.to===me&&S.handover.status==='waiting'&&S.q2==='B') h+=takeoverCard(sf);
+  let rows='';
+  if(S.owners.length===1&&main) rows+=`<li class="item"><span class="tx hint">${t('solo')}</span></li>`;
+  for(const id of S.owners){
+    const tags=(id===S.main?`<span class="tag">${t('main')}</span>`:'')+(id===me?`<span class="tag y">${t('you')}</span>`:'');
+    const canRm=main&&id!==me;
+    rows+=`<li class="item">${av(id)}<span class="tx"><div class="nm">${nm(id)}${tags}</div><div class="sub">${em(id)}</div></span>
+      ${canRm?`<button class="btn-ld press" ${dis(sf)} data-act="askRemove" data-id="${id}" aria-label="${t('removeConfirm',{n:nm(id)})}">${t('remove')}</button>`:''}</li>`;
+    if(sf==='p'&&S.confirm&&S.confirm.kind==='remove'&&S.confirm.id===id) rows+=`<li style="padding:0 12px">${confirmBox('remove')}</li>`;
+  }
+  for(const id of S.pending){
+    rows+=`<li class="item">${av(id,'dash')}<span class="tx"><div class="nm"><bdi class="ltr">${PEOPLE[id].e}</bdi></div><div class="sub">${t('pending',{d:d('end')})}</div></span>
+      ${main?`<button class="btn-ld press" ${dis(sf)} data-act="askCancel" data-id="${id}">${t('cancelInv')}</button>`:''}</li>`;
+    if(sf==='p'&&S.confirm&&S.confirm.kind==='cancel'&&S.confirm.id===id) rows+=`<li style="padding:0 12px">${confirmBox('cancel')}</li>`;
+  }
+  if(main) for(const r of S.ended){
+    rows+=`<li class="item muted">${av(r.id,'dash')}<span class="tx"><div class="nm"><bdi class="ltr">${PEOPLE[r.id].e}</bdi></div><div class="sub">${r.kind==='declined'?t('declinedRow'):t('endedRow',{d:d('ended')})}</div></span>
+      <span class="row-actions">${!full()?`<button class="btn-l press" ${dis(sf)} data-act="again" data-id="${r.id}">${t('inviteAgain')}</button>`:''}<button class="btn-l press" data-act="dismiss" data-id="${r.id}">${t('dismiss')}</button></span></li>`;
+  }
+  if(main&&S.handover){
+    const hv=S.handover;
+    rows+=`<li class="item">${av(hv.to)}<span class="tx"><div class="nm">${hv.status==='declined'?t('hoDeclined',{n:nm(hv.to)}):t('hoWaiting',{n:nm(hv.to)})}</div>
+      ${hv.status==='waiting'?`<div class="sub">${t('hoWaitSub',{d:d('ho')})}</div>`:''}</span>
+      ${hv.status==='waiting'?`<button class="btn-ld press" ${dis(sf)} data-act="hoCancel">${t('hoCancel')}</button>`:`<button class="btn-l press" data-act="hoClear">${t('dismiss')}</button>`}</li>`;
+  }
+  h+=`<ul class="list">${rows}</ul>`;
+  if(off(sf)) h+=`<div class="status"><span class="dot"></span>${t('offline')}</div>`;
+  return h;
+}
+function footer(sf,opts={}){
+  const main=isMain(); let h='';
+  if(main){
+    if(full()) h+=`<div class="status">${t('seats',{n:seats()})}</div>`;
+    else if(!opts.noInvite){
+      if(S.inviteOpen&&(sf==='p'||S.alt==='C')&&!(sf==='m'&&S.alt==='B')) h+=inviteForm(sf);
+      else h+=`<button class="btn-l press" ${dis(sf)} data-act="openInvite">＋ ${t('invite')}</button>`;
+    }
+    const others=S.owners.filter(x=>x!==S.who);
+    if(others.length&&!(S.handover&&S.handover.status==='waiting')){
+      if(sf==='p'&&S.confirm&&S.confirm.kind==='handover') h+=confirmBox('handover');
+      else h+=`<div><button class="btn-l press" ${dis(sf)} data-act="askHandover">${t('handover')}</button></div>`;
+    }
+  } else if(S.owners.includes(S.who)){
+    if(sf==='p'&&S.confirm&&S.confirm.kind==='leave') h+=confirmBox('leave');
+    else h+=`<div><button class="btn-ld press" ${dis(sf)} data-act="askLeave">${t('leave')}</button></div>`;
+  }
+  return h;
+}
+function inviteForm(sf){
+  const err=S.inviteErr;
+  return `<div class="confirm"><label class="field"><span>${t('emailLabel')}</span>
+   <input class="input ltr ${err?'err':''}" id="em-${sf}" type="email" inputmode="email" autocomplete="off" value="${esc(S.draft||PEOPLE.nader.e)}" dir="ltr"></label>
+   ${err?`<div class="errt" role="alert">${err}</div>`:''}
+   <div class="row-actions" style="margin-top:8px"><button class="btn btn-p press" data-act="send" data-sf="${sf}">${t('send')}</button>
+   ${S.alt!=='B'||sf!=='p'?`<button class="btn btn-s press" data-act="closeInvite">${t('cancel')}</button>`:''}</div>
+   <div class="hint" style="margin-top:6px">try: <bdi class="ltr">samer@alofoq-eng.com</bdi> · <bdi class="ltr">reem.khoury@gmail.com</bdi> · <bdi class="ltr">lina.awad@gmail.com</bdi> · <bdi class="ltr">nader@</bdi></div></div>`;
+}
+function confirmParts(kind){
+  const c=S.confirm||{};
+  if(kind==='remove'){const n=nm(c.id);return{h:t('removeTitle',{n}),p:t('removeBody',{n,p:P()})+(S.handover&&S.handover.to===c.id&&S.handover.status==='waiting'?' '+t('hoEnds'):''),go:t('removeConfirm',{n}),act:'doRemove',danger:true}}
+  if(kind==='cancel') return{h:t('cancelTitle',{e:PEOPLE[c.id].e}),p:'',go:t('cancelInv'),act:'doCancel',danger:true,keep:true};
+  if(kind==='leave') return{h:t('leaveTitle',{p:P()}),p:t('leaveBody',{p:P()}),go:t('leaveConfirm',{p:P()}),act:'doLeave',danger:true};
+  if(kind==='handover'){
+    const others=S.owners.filter(x=>x!==S.who);
+    if(!c.to&&others.length>1) return{choose:others};
+    const to=c.to||others[0],n=nm(to);
+    return{h:t('hoTitle',{p:P(),n}),p:t('hoFact1',{n})+'<br>'+t('hoFact2',{n}),go:t('hoConfirm',{n}),act:'doHandover',to,err:c.err};
+  }
+}
+function confirmBox(kind){
+  const x=confirmParts(kind);
+  if(x.choose) return `<div class="confirm"><h5>${t('choose')}</h5>${x.choose.map(id=>`<button class="btn btn-s block press" style="margin-top:6px;text-align:start" data-act="pickTo" data-id="${id}">${nm(id)}</button>`).join('')}
+    <button class="btn-l press" data-act="closeConfirm" style="margin-top:6px">${t('cancel')}</button></div>`;
+  return `<div class="confirm" role="group"><h5>${x.h}</h5>${x.p?`<p>${x.p}</p>`:''}${x.err?`<div class="errt" role="alert">${x.err}</div>`:''}
+   <div class="row-actions"><button class="btn btn-s press" data-act="closeConfirm">${x.keep?t('keep'):t('cancel')}</button>
+   <button class="btn ${x.danger?'btn-d':'btn-p'} press" data-act="${x.act}" ${x.to?`data-id="${x.to}"`:''}>${x.go}</button></div></div>`;
+}
+function phoneSheet(){
+  if(!S.confirm&&!(S.inviteOpen&&S.alt==='A')) return '';
+  if(S.inviteOpen&&S.alt==='A'&&!S.confirm){
+    const err=S.inviteErr;
+    return `<div class="sheetwrap" data-act="closeInvite" data-self="1"><div class="sheet"><div class="grab"></div><h5>${t('invite')}</h5>
+      <label class="field"><span>${t('emailLabel')}</span><input class="input ltr ${err?'err':''}" id="em-m" type="email" dir="ltr" value="${esc(S.draft||PEOPLE.nader.e)}"></label>
+      ${err?`<div class="errt" role="alert">${err}</div>`:''}
+      <button class="btn btn-p press" data-act="send" data-sf="m">${t('send')}</button></div></div>`;
+  }
+  const kind=S.confirm.kind,x=confirmParts(kind);
+  if(x.choose) return `<div class="sheetwrap" data-act="closeConfirm" data-self="1"><div class="sheet"><div class="grab"></div><h5>${t('choose')}</h5>
+    ${x.choose.map(id=>`<button class="btn btn-s press" data-act="pickTo" data-id="${id}">${nm(id)}</button>`).join('')}</div></div>`;
+  return `<div class="sheetwrap" data-act="closeConfirm" data-self="1"><div class="sheet"><div class="grab"></div><h5>${x.h}</h5>${x.p?`<p>${x.p}</p>`:''}
+    ${x.err?`<div class="errt" role="alert">${x.err}</div>`:''}
+    <button class="btn ${x.danger?'btn-d':'btn-p'} press" data-act="${x.act}" ${x.to?`data-id="${x.to}"`:''}>${x.go}</button>
+    <button class="btn btn-s press" data-act="closeConfirm">${x.keep?t('keep'):t('cancel')}</button></div></div>`;
+}
+function takeoverCard(sf){
+  const n=nm(S.main);
+  return `<div class="card hl" style="margin-bottom:12px">${av(S.main)}<h5 style="margin:8px 0 2px;font-size:16px">${t('takeTitle',{n,p:P()})}</h5>
+    <p style="margin:0 0 10px;color:var(--ink2);font-size:14px">${t('takeFact')}</p>
+    ${S.takeRefused?`<div class="status"><span class="dot"></span>${t('planLimit',{k:1})} <a href="#" class="btn-l" data-act="noop">${t('plans')}</a></div>`:''}
+    <div class="row-actions"><button class="btn btn-p press" ${dis(sf)} data-act="takeOver">${t('takeAccept')}</button><button class="btn btn-s press" ${dis(sf)} data-act="takeDecline">${t('decline')}</button></div></div>`;
+}
+
+/* ---------- portal ---------- */
+function shell(activeNav,main,extra='',stackHtml=''){
+  const navs=['home','owed','income','expenses','reports'].concat(S.alt==='B'?['partners']:[]).concat(['profiles']);
+  const profName=S.left===S.who?t('personal'):(S.who==='nader'&&!S.joined?t('personal'):P());
+  return `<div class="portal"><div class="ptop"><span class="brand">${S.lang==='ar'?'متابعة':'MTB3A'}</span>
+    <span class="switcher">${esc(profName)} <span class="chev">▾</span></span>${stackHtml}<span style="flex:1"></span><span class="hint">${nm(S.who)}</span></div>
+    <div class="pbody"><nav class="side">${navs.map(k=>`<a href="#" data-act="nav" data-id="${k}" class="${k===activeNav?'on':''}">${t(k)}</a>`).join('')}</nav>
+    <div class="pmain">${main}</div>${extra}</div>${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}</div>`;
+}
+function homeMain(){
+  return `<h2>${S.left===S.who?t('personal'):P()}</h2><h4 class="hint" style="margin:0 0 8px">${t('recent')}</h4><ul class="entries">
+   <li><span>${t('e1')}</span><span class="ltr">₪ 4,820</span></li><li><span>${t('e2')}</span><span class="ltr">₪ 12,000</span></li><li><span>${t('e3')}</span><span class="ltr">$ 690</span></li></ul>`;
+}
+function avatarStack(sf){
+  const ids=S.owners.slice(0,3);
+  return `<button class="stack press" data-act="people" aria-label="${t('peopleOf',{p:P()})}">${ids.map(id=>av(id)).join('')}${S.pending.length?`<span class="av dash" style="width:30px;height:30px;font-size:12px;margin-inline-start:-8px">+${S.pending.length}</span>`:''}</button>`;
+}
+function portalCreatorOrCo(){
+  if(S.left===S.who) return shell('home',homeMain());
+  if(S.alt==='A'){
+    const drawer=`<div class="dim"></div><aside class="drawer" aria-label="${P()}"><h3>${P()}</h3>
+      <label class="field"><span>${t('name')}</span><input class="input" value="${P()}"></label>
+      <div style="display:flex;gap:12px"><label class="field" style="flex:1"><span>${t('type')}</span><input class="input" value="${t('business')}"></label>
+      <label class="field" style="flex:1"><span>${t('currency')}</span><input class="input" value="${t('shekel')}"></label></div>
+      <div class="sect"><h4>${t('owners')}</h4>${ownersBlock('p')}<div style="margin-top:8px">${footer('p')}</div></div></aside>`;
+    return shell('profiles',`<h2>${t('profiles')}</h2><ul class="list"><li class="item">${av('samer')}<span class="tx"><div class="nm">${P()}</div></span></li><li class="item"><span class="tx"><div class="nm">${t('personal')}</div></span></li></ul>`,drawer);
+  }
+  if(S.alt==='B'){
+    const main=isMain();
+    const side=`<div class="card"><h4 style="margin:0 0 4px">${t('invite')}</h4><div class="hint" style="margin-bottom:8px">${t('seats',{n:seats()})}</div>
+      ${main&&!full()?inviteForm('p'):`<div class="hint">${main?'':'—'}</div>`}</div>
+      <div class="card" style="margin-top:12px"><h4 style="margin:0 0 8px">${t('ownership')}</h4>
+      <div class="item" style="padding:0;border:0;min-height:44px">${av(S.main)}<span class="tx"><div class="nm">${nm(S.main)}<span class="tag">${t('main')}</span></div></span></div>
+      ${footer('p',{noInvite:true})}</div>`;
+    return shell('partners',`<h2>${t('partners')} · ${P()}</h2><div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1 1 340px;min-width:0">${ownersBlock('p')}</div><div style="flex:0 1 320px;min-width:0">${side}</div></div>`);
+  }
+  // C
+  const pop=S.peopleOpen?`<div class="pop" role="dialog" aria-label="${t('peopleOf',{p:P()})}"><h4 style="margin:0 0 8px">${t('owners')}</h4>${ownersBlock('p')}<div style="margin-top:8px">${footer('p')}</div></div>`:'';
+  return shell('home',homeMain(),pop,avatarStack('p'));
+}
+function portalInvitee(){
+  if(S.joined) return S.alt==='C'?shell('home',homeMain(),'',avatarStack('p')):shell('home',homeMain());
+  const inviter=nm('samer'),masked='n•••@outlook.com';
+  const art=S.alt==='C'?`<div class="art" style="width:280px;height:200px">CD-1 owner-invite scene${S.lang==='ar'?' (-rtl)':''}<br>+ CD-2 joined motion (C only)</div>`:`<div class="art" style="width:260px;height:180px">CD-1 owner-invite scene${S.lang==='ar'?' (-rtl)':''}</div>`;
+  let ctx=`${art}<p class="lead" style="max-width:320px">${t('invited',{n:inviter,p:P()})}</p>`;
+  let f='';
+  const st=S.inv;
+  if(st==='signedOut') f=`<h2>${t('invited',{n:inviter,p:P()})}</h2><p class="lead">${t('forAddr',{e:`<bdi class="ltr">${masked}</bdi>`,d:d('end')})}</p>
+    <button class="btn btn-p block press" data-act="inv" data-id="signedIn">${t('signIn')}</button><button class="btn btn-s block press" data-act="inv" data-id="signup">${t('create')}</button>`;
+  else if(st==='signup') f=`<h2>${t('create')}</h2><p class="lead">${t('forAddr',{e:`<bdi class="ltr">${masked}</bdi>`,d:d('end')})}</p>
+    <label class="field"><span>${t('name')}</span><input class="input" value="${nm('nader')}"></label><label class="field"><span>${t('password')}</span><input class="input" type="password" value="xxxxxxxxxx"></label>
+    <label class="hint"><input type="checkbox" checked> ${t('terms')}</label><div class="art" style="height:56px">Turnstile</div>
+    <button class="btn btn-p block press" data-act="join" data-id="signup">${t('createJoin')}</button><button class="btn-l" data-act="inv" data-id="signedOut">${t('cancel')}</button>`;
+  else if(st==='signedIn') f=`<h2>${t('joinTitle',{p:P()})}</h2><p class="lead">${t('signedAs',{e:`<bdi class="ltr">${PEOPLE.nader.e}</bdi>`})}</p>
+    <button class="btn btn-p block press" data-act="join" data-id="signed_in">${t('accept')}</button><button class="btn btn-s block press" data-act="inv" data-id="declined">${t('decline')}</button>`;
+  else if(st==='mismatch'){ctx=art;f=`<h2>${t('mmTitle')}</h2><p class="lead">${t('mmBody',{m:`<bdi class="ltr">${masked}</bdi>`,e:'<bdi class="ltr">nader@alofoq-eng.com</bdi>'})}</p>
+    <button class="btn btn-p block press" data-act="inv" data-id="signedOut">${t('signOut')}</button><button class="btn btn-s block press" data-act="noop">${t('back')}</button>`;}
+  else if(st==='already') f=`<h2>${t('already',{p:P()})}</h2><button class="btn btn-p block press" data-act="join" data-id="already">${t('open',{p:P()})}</button>`;
+  else if(st==='ended'||st==='gone'){ctx=`<div class="art" style="width:220px;height:160px">${st==='ended'?'link-expired':'link-closed'} (existing scene)</div>`;
+    f=`<h2>${st==='ended'?t('endedT'):t('goneT')}</h2><p class="lead">${t('goneBody',{n:inviter})}</p>`;}
+  else if(st==='declined') f=`<h2>${t('declined')}</h2><button class="btn btn-s block press" data-act="noop">${t('back')}</button>`;
+  else if(st==='unreachable') f=`<p class="status" role="alert"><span class="dot"></span>${t('unreach')}</p><button class="btn btn-s press" data-act="inv" data-id="signedOut">${t('retry')}</button>`;
+  else if(st==='checking') f=`<div class="hint" role="status">◌ ${t('checking')}</div>`;
+  if(S.alt==='C'&&['signedOut','signedIn'].includes(st)){
+    return `<div class="portal"><div class="welcome"><div class="art" style="width:320px;height:200px">CD-1 owner-invite scene · CD-2 joined motion: ${av('samer')} ${av('reem')} + ${av('nader')}</div>
+      <h2>${t('invited',{n:inviter,p:P()})}</h2><p class="lead">${st==='signedIn'?t('signedAs',{e:`<bdi class="ltr">${PEOPLE.nader.e}</bdi>`}):t('forAddr',{e:`<bdi class="ltr">${masked}</bdi>`,d:d('end')})}</p>
+      <div class="row-actions" style="justify-content:center">${st==='signedIn'?`<button class="btn btn-p press" data-act="join" data-id="signed_in">${t('accept')}</button><button class="btn btn-s press" data-act="inv" data-id="declined">${t('decline')}</button>`:
+      `<button class="btn btn-p press" data-act="inv" data-id="signedIn">${t('signIn')}</button><button class="btn btn-s press" data-act="inv" data-id="signup">${t('create')}</button>`}</div></div></div>`;
+  }
+  return `<div class="portal"><div class="ptop"><span class="brand">${S.lang==='ar'?'متابعة':'MTB3A'}</span></div><div class="two"><div class="ctx">${ctx}</div><section class="form">${f}</section></div></div>`;
+}
+
+/* ---------- phone ---------- */
+function phoneFrame(inner){
+  return `<div class="phone"><div class="sb"><span>9:41</span><span>${S.offline?'✈︎ ':''}▮▮▮ ◔</span></div>${inner}<div class="home-ind"></div>${phoneSheet()}${S.toast?`<div class="toast" role="status" style="bottom:40px">${S.toast}</div>`:''}</div>`;
+}
+function captureScreen(profName,withStack){
+  return `<div class="capture"><div class="chiprow"><span class="pchip">${esc(profName)} <span class="chev">▾</span></span>
+    ${withStack?avatarStack('m'):`<span class="hint">⚙︎</span>`}</div><div class="kind"><span class="on">${t('expense')}</span><span>${t('incomeK')}</span></div>
+    <div class="amount">₪ 0</div><div class="keypad">${[1,2,3,4,5,6,7,8,9,'.',0,'⌫'].map(k=>`<span>${k}</span>`).join('')}</div>
+    <button class="btn btn-p block" style="margin-bottom:6px">${t('save')}</button></div>`;
+}
+function phoneCreatorOrCo(){
+  if(S.left===S.who) return phoneFrame(captureScreen(t('personal'),false));
+  if(S.alt==='A'){
+    return phoneFrame(`<div class="nav"><button class="back">‹ ${t('profiles')}</button><span class="tt"></span></div><div class="pscroll"><div class="large">${P()}</div>
+      <div class="cells"><div class="cell"><span>${t('type')}</span><span class="v">${t('business')}</span></div><div class="cell"><span>${t('currency')}</span><span class="v">${t('shekel')}</span></div></div>
+      <div class="grp">${t('owners')}</div>${ownersBlock('m')}<div style="margin-top:6px">${footer('m')}</div></div>`);
+  }
+  if(S.alt==='B'){
+    if(S.phoneScreen==='profile') return phoneFrame(`<div class="nav"><button class="back">‹ ${t('profiles')}</button><span class="tt"></span></div><div class="pscroll"><div class="large">${P()}</div>
+      <div class="cells"><div class="cell"><span>${t('type')}</span><span class="v">${t('business')}</span></div><div class="cell"><span>${t('currency')}</span><span class="v">${t('shekel')}</span></div></div>
+      <div class="grp">${t('sharing')}</div><div class="cells"><button class="cell press" style="width:100%;border:0" data-act="pscreen" data-id="partners"><span>${t('partners')}</span><span class="v">${t('seats',{n:seats()})} <span class="chev">›</span></span></button>
+      <div class="cell"><span>${S.lang==='ar'?'وصول المحاسب':'Accountant access'}</span><span class="v"><span class="chev">›</span></span></div></div></div>`);
+    if(S.phoneScreen==='invite'){const err=S.inviteErr;return phoneFrame(`<div class="nav"><button class="back" data-act="pscreen" data-id="partners">‹ ${t('partners')}</button><span class="tt">${t('invite')}</span></div>
+      <div class="pscroll"><label class="field" style="margin-top:12px"><span>${t('emailLabel')}</span><input class="input ltr ${err?'err':''}" id="em-m" dir="ltr" type="email" value="${esc(S.draft||PEOPLE.nader.e)}"></label>
+      ${err?`<div class="errt" role="alert">${err}</div>`:''}<button class="btn btn-p block press" ${dis('m')} data-act="send" data-sf="m">${t('send')}</button></div>`);}
+    const main=isMain();
+    return phoneFrame(`<div class="nav"><button class="back" data-act="pscreen" data-id="profile">‹ ${P()}</button><span class="tt"></span></div><div class="pscroll"><div class="large">${t('partners')}</div>
+      <div class="hint" style="margin-bottom:8px">${t('seats',{n:seats()})}</div>${ownersBlock('m')}
+      ${main&&!full()?`<button class="btn btn-p block press" style="margin-top:12px" ${dis('m')} data-act="pscreen" data-id="invite">${t('invite')}</button>`:''}
+      <div class="grp">${t('ownership')}</div><div style="margin-top:4px">${footer('m',{noInvite:true})}</div></div>`);
+  }
+  const sheet=S.peopleOpen?`<div class="sheetwrap" data-act="people" data-self="1"><div class="sheet" style="max-height:78%;overflow:auto"><div class="grab"></div><h5>${t('peopleOf',{p:P()})}</h5>${ownersBlock('m')}<div style="margin-top:6px">${footer('m')}</div></div></div>`:'';
+  return phoneFrame(captureScreen(P(),true)+sheet);
+}
+function phoneInvitee(){
+  if(S.joined) return phoneFrame(captureScreen(P(),S.alt==='C'));
+  const inviter=nm('samer'),masked='n•••@outlook.com',st=S.inv;
+  const head=`<div class="art" style="height:150px;margin:8px 0 12px">CD-1 owner-invite scene${S.lang==='ar'?' (-rtl)':''}${S.alt==='C'?'<br>+ CD-2 joined motion':''}</div>`;
+  if(st==='signedOut'||st==='signup') return phoneFrame(`<div class="pscroll"><div class="card hl" style="margin:8px 0 16px;padding:12px 14px;display:flex;gap:10px;align-items:center">${av('samer')}<span>${t('signInHeader',{p:P()})}</span></div>
+     <div class="large">${st==='signup'?t('create'):(S.lang==='ar'?'تسجيل الدخول':'Sign in')}</div>
+     ${st==='signup'?`<label class="field"><span>${t('name')}</span><input class="input" value="${nm('nader')}"></label>`:''}
+     <label class="field"><span>${t('emailF')}</span><input class="input ltr" dir="ltr" value="${PEOPLE.nader.e}"></label>
+     <button class="btn btn-p block press" data-act="${st==='signup'?'join':'inv'}" data-id="${st==='signup'?'signup':'signedIn'}">${t('cont')}</button>
+     ${st==='signup'?'':`<button class="btn-l block press" data-act="inv" data-id="signup">${t('create')}</button>`}
+     <p class="hint" style="margin-top:12px">${S.lang==='ar'?'رمز التحقق عبر البريد (الخطوة الحالية)':'Email code step (as shipped)'}</p></div>`);
+  let body='';
+  if(st==='signedIn') body=`${head}<h2 class="large" style="font-size:24px">${t('joinTitle',{p:P()})}</h2><p class="lead">${t('invited',{n:inviter,p:P()})}</p><p class="hint">${t('signedAs',{e:`<bdi class="ltr">${PEOPLE.nader.e}</bdi>`})}</p>
+    <button class="btn btn-p block press" style="margin-top:12px" ${dis('m')} data-act="join" data-id="signed_in">${t('accept')}</button><button class="btn btn-s block press" style="margin-top:8px" ${dis('m')} data-act="inv" data-id="declined">${t('decline')}</button>
+    ${off('m')?`<div class="status"><span class="dot"></span>${t('offline')}</div>`:''}`;
+  else if(st==='mismatch') body=`${head}<h2 class="large" style="font-size:22px">${t('mmTitle')}</h2><p class="lead">${t('mmBody',{m:`<bdi class="ltr">${masked}</bdi>`,e:'<bdi class="ltr">nader@alofoq-eng.com</bdi>'})}</p>
+    <div class="status"><span class="dot"></span>${t('unsent',{k:2})}</div><button class="btn btn-s block press" data-act="noop">${t('back')}</button>
+    <p class="hint">${S.lang==='ar'?'بلا إدخالات غير مرسلة: يظهر «تسجيل الخروج والدخول بحساب آخر».':'With nothing unsent: “Sign out and use another account” shows.'}</p>`;
+  else if(st==='already') body=`${head}<h2 class="large" style="font-size:22px">${t('already',{p:P()})}</h2><button class="btn btn-p block press" data-act="join" data-id="already">${t('open',{p:P()})}</button>`;
+  else if(st==='ended'||st==='gone') body=`<div class="art" style="height:150px;margin:8px 0">${st==='ended'?'link-expired':'link-closed'} (existing)</div><h2 class="large" style="font-size:22px">${st==='ended'?t('endedT'):t('goneT')}</h2><p class="lead">${t('goneBody',{n:inviter})}</p>`;
+  else if(st==='declined') body=`<h2 class="large" style="font-size:22px;margin-top:40px">${t('declined')}</h2><button class="btn btn-s block press" data-act="noop">${t('back')}</button>`;
+  else if(st==='unreachable') body=`<p class="status" role="alert" style="margin-top:40px"><span class="dot"></span>${t('unreach')}</p><button class="btn btn-s block press" data-act="inv" data-id="signedIn">${t('retry')}</button>`;
+  else if(st==='checking') body=`<p class="hint" role="status" style="margin-top:60px;text-align:center">◌</p>`;
+  return phoneFrame(`<div class="nav"><button class="back">✕</button><span class="tt">${S.lang==='ar'?'دعوة':'Invitation'}</span></div><div class="pscroll">${body}</div>`);
+}
+
+/* ---------- controls ---------- */
+function seg(name,opts,cur){return `<span class="seg" role="group" aria-label="${name}">${opts.map(([v,l])=>`<button aria-pressed="${v===cur}" data-act="set" data-k="${name}" data-v="${v}">${l}</button>`).join('')}</span>`}
+function render(){
+  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
+  const ar=S.lang==='ar';
+  document.getElementById('bar').innerHTML=`<h1>MUT-1097 · ${ar?'الشركاء في الملف':'Co-owners'}</h1>
+   ${seg('alt',[['A','A'],['B','B'],['C','C']],S.alt)}
+   ${seg('who',[['samer',nm('samer')],['reem',nm('reem')],['nader',nm('nader')+(ar?' (مدعو)':' (invited)')]],S.who)}
+   <span class="lbl">Q2</span>${seg('q2',[['A',ar?'فوري':'Immediate'],['B',ar?'الشريك يقبل':'Partner accepts']],S.q2)}
+   ${seg('lang',[['ar','عربي'],['en','EN']],S.lang)}${seg('theme',[['light','☀︎'],['dark','☾']],S.theme)}`;
+  const chips=[];
+  if(S.who==='nader'){
+    for(const[k,l]of[['checking',ar?'تحقق':'Checking'],['signedOut',ar?'غير مسجّل':'Signed out'],['signup',ar?'إنشاء حساب':'Sign up'],['signedIn',ar?'مسجّل':'Signed in'],['mismatch',ar?'حساب آخر':'Wrong account'],['already',ar?'مالك بالفعل':'Already owner'],['ended',ar?'منتهية':'Expired'],['gone',ar?'ملغاة / مستخدمة':'Cancelled / used'],['unreachable',ar?'تعذّر':'Unreachable']])
+      chips.push(`<button class="chip" aria-pressed="${!S.joined&&S.inv===k}" data-act="inv" data-id="${k}">${l}</button>`);
+  } else {
+    chips.push(`<button class="chip" data-act="reset">${ar?'إعادة':'Reset'}</button>`);
+    chips.push(`<button class="chip" data-act="solo">${ar?'مالك وحيد':'Solo'}</button>`);
+    chips.push(`<button class="chip" data-act="seedEnded">${ar?'دعوة منتهية ومرفوضة':'Ended + declined rows'}</button>`);
+    chips.push(`<button class="chip" aria-pressed="${S.offline}" data-act="toggle" data-k="offline">${ar?'الهاتف دون اتصال':'Phone offline'}</button>`);
+    if(S.q2==='A') chips.push(`<button class="chip" aria-pressed="${S.planLimitOn}" data-act="toggle" data-k="planLimitOn">${ar?'برنامج ريم ممتلئ':'Reem’s plan full'}</button>`);
+    else chips.push(`<button class="chip" aria-pressed="${S.planLimitOn}" data-act="toggle" data-k="planLimitOn">${ar?'برنامج ريم ممتلئ (عند القبول)':'Reem’s plan full (at accept)'}</button>`);
+  }
+  document.getElementById('chips').innerHTML=chips.join('');
+  const A=ALTS[S.alt];
+  document.getElementById('thesis').innerHTML=A[S.lang]+(A.rec?`<span class="rec">${ar?'موصى به':'Recommended'}</span>`:'')+` <span class="hint">· ${A.learns}</span>`;
+  document.getElementById('capP').textContent=ar?'البوابة (سطح المكتب)':'Portal (desktop web)';
+  document.getElementById('capM').textContent=ar?'الهاتف (iPhone 16، الحجم الحقيقي)':'Phone (iPhone 16, real size)';
+  document.getElementById('portal').innerHTML=S.who==='nader'?portalInvitee():portalCreatorOrCo();
+  document.getElementById('phone').innerHTML=S.who==='nader'?phoneInvitee():phoneCreatorOrCo();
+  document.getElementById('note').innerHTML=ar
+   ?'السطحان يعرضان اللحظة نفسها. المسار: سامر يدعو ← صف بانتظار القبول ← إلغاء. نادر: غير مسجّل / مسجّل / حساب آخر / منتهية ← قبول ← الملف المشترك. سامر: نقل الملكية (Q2) ← ريم تقبل ← سامر يغادر. المربعات المتقطعة البنفسجية أماكن لرسوم Claude Design (CD-1، CD-2).'
+   :'Both surfaces show the same moment. Path: Samer invites → pending row → cancel. Nader: signed out / signed in / wrong account / expired → accept → lands on the shared profile. Samer: Hand over (Q2) → switch to Reem → Take over → back to Samer → Leave. Dashed violet boxes are Claude Design placeholders (CD-1, CD-2).';
+}
+/* ---------- actions ---------- */
+const ACT={
+ set(el){const k=el.dataset.k,v=el.dataset.v;S[k]=v;if(k==='alt'){S.inviteOpen=false;S.confirm=null;S.phoneScreen=v==='B'?'partners':'profile';S.peopleOpen=v==='C'}
+   if(k==='who'){S.confirm=null;S.inviteOpen=false}},
+ toggle(el){S[el.dataset.k]=!S[el.dataset.k]},
+ reset(){const keep={alt:S.alt,lang:S.lang,theme:S.theme,who:S.who,q2:S.q2,offline:false};S=Object.assign(keep,S0());S.phoneScreen=S.alt==='B'?'partners':'profile';S.peopleOpen=S.alt==='C'},
+ solo(){S.owners=['samer'];S.main='samer';S.pending=[];S.handover=null;S.who='samer'},
+ seedEnded(){S.ended=[{id:'lina',kind:'ended'}];if(!S.owners.includes('nader')&&!S.pending.includes('nader'))S.ended.push({id:'nader',kind:'declined'})},
+ openInvite(){S.inviteOpen=true;S.inviteErr=null;S.confirm=null},
+ closeInvite(){S.inviteOpen=false;S.inviteErr=null},
+ send(el){const sf=el.dataset.sf;const inp=document.getElementById('em-'+sf);const v=(inp?inp.value:'').trim().toLowerCase();S.draft=v;
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){S.inviteErr=t('errEmail');return}
+   const id=Object.keys(PEOPLE).find(k=>PEOPLE[k].e===v);
+   if(id===S.who){S.inviteErr=t('errSelf');return}
+   if(id&&S.owners.includes(id)){S.inviteErr=t('errOwner',{e:v});return}
+   if(id&&S.pending.includes(id)){S.inviteErr=t('errInvited');return}
+   if(!id){S.inviteErr=null;toast(t('sent',{e:v}));S.inviteOpen=false;return}
+   S.pending.push(id);S.ended=S.ended.filter(r=>r.id!==id);S.inviteOpen=false;S.inviteErr=null;S.draft=null;if(S.phoneScreen==='invite')S.phoneScreen='partners';toast(t('sent',{e:v}))},
+ askCancel(el){S.confirm={kind:'cancel',id:el.dataset.id};S.inviteOpen=false},
+ doCancel(){const id=S.confirm.id;S.pending=S.pending.filter(x=>x!==id);S.confirm=null;toast(t('cancelled'))},
+ askRemove(el){S.confirm={kind:'remove',id:el.dataset.id};S.inviteOpen=false},
+ doRemove(){const id=S.confirm.id;S.owners=S.owners.filter(x=>x!==id);if(S.handover&&S.handover.to===id)S.handover=null;S.confirm=null;toast(t('removed',{n:nm(id),p:P()}))},
+ askLeave(){S.confirm={kind:'leave'}},
+ doLeave(){S.owners=S.owners.filter(x=>x!==S.who);S.confirm=null;S.left=S.who;toast(t('left',{p:P()}))},
+ askHandover(){S.confirm={kind:'handover'};S.inviteOpen=false},
+ pickTo(el){S.confirm={kind:'handover',to:el.dataset.id}},
+ doHandover(el){const to=el.dataset.id;
+   if(S.q2==='A'){if(S.planLimitOn){S.confirm={kind:'handover',to,err:t('planLimitA',{n:nm(to)})};return}
+     S.main=to;S.confirm=null;toast(t('hoDone',{n:nm(to)}))}
+   else{S.handover={to,status:'waiting'};S.confirm=null;toast(t('hoSent',{n:nm(to)}))}},
+ hoCancel(){S.handover=null;toast(t('hoCancelled'))},
+ hoClear(){S.handover=null},
+ takeOver(){if(S.planLimitOn){S.takeRefused=true;return}S.main=S.handover.to;S.handover=null;S.takeRefused=false;toast(t('hoDone',{n:nm(S.main)}))},
+ takeDecline(){S.handover.status='declined';S.takeRefused=false},
+ again(el){S.draft=PEOPLE[el.dataset.id].e;S.inviteOpen=true;if(S.alt==='B')S.phoneScreen='invite'},
+ dismiss(el){S.ended=S.ended.filter(r=>r.id!==el.dataset.id)},
+ inv(el){S.inv=el.dataset.id;S.joined=false},
+ join(el){S.joined=true;S.pending=S.pending.filter(x=>x!=='nader');if(!S.owners.includes('nader'))S.owners.push('nader');toast(el.dataset.id==='already'?P():t('joined',{p:P()}))},
+ pscreen(el){S.phoneScreen=el.dataset.id;S.inviteErr=null},
+ people(){S.peopleOpen=!S.peopleOpen;S.confirm=null},
+ closeConfirm(){S.confirm=null},
+ nav(){},noop(){},
+};
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  if(el.dataset.self&&e.target!==el)return;
+  if(el.tagName==='A')e.preventDefault();
+  const f=ACT[el.dataset.act];if(f){f(el);render()}
+});
+render();
+</script>
+</body>
+</html>

@@ -46,6 +46,8 @@ import { SharingPage } from './pages/sharing/SharingPage';
 import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
+import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
+import { MembersPage } from './pages/members/MembersPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
@@ -171,6 +173,13 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * reads its token from the fragment and strips it at once.
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
+  /** MUT-1130 (MUT-306): a firm invitation's page, "Join {firm}?"; the token in the fragment, or `?id=` from the switcher's Invited row. */
+  const firmInviteRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/firm-invite',
+    validateSearch: (raw: Raw): { id?: string } => (typeof raw.id === 'string' ? { id: raw.id } : {}),
+    component: JoinFirmPage,
+  });
   const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share', component: ShareLinkPage });
   /** MUT-665: a live statement link's page; public, the token in the fragment. */
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
@@ -518,6 +527,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
+  const firmRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm',
+    component: function Firm() {
+      return <MembersPage profile={useProfile()} />;
+    },
+  });
+
   /** MUT-646: the open profile's invoicing setup, from You › Profiles (a business profile whose owner issues documents). */
   const invoicingRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -653,6 +672,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     carryOverReceiveRoute,
     welcomeRoute,
     acceptInviteRoute,
+    firmInviteRoute,
     shareLinkRoute,
     statementLinkRoute,
     mailOffRoute,
@@ -695,6 +715,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,
         invoicingRoute,
+        firmRoute,
       ]),
     ]),
   ]);

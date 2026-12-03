@@ -8,6 +8,9 @@ import { webauthnConfigOf } from '../../auth/webauthn.js';
 import { createMailer } from '../../email/mailer.js';
 import { createReviewDigest } from '../../email/review-digest.js';
 import { MemoryMailTransport } from '../../email/transports/memory.js';
+import type { EmailReceiptsConfig } from '../../routes/receipt-email.js';
+import type { AppDependencies } from '../../app.js';
+import type { AttachmentStorage } from '../../attachments/storage.js';
 import { CURRENT_TERMS } from '../../legal.js';
 import { SlidingWindowRateLimiter } from '../../rate-limit.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
@@ -33,7 +36,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -62,6 +65,12 @@ export function harness(
     ...(options.receiptAiRequester ? { receiptAiRequester: options.receiptAiRequester } : {}),
     // MUT-580: the partner program.
     ...(options.partnerProgram ? { partnerProgram: options.partnerProgram } : {}),
+    // MUT-1072: receipts by email, and the accountant grants its accountant path reads.
+    ...(options.emailReceipts ? { emailReceipts: options.emailReceipts } : {}),
+    ...(options.accountantAccess ? { accountantAccess: true } : {}),
+    // MUT-1073: the inbound intake and the bucket it stores mail and receipts in.
+    ...(options.attachments ? { attachments: options.attachments } : {}),
+    ...(options.inboundEmail ? { inboundEmail: options.inboundEmail } : {}),
   });
   return { app, store, clock, outbox };
 }

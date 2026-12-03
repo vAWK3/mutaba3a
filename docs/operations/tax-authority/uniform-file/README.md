@@ -8,7 +8,7 @@ file from the Tax Authority's simulator. This folder holds what you upload and, 
 | Path | What it is |
 |---|---|
 | `fixture/INI.TXT` | the file's summary record (A000) and counts, ISO-8859-8 |
-| `fixture/BKMVDATA.TXT` | 2,345 records: A100, 761 documents (C100) of every type (305, 320, 330, 400), 1,277 lines (D110), 305 payments (D120), Z900. 843 KB. |
+| `fixture/BKMVDATA.TXT` | 2,579 records: A100, 839 documents (C100) of every type (300, 305, 320, 330, 400), 1,407 lines (D110), 331 payments (D120), Z900. 928 KB. |
 | `fixture/OPENFRMT-fixture.zip` | the same export as the portal downloads it (OPENFRMT folder + report) |
 | `fixture/report.html` | the summary MTB3A prints after producing the file |
 | `simulator-report-<date>.*` | **you add this:** the simulator's result file |
@@ -18,7 +18,8 @@ The fixture is a made-up business, "סטודיו לדוגמה בע״מ", VAT 515
 - customers and lines in Hebrew, Arabic and English (Arabic is written in Hebrew letters, decision D2);
 - discounts, VAT-inclusive prices and exempt lines;
 - cash and bank payments, and receipts with no customer;
-- credit notes.
+- credit notes;
+- payment requests (300), half of them paid later by an invoice-receipt that refers to them (MUT-662).
 
 To make it again:
 

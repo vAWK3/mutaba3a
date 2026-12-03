@@ -42,8 +42,8 @@ describe('GET /v1/members', () => {
     const listed = (await read(await h.app.request('/v1/me', { headers: partner.cookie }))).profiles.find((p: { id: string }) => p.id === firm.organizationId);
     expect(listed).toMatchObject({ owned: true, managedInMalafat: true });
     expect(res.items).toEqual([
-      { name: 'Rana Saleh', role: 'OWNER', malafatRole: 'PARTNER', pending: false, you: true },
-      { name: 'sami@sader.law', role: null, malafatRole: 'INTERN', pending: true, you: false },
+      { name: 'Rana Saleh', role: 'OWNER', malafatRole: 'PARTNER', pending: false, you: true, kind: 'member', userId: partner.userId, invitationId: null, expiresAt: null },
+      { name: 'sami@sader.law', role: null, malafatRole: 'INTERN', pending: true, you: false, kind: 'member', userId: null, invitationId: null, expiresAt: null },
     ]);
   });
 
@@ -51,7 +51,7 @@ describe('GET /v1/members', () => {
     const h = await delegatedHarness();
     const p = await person(h, { flag: false });
     const res = await read(await h.app.request('/v1/members', { headers: on(p.cookie, p.personalId) }));
-    expect(res).toEqual({ managedInMalafat: false, items: [{ name: 'Rana Saleh', role: 'OWNER', malafatRole: null, pending: false, you: true }] });
+    expect(res).toEqual({ managedInMalafat: false, items: [{ name: 'Rana Saleh', role: 'OWNER', malafatRole: null, pending: false, you: true, kind: 'member', userId: p.userId, invitationId: null, expiresAt: null }] });
     const stranger = await person(h, { flag: false });
     expect((await h.app.request('/v1/members', { headers: on(stranger.cookie, p.personalId) })).status).toBe(404);
   });

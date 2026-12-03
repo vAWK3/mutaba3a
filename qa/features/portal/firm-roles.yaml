@@ -29,4 +29,4 @@ features:
     steps:
       - As a firm bookkeeper, open the profile
     expect:
-      - Home opens, and the pill shows Home, Owed, Paid, Spent and Clients
+      - Home opens, and the pill shows Home, Owed, Paid, Spent, Clients and Firm (MUT-1130)

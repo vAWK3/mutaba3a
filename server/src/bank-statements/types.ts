@@ -48,7 +48,10 @@ export type UnreadableReason =
   | 'amount_unreadable'
   /** The amount names a currency the API doesn't take, or none, and the statement names none either (ADR-004). */
   | 'currency_unknown'
-  /** Money in or money out can't be told: no sign, no debit/credit column, and the balance doesn't settle it. */
+  /**
+   * Money in or money out can't be told: no sign, no debit/credit column, and the balance doesn't settle it. Since MUT-792
+   * such a row (its date and amount read) is returned in `undecided`, no longer here; the reason stays for older results.
+   */
   | 'sign_unknown'
   /** The OCR service was unsure of the date or the amount (under 0.6). */
   | 'low_confidence';
@@ -59,6 +62,21 @@ export interface UnreadableRow {
   /** The row as printed, so the person can type it in (MUT-793). Stored with the rows, never logged. */
   text: string;
   reason: UnreadableReason;
+}
+
+/**
+ * MUT-792 (review finding R1, amends ADR-362 d5): a row whose date and amount were read but whose sign wasn't. It comes
+ * back with its unsigned amount so the person can say money in or out; the suggestion is SKIP `sign` until they do.
+ */
+export interface UndecidedRow {
+  page: number;
+  date: string;
+  description: string;
+  /** Unsigned, in minor units of `currency`, as a decimal string. */
+  amountMinor: string;
+  currency: Currency;
+  /** The same row key scheme as a transaction (the amount marked unsigned), so choices and duplicates address it. */
+  rowKey: string;
 }
 
 /** A total the statement prints for a section, against the sum of the rows read in it. */
@@ -81,5 +99,7 @@ export interface StatementReading {
   currency: Currency | null;
   transactions: StatementTransaction[];
   unreadable: UnreadableRow[];
+  /** MUT-792: rows read except for their sign. Absent on a result stored before MUT-792 (read as empty). */
+  undecided?: UndecidedRow[];
   checks: SectionCheck[];
 }

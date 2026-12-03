@@ -28,7 +28,45 @@ const FORBIDDEN = /sign-?up|register|invite|forgot|reset/i;
  * default; config refuses it without SELF_SIGNUP_ENABLED and OPEN_SIGNUP). The account exists only once the code mailed
  * to the address comes back, as a SIGNUP link's redeem (ADR-175 §2). The last test here pins the default: off, it creates nothing.
  */
-const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set(['/v1/signups', '/oauth/register', '/v1/accountant-invites/check', '/v1/accountant-invites/accept', '/v1/accountant-invites/signup', '/v1/me/signup-choice']);
+/**
+ * MUT-306 (firm-books D3, D10), reviewed and added on purpose: a firm owner invites a person into their firm. The link
+ * goes only to the invited address. Its redeem creates an account only for that address, which the mailed link
+ * proves, only when no account holds it, never sets or resets an existing account's password, and signs no one in;
+ * accept and decline need the invited address's own session. The owner's routes create no account.
+ */
+const FIRM_INVITATION_PATHS = [
+  '/v1/members/invitations',
+  '/v1/members/invitations/{invitationId}/resend',
+  '/v1/members/invitations/{invitationId}/revoke',
+  '/v1/members/invitations/:invitationId/resend',
+  '/v1/members/invitations/:invitationId/revoke',
+  '/v1/invitations/check',
+  '/v1/invitations/redeem',
+  '/v1/invitations/{invitationId}/accept',
+  '/v1/invitations/{invitationId}/decline',
+  '/v1/invitations/:invitationId/accept',
+  '/v1/invitations/:invitationId/decline',
+];
+const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
+  '/v1/signups',
+  '/oauth/register',
+  '/v1/accountant-invites/check',
+  '/v1/accountant-invites/accept',
+  '/v1/accountant-invites/signup',
+  '/v1/me/signup-choice',
+  // MUT-1098 (ADR-387), deliberately: a profile's main owner invites a partner (session), and the partner checks,
+  // accepts, declines or signs up from the mailed link. The signup creates an account only from a valid invite's token
+  // (the address the main owner typed, proved by the mailbox), with Turnstile and the terms, like the accountant's.
+  '/v1/profiles/:profileId/owner-invites',
+  '/v1/profiles/{profileId}/owner-invites',
+  '/v1/profiles/:profileId/owner-invites/:inviteId',
+  '/v1/profiles/{profileId}/owner-invites/{inviteId}',
+  '/v1/owner-invites/check',
+  '/v1/owner-invites/accept',
+  '/v1/owner-invites/decline',
+  '/v1/owner-invites/signup',
+]);
+const isReviewed = (p: string) => REVIEWED_SELF_SERVICE_PATHS.has(p) || FIRM_INVITATION_PATHS.includes(p);
 /**
  * The operator surface: /admin/ (the token) and, since MUT-459 (ADR-212), /v1/operator/ (a signed-in operator; 404 for
  * everyone else). Its signup-review routes decide on someone else's signup; they open no door to anyone.
@@ -51,7 +89,7 @@ describe('no self-registration route exists (MUT-37)', () => {
   it('the router has no signup, invite or reset path outside /admin/', () => {
     const paths = [...new Set(inventory().routes.map((r) => r.path))];
     expect(paths.length).toBeGreaterThan(50);
-    const offenders = paths.filter((p) => !isOperatorSurface(p) && !REVIEWED_SELF_SERVICE_PATHS.has(p) && FORBIDDEN.test(p));
+    const offenders = paths.filter((p) => !isOperatorSurface(p) && !isReviewed(p) && FORBIDDEN.test(p));
     expect(offenders).toEqual([]);
   });
 
@@ -59,7 +97,7 @@ describe('no self-registration route exists (MUT-37)', () => {
     const doc = (await (await inventory().request('/openapi.json')).json()) as { paths: Record<string, unknown> };
     const paths = Object.keys(doc.paths);
     expect(paths.length).toBeGreaterThan(50);
-    const offenders = paths.filter((p) => !isOperatorSurface(p) && !REVIEWED_SELF_SERVICE_PATHS.has(p) && FORBIDDEN.test(p));
+    const offenders = paths.filter((p) => !isOperatorSurface(p) && !isReviewed(p) && FORBIDDEN.test(p));
     expect(offenders).toEqual([]);
   });
 
@@ -128,15 +166,29 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-1044's create ask from the phone (a `partnerCode`, DEVICE_SIGNUP on), which mails an address with no account
       // the code that creates it; budgets, the sign-up domain screen and a server-wide mail cap stand in for Turnstile.
       'POST /v1/device-sign-in-codes',
+      // MUT-1073: the Cloudflare Email Worker's raw mail, HMAC-signed; files receipts for verified senders only, creates no account.
+      'POST /v1/email/inbound',
       'POST /v1/email/resend/webhook',
+      // MUT-306 (D3, D10): a firm invitation's check, and a new address's account from it (the mailed link proves it).
+      'POST /v1/invitations/check',
+      'POST /v1/invitations/redeem',
+      // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
+      'POST /v1/mail-preferences/category',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
       'POST /v1/mail-preferences/monthly-summary',
       // ADR-279: promotional mail's opt-out page and the one-click unsubscribe. They only switch mail; no account.
       'POST /v1/mail-preferences/offers',
       'POST /v1/mail-preferences/unsubscribe',
+      // MUT-1098 (ADR-387): a co-owner invite's check, decline and signup (the token in the body). Signup creates an
+      // account only for the invited address a main owner typed, with Turnstile and the terms.
+      'POST /v1/owner-invites/check',
+      'POST /v1/owner-invites/decline',
+      'POST /v1/owner-invites/signup',
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',
+      // MUT-1072: a receipts-by-email sender's confirm link (the token in the body, 72 h, single use). Creates no account.
+      'POST /v1/receipt-email/verify',
       'POST /v1/sessions',
       'POST /v1/sessions/code',
       'POST /v1/sessions/passkey',
@@ -161,7 +213,7 @@ describe('no self-registration route exists (MUT-37)', () => {
 
   it('the reviewed exceptions are exactly the two self-service doors', () => {
     const paths = new Set(inventory().routes.map((r) => r.path));
-    expect([...REVIEWED_SELF_SERVICE_PATHS].every((p) => paths.has(p))).toBe(true);
+    expect([...REVIEWED_SELF_SERVICE_PATHS].filter((p) => !p.includes('{')).every((p) => paths.has(p))).toBe(true);
     expect(paths.has('/v1/account-recovery')).toBe(true);
   });
 
