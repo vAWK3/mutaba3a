@@ -5652,7 +5652,11 @@ export class MemoryLedgerStore implements LedgerStore {
       const owned = field === 'counters'
         ? (key: string) => key.startsWith(`${organizationId}:`)
         : (_key: string, row: unknown) => (row as { organizationId: string }).organizationId === organizationId;
-      return pageOfMap(map, (key, row) => owned(key, row), afterKey, limit) as never;
+      const page = pageOfMap(map, (key, row) => owned(key, row), afterKey, limit);
+      // MUT-1059: the printed time stays on the server (and in the device's own snapshot); the records file never carried it,
+      // exactly as Prisma's export column list leaves it out.
+      if (field === 'exps') for (const [, row] of page.entries) delete (row as { occurredTime?: unknown }).occurredTime;
+      return page as never;
     },
     inboxPage: async (userId, afterKey, limit) => pageOfMap(this.inbox, (_key, row) => row.userId === userId, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {
