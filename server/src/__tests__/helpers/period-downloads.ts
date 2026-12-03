@@ -5,6 +5,7 @@ import type { AppDependencies } from '../../app.js';
 import { MemoryAttachmentStorage } from '../../attachments/storage.js';
 import { json, idem, read, SAME_ORIGIN, type AccountantHarness, type Loose, type Person } from './accountants.js';
 import { shareLinkHarness } from './share-links.js';
+import { scanAll } from '../../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-314 (ADR-248): the share-link harness (memory store, clock at T0 = 2026-11-06 09:00 UTC, accountant access and
@@ -94,5 +95,7 @@ export async function receiptOn(h: DownloadHarness, p: Person, profileId: string
   h.storage.put(storageKey, { sizeBytes: bytes.byteLength, contentType: mimeType }, bytes);
   const done = await h.app.request(`/v1/expenses/${expenseId}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: p.on(profileId) });
   if (done.status !== 200) throw new Error(`complete failed: ${done.status} ${await done.text()}`);
+  // MUT-56: only a receipt scanned clean goes into the zip.
+  await scanAll(h.store, h.storage);
   return { id: started.receipt.id as string, storageKey };
 }

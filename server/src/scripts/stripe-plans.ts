@@ -45,7 +45,7 @@ export const PLAN_SPEC: readonly PlanSpecRow[] = [
   { plan: 'firm', name: 'MTB3A Firm · متابعة مؤسسة', prices: { ILS: { month: 24900, year: yearOf(24900) }, USD: { month: 7500, year: yearOf(7500) } } },
 ];
 
-export type OfferCouponKind = 'launch' | 'stay' | 'comeback';
+export type OfferCouponKind = 'launch' | 'stay' | 'comeback' | 'pilot';
 
 /** MUT-703 (§4): one coupon the script makes, on the plans' products. */
 export interface CouponSpecRow {
@@ -58,7 +58,7 @@ export interface CouponSpecRow {
   percentOff: number;
   duration: 'once' | 'repeating';
   durationInMonths?: number;
-  /** ISO instant; launch only. */
+  /** ISO instant; launch and pilot only. */
   redeemBy?: string;
   metadata: { mtb3a_offer: OfferCouponKind };
 }
@@ -73,6 +73,10 @@ export const COUPON_SPEC: readonly CouponSpecRow[] = [
   { id: 'mtb3a_launch_yearly_plans_2026', name: 'Launch offer · عرض الإطلاق', plans: ON_PLANS, percentOff: 50, duration: 'once', redeemBy: '2027-02-21T22:59:00.000Z', metadata: { mtb3a_offer: 'launch' } },
   { id: 'mtb3a_stay_monthly_plans_50', name: 'Stay offer · عرض البقاء', plans: ON_PLANS, percentOff: 50, duration: 'repeating', durationInMonths: 2, metadata: { mtb3a_offer: 'stay' } },
   { id: 'mtb3a_comeback_first_month_plans_67', name: 'Welcome back · عرض العودة', plans: ON_PLANS, percentOff: 67, duration: 'once', metadata: { mtb3a_offer: 'comeback' } },
+  // MUT-1105 (epic MUT-1101, ADR-388, plan T13): the launch's first year for pilot testers, applied by the server only
+  // inside each tester's own window (until their pilot's end − 1 h). Its `redeem_by` (31 Dec 2027 23:59 Jerusalem) is
+  // only the outer bound `offer.ts` requires; it is never a promotion code, so it can't be passed on.
+  { id: 'mtb3a_pilot_yearly_plans_50', name: 'Pilot offer · عرض التجربة', plans: ON_PLANS, percentOff: 50, duration: 'once', redeemBy: '2027-12-31T21:59:00.000Z', metadata: { mtb3a_offer: 'pilot' } },
 ];
 /** Coupons `--apply` deletes (ending a campaign early is a spec change and a run, not a dashboard click). */
 export const RETIRED_COUPON_IDS: readonly string[] = [];

@@ -57,6 +57,8 @@ locals {
   partner_referral_sweep_job = "mutaba3a-partner-referral-sweep${local.suffix}"
   # MUT-782 (ADR-343): the daily VAT period reminders (clients and accountants).
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
+  # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
+  daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
   # MUT-525: the launch-offer renewal notices need mail and Stripe; they announce a price, not the lapse gate.
@@ -101,6 +103,8 @@ locals {
     var.share_links_enabled ? { SHARE_LINKS = "true" } : {},
     var.period_downloads_enabled ? { PERIOD_DOWNLOADS = "true" } : {},
     var.accountant_plan_enabled ? { ACCOUNTANT_PLAN = "true" } : {},
+    # MUT-1098 (ADR-387): co-owner invites.
+    var.owner_invites_enabled ? { OWNER_INVITES = "true" } : {},
   )
 
   # MUT-569 (ADR-272): the uniform file's software fields (A000 1006/1009/1010), only those set. Unset, the API writes
@@ -588,6 +592,23 @@ resource "google_cloud_run_v2_service" "api" {
           name  = "ATTACHMENTS_URL_TTL_SECONDS"
           value = tostring(var.attachments_url_ttl_seconds)
         }
+        # MUT-56: the malware scan, off until attachment_scan_enabled. With it on, the API refuses to start with a bucket and no scanner.
+        env {
+          name  = "ATTACHMENT_SCAN"
+          value = var.attachment_scan_enabled ? "true" : "false"
+        }
+        env {
+          name  = "SCANNER_URL"
+          value = google_cloud_run_v2_service.scanner.uri
+        }
+        env {
+          name  = "QUARANTINE_BUCKET"
+          value = google_storage_bucket.quarantine.name
+        }
+        env {
+          name  = "SCAN_TIMEOUT_MS"
+          value = tostring(local.scan_timeout_ms)
+        }
         env {
           name = "DATABASE_URL"
           value_source {
@@ -820,6 +841,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-1102 (ADR-388): the pilot's end (7-day grace, stages, and the pilot-end series); off = today's straight drop.
+        dynamic "env" {
+          for_each = var.pilot_end ? { PILOT_END = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-734 (ADR-291): the paid plans' business counts enforced; off = Starter's only.
         dynamic "env" {
           for_each = var.paid_business_caps ? { PAID_BUSINESS_CAPS = "true" } : {}
@@ -854,9 +884,25 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1045 (ADR-378 §9): the Turnstile check on the phone's create ask; needs device_signup (and mail, so the secret).
+        dynamic "env" {
+          for_each = var.device_signup_captcha ? { DEVICE_SIGNUP_CAPTCHA = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-782 (ADR-343): VAT period reminders and "all receipts sent"; off = those routes and the daily job answer 404.
         dynamic "env" {
           for_each = var.vat_period_reminders ? { VAT_PERIOD_REMINDERS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1002 (ADR-385): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
+        dynamic "env" {
+          for_each = var.daily_checkin ? { DAILY_CHECKIN_ENABLED = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1562,6 +1608,37 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/vat-periods/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes: each person whose time fell in the last 15 minutes
+# of their own zone gets one push and/or one mail, unless they logged an expense that day. One row per person, day and
+# channel makes a retry or a second run send nothing twice; a late run never sends a missed slot. Only with daily_checkin.
+resource "google_cloud_scheduler_job" "daily_checkin_sweep" {
+  count = var.daily_checkin ? 1 : 0
+
+  project          = var.project_id
+  name             = local.daily_checkin_sweep_job
+  region           = var.region
+  description      = "Opt-in daily expense check-in (MUT-1002)."
+  schedule         = "*/15 * * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/daily-checkin/sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

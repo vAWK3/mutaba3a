@@ -22,6 +22,8 @@ import { parseTelemetryFlag, SENTRY_ENABLED_FLAG, serverSentryEnabled } from './
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
+import { runSweep } from './attachments/scan/scan-sweep.js';
+import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.js';
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
 import { createArgon2Hasher } from './auth/users.js';
@@ -65,7 +67,8 @@ const reporter = createSentryReporter({
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
+// MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
 const rateLimiter = new SlidingWindowRateLimiter(config.RATE_LIMIT_PER_MINUTE);
 const signInThrottle = new SignInThrottle();
 const signInIpLimiter = new SlidingWindowRateLimiter(SIGN_IN_POLICY.ipPerMinute);
@@ -81,7 +84,7 @@ const stripe = config.STRIPE_SECRET_KEY
       webhookGateway: stripeGateway(WEBHOOK_BUDGET),
       reconcileGateway: stripeGateway(RECONCILE_BUDGET),
       // MUT-525 (R6): a QA run's own coupon is read uncached, so creating or deleting it shows at once.
-      checkoutGateway: createCheckoutGateway({ secretKey: config.STRIPE_SECRET_KEY, ...CHECKOUT_BUDGET, now: () => new Date(), ...(config.BILLING_OFFER_COUPON_ID || config.BILLING_STAY_COUPON_ID ? { couponTtlMs: 0 } : {}) }),
+      checkoutGateway: createCheckoutGateway({ secretKey: config.STRIPE_SECRET_KEY, ...CHECKOUT_BUDGET, now: () => new Date(), ...(config.BILLING_OFFER_COUPON_ID || config.BILLING_STAY_COUPON_ID || config.BILLING_PILOT_COUPON_ID ? { couponTtlMs: 0 } : {}) }),
       // MUT-333 (D14): the same key, which also needs Write on Subscriptions to end them when an account closes.
       accountGateway: createAccountStripeGateway({ secretKey: config.STRIPE_SECRET_KEY, ...CHECKOUT_BUDGET }),
       // MUT-531: the same key's Write on Subscriptions (MUT-333 D14) also changes a person's own plan.
@@ -135,6 +138,8 @@ const selfService = {
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
   // MUT-1044 (ADR-378): the phone's Create an account; its per-day limiters are built here so the timer below prunes them.
   deviceSignup: config.DEVICE_SIGNUP,
+  // MUT-1045 (ADR-378 §9): the create ask's Turnstile check; config refuses it without DEVICE_SIGNUP and a secret.
+  deviceSignupCaptcha: config.DEVICE_SIGNUP_CAPTCHA,
   ...deviceSignupLimiters(),
   // MUT-368 (D1): GET /v1/self-service offers a door only where a link can really be mailed.
   mailsLinks: config.MAILER !== 'noop' && Boolean(config.TURNSTILE_SECRET),
@@ -268,7 +273,11 @@ const app = createApp({
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,
-  attachments: localAttachments ?? (config.ATTACHMENTS_BUCKET ? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET) : null),
+  attachments: localAttachments ?? (config.ATTACHMENTS_BUCKET ? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET, undefined, config.QUARANTINE_BUCKET ?? null) : null),
+  // MUT-56: the ClamAV service where SCANNER_URL is set (always, on a deployed service); the fake in dev and local QA.
+  attachmentScan: config.ATTACHMENT_SCAN,
+  attachmentScanner: !config.ATTACHMENT_SCAN ? null : config.SCANNER_URL ? new CloudRunScanner(config.SCANNER_URL) : config.ATTACHMENTS_BUCKET || localAttachments ? new FakeScanner() : null,
+  attachmentScanTimeoutMs: config.SCAN_TIMEOUT_MS,
   localAttachments,
   attachmentUrlTtlSeconds: config.ATTACHMENTS_URL_TTL_SECONDS,
   receiptsLibrary: config.RECEIPTS_LIBRARY,
@@ -280,11 +289,13 @@ const app = createApp({
   bankStatements,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
+  ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
+  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
   partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
@@ -335,7 +346,7 @@ const app = createApp({
   publicFxIpLimiter,
   stripe,
   // MUT-525 (D12, R6): offers.json, or the QA run's own coupon on a test server.
-  offers: offersFor({ launch: config.BILLING_OFFER_COUPON_ID, stay: config.BILLING_STAY_COUPON_ID, comeback: config.BILLING_COMEBACK_COUPON_ID_ILS && config.BILLING_COMEBACK_COUPON_ID_USD ? { ILS: config.BILLING_COMEBACK_COUPON_ID_ILS, USD: config.BILLING_COMEBACK_COUPON_ID_USD } : undefined }),
+  offers: offersFor({ launch: config.BILLING_OFFER_COUPON_ID, stay: config.BILLING_STAY_COUPON_ID, pilot: config.BILLING_PILOT_COUPON_ID, comeback: config.BILLING_COMEBACK_COUPON_ID_ILS && config.BILLING_COMEBACK_COUPON_ID_USD ? { ILS: config.BILLING_COMEBACK_COUPON_ID_ILS, USD: config.BILLING_COMEBACK_COUPON_ID_USD } : undefined }),
   jobToken: config.MUTABA3A_JOB_TOKEN ?? null,
   oauth: config.OAUTH_DERIVE_KEY ? { deriveKey: config.OAUTH_DERIVE_KEY, limiters: oauthLimiters, agentLimiter, agentPersonLimiter } : null,
   stripeWebhookIpLimiter,
@@ -385,6 +396,7 @@ else {
   logger[status.level](status.details, status.message);
 }
 if (config.DEVICE_SIGNUP) logger.info('DEVICE_SIGNUP is on; the phone can create an account from an emailed code (MUT-1044)');
+if (config.DEVICE_SIGNUP_CAPTCHA) logger.info('DEVICE_SIGNUP_CAPTCHA is on; a create ask from the phone needs a passing Turnstile token (MUT-1045)');
 if (!config.SELF_SIGNUP_ENABLED) logger.info('SELF_SIGNUP_ENABLED is off; POST /v1/signups answers 404 (recovery still works)');
 if (!config.OPERATOR_ALERT_EMAIL) logger.warn('OPERATOR_ALERT_EMAIL is not set; no signup review digest is mailed');
 if (config.EMAIL_DOMAIN_CHECKER === 'fixture') logger.info('EMAIL_DOMAIN_CHECKER is fixture; signup domains are judged from the .example table, not DNS');
@@ -407,6 +419,16 @@ const server = startServer(app.fetch, config, (info) => {
 // MUT-228: production runs one instance, so every deploy starts with an empty rate cache. Fill it now
 // rather than on the first phone's request; a failure is logged and the first request tries again.
 void fxRates.warm();
+
+// MUT-56: with no SCANNER_URL (dev and local QA, never a deployed service) there is no Cloud Scheduler, so the fake scanner's
+// sweep runs here every 5 s: an upload reads "Checking" for a moment, then CLEAN (or INFECTED, for the EICAR test string).
+if (config.ATTACHMENT_SCAN && !config.SCANNER_URL && (config.ATTACHMENTS_BUCKET || localAttachments)) {
+  const devScanner = new FakeScanner();
+  const devStorage = localAttachments ?? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET!, undefined, config.QUARANTINE_BUCKET ?? null);
+  setInterval(() => {
+    runSweep({ store, storage: devStorage, scanner: devScanner, logger }, () => new Date(), 4_000).catch((err) => logger.warn({ err: err instanceof Error ? err.message : String(err) }, 'dev scan sweep failed'));
+  }, 5_000).unref();
+}
 
 const pruneTimer = setInterval(() => {
   const now = new Date();

@@ -1,0 +1,6 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "x@shop.example",
+  "expect": "DROP",
+  "note": "valid DKIM for another domain is not alignment"
+}

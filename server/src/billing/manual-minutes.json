@@ -1,0 +1,16 @@
+{
+  "source": "MUT-1103 (ADR-388). Basel's estimates of the manual work each recorded action replaces, confirmed 2026-12-03: not measured. savedSeconds = what the person saves each time; it is never more than manualSeconds, and an action with no manual equivalent has no row. The recap multiplies each count by it and rounds the total down to whole minutes. Changing a number here changes the estimate with the next server deploy, with no app release.",
+  "rows": {
+    "receipts": { "manualSeconds": 180, "inAppSeconds": 20, "savedSeconds": 150, "basis": "Keep the paper, type vendor, date, amount and VAT into a spreadsheet, file the paper" },
+    "ai_reads": { "manualSeconds": 60, "inAppSeconds": 0, "savedSeconds": 60, "basis": "Extra on a receipt the AI read filled in: a long, foreign or handwritten receipt" },
+    "allocation_api": { "manualSeconds": 360, "inAppSeconds": 0, "savedSeconds": 360, "basis": "Sign in to the Tax Authority site, enter the invoice, request the number, copy it onto the invoice" },
+    "supplier_allocation": { "manualSeconds": 60, "inAppSeconds": 0, "savedSeconds": 60, "basis": "Find the supplier's allocation number on the invoice and type it for VAT input" },
+    "documents": { "manualSeconds": 600, "inAppSeconds": 90, "savedSeconds": 510, "basis": "Word or Excel template, next number by hand, fill in, export PDF, email" },
+    "entries": { "manualSeconds": 90, "inAppSeconds": 15, "savedSeconds": 60, "basis": "One spreadsheet row, for an expense or income logged without a receipt" },
+    "quick_capture": { "manualSeconds": 60, "inAppSeconds": 0, "savedSeconds": 60, "basis": "Extra on an entry captured from Siri, the widget, a quick action or share: remember it later, open the spreadsheet, type it" },
+    "payment_matches": { "manualSeconds": 120, "inAppSeconds": 15, "savedSeconds": 90, "basis": "Find the invoice, mark it paid, update what is owed" },
+    "conversions": { "manualSeconds": 120, "inAppSeconds": 10, "savedSeconds": 120, "basis": "Look up the rate and calculate" },
+    "statements_read": { "manualSeconds": 1200, "inAppSeconds": 120, "savedSeconds": 1080, "basis": "Go line by line through a bank statement against the books" },
+    "links_sent": { "manualSeconds": 900, "inAppSeconds": 60, "savedSeconds": 840, "basis": "Build the statement or bundle the files and email them" }
+  }
+}

@@ -74,7 +74,7 @@ export function relativeDay(iso: string, now: Date, language: Language): string 
 
 // ---- Accountant rows -----------------------------------------------------------------------------------------------
 
-export type GrantAction = 'stop' | 'cancel' | 'inviteAgain';
+export type GrantAction = 'stop' | 'cancel' | 'inviteAgain' | 'none';
 export interface Line {
   key: string;
   vars?: Record<string, string>;
@@ -92,10 +92,12 @@ export interface GrantRow {
   action: GrantAction;
 }
 
-const ACTION: Record<AccountantGrant['status'], GrantAction> = { active: 'stop', pending: 'cancel', expired: 'inviteAgain' };
+const ACTION: Record<AccountantGrant['status'], GrantAction> = { active: 'stop', pending: 'cancel', expired: 'inviteAgain', left: 'none' };
 
 function metaOf(grant: AccountantGrant, now: Date, language: Language): Line[] {
   if (grant.status === 'expired') return [];
+  // MUT-612: an accountant who left is a quiet line: the day, and no action
+  if (grant.status === 'left') return [{ key: 'hosted.sharing.accountants.left', vars: { date: shortDay(grant.leftAt ?? grant.invitedAt, language) } }];
   if (grant.status === 'pending') {
     return [
       { key: 'hosted.sharing.accountants.sent', vars: { date: shortDay(grant.invitedAt, language) } },

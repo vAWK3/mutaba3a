@@ -3,6 +3,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { readInvoiceNumber } from '../issuing/external-reading.js';
 import type { OcrClient, OcrResult } from '../receipts/ocr-client.js';
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-647: an invoice issued elsewhere, attached to an Owed or a Received. Read (number, date, total), confirmed,
@@ -84,6 +85,7 @@ describe('invoices issued elsewhere (MUT-647)', () => {
 
     const list = await read(await w.h.app.request(`/v1/issuing/external-invoices?entryKind=OWED&entryIds=${w.owedId}`, { headers: w.on }));
     expect(list.items.map((x: { id: string }) => x.id)).toEqual([attached.id]);
+    await scanAll(w.h.store, w.storage);
     const file = await w.h.app.request(`/v1/issuing/external-invoices/${attached.id}/file`, { headers: w.on });
     expect(file.status).toBe(200);
     expect((await read(file)).url).toContain('disposition=inline');

@@ -706,6 +706,8 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
@@ -903,6 +905,18 @@ export const api = {
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
+  /** MUT-1004 (MUT-1002): the daily check-in: email, time, days, whether it is offered, live phones, whether to show the offer. */
+  dailyCheckin: (signal?: AbortSignal) => request<Schemas['DailyCheckinPrefs']>('GET', '/v1/me/reminders/daily-checkin', { signal }),
+  updateDailyCheckin: (body: Schemas['UpdateDailyCheckinRequest']) => request<Schemas['DailyCheckinPrefs']>('PUT', '/v1/me/reminders/daily-checkin', { body }),
+  /** MUT-1004: the person's soft asks (MUT-603) and whether each is due. */
+  userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
+  /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
+  answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
+  /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
+  mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
+  setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
+  /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
+  categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
   offerMailPreference: (token: string, on: boolean) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/offers', { body: { token, on } }),
   /** MUT-418: answer the first-run trial step, or hide the Home trial banner for 3 days. */
@@ -1290,6 +1304,9 @@ export const api = {
   clientVatPeriods: (signal?: AbortSignal) => request<Schemas['ClientVatPeriodsResponse']>('GET', '/v1/clients/vat-periods', { signal }),
   setClientVatPeriod: (profileId: string, kind: Schemas['VatPeriodKind']) =>
     request<Schemas['SetVatPeriodKindResponse']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/vat-period`, { body: { kind } }),
+  /** MUT-614: how many of the client's expenses in the period lack a receipt: Ask for missing receipts' default. */
+  missingReceipts: (profileId: string, periodKey: string, signal?: AbortSignal) =>
+    request<Schemas['MissingReceipts']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/missing-receipts`, { signal }),
   reviewVatPeriod: (profileId: string, periodKey: string, body: Schemas['ReviewVatPeriodRequest']) =>
     request<Schemas['VatPeriodView']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/review`, { body }),
   // MUT-768 (accountant channel): the accounts an approved accountant created for customers. No profile header: the

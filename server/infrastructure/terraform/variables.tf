@@ -119,6 +119,12 @@ variable "accountant_access_enabled" {
   default     = true
 }
 
+variable "owner_invites_enabled" {
+  description = "MUT-1098 (ADR-387, epic MUT-1097): sets OWNER_INVITES=true, the switch for co-owner invites (a Business profile's main owner invites partners by email; /owner-invite links; `ownerInvites` on the profile responses). false (default) until the release that ships the portal and phone screens (MUT-1099/1100): every owner-invite route answers 404 and clients hide Invite. Deploy the API at least a day before the phone release that opens /owner-invite links (Apple's AASA cache)."
+  type        = bool
+  default     = false
+}
+
 variable "share_links_enabled" {
   description = "MUT-560/MUT-558 (ADR-247; MUT-577/579): sets SHARE_LINKS=true, the global switch for one-time PIN share links. true (default): on, gated per owner by the same `accountant_access` grant. false = the kill switch: every share-link route answers 404 and live links stop opening."
   type        = bool
@@ -421,6 +427,18 @@ variable "receipt_ai_escalation_model" {
   default     = "claude-sonnet-5-5"
 }
 
+variable "attachment_scan_enabled" {
+  description = "MUT-56: turn the malware scan of stored files on (API env ATTACHMENT_SCAN). Default false: the scanner infrastructure is created but the API serves files as before. Set true only after the apply has run and the signature mirror is filled (docs/operations/before-release.md); then every file must scan clean before it can be downloaded."
+  type        = bool
+  default     = false
+}
+
+variable "scanner_image_tag" {
+  description = "MUT-56: tag of the mutaba3a-scanner image. null (default) = image_tag, the same commit as the API; deploy.sh passes it."
+  type        = string
+  default     = null
+}
+
 variable "ocr_image_tag" {
   description = "MUT-441: tag of the receipt-ocr image. null (default) = image_tag, the same commit as the API; deploy.sh passes it, and a rollback keeps the running one when the target commit has no OCR image (F6)."
   type        = string
@@ -587,6 +605,12 @@ variable "starter_plan" {
   default     = false
 }
 
+variable "pilot_end" {
+  description = "MUT-1102 (epic MUT-1101, ADR-388): sets PILOT_END=true: a pilot grant that ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage, and the pilot-end mails, push and offer run (MUT-1104, MUT-1105, MUT-1107). false (default) = today's drop to Starter at the end. On in the release before 28 Jan 2027, after a production dry run."
+  type        = bool
+  default     = false
+}
+
 variable "paid_business_caps" {
   description = "MUT-734 (ADR-291): sets PAID_BUSINESS_CAPS=true: Solo, Business and Firm keep their plan's business count active (the rest read-only until picked) and creating another is 409 PLAN_LIMIT businesses. false (default) = only Starter's count is enforced. On with the pricing release."
   type        = bool
@@ -611,13 +635,24 @@ variable "open_signup" {
 }
 
 variable "device_signup" {
-  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
+  description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile unless device_signup_captcha (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
   type        = bool
   default     = false
 
   validation {
     condition     = !var.device_signup || (var.self_signup_enabled && var.open_signup)
     error_message = "device_signup needs self_signup_enabled and open_signup: the server refuses DEVICE_SIGNUP without SELF_SIGNUP_ENABLED and OPEN_SIGNUP."
+  }
+}
+
+variable "device_signup_captcha" {
+  description = "MUT-1045 (ADR-378 §9): sets DEVICE_SIGNUP_CAPTCHA=true: the phone's create ask (POST /v1/device-sign-in-codes with a partnerCode) needs a passing Turnstile token (action device-signup, from the portal's /device-check page), 403 CHECK_FAILED otherwise; sign-in is unaffected. Needs device_signup (and so mail, which mounts the Turnstile secret; the server refuses to boot otherwise). Turn it on only once the minimum supported phone build sends the token (ios_min_build / android_min_build), or older builds get the refusal. false (default) = the token is ignored."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.device_signup_captcha || var.device_signup
+    error_message = "device_signup_captcha needs device_signup: the server refuses DEVICE_SIGNUP_CAPTCHA without DEVICE_SIGNUP."
   }
 }
 
@@ -647,6 +682,12 @@ variable "fcm_project_id" {
 
 variable "vat_period_reminders" {
   description = "MUT-782 (ADR-343): sets VAT_PERIOD_REMINDERS=true: when a client's VAT period ends, its owners are asked whether all receipts are sent and the accountant gets a digest; the client says Done, the accountant confirms or asks for more. Adds the daily sweep job (POST /jobs/v1/vat-periods/sweep). false (default) = every route and the job answer 404. Needs the MUT-782 migration applied first and a working mailer."
+  type        = bool
+  default     = false
+}
+
+variable "daily_checkin" {
+  description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool
   default     = false
 }

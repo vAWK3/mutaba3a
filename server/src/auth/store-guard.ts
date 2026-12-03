@@ -99,6 +99,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
+    setMailCategory: { write: 'identity' },
     // MUT-762: the person's own phone, from You › Account.
     setPhone: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
@@ -183,6 +184,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
+  // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
+  // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {
@@ -336,6 +340,8 @@ export const STORE_ACCESS: StoreAccess = {
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
   },
+  // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
+  scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
   feeProposals: { create: { write: 'agreements' }, getById: 'read', list: 'read', findOpenByProject: 'read', transition: { write: 'agreements' } },
   // MUT-42: the session's whole write surface, and nothing an API key may even read.
   expenses: {
@@ -407,6 +413,10 @@ export const STORE_ACCESS: StoreAccess = {
     // feature grant, on the unguarded store; no principal reaches them through a guard.
     claimRead: 'operator',
     releaseRead: 'operator',
+    // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
+    setContentHash: 'operator',
+    listUnhashed: 'operator',
+    getForJob: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -521,6 +531,8 @@ export const STORE_ACCESS: StoreAccess = {
   billing: {
     // MUT-731 (ADR-284): the server's STARTER_PLAN, a value, not a call (the guard never sees it called).
     starterPlan: 'read',
+    // MUT-1102 (ADR-388): the server's PILOT_END, a value like starterPlan.
+    pilotEnd: 'read',
     // MUT-734: the server's PAID_BUSINESS_CAPS, a value like starterPlan.
     paidBusinessCaps: 'read',
     // MUT-733: the server's PAID_HARD_CAPS, a value; the gift is the payer's own, read for a stamp and taken by the route.
@@ -561,6 +573,12 @@ export const STORE_ACCESS: StoreAccess = {
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.
     comebackCandidates: 'operator',
+    // MUT-1102 (ADR-388): the pilot-end jobs write the notices (MUT-1104, MUT-1107) and the operator's list reads them
+    // (MUT-1108), all on the unguarded store.
+    recordPilotEndNotice: 'operator',
+    pilotEndNoticesOf: 'operator',
+    // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
+    pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
     monthlySummaryCandidates: 'operator',
     createGrant: 'operator',
@@ -596,6 +614,7 @@ export const STORE_ACCESS: StoreAccess = {
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
+    listLeft: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',
@@ -610,6 +629,21 @@ export const STORE_ACCESS: StoreAccess = {
     revoke: 'sessionOnly',
     leave: 'sessionOnly',
     touchViewed: 'operator',
+  },
+  /**
+   * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
+   * check who may). /v1/me and the profile responses list a profile's invites. The public pair (decline, signup from
+   * the link) runs on the store beneath the guard, so those methods are refused to every principal.
+   */
+  ownerInvites: {
+    invite: 'sessionOnly',
+    findByDigest: 'sessionOnly',
+    // Read like memberships.listOwnersOf: GET /v1/me builds it for every principal that may read /v1/me.
+    listFor: 'read',
+    accept: 'sessionOnly',
+    end: 'sessionOnly',
+    signupAndAccept: 'operator',
+    decline: 'operator',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
@@ -655,6 +689,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
+  // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
+  fxDaily: { get: 'operator', put: 'operator' },
   planLimits: {
     rows: 'read',
     apply: 'operator',
@@ -663,6 +699,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   vatPeriods: {
     settingOf: 'sessionOnly',
+    // MUT-603 (ADR-382): the owner's rhythm, from the owner's own session (the route checks ownership).
+    rhythmOf: 'sessionOnly',
+    setOwnerRhythm: 'sessionOnly',
     setKind: 'sessionOnly',
     sweepTargets: 'operator',
     announce: 'operator',
@@ -734,7 +773,24 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
-  pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
+  // MUT-603 (ADR-383): a person's own asks and preferences, and the counts their reminders read (the routes check
+  // ownership of the profile); an API key has no person behind it. Nothing here is written from the job.
+  reminders: {
+    userPromptsOf: 'sessionOnly',
+    profilePromptsOf: 'sessionOnly',
+    answerUserPrompt: 'sessionOnly',
+    answerProfilePrompt: 'sessionOnly',
+    prefsOf: 'sessionOnly',
+    updatePrefs: 'sessionOnly',
+    updatePrefsRaw: 'sessionOnly',
+    periodCounts: 'sessionOnly',
+    unsortedCount: 'sessionOnly',
+    overdueCustomerCount: 'sessionOnly',
+    latestDeviceSessionId: 'sessionOnly',
+  },
+  // MUT-1002 (ADR-385): the sweep runs on the store beneath the guard; the prefs route reads the fallback zone.
+  dailyCheckin: { candidates: 'operator', fallbackTimezoneOf: 'sessionOnly', loggedBetween: 'operator', expenseDaysAtLeast: 'sessionOnly', claimSend: 'operator', finishSend: 'operator', sendsOf: 'operator' },
+  pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', countLive: 'sessionOnly', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.
   bankStatementReads: {

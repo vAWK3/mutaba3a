@@ -1,10 +1,13 @@
 import { useId, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { Drawer } from '../../components/Drawer';
 import { Scene } from '../../components/Scene';
 import { AskMoreIcon, VatPeriodIcon } from '../../components/VatIcons';
-import { useReviewVatPeriod, useSetClientVatPeriod } from '../../data/vatPeriodQueries';
+import { useMissingReceipts, useReviewVatPeriod, useSetClientVatPeriod } from '../../data/vatPeriodQueries';
+import { ApiError } from '../../api/client';
+import { useMe } from '../../session/me';
 import { VatBadge } from './VatBadge';
 import { canReview, VAT_KINDS, vatDueWords, vatPeriodWords, type ClientVat, type VatKind } from './vatPeriodRules';
 
@@ -18,32 +21,43 @@ const NOTE_MAX = 200;
  */
 export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId: string; name: string; item: ClientVat | undefined; onClose: () => void }) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const noteId = useId();
+  const countId = useId();
   const kindId = useId();
   const setKind = useSetClientVatPeriod();
   const review = useReviewVatPeriod();
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState('');
-  const [failed, setFailed] = useState(false);
+  // MUT-614: the count the ask names. Untouched, it is the server's default (the period's expenses without a receipt) and is not sent.
+  const [typedCount, setTypedCount] = useState<string | null>(null);
+  const [failed, setFailed] = useState<'save' | 'limit' | false>(false);
+  const { user } = useMe();
   const period = item?.period ?? null;
+  const missing = useMissingReceipts(profileId, period?.periodKey ?? null, asking);
+  const shownCount = typedCount ?? (missing.data ? String(missing.data.count) : '');
+  // eslint-disable-next-line no-restricted-syntax -- a count of receipts (1 to 4 digits, checked here), not an amount
+  const count = /^\d{1,4}$/.test(shownCount) ? Number(shownCount) : null;
+  const asksLeft = period ? (period.askedCount ?? 0) < 2 : true;
 
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
     setFailed(false);
     try {
       await action();
       after?.();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error instanceof ApiError && error.status === 409 && (error.details as { reason?: string } | null)?.reason === 'ASK_LIMIT' ? 'limit' : 'save');
     }
   };
   const confirm = () => period && run(() => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'CONFIRMED' }));
   const ask = () =>
     period &&
     run(
-      () => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'MORE_NEEDED', ...(note.trim() ? { note: note.trim() } : {}) }),
+      () => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'MORE_NEEDED', ...(note.trim() ? { note: note.trim() } : {}), ...(typedCount !== null && count !== null ? { missingCount: count } : {}) }),
       () => {
         setAsking(false);
         setNote('');
+        setTypedCount(null);
       },
     );
   const busy = review.isPending;
@@ -53,13 +67,13 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
       <Button type="button" variant="secondary" onClick={() => setAsking(false)}>
         {t('common.cancel')}
       </Button>
-      <Button type="button" onClick={() => void ask()} isLoading={busy} keepLabelWhileLoading>
+      <Button type="button" onClick={() => void ask()} isLoading={busy} disabled={typedCount !== null && count === null} keepLabelWhileLoading>
         {t('hosted.vat.ask')}
       </Button>
     </div>
   ) : period && canReview(period.state) ? (
     <div className="drawer-footer-right">
-      <Button type="button" variant="secondary" onClick={() => setAsking(true)}>
+      <Button type="button" variant="secondary" onClick={() => setAsking(true)} disabled={!asksLeft} title={asksLeft ? undefined : t('hosted.vat.askLimit')}>
         <AskMoreIcon width={18} height={18} /> {t('hosted.vat.ask')}
       </Button>
       <Button type="button" onClick={() => void confirm()} isLoading={busy} keepLabelWhileLoading>
@@ -72,16 +86,33 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
     <Drawer title={name} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
       {failed && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <span>{t('hosted.vat.failed')}</span>
+          <span>{failed === 'limit' ? t('hosted.vat.askLimit') : t('hosted.vat.failed')}</span>
         </div>
       )}
       {asking && period ? (
-        <div className="form-group">
-          <label className="form-label" htmlFor={noteId}>
-            {t('hosted.vat.note')}
-          </label>
-          <textarea id={noteId} className="input" rows={4} maxLength={NOTE_MAX} value={note} onChange={(event) => setNote(event.target.value)} dir="auto" autoFocus />
-        </div>
+        <>
+          <div className="form-group">
+            <label className="form-label" htmlFor={countId}>
+              {t('hosted.vat.count')}
+            </label>
+            <input id={countId} className="input" type="number" inputMode="numeric" min={0} max={9999} value={shownCount} onChange={(event) => setTypedCount(event.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor={noteId}>
+              {t('hosted.vat.note')}
+            </label>
+            <textarea id={noteId} className="input" rows={4} maxLength={NOTE_MAX} value={note} onChange={(event) => setNote(event.target.value)} dir="auto" autoFocus />
+          </div>
+          {/* The owner's mail and card, exactly as they read: from this accountant, counts and period only */}
+          <section className="hp-vat-preview" aria-label={t('hosted.vat.preview')}>
+            <p className="hp-muted">{t('hosted.vat.preview')}</p>
+            <p className="hp-vat-line">{t('hosted.period.asks.title', { accountant: user.displayName })}</p>
+            {count !== null && <p>{tp('hosted.period.asks.body', count, { period: vatPeriodWords(period, language) })}</p>}
+            {note.trim() && (
+              <p dir="auto">{t('hosted.period.asks.note', { note: note.trim() })}</p>
+            )}
+          </section>
+        </>
       ) : (
         <>
           {period ? (

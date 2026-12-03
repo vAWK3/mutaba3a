@@ -186,6 +186,53 @@ test('the landing header and the public pages name the product MTB3A in English 
   await page.close();
 });
 
+/**
+ * MUT-104: the landing's link-preview card. The QA web server runs the website's own Vite config, whose
+ * `mutaba3a:social-meta` plugin writes these tags in dev as in the build (vite.config.ts socialMetaTags; the build's
+ * plugin list and the tags for an origin are pinned in scripts/__tests__/vite-config.test.ts), so the HTML it serves
+ * carries what dist-web/index.html does. Crawlers run no JavaScript: the tags are read from the HTML as served, then
+ * from the page. The card's absolute URL is the public site's; its file is checked here, from public/, where the
+ * deploy serves it from.
+ */
+const PNG_SIGNATURE = '89504e470d0a1a0a';
+
+test('the landing page carries the Arabic link-preview card: its headline, a 1200 × 630 image on https, a large Twitter card', { tag: '@web.brand.link-preview' }, async ({ page, request, step }) => {
+  const headline = `${ar.landing.hero.headlineLine1} ${ar.landing.hero.headlineLine2}`;
+  await step('Read the landing page\'s HTML as a crawler gets it, with no JavaScript', async () => {
+    const res = await request.get('/');
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    for (const tag of ['property="og:title"', 'property="og:image"', 'name="twitter:card"']) expect(html, tag).toContain(tag);
+    expect(html).toContain(headline);
+  });
+  const meta = async (attr: 'property' | 'name', key: string) => page.locator(`head meta[${attr}="${key}"]`).getAttribute('content');
+  let image = '';
+  await step('Open the landing page: og:title is the Arabic hero headline, twitter:card is summary_large_image', async () => {
+    await page.goto('/');
+    await expect(page.locator('#hero-title')).toBeVisible();
+    expect(await meta('property', 'og:title')).toBe(headline);
+    expect(await meta('name', 'twitter:card')).toBe('summary_large_image');
+    image = (await meta('property', 'og:image')) ?? '';
+  });
+  await step('og:image is the absolute https og-card-ar-1200x630.png, the same for Twitter, sized 1200 × 630', async () => {
+    const url = new URL(image);
+    expect(url.protocol).toBe('https:');
+    expect(url.pathname).toBe('/og-card-ar-1200x630.png');
+    expect(url.origin).toBe(new URL((await meta('property', 'og:url')) ?? '').origin);
+    expect(await meta('name', 'twitter:image')).toBe(image);
+    expect(await meta('property', 'og:image:width')).toBe('1200');
+    expect(await meta('property', 'og:image:height')).toBe('630');
+  });
+  await step('The card file is really a 1200 × 630 PNG', async () => {
+    const res = await request.get(new URL(image).pathname);
+    expect(res.status()).toBe(200);
+    const png = await res.body();
+    expect(png.subarray(0, 8).toString('hex')).toBe(PNG_SIGNATURE);
+    // The IHDR chunk follows the signature: its width and height are the first two big-endian words of its data.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
+});
+
 test('the tab icon is the Brand v2 tile in light and dark, with its PNG fallbacks and apple-touch icon', { tag: '@web.brand.chrome-icons' }, async ({ page, request, step }) => {
   for (const [scheme, tile] of [['light', '#FBF1D8'], ['dark', '#221B2D']] as const) {
     await step(`${scheme} browser: /favicon.svg draws a ${tile} tile`, async () => {

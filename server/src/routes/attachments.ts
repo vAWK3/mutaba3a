@@ -1,7 +1,8 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { validationError } from '../agreements/compose.js';
-import { checkUpload, storageKey } from '../attachments/rules.js';
+import { checkUpload, isDownloadable, storageKey } from '../attachments/rules.js';
+import { verifyUploadedObject } from '../attachments/verify.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -13,6 +14,8 @@ export interface AttachmentOptions {
   /** Absent in deployments without a bucket: every route answers 503 ATTACHMENTS_NOT_CONFIGURED. */
   storage: AttachmentStorage | null;
   urlTtlSeconds: number;
+  /** MUT-56: false only in the signed-out portal, where no scanner exists and files never leave the device. */
+  scanning?: boolean;
 }
 
 /** /v1/attachments — invoices, receipts and other files behind signed URLs (M6 brief §2, §4). */
@@ -74,12 +77,8 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
       const attachment = await store.attachments.getById(organization.id, c.req.valid('param').attachmentId);
       if (!attachment) throw new ApiError('NOT_FOUND', 'No such attachment');
       if (attachment.status === 'READY') return c.json(serializeAttachment(attachment), 200);
-      const object = await s.head(attachment.storageKey);
-      if (!object) throw validationError('UPLOAD_INCOMPLETE', 'No object has been uploaded for this attachment yet');
-      if (object.sizeBytes !== attachment.sizeBytes || (object.contentType && object.contentType !== attachment.mimeType)) {
-        throw validationError('UPLOAD_MISMATCH', 'The uploaded object does not match the declared size or type', { declared: { sizeBytes: attachment.sizeBytes, mimeType: attachment.mimeType }, uploaded: object });
-      }
-      const ready = await store.attachments.complete(organization.id, attachment.id, now);
+      const { generation } = await verifyUploadedObject(s, attachment);
+      const ready = await store.attachments.complete(organization.id, attachment.id, now, generation);
       if (!ready) throw new ApiError('NOT_FOUND', 'No such attachment');
       await store.audit.append({ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'attachment.uploaded', entityType: 'attachment', entityId: ready.id, metadata: { kind: ready.kind, filename: ready.filename, sizeBytes: ready.sizeBytes, customerId: ready.customerId, projectId: ready.projectId, paymentId: ready.paymentId }, requestId: c.get('requestId') });
       return c.json(serializeAttachment(ready), 200);
@@ -123,8 +122,9 @@ export function attachmentRoutes(store: LedgerStore, options: AttachmentOptions)
       const now = c.get('now')();
       const attachment = await store.attachments.getById(organization.id, c.req.valid('param').attachmentId);
       if (!attachment) throw new ApiError('NOT_FOUND', 'No such attachment');
-      if (attachment.status !== 'READY') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
-      const signed = await s.signDownload(attachment.storageKey, { filename: attachment.filename, mimeType: attachment.mimeType, ttlSeconds: options.urlTtlSeconds, now });
+      // MUT-56: served only when uploaded (READY) and scanned clean; the link is pinned to the scanned version.
+      if (!isDownloadable(attachment, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', attachment.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', attachment.status === 'READY' ? { scanStatus: attachment.scanStatus ?? 'PENDING' } : undefined);
+      const signed = await s.signDownload(attachment.storageKey, { filename: attachment.filename, mimeType: attachment.mimeType, ttlSeconds: options.urlTtlSeconds, now, generation: attachment.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: attachment.filename, mimeType: attachment.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
     },
   );

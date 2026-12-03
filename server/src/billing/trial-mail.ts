@@ -5,7 +5,7 @@ import type { Logger } from '../logger.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { entitlementsFor, memberProfilesForBilling } from './coverage.js';
-import { trialTimelineOf, TRIAL_DAYS, TRIAL_LOCK_DAYS, type Entitlement } from './entitlement.js';
+import { grantSource, trialTimelineOf, TRIAL_DAYS, TRIAL_LOCK_DAYS, type Entitlement } from './entitlement.js';
 
 /**
  * MUT-419 (ADR-160 D3, ADR-184): the trial reminders. Once a day (Cloud Scheduler, `POST /jobs/v1/billing/trial-mail`,
@@ -157,7 +157,8 @@ async function skipReason(options: TrialMailRunOptions, userId: string, email: s
   const entitlements = profiles.length > 0 ? await entitlementsFor(store, profiles, now) : new Map<string, Entitlement>();
   const own = profiles.filter((p) => profileOwnerOf(p.organization) === userId).map((p) => entitlements.get(p.organization.id)!);
   if (own.some((e) => e.source === 'STRIPE')) return 'paying';
-  if (own.some((e) => e.source === 'MALAFAT' || e.source === 'OPERATOR')) return 'covered';
+  // MUT-1102: a pilot in its grace is covered like the grant it came from.
+  if (own.some((e) => e.source === 'MALAFAT' || grantSource(e.source))) return 'covered';
   // MUT-731 (eng review #12): an ended trial resolves to Starter, still decided by the trial alone.
   const trialAlone = (e: Entitlement) => e.source === 'TRIAL' || (store.billing.starterPlan === true && e.source === 'STARTER');
   if (profiles.length === 0 || own.length !== profiles.length || !own.every(trialAlone)) return 'other-profiles';

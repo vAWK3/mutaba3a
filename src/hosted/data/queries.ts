@@ -79,7 +79,10 @@ export function useProjectDirectory(profileId: string, customerId?: string) {
 }
 
 /** Exported for reuse by src/hosted/hooks/useExpenseQueries.ts (MUT-44) — the shape is generic, not read-only-specific. */
-export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>) {
+/** MUT-56: how often a list looks again while a file is still being checked for malware. */
+export const SCAN_POLL_MS = 10_000;
+
+export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>, pollWhile?: (item: T) => boolean) {
   return useInfiniteQuery({
     queryKey: key,
     queryFn: ({ pageParam }) => load(pageParam),
@@ -87,6 +90,7 @@ export function useCursorList<T>(key: readonly unknown[], load: (cursor: string 
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.items),
     staleTime: STALE_MS,
+    ...(pollWhile ? { refetchInterval: (query: { state: { data?: { pages: Array<{ items: T[] }> } } }) => (query.state.data?.pages.some((page) => page.items.some(pollWhile)) ? SCAN_POLL_MS : false) } : {}),
   });
 }
 
@@ -122,5 +126,6 @@ export function usePayments(profileId: string, filters: PaymentFilters) {
 export function useAttachments(profileId: string, filters: DocumentFilters) {
   return useCursorList<Attachment>(profileKey(profileId, 'attachments', filters), (cursor) =>
     api.attachments(profileId, { limit: PAGE_LIMIT, cursor, customerId: filters.customerId, kind: filters.kind }),
+    (a) => a.scanStatus === 'PENDING',
   );
 }

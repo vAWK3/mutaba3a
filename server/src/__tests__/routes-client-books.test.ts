@@ -22,6 +22,7 @@ import {
   type Loose,
   type Person,
 } from './helpers/accountants.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-575 (ADR-249): the accountant's client books, through the real app. Ended clients are computed (a revoke, or the
@@ -443,6 +444,7 @@ describe('11. inline receipt preview (MUT-575 S4)', () => {
     const created = await read(await h.app.request(`/v1/expenses/${expenseId}/receipts`, json({ filename: 'ink.pdf', mimeType: 'application/pdf', sizeBytes: 2048 }, { ...owner.on(profileId), ...idem() })));
     storage.put(new URL(created.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, ''), { sizeBytes: 2048, contentType: 'application/pdf' });
     expect((await h.app.request(`/v1/expenses/${expenseId}/receipts/${created.receipt.id}/complete`, { method: 'POST', headers: owner.on(profileId) })).status).toBe(200);
+    await scanAll(h.store, storage);
     const path = `/v1/expenses/${expenseId}/receipts/${created.receipt.id}/download`;
     const acc = await shared(h, owner, profileId);
 

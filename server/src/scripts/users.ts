@@ -60,7 +60,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create'] as const;
+const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -120,6 +120,8 @@ const USAGE = [
   '  operator-revoke --email <email>   (refused on their very next operator request)',
   '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>]',
   '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
+  '  attachments-scan-report   (MUT-56: npm run attachments:scan-report; stored files per malware-scan state: the proof every pilot file was scanned)',
+  '  attachments-rescan --kind attachment|expense_receipt --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');
 
@@ -355,6 +357,21 @@ const OPERATOR_HANDLERS: Record<Extract<Command, `operator-${string}`>, (ctx: Ha
 };
 
 /** MUT-433 (ADR-196): per-user feature flags; the server checks the name (422 for an unknown one). */
+const ATTACHMENT_HANDLERS: Record<Extract<Command, `attachments-${string}`>, (ctx: HandlerContext) => Promise<void>> = {
+  'attachments-scan-report': async ({ client, out }) => {
+    const report = await client.call<{ attachments: Record<string, number>; expenseReceipts: Record<string, number> }>('GET', '/admin/v1/attachments/scan-report');
+    for (const [table, counts] of Object.entries(report)) out(`${table}  PENDING ${counts.PENDING}  CLEAN ${counts.CLEAN}  INFECTED ${counts.INFECTED}  FAILED ${counts.FAILED}`);
+    const pending = report.attachments.PENDING! + report.expenseReceipts.PENDING!;
+    out(pending === 0 ? 'every stored file has been scanned' : `${pending} still waiting to be scanned`);
+  },
+  'attachments-rescan': async ({ client, need, out }) => {
+    const kind = need('kind');
+    if (kind !== 'attachment' && kind !== 'expense_receipt') throw new CliError('--kind is attachment or expense_receipt');
+    await client.call('POST', '/admin/v1/attachments/rescan', { kind, id: need('id') });
+    out(`${kind} ${need('id')}: back to PENDING`);
+  },
+};
+
 const FEATURE_HANDLERS: Record<Extract<Command, `feature-${string}`>, (ctx: HandlerContext) => Promise<void>> = {
   'feature-grant': async ({ client, need, out }) => {
     const feature = need('feature');
@@ -443,7 +460,7 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
       user: { id: string; email: string };
       accounts: { stripeCustomerId: string; currency: string; country: string | null }[];
       subscriptions: { stripeSubscriptionId: string; tier: string; status: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; priceLookupKey: string | null; payerUserId: string | null }[];
-      profiles: { name: string; billing: Entitlement; billingWithoutGrants: Entitlement }[];
+      profiles: { name: string; billing: Entitlement; billingWithoutGrants: Entitlement; pilotGraceUntil?: string | null }[];
       countryCheck: { stripeCustomerId: string; country: string | null; taxIds: number | null; flagged: boolean | null }[];
     }>('GET', `/admin/v1/billing/status?${query}`);
     out(`${s.user.email} (${s.user.id})`);
@@ -454,7 +471,9 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
       const extras = [sub.cancelAtPeriodEnd ? 'cancels at period end' : null, sub.priceLookupKey, sub.payerUserId === null ? 'payer not linked' : sub.payerUserId !== s.user.id ? 'paid by someone else' : null].filter(Boolean);
       out(`  subscription ${sub.stripeSubscriptionId} ${sub.tier} ${sub.status} until ${sub.currentPeriodEnd.slice(0, 10)}${extras.length > 0 ? ` (${extras.join(', ')})` : ''}`);
     }
-    for (const p of s.profiles) out(`  profile ${p.name}: now ${p.billing.state} ${p.billing.source} · without grants ${p.billingWithoutGrants.state} ${p.billingWithoutGrants.source}`);
+    // MUT-1102 (ADR-388): the pilot grace goes out as OPERATOR; name it here, with the day it ends.
+    const sourceOf = (p: (typeof s.profiles)[number]) => (p.pilotGraceUntil ? `PILOT_GRACE until ${p.pilotGraceUntil}` : p.billing.source);
+    for (const p of s.profiles) out(`  profile ${p.name}: now ${p.billing.state} ${sourceOf(p)} · without grants ${p.billingWithoutGrants.state} ${p.billingWithoutGrants.source}`);
     // MUT-362 (eng review D9): a consumer may have paid from a country not open to consumers.
     for (const check of s.countryCheck) {
       if (check.flagged) out(`  CHECK ${check.stripeCustomerId}: billed in ${check.country}, not open to consumers, and no tax ID — confirm it is a business`);
@@ -631,6 +650,7 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
   ...FIRM_HANDLERS,
   ...BILLING_HANDLERS,
   ...FEATURE_HANDLERS,
+  ...ATTACHMENT_HANDLERS,
   ...OPERATOR_HANDLERS,
   'accountant-create': accountantCreate,
   'signup-reviews': signupReviews,

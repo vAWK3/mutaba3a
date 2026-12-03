@@ -6,7 +6,6 @@ import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile, Schemas } from '../../api/client';
 import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
-import { MonthlySummarySwitchRow } from '../../components/MonthlySummarySwitchRow';
 import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { useMe } from '../../session/me';
 import { useHasFeature, useIsOperator } from '../../session/features';
@@ -62,8 +61,6 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
       {/* MUT-787 (ADR-363): the person's own business role */}
-      {/* MUT-535: the monthly summary mail, in a group of its own (shown once the server answers) */}
-      <MonthlySummarySwitchRow />
       {/* MUT-460 (6A): the operator console's way in, for operators only */}
       {operator && (
         <RowGroup>

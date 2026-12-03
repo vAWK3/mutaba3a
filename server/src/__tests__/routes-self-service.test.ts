@@ -460,18 +460,18 @@ describe('GET /v1/self-service (MUT-368, D1)', () => {
   };
 
   it('names which doors this server really opens: signup by its switch, recovery only when it mails links', async () => {
-    expect(await doors(harness({ signupEnabled: true, mailsLinks: true }))).toEqual({ status: 200, body: { signup: true, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, emailReceipts: false } });
-    expect(await doors(harness({ signupEnabled: false, mailsLinks: true }))).toEqual({ status: 200, body: { signup: false, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, emailReceipts: false } });
-    expect(await doors(harness({ signupEnabled: false, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: true, mailsLinks: true }))).toEqual({ status: 200, body: { signup: true, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: false, mailsLinks: true }))).toEqual({ status: 200, body: { signup: false, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: false, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
   });
 
   it('a server that mails no links offers neither door, whatever the switch says', async () => {
-    expect(await doors(harness({ signupEnabled: true, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: true, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
   });
 
   it('defaults to both doors closed (absent options are a server with mail off)', async () => {
     const h = harness({ signupEnabled: false });
-    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, emailReceipts: false });
+    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false });
   });
 
   it('says whether the free Starter plan is on (STARTER_PLAN), so the landing describes it only once it is', async () => {

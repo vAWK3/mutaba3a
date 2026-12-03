@@ -21,7 +21,7 @@ import { useToast } from './Toast';
  * the drawer cancels too. The export code loads only on Download.
  */
 
-type Notice = { kind: 'cancelled' | 'failed' | 'tooNew' } | { kind: 'missing'; count: number };
+type Notice = { kind: 'cancelled' | 'failed' | 'tooNew' } | { kind: 'missing'; count: number; unchecked: number; blocked: number };
 
 function exportFileName(today: Date): string {
   return `mtb3a-export-${today.toISOString().slice(0, 10)}.zip`;
@@ -66,10 +66,10 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
     try {
       const { exportHostedRecords } = await import('@mut/records-export');
       const profileIds = exportable.map((p) => p.id).filter((id) => picked.has(id));
-      const { blob, missingReceipts } = await exportHostedRecords({ profileIds, transport: recordsExportTransport, signal: abort.signal, onProgress: setProgress });
+      const { blob, missingReceipts, uncheckedReceipts, blockedReceipts } = await exportHostedRecords({ profileIds, transport: recordsExportTransport, signal: abort.signal, onProgress: setProgress });
       saveBlobAs(blob, exportFileName(new Date()));
       toast(t('hosted.yourData.downloaded'), { tone: 'info' });
-      if (missingReceipts > 0) setNotice({ kind: 'missing', count: missingReceipts });
+      if (missingReceipts + uncheckedReceipts + blockedReceipts > 0) setNotice({ kind: 'missing', count: missingReceipts, unchecked: uncheckedReceipts, blocked: blockedReceipts });
     } catch (error) {
       if (abort.signal.aborted || isAbort(error)) setNotice({ kind: 'cancelled' });
       else if (isRecordsFileRefused(error) && error.reason === 'too-new') setNotice({ kind: 'tooNew' });
@@ -123,7 +123,11 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
 function NoticeBanner({ notice }: { notice: Notice }) {
   const t = useT();
   const tp = useTp();
-  const text = notice.kind === 'missing' ? tp('hosted.yourData.missingReceipts', notice.count) : t(`hosted.yourData.${notice.kind}`);
+  // MUT-56: receipts left out because the malware check isn't done or blocked them are said apart from files that couldn't be downloaded.
+  const text =
+    notice.kind === 'missing'
+      ? [notice.count > 0 && tp('hosted.yourData.missingReceipts', notice.count), notice.blocked > 0 && tp('hosted.yourData.blockedReceipts', notice.blocked), notice.unchecked > 0 && tp('hosted.yourData.uncheckedReceipts', notice.unchecked)].filter(Boolean).join(' ')
+      : t(`hosted.yourData.${notice.kind}`);
   const tone = notice.kind === 'cancelled' ? 'hp-banner-info' : 'hp-banner-error';
   return (
     <div className={`hp-banner ${tone}`} role={notice.kind === 'cancelled' ? 'status' : 'alert'}>

@@ -72,3 +72,30 @@ features:
       - USD shows the USD figures and the address keeps no currency
       - Coming back to home opens Receipts & to-dos
       - The mail's link opens In & out, with Open Owed, Open Spent and Compare months in Reports linking on
+  - id: checkin-offer
+    title: "Home offers the daily check-in by email once, calmly: Turn on puts the email on, and the card goes"
+    tier: secondary
+    tickets: [MUT-1004]
+    paths:
+      - src/hosted/pages/home/CheckinOfferCard.tsx
+      - src/hosted/pages/home/HomeTodo.tsx
+      - server/src/routes/me-daily-checkin.ts
+    steps:
+      - Open home when the server says the offer is due
+      - Press Turn on
+    expect:
+      - One card, "A daily check-in by email?" with Turn on and Not now, and no totals
+      - Turn on sends the email on and the ask as accepted; the card is gone
+  - id: checkin-not-now
+    title: Not now hides the check-in offer, and it is not asked for when it is not due
+    tier: secondary
+    tickets: [MUT-1004]
+    paths:
+      - src/hosted/pages/home/CheckinOfferCard.tsx
+    steps:
+      - Press Not now on the offer
+      - Open home when the offer is not due
+    expect:
+      - The ask is answered later, no setting changes, and the card is gone
+      - Not due: no card
+

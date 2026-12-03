@@ -12,10 +12,11 @@ import { AlertIcon } from '../../components/Icons';
 import { PIN_MIN, PinBoxes } from '../../components/PinBoxes';
 import { TwoPanelLayout } from '../../components/TwoPanelLayout';
 import { Scene } from '../../components/Scene';
+import { isDownloadErrorHash, stashRefusedDownload } from '../../data/periodDownload';
 import { tokenFromHash } from '../auth/setupLink';
 import { INITIAL_SHARE_LINK_STATE, forgetsViewer, shareLinkReducer, type PinProblem, type ShareLinkState } from './shareLinkState';
 import { ShareLinkView } from './ShareLinkView';
-import { forgetLinkForTab, forgetViewerToken, linkDigest, linkForTab, readViewerToken, rememberLinkForTab, saveViewerToken } from './viewerTokens';
+import { forgetLinkForTab, forgetViewerToken, linkDigest, linkForTab, openLinkOf, readViewerToken, rememberLinkForTab, rememberOpenLink, saveViewerToken } from './viewerTokens';
 
 /**
  * `/share#<token>` (MUT-562 over MUT-560's visitor routes, layout B): a share link's page, public, no account. The
@@ -25,24 +26,29 @@ import { forgetLinkForTab, forgetViewerToken, linkDigest, linkForTab, readViewer
 export function ShareLinkPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const incoming = tokenFromHash(location.hash);
+  // MUT-578: a refused download comes back as #download-error=…, which is never a link token; the tab's link carries on.
+  const refusal = isDownloadErrorHash(location.hash);
+  const incoming = refusal ? null : tokenFromHash(location.hash);
+  // Read once, on arrival: the page was opened by a refused download, so the open link is shown again, not the PIN.
+  const [cameBack] = useState(refusal);
   const [token, setToken] = useState(() => incoming ?? linkForTab());
   if (incoming && incoming !== token) setToken(incoming);
 
   useEffect(() => {
     if (!location.hash) return;
+    if (refusal) stashRefusedDownload(location.hash);
     if (incoming) rememberLinkForTab(incoming);
     void navigate({ to: '/share', replace: true });
-  }, [location.hash, incoming, navigate]);
+  }, [location.hash, incoming, refusal, navigate]);
 
   usePrivatePageMeta();
   useNoReporterUser();
 
   if (!token) return <Ended state={{ kind: 'gone' }} />;
-  return <ShareLink key={token} token={token} />;
+  return <ShareLink key={token} token={token} cameBack={cameBack} />;
 }
 
-function ShareLink({ token }: { token: string }) {
+function ShareLink({ token, cameBack }: { token: string; cameBack: boolean }) {
   const [state, dispatch] = useReducer(shareLinkReducer, INITIAL_SHARE_LINK_STATE);
   // Each Retry asks the server again with a fresh query, so an old failure can't answer for it.
   const [attempt, setAttempt] = useState(0);
@@ -59,9 +65,12 @@ function ShareLink({ token }: { token: string }) {
 
   useEffect(() => {
     if (state.kind !== 'checking') return;
-    if (check.isSuccess) dispatch({ type: 'checked' });
+    if (check.isSuccess) {
+      const saved = cameBack && digest.data ? openLinkOf<ShareLinkUnlock>(digest.data) : null;
+      dispatch(saved ? { type: 'unlocked', unlock: saved } : { type: 'checked' });
+    }
     else if (check.isError) dispatch({ type: 'checkFailed', error: check.error });
-  }, [state.kind, check.isSuccess, check.isError, check.error]);
+  }, [state.kind, check.isSuccess, check.isError, check.error, cameBack, digest.data]);
 
   // Review fixes 3: a link that ended for good leaves nothing behind, neither its viewer record nor the tab's link
   useEffect(() => {
@@ -119,6 +128,7 @@ function PinStep({
       const previous = readViewerToken(digest);
       const unlock = await api.unlockShareLink({ token, pin, ...(previous ? { viewerToken: previous } : {}) });
       saveViewerToken(digest, { viewerToken: unlock.viewerToken, viewerExpiresAt: unlock.viewerExpiresAt, linkExpiresAt: unlock.linkExpiresAt });
+      rememberOpenLink(digest, unlock);
       countPublicPage({ event: 'share_link_opened', properties: { period: unlock.period.toLowerCase() as never } });
       onUnlocked(unlock);
     } catch (error) {

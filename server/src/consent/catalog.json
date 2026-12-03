@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "consents": [
+    {
+      "id": "usage_analytics",
+      "version": 2,
+      "history": [1],
+      "scope": "person",
+      "surfaces": ["ios", "android", "portal"],
+      "illustration": "consent_usage",
+      "motif": "consent_never",
+      "strings": {
+        "title": "usage.title",
+        "taken": ["usage.taken1", "usage.taken2", "usage.taken3", "usage.taken4"],
+        "notTaken": ["usage.notTaken1", "usage.notTaken2", "usage.notTaken3", "usage.notTaken4"],
+        "accept": "usage.accept",
+        "decline": "usage.decline"
+      },
+      "reask": { "accepted": "never", "declinedOlderVersion": "once" }
+    },
+    {
+      "id": "notifications_desk",
+      "version": 1,
+      "history": [],
+      "scope": "device",
+      "permission": "notifications",
+      "surfaces": ["ios", "android"],
+      "illustration": "consent_notifications",
+      "motif": "consent_never",
+      "strings": {
+        "title": "desk.title",
+        "taken": ["desk.taken1", "desk.taken2", "desk.taken3"],
+        "notTaken": ["desk.notTaken1", "desk.notTaken2", "desk.notTaken3"],
+        "accept": "desk.accept",
+        "decline": "desk.decline"
+      },
+      "reask": { "accepted": "never", "declinedOlderVersion": "never" }
+    }
+  ]
+}

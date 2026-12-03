@@ -147,6 +147,8 @@ export interface ClientBooksOptions {
   freeBooksUsed?: boolean;
   /** MUT-314: the receipts zip ticket answers too large. */
   zipTooLarge?: boolean;
+  /** MUT-578: the stream refuses every form post as the server does (303 to its returnTo with #download-error=UNAVAILABLE). */
+  refuseStream?: boolean;
   /**
    * MUT-787: the account's roles on /v1/me. The default is an operator-approved accountant (`accountant: true`), as every
    * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
@@ -273,7 +275,9 @@ export class ClientBooksApi {
       return json({ url: 'https://checkout.stripe.com/c/pay/qa' });
     }
     if (key === 'POST /v1/period-downloads/stream') {
-      this.streamed.push(Object.fromEntries(new URLSearchParams(String(this.lastBody ?? ''))));
+      const posted = Object.fromEntries(new URLSearchParams(String(this.lastBody ?? '')));
+      this.streamed.push(posted);
+      if (this.options.refuseStream && posted.returnTo) return { status: 303, headers: { Location: `${posted.returnTo}#download-error=UNAVAILABLE`, 'Cache-Control': 'no-store' }, body: '' };
       return { status: 200, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="period.xlsx"' }, body: 'PK' };
     }
     if (key === 'POST /v1/share-links/download-ticket') return this.ticket(String(body?.type));
@@ -342,6 +346,8 @@ export class ClientBooksApi {
       entry.chosenKind = body?.kind as StubVat['chosenKind'];
       return json({ kind: entry.chosenKind });
     }
+    // MUT-614: the default count of Ask for missing receipts (the QA client has three expenses without a receipt)
+    if (method === 'GET' && resource === 'vat-periods' && periodKey && entry.period?.periodKey === periodKey && path.endsWith('/missing-receipts')) return json({ count: 3 });
     if (method === 'POST' && resource === 'vat-periods' && periodKey && entry.period?.periodKey === periodKey) {
       if (entry.period.state === 'CONFIRMED') return error(409, 'VAT_PERIOD_STATE');
       const confirmed = body?.decision === 'CONFIRMED';
