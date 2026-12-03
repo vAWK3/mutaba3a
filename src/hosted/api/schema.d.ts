@@ -4620,7 +4620,7 @@ export interface paths {
         put?: never;
         /**
          * All receipts for this period are sent
-         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. MUT-613 (since 1.247.0): this is the owner's "Send to my accountant": every accountant with an ACTIVE grant gets one mail (counts only, no amounts), at most one per period per day, unless they turned accountant notices off; a repeat the same day mails no one again, a repeat on a later day (after edits) does. With no ACTIVE accountant: 409 CONFLICT, details.reason NO_ACCOUNTANT, and nothing changes. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -4661,7 +4661,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VAT_PERIOD_STATE: the period is confirmed */
+                /** @description VAT_PERIOD_STATE: the period is confirmed; or CONFLICT with details.reason NO_ACCOUNTANT (MUT-613) */
                 409: {
                     headers: {
                         [name: string]: unknown;

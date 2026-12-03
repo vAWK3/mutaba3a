@@ -640,6 +640,62 @@ const accountantInvite: Copy<'accountant-invite'> = {
 };
 
 /**
+ * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
+ * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
+ * Counts only, never an amount (ADR-159). The footer is the accountant-notices category's way out.
+ */
+const periodReady: Copy<'period-ready'> = {
+  ar: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'ar');
+    return {
+      subject: `${profileName} أرسل ${label}`,
+      preheader: 'افتحها أو نزّل تقرير Excel والإيصالات.',
+      headline: `${profileName} أرسل ${label}`,
+      intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
+      details: [
+        { label: 'المصروفات', value: String(expenses) },
+        { label: 'بإيصال', value: String(withReceipt) },
+      ],
+      action: { label: 'افتح الفترة', href: link },
+      secondary: { label: 'نزّل تقرير Excel والإيصالات', href: link },
+      optOut: categoryOptOut('ar', offLink),
+    };
+  },
+  en: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'en');
+    return {
+      subject: `${profileName} sent ${label}`,
+      preheader: 'Open it, or download the Excel report and receipts.',
+      headline: `${profileName} sent ${label}`,
+      intro: [[`${profileName} sent ${label}. It is ready for you to review.`]],
+      details: [
+        { label: 'Expenses', value: String(expenses) },
+        { label: 'With receipt', value: String(withReceipt) },
+      ],
+      action: { label: 'Open the period', href: link },
+      secondary: { label: 'Download the Excel report and receipts', href: link },
+      optOut: categoryOptOut('en', offLink),
+    };
+  },
+  he: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'he');
+    return {
+      subject: `${profileName} שלח את ${label}`,
+      preheader: 'ניתן לפתוח אותה או להוריד את דוח האקסל והקבלות.',
+      headline: `${profileName} שלח את ${label}`,
+      intro: [[`${profileName} שלח את ${label}, והיא מוכנה לעיון.`]],
+      details: [
+        { label: 'הוצאות', value: String(expenses) },
+        { label: 'עם קבלה', value: String(withReceipt) },
+      ],
+      action: { label: 'פתיחת התקופה', href: link },
+      secondary: { label: 'הורדת דוח אקסל וקבלות', href: link },
+      optOut: categoryOptOut('he', offLink),
+    };
+  },
+};
+
+/**
  * MUT-612 (epic MUT-601, ADR-384): the owner hears once when their accountant accepts. Who, which profile, that the access is
  * read-only and where to remove it; one button to Sharing. The accountant's name is fine in a mail, never on a lock screen.
  * Deck: `mailPrefs.accepted.subject` (MUT-602). The footer is the accountant-notices category's own way out.
@@ -1432,6 +1488,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
 
 /** MUT-782: the period in words: a month, two months, or the year (Levantine month names in Arabic, ADR-253). */
 function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], locale: UserLocale): string {
+  // MUT-613: `period-ready` carries the same period shape
   if (period.kind === 'YEARLY') return String(period.year);
   if (period.kind === 'MONTHLY') return monthName({ year: period.year, month: period.firstMonth }, locale, true);
   return `${monthName({ year: period.year, month: period.firstMonth }, locale, false)} – ${monthName({ year: period.year, month: period.lastMonth }, locale, true)}`;
@@ -1560,6 +1617,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'customer-setup-cancelled': customerSetupCancelled,
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
+  'period-ready': periodReady,
   'accountant-accepted': accountantAccepted,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
   'daily-checkin': dailyCheckin,

@@ -36,7 +36,7 @@ features:
       - Open the client's VAT drawer and confirm
     expect:
       - Every client row shows its period, filing day and a state word; the chips count each state
-      - Filtering to "Sent all" leaves only that client
+      - Filtering to "Ready" leaves only that client
       - Confirm posts the decision, and the row now reads Filed with no further review offered
   - id: desk-ask-more
     title: An accountant asks a client for more receipts with a note, and chooses how often the client files

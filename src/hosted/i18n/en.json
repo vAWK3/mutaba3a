@@ -4359,7 +4359,7 @@
       "openAria": "VAT period: {profile}",
       "states": {
         "OPEN": "Waiting for documents",
-        "CLIENT_DONE": "Client sent everything",
+        "CLIENT_DONE": "Ready",
         "CONFIRMED": "Filed",
         "MORE_NEEDED": "More needed"
       },
@@ -4373,7 +4373,7 @@
         "all": "All",
         "waiting": "Waiting",
         "filed": "Filed",
-        "sent": "Sent all"
+        "sent": "Ready"
       },
       "period": {
         "label": "VAT period",

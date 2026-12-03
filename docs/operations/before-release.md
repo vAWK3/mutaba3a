@@ -460,3 +460,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - Terraform `daily_checkin` (default false) sets `DAILY_CHECKIN_ENABLED` and creates `google_cloud_scheduler_job.daily_checkin_sweep` (`mutaba3a-daily-checkin-sweep`, every 15 minutes, `POST /jobs/v1/daily-checkin/sweep`). Keep it off until the privacy policy (MUT-616) is approved and the MUT-602 copy is signed off. Push needs `fcm_project_id`.
 - The mail channel stays off until MUT-615's unsubscribe is wired into `createApp({ dailyCheckinUnsubscribe })` (category `dailyCheckin`); until then mail rows read MAIL_UNAVAILABLE and nothing is mailed.
 - Check after turning it on: `gcloud scheduler jobs run mutaba3a-daily-checkin-sweep --location=europe-west1` (200, counts only).
+
+## MUT-613: period ready (API 1.252.0-mut613)
+
+- [ ] No migration, flag or env var. "Send to my accountant" is the existing Done: it now mails every accountant with an ACTIVE grant once a day at most, and answers 409 NO_ACCOUNTANT when there is none (the owner-side Send button arrives with MUT-604/607; until then nothing in the apps calls Done for a profile without an accountant). The desk chip for a sent period reads Ready (portal and phone). Release after MUT-615, with the MUT-616 and MUT-602 sign-offs.
