@@ -399,7 +399,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.
 - **Portal + API ship together:** the Partner tab reads the new `GET /v1/partner` shape (`counts` changed from by-status to the five chips; counts hidden until the terms are accepted). Nothing else reads `/v1/partner`.
 - **Analytics 2.19.0:** the Flutter copy of `events.json` follows when the phone emits `download` (it does not today).
-- **Before Done:** wire Claude Design's `partner-empty.svg` and `partner-empty-rtl.svg` (`npm run illustrations:generate`, drop `partner-empty` from `PlannedScene`).
+- **Art:** `partner-empty` (+ `-rtl`) from Claude Design is wired (generated scene, off the placeholder list).
 - **Check:** a partner opens Client books › Partner, accepts the terms, copies the link and downloads the QR; a client signs up through it; the tab shows Signed up 1 and "1 other"; a client who shares a book with him is named.
 
 ## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
