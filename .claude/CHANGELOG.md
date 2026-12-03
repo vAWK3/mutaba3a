@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: account switch, first emailed approval, email-in icon (MUT-1141, MUT-1142, MUT-1077 D7; epic MUT-1067)
+**Why:** an owner can switch receipts by email off; the first approved emailed receipt is flagged so phone and portal show the moment; the portal gets the D7 icon.
+- **Server (API 1.268.0-mut1141):** migration `20261204010000_mut1141_1142_receipt_email_switch` (`users.receiptEmailOffAt`, `firstEmailReceiptApprovedAt`); `PUT /v1/receipt-email/enabled`, `enabled` on `GET /v1/receipt-email`; the intake refuses mail from a switched-off account (outcome `TURNED_OFF`, nothing stored), held mail waits; `firstEmailApproval` on the approve answer (true once per person, source EMAIL only). Tests: store contract, routes, intake, route-security.
+- **Portal:** switch row in the drawer (not in an accountant's client view), strip and You row say Off, toast with the save-feedback icon on `firstEmailApproval`, `EmailInIcon` (source copied byte-identical from the phone) on the strip line, drawer title and You row. Flows `portal.email-receipts.switch`, `.icon`, `portal.receipts.first-email-approval`.
+
 ## 2026-12-03 — Receipts by email: first-run card, empty-state address, events (MUT-1077, epic MUT-1067)
 **Why:** onboarding for the feature (portal half); the phone half is its own branch in mutaba3a-flutter.
 - **Server (API 1.267.0-mut1077).** `users.receiptEmailIntroSeenAt` (migration), `introSeen` on GET /v1/receipt-email, `POST /v1/receipt-email/intro-seen` (once per person, every device).
