@@ -116,6 +116,24 @@ test("the Accountants column shows each accountant's state and one action", { ta
   });
 });
 
+test('an accountant who left shows as a quiet line: the day, and no action (MUT-612)', { tag: '@portal.sharing.accountant-left' }, async ({ page, step }) => {
+  const LEFT: StubGrant = { ...SAMI, id: 'a1000009-0000-4000-8000-000000000000', email: 'rami@books.ps', name: 'Rami Nasser', status: 'left', lastViewedAt: null, leftAt: ago(2) };
+  await step('Open Sharing on Studio, which has an active accountant and one who left two days ago', async () => {
+    await openSharing(page, seeded([SAMI, LEFT]));
+    const left = row(page, 'Rami Nasser');
+    await expect(left).toContainText('Left');
+    await expect(left).toContainText(/Left .+/);
+    await expect(left.getByRole('button')).toHaveCount(0);
+    await expect(row(page, 'Sami Khoury').getByRole('button', { name: "Stop Sami Khoury's access" })).toBeVisible();
+  });
+  await step('The same in Arabic, right to left, with no horizontal scroll', async () => {
+    await openSharing(page, seeded([SAMI, LEFT]), 'ar');
+    await expect(row(page, 'Rami Nasser')).toContainText('غادر');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
 test("invite an accountant by email, in the portal's language, with every refusal in its place", { tag: '@portal.sharing.invite' }, async ({ page, step, analytics }) => {
   const api = seeded([SAMI]);
   const drawer = page.getByRole('dialog', { name: 'Invite an accountant' });

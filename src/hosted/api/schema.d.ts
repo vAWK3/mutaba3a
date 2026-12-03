@@ -36050,7 +36050,7 @@ export interface components {
             email: string;
             name: string | null;
             /** @enum {string} */
-            status: "pending" | "expired" | "active";
+            status: "pending" | "expired" | "active" | "left";
             /** Format: date-time */
             invitedAt: string;
             /** Format: date-time */
@@ -36059,6 +36059,8 @@ export interface components {
             acceptedAt: string | null;
             /** Format: date-time */
             lastViewedAt: string | null;
+            /** Format: date-time */
+            leftAt?: string | null;
         };
         InviteAccountantRequest: {
             /** Format: email */

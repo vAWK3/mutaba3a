@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.244.0-mut615
+  version: 1.245.0-mut612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2230,6 +2230,7 @@ components:
             - pending
             - expired
             - active
+            - left
         invitedAt:
           type: string
           format: date-time
@@ -2241,6 +2242,10 @@ components:
           nullable: true
           format: date-time
         lastViewedAt:
+          type: string
+          nullable: true
+          format: date-time
+        leftAt:
           type: string
           nullable: true
           format: date-time

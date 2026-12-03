@@ -3088,7 +3088,8 @@
         "chip": {
           "active": "Active",
           "pending": "Pending",
-          "expired": "Expired"
+          "expired": "Expired",
+          "left": "Left"
         },
         "stop": "Stop",
         "stopAria": "Stop {name}'s access",
@@ -3103,7 +3104,8 @@
         "inviteAgainAria": "Invite {name} again",
         "stopped": "{name} can no longer open {profile}",
         "cancelled": "Invite to {name} cancelled",
-        "revokeFailed": "That didn't go through. Check your connection and try again."
+        "revokeFailed": "That didn't go through. Check your connection and try again.",
+        "left": "Left {date}"
       },
       "invite": {
         "title": "Invite an accountant",
