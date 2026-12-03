@@ -78,6 +78,8 @@ export interface StubClient {
   receiptsCantClaim?: number;
   /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
   invoices?: StubInvoice[];
+  /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
+  payables?: { currency: string; outstanding: string; overdue: string }[];
 }
 
 export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0), ownerEmail: 'rana@studio.example', invoicesSince: 4, receiptsSince: 23 };
@@ -326,6 +328,13 @@ export class ClientBooksApi {
       if (path === '/v1/issued-documents') return json({ items: client.invoices.map(full), nextCursor: null });
       const one = client.invoices.find((i) => i.id === path.split('/').at(-1));
       return one ? json(full(one)) : error(404, 'NOT_FOUND');
+    }
+    // MUT-799 (TD-390): a firm client's payables, read through that client's profile; 409 where the profile is not a firm
+    if (method === 'GET' && path === '/v1/summaries/payables' && headers['x-mutaba3a-profile'] !== OFFICE_A) {
+      const client = this.clients.find((c) => c.profileId === headers['x-mutaba3a-profile']);
+      if (!client?.payables) return error(409, 'CONFLICT');
+      const zero = (currency: string) => (currency === 'JOD' ? '0.000' : '0.00');
+      return json({ asOf: thisMonthDay(28), currencies: client.payables.map((b) => ({ ...b, openBills: 1, overdueBills: b.overdue === zero(b.currency) ? 0 : 1, aging: { notDue: zero(b.currency), days1To30: b.overdue, days31To60: zero(b.currency), days60Plus: zero(b.currency) } })) });
     }
     if (method === 'DELETE' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);

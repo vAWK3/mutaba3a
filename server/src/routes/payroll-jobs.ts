@@ -31,7 +31,7 @@ export function payrollJobRoutes(options: { store: LedgerStore; storage: Attachm
       tags: ['Payroll'],
       summary: 'Delete departed employees’ records after the retention period (Cloud Scheduler, daily)',
       description:
-        'MUT-1147 (ADR-396 d7). An employee whose end day is seven years back (Israel’s calendar) or older is deleted with their checklist, upload links, payslips, files and storage objects. An employee re-hired (end day cleared) is never deleted. One audit row per employee (payroll.employee.purged: the id and the period). Safe to repeat: a run that stopped part-way is finished by the next. Counts only. Additive since 1.290.0-mut1147.',
+        'MUT-1147 (ADR-396 d7). An employee whose end day is seven years back (Israel’s calendar) or older is deleted with their checklist, upload links, payslips, files and storage objects. An employee re-hired (end day cleared) is never deleted. One audit row per employee (payroll.employee.purged: the id and the period). Safe to repeat: a run that stopped part-way is finished by the next. Counts only. Additive since 1.292.0-mut1147.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'The run’s counts', content: { 'application/json': { schema: RetentionSweepSummarySchema } } },

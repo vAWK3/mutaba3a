@@ -20,6 +20,7 @@ import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
 import { ClientInvoices } from './ClientInvoices';
+import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
 import {
   DESK_PAGE,
@@ -187,6 +188,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               ))
             )}
           </section>
+          <ClientPayables profileId={profileId} />
           {/* AW3/SL3 + Basel 13244: the downloads follow the period only (both sheets whatever the type filter) */}
           <PeriodDownloads
             key={`${period.from}…${period.to}`}

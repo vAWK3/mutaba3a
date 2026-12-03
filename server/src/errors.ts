@@ -42,6 +42,12 @@ export const ERROR_CODES = {
    * or `{ action, role }`. A refusal the profile itself makes (READ_ONLY_PROFILE) wins.
    */
   ROLE_NOT_PERMITTED: 403,
+  /**
+   * MUT-312 (firm-books §9, D2): a write dated in a firm's closed month (an expense, its approval decision, a receipt
+   * approve, an inbox filing, a move; a bill create, change, delete, payment or reversal, MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
+   * means an owner reopening the month.
+   */
+  PERIOD_CLOSED: 409,
   CROSS_SITE_REQUEST: 403,
   /** MUT-366: the Turnstile check on signup or recovery was missing, failed, or Cloudflare couldn't be asked (fails closed). */
   CHECK_FAILED: 403,

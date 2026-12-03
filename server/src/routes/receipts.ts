@@ -1,3 +1,4 @@
+import { initialApprovalOf } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -330,7 +331,8 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       if (prepared.occurredTime === undefined && read?.time && read.date?.value === prepared.occurredOn) prepared.occurredTime = read.time.value;
       // MUT-254: before the receipt lock, after every body check. A replay or an already-filed receipt finds (never
       // duplicates) the vendor; only a filing that succeeded touches it.
-      const expense = await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now);
+      // MUT-307 (§5.1): a submitter's approved receipt becomes an expense waiting for approval where the firm requires it.
+      const expense = { ...(await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now)), approval: await initialApprovalOf(store, organization, user.id) };
       const approved: ApprovedReceiptFields = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
       const result = await withCategoryForeignKey(() =>
         store.expenseReceipts.fileAsExpense({ organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) }, now),

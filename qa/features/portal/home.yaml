@@ -79,6 +79,7 @@ features:
     paths:
       - src/hosted/pages/home/CheckinOfferCard.tsx
       - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/data/dailyCheckinQueries.ts
       - server/src/routes/me-daily-checkin.ts
     steps:
       - Open home when the server says the offer is due

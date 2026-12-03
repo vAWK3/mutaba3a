@@ -1,3 +1,4 @@
+import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
@@ -110,6 +111,11 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     const requestId = c.get('requestId') ?? 'unknown';
     // ADR-091: reported exactly where it is logged as an error; `routePath` is the template, never the raw path.
     const report = () => reporter.captureException(err, { requestId, route: c.req.routePath });
+    // MUT-312: a store write refused by the month close (close/period.ts).
+    if (err instanceof PeriodClosed) {
+      const closed = new ApiError('PERIOD_CLOSED', `${err.month} is closed`, { month: err.month, closedThrough: err.closedThrough });
+      return c.json(closed.toEnvelope(requestId), closed.status);
+    }
     if (err instanceof ApiError) {
       if (err.status >= SENTRY_RULES.serverReportsStatusAtLeast) {
         logger.error({ requestId, err }, err.message);

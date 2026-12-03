@@ -1,3 +1,4 @@
+import { approvalOf } from '../expenses/approval.js';
 import { displayCategoryNames } from '../expenses/presets.js';
 import { invoiceStatusOf, type InvoiceStatus } from '../income/invoice-class.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -161,7 +162,8 @@ export async function collectRows(store: LedgerStore, organization: Organization
   do {
     const page = await store.entries.list([organization.id], { limit: FEED_PAGE, order: 'occurredOn', kinds: report ? ['expense', 'payment'] : ['expense'], cursor, ...boundsOf(range) });
     for (const row of page.items) {
-      if (row.kind === 'expense' && logged(row.record.createdAt)) expenses.push(row.record);
+      // MUT-307 (§5.2): the pack is the firm's books, so only approved expenses (waiting and rejected ones may still change).
+      if (row.kind === 'expense' && logged(row.record.createdAt) && approvalOf(row.record) === 'APPROVED') expenses.push(row.record);
       if (row.kind === 'payment' && row.record.status === 'POSTED' && logged(row.record.createdAt)) payments.push(row.record);
     }
     cursor = page.nextCursor;

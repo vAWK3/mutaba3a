@@ -1379,7 +1379,9 @@
       "banner": {
         "text": "Firm features are on for {profile}.",
         "dismiss": "Dismiss"
-      }
+      },
+      "title": "Firm",
+      "sectionsLabel": "Firm sections"
     },
     "local": {
       "continueLead": "Or keep your records in this browser, without an account.",
@@ -5438,6 +5440,67 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "approval": {
+      "tab": "To approve",
+      "tabCount": "To approve · {count}",
+      "title": "To approve",
+      "waiting": "Waiting for approval",
+      "rejected": "Rejected",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "saveRejection": "Save rejection",
+      "cancel": "Cancel",
+      "approvedLeft": {
+        "one": "Approved. {count} left.",
+        "other": "Approved. {count} left."
+      },
+      "rejectedLeft": {
+        "one": "Rejected. {count} left.",
+        "other": "Rejected. {count} left."
+      },
+      "empty": "Nothing to approve",
+      "rejectedBanner": "Rejected: {reason}",
+      "resubmit": "Resubmit",
+      "switch": "Approve submitters' expenses",
+      "refreshed": "Showing the latest",
+      "by": "{name}",
+      "home": {
+        "title": "Expenses to approve",
+        "seeAll": "expenses to approve",
+        "count": {
+          "one": "{count} expense",
+          "other": "{count} expenses"
+        }
+      },
+      "columns": {
+        "what": "What",
+        "who": "Who",
+        "date": "Date",
+        "amount": "Amount",
+        "actions": "Decision"
+      },
+      "reasonRequired": "Say why"
+    },
+    "close": {
+      "tab": "Month close",
+      "closeMonth": "Close {month}",
+      "closeAsk": "Close {month}?",
+      "closedFlash": "{month} closed",
+      "closed": "Closed",
+      "reopen": "Reopen",
+      "reason": "Reason",
+      "reopenMonth": "Reopen {month}",
+      "review": "Review",
+      "nothing": "Nothing to close yet",
+      "refused": "{month} is closed. Ask an owner to reopen it.",
+      "refusedOwner": "{month} is closed.",
+      "home": "{month} not closed",
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      }
     },
     "employees": {
       "title": "Employees",

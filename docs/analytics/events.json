@@ -1,5 +1,5 @@
 {
-  "version": "2.29.0",
+  "version": "2.31.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -232,6 +232,21 @@
       "properties": {
         "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
       }
+    },
+    "expense_decided": {
+      "emitters": ["portal"],
+      "description": "MUT-307: an owner or bookkeeper approved or rejected a submitter's expense (the server answered 200). Never the amount, the reason, the person or the firm.",
+      "properties": {
+        "decision": { "type": "enum", "values": ["approved", "rejected"], "description": "What was decided." }
+      }
+    },
+    "month_closed": {
+      "emitters": ["portal"],
+      "description": "MUT-312: an owner or bookkeeper closed a month on Firm › Month close (the server answered 200). Never the month, the firm or the person."
+    },
+    "month_reopened": {
+      "emitters": ["portal"],
+      "description": "MUT-312: an owner reopened the latest closed month with a reason (the server answered 200). Never the month, the reason or the firm."
     },
     "invite_accepted": {
       "emitters": ["portal", "ios", "android"],

@@ -84,6 +84,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.28.0': '62bbdb12f5b784df065528698cf833641fa15a5138ce23a49dc40c3a6dba50ad',
   // MUT-1109 (epic MUT-1101): the pilot-end funnel, before any code sends it: pilot_end_mail_opened, pilot_recap_viewed, pilot_checkout_started, pilot_converted, pilot_dropped_to_starter; a closed `cohort` list (ADR-388 amends ADR-298).
   '2.29.0': '78b5b5ad968642d7faa3d87d40918f58733f3855eab6b0754ba25a7d00141728',
+  // MUT-307: expense_decided (portal only).
+  '2.30.0': 'd639b242264314f0388557ac26e4467640e16c2f1a9d300455aed57996b75c29',
+  // MUT-312: month_closed, month_reopened (portal only).
+  '2.31.0': 'b14cff0478d4e69a6a6d81a2e3efacf860302806a34c3aad0872c53eb465b5f0',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -266,6 +270,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       client_created: ['ios', 'android'],
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
+      // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
+      expense_decided: ['portal'],
+      // MUT-312: the month close (portal only).
+      month_closed: ['portal'],
+      month_reopened: ['portal'],
       payment_recorded: ['portal', 'ios', 'android'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],

@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — TESTED (QA: unit, Postgres)
+**Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.
+- Server: `bills` joins `ACCOUNTANT_DOMAINS`, so an accountant's session holds `bills:read` only: `GET /v1/bills`, `/v1/bills/{billId}`, `/v1/bill-payments`, `/v1/bill-payments/{billPaymentId}` and `/v1/summaries/payables` answer on a shared firm profile (409 on a profile that is not a firm, as for the owner), carry only that profile's rows, and every bills write stays 403 `ACCOUNTANT_READ_ONLY`.
+- Portal: the client's book shows We owe and Overdue per currency in the side pane (`ClientPayables.tsx`), reusing the Bills strip's words; nothing where the client is not a firm. The desk's rows carry no amounts.
+- Tests: `accountant-route-matrix.test.ts` (the shared profile is a firm with a bill and a payment; the five GETs on the allowlist; list isolation across two firm profiles), `accountant-store-guard.test.ts`, `ClientPayables.test.tsx`; QA `client-books.payables`.
+- Not done: the overdue-bills count on a desk row (needs a `clients` stats field and a store query; follow-up ticket).
+
+## 2026-12-05 — Month close covers bills (MUT-800, epic MUT-298, no API change, closes TD-392) — TESTED (QA: unit, Postgres)
+**Why:** a closed month refused expenses but not bills; a bill or its payment could still change a month the accountant already has (§9.2).
+- Server: `bills.create` (issue date), `update` (old and new issue date), `softDelete`, `recordPayment` (paid-on date, which dates the expenses it posts) and `reversePayment` (the payment's own date, D2) refuse a closed month with 409 `PERIOD_CLOSED` inside the write's transaction on both stores. Create, update and delete take `lockOpenPeriod` (org row `FOR SHARE`); the two payment writes already hold the org row (`lockOrganization`), so they read the watermark under it (`assertOpenUnderOrgLock`; a `FOR SHARE` first would deadlock two payments). A repeated reversal and an already deleted bill answer as before.
+- Phone: no change; the outbox already shows the `PERIOD_CLOSED` sentence.
+- Tests: `store-contract-bills-month-close.ts` (memory + Postgres) and a bills case in `routes-month-close.test.ts`. No QA flow of its own: `close.refuse-and-reopen` is the refusal flow (bills reuse the same drawer notice).
+
+## 2026-12-05 — Month close on a firm (MUT-312, epic MUT-298, API 1.291.0-mut312, ADR-099 amendment "close") — TESTED (QA: unit, Postgres, portal flows recorded)
+**Why:** a firm locks a month once its accountant has it; fixing one means reopening it (D2).
+- Server: migration `20261205100000_mut312_month_close`; `close/period.ts`; `routes/month-close.ts` (`GET/POST /v1/close`, `POST /v1/close/reopen`); new error code `PERIOD_CLOSED`; every expense write in both stores checks the watermark inside its transaction (FOR SHARE on the firm's row in Postgres).
+- Portal: Firm › Month close (`pages/members/MonthClosePage.tsx`, Members · Month close tabs), `ClosedMonthNotice` in the expense drawer and the To approve queue (owner: Reopen {month}), Home "{Month} not closed" from the 5th, a Closed pill on expenses in closed months. Analytics contract 2.31.0 (`month_closed`, `month_reopened`).
+- Tests: `routes-month-close.test.ts`, `store-contract-month-close.ts` (memory + Postgres) and the Postgres lock test; QA `qa/features/portal/close.yaml`, `qa/specs/portal/close.spec.ts`.
+
+## 2026-12-05 — Expense approval on a firm (MUT-307, epic MUT-298, API 1.290.0-mut307, ADR-099 amendment "approval") — TESTED (QA: unit, Postgres, portal flows recorded)
+**Why:** firms want staff spending checked before it counts (D7); Basel lifted the pilot gate on 2026-12-03.
+- Server: migration `20261205090000_mut307_expense_approval`; `expenses/approval.ts`; `POST /v1/expenses/{id}/decision`, `PUT /v1/firm/approval`, `GET /v1/expenses?approval=`; `approval`, `rejectionReason`, `decidedAt` on Expense and `requireApproval` on the hosted profile; every money total counts approved rows only; a submitter's approved row is read-only while approval is on; rejected → edit → waiting (DR9).
+- Portal: Spent › To approve (`pages/views/ApprovalQueue.tsx`, DR8 focus and live region, no bulk), Home's "Expenses to approve" count (`pages/home/ToApproveGroup.tsx`), the owner's switch on Firm › Members, waiting/rejected pills on Expenses, the rejected banner and Resubmit in the drawer. Analytics contract 2.30.0 (`expense_decided`). Arabic operator role label BOOKKEEPER → مسؤول الحسابات (Q2).
+- Tests: `routes-expense-approval.test.ts`, `expenses/__tests__/approval.test.ts`, `store-contract-expense-approval.ts` (memory + Postgres); QA `qa/features/portal/approval.yaml`, `qa/specs/portal/approval.spec.ts`.
+
 ## 2026-12-04 — Operator › Pilot ending (MUT-1108, ADR-388 §25) and the pilot-end funnel contract (MUT-1109, contract 2.29.0, ADR-388 §26-27) — TESTED (unit; QA spec written, not run)
 - MUT-1108: `GET /v1/operator/pilot-ending`, `billing/pilot-ending.ts`, portal `/operator/pilot-ending` (tab, `OperatorPilotEndingPage`, ar/en), QA `portal-selfservice.operator.pilot-ending` (the QA API now runs with `PILOT_END=true`).
 - MUT-1109: `docs/analytics/events.json` 2.26.0 (five events, closed `cohort` list), taxonomy test pinned, `PilotEndEvent` and `pilotCohortOf` in `portalAnalytics.ts`. Fire sites: MUT-1106/1107. PostHog funnel: after the first events.
