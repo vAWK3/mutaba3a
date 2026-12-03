@@ -16,6 +16,8 @@ import type { Language } from '../../lib/i18n/types';
 
 export type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
+/** MUT-1115: one consent as /v1/me carries it: the version, the person's answer, and whether to ask now. */
+export type ConsentState = Schemas['ConsentState'];
 /** MUT-1075 (epic MUT-1067): receipts by email. */
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
@@ -923,6 +925,8 @@ export const api = {
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
+  /** MUT-1115 (MUT-1112): one answer to a person-scope consent, kept with the account; answers the consent as /v1/me shows it. */
+  answerConsent: (consentId: string, body: Schemas['AnswerConsentRequest']) => request<Schemas['ConsentState']>('PUT', `/v1/me/consents/${consentId}`, { body }),
   /** MUT-1013: AI receipt reading on or off; `readFirst` (the review offer) names the To-review receipt to read first. */
   setReceiptAi: (body: { on: boolean; readFirst?: string }) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
   /** MUT-1013: "Not now" on the review's offer, answered once for every device. */

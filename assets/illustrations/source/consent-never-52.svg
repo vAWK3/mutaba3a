@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52" width="52" height="52">
+<g id="consent-never">
+<g id="notebook"><rect id="pages" x="13.3" y="10.37" width="29.31" height="33.21" rx="6.84" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect id="cover" x="9.39" y="6.46" width="29.31" height="39.08" rx="5.86" fill="#F4F2FB" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path id="spine" d="M 16.72,12.32 L 16.72,39.68" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path id="band" d="M 31.96,6.46 L 31.96,45.54" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<circle id="nuqta" cx="31.96" cy="26" r="4.3" fill="#E89960" stroke="none"/>
+</g>
+</svg>

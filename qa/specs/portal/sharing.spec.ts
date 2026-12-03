@@ -25,8 +25,8 @@ const MAYA: StubGrant = { id: 'a1000002-0000-4000-8000-000000000000', email: 'ma
 const HALA: StubGrant = { id: 'a1000003-0000-4000-8000-000000000000', email: 'h.audit@firm.com', name: null, status: 'expired', invitedAt: ago(20), expiresAt: ago(6), acceptedAt: null, lastViewedAt: null };
 
 const studio = () => office(OFFICE_B, 'Studio');
-const seeded = (grants: StubGrant[] = [SAMI, MAYA, HALA], links?: StubShareLink[]) =>
-  new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: grants }, ...(links ? { shareLinks: { [OFFICE_B]: links } } : {}) });
+const seeded = (grants: StubGrant[] = [SAMI, MAYA, HALA], links?: StubShareLink[], ask = false) =>
+  new FakeApi({ ...(ask ? { usageConsent: {} } : {}), profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: grants }, ...(links ? { shareLinks: { [OFFICE_B]: links } } : {}) });
 
 const LIVE: StubShareLink = { id: 'b1000001-0000-4000-8000-000000000000', period: 'LAST_3_MONTHS', from: '2026-08-01', to: '2026-10-31', createdAt: ago(1), expiresAt: ahead(6), lastOpenedAt: ago(1), status: 'active', endedAt: null, viewers: 2, maxViewers: 3, createdByName: 'Nour Haddad' };
 const LOCKED: StubShareLink = { ...LIVE, id: 'b1000002-0000-4000-8000-000000000000', period: 'WHOLE_PROFILE', from: null, to: '2026-11-01', status: 'locked', endedAt: ago(0.2), lastOpenedAt: null, viewers: 0 };
@@ -135,15 +135,15 @@ test('an accountant who left shows as a quiet line: the day, and no action (MUT-
 });
 
 test("invite an accountant by email, in the portal's language, with every refusal in its place", { tag: '@portal.sharing.invite' }, async ({ page, step, analytics }) => {
-  const api = seeded([SAMI]);
+  const api = seeded([SAMI], undefined, true);
   const drawer = page.getByRole('dialog', { name: 'Invite an accountant' });
   const email = drawer.getByLabel('Email');
   const send = page.getByRole('button', { name: 'Send invite' });
 
   await step('With usage counts on, open Sharing and press Invite by email', async () => {
     await actAsPerson(page);
-    await api.open(page, `/p/${OFFICE_B}/payments`);
-    await page.getByRole('region', { name: 'Share anonymous usage?' }).getByRole('button', { name: 'Share anonymous usage' }).click();
+    await api.open(page, `/p/${OFFICE_B}`);
+    await page.getByRole('complementary', { name: 'Share usage counts?' }).getByRole('button', { name: 'Share', exact: true }).click();
     await expect.poll(() => analytics.events().some((e) => e.event === 'analytics_opted_in'), { timeout: 15_000 }).toBe(true);
     await page.goto(sharingPath);
     await page.getByRole('button', { name: 'Invite by email' }).click();
@@ -256,14 +256,14 @@ test('Arabic at 375px is one column with no sideways scroll; desktop passes axe'
 });
 
 test('make a link with a PIN: whole months by name, the link once, Copy message without the PIN, gone after Done', { tag: '@portal.sharing.create-link' }, async ({ page, step, context, analytics }) => {
-  const api = seeded([SAMI], []);
+  const api = seeded([SAMI], [], true);
   const drawer = page.getByRole('dialog', { name: 'New link' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
   await step('With usage counts on, open Sharing and press Create link', async () => {
     await actAsPerson(page);
-    await api.open(page, `/p/${OFFICE_B}/payments`);
-    await page.getByRole('region', { name: 'Share anonymous usage?' }).getByRole('button', { name: 'Share anonymous usage' }).click();
+    await api.open(page, `/p/${OFFICE_B}`);
+    await page.getByRole('complementary', { name: 'Share usage counts?' }).getByRole('button', { name: 'Share', exact: true }).click();
     await expect.poll(() => analytics.events().some((e) => e.event === 'analytics_opted_in'), { timeout: 15_000 }).toBe(true);
     await page.goto(sharingPath);
     await page.getByRole('button', { name: 'Create link' }).click();
@@ -350,13 +350,13 @@ test('link rows show each state, and a live link can be turned off', { tag: '@po
 });
 
 test("the owner downloads a period's receipts from the bottom of the Sharing page", { tag: '@portal.sharing.download-period' }, async ({ page, step, analytics }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [SAMI] }, periodDownloads: true });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [SAMI] }, periodDownloads: true, usageConsent: {} });
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) });
 
   await step('With usage counts on, open Sharing: Download a period is at the bottom', async () => {
     await actAsPerson(page);
-    await api.open(page, `/p/${OFFICE_B}/payments`);
-    await page.getByRole('region', { name: 'Share anonymous usage?' }).getByRole('button', { name: 'Share anonymous usage' }).click();
+    await api.open(page, `/p/${OFFICE_B}`);
+    await page.getByRole('complementary', { name: 'Share usage counts?' }).getByRole('button', { name: 'Share', exact: true }).click();
     await expect.poll(() => analytics.events().some((e) => e.event === 'analytics_opted_in'), { timeout: 15_000 }).toBe(true);
     await page.goto(sharingPath);
     await expect(section).toBeVisible();

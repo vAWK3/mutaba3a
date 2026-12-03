@@ -83,9 +83,10 @@ describe('portal consent with the real SDK', () => {
     // Two event posts: analytics_opted_in, then the last note, which did leave after the opt-out
     // call (request_batching is off). The stale capture added none. (The body may be a Blob, so
     // names are read only when posthog-js posts plain JSON.)
-    expect(sent).toHaveLength(2);
-    for (const request of sent) expect(request).toMatch(/^https:\/\/eu\.i\.posthog\.com\/e\/ (analytics_opted_in|analytics_opted_out|<object>)$/);
-    expect(sent.join()).not.toContain('income_recorded');
+    const posted = sent.filter((request) => request.includes('posthog.com'));
+    expect(posted).toHaveLength(2);
+    for (const request of posted) expect(request).toMatch(/^https:\/\/eu\.i\.posthog\.com\/e\/ (analytics_opted_in|analytics_opted_out|<object>)$/);
+    expect(posted.join()).not.toContain('income_recorded');
     expect(phKeys(localStorage)).toEqual([]);
     expect(phKeys(sessionStorage)).toEqual([]);
   });
