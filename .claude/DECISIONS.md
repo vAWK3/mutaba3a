@@ -6463,6 +6463,9 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Amendment 2026-12-02 (MUT-762, desk v2):** decision 2's scope list is stale. `ACCOUNTANT_DOMAINS` (`auth/writability.ts`) also holds `issuing`, so an accountant holds `issuing:read` and reads issued documents, their PDFs, the issuer details and the issuing settings of a shared profile (when the owner holds the `invoicing` feature). Every issuing write (preview, issue, cancel) stays refused by decision 3, `ACCOUNTANT_READ_ONLY`; `accountant-route-matrix.test.ts` pins both. Acting for a client (recording, VAT marking, issuing) is not decided here: `.claude/designs/accountant-desk-v2.md` part C.
 
+**Amendment (MUT-799, TD-390, Basel 2026-12-03):** `bills` is an accountant domain, read only: bills, bill payments and the payables summary of a shared firm profile (scope `bills:read`; the write scopes stay out, so every bill write is 403 `ACCOUNTANT_READ_ONLY`). The client's book shows We owe per currency; the period pack does not carry open bills yet.
+
+
 ## ADR-246: The Israeli Allocation Number on a Received Invoice: Read Beside Its Label, Kept on the Expense, Flagged When Missing (MUT-557, Epic MUT-298)
 
 **Status:** Accepted (2026-11-06; plan `.claude/designs/mut-557-allocation-number.md`, Basel's D1–D4 and D6 in MUT-557 comment 13228, eng review A1–A4, R1–R2 in 13229). Built 2026-11-06. Received side only: requesting numbers is issuing (v2, epic MUT-566).

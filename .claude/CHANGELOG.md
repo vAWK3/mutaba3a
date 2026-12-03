@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — NOT YET QA'd
+**Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.
+- Server: `bills` joins `ACCOUNTANT_DOMAINS`, so an accountant's session holds `bills:read` only: `GET /v1/bills`, `/v1/bills/{billId}`, `/v1/bill-payments`, `/v1/bill-payments/{billPaymentId}` and `/v1/summaries/payables` answer on a shared firm profile (409 on a profile that is not a firm, as for the owner), carry only that profile's rows, and every bills write stays 403 `ACCOUNTANT_READ_ONLY`.
+- Portal: the client's book shows We owe and Overdue per currency in the side pane (`ClientPayables.tsx`), reusing the Bills strip's words; nothing where the client is not a firm. The desk's rows carry no amounts.
+- Tests: `accountant-route-matrix.test.ts` (the shared profile is a firm with a bill and a payment; the five GETs on the allowlist; list isolation across two firm profiles), `accountant-store-guard.test.ts`, `ClientPayables.test.tsx`; QA `client-books.payables`.
+- Not done: the overdue-bills count on a desk row (needs a `clients` stats field and a store query; follow-up ticket).
+
 ## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
 **Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
 - Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
