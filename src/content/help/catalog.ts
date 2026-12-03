@@ -1,5 +1,6 @@
 import { guideToHelpPage } from './guidePages.ts';
 import { parseHelpPage } from './helpPageSchema.ts';
+import { fmt, lastReviewed } from './reviewRules.ts';
 import type { HelpCluster, HelpLanguage, HelpPage, HelpReview } from './types.ts';
 
 /**
@@ -64,22 +65,10 @@ function indexOrder(a: HelpPage, b: HelpPage): number {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
-/**
- * MUT-698's rule (scripts/help-review/lib.mjs `lastReviewed`): the oldest of each of the page's languages' latest
- * review, so a page is as reviewed as its least-reviewed language; null when any language has none.
- */
+/** The page's last review, YYYY-MM-DD, or null: the rule is `reviewRules.ts` `lastReviewed`, shared with the build check. */
 export function lastReviewedOf(page: Pick<HelpPage, 'slug' | 'languages'>, reviews: readonly HelpReview[]): string | null {
-  let oldest: string | null = null;
-  for (const language of page.languages) {
-    let latest: string | null = null;
-    for (const review of reviews) {
-      if (review.page !== page.slug || !review.languages.includes(language)) continue;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(review.date) && (latest === null || review.date > latest)) latest = review.date;
-    }
-    if (latest === null) return null;
-    if (oldest === null || latest < oldest) oldest = latest;
-  }
-  return oldest;
+  const last = lastReviewed(page, reviews);
+  return last ? fmt(last) : null;
 }
 
 /** The earliest dated review of `slug`, YYYY-MM-DD, or null (MUT-693). */

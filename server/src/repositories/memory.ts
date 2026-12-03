@@ -23,6 +23,8 @@ import { applyMalafatChange } from '../malafat-suggestions.js';
 import { applyTrialPromptAction } from '../billing/trial-prompt.js';
 import { pauseCounts } from '../billing/retention.js';
 import { applyPasskeyNotNow, resolvePasskeyPrompt } from '../auth/passkey-prompt.js';
+import { applyPromptAnswer } from '../prompts/policy.js';
+import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import { categoryNameKey } from '../expenses/names.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { compareByCreatedAtThenId, isAfterCursor } from '../pagination.js';
@@ -50,6 +52,8 @@ import type {
   VatClientView,
   FxDailyRateRecord,
   FxDailyRateRepository,
+  VatRhythm,
+  ReminderRepository,
   PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
@@ -273,6 +277,9 @@ import type {
   BillPaymentView,
   BillRecord,
   BillRepository,
+  ScanRepository,
+  ScanState,
+  ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
@@ -1131,8 +1138,18 @@ export class MemoryLedgerStore implements LedgerStore {
    * stand-in for the Postgres transaction), so a refusal or a duplicate leaves nothing behind.
    */
   /** MUT-782 (ADR-343): the chosen VAT period kind per profile, and each profile's announced periods (key: `${organizationId}|${periodKey}`). */
-  private readonly vatKinds = new Map<string, VatPeriodKind>();
+  private readonly vatKinds = new Map<string, VatRhythm>();
   private readonly vatRecords = new Map<string, VatPeriodRecord>();
+  /** MUT-603 (ADR-383): `users.prompts`, `organizations.prompts` and `users.reminderPrefs`, outside the snapshot like the passkey prompt. */
+  private readonly userPrompts = new Map<string, unknown>();
+  private readonly profilePrompts = new Map<string, unknown>();
+  private readonly reminderPrefMap = new Map<string, unknown>();
+
+  /** MUT-603: the accountant-or-owner choice the sweep and the desk read; the owner's "Not sure" reads as no choice. */
+  private chosenKindOf(organizationId: string): VatPeriodKind | null {
+    const rhythm = this.vatKinds.get(organizationId);
+    return rhythm && rhythm.setBy !== 'OWNER_UNSURE' ? rhythm.kind : null;
+  }
 
   private vatPerson(userId: string): VatSweepPerson | null {
     const u = this.people.get(userId);
@@ -1176,14 +1193,27 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly vatPeriods: VatPeriodRepository = {
-    settingOf: async (organizationId) => this.vatKinds.get(organizationId) ?? null,
+    settingOf: async (organizationId) => this.vatKinds.get(organizationId)?.kind ?? null,
+    rhythmOf: async (organizationId) => {
+      const rhythm = this.vatKinds.get(organizationId);
+      return rhythm ? { ...rhythm } : null;
+    },
+    setOwnerRhythm: async ({ organizationId, kind, setBy, recordsDueDay, at, audit }) => {
+      if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_settings.organizationId');
+      if (this.vatKinds.get(organizationId)?.setBy === 'ACCOUNTANT') return 'set_by_accountant';
+      this.vatKinds.set(organizationId, { kind, setBy, recordsDueDay, updatedAt: at });
+      this.pushEvents(audit ?? [], at);
+      return 'ok';
+    },
     setKind: async ({ organizationId, kind, at, audit }) => {
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_settings.organizationId');
-      this.vatKinds.set(organizationId, kind);
+      this.vatKinds.set(organizationId, { kind, setBy: 'ACCOUNTANT', recordsDueDay: this.vatKinds.get(organizationId)?.recordsDueDay ?? null, updatedAt: at });
       this.pushEvents(audit ?? [], at);
     },
     sweepTargets: async ({ limit, after }) => {
       const withAccountant = new Set([...this.accountantGrantMap.values()].filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null).map((g) => g.organizationId));
+      // MUT-603 (ADR-382): an owner's own rhythm brings the profile in without an accountant.
+      for (const [organizationId, rhythm] of this.vatKinds) if (rhythm.setBy === 'OWNER') withAccountant.add(organizationId);
       const out: VatSweepTarget[] = [];
       for (const organizationId of [...withAccountant].filter((id) => this.orgs.has(id) && (after === undefined || id > after)).sort()) {
         if (out.length >= limit) break;
@@ -1191,9 +1221,9 @@ export class MemoryLedgerStore implements LedgerStore {
         const accountants = [...this.accountantGrantMap.values()]
           .filter((g) => g.organizationId === organizationId && g.status === 'ACTIVE' && g.accountantUserId !== null)
           .flatMap((g) => this.vatPerson(g.accountantUserId!) ?? []);
-        if (owners.length === 0 || accountants.length === 0) continue;
+        if (owners.length === 0 || (accountants.length === 0 && this.vatKinds.get(organizationId)?.setBy !== 'OWNER')) continue;
         const org = this.orgs.get(organizationId)!;
-        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.vatKinds.get(organizationId) ?? null, owners, accountants });
+        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.chosenKindOf(organizationId), owners, accountants });
       }
       return out;
     },
@@ -1230,7 +1260,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const out = new Map<string, VatClientView>();
       for (const organizationId of organizationIds) {
         const issuer = this.issuerMap.get(organizationId);
-        out.set(organizationId, { chosenKind: this.vatKinds.get(organizationId) ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        const rhythm = this.vatKinds.get(organizationId);
+        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -1254,6 +1285,50 @@ export class MemoryLedgerStore implements LedgerStore {
     markFollowUpSent: async (organizationId, periodKey, at) => {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       if (r) r.followUpSentAt = at;
+    },
+  };
+
+  /** MUT-603 (ADR-382, ADR-383). Each method is synchronous inside, so each is one step, like a Prisma transaction. */
+  readonly reminders: ReminderRepository = {
+    userPromptsOf: async (userId) => (this.people.has(userId) ? (this.userPrompts.get(userId) ?? null) : null),
+    profilePromptsOf: async (organizationId) => (this.orgs.has(organizationId) ? (this.profilePrompts.get(organizationId) ?? null) : null),
+    answerUserPrompt: async ({ userId, key, policy, answer, at }) => {
+      if (!this.people.has(userId)) return null;
+      const applied = applyPromptAnswer(this.userPrompts.get(userId), key, policy, answer, at);
+      if (applied.kind !== 'ok') return null;
+      this.userPrompts.set(userId, applied.stored);
+      return applied.state;
+    },
+    answerProfilePrompt: async ({ organizationId, key, policy, answer, at, audit }) => {
+      if (!this.orgs.has(organizationId)) return null;
+      const applied = applyPromptAnswer(this.profilePrompts.get(organizationId), key, policy, answer, at);
+      if (applied.kind !== 'ok') return null;
+      this.profilePrompts.set(organizationId, applied.stored);
+      this.pushEvents(audit ?? [], at);
+      return applied.state;
+    },
+    prefsOf: async (userId) => this.reminderPrefMap.get(userId) ?? null,
+    updatePrefs: async ({ userId, patch }) => {
+      if (!this.people.has(userId)) return null;
+      const next = mergeReminderPrefs(this.reminderPrefMap.get(userId), patch);
+      this.reminderPrefMap.set(userId, next);
+      return resolveReminderPrefs(next);
+    },
+    periodCounts: async (organizationId, periods) => {
+      const filed = new Set([...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.expenseId !== null && r.status === 'READY' && !r.deletedAt).map((r) => r.expenseId!));
+      const live = [...this.exps.values()].filter((e) => e.organizationId === organizationId && !e.deletedAt);
+      return periods.map(({ startDate, endDate }) => {
+        const inside = live.filter((e) => e.occurredOn >= startDate && e.occurredOn <= endDate);
+        return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length };
+      });
+    },
+    unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
+    overdueCustomerCount: async (organizationId, today) =>
+      new Set([...this.recs.values()].filter((r) => r.organizationId === organizationId && !r.deletedAt && r.status === 'OPEN' && r.dueDate < today).map((r) => r.customerId)).size,
+    latestDeviceSessionId: async (userId, at) => {
+      const live = [...this.sessionsById.values()].filter((s) => s.userId === userId && s.kind === 'device' && !s.revokedAt && s.idleExpiresAt > at && s.absoluteExpiresAt > at);
+      live.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+      return live[0]?.id ?? null;
     },
   };
 
@@ -3358,12 +3433,14 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
         page,
       ),
-    complete: async (organizationId, id, at) => {
+    complete: async (organizationId, id, at, generation) => {
       const f = this.files.get(id);
       if (!f || f.organizationId !== organizationId || f.deletedAt) return null;
       if (f.status !== 'READY') {
         f.status = 'READY';
         f.completedAt = at;
+        // MUT-56: only when sent, so a local-mode record (no scanner, no generation) keeps the local records format.
+        if (generation) Object.assign(f, { objectGeneration: generation });
       }
       return { ...f };
     },
@@ -3374,6 +3451,74 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...f };
     },
   };
+
+  /** MUT-56: the scan state machine over both file maps. A record with no scan fields (made before any scan) reads as PENDING. */
+  readonly scans: ScanRepository = {
+    claimNext: async (now, leaseMs) => {
+      for (const kind of ['attachment', 'expense_receipt'] as const) {
+        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
+        const due = rows
+          .filter((r) => (r.scanStatus ?? 'PENDING') === 'PENDING' && r.status === 'READY' && !r.deletedAt && r.storageKey !== '' && (!r.scanLeaseUntil || r.scanLeaseUntil < now))
+          .sort((a, b) => (a.scanQueuedAt?.getTime() ?? 0) - (b.scanQueuedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1));
+        const r = due[0];
+        if (!r) continue;
+        Object.assign(r, { scanStatus: 'PENDING', scanLeaseUntil: new Date(now.getTime() + leaseMs), scanAttempts: (r.scanAttempts ?? 0) + 1, scanQueuedAt: r.scanQueuedAt ?? now });
+        return scanTargetOf(kind, r, now);
+      }
+      return null;
+    },
+    failExhausted: async (now, maxAttempts, maxAgeMs) => {
+      const failed: ScanTarget[] = [];
+      for (const kind of ['attachment', 'expense_receipt'] as const) {
+        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
+        for (const r of rows) {
+          if ((r.scanStatus ?? 'PENDING') !== 'PENDING' || r.status !== 'READY' || r.deletedAt) continue;
+          if (r.scanLeaseUntil && r.scanLeaseUntil >= now) continue;
+          const old = r.scanQueuedAt ? now.getTime() - r.scanQueuedAt.getTime() > maxAgeMs : false;
+          if ((r.scanAttempts ?? 0) >= maxAttempts || old) {
+            Object.assign(r, { scanStatus: 'FAILED', scanLeaseUntil: null });
+            failed.push(scanTargetOf(kind, r, now));
+          }
+        }
+      }
+      return failed;
+    },
+    pinGeneration: async (t, generation) => {
+      const r = this.scanRow(t);
+      if (r && (r.scanStatus ?? 'PENDING') === 'PENDING' && !r.deletedAt && !r.objectGeneration) r.objectGeneration = generation;
+    },
+    applyVerdict: async (t, generation, v, at) => {
+      const r = this.scanRow(t);
+      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING' || r.deletedAt) return false;
+      if (r.objectGeneration && r.objectGeneration !== generation) return false;
+      Object.assign(r, { scanStatus: v.verdict, objectGeneration: generation, scanLeaseUntil: null, scannedAt: at, scanEngine: v.engine.slice(0, 80) });
+      return true;
+    },
+    markFailed: async (t) => {
+      const r = this.scanRow(t);
+      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING') return false;
+      Object.assign(r, { scanStatus: 'FAILED', scanLeaseUntil: null });
+      return true;
+    },
+    rescan: async (kind, id, at) => {
+      const r = kind === 'attachment' ? this.files.get(id) : this.expReceipts.get(id);
+      if (!r || r.scanStatus !== 'FAILED' || r.deletedAt) return false;
+      Object.assign(r, { scanStatus: 'PENDING', scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: at });
+      return true;
+    },
+    report: async () => {
+      const count = (rows: Array<AttachmentRecord | ExpenseReceiptRecord>) => {
+        const out = { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 };
+        for (const r of rows) if (r.status === 'READY' && !r.deletedAt) out[r.scanStatus ?? 'PENDING'] += 1;
+        return out;
+      };
+      return { attachments: count([...this.files.values()]), expenseReceipts: count([...this.expReceipts.values()]) };
+    },
+  };
+
+  private scanRow(t: ScanTarget): AttachmentRecord | ExpenseReceiptRecord | undefined {
+    return t.kind === 'attachment' ? this.files.get(t.id) : this.expReceipts.get(t.id);
+  }
 
   readonly idempotency: IdempotencyRepository = {
     claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
@@ -4662,6 +4807,7 @@ export class MemoryLedgerStore implements LedgerStore {
         previousStorageKeys.push(r.storageKey);
         r.organizationId = params.targetOrganizationId;
         r.storageKey = params.receiptKeys[r.id]!;
+        Object.assign(r, rescanFields(r));
         if (r.approved) r.approved = { ...r.approved, categoryId: params.approvedCategoryId };
         r.version += 1;
       }
@@ -4991,10 +5137,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.organizationId === organizationId && r.expenseId === expenseId && r.status === 'READY' && !r.deletedAt)
         .sort(compareByCreatedAtThenId)
         .map((r) => ({ ...r })),
-    complete: async (organizationId, id, at, read, usage) => {
+    complete: async (organizationId, id, at, read, usage, generation) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return null;
       if (r.status !== 'READY') {
+        if (generation) Object.assign(r, { objectGeneration: generation });
         // MUT-731 (ADR-284): at Starter's cap nothing flips (the memory store refuses before writing).
         if (usage) this.refuseAtScanCap(usage, at);
         r.status = 'READY';
@@ -5149,7 +5296,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return [...this.expReceipts.values()]
         .filter((r): r is ExpenseReceiptRecord & { expenseId: string } => r.expenseId !== null && wanted.has(r.expenseId) && r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt)
         .sort(compareByCreatedAtThenId)
-        .map((r): PeriodReceiptRecord => ({ id: r.id, expenseId: r.expenseId, mimeType: r.mimeType, sizeBytes: r.sizeBytes, storageKey: r.storageKey, createdAt: r.createdAt }));
+        .map((r): PeriodReceiptRecord => ({ id: r.id, expenseId: r.expenseId, mimeType: r.mimeType, sizeBytes: r.sizeBytes, storageKey: r.storageKey, createdAt: r.createdAt, ...(r.scanStatus !== undefined ? { scanStatus: r.scanStatus } : {}), ...(r.objectGeneration !== undefined ? { objectGeneration: r.objectGeneration } : {}) }));
     },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       const counts = new Map<string, number>();
@@ -5236,7 +5383,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null });
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },
@@ -5258,6 +5405,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.usage) this.refuseAtScanCap(params.usage, at);
       r.status = 'READY';
       r.completedAt = at;
+      if (params.generation) Object.assign(r, { objectGeneration: params.generation });
       if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
       return { kind: 'completed', receipt: { ...r } };
     },
@@ -5449,7 +5597,7 @@ export class MemoryLedgerStore implements LedgerStore {
     findExportableReceipt: async (organizationId, id) => {
       const row = this.expReceipts.get(id);
       if (!row || row.organizationId !== organizationId || row.status !== 'READY' || row.deletedAt || !row.storageKey) return null;
-      return { storageKey: row.storageKey, mimeType: row.mimeType, sizeBytes: row.sizeBytes };
+      return { storageKey: row.storageKey, mimeType: row.mimeType, sizeBytes: row.sizeBytes, objectGeneration: row.objectGeneration ?? null, ...(row.scanStatus ? { scanStatus: row.scanStatus } : {}) };
     },
   };
 
@@ -5699,7 +5847,10 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
     // MUT-782: ON DELETE CASCADE, the profile's VAT period choice and records.
-    for (const organizationId of deleted) this.vatKinds.delete(organizationId);
+    for (const organizationId of deleted) {
+      this.vatKinds.delete(organizationId);
+      this.profilePrompts.delete(organizationId);
+    }
     for (const key of this.billCounters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.billCounters.delete(key);
     for (const [key, record] of this.vatRecords) if (deleted.has(record.organizationId)) this.vatRecords.delete(key);
     // MUT-560: ON DELETE CASCADE, links and then their viewers.
@@ -5744,6 +5895,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, s] of this.sessionsById) if (s.userId === id) this.sessionsById.delete(key);
     for (const [key, p] of this.passkeyMap) if (p.userId === id) this.passkeyMap.delete(key);
     this.passkeyPrompts.delete(id);
+    this.userPrompts.delete(id);
+    this.reminderPrefMap.delete(id);
     this.pilotWelcomes.delete(id);
     for (const [key, c] of this.challenges) if (c.userId === id) this.challenges.delete(key);
     for (const [key, link] of this.setupLinks) if (('userId' in link && link.userId === id) || (link.purpose === 'SIGNUP' && 'email' in link && link.email === person.email)) this.setupLinks.delete(key);
@@ -6856,4 +7009,13 @@ function assertBillColumns(b: BillRecord): void {
   if ((b.status === 'SETTLED') !== (b.paidMinor === b.grossMinor)) throw new Error('violates check constraint "bills_settled_when_paid"');
   if (b.dueDate < b.issueDate) throw new Error('violates check constraint "bills_due_after_issue"');
   assertExpenseVatColumns({ vatTreatment: b.vatTreatment, vatRateBasisPoints: b.vatRateBasisPoints, netMinor: b.netMinor, vatMinor: b.vatMinor, amountMinor: b.grossMinor });
+}
+
+function scanTargetOf(kind: ScanTarget['kind'], r: AttachmentRecord | ExpenseReceiptRecord, now: Date): ScanTarget {
+  return { kind, id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: r.objectGeneration ?? null, scanAttempts: r.scanAttempts ?? 0, scanQueuedAt: r.scanQueuedAt ?? now, filename: r.filename };
+}
+
+/** MUT-56: a copied object (a moved receipt) is scanned again, from the start. Only a row that carries scan state gets it, so a local-mode record keeps its format. */
+function rescanFields(r: ScanState): ScanState {
+  return r.scanStatus === undefined && r.objectGeneration === undefined ? {} : { scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
 }

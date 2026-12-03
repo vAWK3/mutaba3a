@@ -259,6 +259,14 @@ describe('STORE_ACCESS', () => {
       // MUT-780: the sender's device read and its pruning of dead tokens run on the store beneath the guard.
       'pushDevices.listLive',
       'pushDevices.removeByIds',
+      // MUT-56: the malware scan sweep and the operator's rescan run on the unguarded store.
+      'scans.applyVerdict',
+      'scans.claimNext',
+      'scans.failExhausted',
+      'scans.markFailed',
+      'scans.pinGeneration',
+      'scans.report',
+      'scans.rescan',
       // MUT-461: the operator's account view counts a person's live sessions.
       'sessions.countLiveForUser',
       // MUT-314: the period download's stream checks, on the base store, that the minting session still works.

@@ -234,9 +234,9 @@ export async function completeExpenseReceipt(deps: ReceiptDeps, actor: ReceiptAc
   if (!receipt || receipt.expenseId !== expenseId) throw new ApiError('NOT_FOUND', 'No such receipt');
   if (receipt.status === 'READY') return receipt;
   // Storage first, outside any transaction: no network I/O under a database lock.
-  await verifyUploadedObject(storage, receipt);
+  const { generation } = await verifyUploadedObject(storage, receipt);
   const usage = actor.usage ? await actor.usage() : null;
-  const result = await atScanCap(usage, actor, () => deps.store.expenseReceipts.completeOnExpense({ organizationId: organization.id, expenseId, receiptId: receipt.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE, usage }, actor.now));
+  const result = await atScanCap(usage, actor, () => deps.store.expenseReceipts.completeOnExpense({ organizationId: organization.id, expenseId, receiptId: receipt.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE, usage, generation }, actor.now));
   if (result.kind === 'expense_not_found') throw new ApiError('NOT_FOUND', 'No such expense');
   if (result.kind === 'receipt_not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
   if (result.kind === 'too_many_receipts') throw tooManyReceipts();
@@ -293,11 +293,11 @@ export async function completeLibraryReceipt(deps: ReceiptDeps, actor: ReceiptAc
     await deps.reading?.requested(receipt, actor.now);
     return receipt;
   }
-  await verifyUploadedObject(storage, receipt);
+  const { generation } = await verifyUploadedObject(storage, receipt);
   // MUT-441 (R10 #5): whether the server reads it is decided first and saved in the same UPDATE as READY.
   const read = deps.reading ? await deps.reading.decide(receipt) : null;
   const usage = actor.usage ? await actor.usage() : null;
-  const ready = await atScanCap(usage, actor, () => deps.store.expenseReceipts.complete(organization.id, receipt.id, actor.now, read ?? undefined, usage));
+  const ready = await atScanCap(usage, actor, () => deps.store.expenseReceipts.complete(organization.id, receipt.id, actor.now, read ?? undefined, usage, generation));
   if (!ready) throw new ApiError('NOT_FOUND', 'No such receipt');
   await actor.audit('expense_receipt.added', 'expense_receipt', ready.id, { expenseId: ready.expenseId, filename: ready.filename, sizeBytes: ready.sizeBytes, ...auditMetadata });
   await deps.reading?.requested(ready, actor.now);

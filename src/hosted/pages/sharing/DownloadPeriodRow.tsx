@@ -1,11 +1,11 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { api, type HostedProfile, type PeriodDownloadTicket, type PeriodDownloadType } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { formatSize } from '../../format/dates';
-import { postDownload, usePeriodDownloadsOn } from '../../data/periodDownload';
+import { notePressed, postDownload, takeRefusedDownload, usePeriodDownloadsOn, type DownloadProblem } from '../../data/periodDownload';
 import { dayIn, downloadErrorOf, monthName, monthOptions, monthSpan, monthsLabel, type Line } from './sharingRules';
 
 /**
@@ -18,6 +18,14 @@ import { dayIn, downloadErrorOf, monthName, monthOptions, monthSpan, monthsLabel
 
 /** The server takes an `asOf` at most 24 hours back: a page open longer starts a fresh one. */
 const AS_OF_MAX_AGE_MS = 23 * 60 * 60 * 1000;
+
+const OWNER_SLOT = 'owner';
+/** The stream's refusals, in the row's own words (existing keys). */
+const REFUSED_LINES: Partial<Record<DownloadProblem['kind'], string>> = {
+  unavailable: 'hosted.sharing.download.errors.gone',
+  rateLimited: 'hosted.sharing.download.errors.rate',
+  unreachable: 'hosted.sharing.download.errors.unreachable',
+};
 
 interface Prepared {
   ticket: PeriodDownloadTicket;
@@ -41,6 +49,15 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
   const [busy, setBusy] = useState<PeriodDownloadType | null>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [message, setMessage] = useState<{ line: Line; error: boolean } | null>(null);
+
+  // MUT-578: a post the stream refused comes back here with #download-error=…; the row's one message line says so.
+  const readRefusal = useRef(false);
+  useEffect(() => {
+    if (readRefusal.current) return;
+    readRefusal.current = true;
+    const refused = takeRefusedDownload([OWNER_SLOT], OWNER_SLOT);
+    if (refused) setMessage({ line: { key: REFUSED_LINES[refused.problem.kind] ?? REFUSED_LINES.unreachable! }, error: true });
+  }, []);
 
   const span = monthSpan(from, to);
   const range = monthsLabel(`${from}-01`, `${to}-01`, language) ?? monthName(to, language);
@@ -85,6 +102,7 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
         setBusy(null);
       }
     }
+    notePressed(OWNER_SLOT);
     postDownload(ticket.ticket);
     void trackPortal('period_downloaded', { place: 'owner', file: type, months: monthSpan(prepared.from, prepared.to) });
     setPrepared(null);

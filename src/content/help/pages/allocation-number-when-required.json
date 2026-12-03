@@ -1,0 +1,90 @@
+{
+  "slug": "allocation-number-when-required",
+  "type": "explainer",
+  "cluster": "allocation",
+  "status": "draft",
+  "languages": ["ar", "en", "he"],
+  "title": {
+    "ar": "متى يلزم رقم التخصيص؟",
+    "en": "When is an allocation number required?",
+    "he": "מתי נדרש מספר הקצאה?"
+  },
+  "description": {
+    "ar": "متى تتطلب الفاتورة رقم تخصيص، وما أثر غيابه على خصم ضريبة المدخلات لدى المشتري.",
+    "en": "When an invoice needs an allocation number, and what its absence means for the buyer's input VAT deduction.",
+    "he": "מתי חשבונית דורשת מספר הקצאה, ומה משמעות היעדרו לניכוי מס תשומות של הקונה."
+  },
+  "lead": {
+    "ar": "تحتاج الفاتورة الضريبية إلى رقم تخصيص حين يتجاوز مبلغها قبل ضريبة القيمة المضافة حدًّا تحدده سلطة الضرائب، والحد يتغير بحسب تاريخ الفاتورة.",
+    "en": "A tax invoice needs an allocation number when its amount before VAT passes a threshold the Tax Authority sets, and the threshold changes with the invoice's date.",
+    "he": "חשבונית מס זקוקה למספר הקצאה כשהסכום שלה לפני מע״מ עובר סף שרשות המסים קובעת, והסף משתנה לפי תאריך החשבונית."
+  },
+  "blocks": [
+    { "kind": "h2", "text": { "ar": "الحد", "en": "The threshold", "he": "הסף" } },
+    {
+      "kind": "dated-rule",
+      "text": {
+        "ar": "اعتبارًا من 1 حزيران 2026، يلزم رقم تخصيص للفاتورة الضريبية التي يتجاوز مبلغها قبل ضريبة القيمة المضافة 5,000 ₪.",
+        "en": "From 1 June 2026, a tax invoice needs an allocation number when its amount before VAT is above 5,000 ₪.",
+        "he": "החל מ-1 ביוני 2026, חשבונית מס זקוקה למספר הקצאה כשהסכום שלה לפני מע״מ גבוה מ-5,000 ₪."
+      },
+      "asOf": "2026-12-03",
+      "source": "https://www.gov.il/he/departments/israel_tax_authority"
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "الحد يُحسب على مبلغ الفاتورة قبل ضريبة القيمة المضافة وبحسب تاريخ الفاتورة. تعلن سلطة الضرائب الحدود وتعدلها، فارجع إلى صفحتها للاطلاع على الحد النافذ.",
+        "en": "The threshold applies to the invoice amount before VAT, by the invoice's date. The Tax Authority publishes and changes the thresholds, so check its page for the one in force.",
+        "he": "הסף חל על סכום החשבונית לפני מע״מ, לפי תאריך החשבונית. רשות המסים מפרסמת ומעדכנת את הספים, ולכן יש לבדוק באתרה את הסף שבתוקף."
+      }
+    },
+    { "kind": "h2", "text": { "ar": "لماذا يهم", "en": "Why it matters", "he": "למה זה חשוב" } },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "المشتري يحتاج الرقم ليخصم ضريبة المدخلات عن الفاتورة. دون الرقم قد لا يستطيع استرداد الضريبة، ولذلك تطلب «متابعة» الرقم قبل أن تصدر الفاتورة.",
+        "en": "The buyer needs the number to deduct the input VAT on the invoice. Without it they may not be able to claim the VAT back, so MTB3A asks for the number before the invoice is issued.",
+        "he": "הקונה זקוק למספר כדי לנכות את מס התשומות בגין החשבונית. בלעדיו ייתכן שלא יוכל לקזז את המע״מ, ולכן MTB3A מבקשת את המספר לפני הוצאת החשבונית."
+      }
+    },
+    { "kind": "h2", "text": { "ar": "ما الذي يحدد الحاجة إلى رقم في «متابعة»", "en": "What decides it in MTB3A", "he": "מה קובע ב-MTB3A" } },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "نوع المستند: فاتورة ضريبية أو فاتورة ضريبية وإيصال. الإيصال وطلب الدفع وإشعار الدائن لا تطلب رقمًا.",
+          "en": "The document type: a tax invoice or a tax invoice-receipt. A receipt, a payment request and a credit note don't request a number.",
+          "he": "סוג המסמך: חשבונית מס או חשבונית מס קבלה. קבלה, דרישת תשלום וחשבונית זיכוי אינן מבקשות מספר."
+        },
+        {
+          "ar": "العميل: يجب أن يكون له رقم مشتغل أو رقم شركة مسجَّل في «متابعة».",
+          "en": "The client: they need a business or company number recorded in MTB3A.",
+          "he": "הלקוח: נדרש לו מספר עוסק או ח״פ שנרשם ב-MTB3A."
+        },
+        {
+          "ar": "العملة والمبلغ: فاتورة بالعملة المحلية، ومبلغها قبل الضريبة بلغ الحد النافذ في تاريخها.",
+          "en": "The currency and amount: an invoice in the local currency whose amount before VAT reaches the threshold in force on its date.",
+          "he": "המטבע והסכום: חשבונית במטבע המקומי שסכומה לפני מע״מ הגיע לסף שבתוקף בתאריכה."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "إن لم يتحقق أحد هذه الشروط فلا تُصدر «متابعة» رقمًا، وهذا طبيعي. لمعرفة الأسباب الأخرى راجع «لماذا لم يصدر رقم التخصيص لفاتورتي؟».",
+        "en": "If one of these doesn't hold, MTB3A requests no number, and that is expected. For other causes, read \"Why was no allocation number issued?\"",
+        "he": "אם אחד התנאים אינו מתקיים, MTB3A אינה מבקשת מספר, וזה תקין. לסיבות אחרות ראו «למה לא התקבל מספר הקצאה לחשבונית?»."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": { "ar": "صفحة سلطة الضرائب", "en": "The Tax Authority's page", "he": "אתר רשות המסים" },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": ["what-is-an-allocation-number", "which-document-when", "tax-authority"]
+}

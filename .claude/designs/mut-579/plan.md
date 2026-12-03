@@ -53,6 +53,7 @@ channel is pre-launch; there is no usage to tune against. Release 1 exists to pr
 | MUT-1019 | Portal: `/join/<code>` page and sign-up that keeps the code | mini-crm | S | sonnet | 580, **P-1** |
 | MUT-1020 | Operator console: Partners report page | mini-crm | S | sonnet | 581, **P-1** |
 | MUT-584 | Phone: `/join` opens Create an account with the code kept | flutter | S | sonnet | 580, **P-1** |
+| MUT-1045 | Captcha (Turnstile) on the phone's create ask; App Attest / Play Integrity later | mini-crm (server + /device-check) + flutter (0.5.1) | S | sonnet | 1044 |
 
 Build order: 580 → (581 ∥ 582 ∥ 585) → after the pick: /join page → 583 → operator page → 584.
 
@@ -83,3 +84,14 @@ Plans are written against the recommended alternative and adjusted to the pick. 
 - **MUT-583 Partner area**: per pick. Data from `GET /v1/partner`; QR rendered client-side (existing QR lib check; else `qrcode` npm, pinned); copy/share message ar/en/he; terms acceptance gate; empty state art from Claude Design.
 - **Operator Partners page** (`src/hosted/pages/operator/OperatorPartnersPage.tsx`): table per partner, totals, organic row, date range, flags column, CSV button.
 - **MUT-584 phone**: `app_link_listener.dart` handles `/join/<code>` → when signed out push `SignupFlowScreen(partnerCode:)`; the code is sent on the account-creating call; signed in → open app, nothing else. QA: `qa/features/ios/links.yaml` new feature `ios.links.partner-join`.
+
+### MUT-1045 — captcha on the phone's Create an account (Basel, 2026-12-02; ADR-378 §9)
+Server half (mini-crm, `feature/mut-1045-device-captcha`, API 1.243.0-mut1045, no migration):
+- `DeviceSignInCodeRequest.turnstileToken` (optional, ≤ 2048). Read only on a create ask (`partnerCode`) and only while `DEVICE_SIGNUP_CAPTCHA` is on: verified by the server's Turnstile verifier (same secret, same fail-closed siteverify, server-chosen idempotency key) with action `device-signup`, before the address budget, as `POST /v1/signups` does; missing or failing → 403 CHECK_FAILED, nothing mailed. A sign-in ask never reads it. Off: ignored, so phone 0.5.0 keeps working.
+- Switch `DEVICE_SIGNUP_CAPTCHA` (config; Terraform `device_signup_captcha`, default false). The API refuses to start with it on unless `DEVICE_SIGNUP` is on and `TURNSTILE_SECRET` is set explicitly (outside production an unset secret would fall back to the always-pass test secret); production still refuses test secrets. Terraform validation: needs `device_signup` (which already needs mail, which mounts the secret).
+- Hosted challenge page: portal route `/device-check` (public, no API call, nothing stored). Renders the existing Turnstile widget (`useTurnstile`, the portal's site key) with action `device-signup`, language from `?lang=ar|en|he` else the portal's; on a token it navigates to `mutaba3a://auth/captcha?token=…` and keeps a "Back to the app" button with the same address (Android Custom Tabs may block a navigation no tap started). The return address is fixed in code (no open redirect).
+- Tests: `routes-device-signup-captcha.test.ts`, `config.test.ts`, `starter_plan.tftest.hcl` (three runs), `DeviceCheckPage.test.tsx`; QA `portal-selfservice.partners.device-check`.
+
+Phone half (mutaba3a-flutter 0.5.1, not this branch): on Create an account only, open `https://<portal>/device-check?lang=<app language>` with `flutter_web_auth_2` and callback scheme `mutaba3a` (the `mutaba3a://auth` host Sign in with Malafat already registers on iOS and Android, MUT-597); read `token` from the returned URL and send it as `turnstileToken` with the create ask. A cancelled session or a 403 CHECK_FAILED shows the MUT-584 refusal line (one line, ar/en/he). QA on the simulators runs against a local API with `TURNSTILE_SECRET` set to Cloudflare's test secret and the portal built with the test site key; never production.
+
+Rollout: ship the API (switch off) → ship phone 0.5.1 → raise `ios_min_build` / `android_min_build` to 0.5.1 (or accept the refusal line for older builds) → `device_signup_captcha = true`. App Attest / Play Integrity stays the second step of MUT-1045, behind its own switch.

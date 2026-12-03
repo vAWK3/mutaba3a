@@ -128,6 +128,12 @@ describe('Scene', () => {
     expect(container.querySelector('svg')).toHaveAttribute('height', '160');
   });
 
+  it('MUT-583 partner-empty is drawn, with its own -rtl drawing', () => {
+    expect(SCENE_NAMES).toContain('partner-empty');
+    expect(sceneArtFor('partner-empty')).toEqual({ name: 'partner-empty', placeholder: false });
+    expect(sceneArtFor('partner-empty', 'rtl')).toEqual({ name: 'partner-empty-rtl', placeholder: false });
+  });
+
   describe('MUT-309 bills scenes (Claude Design, 2026-11-29)', () => {
     afterEach(() => {
       document.documentElement.dir = '';
