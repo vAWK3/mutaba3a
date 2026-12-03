@@ -275,7 +275,7 @@ describe('the review page (AC3, D7, D8)', () => {
 
   it('MUT-1142: the first approved emailed receipt says so (the server flags it once)', async () => {
     await approveWith(true);
-    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Filed from your email$/));
+    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Forwarded from your email$/));
   });
 
   it('MUT-1142: an ordinary approval says Filed', async () => {

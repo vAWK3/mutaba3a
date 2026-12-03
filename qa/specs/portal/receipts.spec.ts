@@ -134,7 +134,7 @@ test('The first emailed receipt a person approves says so, the second just says 
     await page.getByLabel('Category').selectOption(groceries.id);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
-    await expect(toast).toHaveText('Filed from your email');
+    await expect(toast).toHaveText('Forwarded from your email');
   });
 
   await step('Approve the second: the toast just says Filed', async () => {
