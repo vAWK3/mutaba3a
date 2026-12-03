@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.265.0-mut1088) — TESTED (server)
+**Why:** a Gmail filter that forwards a shop's mail files like a manual forward, and Gmail's "confirm forwarding" mail reaches the person who asked instead of dying at receipts@.
+- **Auto-forward:** on by default under `EMAIL_RECEIPTS` (`EMAIL_RECEIPTS_AUTO_FORWARD=false` turns it off). Rule unchanged from MUT-1073/ADR-390 (envelope `+caf_`, Cloudflare SPF, ARC by google.com, verified user); rows carry mode AUTO.
+- **Gmail confirmation:** From forwarding-noreply@google.com, google.com DKIM over From and Subject, DMARC pass, a verified requester and a link on mail-settings.google.com or mail.google.com (`/mail/vf-`); the body is decoded (base64, quoted-printable, HTML). Code and link sealed (TokenBox, own HKDF context off the session pepper) on a GMAIL_CONFIRMATION `inbound_emails` row for 7 days; never an arrival. `GET /v1/receipt-email` lists `gmailConfirmations [{id, email, code, url, expiresAt}]` (own verified addresses, newest per address); `DELETE /v1/receipt-email/gmail-confirmations/{id}` dismisses. One notice `receipt-email-gmail-confirm` (ar/en/he, no link or code) to the account email. Dev-inbound understands confirmations and `+caf_` envelopes for QA.
+- **Tests:** `routes-receipt-email-gmail.test.ts`, `inbound-gmail-confirmations-prisma.test.ts` (memory + test:db), new fixtures `gmail-confirmation-he|qp|foreign-link` (generator `.claude/designs/mut-1067/spike-1068/gen-mut1088.mjs`).
+
 ## 2026-12-03 — Accountant message templates: versions, languages, variables, preview (MUT-980, epic MUT-977, API 1.264.0-mut980) — PARTLY TESTED
 **Why:** an accountant writes the messages they send to clients once, in three languages, from ready-made starters (MUT-979), and sees exactly what one client would read. Sending is MUT-981.
 - **API (session-only, under `/v1/clients`, an accountant with an ACTIVE grant; `ACCOUNTANT_MESSAGES` off = 404):** `GET|POST /v1/clients/message-templates`, `GET|PATCH /v1/clients/message-templates/{id}` (`If-Match` = current version, every edit adds a version; stale = 409 `VERSION_MISMATCH`, the repo's convention, not 412), `POST …/{id}/archive`, `GET /v1/clients/message-templates/starters`, `POST …/starters/{key}/copy`, `GET|PUT /v1/clients/message-settings` (office name), `POST /v1/clients/messages/preview`. Someone else's template is 404. Errors: 422 `EMPTY_BODY`, `UNKNOWN_VARIABLE`, `AMOUNT_NOT_ALLOWED`.

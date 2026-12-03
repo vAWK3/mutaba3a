@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.264.0-mut980
+  version: 1.265.0-mut1088
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -21970,6 +21970,9 @@ components:
           items:
             type: object
             properties:
+              id:
+                type: string
+                format: uuid
               email:
                 type: string
               code:
@@ -21981,6 +21984,7 @@ components:
                 type: string
                 format: date-time
             required:
+              - id
               - email
               - code
               - url
@@ -47393,7 +47397,7 @@ paths:
       tags:
         - Receipts
       summary: "Receipts by email: the address, your addresses and this month’s count (MUT-1072)"
-      description: "Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072."
+      description: "Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072."
       security:
         - session: []
         - deviceSession: []
@@ -47669,6 +47673,43 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT: details.reason ACCOUNT_EMAIL"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipt-email/gmail-confirmations/{confirmationId}:
+    delete:
+      tags:
+        - Receipts
+      summary: Dismiss Gmail’s forwarding confirmation (MUT-1088)
+      description: "After the person opens the link (or types the code in Gmail): it leaves `gmailConfirmations` on every device. We can’t see whether Google confirmed it; the first automatic forward does. Only your own; 404 for another account’s, one already dismissed or expired, or where receipts by email is off for you. Additive since 1.265.0-mut1088."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: confirmationId
+          in: path
+      responses:
+        "204":
+          description: Dismissed
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such confirmation for you, or receipts by email is off for you
           content:
             application/json:
               schema:

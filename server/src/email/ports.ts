@@ -56,6 +56,7 @@ export const TEMPLATE_IDS = [
   'daily-checkin',
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
+  'receipt-email-gmail-confirm',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -263,6 +264,11 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
+  /**
+   * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to
+   * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.
+   */
+  'receipt-email-gmail-confirm': { email: string; link: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

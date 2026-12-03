@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { senderEmailKey } from '../../../receipt-email/senders.js';
-import { attribute, gmailForwarder } from '../attribute.js';
+import { attribute, gmailConfirmUrl, gmailForwarder, parseGmailConfirmation } from '../attribute.js';
 import { cloudflareVerdict, orgDomain, verifyDkim, type ResolveTxt } from '../auth.js';
 import { splitMessage, toBinary } from '../mime.js';
 
@@ -67,7 +67,7 @@ describe('D3 attribution over the synthetic fixtures', () => {
     });
   }
 
-  it('drops every Gmail automatic forward while MUT-1088 has them off', async () => {
+  it('drops every Gmail automatic forward while EMAIL_RECEIPTS_AUTO_FORWARD is off', async () => {
     const env = JSON.parse(readFileSync(join(dir, 'gmail-filter-forward.envelope.json'), 'utf8')) as { from: string; to: string };
     const r = await attribute(read('gmail-filter-forward.eml'), env, { resolveTxt: resolver(dns), liveSender, autoForward: false });
     expect(r.outcome).toBe('AUTO_UNATTRIBUTABLE');
@@ -90,6 +90,34 @@ describe('D3 attribution over the synthetic fixtures', () => {
     if (r.outcome !== 'GMAIL_CONFIRMATION') return;
     expect(r.code).toBe('123456789');
     expect(String(r.url).startsWith('https://mail-settings.google.com/mail/vf-')).toBe(true);
+  });
+});
+
+describe('MUT-1088 Gmail\'s confirmation, parsed (en, ar, he)', () => {
+  it.each([
+    ['gmail-confirmation-en.eml', '123456789', 'alice@gmail.com'],
+    ['gmail-confirmation-ar.eml', '987654321', 'alice@gmail.com'],
+    // An encoded-word Subject and a base64 body; the Hebrew prefix glued to the address is not part of it.
+    ['gmail-confirmation-he.eml', '246813579', 'a.lice@gmail.com'],
+    // Quoted-printable with a soft break inside the link.
+    ['gmail-confirmation-qp.eml', '135792468', 'alice@gmail.com'],
+  ])('%s: code, requester and the whole Google link', (name, code, requester) => {
+    const c = parseGmailConfirmation(read(name));
+    expect(c).toMatchObject({ code, requester });
+    expect(c!.url).toMatch(/^https:\/\/mail-settings\.google\.com\/mail\/vf-%5B[A-Za-z0-9_]+%5D-[a-z0-9]+$/);
+  });
+
+  it('a link on any other host is no link (the confirmation is dropped)', () => {
+    expect(parseGmailConfirmation(read('gmail-confirmation-foreign-link.eml'))).toBeNull();
+    for (const bad of [
+      'https://mail-settings.google.com.evil.example/mail/vf-x',
+      'http://mail-settings.google.com/mail/vf-x',
+      'https://user@mail-settings.google.com/mail/vf-x',
+      'https://mail-settings.google.com:8443/mail/vf-x',
+      'https://mail-settings.google.com/other/vf-x',
+      'https://evil.example/mail/vf-x',
+    ]) expect(gmailConfirmUrl(bad)).toBeNull();
+    expect(gmailConfirmUrl('https://mail.google.com/mail/vf-%5BX%5D-y')).toBe('https://mail.google.com/mail/vf-%5BX%5D-y');
   });
 });
 

@@ -1809,6 +1809,34 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
   }),
 };
 
+/**
+ * MUT-1088 (copy deck §8 `emailInGmailAsk`, §9.3 button): Gmail asks to confirm forwarding from one of the person's
+ * addresses. The Google link and code wait in the app only, so the link never travels by mail twice.
+ */
+const receiptEmailGmailConfirm: Copy<'receipt-email-gmail-confirm'> = {
+  ar: ({ email, link }) => ({
+    subject: `يطلب Gmail تأكيد إعادة التوجيه من ${email}`,
+    preheader: 'أكِّد في Gmail',
+    headline: 'أكِّد في Gmail',
+    intro: [['يطلب Gmail تأكيد إعادة التوجيه من ', { ltr: email }]],
+    action: { label: 'فتح متابعة', href: link },
+  }),
+  en: ({ email, link }) => ({
+    subject: `Gmail asks to confirm forwarding from ${email}`,
+    preheader: 'Confirm in Gmail',
+    headline: 'Confirm in Gmail',
+    intro: [['Gmail asks to confirm forwarding from ', { ltr: email }]],
+    action: { label: 'Open MTB3A', href: link },
+  }),
+  he: ({ email, link }) => ({
+    subject: `Gmail מבקש לאשר העברה מ-${email}`,
+    preheader: 'אישור ב-Gmail',
+    headline: 'אישור ב-Gmail',
+    intro: [['Gmail מבקש לאשר העברה מ-', { ltr: email }]],
+    action: { label: 'פתיחת MTB3A', href: link },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1850,4 +1878,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'daily-checkin': dailyCheckin,
   'receipt-email-cap-reached': receiptEmailCapReached,
   'receipt-email-no-plan': receiptEmailNoPlan,
+  'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
 };

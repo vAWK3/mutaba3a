@@ -158,7 +158,7 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
       }),
 
     listForUser: async (userId, limit) =>
-      (await prisma().inboundEmail.findMany({ where: { userId }, orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }], take: limit })).map(toRecord),
+      (await prisma().inboundEmail.findMany({ where: { userId, outcome: { not: 'GMAIL_CONFIRMATION' } }, orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }], take: limit })).map(toRecord),
 
     listHeld: async (scope, now, limit) =>
       (
@@ -179,6 +179,47 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
       });
       return count;
     },
+
+    saveGmailConfirmation: async (input, at) => {
+      try {
+        await prisma().inboundEmail.create({
+          data: {
+            id: input.id,
+            userId: input.userId,
+            organizationId: input.organizationId,
+            senderId: input.senderId,
+            messageIdHash: input.messageIdHash,
+            dedupeKey: input.messageIdHash,
+            subjectKey: input.subjectKey,
+            outcome: 'GMAIL_CONFIRMATION',
+            mode: 'MANUAL',
+            gmailConfirmUrlEnc: input.sealed,
+            expiresAt: input.expiresAt,
+            receivedAt: input.receivedAt,
+            createdAt: at,
+            updatedAt: at,
+          },
+        });
+        return 'created';
+      } catch (err) {
+        // Our own retry (the id) or the same Message-ID again in this profile: kept once, noticed once.
+        if (isUniqueViolation(err)) return 'exists';
+        throw err;
+      }
+    },
+
+    listGmailConfirmations: async (userId, now) =>
+      (
+        await prisma().inboundEmail.findMany({
+          where: { userId, outcome: 'GMAIL_CONFIRMATION', expiresAt: { gt: now }, gmailConfirmUrlEnc: { not: null } },
+          orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+          select: { id: true, userId: true, senderId: true, gmailConfirmUrlEnc: true, expiresAt: true, receivedAt: true },
+        })
+      ).map((r) => ({ id: r.id, userId: r.userId, senderId: r.senderId, sealed: r.gmailConfirmUrlEnc!, expiresAt: r.expiresAt!, receivedAt: r.receivedAt })),
+
+    dismissGmailConfirmation: async (userId, id) => (await prisma().inboundEmail.deleteMany({ where: { id, userId, outcome: 'GMAIL_CONFIRMATION' } })).count > 0,
+
+    deleteExpiredGmailConfirmations: async (now) => (await prisma().inboundEmail.deleteMany({ where: { outcome: 'GMAIL_CONFIRMATION', expiresAt: { lte: now } } })).count,
 
     receiptIdsOf: async (ids) => {
       const out = new Map<string, string[]>();

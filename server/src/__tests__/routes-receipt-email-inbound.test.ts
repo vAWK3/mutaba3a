@@ -79,7 +79,7 @@ function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string 
 
 /** The pipeline's dependencies for the jobs called directly (the release and the expiry). */
 function pipelineDeps(h: Harness, storage: MemoryAttachmentStorage): InboundPipelineDeps {
-  return { store: h.store, storage, resolveTxt, config: ON, accountantAccess: false, autoForward: false, reading: null, mailer: null, plansLink: 'https://portal.example.test/plans', logger: pino({ level: 'silent' }), reportError: () => undefined, now: () => h.clock.now, renderBody: async () => PDF };
+  return { store: h.store, storage, resolveTxt, config: ON, accountantAccess: false, autoForward: false, gmailConfirmations: null, receiptsLink: null, reading: null, mailer: null, plansLink: 'https://portal.example.test/plans', logger: pino({ level: 'silent' }), reportError: () => undefined, now: () => h.clock.now, renderBody: async () => PDF };
 }
 
 const arrivals = async (h: Harness, token: string): Promise<Loose[]> => (await read(await get(h, '/v1/receipt-email/arrivals', token))).arrivals;

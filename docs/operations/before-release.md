@@ -414,6 +414,15 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-1088: Gmail automatic forwards and Gmail's forwarding confirmation (API 1.265.0-mut1088, with MUT-1073 and MUT-1129)
+- **No migration** (`inbound_emails.gmailConfirmUrlEnc` and `expiresAt` came with MUT-1073). Merge MUT-1129 first: this branch is stacked on it.
+- **Behind `EMAIL_RECEIPTS`** like the rest of the intake. Gmail automatic forwards (`+caf_` envelope, Cloudflare SPF pass for that domain, ARC sealed by google.com, the user a verified sender) file as AUTO by default; `EMAIL_RECEIPTS_AUTO_FORWARD=false` is the kill switch. Before stage 1, check one real Gmail filter forward (spike §7 sample 7) and one real Gmail confirmation (en, plus the ar/he subjects) against the parser; replace the synthetic fixtures with them.
+- **No new secret:** the confirmation link and code are sealed with a key derived from `SESSION_TOKEN_PEPPER` (own HKDF context). Rotating the pepper hides confirmations still waiting (the person asks Gmail again).
+- **New mail template** `receipt-email-gmail-confirm` to the account email (needs `PORTAL_ORIGIN`; without it no notice is sent). The button opens `/expenses/receipts`; MUT-1075 may point it at the receipts-by-email sheet.
+- **Contract (additive):** `gmailConfirmations[].id`; `DELETE /v1/receipt-email/gmail-confirmations/{id}` (the portal/phone call it after the tap: MUT-1075, MUT-1076). Outlook Redirect and iCloud stay AUTO_UNATTRIBUTABLE (v1).
+- **The daily maintenance job** now also deletes confirmations past 7 days (`rowsDeleted` counts them).
+- **Check (QA, outside production):** `POST /admin/v1/dev-inbound` with `gmail-confirmation-en.eml` for a verified alice@gmail.com → `GET /v1/receipt-email` lists it with code and link, one notice mail; DELETE it → gone. `?from=alice+caf_=receipts=mtb3a.com@gmail.com` with `gmail-filter-forward.eml` → an arrival with mode `auto`.
+
 ## MUT-1073: receipts-by-email intake (API 1.262.0-mut1073, ADR-390)
 - Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
 - Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the apex MX/SPF of spike-1068.md §3.
