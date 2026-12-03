@@ -5583,3 +5583,6 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | `server/src/repositories/__tests__/store-contract-account-closure.ts` | contract | sends and mutes go; what the person wrote stays with its reader without them; what they received goes |
 | `server/src/__tests__/routes-accountant-messages.test.ts` | route | dark flag 404 (11 routes, 2 public, the job); accountant-only; preview count equals the sent count for all, pick, VAT period, no receipts; RECIPIENTS_CHANGED (list, revoked grant); sendAnyway; cadence; scheduled within a minute; cancelled never goes; QUIET_HOURS/PAST; night send (app now, push/email 08:30); channel matrix with push deck line, email Reply-To and List-Unsubscribe, muted; mute page and one click; retry one only, suppressed not retryable; cap 409 PLAN_LIMIT; privacy (serializer keys pinned, another's message 404), unread on /v1/me; no text, name or address in logs |
 
+## MUT-835 — Malafat link with two-step sign-in on (2026-12-04, run: memory + Postgres)
+- `server/src/__tests__/routes-malafat-sign-in.test.ts` (MUT-835 cases), `server/src/repositories/__tests__/store-malafat-link-second-step.test.ts`, `src/hosted/pages/auth/malafat/__tests__/MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
+

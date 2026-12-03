@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
+**Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
+- Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
+- Portal: `MalafatReturnPage` shows `TwoFactorStep` in the link step; `api.malafatLinkTwoFactor`; the old error copy removed.
+- Tests: `routes-malafat-sign-in.test.ts` (asks, wrong code counted, recovery code, the challenge can't finish a sign-in, consent without a second ask and `twoFactorAt`, turned on after proof), `store-malafat-link-second-step.test.ts` (memory + Postgres), `MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
+
 ## 2026-12-03 — Receipts by email: account switch, first emailed approval, email-in icon (MUT-1141, MUT-1142, MUT-1077 D7; epic MUT-1067)
 **Why:** an owner can switch receipts by email off; the first approved emailed receipt is flagged so phone and portal show the moment; the portal gets the D7 icon.
 - **Server (API 1.270.0-mut1141):** migration `20261204010000_mut1141_1142_receipt_email_switch` (`users.receiptEmailOffAt`, `firstEmailReceiptApprovedAt`); `PUT /v1/receipt-email/enabled`, `enabled` on `GET /v1/receipt-email`; the intake refuses mail from a switched-off account (outcome `TURNED_OFF`, nothing stored), held mail waits; `firstEmailApproval` on the approve answer (true once per person, source EMAIL only). Tests: store contract, routes, intake, route-security.

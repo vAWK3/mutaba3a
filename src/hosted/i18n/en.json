@@ -3260,8 +3260,7 @@
         "office_not_found": "There's no Malafat office at that address.",
         "identityElsewhere": "This Malafat account is already connected to another MTB3A account.",
         "emailTaken": "An MTB3A account already has this email. Sign in to it to connect Malafat.",
-        "unreachable": "We couldn't reach MTB3A. Check your connection and try again.",
-        "twoFactorLink": "Connecting Malafat isn’t available yet. Sign in with your password."
+        "unreachable": "We couldn't reach MTB3A. Check your connection and try again."
       },
       "consent": {
         "title": "Welcome",

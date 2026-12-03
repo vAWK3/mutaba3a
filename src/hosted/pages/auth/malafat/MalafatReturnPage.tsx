@@ -23,7 +23,7 @@ import { malafatReturnOf, type MalafatReturnError } from './malafatSignIn';
 import { TwoFactorStep } from '../../../twoFactor/TwoFactorStep';
 import { twoFactorChallengeOf, type TwoFactorAnswer } from '../../../twoFactor/twoFactor';
 
-type Failure = MalafatReturnError | 'identityElsewhere' | 'emailTaken' | 'twoFactorLink' | 'unreachable';
+type Failure = MalafatReturnError | 'identityElsewhere' | 'emailTaken' | 'unreachable';
 type Step =
   | { kind: 'exchanging' }
   | { kind: 'failed'; failure: Failure }
@@ -35,8 +35,6 @@ type Step =
 /** What a refusal at any step reads as. A used or expired code or ticket is the same "start again". */
 function failureOf(error: unknown): Failure {
   if (error instanceof ApiError && error.status === 404) return 'state_invalid';
-  // MUT-710 (D6): linking an account that has two-step sign-in on isn't available yet; its password still signs in.
-  if (error instanceof ApiError && error.code === 'TWO_FACTOR_LINK_UNAVAILABLE') return 'twoFactorLink';
   if (error instanceof ApiError && error.status === 409) {
     const reason = (error.details as { reason?: string } | undefined)?.reason;
     if (reason === 'IDENTITY_LINKED_ELSEWHERE') return 'identityElsewhere';
@@ -139,6 +137,9 @@ function MalafatLink({ state, onLinked, onFailed }: StepProps & { onLinked: (sta
   const [invalid, setInvalid] = useState(false);
   const [passkeyRefused, setPasskeyRefused] = useState(false);
   const [pending, setPending] = useState(false);
+  /** MUT-835: the account has two-step sign-in on; its second step proves the link before consent. */
+  const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
+  const navigate = useNavigate();
   const ticket = state.ticket ?? '';
 
   async function prove(body: Parameters<typeof api.malafatLink>[0]) {
@@ -149,6 +150,8 @@ function MalafatLink({ state, onLinked, onFailed }: StepProps & { onLinked: (sta
       onLinked(await api.malafatLink(body));
     } catch (error) {
       setPending(false);
+      const asked = twoFactorChallengeOf(error);
+      if (asked) return void setChallenge(asked);
       if (error instanceof ApiError && error.status === 401 && 'passkey' in body) return void setPasskeyRefused(true);
       if (error instanceof ApiError && error.status === 401) {
         setInvalid(true);
@@ -178,6 +181,15 @@ function MalafatLink({ state, onLinked, onFailed }: StepProps & { onLinked: (sta
     if (pending) return;
     if (!password) return passwordRef.current?.focus();
     void prove({ ticket, password });
+  }
+
+  if (challenge) {
+    const finish = async (answer: TwoFactorAnswer) => onLinked(await api.malafatLinkTwoFactor({ ticket, challengeToken: challenge.challengeToken, ...answer }));
+    return (
+      <AuthLayout>
+        <TwoFactorStep challenge={challenge} submit={finish} onRestart={() => void navigate({ to: '/sign-in', replace: true })} restartLabel={t('hosted.twoFactor.backToSignIn')} />
+      </AuthLayout>
+    );
   }
 
   return (

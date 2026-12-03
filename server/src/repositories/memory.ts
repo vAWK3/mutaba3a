@@ -3712,7 +3712,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly malafatSignIns: MalafatSignInRepository = {
     create: async ({ stateDigest, codeVerifier, tenantSlug, client, appChallenge, at, expiresAt }) => {
-      const row = { id: randomUUID(), stateDigest, codeVerifier, tenantSlug, client, appChallenge, createdAt: at, expiresAt, callbackAt: null, facts: null, outcome: null, userId: null, resultDigest: null, resultExpiresAt: null, resultUsedAt: null, ticketDigest: null, ticketExpiresAt: null, linkProvenAt: null, completedAt: null };
+      const row = { id: randomUUID(), stateDigest, codeVerifier, tenantSlug, client, appChallenge, createdAt: at, expiresAt, callbackAt: null, facts: null, outcome: null, userId: null, resultDigest: null, resultExpiresAt: null, resultUsedAt: null, ticketDigest: null, ticketExpiresAt: null, linkProvenAt: null, linkSecondStep: null, completedAt: null };
       this.malafatFlows.set(row.id, row);
       return flowRecordOf(row);
     },
@@ -3740,9 +3740,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const row = [...this.malafatFlows.values()].find((f) => f.ticketDigest === ticketDigest);
       return row && !row.completedAt && row.ticketExpiresAt && row.ticketExpiresAt > at ? flowRecordOf(row) : null;
     },
-    proveLink: async ({ id, userId, at }) => {
+    proveLink: async ({ id, userId, at, secondStep }) => {
       const row = this.malafatFlows.get(id);
-      if (row) Object.assign(row, { userId, linkProvenAt: at });
+      if (row) Object.assign(row, { userId, linkProvenAt: at, linkSecondStep: secondStep ?? null });
     },
     claimCompletion: async (ticketDigest, at) => {
       const row = [...this.malafatFlows.values()].find((f) => f.ticketDigest === ticketDigest);

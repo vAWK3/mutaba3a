@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, appCode, chooseLanguage, enableTwoFactor, grantFeature, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
 import { connectMalafat, malafatAs, malafatSeat, OFFICE, startMalafatSignIn, type MalafatPerson } from '../../support/malafat';
 import { openYou, youRow } from '../../support/you';
 
@@ -99,6 +99,32 @@ test('A lawyer who already has MTB3A proves their account once, then Malafat sig
     const me = await meOf(page);
     expect(me.profiles.map((p) => p.id)).toContain(person.organizationId);
     expect(me.profiles.length).toBeGreaterThan(1);
+  });
+});
+
+test('A lawyer with two-step sign-in on proves the account with the password and the code, then Malafat signs them in', { tag: '@portal-selfservice.malafat-delegation.link-two-step' }, async ({ page, step }) => {
+  const person = await malafatSeat('PARTNER', 'lina');
+  await operatorAccount(person.email, 'en', PASSWORD, person.name);
+  const { secret } = await enableTwoFactor(person.email, PASSWORD, 'totp');
+  await malafatAs(page, person);
+  await step('Sign in with Malafat with an email whose account has two-step sign-in on', async () => {
+    await startMalafatSignIn(page);
+    await expect(page.getByRole('heading', { name: 'You already have an MTB3A account' })).toBeVisible();
+  });
+  await step('Type the MTB3A password: the second step is asked before anything is connected', async () => {
+    await page.getByLabel('Your MTB3A password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Connect the accounts' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeVisible();
+  });
+  await step('Type the code the app shows and press Continue, then Connect and continue', async () => {
+    await page.getByLabel('Code').fill(appCode(secret!, 1));
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Connect and continue' }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}/);
+  });
+  await step('The same account shows the office beside its own profile', async () => {
+    const me = await meOf(page);
+    expect(me.profiles.map((p) => p.id)).toContain(person.organizationId);
   });
 });
 
