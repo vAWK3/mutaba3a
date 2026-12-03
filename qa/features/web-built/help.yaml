@@ -91,3 +91,18 @@ features:
       - The how-to page opens with its ordered steps
       - English opens /en/help/credit-note left to right; Hebrew opens /he/help/credit-note right to left with its own title
       - A page with no recorded review shows no last-reviewed line
+  - id: receipts-cluster
+    title: The receipts and expenses cluster reads from the explainer to the VAT page and the accountant how-to in Arabic and English, and Hebrew behaves as for a page with no Hebrew version (MUT-697)
+    tier: secondary
+    tickets: [MUT-697]
+    steps:
+      - Open /help/keep-receipts-for-your-accountant
+      - Open the VAT on expenses page from the topic list
+      - Open the accountant how-to from the topic list
+      - Switch the VAT page to English, then open it under /he/help
+    expect:
+      - The explainer opens with its answer and its three habits; it has no source block because it states no rule
+      - The VAT page shows the Tax Authority source and no amount, price or plan
+      - The how-to opens with its ordered steps
+      - English opens /en/help/vat-on-expenses left to right
+      - /he/help/vat-on-expenses stays at its address, is noindex and offers Arabic and English
