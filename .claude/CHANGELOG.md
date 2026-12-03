@@ -5,7 +5,33 @@
 
 ---
 
+## 2026-12-03 — Consent engine, server half: versioned consent catalog, answers kept with the account, anonymous counts (MUT-1112, epic MUT-1110, API 1.250.0-mut1112, ADR-386) — UNTESTED (no vitest run; pure-module checks only)
+**Why:** every consent ask was one-off text and its answer lived only on the device, so phone and portal asked separately, sign-out forgot it and the yes rate was unknowable. **Migration `20261203150000_mut1112_consent`** (additive: enum `ConsentChoice`, tables `consent_answers` and `consent_counts`). **Production deploy waits for MUT-1116** (privacy policy wording).
+- **Catalog:** `server/src/consent/catalog.json` (usage_analytics v2, history [1], person; notifications_desk v1, device), validated at boot (`catalog.ts`); sha256 pinned in `scripts/__tests__/consent-catalog.test.ts` with the shared re-ask case table. `docs/consent/README.md`.
+- **Rules:** pure `shouldAsk` (`consent/rules.ts`) against `consent/__tests__/fixtures/reask-cases.json` (the phone copies both, MUT-1113).
+- **API:** `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}`, `consents` on `GET /v1/me`, `GET /v1/operator/consents` (counts under 5 hidden). Store `consents` (memory + Postgres, contract tests); purge drops answers, keeps counts.
+- **Deviations from the plan:** the notifications string ids are `desk.*` (copy deck keys `consentDesk*`), the usage ✓ list has 4 items (copy deck); a device-scope answer answers 202 `{id, counted}` rather than 204 (an Idempotency-Key replay returns JSON); the records file is unchanged and the portal adds `consents.json` to its zip (MUT-1115); ADR number 382 (380 and 381 taken).
+## 2026-12-03 — Past ECB rates for the books check (MUT-1093, epic MUT-1055, API 1.246.0-mut1093) — UNTESTED
+- `FxDailyRate` (migration `20261203100000_mut1093_fx_daily_rate`, additive): the ECB's USD and ILS per 1 EUR on a past day, kept for ever, with the day asked for and the day published (weekends, TARGET holidays); `fxDaily.get/put` on both stores.
+- `server/src/fx-history.ts`: `rateOn(deps, date, from, to)` (table first, else Frankfurter `/{date}`, JOD through its USD peg, null never a guess, today and yesterday not stored) and `prefetchRates(deps, pairs, {budgetMs})` (one call per day, 4 at a time, a time budget, never throws). Internal: no route; `/v1/fx-rates` is unchanged.
+- Built without an install: needs `prisma generate` and the affected tests.
+
+## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.241.0-mut1092) — UNTESTED
+
+## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.245.0-mut1092) — UNTESTED
+- `ExpenseReceipt.contentSha256` (shared with MUT-1067) and `uploadBatchId` (migration `20261203090000_mut1092_receipt_hash_batch`, additive). The server hashes the stored bytes in the read job's one download, or in a `phase: 'hash'` job for receipts no OCR read is coming for (also an expense's receipt on complete); never client-supplied, never on the wire or a log.
+- `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
+- Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
+
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
+
+## 2026-12-03 — The opt-in daily check-in on the server (MUT-1002, epic MUT-601, API 1.249.0-mut1002, ADR-385) — targeted checks only; no QA run
+- **Why:** expenses logged days later lose their receipts; Basel asked for an opt-in end-of-day question (2026-12-02), outside the reminder cap.
+- **Server:** `GET/PUT /v1/me/reminders/daily-checkin` (push, email, time 17:00–20:30, days, timezone; both off by default); `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (due in the last 15 minutes of the person's zone, skipped when they logged that day, never in 21:00–08:30, never late); send log `daily_checkin_sends` (no body; idempotency; cascades with the person); push `daily_checkin` (every live phone, ar/en/he from the MUT-602 deck); mail template `daily-checkin` behind the `DailyCheckinMail` port, unavailable until MUT-615's unsubscribe is wired; `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`) and period-status `flags.dailyCheckin`; shared quiet-hours vectors `docs/reminders/quiet-hours-vectors.json`.
+- **Deviation:** no PostHog events from the server (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are log lines and the send log; the email channel is stacked behind MUT-615.
+- **Files:** `server/src/reminders/{daily-checkin,daily-checkin-run,daily-checkin-mail,local-time,quiet-hours}.ts`, `server/src/routes/{me-daily-checkin,daily-checkin-sweep}.ts`, push copy, mail template, repositories, store guard, purge lists, schema + migration `20261203140000_mut1002_daily_checkin`, Terraform, OpenAPI and `src/hosted/api/schema.d.ts`.
+
+## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.243.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 - **Why:** the phone and the portal need one read to plan reminders from, and one place for the soft asks' limits (MUT-601).
 - **Server:** the owner's rhythm on `vat_period_settings` (`setBy`, `recordsDueDay`; the accountant's choice wins, 409 `SET_BY_ACCOUNTANT`), `PUT /v1/profiles/{id}/reporting-rhythm`; `GET /v1/profiles/{id}/period-status` (current and previous period, counts without amounts, accountant state, prompts, `schedulesReminders`, `reminderDefaults` from `REMINDERS_ENABLED`/`REMINDER_DEFAULT_SLOT`/`REMINDER_CAP_PER_*`); the prompt helper `server/src/prompts/` with `GET /v1/me/prompts`, `POST /v1/me/prompts/{key}/answer`, `POST /v1/profiles/{id}/prompts/{key}/answer`; `GET/PUT /v1/me/reminders`. The MUT-782 sweep also records periods for owner-set rhythms, without mail. The desk list reports `setBy` and `recordsDueDay`.
 - **Deviation from the ticket's AC:** no `reportingCadence` column (the plan's TD-1); `schedulesReminders` follows the newest phone sign-in, not last seen; period counts sit on each period, the profile-wide counts (unsorted, receipts to review, overdue clients) beside them.

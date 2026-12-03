@@ -91,8 +91,9 @@ const FEE_PROPOSAL = cols<FeeProposalRecord>()({
   agreementType: true, draft: true,
 });
 // MUT-436 (ADR-201): captureSource stays on the server; the local records format (MUT-325) is unchanged.
+// MUT-1059: so does the printed time.
 // MUT-308 (B308-16): a bill payment's link stays on the server too (bills are firm-only; the local records format is unchanged).
-const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId'>>()({
+const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime'>>()({
   id: true, organizationId: true, amountMinor: true, currency: true, occurredOn: true, title: true, vendor: true, notes: true, categoryId: true, customerId: true,
   projectId: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true,
   // MUT-254

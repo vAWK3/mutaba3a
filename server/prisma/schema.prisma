@@ -485,6 +485,8 @@ model User {
   /// MUT-115 (ADR-190): this person's passkeys, and the creation challenges they asked for.
   passkeys           Passkey[]
   pushDevices        PushDevice[]
+  /// MUT-1002: the daily check-in's send log (no body); cascades on the user row (ADR-188).
+  dailyCheckinSends  DailyCheckinSend[]
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
@@ -508,6 +510,8 @@ model User {
   partnerTerms           PartnerTermsAcceptance[]
   /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
   billingInvoices        BillingInvoice[]
+  /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
+  consentAnswers         ConsentAnswer[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -1642,6 +1646,8 @@ model Expense {
   organization       Organization     @relation(fields: [organizationId], references: [id])
   /// Calendar date in the organization timezone, YYYY-MM-DD.
   occurredOn         String           @db.VarChar(10)
+  /// MUT-1059 (epic MUT-1055): the time printed on the receipt it was approved from, HH:MM (24h); null = none. CHECK (raw SQL).
+  occurredTime       String?          @db.VarChar(5)
   amountMinor        BigInt
   currency           String           @db.VarChar(3)
   title              String?
@@ -1886,6 +1892,12 @@ model ExpenseReceipt {
   /// The totals re-check, `{ ocrTotalMinor, ocrConfidence, aiTotalMinor, outcome: replaced | agreed | ai_empty }`, for
   /// the edit rate by source. Amounts only, never on the wire.
   aiRecheck          Json?
+  /// MUT-1092 (epic MUT-1055; the same column MUT-1067 plans): SHA-256 of the stored bytes, lowercase hex. Computed by the
+  /// server (the read job, or its hash-only phase), never taken from a client; null until then. Never on the wire or a log.
+  contentSha256      String?             @db.Char(64)
+  /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
+  uploadBatchId      String?             @db.Uuid
+
   /// MUT-56: the malware scan (see Attachment). Served only when READY and CLEAN.
   scanStatus         ScanStatus          @default(PENDING)
   objectGeneration   String?
@@ -1898,6 +1910,10 @@ model ExpenseReceipt {
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
+  /// MUT-1092: copies of one file within a profile (the books check's R1).
+  @@index([organizationId, contentSha256])
+  /// MUT-1092: the receipts of one upload batch.
+  @@index([organizationId, uploadBatchId])
   /// MUT-308: the receipts of one bill.
   @@index([billId])
   /// MUT-255: the library list and its counts.
@@ -3160,6 +3176,31 @@ model PushDevice {
   @@map("push_devices")
 }
 
+/// MUT-1002 (ADR-385): the daily check-in's channels.
+enum DailyCheckinChannel {
+  PUSH
+  EMAIL
+}
+
+/// MUT-1002 (ADR-385): one row per person, local day and channel the daily check-in was due on: what happened, never
+/// what was said (no body, no address). The unique key is the sweep's idempotency: only the insert that wins sends.
+/// `result`: SENT, FAILED, NO_DEVICE (push with no live phone), LOGGED_TODAY (skipped: an expense was logged that day),
+/// MAIL_UNAVAILABLE (the mail channel is not wired yet, MUT-615), or PENDING while the send is in flight.
+/// Cascades with the person (ADR-188); the operator counts rows per channel and day (docs/analytics/daily-checkin-dashboard.md).
+model DailyCheckinSend {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String              @db.VarChar(10)
+  channel   DailyCheckinChannel
+  result    String              @db.VarChar(20)
+  createdAt DateTime
+
+  @@unique([userId, localDate, channel])
+  @@index([localDate])
+  @@map("daily_checkin_sends")
+}
+
 /// MUT-782 (ADR-343): how often a client profile files VAT. The accountant's choice is stored in `vat_period_settings`;
 /// without one the profile follows its dealer type (jurisdictions/il/vat-periods.ts). NONE never pings.
 enum VatPeriodKind {
@@ -3292,4 +3333,59 @@ model PlanLimitChange {
 
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
+}
+
+/// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),
+/// so the books check never asks the provider twice. Stored per 1 EUR (`base` is always EUR, `quote` USD or ILS); any
+/// pair, and JOD through its USD peg, is derived in code (fx-history.ts). `date` is the day asked for, `publishedOn` the
+/// day the ECB published the rate (they differ on weekends and TARGET holidays); both days are stored, so a Saturday is
+/// one lookup. Public market data: no profile, no person.
+model FxDailyRate {
+  date        String   @db.VarChar(10)
+  base        String   @db.VarChar(3)
+  quote       String   @db.VarChar(3)
+  rate        Decimal  @db.Decimal(18, 8)
+  publishedOn String   @db.VarChar(10)
+  /// `ECB`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([date, base, quote])
+  @@map("fx_daily_rates")
+}
+
+/// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
+/// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
+/// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// Deleted with the person (cascade, and the purge).
+model ConsentAnswer {
+  userId     String        @db.Uuid
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId  String        @db.VarChar(48)
+  version    Int
+  choice     ConsentChoice
+  source     String        @db.VarChar(16)
+  surface    String        @db.VarChar(16)
+  answeredAt DateTime
+
+  @@id([userId, consentId])
+  @@map("consent_answers")
+}
+
+/// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
+/// once per new or changed answer (person scope) or per Idempotency-Key (device scope). Kept when an account closes.
+model ConsentCount {
+  consentId String        @db.VarChar(48)
+  version   Int
+  surface   String        @db.VarChar(16)
+  choice    ConsentChoice
+  count     Int           @default(0)
+
+  @@id([consentId, version, surface, choice])
+  @@map("consent_counts")
+}
+
+enum ConsentChoice {
+  YES
+  NO
 }

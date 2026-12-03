@@ -8150,6 +8150,30 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 
 **Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
 
+## ADR-386: One Consent Engine, a Versioned Catalog, Answers Kept With the Account (MUT-1112, epic MUT-1110)
+
+Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per person across phone and portal) is pending Basel, built as recommended (A). Plan: `.claude/designs/mut-1110/plan.md`, draft `adr-draft.md`. Numbered 382: ADR-380 is claimed by four branches (MUT-1072, plan/mut-1055, plan/mut-1101, plan/mut-1110's draft) and ADR-381 by MUT-56 (merged) and MUT-1073/MUT-1102 in flight.
+
+**Context.** Every consent or permission ask was one-off text (MUT-155 portal banner, MUT-157 phone sheet, MUT-780 notifications sheet). New users didn't understand «مجهولة». Answers lived on the device only: the phone forgot them at sign-out, phone and portal asked separately, and a decline sent nothing, so the yes rate was unknowable. AI receipt reading (MUT-1013) already keeps a versioned consent on the person.
+
+1. **One catalog** `server/src/consent/catalog.json`: each ask's id, integer version, version history, scope (`person` | `device`), surfaces, illustration and motif keys, string ids for a title, 3–4 "taken" and 3–4 "never taken" items, accept and decline, and a re-ask rule. Validated at boot. The portal imports it; Flutter keeps a byte-identical copy pinned by sha256 (`scripts/__tests__/consent-catalog.test.ts`, the events.json pattern). How to add or change an ask: `docs/consent/README.md`.
+2. **One engine per client** renders any entry: illustration, title, ✓ list, ✗ list, two buttons of equal weight; only an answer closes a blocking ask. Consent screens are the one exception to the minimal-copy rule: lists of up to 4 words, never paragraphs (Basel 2026-12-03).
+3. **Person-scope answers are kept on the server** (`consent_answers`, the latest answer per person and consent: version, choice, source, surface, server time). The devices cache it; a device decides whether to ask only from the server's copy (`/v1/me` `consents`). Sign-out still resets the analytics install ID (ADR-090 rule 3); it no longer forgets the answer. No answer history is kept: the latest answer with its version and time is the consent record. Rows go with the person (cascade and the purge).
+4. **Anonymous counts** (`consent_counts`: consent, version, surface, choice, count; no person, no time), incremented in the same transaction as a prompt answer, and only when the person's answer is new or changed; device-scope answers count once per `Idempotency-Key`. Operator › Consents (`GET /v1/operator/consents`) reads the yes rate per version and surface; a count under 5 is hidden, and so is the rate whenever either count is. No PostHog event is added; the ask's own view is never counted.
+5. **Re-ask rules** (`shouldAsk`, `server/src/consent/rules.ts`, pure; its Dart twin is held to the same case table `__tests__/fixtures/reask-cases.json`): a yes is never asked again; a no under the current version is final; a no from Settings or You is final under any version; a no from the prompt, or a legacy device answer, under a version in `history` is asked once more when `declinedOlderVersion: once`.
+6. **Device-scope asks** (OS permissions: notifications) keep their answer on the device; the server stores nothing about the person and only counts prompt answers.
+7. **Legacy**: a v1 answer found on a device is uploaded once as `source: legacy`; stored only when the person has none, never counted. A v1 Keychain value can't tell Settings from the prompt, so a legacy "no" is treated as a prompt decline (asked once at v2).
+8. **API** (additive, 1.250.0-mut1112): `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}` (200 with the consent's state for person scope; 202 `{id, counted}` for device scope; 404 unknown id; 422 version not current nor in history, surface not listed, legacy on a device ask), and `consents` on `GET /v1/me` (absent under a delegated token). PERSON security only: never Malafat's delegated token, an API key or an MCP agent. The billing lapse gate never blocks them (a consent is never a paid feature).
+
+**Consequences.**
+- The privacy policy must say the answer is kept with the account (MUT-1116) before this API deploys to production (`docs/operations/before-release.md`).
+- Deploy order: the server before any client that sends v2; a client keeps an answer in its outbox on a 422 and retries next launch.
+- An old app (pre-engine) never answers the server; until its legacy upload runs, the portal may ask a phone-yes person once.
+- The person's data download: the portal adds their answers (`GET /v1/me/consents`) beside the records file in its zip (MUT-1115); the records file itself is a per-profile restore format and does not change.
+- Later asks (MUT-1003, MUT-606, pilot sessions, receipt AI) become catalog entries.
+- The v1 yes rate has no denominator; the baseline proxy is PostHog first-run `analytics_opted_in` (23 in production, 2026-11-03..12-02) over new accounts in the same window (Operator › Usage).
+
+**Alternatives rejected.** A catalog fetched from the server (the phone must ask offline on first run); counting the screen's view in PostHog (breaks "nothing before a yes"); an answer history table (adds data without a use).
 
 ## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
 
@@ -8188,3 +8212,21 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
 
 **Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.
+
+## ADR-385: Opt-In Reminders Sit Outside the MUT-601 Cap; the Daily Check-In Is a Server Sweep Every 15 Minutes (MUT-1002, epic MUT-601)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 caps system reminders at 1 a day and 2 a week per person (Basel). On 2026-12-02 Basel added a daily expense check-in ("Anything to log from today?") that the person turns on themselves, by push and, separately, by email.
+
+**Decision.**
+1. **Opt-in reminders sit outside the cap.** A reminder the person asked for (today: the daily check-in) is not counted by the phone's planner (MUT-606 never counts `daily_checkin`) and doesn't take a system reminder's slot. The quiet hours (21:00–08:30, `docs/reminders/quiet-hours-vectors.json`) and "no amounts, no client names" still apply.
+2. Settings in `users.reminderPrefs.dailyCheckin` (`push`, `email`, `time` 17:00–20:30 on the half hour, `days`, `timezone`), both channels off by default; `GET/PUT /v1/me/reminders/daily-checkin`. The offer is the `dailyCheckin` prompt of ADR-383 (14 days, at most 3).
+3. `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (ADR-184 job pattern). A person is due when their time is in (now − 15 min, now] of their zone on one of their days; a late run never sends a missed slot. One message per person and channel, however many profiles. Skipped when the person logged an expense that local day (an expense they created on any profile, or an expense capture in their inbox).
+4. Idempotency is the send log `daily_checkin_sends (userId, localDate, channel)` unique: only the insert that wins sends. No body, no address; it cascades with the person (ADR-188). Results: SENT, FAILED, NO_DEVICE, LOGGED_TODAY, MAIL_UNAVAILABLE.
+5. Push goes to every live `PushDevice` (Basel's AC; ux.md D-9 "most recent phone only" is dropped), payload `{kind: 'daily_checkin'}`, wording from the MUT-602 deck (three wordings take turns by day). Tokens FCM reports gone are deleted by the push service.
+6. Mail is a port (`DailyCheckinMail`): the mailer-backed channel needs MUT-615's unsubscribe (page link + RFC 8058 headers). Until `dailyCheckinUnsubscribe` is wired, the mail channel records MAIL_UNAVAILABLE and sends nothing.
+7. The server sends no analytics (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are structured log lines, and the dashboard's send counts come from the send log.
+8. `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`, default off until MUT-616) turns the job on and sets period-status `reminderDefaults.flags.dailyCheckin`.
+
+**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.249.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.

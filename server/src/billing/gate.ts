@@ -132,6 +132,11 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/operator/accounts/:userId/usage': 'open',
   'GET /v1/operator/usage/routes': 'open',
   'GET /v1/operator/usage/export.csv': 'open',
+  // MUT-1112 (ADR-386): Operator › Consents, the same rule.
+  'GET /v1/operator/consents': 'open',
+  // MUT-1112: a consent is the person's own answer, never a paid feature: a lapsed person can always read and change it.
+  'GET /v1/me/consents': 'open',
+  'PUT /v1/me/consents/:consentId': 'open',
   // MUT-559 (ADR-245): who can read a profile is privacy, never a paid feature: an owner sees and revokes their
   // accountants, and an accountant accepts or leaves, in any state. Inviting is a write on the profile in the path.
   'GET /v1/profiles/:profileId/accountants': 'open',

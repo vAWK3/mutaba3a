@@ -4,7 +4,7 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-780 (ADR-350): what a push is, and the one thing that delivers it. The production sender is FCM's
  * (push/fcm-sender.ts); tests use the fake. A direct APNs sender would implement the same interface.
  */
-export type PushKind = 'unclaimed_digest';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

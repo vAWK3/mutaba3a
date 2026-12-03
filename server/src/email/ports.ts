@@ -47,6 +47,8 @@ export const TEMPLATE_IDS = [
   'vat-period-client',
   'vat-period-accountant-digest',
   'period-ready',
+  'accountant-accepted',
+  'daily-checkin',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -94,6 +96,9 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'tax-authority-reconnect',
   // MUT-734: one per scheduled change, which only the signed-in person asks for.
   'plan-change-scheduled',
+  // MUT-1002: only the 15-minute sweep sends it, at most one a day per person (its own send log), and only to a person
+  // who turned it on; a stranger asking for signup links to the address must not cap it away.
+  'daily-checkin',
 ]);
 
 export interface TemplateVars {
@@ -205,9 +210,17 @@ export interface TemplateVars {
    * Excel report and receipts download. No amounts. `offLink` is the accountant-notices category's mail-off page.
    */
   'period-ready': { profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; expenses: number; withReceipt: number; link: string; offLink: string };
+  /**
+   * MUT-612 (MUT-601, ADR-384): to an owner when their accountant accepts the invite. `link` is the profile's Sharing page,
+   * `offLink` the mail-off page of the accountant-notices category. An account mail with its own switch: no amounts, and
+   * the accountant's name is in the mail only (never on a lock screen).
+   */
+  'accountant-accepted': { accountantName: string; profileName: string; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };
+  /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
+  'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
