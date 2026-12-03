@@ -62,6 +62,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
   'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: LINK, hours: 72 },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
+  'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
+  'receipt-email-no-plan': { plansLink: LINK },
 };
 
 describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {

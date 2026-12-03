@@ -3443,6 +3443,8 @@ export interface LedgerStore {
   expenses: ExpenseRepository;
   expenseCategories: ExpenseCategoryRepository;
   expenseReceipts: ExpenseReceiptRepository;
+  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com by verified senders. */
+  inboundEmails: InboundEmailRepository;
   /** MUT-254: vendors per profile; session-only like expenses (store guard `expenses`). */
   vendors: VendorRepository;
   /** MUT-66: the unsorted inbox — the one repository scoped by user, not by organization. */
@@ -5517,7 +5519,14 @@ export interface ReceiptReadState {
   contentSha256?: string | null;
   /** MUT-1092: the client's upload batch id; null for an upload sent without one. */
   uploadBatchId?: string | null;
+  /** MUT-1073: how it arrived; absent = UPLOAD (a local-mode record keeps the local records format). */
+  source?: ReceiptSource;
+  /** MUT-1073: the forwarded email it was filed from; null for an upload. */
+  inboundEmailId?: string | null;
 }
+
+/** MUT-1073 (epic MUT-1067): how a receipt arrived. */
+export type ReceiptSource = 'UPLOAD' | 'EMAIL';
 
 /**
  * MUT-1009: an OCR total under the re-check threshold, read again by the AI. `replaced`: the AI's total differed and its
@@ -5706,6 +5715,11 @@ export interface ExpenseReceiptRepository {
   setContentHash(id: string, sha256: string): Promise<boolean>;
   /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
   getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
+  /**
+   * MUT-1073: which of `hashes` a live receipt of this profile created at or after `since` already has (the emailed
+   * duplicate check: the same file forwarded twice files once). Any uploader; any filing status.
+   */
+  existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
   /**
    * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
    */
@@ -7400,4 +7414,128 @@ export interface FxDailyRateRepository {
   get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
   /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
   put(record: FxDailyRateRecord): Promise<void>;
+}
+
+// ---- MUT-1073 (epic MUT-1067, ADR-390): receipts by email, the intake ----
+
+/** Closed in email/inbound/outcomes.ts (`StoredOutcome`); repeated here so the ports import nothing from the pipeline. */
+export type InboundEmailOutcome = 'RECEIVED' | 'FILED' | 'DUPLICATE' | 'OVER_CAP' | 'EXPIRED' | 'NOT_A_PURCHASE' | 'GMAIL_CONFIRMATION' | 'NO_RECEIPT';
+export type InboundEmailMode = 'MANUAL' | 'AUTO';
+
+export interface InboundEmailRecord {
+  id: string;
+  userId: string;
+  organizationId: string;
+  senderId: string | null;
+  messageIdHash: string;
+  /** = messageIdHash; null on a DUPLICATE row. */
+  dedupeKey: string | null;
+  subjectKey: string;
+  outcome: InboundEmailOutcome;
+  mode: InboundEmailMode;
+  subject: string | null;
+  originalDate: Date | null;
+  receiptCount: number;
+  ignoredCount: number;
+  rawStorageKey: string | null;
+  heldUntil: Date | null;
+  filedAt: Date | null;
+  receivedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewInboundEmail {
+  /** The quarantine id the webhook gave it: a retried task finds its own row by it. */
+  id: string;
+  userId: string;
+  organizationId: string;
+  senderId: string | null;
+  messageIdHash: string;
+  /** False for a DUPLICATE row (no dedupeKey). */
+  dedupe: boolean;
+  subjectKey: string;
+  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT';
+  mode: InboundEmailMode;
+  subject: string | null;
+  originalDate: Date | null;
+  ignoredCount: number;
+  rawStorageKey: string | null;
+  receivedAt: Date;
+}
+
+/** `exists`: this profile already holds that Message-ID (a provider retry: the same row when `exists.id` is ours). */
+export type StartInboundEmailResult = { kind: 'created'; email: InboundEmailRecord } | { kind: 'exists'; email: InboundEmailRecord };
+
+export interface InboundIntakeReceipt {
+  /** Chosen by the caller, so the bytes are written under `receiptStorageKey(org, id)` before the transaction. */
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  contentSha256: string;
+  /** MUT-56: the stored object's generation, pinned like an upload's `complete` (the scan reads exactly these bytes). */
+  objectGeneration: string | null;
+}
+
+export interface FileInboundEmailInput {
+  inboundEmailId: string;
+  organizationId: string;
+  uploadedByUserId: string;
+  receivedOn: string;
+  receipts: readonly InboundIntakeReceipt[];
+  /** The read state the receipts start in (reader.decide); null = NONE (no reader on this server). */
+  read: ReceiptReadRequest | null;
+  /** The payer's stamp: one EMAIL_RECEIPT per receipt, all or none under `cap`. */
+  usage: UsageStamp;
+  usageDetail: InboundEmailMode;
+  /** hardCapOf(plan, 'EMAIL_RECEIPTS', …). */
+  cap: number | null;
+  /** The outcomes it may be filed from: RECEIVED (the task) or OVER_CAP (a release). */
+  from: readonly ('RECEIVED' | 'OVER_CAP')[];
+  requestId: string | null;
+}
+
+export type FileInboundEmailResult =
+  | { kind: 'filed'; email: InboundEmailRecord; receipts: ExpenseReceiptRecord[] }
+  /** Not in a `from` outcome any more (filed by a racing task or release, expired, gone): nothing written. */
+  | { kind: 'not_open'; email: InboundEmailRecord | null }
+  /** The meter has no room for all of them: nothing written. */
+  | { kind: 'cap_reached'; used: number; cap: number };
+
+export interface SettleInboundEmail {
+  outcome: Exclude<InboundEmailOutcome, 'RECEIVED'>;
+  /** Only from these outcomes (a conditional transition under the row lock); null result otherwise. */
+  from: readonly InboundEmailOutcome[];
+  receiptCount?: number;
+  ignoredCount?: number;
+  heldUntil?: Date | null;
+  rawStorageKey?: string | null;
+}
+
+export interface InboundEmailRepository {
+  /** Insert, or answer the row this profile already holds for that Message-ID (a DUPLICATE row always inserts). */
+  start(input: NewInboundEmail, at: Date): Promise<StartInboundEmailResult>;
+  getById(id: string): Promise<InboundEmailRecord | null>;
+  /**
+   * One transaction: lock the row; refuse unless its outcome is in `from`; insert the receipts READY and To review with
+   * source EMAIL; record one EMAIL_RECEIPT each under `cap` (UsageCapReached rolls all back: `cap_reached`); the row
+   * becomes FILED with its count. Two emails at cap − 1 file exactly one; a retry or a racing release files nothing.
+   */
+  file(input: FileInboundEmailInput, at: Date): Promise<FileInboundEmailResult>;
+  /** A conditional outcome change (HELD, DUPLICATE, EXPIRED, …); null when the row isn't in a `from` outcome. */
+  settle(id: string, change: SettleInboundEmail, at: Date): Promise<InboundEmailRecord | null>;
+  /** Recent emails: this person's rows, newest first. */
+  listForUser(userId: string, limit: number): Promise<InboundEmailRecord[]>;
+  /** OVER_CAP rows not yet expired (`heldUntil > now`), oldest first; one payer's (`subjectKey`) or everyone's. */
+  listHeld(scope: { subjectKey?: string }, now: Date, limit: number): Promise<InboundEmailRecord[]>;
+  /** OVER_CAP rows whose hold ended (`heldUntil <= now`), oldest first. */
+  listHeldExpired(now: Date, limit: number): Promise<InboundEmailRecord[]>;
+  /** RECEIVED rows older than `before` (a task that died mid-way), oldest first, for the maintenance job to retry. */
+  listStuck(before: Date, limit: number): Promise<InboundEmailRecord[]>;
+  /** Deletes outcome-only rows (no receipt points at them; not RECEIVED or OVER_CAP) received before `before`. */
+  deleteOutcomeRowsBefore(before: Date): Promise<number>;
+  /** The live receipts filed from each email, oldest first. */
+  receiptIdsOf(ids: readonly string[]): Promise<Map<string, string[]>>;
 }

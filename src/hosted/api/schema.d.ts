@@ -24754,6 +24754,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/email/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound mail for receipts@mtb3a.com, from the Cloudflare Email Worker (MUT-1073)
+         * @description Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stored and queued */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InboundEmailAccepted"];
+                    };
+                };
+                /** @description INVALID_WEBHOOK_SIGNATURE */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many failed signatures from this address; `Retry-After` says when to try again */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not configured (secret, storage or queue); the Worker answers the sending server with a temporary failure */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/email/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File one stored inbound email (Cloud Tasks) (MUT-1073)
+         * @description Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InboundEmailJobRequest"];
+                };
+            };
+            responses: {
+                /** @description An end state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InboundEmailJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description retry: worth retrying (storage or database); or JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InboundEmailJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/receipt-email/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receipts by email: daily upkeep (MUT-1073)
+         * @description Cloud Scheduler, daily (X-Job-Token). Files held emails oldest first while the payer has room (so they file on the 1st once the month turns), expires holds older than 31 days (their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.262.0-mut1073.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What it did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InboundEmailMaintenanceResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED, or the intake is not configured */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bank-statements/reads": {
         parameters: {
             query?: never;
@@ -35276,6 +35478,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-email/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipts by email: the emails you forwarded lately (MUT-1073)
+         * @description Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn't verified is never kept, so it never shows here. Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.262.0-mut1073.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description At most 20 (the default). */
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recent emails */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailArrivals"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipt-email/senders": {
         parameters: {
             query?: never;
@@ -43841,6 +44112,28 @@ export interface components {
              */
             phase?: "ocr" | "ai" | "hash";
         };
+        InboundEmailAccepted: {
+            /** @enum {boolean} */
+            accepted: true;
+        };
+        /** @description done: the email reached an end state (`outcome`, lower-case). none: nothing stored under that id (already handled). off: the intake is not configured. retry (503): try again. */
+        InboundEmailJobResult: {
+            /** @enum {string} */
+            status: "done" | "none" | "off" | "retry";
+            outcome?: string;
+        };
+        InboundEmailJobRequest: {
+            /** Format: uuid */
+            inboundId: string;
+        };
+        InboundEmailMaintenanceResult: {
+            filed: number;
+            stillHeld: number;
+            expired: number;
+            duplicates: number;
+            retried: number;
+            rowsDeleted: number;
+        };
         StatementRead: {
             /** Format: uuid */
             id: string;
@@ -45856,6 +46149,26 @@ export interface components {
             addedBy: {
                 name: string;
             } | null;
+        };
+        ReceiptEmailArrivals: {
+            arrivals: components["schemas"]["ReceiptEmailArrival"][];
+        };
+        ReceiptEmailArrival: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            receivedAt: string;
+            subject: string | null;
+            /** @enum {string} */
+            outcome: "to_review" | "duplicate" | "held" | "hold_ended" | "no_receipt" | "not_a_purchase" | "processing";
+            /** @enum {string} */
+            mode: "manual" | "auto";
+            /** Format: uuid */
+            profileId: string;
+            receiptIds: string[];
+            ignored: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            releasesOn: string | null;
         };
         AddReceiptEmailSenderRequest: {
             /** Format: email */

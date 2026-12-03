@@ -1,0 +1,6 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "mallory+caf_=receipts=mtb3a.com@gmail.com",
+  "expect": "DROP",
+  "note": "Mallory's real Gmail forward attributes to Mallory, who isn't verified"
+}

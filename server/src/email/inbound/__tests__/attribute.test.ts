@@ -1,0 +1,114 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { senderEmailKey } from '../../../receipt-email/senders.js';
+import { attribute, gmailForwarder } from '../attribute.js';
+import { cloudflareVerdict, orgDomain, verifyDkim, type ResolveTxt } from '../auth.js';
+import { splitMessage, toBinary } from '../mime.js';
+
+/**
+ * MUT-1073: the D3 rules (ADR-390) over the spike's SYNTHETIC fixtures (spike-1068/fixtures, keys made when they were
+ * written, published only in dns.json). The real anonymised samples (spike §7) go to server/test/fixtures/inbound/ and
+ * join these once Basel's live test has run. Each envelope names the outcome the spike proved.
+ */
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dir = join(here, 'fixtures-synthetic');
+const dns = JSON.parse(readFileSync(join(dir, 'dns.json'), 'utf8')) as Record<string, string>;
+
+function resolver(stub: Record<string, string>): ResolveTxt {
+  return async (name) => {
+    const v = stub[name];
+    if (v === undefined) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+    return [[v]];
+  };
+}
+
+const verified = new Set(['alice@gmail.com', 'bob@outlook.com', 'dana@studio.co.il'].map(senderEmailKey));
+const liveSender = async (key: string) => (verified.has(key) ? key : null);
+const read = (name: string) => splitMessage(toBinary(readFileSync(join(dir, name))));
+
+/** The spike's expectations, in this pipeline's words (spike DROP splits into the outcomes a log line counts). */
+function verdictOf(r: Awaited<ReturnType<typeof attribute<string>>>): string {
+  if (r.outcome === 'FILE') return `FILE ${r.mode} ${r.sender}`;
+  if (r.outcome === 'GMAIL_CONFIRMATION') return `GMAIL_CONFIRMATION ${r.sender}`;
+  return 'DROP';
+}
+
+describe('RFC 8463 A.3 (independent of our signer)', () => {
+  it('verifies the ed25519-sha256 and rsa-sha256 signatures and fails a changed body', async () => {
+    const msg = read('rfc8463-a3.eml');
+    const stub = resolver({
+      'brisbane._domainkey.football.example.com': 'v=DKIM1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=',
+      'test._domainkey.football.example.com':
+        'v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDkHlOQoBTzWRiGs5V6NpP3idY6Wk08a5qhdR6wy5bdOKb2jLQiY/J16JYi0Qvx/byYzCNb3W91y3FutACDfzwQ/BC/e/8uBsCR+yz1Lxj+PL6lHvqMKrM3rG4hstT5QjvHO9PzoxZyVYLzBfO2EeC3Ip3G+2kryOTIKT+l/K4w3QIDAQAB',
+    });
+    const results = await verifyDkim(msg, stub);
+    expect(results.map((r) => r.result)).toEqual(['pass', 'pass']);
+    msg.body = msg.body.replace('hungry', 'thirsty');
+    expect((await verifyDkim(msg, stub))[1]!.result).toBe('fail');
+  });
+});
+
+describe('D3 attribution over the synthetic fixtures', () => {
+  const names = readdirSync(dir).filter((f) => f.endsWith('.envelope.json')).map((f) => f.replace(/\.envelope\.json$/, ''));
+
+  it('has the spike set', () => {
+    expect(names.length).toBeGreaterThanOrEqual(22);
+  });
+
+  for (const name of names) {
+    it(name, async () => {
+      const env = JSON.parse(readFileSync(join(dir, `${name}.envelope.json`), 'utf8')) as { from: string; to: string; expect: string };
+      const r = await attribute(read(`${name}.eml`), env, { resolveTxt: resolver(dns), liveSender, autoForward: true });
+      const want = env.expect.startsWith('FILE') || env.expect.startsWith('GMAIL') ? env.expect.replace(/ (\S+@\S+)$/, (_, a: string) => ` ${senderEmailKey(a)}`) : 'DROP';
+      expect(verdictOf(r)).toBe(want);
+    });
+  }
+
+  it('drops every Gmail automatic forward while MUT-1088 has them off', async () => {
+    const env = JSON.parse(readFileSync(join(dir, 'gmail-filter-forward.envelope.json'), 'utf8')) as { from: string; to: string };
+    const r = await attribute(read('gmail-filter-forward.eml'), env, { resolveTxt: resolver(dns), liveSender, autoForward: false });
+    expect(r.outcome).toBe('AUTO_UNATTRIBUTABLE');
+  });
+
+  it('never files for a sender liveSenderFor refuses (paused, or its owner lost the profile)', async () => {
+    const env = JSON.parse(readFileSync(join(dir, 'manual-gmail.envelope.json'), 'utf8')) as { from: string; to: string };
+    const r = await attribute(read('manual-gmail.eml'), env, { resolveTxt: resolver(dns), liveSender: async () => null, autoForward: true });
+    expect(r.outcome).toBe('UNKNOWN_SENDER');
+  });
+
+  it('refuses mail addressed elsewhere', async () => {
+    const r = await attribute(read('manual-gmail.eml'), { from: 'alice@gmail.com', to: 'other@mtb3a.com' }, { resolveTxt: resolver(dns), liveSender, autoForward: true });
+    expect(r.outcome).toBe('REFUSED');
+  });
+
+  it('parses the confirmation code and link', async () => {
+    const r = await attribute(read('gmail-confirmation-en.eml'), { from: 'x@google.com', to: 'receipts@mtb3a.com' }, { resolveTxt: resolver(dns), liveSender, autoForward: true });
+    expect(r.outcome).toBe('GMAIL_CONFIRMATION');
+    if (r.outcome !== 'GMAIL_CONFIRMATION') return;
+    expect(r.code).toBe('123456789');
+    expect(String(r.url).startsWith('https://mail-settings.google.com/mail/vf-')).toBe(true);
+  });
+});
+
+describe('helpers', () => {
+  it('reads only the first Authentication-Results, and only Cloudflare\'s', () => {
+    // The forged "pass" sits below Cloudflare's own "fail": only the first header is read.
+    expect(cloudflareVerdict(read('forged-cf-verdict-below.eml'))?.dmarc).toBe('fail');
+    expect(cloudflareVerdict(splitMessage('Authentication-Results: mx.evil.example; dmarc=pass\r\nFrom: a@b.c\r\n\r\n'))).toBeNull();
+    expect(cloudflareVerdict(read('manual-gmail.eml'))?.dmarc).toBe('pass');
+  });
+
+  it('cuts organisational domains under two-level suffixes', () => {
+    expect(orgDomain('mail.studio.co.il')).toBe('studio.co.il');
+    expect(orgDomain('a.b.gmail.com')).toBe('gmail.com');
+    expect(orgDomain('evil.github.io')).toBe('evil.github.io');
+  });
+
+  it('reads Gmail\'s forwarder envelope', () => {
+    expect(gmailForwarder('alice+caf_=receipts=mtb3a.com@gmail.com')).toEqual({ user: 'alice@gmail.com', forwardedTo: 'receipts@mtb3a.com', domain: 'gmail.com' });
+    expect(gmailForwarder('alice@gmail.com')).toBeNull();
+  });
+});

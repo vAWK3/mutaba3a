@@ -369,6 +369,11 @@ const envSchema = z.object({
    */
   EMAIL_RECEIPTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   EMAIL_RECEIPTS_ALL_PAID: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1073 (ADR-390): the Cloudflare Email Worker's shared secret (Secret Manager mutaba3a-api-inbound-hmac-secret,
+   * the same value as the Worker's INBOUND_HMAC_SECRET binding). Absent: POST /v1/email/inbound answers 503.
+   */
+  INBOUND_HMAC_SECRET: z.string().min(32, 'at least 32 characters').optional(),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -761,6 +766,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (config.QA_READ_DELAY_MS !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     refuse('QA_READ_DELAY_MS', `the read delay is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  }
+  // MUT-1073: inbound mail is parsed in a Cloud Task on a deployed server, never in the webhook's process.
+  if (config.EMAIL_RECEIPTS && config.INBOUND_HMAC_SECRET && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
+    refuse('READ_QUEUE', `inbound mail on ${config.NODE_ENV} is filed through Cloud Tasks; in-process filing is for the dev server and local QA only`);
   }
   if (config.READ_QUEUE) {
     for (const name of ['API_ORIGIN', 'READ_INVOKER_SA'] as const) if (!config[name]) refuse(name, 'READ_QUEUE needs it: read tasks POST to API_ORIGIN with an OIDC token for READ_INVOKER_SA');
