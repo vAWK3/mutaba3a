@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
+**Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
+- Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
+- Removed: `UsagePrompt.tsx`, `hosted.usage.title/body/turnOn/decline`, `.hp-usage-prompt*` CSS. The You › App switch reads "Share usage counts".
+- Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
+- Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
+- No API change (contract 1.281.0 already carries `consents` and the PUT).
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
