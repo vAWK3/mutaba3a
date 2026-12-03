@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.284.0-mut834, ADR-387 amendment) — TESTED (server)
+**Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
+- **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
+- **API:** `POST|DELETE /v1/profiles/{id}/handover`, `POST /v1/owner-invites/{inviteId}/accept-handover|decline-handover`, the HANDOVER token through `/v1/owner-invites/accept|decline`; `/v1/me` `handoverOffers` (additive); `POST /admin/v1/organizations/{id}/handover`; CLI `npm run transfer:owner`; `profile-rows.sh purge-user` points to it. Mails `owner-handover`, `owner-handed-over` (ar/en/he).
+- **Tests:** `handover-rules.test.ts`, `routes-handover.test.ts`, store contract `store-contract-handover.ts` (memory + Postgres, incl. a handover racing an invite accept and a removal, and the purge), `users-cli.test.ts`, template maps, store-guard / route-security / no-self-registration / billing gate lists.
+
+## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
+**Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
+- Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
+- Removed: `UsagePrompt.tsx`, `hosted.usage.title/body/turnOn/decline`, `.hp-usage-prompt*` CSS. The You › App switch reads "Share usage counts".
+- Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
+- Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
+- No API change (contract 1.281.0 already carries `consents` and the PUT).
+
 ## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
 **Why:** Basel chose to send the three help clusters to the accountant before they publish.
 - `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.

@@ -1,8 +1,4 @@
-import { enforcedBusinessCapsOf } from '../billing/plans.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
-import { stockLimitOf } from '../usage/caps.js';
-import { limitsOf } from '../billing/plan-limits-store.js';
-import { personPlanOf } from '../usage/plan-of.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -27,7 +23,7 @@ import {
   UpdateProfileResponseSchema,
 } from '../schemas.js';
 import { hostedProfileFor } from '../serializers.js';
-import { creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
@@ -119,12 +115,11 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const now = c.get('now')();
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
-      const plan = body.carriedOver ? null : await personPlanOf(store, user.id, now);
-      const planCap = plan ? stockLimitOf(plan, 'businesses', await limitsOf(store, now)) : null;
-      // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on.
-      if (plan && planCap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan)) {
+      // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
+      const businessCap = body.carriedOver ? null : await businessCapFor(store, user.id, now);
+      if (businessCap) {
         const businesses = (await store.organizations.countOwnedBy(user.id)) - 1;
-        if (businesses >= planCap) throw planLimitError({ limit: 'businesses', plan, nextPlan: nextPlanFor(plan), canUpgrade: c.get('planCheckout'), used: businesses, cap: planCap });
+        if (businesses >= businessCap.cap) throw planLimitError({ limit: 'businesses', plan: businessCap.plan, nextPlan: nextPlanFor(businessCap.plan), canUpgrade: c.get('planCheckout'), used: businesses, cap: businessCap.cap });
       }
       const cap = ownedProfileCap(c);
       const result = await store.organizations.createOwned(
@@ -258,7 +253,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Profiles'],
       summary: 'Leave a profile you co-own, or remove a co-owner from one you created',
       description:
-        'MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The creator can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): there is no ownership transfer yet. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404.',
+        'MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The main owner can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): MUT-834, they hand the profile over to a co-owner first (POST /v1/profiles/{profileId}/handover), then leave like any co-owner. Removing a co-owner, or a co-owner leaving, ends a pending handover to them. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404.',
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.removeOwner')] as const,
       request: { params: ProfileOwnerParamSchema, headers: IdempotencyHeaderSchema },
@@ -289,7 +284,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           throw new ApiError('READ_ONLY_PROFILE', 'Only the person who created this profile can remove someone from it', { reason: 'NOT_CREATOR' });
         case 'creator_cannot_leave':
           // gstack-shortcut(dec-cd1b5570): creator can't leave, upgrade when MUT-306 lands or a pilot creator asks.
-          throw new ApiError('CONFLICT', 'You created this profile, so you can’t leave it; ask us to hand it over first', { reason: 'CREATOR_CANNOT_LEAVE' });
+          throw new ApiError('CONFLICT', 'You are this profile’s main owner; hand it over to a co-owner first', { reason: 'CREATOR_CANNOT_LEAVE' });
       }
     },
   );

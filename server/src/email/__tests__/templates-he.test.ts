@@ -43,6 +43,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'firm-invite': { inviterName: 'Dana', firmName: 'Saleh & Co', link: LINK },
   'owner-invite': { inviterName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
+  'owner-handover': { name: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
   'sign-in-code': { code: '123456', validMinutes: 10 },
   'two-factor-code': { code: '123456', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },

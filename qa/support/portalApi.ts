@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
 import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
@@ -13,9 +17,14 @@ import { FakeBills, type StubBill } from './billsApi';
 
 export const STAMP = '2026-10-01T09:00:00.000Z';
 /** The signed-in user meBody publishes (qa/support/portal.ts). */
+
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999';
 /** The receipt and document bucket, the origin the portal's CSP allows for uploads (server/src/app.ts). */
 export const STORAGE = 'https://storage.googleapis.com/qa-bucket';
+
+/** MUT-1115: the catalog's usage ask, the one entry the stub asks about. */
+const consentCatalog = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/src/consent/catalog.json'), 'utf8')) as { consents: (ConsentRuleEntry & { id: string })[] };
+const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_analytics')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
@@ -600,6 +609,13 @@ export interface FakeApiSeed {
    * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
    */
   /**
+   * MUT-1115 (MUT-1112): the person's `usage_analytics` consent in /v1/me `consents`. Absent: answered no under the
+   * current version (no ask, nothing sent), so specs that aren't about the ask never see the drawer. `{}`: never
+   * answered, so Home asks. `{ version, choice, source }`: an earlier answer (a phone yes, a v1 decline from the prompt).
+   * PUT /v1/me/consents/usage_analytics keeps the answer in memory, so a reload or a second tab reads it.
+   */
+  usageConsent?: { version?: number; choice?: 'yes' | 'no'; source?: 'prompt' | 'settings' | 'legacy' };
+  /**
    * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
    */
@@ -1035,6 +1051,7 @@ export class FakeApi {
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
   private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
@@ -1121,6 +1138,7 @@ export class FakeApi {
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
@@ -1265,6 +1283,7 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       billingStanding: this.billingStanding,
+      consents: [this.usageConsentState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
@@ -1277,6 +1296,21 @@ export class FakeApi {
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
+  }
+
+  /** MUT-1115: the usage consent as the server's `consentStatesOf` shows it, `ask` by its own pure rule. */
+  private usageConsentState() {
+    const entry = USAGE_CONSENT_ENTRY;
+    const a = this.usageAnswer;
+    return { id: entry.id, version: entry.version, answer: a && { version: a.version, choice: a.choice, answeredAt: '2026-12-01T09:00:00.000Z' }, ask: shouldAsk(entry, a) };
+  }
+
+  /** MUT-1115: PUT /v1/me/consents/usage_analytics. A legacy answer is kept only when there is none; the latest otherwise wins. */
+  private consentAnswer(method: string, body: unknown) {
+    if (method !== 'PUT') return notFound();
+    const b = body as { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' };
+    if (b.source !== 'legacy' || !this.usageAnswer) this.usageAnswer = { version: b.version, choice: b.choice, source: b.source };
+    return json(this.usageConsentState());
   }
 
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
@@ -1607,6 +1641,7 @@ export class FakeApi {
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.
