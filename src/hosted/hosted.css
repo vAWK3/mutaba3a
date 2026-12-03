@@ -1242,7 +1242,7 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-close-list { margin-block-start: var(--space-4); }
 /* MUT-307 (DR8): Spent › To approve. The passkey list's rows; at 375 px they stack with full-width 44 px buttons. */
 .hp-approval-list { margin-block-start: var(--space-4); }
-.hp-approval-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-approval-amount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hp-approval-actions .btn { min-height: 44px; }
 @media (max-width: 480px) { .hp-approval-row { flex-direction: column; align-items: stretch; } .hp-approval-actions { flex-direction: column; align-items: stretch; } .hp-approval-actions .btn { width: 100%; } }
 .hp-passkey-stepup > p { margin: 0 0 var(--space-2); }
