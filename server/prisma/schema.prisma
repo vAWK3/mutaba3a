@@ -362,6 +362,9 @@ model User {
   getStartedDismissedAt           DateTime?
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
+  /// MUT-615 (ADR-384): the reminder mail categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`;
+  /// absent = on. The monthly summary and promotional mail keep their own columns above. Account, security and billing mail have no switch.
+  mailPrefs                       Json?
   /// MUT-735 (ADR-281, Basel 2026-11-25): MUT-733's over-cap gift is one per account, ever. When it was used, and on
   /// which meter (DOCUMENTS | SCANS) and usage month (YYYY-MM). Nothing writes these until MUT-733; NULL = not used.
   overCapGiftUsedAt               DateTime?

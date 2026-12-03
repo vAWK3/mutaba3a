@@ -1865,12 +1865,26 @@ export interface UserRecord {
   phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
   offerMail: OfferMailChoice | null;
+  /** MUT-615: the reminder mail categories turned off (email/mail-categories.ts); absent or empty = every category on. Optional so the signed-out portal's on-device snapshot format is unchanged. */
+  mailPrefs?: MailPrefs;
   createdAt: Date;
   updatedAt: Date;
 }
 
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
+/** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin'];
+/** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
+export function mailPrefsOf(raw: unknown): MailPrefs {
+  const out: MailPrefs = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const category of MAIL_CATEGORIES) if ((raw as Record<string, unknown>)[category] === 'OFF') out[category] = 'OFF';
+  }
+  return out;
+}
 
 /** MUT-459: mark or unmark an operator. `audit` is written in the same transaction, and only when the mark changes. */
 export interface SetOperatorInput {
@@ -2022,6 +2036,8 @@ export interface UserRepository {
   claimReceiptAiBackfill(id: string, at: Date): Promise<boolean>;
   /** ADR-279: stores the promotional-mail opt-out (null = the default, on). Null for an unknown user. */
   setOfferMail(id: string, choice: OfferMailChoice | null, at: Date): Promise<UserRecord | null>;
+  /** MUT-615: turns one reminder mail category off or back on (idempotent). Null for an unknown user. */
+  setMailCategory(id: string, category: MailCategory, off: boolean, at: Date): Promise<UserRecord | null>;
   /** MUT-418: applies one trial-prompt action under a row lock (billing/trial-prompt.ts). Null for an unknown user. */
   updateTrialPrompt(id: string, action: TrialPromptAction, at: Date): Promise<UserRecord | null>;
   /** MUT-684 (D18): sets the person's language (the one mails and pushes read). Null for an unknown user. */

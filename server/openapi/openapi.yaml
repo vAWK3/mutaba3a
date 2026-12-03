@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.244.0-mut603
+  version: 1.247.0-mut613
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20387,6 +20387,68 @@ components:
           type: boolean
       required:
         - on
+    MailPrefs:
+      type: object
+      properties:
+        accountantNotices:
+          $ref: "#/components/schemas/OfferMail"
+        periodNotices:
+          $ref: "#/components/schemas/OfferMail"
+        dailyCheckin:
+          $ref: "#/components/schemas/OfferMail"
+      required:
+        - accountantNotices
+        - periodNotices
+        - dailyCheckin
+    MailCategoryState:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - category
+        - on
+    MailPrefChange:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - category
+        - on
+      additionalProperties: false
+    MailCategoryOffRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category:
+          type: string
+          enum:
+            - accountantNotices
+            - periodNotices
+            - dailyCheckin
+        on:
+          type: boolean
+      required:
+        - token
+        - category
+        - on
+      additionalProperties: false
     Unsubscribed:
       type: object
       properties:
@@ -43973,6 +44035,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/mail-prefs:
+    get:
+      tags:
+        - Sessions
+      summary: Which reminder mail categories reach you (MUT-615)
+      description: "Since 1.244.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Sessions
+      summary: Turn a reminder mail category on or off (MUT-615)
+      description: Since 1.244.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailPrefChange"
+      responses:
+        "200":
+          description: The category now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailCategoryState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-preferences/category:
+    post:
+      tags:
+        - Sessions
+      summary: Turn a reminder mail category off (or back on) from its link (MUT-615)
+      description: "Since 1.244.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MailCategoryOffRequest"
+      responses:
+        "200":
+          description: The category now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailCategoryState"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: the link no longer works"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/mail-preferences/unsubscribe:
     post:
       tags:
@@ -43986,6 +44159,9 @@ paths:
             enum:
               - offers
               - monthly-summary
+              - accountant-notices
+              - period-notices
+              - daily-checkin
           required: true
           name: mail
           in: query
