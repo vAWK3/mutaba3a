@@ -76,6 +76,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.24.0': '8f1d6f4e6578004cb318354284b806e29aac442eeae04e50ad927371c2d7126e',
   // MUT-1077: receipt_email_* (sheet opened, address copied, sender added, onboarding seen and dismissed), before any code sends them.
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
+  // MUT-982/983/984: the accountant messages events (portal; the client ones also on the phone).
+  '2.26.0': 'dbba3705760fddaaff05a2a1544d451da23760a4c3a6b60cdc1548dab20c1694',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -341,6 +343,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       partner_signup_attributed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
+      // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.
+      acct_msg_send_started: ['portal'],
+      acct_msg_step_viewed: ['portal'],
+      acct_msg_sent: ['portal'],
+      acct_msg_scheduled_cancelled: ['portal'],
+      acct_msg_template_saved: ['portal'],
+      client_acct_msg_opened: ['portal', 'ios', 'android'],
+      client_acct_msg_muted: ['portal', 'ios', 'android'],
     });
   });
 

@@ -5710,6 +5710,61 @@
       "unnamedProfile": "عملك",
       "changePassword": "تغيير كلمة المرور",
       "itWasMe": "كنت أنا"
+    },
+    "msg": {
+      "title": "الرسائل",
+      "tabs": {
+        "scheduled": "مجدولة",
+        "sent": "مُرسلة",
+        "templates": "القوالب"
+      },
+      "tpl": {
+        "mine": "رسائلي",
+        "ready": "جاهزة",
+        "new": "رسالة جديدة",
+        "use": "استخدم",
+        "copy": "انسخ",
+        "edit": "عدّل",
+        "archive": "أرشفة",
+        "empty": "لا رسائل بعد",
+        "copyReady": "انسخ رسالة جاهزة",
+        "edited": "عُدّلت {date}",
+        "version": "النسخة {n}",
+        "loadFailed": "تعذّر التحميل",
+        "retry": "حاول مجددًا",
+        "archiveFailed": "تعذّرت الأرشفة",
+        "archiveConfirm": "أرشفة الرسالة؟"
+      },
+      "ed": {
+        "name": "الاسم",
+        "insert": "أدرج",
+        "body": "النص",
+        "preview": "معاينة",
+        "previewFor": "لعميل",
+        "noClient": "اختر عميلًا",
+        "missing": "ينقصها {n}",
+        "save": "حفظ",
+        "saved": "حُفظت",
+        "failed": "تعذّر الحفظ",
+        "stale": "تغيّرت في نافذة أخرى",
+        "reload": "حدّث",
+        "noAmounts": "بدون مبالغ",
+        "tooLong": "النص أطول من المسموح",
+        "needText": "اكتب نصًا"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "اسم العميل",
+        "businessName": "اسم المصلحة",
+        "accountantName": "اسم المحاسب",
+        "officeName": "اسم المكتب",
+        "vatPeriod": "فترة الضريبة",
+        "vatDueDate": "موعد تقديم الضريبة"
+      }
     }
   }
 }

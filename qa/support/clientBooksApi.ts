@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
+import type { MessagesStub } from './messagesStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -154,6 +155,8 @@ export interface ClientBooksOptions {
    * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
    */
   roles?: StubRoles;
+  /** MUT-982/983/984: the accountant message routes (qa/support/messagesStub.ts); absent = the switch is off and they answer 404. */
+  messages?: MessagesStub;
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -292,6 +295,14 @@ export class ClientBooksApi {
     if (key === 'POST /v1/sessions') {
       this.signedIn = true;
       return json(this.me(language));
+    }
+    // MUT-982/983/984: accountant messages; 404 while no stub is mounted (ACCOUNTANT_MESSAGES off)
+    if (path.startsWith('/v1/clients/message') || path.startsWith('/v1/me/accountant-message') || path === '/v1/clients/messages' || path.startsWith('/v1/clients/messages/')) {
+      const stub = this.options.messages;
+      if (!stub) return error(404, 'NOT_FOUND');
+      if (method === 'PUT') stub.noteMute(body?.muted === true);
+      const active = this.clients.filter((c) => c.status === 'active').map((c) => c.profileId);
+      return stub.answer(method, path, body, headers, active) ?? stub.more(method, path, url.searchParams.get('state')) ?? error(404, 'NOT_FOUND');
     }
     // MUT-768: the accountant's customers
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);

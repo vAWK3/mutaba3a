@@ -1,5 +1,5 @@
 {
-  "version": "2.25.0",
+  "version": "2.26.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -199,6 +199,56 @@
       "description": "MUT-582: a partner took his link.",
       "properties": {
         "method": { "type": "enum", "values": ["copy", "share", "qr", "download"], "description": "copy = Copy link or Copy message; share = the system share sheet; qr = the QR code was shown; download = the QR code was saved as a PNG (MUT-583)." }
+      }
+    },
+    "acct_msg_send_started": {
+      "emitters": ["portal"],
+      "description": "MUT-983: an accountant opened the send drawer. Never the text or the recipients.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["desk_button", "template", "ready_made"], "description": "desk_button = the Send a message button on Client books; template = Use on one of their templates; ready_made = Use on a ready-made one." }
+      }
+    },
+    "acct_msg_step_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-983: a step of the send drawer was shown (once per step per opening).",
+      "properties": {
+        "step": { "type": "enum", "values": ["message", "who", "check", "send"], "description": "Which of the four steps." }
+      }
+    },
+    "acct_msg_sent": {
+      "emitters": ["portal"],
+      "description": "MUT-983: an accountant's message was sent or scheduled. Counts and a closed list only: never the text, a client or a name.",
+      "properties": {
+        "recipients_bucket": { "type": "enum", "values": ["up_to_5", "up_to_20", "up_to_50", "over_50"], "description": "How many client books it reached." },
+        "scheduled": { "type": "boolean", "description": "true when it was scheduled rather than sent now." },
+        "used_template": { "type": "boolean", "description": "true when it came from a template, false for a one-off message." },
+        "channels": { "type": "enum", "values": ["app", "app_push", "app_email", "app_push_email"], "description": "The channels the Check step listed for it." }
+      }
+    },
+    "acct_msg_scheduled_cancelled": {
+      "emitters": ["portal"],
+      "description": "MUT-983: an accountant cancelled a scheduled send.",
+      "properties": {}
+    },
+    "acct_msg_template_saved": {
+      "emitters": ["portal"],
+      "description": "MUT-982: an accountant saved a message template (new or edited).",
+      "properties": {
+        "from_starter": { "type": "boolean", "description": "true when it began as a ready-made template." }
+      }
+    },
+    "client_acct_msg_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-984/985: a client opened a message from their accountant. Never the text or the accountant.",
+      "properties": {
+        "source": { "type": "enum", "values": ["push", "email", "list"], "description": "push = from the notification; email = from the email's link; list = from the From your accountant list." }
+      }
+    },
+    "client_acct_msg_muted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-984/985: a client turned off email and WhatsApp for one accountant.",
+      "properties": {
+        "source": { "type": "enum", "values": ["settings", "email"], "description": "settings = the switch under Notifications or Settings; email = the link in the email." }
       }
     },
     "billing_offer_shown": {

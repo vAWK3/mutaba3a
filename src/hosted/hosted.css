@@ -2865,3 +2865,21 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-email-strip-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); font-size: var(--text-headline); line-height: 1; cursor: pointer; border-radius: var(--radius-md); }
 .hp-email-strip-close:hover { color: var(--text); }
 .hp-email-strip-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* MUT-982/983/984 (epic MUT-977): accountant messages */
+.hp-msg-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hp-msg-body { min-height: 9rem; resize: vertical; }
+.hp-msg-preview { margin-block-start: var(--space-3); }
+.hp-msg-bubble { margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-msg-missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; color: var(--muted); }
+.hp-msg-missing s.hp-chip { min-height: 0; padding-block: var(--space-px); }
+.hp-msg-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-msg-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-msg-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); text-align: start; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+div.hp-msg-row-main { cursor: default; }
+.hp-msg-row-name { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-msg-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hp-msg-row-actions { display: inline-flex; gap: var(--space-2); flex: none; }
+.hp-msg-row .btn, .hp-msg-row button { min-height: 44px; }
+.hp-msg-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) 0; text-align: center; }
+.hp-msg-subtabs { margin-block-end: var(--space-3); }

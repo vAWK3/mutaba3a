@@ -20,6 +20,22 @@ export type Me = Schemas['Me'];
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
 export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
+/** MUT-980/981 (epic MUT-977): accountant messages. */
+export type MessageTemplate = Schemas['MessageTemplate'];
+export type MessageStarter = Schemas['MessageStarter'];
+export type MessageBodies = Schemas['MessageBodies'];
+export type MessageVariable = Schemas['PreviewMessageResponse']['missing'][number];
+export type MessageLocale = Schemas['PreviewMessageResponse']['locale'];
+export type MessageFilter = Schemas['MessageFilter'];
+export type MessageContent = Schemas['MessageContent'];
+export type MessageRecipients = Schemas['MessageRecipients'];
+export type MessageRecipient = Schemas['MessageRecipient'];
+export type MessageSend = Schemas['MessageSend'];
+export type MessageSendDetail = Schemas['MessageSendDetail'];
+export type MessageDelivery = Schemas['MessageDelivery'];
+export type CreateMessageSendRequest = Schemas['CreateMessageSendRequest'];
+export type ReceivedMessage = Schemas['ReceivedMessage'];
+export type MessageMute = Schemas['MessageMute'];
 export type VerifyReceiptEmailSenderResponse = Schemas['VerifyReceiptEmailSenderResponse'];
 /** MUT-324: Me.terms is null where no terms apply (signed out); the generated type must keep that null, or callers lose the check. */
 export type MeTermsMayBeNull = AssertTrue<null extends Me['terms'] ? true : false>;
@@ -1349,6 +1365,34 @@ export const api = {
     request<{ period: Schemas['VatPeriodView'] | null }>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/vat-periods/current`, { signal }),
   markVatPeriodDone: (profileId: string, periodKey: string) =>
     request<Schemas['VatPeriodView']>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/done`, { body: {} }),
+  /** MUT-982 (MUT-980): the accountant's message templates, the ready-made ones, the office name and the preview. 404 while ACCOUNTANT_MESSAGES is off. */
+  messageTemplates: (signal?: AbortSignal) => request<Schemas['MessageTemplateList']>('GET', '/v1/clients/message-templates', { signal }),
+  messageStarters: (signal?: AbortSignal) => request<Schemas['MessageStarterList']>('GET', '/v1/clients/message-templates/starters', { signal }),
+  createMessageTemplate: (body: Schemas['CreateMessageTemplateRequest']) => request<MessageTemplate>('POST', '/v1/clients/message-templates', { body }),
+  copyMessageStarter: (key: string, name?: string) =>
+    request<MessageTemplate>('POST', `/v1/clients/message-templates/starters/${encodeURIComponent(key)}/copy`, { body: name ? { name } : {} }),
+  updateMessageTemplate: (id: string, version: number, body: Schemas['UpdateMessageTemplateRequest']) =>
+    request<MessageTemplate>('PATCH', `/v1/clients/message-templates/${encodeURIComponent(id)}`, { body, ifMatchVersion: String(version) }),
+  archiveMessageTemplate: (id: string) => request<void>('POST', `/v1/clients/message-templates/${encodeURIComponent(id)}/archive`, { body: {} }),
+  messageSettings: (signal?: AbortSignal) => request<Schemas['MessageSettings']>('GET', '/v1/clients/message-settings', { signal }),
+  previewMessage: (body: Schemas['PreviewMessageRequest'], signal?: AbortSignal) => request<Schemas['PreviewMessageResponse']>('POST', '/v1/clients/messages/preview', { body, signal }),
+  /** MUT-983 (MUT-981): who a message goes to (the Check step), the send, the lists, one send, cancel and retry. */
+  messageRecipients: (body: Schemas['MessageRecipientsRequest'], signal?: AbortSignal) => request<MessageRecipients>('POST', '/v1/clients/messages/recipients', { body, signal }),
+  sendMessage: (body: CreateMessageSendRequest, idempotencyKey: string) => request<MessageSend>('POST', '/v1/clients/messages', { body, idempotencyKey }),
+  messageSends: (state: 'scheduled' | 'sent', signal?: AbortSignal) => request<Schemas['MessageSendList']>('GET', '/v1/clients/messages', { query: { state }, signal }),
+  messageSend: (id: string, signal?: AbortSignal) => request<MessageSendDetail>('GET', `/v1/clients/messages/${encodeURIComponent(id)}`, { signal }),
+  cancelMessageSend: (id: string) => request<MessageSend>('POST', `/v1/clients/messages/${encodeURIComponent(id)}/cancel`, { body: {} }),
+  retryMessage: (sendId: string, messageId: string) =>
+    request<void>('POST', `/v1/clients/messages/${encodeURIComponent(sendId)}/messages/${encodeURIComponent(messageId)}/retry`, { body: {} }),
+  /** MUT-984 (MUT-981): what a client reads from their accountants, and the per-accountant mute. */
+  receivedMessages: (cursor?: string, signal?: AbortSignal) => request<Schemas['ReceivedMessageList']>('GET', '/v1/me/accountant-messages', { query: { cursor }, signal }),
+  receivedMessage: (id: string, signal?: AbortSignal) => request<ReceivedMessage>('GET', `/v1/me/accountant-messages/${encodeURIComponent(id)}`, { signal }),
+  markMessageRead: (id: string) => request<void>('POST', `/v1/me/accountant-messages/${encodeURIComponent(id)}/read`, { body: {} }),
+  messageMutes: (signal?: AbortSignal) => request<Schemas['MessageMuteList']>('GET', '/v1/me/accountant-message-mutes', { signal }),
+  setMessageMute: (accountantUserId: string, muted: boolean) =>
+    request<MessageMute>('PUT', `/v1/me/accountant-message-mutes/${encodeURIComponent(accountantUserId)}`, { body: { muted } }),
+  messageMuteByLink: (token: string, muted?: boolean) =>
+    request<Schemas['MessageMuteByLink']>('POST', '/v1/mail-preferences/accountant-messages', { body: { token, ...(muted === undefined ? {} : { muted }) } }),
   clientVatPeriods: (signal?: AbortSignal) => request<Schemas['ClientVatPeriodsResponse']>('GET', '/v1/clients/vat-periods', { signal }),
   setClientVatPeriod: (profileId: string, kind: Schemas['VatPeriodKind']) =>
     request<Schemas['SetVatPeriodKindResponse']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/vat-period`, { body: { kind } }),

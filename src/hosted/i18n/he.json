@@ -5380,6 +5380,61 @@
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
+    },
+    "msg": {
+      "title": "הודעות",
+      "tabs": {
+        "scheduled": "מתוזמנות",
+        "sent": "נשלחו",
+        "templates": "תבניות"
+      },
+      "tpl": {
+        "mine": "שלי",
+        "ready": "מוכנות",
+        "new": "הודעה חדשה",
+        "use": "שימוש",
+        "copy": "העתקה",
+        "edit": "עריכה",
+        "archive": "העברה לארכיון",
+        "empty": "אין הודעות עדיין",
+        "copyReady": "העתקת הודעה מוכנה",
+        "edited": "נערכה ב-{date}",
+        "version": "גרסה {n}",
+        "loadFailed": "הטעינה נכשלה",
+        "retry": "ניסיון חוזר",
+        "archiveFailed": "ההעברה לארכיון נכשלה",
+        "archiveConfirm": "להעביר את ההודעה לארכיון?"
+      },
+      "ed": {
+        "name": "שם",
+        "insert": "הוספה",
+        "body": "טקסט",
+        "preview": "תצוגה מקדימה",
+        "previewFor": "ללקוח",
+        "noClient": "בחירת לקוח",
+        "missing": "חסרים {n}",
+        "save": "שמירה",
+        "saved": "נשמרה",
+        "failed": "השמירה נכשלה",
+        "stale": "השתנתה בחלון אחר",
+        "reload": "רענון",
+        "noAmounts": "ללא סכומים",
+        "tooLong": "הטקסט ארוך מדי",
+        "needText": "יש לכתוב טקסט"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "שם הלקוח",
+        "businessName": "שם העסק",
+        "accountantName": "שם רואה החשבון",
+        "officeName": "שם המשרד",
+        "vatPeriod": "תקופת מע״מ",
+        "vatDueDate": "מועד דיווח מע״מ"
+      }
     }
   }
 }

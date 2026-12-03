@@ -1,0 +1,29 @@
+app: portal
+area: accountant-messages
+title: Accountant messages, the accountant's side (MUT-982, MUT-983; epic MUT-977)
+tier: secondary
+# Design A (Basel, 2026-12-03): the desk's Messages tab (Scheduled, Sent, Templates) and the send drawer. In-memory API:
+# qa/support/clientBooksApi.ts with `messages: new MessagesStub()` (qa/support/messagesStub.ts). The server half is
+# MUT-980/981's tests. "Send me a test" is not here: the server has no test route yet.
+paths:
+  - src/hosted/pages/client-books/ClientBooksPage.tsx
+  - src/hosted/pages/client-books/messages/TemplatesPanel.tsx
+  - src/hosted/pages/client-books/messages/TemplateEditor.tsx
+  - src/hosted/pages/client-books/messages/VariableChips.tsx
+  - src/hosted/pages/client-books/messages/MessagePreview.tsx
+  - src/hosted/pages/client-books/messages/messageRules.ts
+  - src/hosted/data/accountantMessageQueries.ts
+features:
+  - id: templates-copy-edit
+    title: Copy a ready-made template, add a variable chip, preview it for a client, and save a new version
+    tier: secondary
+    tickets: [MUT-982]
+    steps:
+      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - In the editor, put the caret after "Hi" and press the Client name chip
+      - Pick the client whose VAT due date is missing in the preview
+      - Save
+    expect:
+      - The editor shows the chip as [Client name] in the text, never braces
+      - The preview names the missing VAT due date, struck through, with "1 missing"
+      - The save sends tokens with If-Match 1 and the editor then shows Version 2

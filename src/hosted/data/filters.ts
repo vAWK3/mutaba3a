@@ -426,10 +426,32 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner';
+  view?: 'partner' | 'messages';
+  /** MUT-982 (epic MUT-977): the Messages tab's part. */
+  tab?: 'scheduled' | 'sent' | 'templates';
+  /** MUT-982: a template's editor: a template id, or `new`. */
+  template?: string;
+  /** MUT-983: the send drawer, and the template it starts from (a template id or `starter:<key>`). */
+  send?: true;
+  tpl?: string;
 }
-export const parseDeskSearch = (raw: Raw): DeskSearch =>
-  compact({ newCustomer: flag(raw.newCustomer), customer: id(raw.customer), pane: raw.pane === 'card' ? ('card' as const) : undefined, vat: id(raw.vat), contact: id(raw.contact), view: raw.view === 'partner' ? ('partner' as const) : undefined });
+const MESSAGE_TABS = ['scheduled', 'sent', 'templates'] as const;
+export const parseDeskSearch = (raw: Raw): DeskSearch => {
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
+  const tab = MESSAGE_TABS.find((key) => key === raw.tab);
+  return compact({
+    newCustomer: flag(raw.newCustomer),
+    customer: id(raw.customer),
+    pane: raw.pane === 'card' ? ('card' as const) : undefined,
+    vat: id(raw.vat),
+    contact: id(raw.contact),
+    view,
+    tab: view === 'messages' ? tab ?? 'templates' : undefined,
+    template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
+    send: flag(raw.send),
+    tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
+  });
+};
 
 /** MUT-964: `?categories=` is `1` (the list), `new`, or a category id; anything else opens nothing. */
 export const CATEGORIES_LIST = '1';

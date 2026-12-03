@@ -5269,6 +5269,61 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "msg": {
+      "title": "Messages",
+      "tabs": {
+        "scheduled": "Scheduled",
+        "sent": "Sent",
+        "templates": "Templates"
+      },
+      "tpl": {
+        "mine": "My templates",
+        "ready": "Ready-made",
+        "new": "New message",
+        "use": "Use",
+        "copy": "Copy",
+        "edit": "Edit",
+        "archive": "Archive",
+        "empty": "No messages yet",
+        "copyReady": "Copy a ready-made message",
+        "edited": "Edited {date}",
+        "version": "Version {n}",
+        "loadFailed": "Couldn't load",
+        "retry": "Retry",
+        "archiveFailed": "Couldn't archive",
+        "archiveConfirm": "Archive this message?"
+      },
+      "ed": {
+        "name": "Name",
+        "insert": "Insert",
+        "body": "Text",
+        "preview": "Preview",
+        "previewFor": "For client",
+        "noClient": "Choose a client",
+        "missing": "{n} missing",
+        "save": "Save",
+        "saved": "Saved",
+        "failed": "Couldn't save",
+        "stale": "Changed in another window",
+        "reload": "Reload",
+        "noAmounts": "No amounts",
+        "tooLong": "Text is too long",
+        "needText": "Write some text"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "Client name",
+        "businessName": "Business name",
+        "accountantName": "Accountant name",
+        "officeName": "Office name",
+        "vatPeriod": "VAT period",
+        "vatDueDate": "VAT due date"
+      }
     }
   }
 }
