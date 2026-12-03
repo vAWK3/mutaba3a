@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PostHogConfig } from 'posthog-js';
+import { ANALYTICS_CONTRACT } from '../../lib/analytics/contract';
 import { POSTHOG_KEY } from '../../lib/analytics/posthogKey';
 import { APP_VERSION } from '../../lib/appVersion';
 
@@ -34,7 +35,20 @@ export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgr
  * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
  * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
  */
-export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap';
+export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
+/**
+ * MUT-1109 (contract 2.26.0, ADR-388 amends ADR-298): the pilot-end funnel. Defined here so MUT-1106 fires them typed: the mail
+ * landing (`stage`, `cohort`), the recap seen (`place`), Continue to payment (`plan`, `interval`, `offer`), the paid
+ * confirmation, and the first open after the grace without a plan. `cohort` is the operator's slug with dashes as
+ * underscores, or `other` when the contract doesn't list it (`pilotCohortOf`).
+ */
+export type PilotEndEvent = 'pilot_end_mail_opened' | 'pilot_recap_viewed' | 'pilot_checkout_started' | 'pilot_converted' | 'pilot_dropped_to_starter';
+/** The contract's `cohort` value for an operator-set cohort slug: listed cohorts by name, anything else `other`. */
+export function pilotCohortOf(slug: string | null | undefined): string {
+  const value = (slug ?? '').replaceAll('-', '_');
+  const listed = (ANALYTICS_CONTRACT.events['pilot_end_mail_opened']?.properties?.['cohort']?.values ?? []) as string[];
+  return listed.includes(value) ? value : 'other';
+}
 /**
  * MUT-561: an owner invited an accountant (`accountant_invited`), stopped one or cancelled an invite (`accountant_revoked`,
  * `was`), made a share link (`share_link_created`: period, expires_in_days) or turned one off (`share_link_revoked`); and the owner's Download a period (`period_downloaded`, MUT-314). Definitions:
