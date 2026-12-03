@@ -93,6 +93,12 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | reminders.notif.appLock.v1.body | تذكير بخصوص دفاترك | A reminder about your books |
 | reminders.notif.appLock.v2.title | متابعة | MTB3A |
 | reminders.notif.appLock.v2.body | شيء بانتظارك في دفاترك | Something is waiting in your books |
+| reminders.notif.streak.v1.title | one: يوم واحد متتالٍ / two: يومان متتاليان / few: {count} أيام متتالية / many: {count} يومًا متتاليًا / other: {count} يوم متتالٍ | 1: {count} day in a row / n: {count} days in a row |
+| reminders.notif.streak.v1.body | سجّل اليوم لتستمر السلسلة | Log today to continue it |
+| reminders.notif.streak.v2.title | سلسلة تسجيلك | Your logging streak |
+| reminders.notif.streak.v2.body | one: يوم واحد · صورة إيصال تكفي لتستمر / two: يومان · صورة إيصال تكفي لتستمر / few: {count} أيام · صورة إيصال تكفي لتستمر / many: {count} يومًا · صورة إيصال تكفي لتستمر / other: {count} يوم · صورة إيصال تكفي لتستمر | 1: {count} day · A receipt photo continues it / n: {count} days · A receipt photo continues it |
+| reminders.notif.streak.v3.title | سجّل شيئًا اليوم | Log something today |
+| reminders.notif.streak.v3.body | تستمر السلسلة بتسجيل واحد | One entry continues your streak |
 | reminders.notif.actions.log | سجّل | Log |
 | reminders.notif.actions.nothingToday | لا شيء اليوم | Nothing today |
 | reminders.notif.actions.later | لاحقًا اليوم | Later today |
@@ -129,6 +135,7 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | rhythm.row | موعد المحاسب | Accountant’s schedule |
 | rhythm.value | {rhythm} · بحلول {day} | {rhythm} · by the {day} |
 | rhythm.setBy | حدّده {accountant} | Set by {accountant} |
+| rhythm.accountant | محاسبك | your accountant |
 | rhythm.saveFailed | تعذّر الحفظ. حاول مرة أخرى. | Couldn’t save. Try again. |
 
 ## `period`
@@ -229,6 +236,8 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | reminders.settings.daysOff | أيام بلا تذكير | Days off |
 | reminders.settings.emailGroup | البريد | Email |
 | reminders.settings.checkinGroup | سؤال آخر اليوم | Daily check-in |
+| reminders.settings.kind.streak | سلسلة التسجيل | Logging streak |
+| reminders.settings.tips | نصائح | Tips |
 | reminders.settings.neverAsked | الإشعارات غير مفعّلة | Notifications aren’t on |
 | reminders.settings.turnOn | شغّلها | Turn on |
 | reminders.settings.offline | غير متصل | Offline |
@@ -265,5 +274,25 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | tips.bankTexts.body | شارك رسالة البنك مع متابعة | Share a bank text with MTB3A |
 | tips.portal.title | مراجعة شهرين أسهل على شاشة كبيرة | Two months are easier on a big screen |
 | tips.portal.body | دفاترك على {host} | Your books are at {host} |
+| tips.widgets.title | سجّل من الشاشة الرئيسية | Log from your home screen |
+| tips.widgets.body | أضف أداة متابعة، أو اطلب من سيري تسجيل مصروف | Add the MTB3A widget, or ask Siri to log an expense |
+| tips.malafat.title | للعمل القانوني مكانه | Legal work has its own place |
+| tips.malafat.body | Malafat تجمع الملفات والمواعيد والفوترة | Malafat keeps files, deadlines and billing together |
+| tips.coOwners.title | أضف شريكًا مالكًا لهذا الملف | Add a co-owner to this profile |
+| tips.coOwners.body | يرى الشريك الملف ويديره معك | A partner sees it and manages it with you |
+| tips.taxAuthority.title | اربط سلطة الضرائب | Connect the Tax Authority |
+| tips.taxAuthority.body | اربطها مرة واحدة ثم أصدر الفواتير من متابعة | Connect once, then issue invoices from MTB3A |
+| tips.claude.title | استخدم متابعة من Claude | Use MTB3A from Claude |
+| tips.claude.body | اربط Claude واسأل عن دفاترك | Connect Claude to ask about your books |
+| tips.invoicing.title | أصدر أول فاتورة | Issue your first invoice |
+| tips.invoicing.body | الفوترة جاهزة لديك | Invoicing is set up and ready |
 | tips.showMe | أرني كيف | Show me how |
 | tips.notNow | ليس الآن | Not now |
+
+## Added 2026-12-03 (Basel, via the inbox: "add copy to the deck, then build")
+
+- **Streak reminder** (MUT-608, opt-in, Personal profiles, evening): `reminders.notif.streak.v1..v3` above. States the count and offers one action; no "ends tonight", no loss framing. `v3` is the count-free variant (stale counts, App Lock off).
+- **Six more feature prompts** (MUT-611): `tips.widgets|malafat|coOwners|taxAuthority|claude|invoicing`. Banner copy and monthly tip notification are the same strings: the notification takes `tips.<id>.title` and `tips.<id>.body`; with App Lock on it is the generic App Lock line.
+- **Tips switch** label: `reminders.settings.tips`; the streak switch: `reminders.settings.kind.streak`.
+- **Accountant accepted** (Basel's rule, 2026-12-03): the lock screen never names the profile; `reminders.notif.accountantAccepted.*` carries no `{profile}`. The profile name appears only in-app.
+- Hebrew for the portal dictionary is written (`he.json` needs parity) and is a draft for a native read; the phone has no Hebrew reminder copy yet (`app_he.arb` pending).

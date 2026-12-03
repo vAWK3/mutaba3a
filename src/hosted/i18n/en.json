@@ -4949,6 +4949,26 @@
             "body": "Something is waiting in your books"
           }
         },
+        "streak": {
+          "v1": {
+            "title": {
+              "one": "{count} day in a row",
+              "other": "{count} days in a row"
+            },
+            "body": "Log today to continue it"
+          },
+          "v2": {
+            "title": "Your logging streak",
+            "body": {
+              "one": "{count} day · A receipt photo continues it",
+              "other": "{count} days · A receipt photo continues it"
+            }
+          },
+          "v3": {
+            "title": "Log something today",
+            "body": "One entry continues your streak"
+          }
+        },
         "actions": {
           "log": "Log",
           "nothingToday": "Nothing today",
@@ -4982,7 +5002,8 @@
           "receiptsRead": "Receipts to check",
           "bankTexts": "Bank texts",
           "quietDays": "Quiet days",
-          "owed": "Clients past due"
+          "owed": "Clients past due",
+          "streak": "Logging streak"
         },
         "bestTime": {
           "label": "Best time",
@@ -4997,7 +5018,8 @@
         "neverAsked": "Notifications aren’t on",
         "turnOn": "Turn on",
         "offline": "Offline",
-        "saveFailed": "Couldn’t save. Try again."
+        "saveFailed": "Couldn’t save. Try again.",
+        "tips": "Tips"
       }
     },
     "rhythm": {
@@ -5012,7 +5034,8 @@
       "row": "Accountant’s schedule",
       "value": "{rhythm} · by the {day}",
       "setBy": "Set by {accountant}",
-      "saveFailed": "Couldn’t save. Try again."
+      "saveFailed": "Couldn’t save. Try again.",
+      "accountant": "your accountant"
     },
     "period": {
       "closing": {
@@ -5181,7 +5204,31 @@
         "body": "Your books are at {host}"
       },
       "showMe": "Show me how",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "widgets": {
+        "title": "Log from your home screen",
+        "body": "Add the MTB3A widget, or ask Siri to log an expense"
+      },
+      "malafat": {
+        "title": "Legal work has its own place",
+        "body": "Malafat keeps files, deadlines and billing together"
+      },
+      "coOwners": {
+        "title": "Add a co-owner to this profile",
+        "body": "A partner sees it and manages it with you"
+      },
+      "taxAuthority": {
+        "title": "Connect the Tax Authority",
+        "body": "Connect once, then issue invoices from MTB3A"
+      },
+      "claude": {
+        "title": "Use MTB3A from Claude",
+        "body": "Connect Claude to ask about your books"
+      },
+      "invoicing": {
+        "title": "Issue your first invoice",
+        "body": "Invoicing is set up and ready"
+      }
     },
     "mailCategory": {
       "offAsk": "Turn off “{kind}”?",
