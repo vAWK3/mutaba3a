@@ -60,6 +60,26 @@ export function boundsFor(today: IsoDate, now: Date) {
   return { expensesFrom, conversionsFrom: addDays(expensesFrom, -3), receiptsCreatedSince: new Date(now.getTime() - RECEIPT_DAYS * DAY_MS) };
 }
 
+/** R5's window reaches 10 days before a receipt's day (match.ts); the expense window must cover the oldest To-review receipt's. */
+const RECEIPT_WINDOW_DAYS = 10;
+
+/**
+ * The expense window starts at the earlier of 13 months back and the oldest To-review receipt's day minus 10 days
+ * (a backlog of old invoices still finds the expenses they were filed onto); conversions follow, 3 days earlier.
+ */
+export function widenBounds(bounds: ReturnType<typeof boundsFor>, receipts: ReadonlyArray<Pick<SnapReceipt, 'filingStatus' | 'date' | 'receivedOn'>>) {
+  let oldest: IsoDate | null = null;
+  for (const r of receipts) {
+    if (r.filingStatus !== 'TO_REVIEW') continue;
+    const day = (r.date ?? r.receivedOn) as IsoDate;
+    if (isIsoDate(day) && (oldest === null || day < oldest)) oldest = day;
+  }
+  if (oldest === null) return bounds;
+  const from = addDays(oldest, -RECEIPT_WINDOW_DAYS);
+  if (from >= bounds.expensesFrom) return bounds;
+  return { ...bounds, expensesFrom: from, conversionsFrom: addDays(from, -3) };
+}
+
 /** The pure snapshot from the rows (no FX yet): exported so the fixtures and the real-data check build it the same way. */
 export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>): Snapshot {
   const receipts = rows.receipts.map(snapReceipt);
@@ -119,7 +139,10 @@ export interface LoadedSnapshot {
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
 export async function loadSnapshot(store: Pick<LedgerStore, 'booksCheck'>, organization: Organization, now: Date, fx: FxHistoryDeps | null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
-  const [rows, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, boundsFor(today, now)), store.booksCheck.dismissals(organization.id)]);
+  const bounds = boundsFor(today, now);
+  const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
+  const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
+  const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
   const snapshot = snapshotFromRows(organization, rows, today, dismissals);
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
