@@ -8173,7 +8173,7 @@ export interface PayrollRepository {
    * The upload is in: the file READY (pinned to `generation`), the item's earlier file soft-deleted, the item UPLOADED
    * with this file, the audit rows written; one transaction. Repeating it for the item's current file changes nothing.
    */
-  completeItemFile(input: { organizationId: string; employeeId: string; itemKey: string; fileId: string; generation: string | null; userId: string | null; at: Date; audit: AuditEventInput[] }): Promise<{ kind: 'ok'; item: EmployeeChecklistItemRecord; file: PayrollFileRecord } | { kind: 'not_found' }>;
+  completeItemFile(input: { organizationId: string; employeeId: string; itemKey: string; fileId: string; generation: string | null; userId: string | null; at: Date; audit: AuditEventInput[]; /** MUT-993: the upload link the file came through: its count and last use, in the same transaction. */ linkId?: string }): Promise<{ kind: 'ok'; item: EmployeeChecklistItemRecord; file: PayrollFileRecord } | { kind: 'not_found' }>;
   /** Files of the profile's employees that are not deleted (the purge's object list and tests). */
   listFiles(organizationId: string, employeeId: string): Promise<PayrollFileRecord[]>;
   /**
@@ -8181,4 +8181,30 @@ export interface PayrollRepository {
    * row for this employee since `dayStart` (once per user, employee and UTC day). True when it wrote.
    */
   recordIdView(input: { organizationId: string; employeeId: string; userId: string; dayStart: Date; at: Date; audit: AuditEventInput }): Promise<boolean>;
+  /**
+   * MUT-993: a new upload link for a live employee. In one transaction: every link of the employee not yet revoked is
+   * revoked (each with `revokedAudit`, its entityId filled with that link's id), the new one inserted, `audit` written
+   * (entityId filled with the new link's id). `not_found` when the employee isn't live.
+   */
+  createUploadLink(input: { id: string; organizationId: string; employeeId: string; tokenDigest: string; expiresAt: Date; createdByUserId: string; at: Date; audit: AuditEventInput[]; revokedAudit: AuditEventInput }): Promise<{ kind: 'ok'; link: EmployeeUploadLinkRecord } | { kind: 'not_found' }>;
+  /** Revokes the employee's links not yet revoked, each with `revokedAudit` (entityId filled). The number revoked. */
+  revokeUploadLinks(input: { organizationId: string; employeeId: string; at: Date; revokedAudit: AuditEventInput }): Promise<number>;
+  /** The employee's link not yet revoked (it may have expired), or null. */
+  currentUploadLink(organizationId: string, employeeId: string): Promise<EmployeeUploadLinkRecord | null>;
+  /** The link a token's digest names, whatever its state (the caller decides; one answer for every refusal). */
+  findUploadLinkByDigest(tokenDigest: string): Promise<EmployeeUploadLinkRecord | null>;
+}
+
+/** MUT-993 (ADR-396): an employee's upload link. The token itself is never stored. */
+export interface EmployeeUploadLinkRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  tokenDigest: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  uploadsCount: number;
+  lastUsedAt: Date | null;
 }

@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { auditRows } from './prisma.js';
-import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository } from './ports.js';
+import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository } from './ports.js';
 
 /**
  * MUT-992 (epic MUT-989, ADR-395, ADR-396): payroll on Postgres. Employees and their checklist items in their own tables;
@@ -67,6 +67,17 @@ function toFile(row: FileRow): PayrollFileRecord {
 
 /** Only rows payroll owns: a payroll kind and an employee. */
 const PAYROLL_FILE = { kind: { in: [...PAYROLL_FILE_KINDS] }, employeeId: { not: null } } satisfies Prisma.AttachmentWhereInput;
+
+const toLink = (row: EmployeeUploadLinkRecord): EmployeeUploadLinkRecord => ({ ...row });
+
+/** Revokes the employee's links not yet revoked, one audit row each. */
+async function revokeLinks(tx: Tx, organizationId: string, employeeId: string, at: Date, revokedAudit: AuditEventInput): Promise<number> {
+  const live = await tx.employeeUploadLink.findMany({ where: { organizationId, employeeId, revokedAt: null }, select: { id: true } });
+  if (live.length === 0) return 0;
+  await tx.employeeUploadLink.updateMany({ where: { id: { in: live.map((l) => l.id) }, revokedAt: null }, data: { revokedAt: at } });
+  await tx.auditEvent.createMany({ data: auditData(live.map((l) => ({ ...revokedAudit, entityId: l.id })), at) });
+  return live.length;
+}
 
 async function addMissingItems(tx: Tx, organizationId: string, employeeId: string, items: readonly NewChecklistItem[]): Promise<void> {
   if (items.length === 0) return;
@@ -190,12 +201,36 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
           await tx.attachment.updateMany({ where: { id: item.attachmentId, organizationId: input.organizationId, deletedAt: null }, data: { deletedAt: input.at } });
         }
         const updated = await tx.employeeChecklistItem.update({ where: { id: item.id }, data: { attachmentId: file.id, status: 'UPLOADED', statusByUserId: input.userId, statusAt: input.at } });
+        if (input.linkId) await tx.employeeUploadLink.updateMany({ where: { id: input.linkId, employeeId: input.employeeId }, data: { uploadsCount: { increment: 1 }, lastUsedAt: input.at } });
         if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditData(input.audit, input.at) });
         return { kind: 'ok' as const, item: toItem(updated), file: toFile(await tx.attachment.findUniqueOrThrow({ where: { id: file.id } })) };
       }),
 
     listFiles: async (organizationId, employeeId) =>
       (await client().attachment.findMany({ where: { organizationId, employeeId, deletedAt: null, kind: { in: [...PAYROLL_FILE_KINDS] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toFile),
+
+    createUploadLink: async (input) =>
+      client().$transaction(async (tx) => {
+        // The employee's row, locked: two creates for one employee queue here, so the partial unique index never trips.
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+        if (locked.length === 0) return { kind: 'not_found' as const };
+        await revokeLinks(tx, input.organizationId, input.employeeId, input.at, input.revokedAudit);
+        const link = await tx.employeeUploadLink.create({ data: { id: input.id, organizationId: input.organizationId, employeeId: input.employeeId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, createdByUserId: input.createdByUserId, createdAt: input.at } });
+        if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditData(input.audit.map((row) => ({ ...row, entityId: row.entityId ?? link.id })), input.at) });
+        return { kind: 'ok' as const, link: toLink(link) };
+      }),
+
+    revokeUploadLinks: async (input) => client().$transaction((tx) => revokeLinks(tx, input.organizationId, input.employeeId, input.at, input.revokedAudit)),
+
+    currentUploadLink: async (organizationId, employeeId) => {
+      const row = await client().employeeUploadLink.findFirst({ where: { organizationId, employeeId, revokedAt: null } });
+      return row ? toLink(row) : null;
+    },
+
+    findUploadLinkByDigest: async (tokenDigest) => {
+      const row = await client().employeeUploadLink.findUnique({ where: { tokenDigest } });
+      return row ? toLink(row) : null;
+    },
 
     recordIdView: async (input) => {
       const seen = await client().auditEvent.findFirst({

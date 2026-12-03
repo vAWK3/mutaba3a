@@ -23,6 +23,7 @@ import type { PayrollActor } from './access.js';
 import { checkPayrollFile, PAYROLL_DOWNLOAD_TTL_SECONDS, payrollStorageKey } from './files.js';
 import { parseIdNumber, type IdNumberType, type IdNumberVault } from './id-number.js';
 import { currentTemplate, itemsToCopy, templateItemOf } from './templates/index.js';
+import { newUploadToken, uploadLinkExpiry, uploadTokenDigest } from './links.js';
 
 /**
  * MUT-992 (epic MUT-989, ADR-395, ADR-396): the one payroll service both doors call, so the owner and the accountant can
@@ -53,6 +54,8 @@ export interface PayrollServiceOptions {
   uploadTtlSeconds: number;
   /** MUT-56: false only where no scanner exists (never the hosted server). */
   scanning: boolean;
+  /** MUT-993: the session pepper, which keys an upload token's digest. */
+  pepper: string;
 }
 
 export type EmployeeStatus = 'ACTIVE' | 'LEFT';
@@ -147,12 +150,14 @@ export class PayrollService {
   /** The employee with their items and files; `idNumber` only when `withIdNumber` (the audited single read). */
   async detail(req: PayrollRequest, employee: EmployeeRecord, withIdNumber: boolean) {
     const organizationId = req.actor.organization.id;
-    const [items, files] = await Promise.all([this.store.payroll.listItems(organizationId, employee.id), this.store.payroll.listFiles(organizationId, employee.id)]);
+    const [items, files, link] = await Promise.all([this.store.payroll.listItems(organizationId, employee.id), this.store.payroll.listFiles(organizationId, employee.id), this.store.payroll.currentUploadLink(organizationId, employee.id)]);
     const byId = new Map(files.map((f) => [f.id, f]));
     const opened = withIdNumber ? this.options.vault.open(employee.idNumberSealed) : null;
     return {
       ...employeeFields(employee, this.today(req)),
       idNumber: opened,
+      // MUT-993: the live link (never its token), or null.
+      uploadLink: link ? { createdAt: link.createdAt.toISOString(), expiresAt: link.expiresAt.toISOString(), expired: link.expiresAt.getTime() <= req.now.getTime(), uploadsCount: link.uploadsCount, lastUsedAt: link.lastUsedAt?.toISOString() ?? null, createdByUserId: link.createdByUserId } : null,
       items: items.map((item) => itemView(employee, item, item.attachmentId ? (byId.get(item.attachmentId) ?? null) : null)),
     };
   }
@@ -313,6 +318,35 @@ export class PayrollService {
     const signed = await storage.signDownload(file.storageKey, { filename: file.filename, mimeType: file.mimeType, ttlSeconds: PAYROLL_DOWNLOAD_TTL_SECONDS, now: req.now, disposition, generation: file.objectGeneration ?? null });
     await this.store.audit.append(this.audit(req, disposition === 'inline' ? 'payroll.document.viewed' : 'payroll.document.downloaded', 'employee_document', file.id, { employeeId: employee.id, itemKey }));
     return { url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: file.filename, mimeType: file.mimeType };
+  }
+
+  /**
+   * MUT-993: a new upload link for the employee (the previous one revoked in the same transaction). The token is in this
+   * answer only; the store keeps its digest.
+   */
+  async createLink(req: PayrollRequest, employeeId: string): Promise<{ token: string; expiresAt: string }> {
+    const employee = await this.employeeOf(req, employeeId);
+    const token = newUploadToken();
+    const id = randomUUID();
+    const result = await this.store.payroll.createUploadLink({
+      id,
+      organizationId: req.actor.organization.id,
+      employeeId: employee.id,
+      tokenDigest: uploadTokenDigest(this.options.pepper, token),
+      expiresAt: uploadLinkExpiry(req.now),
+      createdByUserId: req.actor.userId,
+      at: req.now,
+      audit: [this.audit(req, 'payroll.link.created', 'employee_upload_link', id, { employeeId: employee.id })],
+      revokedAudit: this.audit(req, 'payroll.link.revoked', 'employee_upload_link', null, { employeeId: employee.id, reason: 'replaced' }),
+    });
+    if (result.kind !== 'ok') throw notFound();
+    return { token, expiresAt: result.link.expiresAt.toISOString() };
+  }
+
+  /** MUT-993: revoke the employee's live link; a repeat (or none) changes nothing. */
+  async revokeLink(req: PayrollRequest, employeeId: string): Promise<void> {
+    const employee = await this.employeeOf(req, employeeId);
+    await this.store.payroll.revokeUploadLinks({ organizationId: req.actor.organization.id, employeeId: employee.id, at: req.now, revokedAudit: this.audit(req, 'payroll.link.revoked', 'employee_upload_link', null, { employeeId: employee.id, reason: 'revoked' }) });
   }
 
   /** ADR-281: the `employees` stock limit (active employees per business), read live like `businesses`. */
