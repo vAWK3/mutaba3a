@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:worker": "node --test infrastructure/frontdoor/worker/inbound-mail.test.mjs",
     "test:db": "MUTABA3A_TEST_DATABASE_URL=${MUTABA3A_TEST_DATABASE_URL:-postgresql://mutaba3a:mutaba3a@localhost:54329/mutaba3a_test} vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",

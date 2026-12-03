@@ -1,0 +1,246 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import type { ResolveTxt } from '../email/inbound/auth.js';
+import { INBOUND_HEADERS, messageIdHashOf, signEnvelope } from '../email/inbound/envelope.js';
+import { inboundQuarantineKey } from '../email/inbound/outcomes.js';
+import type { MemoryLedgerStore } from '../repositories/memory.js';
+import { InlineInboundDispatcher, INBOUND_WEBHOOK_PATH } from '../routes/receipt-email-inbound.js';
+import type { EmailReceiptsConfig } from '../routes/receipt-email.js';
+import { expireHeldEmails, releaseHeldEmails, type InboundPipelineDeps } from '../email/inbound/pipeline.js';
+import { subjectKeyOf } from '../usage/subject.js';
+import pino from 'pino';
+import { ADMIN, get, harness, json, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+
+/**
+ * MUT-1073 (epic MUT-1067, ADR-381): the intake end to end on the memory store, through the webhook, the inline task
+ * and Recent emails. Mail is the spike's synthetic fixtures (DKIM keys pinned by their dns.json); `manual-gmail` is
+ * Alice forwarding a body-only email to receipts@ under her gmail.com signature.
+ */
+
+const SECRET = 'inbound-hmac-secret-for-tests';
+const ON: EmailReceiptsConfig = { on: true, allPaid: true };
+const here = dirname(fileURLToPath(import.meta.url));
+const FIXTURES = join(here, '../email/inbound/__tests__/fixtures-synthetic');
+const dns = JSON.parse(readFileSync(join(FIXTURES, 'dns.json'), 'utf8')) as Record<string, string>;
+const resolveTxt: ResolveTxt = async (name) => {
+  const v = dns[name];
+  if (v === undefined) throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+  return [[v]];
+};
+const fixture = (name: string) => readFileSync(join(FIXTURES, `${name}.eml`));
+const PDF = Buffer.from('%PDF-1.7\n% rendered body\n'.padEnd(4_000, 'x'));
+
+function setup(config: EmailReceiptsConfig = ON) {
+  const storage = new MemoryAttachmentStorage();
+  const dispatcher = new InlineInboundDispatcher();
+  const h = harness({ emailReceipts: config, attachments: storage, inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt, plansLink: 'https://portal.example.test/plans', renderBody: async () => PDF } });
+  return { h, storage, dispatcher, store: h.store as MemoryLedgerStore };
+}
+
+async function signedIn(h: Harness, tier: 'SOLO' | 'BUSINESS' | 'FIRM' | null = 'SOLO') {
+  const p = await person(h);
+  let grantId: string | null = null;
+  if (tier) {
+    const res = await h.app.request('/admin/v1/billing/grants', json({ userId: p.id, tier, reason: 'MUT-1073 test' }, ADMIN));
+    expect(res.status).toBe(201);
+    grantId = (await read(res)).id;
+  }
+  const token = await passwordSignIn(h, p.email, p.password);
+  const [membership] = await h.store.memberships.listByUser(p.id);
+  return { ...p, token, grantId, organizationId: membership!.organizationId };
+}
+
+/** Adds and confirms `email` as the person's sender (MUT-1072's routes and its mailed link). */
+async function verifiedSender(h: Harness, p: { token: string; organizationId: string }, email: string) {
+  const res = await h.app.request('/v1/receipt-email/senders', json({ email, profileId: p.organizationId }, withSession(p.token, { ...SAME_ORIGIN, 'Idempotency-Key': randomUUID() })));
+  expect(res.status).toBe(201);
+  const token = h.outbox.list({ to: email }).at(-1)?.text.match(/verify-sender#t=([A-Za-z0-9_-]+)/)?.[1];
+  expect((await h.app.request('/v1/receipt-email/verify', json({ token }, SAME_ORIGIN))).status).toBe(200);
+}
+
+function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string }, tamper: Partial<Record<keyof typeof INBOUND_HEADERS, string>> = {}) {
+  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@mtb3a.com', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
+  const headers: Record<string, string> = {
+    'content-type': 'message/rfc822',
+    [INBOUND_HEADERS.ts]: env.ts,
+    [INBOUND_HEADERS.from]: env.from,
+    [INBOUND_HEADERS.to]: env.to,
+    [INBOUND_HEADERS.size]: env.size,
+    [INBOUND_HEADERS.messageIdHash]: env.messageIdHash,
+    [INBOUND_HEADERS.signature]: signEnvelope(SECRET, env),
+  };
+  for (const [k, v] of Object.entries(tamper)) headers[INBOUND_HEADERS[k as keyof typeof INBOUND_HEADERS]] = v;
+  return h.app.request(INBOUND_WEBHOOK_PATH, { method: 'POST', headers, body: raw });
+}
+
+/** The pipeline's dependencies for the jobs called directly (the release and the expiry). */
+function pipelineDeps(h: Harness, storage: MemoryAttachmentStorage): InboundPipelineDeps {
+  return { store: h.store, storage, resolveTxt, config: ON, accountantAccess: false, autoForward: false, reading: null, mailer: null, plansLink: 'https://portal.example.test/plans', logger: pino({ level: 'silent' }), reportError: () => undefined, now: () => h.clock.now, renderBody: async () => PDF };
+}
+
+const arrivals = async (h: Harness, token: string): Promise<Loose[]> => (await read(await get(h, '/v1/receipt-email/arrivals', token))).arrivals;
+const emailReceipts = (store: MemoryLedgerStore) => (store as unknown as { expReceipts: Map<string, { source?: string; inboundEmailId?: string | null; filingStatus: string; status: string }> }).expReceipts;
+
+describe('MUT-1073 the webhook', () => {
+  it('a bad signature is 401 and stores nothing', async () => {
+    const { h, storage } = setup();
+    const res = await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' }, { signature: 'A'.repeat(43) });
+    expect(res.status).toBe(401);
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it('a changed envelope, a stale timestamp or a body of another size is 401', async () => {
+    const { h, storage } = setup();
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' }, { from: 'mallory@gmail.com' })).status).toBe(401);
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' }, { size: '12' })).status).toBe(401);
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' }, { ts: String(h.clock.now.getTime() - 6 * 60_000) })).status).toBe(401);
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it('404 while EMAIL_RECEIPTS is off', async () => {
+    const { h } = setup({ on: false, allPaid: false });
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' })).status).toBe(404);
+  });
+});
+
+describe('MUT-1073 filing', () => {
+  it('a verified sender\'s forward lands in To review with source EMAIL, and shows in Recent emails', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' })).status).toBe(202);
+    await dispatcher.drain();
+    const receipts = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL');
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]).toMatchObject({ filingStatus: 'TO_REVIEW', status: 'READY' });
+    const list = await arrivals(h, p.token);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ outcome: 'to_review', mode: 'manual', profileId: p.organizationId });
+    expect(list[0]!.receiptIds).toHaveLength(1);
+    // The quarantine copy is gone; the original is kept under the profile.
+    expect([...storage.objects.keys()].some((k) => k.startsWith('inbound/quarantine/'))).toBe(false);
+    expect([...storage.objects.keys()].some((k) => k.startsWith(`org/${p.organizationId}/inbound-emails/`))).toBe(true);
+  });
+
+  it('forwarding the same email twice files once (same bytes: DUPLICATE)', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    expect((await arrivals(h, p.token)).map((a) => a.outcome).sort()).toEqual(['duplicate', 'to_review']);
+  });
+
+  it('an unknown sender, a spoof and a re-sent old signed mail store nothing at all', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'bob@outlook.com');
+    await deliver(h, fixture('manual-unverified-sender'), { from: 'carol@gmail.com' });
+    await deliver(h, fixture('forged-from-no-dkim'), { from: 'alice@gmail.com' });
+    await deliver(h, fixture('replayed-dkim-mail-from-alice'), { from: 'mallory@evil.example' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.inboundEmails.listForUser(p.id, 20)).toHaveLength(0);
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it('Starter: nothing stored, one notice that month however many arrive', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await signedIn(h, 'SOLO');
+    await verifiedSender(h, p, 'alice@gmail.com');
+    // The plan lapses after the address was confirmed: the payer is on no paid plan now.
+    expect((await h.app.request(`/admin/v1/billing/grants/${p.grantId}`, { method: 'DELETE', headers: ADMIN })).status).toBe(200);
+    const before = h.outbox.list({ to: p.email }).length;
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect(await store.inboundEmails.listForUser(p.id, 20)).toHaveLength(0);
+    const notices = h.outbox.list({ to: p.email }).slice(before);
+    // The account's language (Arabic first): copy deck §9.5.
+    expect(notices.map((m) => m.subject)).toEqual(['الإيصالات بالبريد في برامج الاشتراك المدفوعة']);
+  });
+});
+
+describe('MUT-1073 the cap, held mail and its release', () => {
+  it('over the cap the email is held (nothing filed); the 1st files it; a second run files nothing more', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    // Fill this month's 50 for the payer, as 50 earlier emailed receipts would have.
+    const organization = (await store.organizations.getById(p.organizationId))!;
+    for (let i = 0; i < 50; i++) {
+      store.usage.recordNow({ subjectKey: subjectKeyOf(organization), plan: 'solo', door: 'JOB', actorUserId: p.id, occurredAt: h.clock.now, month: '2026-10', organizationId: p.organizationId, kind: 'EMAIL_RECEIPT', detail: 'MANUAL', entityKey: randomUUID() }, null);
+    }
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    const held = await arrivals(h, p.token);
+    expect(held[0]).toMatchObject({ outcome: 'held', releasesOn: '2026-11-01' });
+    // One cap notice to the payer.
+    expect(h.outbox.list({ to: p.email }).filter((m) => m.subject.startsWith('اكتمل حدّ الإيصالات بالبريد')).length).toBe(1);
+
+    // November: the month turned; the daily upkeep's release files it, oldest first, and a second run files nothing more.
+    h.clock.now = new Date('2026-11-01T06:00:00Z');
+    const deps = pipelineDeps(h, storage);
+    expect(await releaseHeldEmails(deps)).toMatchObject({ filed: 1, stillHeld: 0 });
+    expect(await releaseHeldEmails(deps)).toMatchObject({ filed: 0 });
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    // (the session has expired by now: read the row itself)
+    expect((await store.inboundEmails.listForUser(p.id, 1))[0]).toMatchObject({ outcome: 'FILED', heldUntil: null });
+  });
+
+  it('a hold past 31 days expires and its .eml is deleted', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    const organization = (await store.organizations.getById(p.organizationId))!;
+    for (let i = 0; i < 50; i++) {
+      store.usage.recordNow({ subjectKey: subjectKeyOf(organization), plan: 'solo', door: 'JOB', actorUserId: p.id, occurredAt: h.clock.now, month: '2026-10', organizationId: p.organizationId, kind: 'EMAIL_RECEIPT', detail: 'MANUAL', entityKey: randomUUID() }, null);
+    }
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    h.clock.now = new Date(h.clock.now.getTime() + 32 * 86_400_000);
+    expect(await expireHeldEmails(pipelineDeps(h, storage))).toBe(1);
+    expect((await store.inboundEmails.listForUser(p.id, 1))[0]).toMatchObject({ outcome: 'EXPIRED', rawStorageKey: null });
+    expect([...storage.objects.keys()].some((k) => k.includes('/inbound-emails/'))).toBe(false);
+  });
+});
+
+describe('MUT-1073 the store\'s file transaction', () => {
+  it('two emails at cap − 1 file exactly one; a retry of the filed one writes nothing', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    const organization = (await store.organizations.getById(p.organizationId))!;
+    const subjectKey = subjectKeyOf(organization);
+    const rows = await Promise.all(
+      [0, 1].map(async () => {
+        const id = randomUUID();
+        await store.inboundEmails.start({ id, userId: p.id, organizationId: p.organizationId, senderId: null, messageIdHash: messageIdHashOf(id), dedupe: true, subjectKey, outcome: 'RECEIVED', mode: 'MANUAL', subject: null, originalDate: null, ignoredCount: 0, rawStorageKey: null, receivedAt: h.clock.now }, h.clock.now);
+        return id;
+      }),
+    );
+    const usage = { subjectKey, plan: 'solo' as const, door: 'JOB' as const, actorUserId: p.id };
+    const fileOne = (inboundEmailId: string) =>
+      store.inboundEmails.file(
+        { inboundEmailId, organizationId: p.organizationId, uploadedByUserId: p.id, receivedOn: '2026-10-27', receipts: [{ id: randomUUID(), filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: 'k', contentSha256: randomUUID().replace(/-/g, '').padEnd(64, '0') }], read: null, usage, usageDetail: 'MANUAL', cap: 1, from: ['RECEIVED'], requestId: null },
+        h.clock.now,
+      );
+    const results = await Promise.all(rows.map(fileOne));
+    expect(results.map((r) => r.kind).sort()).toEqual(['cap_reached', 'filed']);
+    const filedId = rows[results.findIndex((r) => r.kind === 'filed')]!;
+    expect((await fileOne(filedId)).kind).toBe('not_open');
+  });
+});
+
+describe('MUT-1073 quarantine', () => {
+  it('names the quarantine object by the id the task carries', () => {
+    expect(inboundQuarantineKey('abc')).toBe('inbound/quarantine/abc.eml');
+  });
+});

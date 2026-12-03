@@ -1,0 +1,9 @@
+SYNTHETIC fixtures for MUT-1073, made by the MUT-1068 spike's generator (`.claude/designs/mut-1067/spike-1068/`,
+`node run.mjs --write-fixtures <dir>`). Not real mail: every signature was made with keys generated when the set was
+written, published only through `dns.json`. `*.envelope.json` holds the Worker's envelope and the expected outcome.
+
+Regenerated for MUT-1073 with one fix to the generator: it signs and writes the message's UTF-8 BYTES (the spike's set
+signed Hebrew/Arabic headers as truncated UTF-16 code units, so a byte-exact DKIM check failed `manual-custom-domain`
+and the ar confirmation). `rfc8463-a3.eml` is RFC 8463 §A.3's independent vector.
+
+Real anonymised samples (spike-1068.md §7) go to `server/test/fixtures/inbound/` and replace these before MUT-1073 merges.

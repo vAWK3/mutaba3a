@@ -114,6 +114,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).
   'receipt-sender-verify': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1073: the cap notice and the paid-plans notice; existing art only (the epic's header is MUT-1071's brief).
+  'receipt-email-cap-reached': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'receipt-email-no-plan': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

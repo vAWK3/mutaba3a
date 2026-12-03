@@ -55,6 +55,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
   'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: LINK, hours: 72 },
+  'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
+  'receipt-email-no-plan': { plansLink: LINK },
 };
 
 describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {

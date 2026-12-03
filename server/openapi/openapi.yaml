@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.245.0-mut1072
+  version: 1.246.0-mut1073
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14885,9 +14885,63 @@ components:
           enum:
             - ocr
             - ai
-          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
+            - hash
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.241.0-mut1092); absent or 'ocr' the OCR read."
       required:
         - receiptId
+    InboundEmailAccepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+          enum:
+            - true
+      required:
+        - accepted
+    InboundEmailJobResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - done
+            - none
+            - off
+        outcome:
+          type: string
+      required:
+        - status
+      description: "done: the email reached an end state (`outcome`, lower-case). none: nothing stored under that id (already handled). off: the intake is not configured. retry (503): try again."
+    InboundEmailJobRequest:
+      type: object
+      properties:
+        inboundId:
+          type: string
+          format: uuid
+      required:
+        - inboundId
+    InboundEmailMaintenanceResult:
+      type: object
+      properties:
+        filed:
+          type: integer
+        stillHeld:
+          type: integer
+        expired:
+          type: integer
+        duplicates:
+          type: integer
+        retried:
+          type: integer
+        rowsDeleted:
+          type: integer
+      required:
+        - filed
+        - stillHeld
+        - expired
+        - duplicates
+        - retried
+        - rowsDeleted
     StatementRead:
       type: object
       properties:
@@ -20101,6 +20155,68 @@ components:
         - isAccountEmail
         - mine
         - addedBy
+    ReceiptEmailArrivals:
+      type: object
+      properties:
+        arrivals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptEmailArrival"
+      required:
+        - arrivals
+    ReceiptEmailArrival:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        subject:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          enum:
+            - to_review
+            - duplicate
+            - held
+            - hold_ended
+            - no_receipt
+            - not_a_purchase
+            - processing
+        mode:
+          type: string
+          enum:
+            - manual
+            - auto
+        profileId:
+          type: string
+          format: uuid
+        receiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        ignored:
+          type: integer
+          minimum: 0
+        releasesOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - id
+        - receivedAt
+        - subject
+        - outcome
+        - mode
+        - profileId
+        - receiptIds
+        - ignored
+        - releasesOn
     AddReceiptEmailSenderRequest:
       type: object
       properties:
@@ -36932,6 +37048,112 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/ReceiptReadJobResult"
                   - $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/email/inbound:
+    post:
+      tags:
+        - Email
+      summary: Inbound mail for receipts@mtb3a.com, from the Cloudflare Email Worker (MUT-1073)
+      description: "Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.246.0-mut1073."
+      security: []
+      responses:
+        "202":
+          description: Stored and queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundEmailAccepted"
+        "401":
+          description: INVALID_WEBHOOK_SIGNATURE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Receipts by email is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many failed signatures from this address; `Retry-After` says when to try again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Not configured (secret, storage or queue); the Worker answers the sending server with a temporary failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/email/inbound:
+    post:
+      tags:
+        - Email
+      summary: File one stored inbound email (Cloud Tasks) (MUT-1073)
+      description: Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.246.0-mut1073.
+      security:
+        - googleOidc: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboundEmailJobRequest"
+      responses:
+        "200":
+          description: An end state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundEmailJobResult"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "retry: worth retrying (storage or database); or JOBS_NOT_CONFIGURED"
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/InboundEmailJobResult"
+                  - $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/receipt-email/maintenance:
+    post:
+      tags:
+        - Email
+      summary: "Receipts by email: daily upkeep (MUT-1073)"
+      description: Cloud Scheduler, daily (X-Job-Token). Files held emails oldest first while the payer has room (so they file on the 1st once the month turns), expires holds older than 31 days (their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.246.0-mut1073.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What it did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundEmailMaintenanceResult"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED, or the intake is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/bank-statements/reads:
     post:
       tags:
@@ -43483,6 +43705,50 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Receipts by email is off for you, or `profileId` is not a profile you can reach
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipt-email/arrivals:
+    get:
+      tags:
+        - Receipts
+      summary: "Receipts by email: the emails you forwarded lately (MUT-1073)"
+      description: "Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn't verified is never kept, so it never shows here. Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.246.0-mut1073."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            description: At most 20 (the default).
+          required: false
+          description: At most 20 (the default).
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: Recent emails
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptEmailArrivals"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Receipts by email is off for you
           content:
             application/json:
               schema:

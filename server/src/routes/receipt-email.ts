@@ -24,11 +24,13 @@ import {
   senderVerifyUrl,
   senderViewOf,
 } from '../receipt-email/senders.js';
-import type { LedgerStore, Organization, ReceiptEmailSenderRecord, UserRecord } from '../repositories/ports.js';
+import type { InboundEmailOutcome, InboundEmailRecord, LedgerStore, Organization, ReceiptEmailSenderRecord, UserRecord } from '../repositories/ports.js';
 import {
   AddReceiptEmailSenderRequestSchema,
   ErrorEnvelopeSchema,
   PatchReceiptEmailSenderRequestSchema,
+  ReceiptEmailArrivalsQuerySchema,
+  ReceiptEmailArrivalsSchema,
   ReceiptEmailQuerySchema,
   ReceiptEmailSchema,
   ReceiptEmailSenderParamSchema,
@@ -52,6 +54,7 @@ import { PERSON } from './security.js';
  *   PATCH  /v1/receipt-email/senders/{id}             point it at another profile
  *   DELETE /v1/receipt-email/senders/{id}             remove it (never the account email)
  *   POST   /v1/receipt-email/verify                   public: the link's token (from its #fragment), confirms in one tap
+ *   GET    /v1/receipt-email/arrivals                 MUT-1073: Recent emails, what each forward added
  *
  * EMAIL_RECEIPTS off: every route answers 404 (the dark-launch table). On: a person needs the operator's
  * `email_receipts` feature (stage 2) unless EMAIL_RECEIPTS_ALL_PAID (stage 3), else 404. Adding needs a paid plan on
@@ -68,6 +71,8 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'PATCH /v1/receipt-email/senders/:senderId',
   'DELETE /v1/receipt-email/senders/:senderId',
   'POST /v1/receipt-email/verify',
+  // MUT-1073: Recent emails.
+  'GET /v1/receipt-email/arrivals',
 ]);
 export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/receipt-email',
@@ -75,6 +80,7 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'POST /v1/receipt-email/senders/:senderId/resend',
   'PATCH /v1/receipt-email/senders/:senderId',
   'DELETE /v1/receipt-email/senders/:senderId',
+  'GET /v1/receipt-email/arrivals',
 ]);
 
 /** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
@@ -88,6 +94,37 @@ export interface EmailReceiptsConfig {
 }
 
 export const EMAIL_RECEIPTS_OFF: EmailReceiptsConfig = { on: false, allPaid: false };
+
+/** MUT-1073: Recent emails shows at most this many (outcomes.ts ARRIVALS_LIMIT, kept here so the route imports no pipeline). */
+const ARRIVALS_LIMIT = 20;
+
+const ARRIVAL_OUTCOME: Record<InboundEmailOutcome, 'to_review' | 'duplicate' | 'held' | 'hold_ended' | 'no_receipt' | 'not_a_purchase' | 'processing'> = {
+  RECEIVED: 'processing',
+  FILED: 'to_review',
+  DUPLICATE: 'duplicate',
+  OVER_CAP: 'held',
+  EXPIRED: 'hold_ended',
+  NO_RECEIPT: 'no_receipt',
+  NOT_A_PURCHASE: 'not_a_purchase',
+  // MUT-1088 shows these in GET /v1/receipt-email `gmailConfirmations`, never as an arrival with receipts.
+  GMAIL_CONFIRMATION: 'no_receipt',
+};
+
+/** "Filed" is never shown: in the app it means approved (plan amendment); a filed email reads "To review". */
+export function arrivalView(row: InboundEmailRecord, receiptIds: string[], releasesOn: string) {
+  const outcome = ARRIVAL_OUTCOME[row.outcome];
+  return {
+    id: row.id,
+    receivedAt: row.receivedAt.toISOString(),
+    subject: row.subject,
+    outcome,
+    mode: row.mode === 'AUTO' ? ('auto' as const) : ('manual' as const),
+    profileId: row.organizationId,
+    receiptIds,
+    ignored: row.ignoredCount,
+    releasesOn: outcome === 'held' ? releasesOn : null,
+  };
+}
 
 export interface ReceiptEmailRouteOptions {
   store: LedgerStore;
@@ -278,11 +315,43 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
           available: EMAIL_RECEIPT_PLANS.has(facts.plan),
           month: { used: facts.used, cap: facts.cap, resetsOn: resetsOn(usageMonthOf(now)) },
           // MUT-1073 fills these from the inbound emails; MUT-1088 the Gmail confirmations.
-          lastReceivedAt: null,
+          // MUT-1073: the person's newest forwarded email.
+          lastReceivedAt: (await store.inboundEmails.listForUser(user.id, 1))[0]?.receivedAt.toISOString() ?? null,
           gmailConfirmations: [],
         },
         200,
       );
+    },
+  );
+
+  // ---- Recent emails (MUT-1073) -------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/receipt-email/arrivals',
+      tags: ['Receipts'],
+      summary: 'Receipts by email: the emails you forwarded lately (MUT-1073)',
+      description:
+        'Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn\'t verified is never kept, so it never shows here. ' +
+        'Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.246.0-mut1073.',
+      security: PERSON,
+      request: { query: ReceiptEmailArrivalsQuerySchema },
+      responses: {
+        200: { description: 'Recent emails', content: { 'application/json': { schema: ReceiptEmailArrivalsSchema } } },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('Receipts by email is off for you'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      await requireDoor(user);
+      const now = c.get('now')();
+      const rows = await store.inboundEmails.listForUser(user.id, c.req.valid('query').limit ?? ARRIVALS_LIMIT);
+      const receiptIds = await store.inboundEmails.receiptIdsOf(rows.map((r) => r.id));
+      const releasesOn = resetsOn(usageMonthOf(now));
+      return c.json({ arrivals: rows.map((r) => arrivalView(r, receiptIds.get(r.id) ?? [], releasesOn)) }, 200);
     },
   );
 

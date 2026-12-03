@@ -12,6 +12,7 @@ import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
 import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { INBOUND_JOB_PATH, InlineInboundDispatcher, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
 import { startServer } from './listen.js';
@@ -217,6 +218,8 @@ const localAttachments =
 // MUT-441: the server's receipt reader. Config has refused SERVER_OCR without OCR_URL, and a deployed one without
 // READ_QUEUE (and READ_QUEUE without API_ORIGIN and READ_INVOKER_SA). A local http sidecar takes no ID token.
 const readAudience = readOidcAudience(config);
+/** MUT-1073: one task per stored email (`<id>-0`), so a retried enqueue for the same mail is dropped by Cloud Tasks. */
+const cloudTasksInbound = (tasks: CloudTasksDispatcher): InboundDispatcher => ({ enqueue: (inboundId) => tasks.enqueue(inboundId, 0) });
 const receiptReading =
   config.SERVER_OCR && config.OCR_URL
     ? {
@@ -285,6 +288,15 @@ const app = createApp({
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
+  // MUT-1073: receipts@mtb3a.com's intake; the task rides the read queue, on its own job route.
+  inboundEmail: {
+    secret: config.INBOUND_HMAC_SECRET ?? null,
+    dispatcher:
+      config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+        ? cloudTasksInbound(new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INBOUND_JOB_PATH, idField: 'inboundId' }))
+        : new InlineInboundDispatcher(),
+    production: config.NODE_ENV === 'production',
+  },
   partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,

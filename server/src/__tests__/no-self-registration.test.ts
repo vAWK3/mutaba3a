@@ -128,6 +128,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-1044's create ask from the phone (a `partnerCode`, DEVICE_SIGNUP on), which mails an address with no account
       // the code that creates it; budgets, the sign-up domain screen and a server-wide mail cap stand in for Turnstile.
       'POST /v1/device-sign-in-codes',
+      // MUT-1073: the Cloudflare Email Worker's raw mail, HMAC-signed; files receipts for verified senders only, creates no account.
+      'POST /v1/email/inbound',
       'POST /v1/email/resend/webhook',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
       'POST /v1/mail-preferences/monthly-summary',
@@ -137,6 +139,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',
+      // MUT-1072: confirming a receipts sender from its mailed link (the token in the body); creates no account.
+      'POST /v1/receipt-email/verify',
       'POST /v1/sessions',
       'POST /v1/sessions/code',
       'POST /v1/sessions/passkey',

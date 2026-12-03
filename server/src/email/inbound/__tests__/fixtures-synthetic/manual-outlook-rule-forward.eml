@@ -1,0 +1,12 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=outlook.com; spf=pass smtp.mailfrom=outlook.com; dmarc=pass header.from=outlook.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=outlook.com; s=selector1; t=1764633600; h=from:to:subject:date:message-id; bh=eWEFVn6BXhVEQ40JUur/eVOBXlP04tpdlcInp5tkJ/4=; b=qkxS8eQcjX2p6Y4fH8T7jTlhsh/ev3DtiAxNjyBtPWxH3YkTWXMne/NUcxNawvcII0dETV9Aa5tVbT/YRQrU/l2tLiCTlpysprejM/fea3f/pTSz03yMAVSzXhHjkRJh8rNd6I+g+n8++u8whP+Pxgx0L0UMxBTt4pttNjrUMezXlYnc4UTvxJ3IGwq5wTOBcbPNgmhtEofOdaktdirwTa1+p/OL5ud3HDNQZj1TawANBashV0kCZndgDn/emM+xa8Vuy+Y63BZk6zaasLhz93ZK+Sq/m6hvFbOqwPmzUA6Vkt/HDXQ5NID+M92qEMLit0avjpNbYwPXHpUKixuJZw==
+From: Bob <bob@outlook.com>
+To: receipts@mtb3a.com
+Subject: FW: Invoice 0042
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <3da4bf8a-014c-43e6-8280-452f1925eeeb@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+________________________________
+From: Supplier <billing@supplier.example>

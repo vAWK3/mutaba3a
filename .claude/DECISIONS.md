@@ -8141,3 +8141,25 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 6. **Flags.** `EMAIL_RECEIPTS` (dark-launch 404), per-account feature `email_receipts` (stage 2), `EMAIL_RECEIPTS_ALL_PAID` (stage 3, also the self-service door `emailReceipts`).
 
 **Alternatives considered:** a unique index on every live row (lets a stranger block an address with an unconfirmed add); hooks in each access path (misses operator and future paths); a separate accountant guard class for sender writes (the rows are the accountant's own, so `sessionOnly` already fits).
+
+## ADR-381: Receipts by Email Arrive Through Cloudflare Email Routing; a Forward Files Only When DMARC Proves the Person Sent It (MUT-1073, spike MUT-1068, epic MUT-1067)
+
+**Date:** 2026-12-03
+**Status:** Accepted (spike-1068.md §8 draft; Basel's hold-over-cap and caps of 2026-12-02). Numbering: ADR-380 is MUT-1072's (merged with it); plan/mut-1055's draft also says "ADR-380" (`.claude/designs/mut-1055/adr-draft.md`) and must take the next free number (382) when MUT-1060 lands.
+
+**Context.** MTB3A only sent mail (Resend, `notify.mtb3a.com`). Receipts by email needs one public address, `receipts@mtb3a.com`, that must never become a channel for spam or fraud, and must never file into someone's books what they didn't send.
+
+**Decisions:**
+1. **Provider:** Cloudflare Email Routing with an Email Worker on the mtb3a.com zone (apex MX, one literal rule, catch-all drop). The Worker (`server/infrastructure/frontdoor/worker/inbound-mail.js`) streams the raw MIME to `POST /v1/email/inbound` with an HMAC-SHA-256 over the envelope (ts, MAIL FROM, RCPT TO, size, Message-ID hash; `INBOUND_HMAC_SECRET`), not the body. The API checks the signature (constant time), `|now − ts| ≤ 5 min` and the bytes read = the signed size before parsing. Resend Receiving is the fallback (not primary: it shares Malafat's send quota). Svix is not used.
+2. **Store first, parse later:** the webhook writes the raw bytes to a quarantine key and answers 202; a Cloud Task (`/jobs/v1/email/inbound`, Google OIDC, the read queue) runs the pipeline. 25 MiB per message (provider), 10 MB per attachment, 10 receipts per email.
+3. **Who sent it (D3):** Cloudflare's FIRST Authentication-Results (authserv-id `mx.cloudflare.net`) only; SPF is its verdict; DKIM, DMARC and ARC are recomputed by us and DMARC must pass in both. **Manual:** one From, aligned DMARC pass, a sender `liveSenderFor` returns (VERIFIED, owner can still write: ADR-380), and the aligned DKIM signature covers To/Cc naming receipts@ (blocks re-sending an old signed mail; a Bcc-only forward doesn't file). **Gmail auto-forward** (`+caf_` envelope, SPF pass for that domain, ARC sealed by google.com) is coded but off until MUT-1088; **Outlook Redirect, iCloud** and other unsigned forwarders are dropped (`AUTO_UNATTRIBUTABLE`).
+4. **Nothing is stored for mail no live sender sent** (unknown, spoofed, unattributable, Starter/no plan): no row, no .eml, a log count only. We never reply to or bounce accepted mail.
+5. **Once:** a profile holds a Message-ID once (`inbound_emails (organizationId, dedupeKey)` unique); the same bytes already in the profile within 90 days (`contentSha256`, MUT-1092) make a forward DUPLICATE. Receipts, their EMAIL_RECEIPT usage and the email's FILED state commit in one transaction under the row lock, all or none under the cap: two emails at cap − 1 file exactly one.
+6. **Over the cap: hold, then file** (Basel): OVER_CAP rows keep their .eml up to 31 days; `releaseHeldEmails` files them oldest first up to the cap on the daily upkeep (so on the 1st) and right after a Stripe plan change (an upgrade); past 31 days EXPIRED, .eml deleted. One cap notice and one no-plan notice per payer per month (a MAIL_SENT usage event is the marker). An emailed receipt counts on `EMAIL_RECEIPTS`, never `SCANS`; its AI read counts on `AI_READS` as an upload's does.
+7. **Retention:** the .eml is kept under `org/<profile>/inbound-emails/` while a receipt points to it; outcome-only rows 30 days. Logs carry `receipt_email_received {outcome, mode, attachments, receipts}` only, never an address, subject or body.
+8. **Parsing is in-house for now:** the spike's dependency-free DKIM/ARC/DMARC and a small MIME reader (`server/src/email/inbound/`), passing RFC 8463's vectors and the spike's fixtures, because mailauth/mailparser can't be installed in this build. Its org-domain cut uses a widened suffix list, not the full PSL (tech debt: swap for mailauth's PSL).
+
+**Consequences.** Cloudflare is a sub-processor (privacy text, MUT-1079). Help copy says "Forward to" for Outlook rules and To, not Bcc (MUT-1069). The live samples of spike §7 replace the synthetic fixtures before release. Deploying the route, the Worker and the secret is MUT-1080.
+
+**Alternatives considered:** Resend Receiving (quota shared with Malafat), SES (no AWS footprint), trusting the provider's verdict alone (gmail.com/outlook.com publish `p=none`, so a forged From passes the provider), parsing in the webhook (25 MiB in a request, lost on a crash), refusing over-cap mail (Basel chose hold).
+

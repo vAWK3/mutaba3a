@@ -1483,6 +1483,56 @@ const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
   }),
 };
 
+/** MUT-1073 (copy deck §9.4): a forwarded email waits over this month's cap. Hold, never "not filed" (Basel). */
+const receiptEmailCapReached: Copy<'receipt-email-cap-reached'> = {
+  ar: ({ used, cap, month, until, plansLink }) => ({
+    subject: `اكتمل حدّ الإيصالات بالبريد لشهر ${monthName(month, 'ar', true)}`,
+    preheader: `${used} من ${cap}.`,
+    headline: 'اكتمل حدّ هذا الشهر',
+    intro: [[`${used} من ${cap}. ما تُعيد توجيهه الآن ينتظر حتى ${mailDay(until, 'ar')}.`]],
+    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+  }),
+  en: ({ used, cap, month, until, plansLink }) => ({
+    subject: `Receipts by email: ${monthName(month, 'en', true)}'s limit is reached`,
+    preheader: `${used} of ${cap}.`,
+    headline: "This month's limit is reached",
+    intro: [[`${used} of ${cap}. What you forward now waits until ${mailDay(until, 'en')}.`]],
+    action: { label: 'See plans', href: plansLink },
+  }),
+  he: ({ used, cap, month, until, plansLink }) => ({
+    subject: `קבלות במייל: המכסה של ${monthName(month, 'he', true)} נוצלה`,
+    preheader: `${used} מתוך ${cap}.`,
+    headline: 'המכסה החודשית נוצלה',
+    intro: [[`${used} מתוך ${cap}. מה שיועבר עכשיו ימתין עד ${mailDay(until, 'he')}.`]],
+    action: { label: 'צפייה במסלולים', href: plansLink },
+  }),
+};
+
+/** MUT-1073 (copy deck §9.5): a forwarded email from an account with no paid plan. */
+const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
+  ar: ({ plansLink }) => ({
+    subject: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
+    preheader: 'لم تُضَف الرسالة التي أعدت توجيهها.',
+    headline: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة',
+    intro: [['لم تُضَف الرسالة التي أعدت توجيهها.']],
+    action: { label: 'اطّلع على برامج الاشتراك', href: plansLink },
+  }),
+  en: ({ plansLink }) => ({
+    subject: 'Receipts by email is on paid plans',
+    preheader: "The email you forwarded wasn't added.",
+    headline: 'Receipts by email is on paid plans',
+    intro: [["The email you forwarded wasn't added."]],
+    action: { label: 'See plans', href: plansLink },
+  }),
+  he: ({ plansLink }) => ({
+    subject: 'קבלות במייל זמינות במסלולים בתשלום',
+    preheader: 'המייל שהועבר לא נוסף.',
+    headline: 'קבלות במייל זמינות במסלולים בתשלום',
+    intro: [['המייל שהועבר לא נוסף.']],
+    action: { label: 'צפייה במסלולים', href: plansLink },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1515,4 +1565,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'vat-period-client': vatPeriodClient,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
   'receipt-sender-verify': receiptSenderVerify,
+  'receipt-email-cap-reached': receiptEmailCapReached,
+  'receipt-email-no-plan': receiptEmailNoPlan,
 };
