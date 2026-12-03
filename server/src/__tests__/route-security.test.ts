@@ -407,8 +407,15 @@ const MEMBER_OPERATIONS = [
   'POST /v1/invitations/{invitationId}/decline',
 ];
 
-/** MUT-307 (firm-books §5): approving or rejecting a waiting expense, and the owner's approval switch; a person's only. */
-const FIRM_BOOKS_OPERATIONS = ['POST /v1/expenses/{expenseId}/decision', 'PUT /v1/firm/approval'];
+/** MUT-307 (firm-books §5): approving or rejecting a waiting expense, and the owner's approval switch; MUT-312 the month close. A person's only. */
+const FIRM_BOOKS_OPERATIONS = [
+  'POST /v1/expenses/{expenseId}/decision',
+  'PUT /v1/firm/approval',
+  // MUT-312: the month close.
+  'GET /v1/close',
+  'POST /v1/close',
+  'POST /v1/close/reopen',
+];
 
 /**
  * MUT-593 (ADR-254 §4.2): what Malafat's delegated token may never reach, by path prefix — the person's own

@@ -1477,6 +1477,8 @@ export const HostedProfileSchema = z
     role: MembershipRoleSchema.nullable(),
     /** MUT-307: the firm requires approval of submitters' expenses (team features on and the owner's switch on). Additive since 1.284.0-mut307. */
     requireApproval: z.boolean(),
+    /** MUT-312: every month up to and including this one (YYYY-MM) is closed; null when none. Additive since 1.285.0-mut312. */
+    closedThroughMonth: z.string().nullable(),
     /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
     firmRequestedAt: z.string().datetime().nullable(),
     /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */

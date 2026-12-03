@@ -23235,6 +23235,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)
+         * @description OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile without team features).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The close */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClose"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a firm */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Close a month (MUT-312, OWNER or BOOKKEEPER)
+         * @description Only the month after the last closed one, once it has ended (before the first close: any month that has ended, which closes every month before it too). 409 CONFLICT with details.reason NOT_ENDED or NOT_NEXT otherwise; PENDING_EXPENSES (details.count, details.ids ≤ 50) while an expense in those months waits for approval (DR10); CLOSE_MOVED when another close or a reopen landed meanwhile. Closing the month already closed last answers 200 again. From then on every expense write dated in a closed month answers 409 PERIOD_CLOSED. Audited period.closed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/close/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen the latest closed month with a reason (MUT-312, OWNER only)
+         * @description Only the latest closed month (409 CONFLICT NOT_LATEST otherwise); a reason is required. 403 ROLE_NOT_PERMITTED (details.action close:reopen) for any role but OWNER. Audited period.reopened with the reason.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReopenMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Reopened */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -43272,6 +43453,7 @@ export interface components {
             managedInMalafat: boolean;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
+            closedThroughMonth: string | null;
             /** Format: date-time */
             firmRequestedAt: string | null;
             firmRequestedBy: {
@@ -48709,6 +48891,26 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string | null;
             expired?: boolean;
+        };
+        MonthClose: {
+            closedThrough: string | null;
+            next: string | null;
+            lastEnded: string;
+            pending: {
+                count: number;
+                more: boolean;
+                ids: string[];
+            };
+        };
+        MonthClosed: {
+            closedThrough: string | null;
+        };
+        CloseMonthRequest: {
+            month: string;
+        };
+        ReopenMonthRequest: {
+            month: string;
+            reason: string;
         };
         SignupChoiceRequest: {
             /** @enum {string} */

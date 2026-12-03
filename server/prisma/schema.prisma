@@ -206,6 +206,9 @@ model Organization {
   /// MUT-307 (firm-books §5.1): a submitter's new expense waits for an owner or bookkeeper (PENDING) while this is on.
   /// Set only by an OWNER; read only where team features are on (firm.ts `teamFeaturesOn`).
   requireApproval       Boolean      @default(false)
+  /// MUT-312 (firm-books §9): every month up to and including this one (YYYY-MM) is closed; null = none. Close
+  /// advances it by one month, an owner's reopen lowers it by one (close/period.ts). CHECK (raw SQL): YYYY-MM.
+  closedThroughMonth    String?      @db.VarChar(7)
   /// MUT-603 (ADR-383): this profile's soft asks (rhythm, inviteAccountant), the shape of `users.prompts`. NULL = none answered.
   prompts               Json?
   /// MUT-300: the owner asked for firm features (POST /v1/profiles/{id}/firm-request); cleared

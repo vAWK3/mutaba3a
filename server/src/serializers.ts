@@ -157,6 +157,8 @@ export function hostedProfileFor(
     role,
     // MUT-307: whether a submitter's expense waits for approval here.
     requireApproval: approvalRequired(organization),
+    // MUT-312: months up to and including this one are closed (the portal marks them and names a refusal's month).
+    closedThroughMonth: organization.closedThroughMonth ?? null,
     firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
     firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
     // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.

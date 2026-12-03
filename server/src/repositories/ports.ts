@@ -70,6 +70,8 @@ export interface Organization {
    * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
    */
   requireApproval?: boolean;
+  /** MUT-312 (firm-books §9): months up to and including this one (YYYY-MM) are closed. Optional: absent reads null. */
+  closedThroughMonth?: string | null;
   /** MUT-788: the business's address (four nullable columns); all null when it has none. */
   addressLine1: string | null;
   city: string | null;
@@ -353,7 +355,29 @@ export interface OrganizationRepository {
    * their If-Match).
    */
   setRequireApproval(id: string, requireApproval: boolean, at: Date, audit: FirmAudit): Promise<{ kind: 'updated'; organization: Organization; changed: boolean } | { kind: 'not_found' }>;
+  /**
+   * MUT-312 (firm-books §9.1, DR10): close `month` under the row lock (an UPDATE, so it waits for in-flight expense
+   * writes holding FOR SHARE). `expectedThrough` is the watermark the route checked the month against: a different
+   * one (another close or a reopen committed meanwhile) answers `moved`. Refused while the month has PENDING expenses
+   * (`pending`, ids ≤ 50). Audited `period.closed` in the same transaction.
+   */
+  closeMonth(id: string, month: string, expectedThrough: string | null, at: Date, audit: FirmAudit): Promise<CloseMonthResult>;
+  /**
+   * MUT-312 (§9.1): an owner reopens the latest closed month (`month` must equal the watermark, else `not_latest`),
+   * lowering the watermark by one, audited `period.reopened` with the reason, in one transaction.
+   */
+  reopenMonth(id: string, month: string, reason: string, at: Date, audit: FirmAudit): Promise<ReopenMonthResult>;
 }
+
+/** MUT-312: what a close answers. */
+export type CloseMonthResult =
+  | { kind: 'closed'; organization: Organization }
+  | { kind: 'pending'; count: number; ids: string[] }
+  | { kind: 'moved'; closedThrough: string | null }
+  | { kind: 'not_found' };
+
+/** MUT-312: what a reopen answers. */
+export type ReopenMonthResult = { kind: 'reopened'; organization: Organization } | { kind: 'not_latest'; closedThrough: string | null } | { kind: 'not_found' };
 
 export interface ApiKeyRepository {
   create(input: CreateApiKeyInput): Promise<ApiKeyRecord>;

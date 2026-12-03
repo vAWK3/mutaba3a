@@ -1,3 +1,4 @@
+import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
 import { RECEIPT_AI_OFF, type ReceiptAiState } from '../receipts/ai/consent.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { addressColumnsFor } from '../organization-address.js';
@@ -701,6 +702,28 @@ export class MemoryLedgerStore implements LedgerStore {
       org.requireApproval = requireApproval;
       await this.audit.append(firmAuditRow(id, 'firm.approval_changed', audit, { requireApproval }));
       return { kind: 'updated', organization: { ...org }, changed: true };
+    },
+    closeMonth: async (id, month, expectedThrough, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      const current = org.closedThroughMonth ?? null;
+      if (current !== expectedThrough) return { kind: 'moved', closedThrough: current };
+      const pending = [...this.exps.values()]
+        .filter((e) => e.organizationId === id && !e.deletedAt && e.approval === 'PENDING' && e.occurredOn <= `${month}-31` && (!expectedThrough || e.occurredOn > `${expectedThrough}-31`))
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? -1 : 1) : a.id < b.id ? -1 : 1));
+      if (pending.length > 0) return { kind: 'pending', count: pending.length, ids: pending.slice(0, CLOSE_PENDING_IDS).map((e) => e.id) };
+      org.closedThroughMonth = month;
+      await this.audit.append(closeAuditRow(id, 'period.closed', audit, { month }));
+      return { kind: 'closed', organization: { ...org } };
+    },
+    reopenMonth: async (id, month, reason, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org) return { kind: 'not_found' };
+      const current = org.closedThroughMonth ?? null;
+      if (current !== month) return { kind: 'not_latest', closedThrough: current };
+      org.closedThroughMonth = watermarkAfterReopen(month);
+      await this.audit.append(closeAuditRow(id, 'period.reopened', audit, { month, reason }));
+      return { kind: 'reopened', organization: { ...org } };
     },
     declineFirmRequest: async (id, _at, audit) => {
       const org = this.orgs.get(id);
@@ -5145,6 +5168,11 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-312 (close/period.ts): throws PeriodClosed when a date falls in the organization's closed months. */
+  private assertOpenMonths(organizationId: string, dates: ReadonlyArray<string | null | undefined>): void {
+    assertOpenPeriod(this.orgs.get(organizationId)?.closedThroughMonth ?? null, dates);
+  }
+
   readonly expenses: ExpenseRepository = {
     create: async (input: CreateExpenseInput, at) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('expenses.organizationId');
@@ -5152,6 +5180,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       // Like Postgres' foreign key: existence only. The routes resolve or check the vendor inside the profile.
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      // MUT-312 (§9.2): Postgres checks it under the org row's FOR SHARE; here nothing interleaves.
+      this.assertOpenMonths(input.organizationId, [input.occurredOn]);
       const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
       assertRejectionReasonColumn(record);
@@ -5197,6 +5227,8 @@ export class MemoryLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own) => {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
+      // MUT-312 (§9.2): the old date and the new one (Postgres checks before its version check too).
+      this.assertOpenMonths(organizationId, [e.occurredOn, patch.occurredOn]);
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
@@ -5212,6 +5244,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || !ownsRow(e, own)) return null;
       if (e.deletedAt) return { record: { ...e }, changed: false, removedReceipts: [] };
+      this.assertOpenMonths(organizationId, [e.occurredOn]);
       e.deletedAt = at;
       // MUT-255: READY receipts go back to the library ('unlink'); everything left goes with the expense.
       const removedReceipts: ExpenseReceiptRecord[] = [];
@@ -5232,6 +5265,9 @@ export class MemoryLedgerStore implements LedgerStore {
       // No await between the checks and the writes: the memory store's stand-in for the expense and receipt locks.
       const e = this.exps.get(params.expenseId);
       if (!e || e.organizationId !== params.organizationId || e.deletedAt) return { kind: 'not_found' };
+      // MUT-312: out of a closed month here, or into one there, is refused.
+      this.assertOpenMonths(params.organizationId, [e.occurredOn]);
+      this.assertOpenMonths(params.targetOrganizationId, [e.occurredOn]);
       if (e.version !== params.expectedVersion) return { kind: 'stale', currentVersion: e.version };
       const live = [...this.expReceipts.values()].filter((r) => r.organizationId === params.organizationId && r.expenseId === e.id && !r.deletedAt);
       const abandoned = live.filter((r) => r.status === 'PENDING_UPLOAD' && r.createdAt < params.abandonedBefore);
