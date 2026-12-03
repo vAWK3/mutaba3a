@@ -1129,8 +1129,10 @@ test('The operator marks the partner terms final; a partner accepts; Back to dra
 test('Operator › Pilot ending lists a tester whose pilot ends soon, with days left, the recap headline, a WhatsApp link and a copyable message', { tag: '@portal-selfservice.operator.pilot-ending' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   await operator(page);
-  const soon = await operatorAccount(address('pilot-soon'), 'en');
-  const far = await operatorAccount(address('pilot-far'), 'en');
+  const soonEmail = address('pilot-soon');
+  const farEmail = address('pilot-far');
+  const soon = await operatorAccount(soonEmail, 'en');
+  const far = await operatorAccount(farEmail, 'en');
   await grantPilot(soon.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 6 * DAY_MS).toISOString() });
   await grantPilot(far.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString() });
   await step('Open Operator › Pilot ending', async () => {
@@ -1138,17 +1140,17 @@ test('Operator › Pilot ending lists a tester whose pilot ends soon, with days 
     await expect(page.getByRole('link', { name: 'Pilot ending' })).toHaveAttribute('aria-current', 'page');
   });
   await step('The tester ending in 6 days is listed with the days left and the plan', async () => {
-    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soon.email });
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
     await expect(row).toContainText('6 days left');
     await expect(row).toContainText('Business');
     await expect(row).toContainText('Nothing recorded');
   });
   await step('The tester ending in 90 days is not listed', async () => {
-    await expect(page.getByRole('list', { name: 'Pilots ending' }).getByText(far.email)).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Pilots ending' }).getByText(farEmail)).toHaveCount(0);
   });
   await step('Copy message gives the short message in their language', async () => {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soon.email });
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
     await row.getByRole('button', { name: 'Copy message' }).click();
     await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('your MTB3A pilot ends');
