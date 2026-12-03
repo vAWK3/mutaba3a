@@ -598,6 +598,8 @@ export function shareLinkRoutes(options: ShareLinkRouteOptions): OpenAPIHono<App
         lang: body.lang ?? visitorLanguage(c),
         now,
         limits: options.downloads.limits,
+        // MUT-1170: a link's visitor never reads issued documents (and its type is never `documents`).
+        issuedReadable: false,
       });
       return c.json(minted, 200);
     },

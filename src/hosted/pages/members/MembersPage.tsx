@@ -13,6 +13,10 @@ import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { InviteDrawer } from './InviteDrawer';
+import { useFirmTabs } from './firmTabs';
+import { SectionTabs } from '../../components/SectionTabs';
+import { RowGroup, RowSwitch } from '../../components/YouRows';
+import { useSetFirmApproval } from '../../data/approvalQueries';
 import { MemberRow } from './MemberRow';
 import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure } from './memberRules';
 
@@ -34,6 +38,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const navigate = useNavigate();
   const showToast = useToast();
   const { writable } = useWriteGate();
+  const local = useIsLocalMode();
+  const firmTabs = useFirmTabs(profile);
   const members = useMembers(profile.id);
   const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
@@ -115,7 +121,11 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
           </div>
         )}
       </PageHeader>
+      {/* MUT-312: Members · Month close */}
+      {!managed && <SectionTabs {...firmTabs} />}
       {!writable && <ReadOnlyNotice profile={profile} />}
+      {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
+      {mayManageMembers(profile) && !local && <ApprovalSwitch profile={profile} writable={writable} />}
       <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
         {() => (
           <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>
@@ -145,5 +155,24 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
         />
       )}
     </>
+  );
+}
+
+/** MUT-307: "Approve submitters' expenses". Off decides nothing: waiting rows stay waiting (§5.3). */
+function ApprovalSwitch({ profile, writable }: { profile: HostedProfile; writable: boolean }) {
+  const { t } = useLanguage();
+  const showToast = useToast();
+  const set = useSetFirmApproval(profile.id);
+  const on = set.isPending && set.variables !== undefined ? set.variables : profile.requireApproval;
+  return (
+    <RowGroup>
+      <RowSwitch
+        label={t('hosted.approval.switch')}
+        on={on}
+        busy={set.isPending}
+        inert={!writable}
+        onToggle={() => set.mutate(!profile.requireApproval, { onError: () => showToast(t('hosted.members.failed'), { tone: 'error' }) })}
+      />
+    </RowGroup>
   );
 }

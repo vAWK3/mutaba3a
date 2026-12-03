@@ -1004,7 +1004,7 @@
       "owners": {
         "title": "المالكون",
         "you": "أنت",
-        "creator": "أنشأ هذا الملف",
+        "creator": "المالك الرئيسي",
         "addPartnerLead": "لإضافة شريك،",
         "addPartnerLink": "راسلنا",
         "mailSubject": "إضافة شريك إلى {profile}",
@@ -1023,8 +1023,65 @@
         "leaving": "جارٍ المغادرة…",
         "removed": "أُزيل {name} من {profile}",
         "left": "غادرت {profile}",
-        "creatorCannotLeave": "لا يمكنك مغادرة ملف أنشأته. راسلنا لنقله إلى غيرك.",
-        "notCreator": "وحده من أنشأ هذا الملف يستطيع إزالة أحد منه."
+        "creatorCannotLeave": "أنت المالك الرئيسي لهذا الملف. انقل الملكية إلى شريك أولًا.",
+        "notCreator": "وحده من أنشأ هذا الملف يستطيع إزالة أحد منه.",
+        "solo": "أنت المالك الوحيد لهذا الملف.",
+        "invite": "دعوة شريك",
+        "emailLabel": "البريد الإلكتروني للشريك",
+        "send": "إرسال الدعوة",
+        "sending": "جارٍ الإرسال…",
+        "sent": "أُرسلت الدعوة إلى {email}",
+        "pending": "بانتظار القبول · تنتهي {date}",
+        "seats": "{n} من {limit} مالكين",
+        "cancel": "إلغاء الدعوة",
+        "cancelAria": "إلغاء الدعوة المرسلة إلى {email}",
+        "cancelTitle": "إلغاء الدعوة المرسلة إلى {email}؟",
+        "keep": "إبقاء",
+        "cancelling": "جارٍ الإلغاء…",
+        "cancelled": "أُلغيت الدعوة",
+        "declinedRow": "رفض الدعوة",
+        "endedRow": "انتهت في {date}",
+        "inviteAgain": "دعوة مجددًا",
+        "dismiss": "إخفاء",
+        "dismissAria": "إخفاء {email}",
+        "errors": {
+          "email": "أدخل بريدًا إلكترونيًا صحيحًا.",
+          "self": "هذا عنوانك أنت.",
+          "addressRefused": "استخدم عنوان شريكك الخاص.",
+          "alreadyOwner": "{email} من مالكي هذا الملف.",
+          "alreadyInvited": "لهذا العنوان دعوة قائمة.",
+          "otherRole": "لهذا الشخص دور آخر في هذا الملف.",
+          "disabled": "هذا الحساب معطّل.",
+          "seatTaken": "اكتمل عدد مالكي هذا الملف.",
+          "notMainOwner": "وحده المالك الرئيسي يستطيع ذلك.",
+          "rateLimited": "محاولات كثيرة. حاول لاحقًا.",
+          "generic": "حدث خطأ. حاول مجددًا."
+        },
+        "handover": {
+          "action": "نقل الملكية",
+          "choose": "إلى من؟",
+          "title": "نقل ملكية «{profile}» إلى {name}؟",
+          "fact1": "يصبح {name} المالك الرئيسي.",
+          "fact2": "تنتقل الفوترة إلى {name}.",
+          "confirm": "نقل الملكية إلى {name}",
+          "waiting": "نقل الملكية إلى {name} · بانتظار القبول · ينتهي {date}",
+          "cancel": "إلغاء الطلب",
+          "cancelTitle": "إلغاء طلب نقل الملكية؟",
+          "cancelled": "أُلغي الطلب",
+          "declined": "رفض {name} نقل الملكية",
+          "endsOnRemove": "ينتهي طلب نقل الملكية."
+        },
+        "takeover": {
+          "title": "يطلب {name} نقل ملكية «{profile}» إليك",
+          "fact": "تنتقل الفوترة إليك.",
+          "accept": "قبول نقل الملكية",
+          "accepting": "جارٍ القبول…",
+          "decline": "رفض",
+          "done": "أصبحت المالك الرئيسي لـ «{profile}»",
+          "planLimit": "يتسع برنامج اشتراكك لـ {n} أنشطة تجارية.",
+          "plans": "برامج الاشتراك",
+          "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
+        }
       },
       "shared": "مشترك مع {names}"
     },
@@ -1378,7 +1435,9 @@
       "banner": {
         "text": "ميزات المكتب مفعّلة لملف {profile}.",
         "dismiss": "إغلاق"
-      }
+      },
+      "title": "المكتب",
+      "sectionsLabel": "أقسام المكتب"
     },
     "local": {
       "continueLead": "أو احتفظ بسجلاتك في هذا المتصفح، بدون حساب.",
@@ -2457,7 +2516,36 @@
         "firmsCount": "المكاتب · {count}",
         "you": "إعداداتك",
         "usage": "الاستخدام",
-        "partners": "الشركاء"
+        "partners": "الشركاء",
+        "pilotEnding": "تجارب تنتهي"
+      },
+      "pilotEnding": {
+        "listLabel": "تجارب تنتهي",
+        "empty": "لا تجارب تنتهي خلال 30 يومًا",
+        "daysLeft": "بقي {count} أيام",
+        "graceLeft": "فترة السماح · بقي {count} أيام",
+        "paid": "مدفوع",
+        "mail": "أُرسل: {stage}",
+        "pending": {
+          "capped": "الرسالة بانتظار الإرسال",
+          "failed": "فشل إرسال الرسالة"
+        },
+        "plan": {
+          "solo": "مستقل",
+          "business": "تجاري",
+          "firm": "مؤسسة"
+        },
+        "transactions": "حركة",
+        "allocations": "رقم تخصيص",
+        "hours": "نحو {count} ساعة",
+        "minutes": "نحو {count} دقيقة",
+        "noRecap": "لا شيء مسجّل",
+        "lastSignIn": "آخر دخول {time}",
+        "neverSignedIn": "لم يدخل بعد",
+        "coOwners": "الشركاء",
+        "whatsapp": "واتساب",
+        "copy": "نسخ الرسالة",
+        "copied": "نُسخت"
       },
       "signups": {
         "listLabel": "طلبات تسجيل بانتظار المراجعة",
@@ -2592,7 +2680,7 @@
         "profiles": "الملفات",
         "role": {
           "OWNER": "مالك",
-          "BOOKKEEPER": "محاسب",
+          "BOOKKEEPER": "مسؤول الحسابات",
           "SUBMITTER": "مُدخل"
         },
         "personal": "شخصي",
@@ -3132,7 +3220,8 @@
       "views": {
         "label": "اعرض",
         "entries": "القيود",
-        "invoices": "الفواتير"
+        "invoices": "الفواتير",
+        "payroll": "الرواتب"
       },
       "tabs": {
         "clients": "العملاء",
@@ -3305,7 +3394,8 @@
       "sees": "يرى المصاريف والدخل والإيصالات في هذا الملف",
       "download": "يستطيع تنزيلها لفترة",
       "cannotChange": "لا يستطيع إضافة أي شيء أو تعديله أو حذفه",
-      "cannotSeeOther": "لا يرى ملفاتك الأخرى ولا حسابك"
+      "cannotSeeOther": "لا يرى ملفاتك الأخرى ولا حسابك",
+      "payroll": "الموظفون وقسائم الرواتب"
     },
     "sharing": {
       "title": "مشاركة «{profile}»",
@@ -3569,6 +3659,24 @@
       "notNow": "ليس الآن",
       "signInAgain": "ادخل عبر Malafat مرة أخرى، ثم أضف مفتاح المرور.",
       "signInAgainPassword": "ادخل عبر Malafat مرة أخرى، ثم عيّن كلمة المرور."
+    },
+    "guestUpload": {
+      "hello": "أهلاً {firstName}",
+      "progress": "{n} من {total}",
+      "takePhoto": "التقاط صورة",
+      "chooseFile": "اختيار ملف",
+      "next": "التالي",
+      "sending": "جارٍ الإرسال",
+      "done": "تم الإرسال",
+      "dead": "انتهت صلاحية الرابط",
+      "loading": "جارٍ التحميل",
+      "retry": "حاول مرة أخرى",
+      "unreachable": "تعذّر الاتصال",
+      "errors": {
+        "type": "PDF أو JPG أو PNG أو HEIC فقط",
+        "size": "الملف أكبر من 15 ميغابايت",
+        "failed": "لم يتم الإرسال"
+      }
     },
     "signInCode": {
       "link": "أرسل لي رمز دخول بالبريد",
@@ -4537,7 +4645,8 @@
         "invoices": "الفواتير",
         "status": "الحالة",
         "contact": "التواصل",
-        "lastFiled": "آخر تقديم"
+        "lastFiled": "آخر تقديم",
+        "payslips": "قسائم {month}"
       },
       "next": {
         "newCode": "رمز جديد",
@@ -4662,7 +4771,8 @@
         "sent": "أرسل كل شي",
         "filed": "مقدَّم"
       },
-      "viaLink": "عبر رابطك"
+      "viaLink": "عبر رابطك",
+      "payslipsLine": "قسائم {month}: {n} من {total}"
     },
     "accountantChannel": {
       "code": {
@@ -5358,6 +5468,34 @@
             "body": "شيء بانتظارك في دفاترك"
           }
         },
+        "streak": {
+          "v1": {
+            "title": {
+              "zero": "{count} يوم متتالٍ",
+              "one": "يوم واحد متتالٍ",
+              "two": "يومان متتاليان",
+              "few": "{count} أيام متتالية",
+              "many": "{count} يومًا متتاليًا",
+              "other": "{count} يوم متتالٍ"
+            },
+            "body": "سجّل اليوم لتستمر السلسلة"
+          },
+          "v2": {
+            "title": "سلسلة تسجيلك",
+            "body": {
+              "zero": "{count} يوم · صورة إيصال تكفي لتستمر",
+              "one": "يوم واحد · صورة إيصال تكفي لتستمر",
+              "two": "يومان · صورة إيصال تكفي لتستمر",
+              "few": "{count} أيام · صورة إيصال تكفي لتستمر",
+              "many": "{count} يومًا · صورة إيصال تكفي لتستمر",
+              "other": "{count} يوم · صورة إيصال تكفي لتستمر"
+            }
+          },
+          "v3": {
+            "title": "سجّل شيئًا اليوم",
+            "body": "تستمر السلسلة بتسجيل واحد"
+          }
+        },
         "actions": {
           "log": "سجّل",
           "nothingToday": "لا شيء اليوم",
@@ -5399,7 +5537,8 @@
           "receiptsRead": "إيصالات للمراجعة",
           "bankTexts": "رسائل البنك",
           "quietDays": "أيام بلا تسجيل",
-          "owed": "عملاء متأخرون"
+          "owed": "عملاء متأخرون",
+          "streak": "سلسلة التسجيل"
         },
         "bestTime": {
           "label": "أفضل وقت",
@@ -5414,7 +5553,8 @@
         "neverAsked": "الإشعارات غير مفعّلة",
         "turnOn": "شغّلها",
         "offline": "غير متصل",
-        "saveFailed": "تعذّر الحفظ. حاول مرة أخرى."
+        "saveFailed": "تعذّر الحفظ. حاول مرة أخرى.",
+        "tips": "نصائح"
       }
     },
     "rhythm": {
@@ -5429,7 +5569,8 @@
       "row": "موعد المحاسب",
       "value": "{rhythm} · بحلول {day}",
       "setBy": "حدّده {accountant}",
-      "saveFailed": "تعذّر الحفظ. حاول مرة أخرى."
+      "saveFailed": "تعذّر الحفظ. حاول مرة أخرى.",
+      "accountant": "محاسبك"
     },
     "period": {
       "closing": {
@@ -5576,7 +5717,8 @@
         "accountantNotices": "إشعارات المحاسب",
         "periodNotices": "الفترات",
         "monthlySummary": "الملخّص الشهري",
-        "dailyCheckin": "سؤال آخر اليوم"
+        "dailyCheckin": "سؤال آخر اليوم",
+        "pilotEnd": "نهاية التجربة"
       },
       "unsubscribed": "أُلغي من البريد",
       "turnBackOn": "أعِد تشغيله",
@@ -5622,7 +5764,31 @@
         "body": "دفاترك على {host}"
       },
       "showMe": "أرني كيف",
-      "notNow": "ليس الآن"
+      "notNow": "ليس الآن",
+      "widgets": {
+        "title": "سجّل من الشاشة الرئيسية",
+        "body": "أضف أداة متابعة، أو اطلب من سيري تسجيل مصروف"
+      },
+      "malafat": {
+        "title": "للعمل القانوني مكانه",
+        "body": "Malafat تجمع الملفات والمواعيد والفوترة"
+      },
+      "coOwners": {
+        "title": "أضف شريكًا مالكًا لهذا الملف",
+        "body": "يرى الشريك الملف ويديره معك"
+      },
+      "taxAuthority": {
+        "title": "اربط سلطة الضرائب",
+        "body": "اربطها مرة واحدة ثم أصدر الفواتير من متابعة"
+      },
+      "claude": {
+        "title": "استخدم متابعة من Claude",
+        "body": "اربط Claude واسأل عن دفاترك"
+      },
+      "invoicing": {
+        "title": "أصدر أول فاتورة",
+        "body": "الفوترة جاهزة لديك"
+      }
     },
     "mailCategory": {
       "offAsk": "إيقاف «{kind}»؟",
@@ -5723,6 +5889,220 @@
       "unnamedProfile": "عملك",
       "changePassword": "تغيير كلمة المرور",
       "itWasMe": "كنت أنا"
+    },
+    "approval": {
+      "tab": "للموافقة",
+      "tabCount": "للموافقة · {count}",
+      "title": "للموافقة",
+      "waiting": "بانتظار الموافقة",
+      "rejected": "مرفوض",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "reason": "السبب",
+      "saveRejection": "احفظ الرفض",
+      "cancel": "إلغاء",
+      "approvedLeft": {
+        "zero": "تمت الموافقة. بقي {count}.",
+        "one": "تمت الموافقة. بقي {count}.",
+        "two": "تمت الموافقة. بقي {count}.",
+        "few": "تمت الموافقة. بقي {count}.",
+        "many": "تمت الموافقة. بقي {count}.",
+        "other": "تمت الموافقة. بقي {count}."
+      },
+      "rejectedLeft": {
+        "zero": "رُفض. بقي {count}.",
+        "one": "رُفض. بقي {count}.",
+        "two": "رُفض. بقي {count}.",
+        "few": "رُفض. بقي {count}.",
+        "many": "رُفض. بقي {count}.",
+        "other": "رُفض. بقي {count}."
+      },
+      "empty": "لا شيء بانتظار الموافقة",
+      "rejectedBanner": "مرفوض: {reason}",
+      "resubmit": "إعادة الإرسال",
+      "switch": "الموافقة على مصاريف مقدّمي المصاريف",
+      "refreshed": "يُعرض الأحدث",
+      "by": "{name}",
+      "home": {
+        "title": "مصاريف بانتظار الموافقة",
+        "seeAll": "المصاريف بانتظار الموافقة",
+        "count": {
+          "zero": "{count} مصروف",
+          "one": "مصروف واحد",
+          "two": "مصروفان",
+          "few": "{count} مصاريف",
+          "many": "{count} مصروفًا",
+          "other": "{count} مصروف"
+        }
+      },
+      "columns": {
+        "what": "البند",
+        "who": "مَن",
+        "date": "التاريخ",
+        "amount": "المبلغ",
+        "actions": "القرار"
+      },
+      "reasonRequired": "اذكر السبب"
+    },
+    "close": {
+      "tab": "إقفال الشهر",
+      "closeMonth": "إقفال {month}",
+      "closeAsk": "إقفال {month}؟",
+      "closedFlash": "أُقفل {month}",
+      "closed": "مقفل",
+      "reopen": "إعادة فتح",
+      "reason": "السبب",
+      "reopenMonth": "إعادة فتح {month}",
+      "review": "مراجعة",
+      "nothing": "لا شهر للإقفال بعد",
+      "refused": "{month} مقفل. اطلب من المالك إعادة فتحه.",
+      "refusedOwner": "{month} مقفل.",
+      "home": "لم يُقفل {month}",
+      "waiting": {
+        "zero": "{count} بانتظار الموافقة",
+        "one": "{count} بانتظار الموافقة",
+        "two": "{count} بانتظار الموافقة",
+        "few": "{count} بانتظار الموافقة",
+        "many": "{count} بانتظار الموافقة",
+        "other": "{count} بانتظار الموافقة"
+      }
+    },
+    "employees": {
+      "title": "الموظفون",
+      "add": "إضافة موظف",
+      "empty": "لا يوجد موظفون بعد",
+      "close": "إغلاق",
+      "back": "الملفات الشخصية",
+      "columns": {
+        "name": "الاسم",
+        "position": "المنصب",
+        "documents": "المستندات",
+        "status": "الحالة"
+      },
+      "progress": "{n} من {total}",
+      "status": {
+        "active": "على رأس العمل",
+        "left": "ترك العمل"
+      },
+      "newTitle": "موظف جديد",
+      "parts": {
+        "label": "أقسام الموظف",
+        "documents": "المستندات",
+        "payslips": "قسائم الرواتب",
+        "details": "التفاصيل"
+      },
+      "field": {
+        "firstName": "الاسم الأول",
+        "lastName": "اسم العائلة",
+        "idNumber": "رقم الهوية أو جواز السفر",
+        "position": "المنصب",
+        "startOn": "تاريخ البدء",
+        "endOn": "تاريخ الترك"
+      },
+      "save": "حفظ",
+      "saved": "تم الحفظ",
+      "errors": {
+        "required": "مطلوب",
+        "date": "تاريخ غير صالح",
+        "endBeforeStart": "قبل تاريخ البدء",
+        "idInvalid": "رقم غير صالح",
+        "idTaken": "موجود لموظف آخر",
+        "unreachable": "تعذّر الاتصال. حاول مرة أخرى",
+        "refused": "لم يتم الحفظ",
+        "limit": "بلغت الحد الأقصى للموظفين",
+        "fileType": "PDF أو JPG أو PNG أو HEIC فقط",
+        "fileSize": "الملف أكبر من 15 ميغابايت",
+        "payslipType": "PDF فقط",
+        "payslipSize": "الملف أكبر من 5 ميغابايت",
+        "payslipMonth": "الشهر غير مقبول"
+      },
+      "group": {
+        "start": "بداية العمل",
+        "leaving": "ترك العمل"
+      },
+      "item": {
+        "pending": "ناقص",
+        "uploaded": "وصل",
+        "confirmed": "مؤكَّد",
+        "na": "غير مطلوب",
+        "checking": "جارٍ فحص الملف",
+        "refused": "رُفض الملف",
+        "required": "مطلوب"
+      },
+      "action": {
+        "upload": "رفع",
+        "replace": "استبدال",
+        "view": "عرض",
+        "confirm": "تأكيد",
+        "notNeeded": "غير مطلوب",
+        "reopen": "إعادة فتح"
+      },
+      "by": "أضافها {name}",
+      "byAccountant": "أضافها محاسبك",
+      "link": {
+        "send": "إرسال رابط رفع",
+        "new": "رابط جديد",
+        "field": "رابط الرفع",
+        "share": "مشاركة",
+        "live": "الرابط فعّال حتى {date}",
+        "expired": "انتهت صلاحية الرابط",
+        "revoke": "إلغاء الرابط",
+        "revoked": "تم إلغاء الرابط"
+      },
+      "payslips": {
+        "empty": "لا توجد قسائم بعد",
+        "download": "تنزيل",
+        "checking": "جارٍ فحص الملف",
+        "upload": "رفع قسيمة",
+        "withdraw": "سحب",
+        "month": "الشهر"
+      },
+      "payroll": {
+        "tab": "الرواتب",
+        "month": "الشهر",
+        "monthPrev": "الشهر السابق",
+        "monthNext": "الشهر التالي",
+        "count": "{n} من {total}",
+        "filed": "مرفوعة",
+        "missing": "ناقصة",
+        "notActive": "غير على رأس العمل",
+        "empty": "لا يوجد موظفون بعد"
+      }
+    },
+    "ownerInvite": {
+      "checking": "جارٍ فتح الدعوة…",
+      "invited": "دعاك {inviter} إلى «{profile}»",
+      "handoverInvited": "يطلب {inviter} نقل ملكية «{profile}» إليك",
+      "forAddress": "الدعوة لـ {masked} · تنتهي {date}",
+      "signIn": "تسجيل الدخول للقبول",
+      "create": "إنشاء حساب",
+      "createJoin": "إنشاء الحساب والانضمام",
+      "nameLabel": "اسمك",
+      "passwordLabel": "كلمة المرور",
+      "title": "الانضمام إلى «{profile}»؟",
+      "handoverTitle": "قبول نقل ملكية «{profile}»؟",
+      "handoverFact": "تنتقل الفوترة إليك.",
+      "signedInAs": "أنت مسجّل باسم {email}.",
+      "accept": "قبول",
+      "takeOver": "قبول نقل الملكية",
+      "decline": "رفض",
+      "accepting": "جارٍ القبول…",
+      "declined": "رُفضت الدعوة",
+      "mismatchTitle": "أُرسلت هذه الدعوة إلى بريد آخر",
+      "mismatchBody": "أُرسلت إلى {masked}، وأنت مسجّل باسم {email}.",
+      "signOut": "تسجيل الخروج والدخول بحساب آخر",
+      "back": "العودة إلى متابعة",
+      "alreadyTitle": "أنت من مالكي «{profile}»",
+      "endedTitle": "انتهت هذه الدعوة",
+      "goneTitle": "لم تعد هذه الدعوة متاحة",
+      "askAgain": "اطلب من {inviter} دعوة جديدة.",
+      "askAgainNoName": "اطلب دعوة جديدة.",
+      "failed": "تعذّر فتح الدعوة.",
+      "retry": "حاول مجددًا",
+      "exists": "لهذا العنوان حساب. سجّل الدخول للقبول.",
+      "planLimit": "يتسع برنامج اشتراكك لـ {n} أنشطة تجارية.",
+      "plans": "برامج الاشتراك",
+      "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
     }
   }
 }

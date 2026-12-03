@@ -118,3 +118,43 @@ export function fetchTypeChangePreview(queryClient: QueryClient, profileId: stri
     staleTime: 0,
   });
 }
+
+/**
+ * MUT-1099 (MUT-1098, MUT-834): the Owners section's writes. Each keeps one attempt key per intent while it is retried
+ * (DR5) and re-reads `/v1/me`, where the owners, the invites and the handover live, once it lands.
+ */
+function useOwnersWrite<TArgs, TResult>(write: (args: TArgs, idempotencyKey: string) => Promise<TResult>, intentOf: (args: TArgs) => unknown) {
+  const queryClient = useQueryClient();
+  const [attempt] = useState(createAttemptKey);
+  return useMutation({
+    mutationFn: (args: TArgs) => write(args, attempt.keyFor(intentOf(args))),
+    onSuccess: async () => {
+      attempt.succeeded();
+      await queryClient.invalidateQueries({ queryKey: ME_KEY });
+    },
+  });
+}
+
+/** The main owner invites a partner's address (201 pending). */
+export function useInviteOwner(profileId: string) {
+  return useOwnersWrite((email: string, key) => api.inviteOwner(profileId, email, key), (email) => ({ profileId, email: email.trim().toLowerCase() }));
+}
+
+/** Cancels a pending invite or dismisses a declined or ended one: the same DELETE (`result` says which). */
+export function useEndOwnerInvite(profileId: string) {
+  return useOwnersWrite((inviteId: string, key) => api.endOwnerInvite(profileId, inviteId, key), (inviteId) => ({ profileId, inviteId }));
+}
+
+/** MUT-834 (Q2 = B): ask a co-owner to take the profile over. */
+export function useRequestHandover(profileId: string) {
+  return useOwnersWrite((toUserId: string, key) => api.requestHandover(profileId, toUserId, key), (toUserId) => ({ profileId, toUserId }));
+}
+
+export function useCancelHandover(profileId: string) {
+  return useOwnersWrite((_: void, key) => api.cancelHandover(profileId, key), () => ({ profileId, cancel: true }));
+}
+
+/** The co-owner asked answers: Take over or Decline. */
+export function useAnswerHandover() {
+  return useOwnersWrite(({ inviteId, answer }: { inviteId: string; answer: 'accept' | 'decline' }, key) => api.answerHandover(inviteId, answer, key), (args) => args);
+}

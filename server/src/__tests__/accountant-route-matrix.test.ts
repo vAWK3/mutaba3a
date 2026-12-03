@@ -28,6 +28,10 @@ const ALLOWED_GETS = [
   'GET /v1/bill-payments/{billPaymentId}',
   'GET /v1/bills',
   'GET /v1/bills/{billId}',
+  // MUT-1060, MUT-1061: the books check's reads (an accountant reads a client's report; every fix is a write, refused).
+  'GET /v1/books-check/batches/{batchId}',
+  'GET /v1/books-check/counts',
+  'GET /v1/books-check/latest',
   'GET /v1/conversions',
   'GET /v1/conversions/{conversionId}',
   'GET /v1/customer-balances', // MUT-664: the balances the statement already shows, every client at once
@@ -95,6 +99,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',
+  'GET /v1/books-check/counts': '?month=2026-11',
 };
 const PLACEHOLDER = '00000000-0000-4000-8000-0000000000aa';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -131,7 +136,7 @@ const call = (op: Operation, query = '') =>
 
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
-  h = issuingHarness({ receiptsLibrary: true, attachments: storage, periodDownloads: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -262,10 +267,11 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' ? PLACEHOLDER : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : 200;
+      // A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in.
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

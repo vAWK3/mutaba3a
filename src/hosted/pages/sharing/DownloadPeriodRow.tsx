@@ -88,7 +88,8 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
 
   const download = async () => {
     if (!prepared || busy) return;
-    const { type } = prepared.ticket;
+    // The portal mints only the report and the receipts zip (MUT-1170's documents zip: MUT-1173).
+    const type = prepared.ticket.type as PeriodDownloadType;
     let ticket = prepared.ticket;
     // A ticket lives 120 seconds: an older one is replaced with the same asOf, so the file still matches the estimate
     if (Date.parse(ticket.expiresAt) <= Date.now()) {

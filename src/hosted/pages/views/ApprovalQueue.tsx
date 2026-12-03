@@ -1,0 +1,205 @@
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { Navigate } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
+import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
+import { ApiError, type Expense, type HostedProfile } from '../../api/client';
+import { AlertIcon } from '../../components/Icons';
+import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
+import { closedMonthOf } from '../../data/closeRules';
+import { Empty, QueryView } from '../../components/QueryView';
+import { SectionTabs } from '../../components/SectionTabs';
+import { useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
+import { useMembers } from '../../data/memberQueries';
+import { mayApproveExpenses } from '../../data/roleAccess';
+import { DecimalAmount } from '../../format/DecimalAmount';
+import { formatDay } from '../../format/dates';
+import { useProfile, useWriteGate } from '../../session/me';
+import { useIsLocalMode } from '../../session/mode';
+import { useExpensesTabs } from './ExpenseGroupsList';
+import { PageHeader } from './shared';
+
+/**
+ * MUT-307 (firm-books §5, DR8, DR11, ux §3.2): Spent › To approve. One row per waiting expense, oldest first: what,
+ * who, date, amount, Approve / Reject. Reject opens a reason field in the row (required). After a decision, focus
+ * moves to the next row's Approve and a live region says how many are left. No bulk approve (DR11). At 375 px the rows
+ * stack with full-width 44 px buttons (hosted.css `.hp-approval-*`).
+ */
+export function ApprovalQueuePage() {
+  const profile = useProfile();
+  const local = useIsLocalMode();
+  if (local || !mayApproveExpenses(profile)) return <Navigate to={`/p/${profile.id}/expenses`} replace />;
+  return <ApprovalQueue profile={profile} />;
+}
+
+function ApprovalQueue({ profile }: { profile: HostedProfile }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  const tabs = useExpensesTabs();
+  const { writable } = useWriteGate();
+  const queue = usePendingExpenses(profile.id, true);
+  const members = useMembers(profile.id);
+  const decide = useDecideExpense(profile.id);
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const [refreshed, setRefreshed] = useState(false);
+  // MUT-312 (O6, DR4): a decision on a row dated in a closed month is refused; the queue names the month.
+  const [closed, setClosed] = useState<string | null>(null);
+  const approveButtons = useRef(new Map<string, HTMLButtonElement>());
+  const heading = useRef<HTMLHeadingElement | null>(null);
+
+  const names = useMemo(() => new Map((members.data?.items ?? []).flatMap((m) => (m.userId ? [[m.userId, m.name] as const] : []))), [members.data]);
+  const rows = queue.data ?? [];
+
+  /** DR8: after a decision, the next row's Approve takes focus (or the heading once the queue is empty). */
+  function focusAfter(id: string) {
+    const index = rows.findIndex((row) => row.id === id);
+    const next = rows[index + 1] ?? rows[index - 1];
+    requestAnimationFrame(() => (next ? approveButtons.current.get(next.id)?.focus() : heading.current?.focus()));
+  }
+
+  async function onDecide(expense: Expense, decision: 'APPROVED' | 'REJECTED', reason?: string) {
+    setRefreshed(false);
+    setClosed(null);
+    try {
+      await decide.mutateAsync({ expense, decision, ...(reason !== undefined ? { reason } : {}) });
+      const left = rows.length - 1;
+      setAnnounce(tp(decision === 'APPROVED' ? 'hosted.approval.approvedLeft' : 'hosted.approval.rejectedLeft', left));
+      setRejecting(null);
+      focusAfter(expense.id);
+    } catch (error) {
+      // Someone changed or decided it meanwhile: the queue reads the server again and says so.
+      const month = closedMonthOf(error);
+      if (month) setClosed(month);
+      else if (error instanceof ApiError && error.code === 'CONFLICT') setRefreshed(true);
+      else throw error;
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title={t('hosted.destinations.spent')} headingRef={heading} />
+      <SectionTabs {...tabs} />
+      <p className="sr-only" role="status" aria-live="polite">
+        {announce}
+      </p>
+      {closed && <ClosedMonthNotice month={closed} profile={profile} />}
+      {refreshed && (
+        <div className="hp-banner hp-banner-info" role="status">
+          <AlertIcon />
+          <span>{t('hosted.approval.refreshed')}</span>
+        </div>
+      )}
+      <QueryView queries={[queue]} data={queue.data} isEmpty={(data) => data.length === 0} empty={<Empty title={t('hosted.approval.empty')} />}>
+        {(items) => (
+          <ul className="hp-passkey-list hp-approval-list" aria-label={t('hosted.approval.title')}>
+            {items.map((expense) => (
+              <ApprovalRow
+                key={expense.id}
+                expense={expense}
+                who={expense.createdByUserId ? (names.get(expense.createdByUserId) ?? '') : ''}
+                busy={decide.isPending && decide.variables?.expense.id === expense.id}
+                writable={writable}
+                rejecting={rejecting === expense.id}
+                approveRef={(el) => {
+                  if (el) approveButtons.current.set(expense.id, el);
+                  else approveButtons.current.delete(expense.id);
+                }}
+                onApprove={() => void onDecide(expense, 'APPROVED')}
+                onReject={() => setRejecting(expense.id)}
+                onCancelReject={() => setRejecting(null)}
+                onSaveRejection={(reason) => void onDecide(expense, 'REJECTED', reason)}
+              />
+            ))}
+          </ul>
+        )}
+      </QueryView>
+    </>
+  );
+}
+
+interface ApprovalRowProps {
+  expense: Expense;
+  who: string;
+  busy: boolean;
+  writable: boolean;
+  rejecting: boolean;
+  approveRef: (el: HTMLButtonElement | null) => void;
+  onApprove: () => void;
+  onReject: () => void;
+  onCancelReject: () => void;
+  onSaveRejection: (reason: string) => void;
+}
+
+function ApprovalRow({ expense, who, busy, writable, rejecting, approveRef, onApprove, onReject, onCancelReject, onSaveRejection }: ApprovalRowProps) {
+  const { t, language } = useLanguage();
+  const [reason, setReason] = useState('');
+  const [missing, setMissing] = useState(false);
+  const what = expense.title?.trim() || expense.vendor?.trim() || '—';
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (reason.trim() === '') {
+      setMissing(true);
+      return;
+    }
+    onSaveRejection(reason.trim());
+  }
+
+  return (
+    <li className="hp-passkey-row hp-approval-row" data-testid="approval-row">
+      <div className="hp-passkey-text">
+        <span className="hp-passkey-name" dir="auto">
+          {what}
+        </span>
+        <span className="hp-option-sub">
+          {who && (
+            <>
+              <bdi>{who}</bdi>
+              {' · '}
+            </>
+          )}
+          {formatDay(expense.occurredOn, language)}
+        </span>
+      </div>
+      <span className="hp-approval-amount">
+        <DecimalAmount value={expense.amount} currency={expense.currency} />
+      </span>
+      {writable && !rejecting && (
+        <div className="hp-passkey-actions hp-approval-actions">
+          <Button ref={approveRef} size="sm" onClick={onApprove} disabled={busy}>
+            {t('hosted.approval.approve')}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onReject} disabled={busy}>
+            {t('hosted.approval.reject')}
+          </Button>
+        </div>
+      )}
+      {writable && rejecting && (
+        <form className="hp-passkey-confirm hp-approval-reject" onSubmit={submit} noValidate>
+          <Input
+            label={t('hosted.approval.reason')}
+            value={reason}
+            maxLength={500}
+            autoFocus
+            required
+            error={missing ? t('hosted.approval.reasonRequired') : undefined}
+            onChange={(event) => {
+              setReason(event.target.value);
+              setMissing(false);
+            }}
+          />
+          <div className="hp-passkey-actions hp-approval-actions">
+            <Button type="submit" size="sm" variant="danger" disabled={busy}>
+              {t('hosted.approval.saveRejection')}
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={onCancelReject}>
+              {t('hosted.approval.cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}

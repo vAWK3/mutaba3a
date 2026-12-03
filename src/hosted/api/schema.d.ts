@@ -5221,7 +5221,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an owner invite as the signed-in person
-         * @description MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.
+         * @description MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). MUT-834: a handover request’s token (check says kind HANDOVER) makes the signed-in co-owner asked the main owner, as POST /v1/owner-invites/{inviteId}/accept-handover does (same refusals: 409 PROFILE_LIMIT, 409 PLAN_LIMIT, 403 INVITE_EMAIL_MISMATCH for anyone else). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.
          */
         post: {
             parameters: {
@@ -5433,6 +5433,242 @@ export interface paths {
                 };
                 /** @description Too many attempts from this address */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a co-owner to take this profile over as its main owner
+         * @description MUT-834 (ADR-387 amendment). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR), to a current co-owner (404 NOT_FOUND, details.reason NOT_CO_OWNER). Writes a pending request (`ownerInvites` row, kind HANDOVER, `targetUserId`) that the co-owner accepts within 14 days, and mails them a link (`/owner-invite#token`). The main owner keeps every right until then. One at a time (409 CONFLICT HANDOVER_PENDING). The receiver’s caps are checked when they accept: 409 PROFILE_LIMIT, or 409 PLAN_LIMIT (limit businesses). On accept, the receiver becomes the main owner and billing follows them; the old main owner stays a co-owner and may leave. Since 1.284.0-mut834.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HandoverRequest"];
+                };
+            };
+            responses: {
+                /** @description Requested (pending) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerInvite"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile for you, the person is not one of its co-owners (details.reason NOT_CO_OWNER), or owner invites are off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason HANDOVER_PENDING or NOT_CO_OWNABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Cancel the pending handover request
+         * @description MUT-834. The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). The request’s link stops working and it leaves the Owners section. 404 when no request is pending (an ended or declined one is dismissed with DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CancelHandoverResult"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile, no pending handover, or owner invites are off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/{inviteId}/accept-handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a profile over as its main owner (the co-owner asked)
+         * @description MUT-834. Signed in as the co-owner the request names (`handoverOffers` on /v1/me); anyone else gets 404. Under the profile’s row lock: you become the main owner (billing follows you), the old main owner stays a co-owner. Refused while your caps have no room: 409 CONFLICT PROFILE_LIMIT {limit}, or 409 PLAN_LIMIT (limit businesses, plan, nextPlan, cap); the request stays open. A used, cancelled, declined or expired request answers 404 with its details.reason. A retry after your own accept answers 200 again. The old main owner gets one mail.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    inviteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description You are the main owner */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandoverAnswer"];
+                    };
+                };
+                /** @description NOT_FOUND: not your request, or details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED (or owner invites are off) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason PROFILE_LIMIT, NOT_CO_OWNER or NOT_CO_OWNABLE; or PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/{inviteId}/decline-handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline taking a profile over (the co-owner asked)
+         * @description MUT-834. Signed in as the co-owner the request names; anyone else gets 404. The main owner sees it as declined and may ask again. A request that can’t be used answers 404 with its details.reason.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    inviteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandoverAnswer"];
+                    };
+                };
+                /** @description NOT_FOUND: not your request, or details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED (or owner invites are off) */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12575,6 +12811,801 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/books-check/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the books check on this profile now (MUT-1060)
+         * @description Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ran */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckRunResponse"];
+                    };
+                };
+                /** @description A run is already going */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckRunResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest books-check report (MUT-1060)
+         * @description `full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckLatest"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One month’s open books-check findings per rule (MUT-1060, for MUT-971)
+         * @description Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description YYYY-MM */
+                    month: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckMonthCounts"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An upload batch’s check: N matched · M need you (MUT-1061)
+         * @description Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The batch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckBatch"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply one finding’s fix (MUT-1094)
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckApplied"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a finding (MUT-1094)
+         * @description Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckDismissed"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo one applied fix (MUT-1094)
+         * @description Reverses the fix while its records are unchanged since; `undone: false` with a reason otherwise. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFindingUndo"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/runs/{runId}/fix-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix all sure findings of a run (MUT-1094)
+         * @description Applies the run’s open EXACT copies (R1), pairs (R2) and matches (R5), each on its own; a stale one is skipped, never forced. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFixAll"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/fix-alls/{fixAllId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a Fix all (MUT-1094)
+         * @description Reverses every item whose records are unchanged since; the rest come back in `notUndone` with a reason. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    fixAllId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFixAllUndo"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -16076,6 +17107,8 @@ export interface paths {
                     groupId?: string;
                     /** @description Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`. */
                     groupMembership?: "member" | "excluded";
+                    /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307. */
+                    approval?: components["schemas"]["ExpenseApproval"] & unknown;
                 };
                 header?: never;
                 path?: never;
@@ -17105,6 +18138,196 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject an expense waiting for approval (MUT-307)
+         * @description An OWNER or BOOKKEEPER of a firm decides a PENDING expense (403 ROLE_NOT_PERMITTED, details.action expenses:approve, for any other role; 409 CONFLICT NOT_FIRM on a profile without team features). `reason` is required to reject (422 VALIDATION_FAILED, details.reason REASON_REQUIRED). 409 CONFLICT NOT_PENDING when it is not waiting (already decided, or never needed approval); 409 VERSION_MISMATCH when If-Match is stale. Approved rows count in every money total from then on; a rejected row stays with its submitter, who can edit it (back to waiting) or delete it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description Decided */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expense"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn expense approval on or off for the selected firm (MUT-307, OWNER only)
+         * @description While on, a SUBMITTER’s new expense waits for an OWNER or BOOKKEEPER to approve it, and only approved expenses count in money totals. Turning it off decides nothing: waiting expenses stay waiting until someone decides them. 403 ROLE_NOT_PERMITTED (details.action firm:approval) for any role but OWNER; 409 CONFLICT NOT_FIRM on a profile without team features. Answers the setting; the same body again is a no-op.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmApprovalRequest"];
+                };
+            };
+            responses: {
+                /** @description The setting */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmApproval"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -22899,7 +24122,7 @@ export interface paths {
         post?: never;
         /**
          * Leave a profile you co-own, or remove a co-owner from one you created
-         * @description MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The creator can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): there is no ownership transfer yet. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404.
+         * @description MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The main owner can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): MUT-834, they hand the profile over to a co-owner first (POST /v1/profiles/{profileId}/handover), then leave like any co-owner. Removing a co-owner, or a co-owner leaving, ends a pending handover to them. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404.
          */
         delete: {
             parameters: {
@@ -23037,6 +24260,187 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)
+         * @description OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile without team features).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The close */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClose"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a firm */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Close a month (MUT-312, OWNER or BOOKKEEPER)
+         * @description Only the month after the last closed one, once it has ended (before the first close: any month that has ended, which closes every month before it too). 409 CONFLICT with details.reason NOT_ENDED or NOT_NEXT otherwise; PENDING_EXPENSES (details.count, details.ids ≤ 50) while an expense in those months waits for approval (DR10); CLOSE_MOVED when another close or a reopen landed meanwhile. Closing the month already closed last answers 200 again. From then on every expense write dated in a closed month answers 409 PERIOD_CLOSED. Audited period.closed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/close/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen the latest closed month with a reason (MUT-312, OWNER only)
+         * @description Only the latest closed month (409 CONFLICT NOT_LATEST otherwise); a reason is required. 403 ROLE_NOT_PERMITTED (details.action close:reopen) for any role but OWNER. Audited period.reopened with the reason.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReopenMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description Reopened */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MonthClosed"];
+                    };
+                };
+                /** @description Role */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Refused */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -23487,13 +24891,13 @@ export interface paths {
         };
         /**
          * Start a period download: its size, and a ticket for the stream
-         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Over 30 starts an hour: 429. Over the report's row cap or the zip's byte cap: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
+         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
          */
         get: {
             parameters: {
                 query: {
-                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. */
-                    type: "report" | "receipts";
+                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know. */
+                    type: "report" | "receipts" | "documents";
                     /** @description First month, YYYY-MM (inclusive). */
                     from: string;
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
@@ -26368,6 +27772,85 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ReceiptReadJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/books-check/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an upload batch's books-check run (Cloud Tasks) (MUT-1061)
+         * @description Runs the engine for a RUNNING batch run and stores its report. A run already DONE or FAILED answers `none`. Google OIDC only. 404 while BOOKS_CHECK is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckJobRequest"];
+                };
+            };
+            responses: {
+                /** @description Checked, or nothing to do */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BOOKS_CHECK is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
             };
@@ -30522,6 +32005,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/organizations/{organizationId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand a co-owned profile over to one of its co-owners, at once (MUT-834)
+         * @description The operator’s `users transfer-owner`: the co-owner becomes the main owner (billing follows them), the old main owner stays a co-owner, and any pending handover request ends. The same store primitive and refusals as a co-owner’s accept: 404 NOT_CO_OWNER (not a co-owner), 409 PROFILE_LIMIT, 409 PLAN_LIMIT (limit businesses), 409 NOT_CO_OWNABLE, 403 MANAGED_IN_MALAFAT. Audited `organization.owner_transferred` {fromUserId, toUserId, reason operator}. Not behind OWNER_INVITES: it replaces a manual change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminHandoverRequest"];
+                };
+            };
+            responses: {
+                /** @description Handed over */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminHandover"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason MANAGED_IN_MALAFAT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown user or organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT (details.reason PROFILE_LIMIT or NOT_CO_OWNABLE) or PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/users/{userId}/memberships/{organizationId}": {
         parameters: {
             query?: never;
@@ -33772,6 +35336,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/pilot-ending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pilot testers whose pilot ends within 30 days or is in its grace (MUT-1108)
+         * @description Each tester: days left (or grace days left), the stage the mail series reached, whether they pay, the recap’s headline, last sign-in, co-owners, and a wa.me link with a short message in their language when their phone is international. Soonest end first; paid testers last. Empty (not 404) with PILOT_END off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPilotEnding"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/consents": {
         parameters: {
             query?: never;
@@ -36308,6 +37929,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily pilot-end mails (Cloud Scheduler)
+         * @description Mails each person told about a pilot that is ending (the creator and the owners of their businesses) the mail for the stage the pilot is in: 30, 14, 7 and 1 days before the end, on the last day, and when the 7-day grace runs out. Each stage once per person; a second run sends nothing new. Nothing after the creator pays or the pilot is revoked. Inside its own budget and headroom of the daily mail cap. Answers counts only; with PILOT_END off it mails nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the pilot-end mails now, or see who they would mail
+         * @description The same run as the daily job, for the operator, with one row per person: their stage, and whether they are mailed or why not (paid, revoked, covered, not-in-stage, already-sent, one-per-day, topic-off, suppressed, budget, headroom). `dryRun` mails and records nothing. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrialMailRequest"];
+                };
+            };
+            responses: {
+                /** @description The run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailRun"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LINK_ORIGIN_LOOPBACK */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/billing/renewal-mail": {
         parameters: {
             query?: never;
@@ -37318,7 +39066,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end";
                     token: string;
                 };
                 header?: never;
@@ -42991,6 +44739,7 @@ export interface components {
             /** @enum {string|null} */
             billingStanding: "open" | "read-only" | "locked" | null;
             clients?: components["schemas"]["AccountantClient"][];
+            handoverOffers?: components["schemas"]["HandoverOffer"][];
             clientBooks?: components["schemas"]["ClientBooksSummary"];
             invitations?: components["schemas"]["MeFirmInvitation"][];
             plan?: {
@@ -43005,6 +44754,10 @@ export interface components {
                 soloTrialOffer: boolean;
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
+            booksCheck?: {
+                /** @enum {string} */
+                access: "full" | "counts";
+            };
             unreadAccountantMessages?: number;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
@@ -43079,6 +44832,8 @@ export interface components {
             firm: boolean;
             managedInMalafat: boolean;
             role: components["schemas"]["MembershipRole"];
+            requireApproval: boolean;
+            closedThroughMonth: string | null;
             /** Format: date-time */
             firmRequestedAt: string | null;
             firmRequestedBy: {
@@ -43161,6 +44916,17 @@ export interface components {
             /** Format: date-time */
             endedAt: string | null;
             needsPlan: boolean;
+        };
+        HandoverOffer: {
+            /** Format: uuid */
+            inviteId: string;
+            /** Format: uuid */
+            profileId: string;
+            profileName: string;
+            fromName: string | null;
+            fromEmail: string | null;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ClientBooksSummary: {
             count: number;
@@ -43970,6 +45736,21 @@ export interface components {
             turnstileToken: string;
             defaultCurrency?: components["schemas"]["Currency"];
             timezone?: string;
+        };
+        HandoverRequest: {
+            /** Format: uuid */
+            toUserId: string;
+        };
+        CancelHandoverResult: {
+            /** @enum {string} */
+            result: "cancelled";
+        };
+        HandoverAnswer: {
+            /** @enum {string} */
+            result: "accepted" | "declined";
+            /** Format: uuid */
+            profileId: string;
+            profileName: string;
         };
         ProvisionExistingAddress: {
             /** @enum {string} */
@@ -45849,6 +47630,14 @@ export interface components {
             allocationNumber: string | null;
             /** @description MUT-557: worked out on every read, never stored. True on a firm profile's ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557. */
             allocationNumberMissing: boolean;
+            approval: components["schemas"]["ExpenseApproval"];
+            /** @description MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307. */
+            rejectionReason: string | null;
+            /**
+             * Format: date-time
+             * @description MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.290.0-mut307.
+             */
+            decidedAt: string | null;
             /** @description MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665. */
             postedBy: {
                 /** Format: uuid */
@@ -45873,6 +47662,11 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             gross: string;
         } | null;
+        /**
+         * @description MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.
+         * @enum {string}
+         */
+        ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED";
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -46053,6 +47847,155 @@ export interface components {
         };
         ReceiptWaivedRequest: {
             waived: boolean;
+        };
+        BooksCheckRunResponse: {
+            run: components["schemas"]["BooksCheckRun"];
+        };
+        BooksCheckRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            trigger: "BATCH" | "ON_DEMAND" | "MONTH_CLOSE";
+            /** @enum {string} */
+            status: "RUNNING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            counts: {
+                byRule: components["schemas"]["BooksCheckCountsByRule"];
+                exact: number;
+                suggested: number;
+            } | null;
+        };
+        BooksCheckCountsByRule: {
+            R1: number;
+            R2: number;
+            R3: number;
+            R4: number;
+            R5: number;
+            R6: number;
+            R7: number;
+        };
+        BooksCheckLatest: {
+            /** @enum {string} */
+            access: "full" | "counts";
+            /**
+             * @description The plan that opens findings and fixes; null with full access.
+             * @enum {string|null}
+             */
+            nextPlan: "solo" | "business" | "firm" | null;
+            run: components["schemas"]["BooksCheckRun"] & unknown;
+            /** @description A run is going now. */
+            running: boolean;
+            /** @description Open findings, by rule; only with full access. */
+            findings?: components["schemas"]["BooksCheckFinding"][];
+        };
+        BooksCheckFinding: {
+            /** Format: uuid */
+            id: string;
+            rule: components["schemas"]["BooksCheckRule"];
+            /**
+             * @description Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).
+             * @enum {string}
+             */
+            confidence: "EXACT" | "SUGGESTED";
+            action: components["schemas"]["BooksCheckAction"];
+            /** @description Ids and field values the action needs. */
+            actionArgs: {
+                [key: string]: string | number | string[] | unknown;
+            };
+            receiptIds: string[];
+            expenseIds: string[];
+            candidates: components["schemas"]["BooksCheckCandidate"][];
+            /**
+             * Format: date
+             * @description The day the finding is about.
+             */
+            subjectOn: string | null;
+            /**
+             * @description MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094.
+             * @enum {string}
+             */
+            status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
+        };
+        /**
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+         * @enum {string}
+         */
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
+        /** @enum {string} */
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE";
+        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. */
+        BooksCheckCandidate: {
+            /** Format: uuid */
+            expenseId: string;
+            score: number;
+            /** @enum {string} */
+            amountMatch: "exact" | "conversion" | "notes" | "slip" | "fx";
+        };
+        /** @description Open findings of the latest run about that month, per rule. Zero everywhere before the first run. */
+        BooksCheckMonthCounts: {
+            /** @enum {string} */
+            access: "full" | "counts";
+            month: string;
+            run: components["schemas"]["BooksCheckRun"] & unknown;
+            counts: components["schemas"]["BooksCheckCountsByRule"];
+        };
+        BooksCheckBatch: {
+            /**
+             * @description `reading`: a receipt is still being read or the check is running; `none`: fewer than 3 receipts, not checked by itself.
+             * @enum {string}
+             */
+            state: "reading" | "done" | "none";
+            total: number;
+            /** @description Receipts the check matched to an expense or to another document of one payment (sure or suggested). */
+            matched: number;
+            /** @description The rest: copies, receipts nothing matched, read failures. */
+            needYou: number;
+        };
+        BooksCheckApplied: {
+            finding: components["schemas"]["BooksCheckFinding"];
+            affected: components["schemas"]["BooksCheckAffected"];
+        };
+        /** @description The receipts and expenses the fix changed, to refresh. */
+        BooksCheckAffected: {
+            receipts: string[];
+            expenses: string[];
+        };
+        BooksCheckDismissed: {
+            finding: components["schemas"]["BooksCheckFinding"];
+        };
+        BooksCheckFindingUndo: {
+            undone: boolean;
+            /** @description Why not: CHANGED (a record moved since), GONE (deleted, or its kept file purged), NOT_APPLIED. */
+            reason?: string;
+        };
+        BooksCheckFixAll: {
+            fixAll: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                runId: string;
+                /** Format: date-time */
+                appliedAt: string;
+                findingIds: string[];
+            };
+            applied: components["schemas"]["BooksCheckApplied"][];
+            /** @description STALE (its records changed since the check) or the refusal of its write (TOO_MANY_RECEIPTS, POSTED_BY_BILL…). Never forced. */
+            skipped: {
+                /** Format: uuid */
+                findingId: string;
+                reason: string;
+            }[];
+        };
+        BooksCheckFixAllUndo: {
+            undone: string[];
+            notUndone: {
+                /** Format: uuid */
+                findingId: string;
+                reason: string;
+            }[];
         };
         Customer: {
             /** Format: uuid */
@@ -47417,6 +49360,17 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
         };
+        ExpenseDecisionRequest: {
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            reason?: string;
+        };
+        FirmApproval: {
+            requireApproval: boolean;
+        };
+        FirmApprovalRequest: {
+            requireApproval: boolean;
+        };
         ExpenseSummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             from: string;
@@ -48493,6 +50447,26 @@ export interface components {
             expiresAt?: string | null;
             expired?: boolean;
         };
+        MonthClose: {
+            closedThrough: string | null;
+            next: string | null;
+            lastEnded: string;
+            pending: {
+                count: number;
+                more: boolean;
+                ids: string[];
+            };
+        };
+        MonthClosed: {
+            closedThrough: string | null;
+        };
+        CloseMonthRequest: {
+            month: string;
+        };
+        ReopenMonthRequest: {
+            month: string;
+            reason: string;
+        };
         SignupChoiceRequest: {
             /** @enum {string} */
             choice: "business" | "private";
@@ -48522,10 +50496,10 @@ export interface components {
         };
         PeriodDownloadTicket: {
             /**
-             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.
+             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know.
              * @enum {string}
              */
-            type: "report" | "receipts";
+            type: "report" | "receipts" | "documents";
             /** @description POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL. */
             ticket: string;
             /** Format: date-time */
@@ -48539,6 +50513,8 @@ export interface components {
                 receipts: number;
                 /** @description The receipts zip is about this size. */
                 receiptBytes: number;
+                /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
+                issued: number;
             };
         };
         PeriodDownloadStreamRequest: {
@@ -49294,6 +51270,14 @@ export interface components {
              */
             phase?: "ocr" | "ai" | "hash";
         };
+        BooksCheckJobResult: {
+            /** @enum {string} */
+            status: "done" | "none";
+        };
+        BooksCheckJobRequest: {
+            /** Format: uuid */
+            runId: string;
+        };
         InboundEmailAccepted: {
             /** @enum {boolean} */
             accepted: true;
@@ -49775,7 +51759,19 @@ export interface components {
             nextCursor: string | null;
         };
         ReceiptListItem: components["schemas"]["ExpenseReceipt"] & {
+            /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
+            checks?: components["schemas"]["ReceiptCheck"][];
             expense: components["schemas"]["LinkedExpenseSummary"];
+        };
+        /** @description MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only. */
+        ReceiptCheck: {
+            rule: components["schemas"]["BooksCheckRule"];
+            /** Format: uuid */
+            findingId?: string;
+            /** @enum {string} */
+            confidence?: "EXACT" | "SUGGESTED";
+            action?: components["schemas"]["BooksCheckAction"];
+            candidates?: components["schemas"]["BooksCheckCandidate"][];
         };
         /** @description MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted */
         LinkedExpenseSummary: {
@@ -49795,6 +51791,8 @@ export interface components {
             filed: number;
         };
         ReceiptDetail: components["schemas"]["ExpenseReceipt"] & {
+            /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
+            checks?: components["schemas"]["ReceiptCheck"][];
             vendorDefaults: components["schemas"]["ReceiptVendorDefaults"];
             /** @description MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557. */
             allocationNumberExpected: boolean;
@@ -50232,6 +52230,18 @@ export interface components {
             /** @enum {string} */
             role?: "OWNER";
         };
+        AdminHandover: {
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            fromUserId: string;
+            /** Format: uuid */
+            toUserId: string;
+        };
+        AdminHandoverRequest: {
+            /** Format: uuid */
+            toUserId: string;
+        };
         RemoveMembershipResponse: {
             removed: boolean;
         };
@@ -50638,6 +52648,59 @@ export interface components {
             /** Format: date-time */
             stepUpUntil: string | null;
         };
+        OperatorPilotEnding: {
+            items: components["schemas"]["OperatorPilotEndingRow"][];
+        };
+        OperatorPilotEndingRow: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            cohort: string;
+            /** @enum {string} */
+            plan: "solo" | "business" | "firm";
+            /** @enum {string} */
+            state: "running" | "grace";
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            graceEndsAt: string;
+            /** @description Running: local days to the last day (0 on it). Grace: grace days left, counting today. */
+            daysLeft: number;
+            /** @description d30, d14, d7, d1, end or grace */
+            stage: string;
+            /**
+             * @description The latest stage mailed to them
+             * @enum {string|null}
+             */
+            mailReached: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /**
+             * @description The mail for the current stage did not go and waits for the next run
+             * @enum {string|null}
+             */
+            mailPending: "capped" | "failed" | null;
+            paid: boolean;
+            recap: {
+                transactions: number;
+                allocationNumbers: number;
+                minutesSaved: number;
+            } | null;
+            /** Format: date-time */
+            lastSignInAt: string | null;
+            coOwners: {
+                /** Format: uuid */
+                userId: string;
+                displayName: string;
+                email: string;
+            }[];
+            phone: string | null;
+            /** @description wa.me link with the message, only when the phone is international */
+            whatsapp: string | null;
+            /** @description The short message in the tester’s language */
+            message: string;
+        };
         OperatorConsents: {
             minShown: number;
             rows: {
@@ -50865,6 +52928,7 @@ export interface components {
                 sends: number;
                 deliveries: number;
             };
+            booksCheckReceiptFiles?: number;
         };
         UnclaimedSweepSummary: {
             looked: number;
@@ -51254,6 +53318,58 @@ export interface components {
         TrialMailRequest: {
             dryRun: boolean;
         };
+        PilotEndMailSummary: {
+            dryRun: boolean;
+            /** @description Creators with a pilot ending in the window */
+            checked: number;
+            /** @description Mailed, or in a dry run would be */
+            due: number;
+            sent: number;
+            duplicate: number;
+            /** @description Due but not sent: capped, provider failure, refused or suppressed */
+            notSent: number;
+            skipped: {
+                /** @description PILOT_END is off: the run mails nothing */
+                "flag-off": number;
+                paid: number;
+                revoked: number;
+                covered: number;
+                "not-in-stage": number;
+                "already-sent": number;
+                "one-per-day": number;
+                "topic-off": number;
+                suppressed: number;
+                /** @description Over the run’s own budget (PILOT_END_MAIL_DAILY_BUDGET): tomorrow */
+                budget: number;
+                /** @description The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow */
+                headroom: number;
+            };
+            incomplete: boolean;
+        };
+        PilotEndMailRun: {
+            summary: components["schemas"]["PilotEndMailSummary"];
+            rows: components["schemas"]["PilotEndMailRow"][];
+        };
+        PilotEndMailRow: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            creatorUserId: string;
+            email: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            /** @enum {string} */
+            role: "creator" | "co-owner";
+            grantId: string;
+            /** @enum {string|null} */
+            stage: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /** @enum {string} */
+            action: "send" | "skip";
+            /** @enum {string|null} */
+            skip: "flag-off" | "paid" | "revoked" | "covered" | "not-in-stage" | "already-sent" | "one-per-day" | "topic-off" | "suppressed" | "budget" | "headroom" | null;
+            /** @enum {string|null} */
+            outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
+        };
         RenewalMailSummary: {
             dryRun: boolean;
             /** @description Launch-offer subscriptions renewing within 30 days */
@@ -51469,21 +53585,22 @@ export interface components {
             accountantNotices: components["schemas"]["OfferMail"];
             periodNotices: components["schemas"]["OfferMail"];
             dailyCheckin: components["schemas"]["OfferMail"];
+            pilotEnd: components["schemas"]["OfferMail"];
         };
         MailCategoryState: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailPrefChange: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         Unsubscribed: {

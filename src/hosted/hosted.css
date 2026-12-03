@@ -152,7 +152,7 @@
 
 /* MUT-1115: the consent ask (wireframe B): a non-modal panel from the inline-end edge, no scrim, under the chrome on a
    desktop and a bottom panel on a phone. Home makes room beside it; only an answer closes it. */
-.hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: 390px; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+.hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: var(--consent-width); display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
 .hp-consent-body { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5) var(--space-5) var(--space-3); overflow-y: auto; min-height: 0; }
 .hp-consent-art { justify-self: center; max-width: 100%; }
 .hp-consent-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); color: var(--text); }
@@ -170,9 +170,9 @@
 [dir="rtl"] .hp-consent { animation-name: hp-consent-in-rtl; }
 @keyframes hp-consent-in-rtl { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes hp-consent-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (min-width: 901px) { .hp-shell-consent .hp-page { margin-inline-end: 390px; } }
+@media (min-width: 901px) { .hp-shell-consent .hp-page { margin-inline-end: var(--consent-width); } }
 @media (max-width: 600px) {
-  .hp-consent { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; border-inline-start: 0; border-top: 1px solid var(--border); border-start-start-radius: var(--radius-xl, 24px); border-start-end-radius: var(--radius-xl, 24px); animation-name: hp-consent-up; }
+  .hp-consent { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; border-inline-start: 0; border-top: 1px solid var(--border); border-start-start-radius: var(--radius-card); border-start-end-radius: var(--radius-card); animation-name: hp-consent-up; }
   [dir="rtl"] .hp-consent { animation-name: hp-consent-up; }
   .hp-consent-body { padding: var(--space-4) var(--space-4) var(--space-2); }
   .hp-consent-actions { flex-direction: column; padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
@@ -1237,6 +1237,14 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-member-row > .hp-passkey-text { flex-basis: 10rem; }
 .hp-member-error { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 @media (max-width: 480px) { .hp-member-head { flex-wrap: wrap; } .hp-member-role { flex: 1 1 100%; } }
+/* MUT-312 (DR7): a closed month's pill is lavender (theme tokens, so dark mode follows). */
+.badge.hp-pill-closed { background: var(--info-subtle); color: var(--on-accent-subtle); }
+.hp-close-list { margin-block-start: var(--space-4); }
+/* MUT-307 (DR8): Spent › To approve. The passkey list's rows; at 375 px they stack with full-width 44 px buttons. */
+.hp-approval-list { margin-block-start: var(--space-4); }
+.hp-approval-amount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-approval-actions .btn { min-height: 44px; }
+@media (max-width: 480px) { .hp-approval-row { flex-direction: column; align-items: stretch; } .hp-approval-actions { flex-direction: column; align-items: stretch; } .hp-approval-actions .btn { width: 100%; } }
 .hp-passkey-stepup > p { margin: 0 0 var(--space-2); }
 .hp-passkey-limit { margin: 0; margin-inline-end: auto; }
 
@@ -2890,3 +2898,46 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-email-strip-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); font-size: var(--text-headline); line-height: 1; cursor: pointer; border-radius: var(--radius-md); }
 .hp-email-strip-close:hover { color: var(--text); }
 .hp-email-strip-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* MUT-995 (epic MUT-989): Employees, the employee drawer and its checklist. Tokens only; logical properties for right to left. */
+.hp-emp-parts { margin-block-end: var(--space-4); }
+.hp-emp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hp-emp-group { margin-block-end: var(--space-5); }
+.hp-emp-group h3 { font-size: var(--text-label); font-weight: var(--weight-semibold); margin: 0 0 var(--space-2); }
+.hp-emp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-emp-item { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); display: grid; gap: var(--space-1); }
+.hp-emp-item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-emp-item-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-emp-by { color: var(--muted); }
+.hp-emp-chip { flex: none; font-size: var(--text-micro); font-weight: var(--weight-medium); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); }
+.hp-emp-chip--pending { color: var(--warning); }
+.hp-emp-chip--uploaded, .hp-emp-chip--confirmed { background: var(--success-subtle, var(--accent-subtle)); color: var(--success, var(--accent-text)); }
+.hp-emp-chip--refused { color: var(--error); }
+.hp-emp-link { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-5); }
+.hp-emp-link-state { margin: 0; color: var(--muted); }
+.hp-emp-empty { color: var(--muted); }
+.hp-emp-payroll { display: grid; gap: var(--space-3); }
+.hp-emp-month { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-emp-month .btn:last-child { margin-inline-start: auto; }
+.hp-emp-cell { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-desk-payslips { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-desk-payslips[data-complete] { color: var(--success); }
+
+/* MUT-1099: the Owners section's invitation form, closed rows and the receiver's take-over card (layout A, in place). */
+.hp-owner-invite { display: grid; gap: var(--space-2); }
+.hp-owner-row-actions { display: flex; gap: var(--space-1); flex: none; }
+.hp-owner-closed .hp-option-sub { color: var(--muted); }
+.hp-owner-takeover { margin-block: var(--space-2); }
+.hp-owner-handover { align-items: center; }
+.hp-owner-seats { margin: 0; }
+
+/* MUT-604: the rhythm card and form, the period card's actions */
+.hp-rhythm-form { display: grid; gap: var(--space-3); }
+.hp-rhythm-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-rhythm-kinds legend { font-weight: var(--weight-semibold); margin-block-end: var(--space-2); padding: 0; }
+.hp-rhythm-kind { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.hp-rhythm-day { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-rhythm-actions, .hp-period-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-period-actions { padding-block-start: var(--space-2); }
+.hp-period-title { margin: 0; font: inherit; font-weight: var(--weight-semibold); }
+.hp-rhythm-card { padding: var(--space-4); }

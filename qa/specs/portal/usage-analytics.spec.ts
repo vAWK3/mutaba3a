@@ -234,7 +234,8 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
   await step('Turn sharing on, then open Payments in a second tab', async () => {
     await openPortalSharing(page, api, analytics);
     await openPortal(other, api);
-    await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(1);
+    // One count for each opening of the portal: this tab's (counted by openPortalSharing) and the second tab's
+    await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(2);
   });
 
   await step('In the first tab, turn off "Share usage counts" on You › App', async () => {

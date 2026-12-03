@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PostHogConfig } from 'posthog-js';
+import { ANALYTICS_CONTRACT } from '../../lib/analytics/contract';
 import { POSTHOG_KEY } from '../../lib/analytics/posthogKey';
 import { APP_VERSION } from '../../lib/appVersion';
 import { api, type ConsentState } from '../api/client';
@@ -25,7 +26,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | MemberEvent | ReceiptEmailEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened';
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -37,7 +38,20 @@ export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgr
  * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
  * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
  */
-export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap';
+export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
+/**
+ * MUT-1109 (contract 2.29.0, ADR-388 amends ADR-298): the pilot-end funnel. Defined here so MUT-1106 fires them typed: the mail
+ * landing (`stage`, `cohort`), the recap seen (`place`), Continue to payment (`plan`, `interval`, `offer`), the paid
+ * confirmation, and the first open after the grace without a plan. `cohort` is the operator's slug with dashes as
+ * underscores, or `other` when the contract doesn't list it (`pilotCohortOf`).
+ */
+export type PilotEndEvent = 'pilot_end_mail_opened' | 'pilot_recap_viewed' | 'pilot_checkout_started' | 'pilot_converted' | 'pilot_dropped_to_starter';
+/** The contract's `cohort` value for an operator-set cohort slug: listed cohorts by name, anything else `other`. */
+export function pilotCohortOf(slug: string | null | undefined): string {
+  const value = (slug ?? '').replaceAll('-', '_');
+  const listed = (ANALYTICS_CONTRACT.events['pilot_end_mail_opened']?.properties?.['cohort']?.values ?? []) as string[];
+  return listed.includes(value) ? value : 'other';
+}
 /**
  * MUT-561: an owner invited an accountant (`accountant_invited`), stopped one or cancelled an invite (`accountant_revoked`,
  * `was`), made a share link (`share_link_created`: period, expires_in_days) or turned one off (`share_link_revoked`); and the owner's Download a period (`period_downloaded`, MUT-314). Definitions:
@@ -45,6 +59,8 @@ export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_
  */
 /** MUT-1004 (contract 2.21.0, MUT-1005): the daily check-in's ask and settings on the portal. */
 export type CheckinEvent = 'daily_checkin_prompt_shown' | 'daily_checkin_prompt_answered' | 'daily_checkin_setting_changed';
+/** MUT-604 (contract MUT-1005): the owner set the accountant's rhythm (`cadence`, `place`); never the due day. */
+export type RhythmEvent = 'reporting_rhythm_set';
 export type AccountantEvent = 'accountant_invited' | 'accountant_revoked' | 'share_link_created' | 'share_link_revoked' | 'period_downloaded';
 /** MUT-418: the trial's card prompt, from the first-run step (`prompt: first_run`) or the Home banner (`prompt: banner`). */
 export type TrialCardPromptEvent = 'trial_card_prompt_shown' | 'trial_card_prompt_accepted' | 'trial_card_prompt_skipped';
@@ -61,8 +77,27 @@ export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
+/**
+ * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
+ * month or an amount. `payroll_document_uploaded` carries `by` (owner | accountant), `payroll_payslip_uploaded` carries
+ * `mode` (single | bulk).
+ */
+export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
 export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-1099 (contract 2.29.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
+export type CoOwnerEvent =
+  | 'co_owner_invited'
+  | 'co_owner_invite_cancelled'
+  | 'co_owner_accepted'
+  | 'co_owner_declined'
+  | 'co_owner_removed'
+  | 'co_owner_left'
+  | 'handover_requested'
+  | 'handover_cancelled'
+  | 'handover_declined'
+  | 'handover_accepted'
+  | 'profile_handed_over';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 

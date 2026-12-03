@@ -1,3 +1,5 @@
+import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   addExpense,
@@ -331,5 +333,20 @@ describe('a period download minted as the person (ADR-248, MUT-593)', () => {
     const list = await read(await h.app.request('/v1/me/connected-apps', { headers: p.cookie }));
     await h.app.request(`/v1/me/connected-apps/${list.items[0].grantId}`, { method: 'DELETE', headers: p.cookie });
     expect((await stream(ticket)).status).toBe(404);
+  });
+
+  it('MUT-1170: a documents download minted as the person counts and carries no issued documents (issuing is off for a delegated call)', async () => {
+    const h = await delegatedHarness({ periodDownloads: true, attachments: new MemoryAttachmentStorage() });
+    const firm = await malafatFirm(h);
+    const p = await lawyer(h, firm);
+    const conn = await connectDelegated(h, p, firm);
+    const res = await h.app.request('/v1/period-downloads/ticket?type=documents&from=2026-10&to=2026-10', { headers: conn.headers() });
+    expect(res.status).toBe(200);
+    const minted = await read(res);
+    expect(minted.estimate.issued).toBe(0);
+    const streamed = await h.app.request('/v1/period-downloads/stream', json({ ticket: minted.ticket }));
+    expect(streamed.status).toBe(200);
+    const files = unzipSync(new Uint8Array(await streamed.arrayBuffer()));
+    expect(Object.keys(files).filter((name) => name.startsWith('issued/'))).toEqual([]);
   });
 });
