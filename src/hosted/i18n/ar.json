@@ -3658,6 +3658,24 @@
       "signInAgain": "ادخل عبر Malafat مرة أخرى، ثم أضف مفتاح المرور.",
       "signInAgainPassword": "ادخل عبر Malafat مرة أخرى، ثم عيّن كلمة المرور."
     },
+    "guestUpload": {
+      "hello": "أهلاً {firstName}",
+      "progress": "{n} من {total}",
+      "takePhoto": "التقاط صورة",
+      "chooseFile": "اختيار ملف",
+      "next": "التالي",
+      "sending": "جارٍ الإرسال",
+      "done": "تم الإرسال",
+      "dead": "انتهت صلاحية الرابط",
+      "loading": "جارٍ التحميل",
+      "retry": "حاول مرة أخرى",
+      "unreachable": "تعذّر الاتصال",
+      "errors": {
+        "type": "PDF أو JPG أو PNG أو HEIC فقط",
+        "size": "الملف أكبر من 15 ميغابايت",
+        "failed": "لم يتم الإرسال"
+      }
+    },
     "signInCode": {
       "link": "أرسل لي رمز دخول بالبريد",
       "title": "تفقّد بريدك الإلكتروني",
