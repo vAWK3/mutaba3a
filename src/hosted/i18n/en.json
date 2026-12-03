@@ -5200,6 +5200,7 @@
       "accountEmail": "Account email",
       "verified": "Verified",
       "pending": "Waiting for confirmation",
+      "pendingHint": "Verify this address first, then resend from Gmail.",
       "expired": "Link expired",
       "paused": "Paused",
       "pausedReadOnly": "{profile} is read-only",

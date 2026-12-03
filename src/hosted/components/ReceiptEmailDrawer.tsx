@@ -263,6 +263,7 @@ function SenderRow({ sender, profileName, fixedProfile, choices, onRemove, onCha
           </Button>
         )}
       </div>
+      {sender.status === 'pending' && <p className="hp-email-in-note">{t('hosted.emailIn.pendingHint')}</p>}
       {note && (
         <p role="status" className="hp-email-in-note">
           {note}
