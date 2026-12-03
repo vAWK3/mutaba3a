@@ -4529,6 +4529,8 @@ export interface ExpenseRecord {
   vatMinor: bigint | null;
   /** MUT-557 (ADR-246): the supplier invoice's Israeli allocation number, nine digits; null = none recorded. */
   allocationNumber: string | null;
+  /** MUT-1059: the time printed on the receipt it was approved from, `HH:MM` (24h); null/absent = none. Optional: an older row or a device's record has none. */
+  occurredTime?: string | null;
   /**
    * MUT-308 (ADR-360, D7): set on an expense a bill payment posted, which is read-only; both or neither. Optional: the
    * memory store sets them only on posted rows, so a device's records (never a firm, B308-16) keep their shape.
@@ -4564,10 +4566,12 @@ export interface CreateExpenseInput {
   vatMinor: bigint | null;
   /** MUT-557: required like the VAT, so every caller states it (null for none); normalized by `normalizeAllocationNumber`. */
   allocationNumber: string | null;
+  /** MUT-1059: `HH:MM` (24h), null/absent = none recorded. */
+  occurredTime?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber'>>;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>>;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5005,6 +5009,10 @@ export interface ReceiptSuggestion {
   unsupportedCurrency?: SuggestedField<string> | undefined;
   /** MUT-1010: the id of one of the profile's categories the AI picked (source `ai`); never invented, checked live when read. */
   categoryId?: SuggestedField<string> | undefined;
+  /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. */
+  time?: SuggestedField<string> | undefined;
+  /** MUT-1059: the receipt's or invoice's own number as printed. */
+  documentNumber?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
