@@ -12,7 +12,8 @@ import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { PERSON } from './security.js';
-import { errorResponses, validationResponse } from './shared.js';
+import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import { batchSummary } from '../books-check/batch.js';
 
 /**
  * MUT-1060 (epic MUT-1055, ADR-432): the books check's report.
@@ -20,12 +21,13 @@ import { errorResponses, validationResponse } from './shared.js';
  *   POST /v1/books-check/runs     run it now (201); one already running is returned as it is (202)
  *   GET  /v1/books-check/latest   the latest report: `full` access lists findings, `counts` only counts per rule
  *   GET  /v1/books-check/counts   one month's open findings per rule (MUT-971's month close reads it)
+ *   GET  /v1/books-check/batches/{batchId}   MUT-1061: an upload batch's "N matched · M need you"
  *
  * BOOKS_CHECK off: every route answers 404 (the dark-launch table). A person's own session only (never Malafat or an
  * API key). Access is the profile payer's plan (access.ts): a firm's SUBMITTER gets 403 ROLE_NOT_PERMITTED. Apply,
  * dismiss, Fix all and Undo come with MUT-1094.
  */
-export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts']);
+export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts', 'GET /v1/books-check/batches/:batchId']);
 
 export interface BooksCheckRouteOptions {
   /** Historical FX beneath the guard (`fxDaily` is the server's own table); null = no FX candidates. */
@@ -79,6 +81,15 @@ const CountsQuerySchema = z.object({ month: z.string().openapi({ example: '2026-
 const MonthCountsSchema = z
   .object({ access: AccessSchema, month: z.string(), run: BooksCheckRunSchema.nullable(), counts: CountsByRuleSchema })
   .openapi('BooksCheckMonthCounts', { description: 'Open findings of the latest run about that month, per rule. Zero everywhere before the first run.' });
+
+const BatchSummarySchema = z
+  .object({
+    state: z.enum(['reading', 'done', 'none']).openapi({ description: '`reading`: a receipt is still being read or the check is running; `none`: fewer than 3 receipts, not checked by itself.' }),
+    total: z.number().int(),
+    matched: z.number().int().openapi({ description: 'Receipts the check matched to an expense or to another document of one payment (sure or suggested).' }),
+    needYou: z.number().int().openapi({ description: 'The rest: copies, receipts nothing matched, read failures.' }),
+  })
+  .openapi('BooksCheckBatch');
 
 const forbidden = { 403: { description: 'ROLE_NOT_PERMITTED for a firm’s submitter', content: { 'application/json': { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } } } as const;
 
@@ -197,6 +208,26 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const counts = zeroCounts();
       for (const f of latest?.findings ?? []) if (f.subjectOn?.startsWith(`${month}-`)) counts[f.rule] += 1;
       return c.json({ access, month, run: latest ? serializeRun(latest.run) : null, counts }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/books-check/batches/{batchId}',
+      tags: ['Books check'],
+      summary: 'An upload batch’s check: N matched · M need you (MUT-1061)',
+      description: 'Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: z.object({ batchId: z.string().uuid() }) },
+      responses: { 200: { description: 'The batch', content: { 'application/json': { schema: BatchSummarySchema } } }, ...forbidden, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = await accessOf(c);
+      const summary = await batchSummary(store, organization.id, c.req.valid('param').batchId);
+      if (!summary) throw new ApiError('NOT_FOUND', 'No such batch');
+      return c.json(summary, 200);
     },
   );
 

@@ -7910,6 +7910,23 @@ export interface BooksCheckRepository {
   newestRun(organizationId: string): Promise<BooksCheckRunRecord | null>;
   /** OPEN findings of the newest DONE run that name any of these receipts (the receipts' `checks`). */
   openFindingsForReceipts(organizationId: string, receiptIds: readonly string[]): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: one run by id, on any profile (the job acts for no principal). */
+  getRun(runId: string): Promise<BooksCheckRunRecord | null>;
+  /** MUT-1061: every finding a run stored, whatever its status since (a batch's summary). */
+  findingsOfRun(organizationId: string, runId: string): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: the run an upload batch has, if any. */
+  runForBatch(organizationId: string, uploadBatchId: string): Promise<BooksCheckRunRecord | null>;
+  /**
+   * MUT-1061: an upload batch's live READY receipts and how many are still being read (`readStatus` or `aiReadStatus`
+   * PENDING) or ended FAILED. Ids sorted.
+   */
+  batchReceipts(organizationId: string, uploadBatchId: string): Promise<{ receiptIds: string[]; pending: number; failed: number }>;
+  /**
+   * MUT-1061: batches whose reads have all ended and that have no run yet: at least `minSize` live READY receipts with
+   * the same upload batch, the newest created at or after `since`, none PENDING. At most `limit`, oldest first. The
+   * sweep's way to close a batch a missed trigger left open.
+   */
+  settledBatchesWithoutRun(since: Date, minSize: number, limit: number): Promise<Array<{ organizationId: string; uploadBatchId: string }>>;
 }
 
 // ---- MUT-1073 (epic MUT-1067, ADR-390): receipts by email, the intake ----

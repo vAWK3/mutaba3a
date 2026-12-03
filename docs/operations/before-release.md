@@ -495,6 +495,12 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Real-data check (epic AC1), once, read-only:** `npm --prefix server run db:run -- npx tsx src/scripts/books-check-bench.ts pull <نال profile id> ~/Work/Barmajiyat/Mutaba3a/receipt-bench/books-check` (a READ ONLY session), then `npx tsx src/scripts/books-check-bench.ts run ~/Work/Barmajiyat/Mutaba3a/receipt-bench/books-check` prints counts and each finding's rule, confidence and match kind (no amounts or names). Expect 19/19 matches, 2 copies (needs the MUT-1092 hash backfill), 1 pair, 1 unmatched and the 153.03 slip. Never commit the rows.
 - **Clients:** `Me.booksCheck {access}`, `checks` on `GET /v1/receipts/{id}` and the library list (additive). Analytics contract 2.26.0 (`books_check_*`; the Flutter copy follows in MUT-1063).
 
+## MUT-1061: the books check after a batch finishes reading (API 1.287.0-mut1061, epic MUT-1055)
+- **No migration.** Behind `BOOKS_CHECK` like MUT-1060.
+- **Infra: none to apply.** The batch job `POST /jobs/v1/books-check/run` is a task on the receipt-read queue (`READ_QUEUE`) with the same invoker (`READ_INVOKER_SA`) and OIDC audience as the read job, on the same API service, so the queue and the invoker's `run.invoker` already cover it. Without `READ_QUEUE` (dev, QA) it runs in process.
+- **Needs the reader:** batches are checked only where receipts are read (`SERVER_OCR` on). A batch whose trigger was missed is closed by the read sweep (every 5 minutes) for 2 days.
+- **Clients:** send one `batchId` per batch on `POST /v1/receipts/uploads` (portal multi-drop MUT-1062; phone scan batch and multi-share MUT-1063), then read `GET /v1/books-check/batches/{batchId}`.
+
 ## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
 - **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.

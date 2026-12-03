@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.286.0-mut1060
+  version: 1.287.0-mut1061
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8806,6 +8806,29 @@ components:
         - run
         - counts
       description: Open findings of the latest run about that month, per rule. Zero everywhere before the first run.
+    BooksCheckBatch:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - reading
+            - done
+            - none
+          description: "`reading`: a receipt is still being read or the check is running; `none`: fewer than 3 receipts, not checked by itself."
+        total:
+          type: integer
+        matched:
+          type: integer
+          description: Receipts the check matched to an expense or to another document of one payment (sure or suggested).
+        needYou:
+          type: integer
+          description: "The rest: copies, receipts nothing matched, read failures."
+      required:
+        - state
+        - total
+        - matched
+        - needYou
     Customer:
       type: object
       properties:
@@ -17280,6 +17303,24 @@ components:
           description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read."
       required:
         - receiptId
+    BooksCheckJobResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - done
+            - none
+      required:
+        - status
+    BooksCheckJobRequest:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+      required:
+        - runId
     InboundEmailAccepted:
       type: object
       properties:
@@ -18511,7 +18552,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
-              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.287.0-mut1061."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
           required:
@@ -18590,7 +18631,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
-              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.287.0-mut1061."
             vendorDefaults:
               $ref: "#/components/schemas/ReceiptVendorDefaults"
             allocationNumberExpected:
@@ -33687,7 +33728,7 @@ paths:
       tags:
         - Books check
       summary: Run the books check on this profile now (MUT-1060)
-      description: "Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
+      description: "Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061."
       security:
         - session: []
         - deviceSession: []
@@ -33727,7 +33768,7 @@ paths:
       tags:
         - Books check
       summary: The latest books-check report (MUT-1060)
-      description: "`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
+      description: "`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061."
       security:
         - session: []
         - deviceSession: []
@@ -33761,7 +33802,7 @@ paths:
       tags:
         - Books check
       summary: One month’s open books-check findings per rule (MUT-1060, for MUT-971)
-      description: Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+      description: Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
       security:
         - session: []
         - deviceSession: []
@@ -33789,6 +33830,59 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/batches/{batchId}:
+    get:
+      tags:
+        - Books check
+      summary: "An upload batch’s check: N matched · M need you (MUT-1061)"
+      description: Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: batchId
+          in: path
+      responses:
+        "200":
+          description: The batch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckBatch"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -43453,6 +43547,51 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/ReceiptReadJobResult"
                   - $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/books-check/run:
+    post:
+      tags:
+        - Books check
+      summary: Check an upload batch's books-check run (Cloud Tasks) (MUT-1061)
+      description: Runs the engine for a RUNNING batch run and stores its report. A run already DONE or FAILED answers `none`. Google OIDC only. 404 while BOOKS_CHECK is off.
+      security:
+        - googleOidc: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BooksCheckJobRequest"
+      responses:
+        "200":
+          description: Checked, or nothing to do
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckJobResult"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BOOKS_CHECK is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/email/inbound:
     post:
       tags:

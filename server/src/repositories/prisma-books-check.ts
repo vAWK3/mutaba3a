@@ -82,10 +82,13 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           const batch = await tx.booksCheckRun.findFirst({ where: { organizationId: input.organizationId, uploadBatchId: input.uploadBatchId } });
           if (batch) return { run: toBooksCheckRun(batch), created: false };
         }
-        const running = await tx.booksCheckRun.findFirst({ where: { organizationId: input.organizationId, status: 'RUNNING', startedAt: { gte: staleBefore } }, orderBy: { startedAt: 'desc' } });
-        if (running) return { run: toBooksCheckRun(running), created: false };
+        // MUT-1061: a batch's run never waits for another: its receipts must be checked once they are read.
+        if (!input.uploadBatchId) {
+          const running = await tx.booksCheckRun.findFirst({ where: { organizationId: input.organizationId, status: 'RUNNING', startedAt: { gte: staleBefore } }, orderBy: { startedAt: 'desc' } });
+          if (running) return { run: toBooksCheckRun(running), created: false };
+        }
         // A RUNNING run older than that died with its process.
-        await tx.booksCheckRun.updateMany({ where: { organizationId: input.organizationId, status: 'RUNNING' }, data: { status: 'FAILED', finishedAt: input.startedAt } });
+        await tx.booksCheckRun.updateMany({ where: { organizationId: input.organizationId, status: 'RUNNING', startedAt: { lt: staleBefore } }, data: { status: 'FAILED', finishedAt: input.startedAt } });
         const run = await tx.booksCheckRun.create({
           data: { organizationId: input.organizationId, trigger: input.trigger, uploadBatchId: input.uploadBatchId, status: 'RUNNING', engineVersion: input.engineVersion, startedAt: input.startedAt, requestedByUserId: input.requestedByUserId },
         });
@@ -135,6 +138,41 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
       const run = await db().booksCheckRun.findFirst({ where: { organizationId }, orderBy: [{ startedAt: 'desc' }, { id: 'desc' }] });
       return run ? toBooksCheckRun(run) : null;
     },
+
+    getRun: async (runId) => {
+      const run = await db().booksCheckRun.findUnique({ where: { id: runId } });
+      return run ? toBooksCheckRun(run) : null;
+    },
+
+    findingsOfRun: async (organizationId, runId) =>
+      (await db().booksCheckFinding.findMany({ where: { organizationId, runId }, orderBy: [{ rule: 'asc' }, { subjectKey: 'asc' }] })).map(toBooksCheckFinding),
+
+    runForBatch: async (organizationId, uploadBatchId) => {
+      const run = await db().booksCheckRun.findFirst({ where: { organizationId, uploadBatchId } });
+      return run ? toBooksCheckRun(run) : null;
+    },
+
+    batchReceipts: async (organizationId, uploadBatchId) => {
+      const rows = await db().expenseReceipt.findMany({ where: { organizationId, uploadBatchId, deletedAt: null, status: 'READY' }, select: { id: true, readStatus: true, aiReadStatus: true }, orderBy: { id: 'asc' } });
+      return {
+        receiptIds: rows.map((r) => r.id),
+        pending: rows.filter((r) => r.readStatus === 'PENDING' || r.aiReadStatus === 'PENDING').length,
+        failed: rows.filter((r) => r.readStatus === 'FAILED').length,
+      };
+    },
+
+    settledBatchesWithoutRun: async (since, minSize, limit) =>
+      db().$queryRaw<Array<{ organizationId: string; uploadBatchId: string }>>`
+        SELECT r."organizationId"::text AS "organizationId", r."uploadBatchId"::text AS "uploadBatchId"
+        FROM "expense_receipts" r
+        WHERE r."uploadBatchId" IS NOT NULL AND r."deletedAt" IS NULL AND r."status" = 'READY'
+          AND NOT EXISTS (SELECT 1 FROM "books_check_runs" b WHERE b."organizationId" = r."organizationId" AND b."uploadBatchId" = r."uploadBatchId")
+        GROUP BY r."organizationId", r."uploadBatchId"
+        HAVING COUNT(*) >= ${minSize}
+          AND COUNT(*) FILTER (WHERE r."readStatus" = 'PENDING' OR r."aiReadStatus" = 'PENDING') = 0
+          AND MAX(r."createdAt") >= ${since}
+        ORDER BY MAX(r."createdAt") ASC, r."organizationId", r."uploadBatchId"
+        LIMIT ${limit}`,
 
     openFindingsForReceipts: async (organizationId, receiptIds) => {
       if (receiptIds.length === 0) return [];
