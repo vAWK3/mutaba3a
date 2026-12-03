@@ -24,6 +24,7 @@ export interface VatRow {
   currency: string;
   netMinor: bigint | null;
   vatMinor: bigint | null;
+  grossMinor: bigint;
   title: string | null;
   /** The vendor as typed (a bill or an expense); null for a receivable. */
   vendor: string | null;
@@ -49,16 +50,16 @@ export interface VatSources {
 export function vatRowsOf({ receivables, bills, expenses }: VatSources): VatRow[] {
   const rows: VatRow[] = [];
   for (const r of receivables) {
-    rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
+    rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
   }
   for (const b of bills) {
     const recorded = b.vatTreatment !== null && b.vatMinor !== null;
-    rows.push({ kind: 'bill', id: b.id, side: recorded ? 'input' : 'unrecorded', date: b.issueDate, currency: b.currency, netMinor: b.netMinor, vatMinor: b.vatMinor, title: b.title, vendor: b.vendor, customerId: null, projectId: null });
+    rows.push({ kind: 'bill', id: b.id, side: recorded ? 'input' : 'unrecorded', date: b.issueDate, currency: b.currency, netMinor: b.netMinor, vatMinor: b.vatMinor, grossMinor: b.grossMinor, title: b.title, vendor: b.vendor, customerId: null, projectId: null });
   }
   for (const e of expenses) {
     if (e.billPaymentId) continue;
     const recorded = e.vatTreatment !== null && e.vatMinor !== null;
-    rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId });
+    rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, grossMinor: e.amountMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId });
   }
   return rows;
 }

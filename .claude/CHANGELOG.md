@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-05 — VAT for your accountant: Firm › VAT (MUT-313, epic MUT-298, API 1.293.0-mut313, ADR-099 amendment "VAT summary") — TESTED (QA: unit, Postgres)
+**Why:** an owner or bookkeeper hands the accountant one summary per VAT period, with the rows behind each figure (Basel picked layout B, 2026-12-03).
+- Server: `GET /v1/summaries/vat` and `GET /v1/summaries/vat/rows` (`routes/vat-summary.ts`, `summaries/vat-summary.ts`); store windows `receivables.list` `postedFrom/postedTo` and `bills.list` `issuedFrom/issuedTo`. Invoice basis (D9): a half-paid bill's VAT counts once; no-VAT rows counted apart; waiting and rejected expenses left out. Amounts are decimal strings.
+- Portal: Firm › VAT (`pages/members/VatSummaryPage.tsx`, tabs Members · VAT · Month close): the profile's VAT period with previous and next, a block per currency (On sales · On purchases · Difference), the no-VAT and waiting counts, a Closed / May still change pill, the rows by side with an expense or bill opening its own drawer. Event `vat_summary_opened`.
+- Tests: `vat-summary.test.ts`, `routes-vat-summary.test.ts`, `store-contract-vat-filters.ts` (memory + Postgres), `VatSummaryPage.test.tsx`, `vatSummaryRules.test.ts`; QA `vat.summary`.
+- Open: receivable credits (MUT-480) are not netted from sales VAT; an accountant reads the page only once MUT-799 lands (the routes carry `bills:read`).
+
+## 2026-12-05 — Month close on a firm (MUT-312, epic MUT-298, API 1.285.0-mut312, ADR-099 amendment "close") — TESTED (QA: unit, Postgres)
+
 ## 2026-12-05 — An accountant reads a firm client's bills and payables (MUT-799, epic MUT-298, no API change, closes TD-390) — TESTED (QA: unit, Postgres)
 **Why:** bills were left out of what an accountant reads (ADR-245), so an accountant couldn't see what a firm client owes. Basel answered yes (2026-12-03): read-only, on the client's book, not in the period pack.
 - Server: `bills` joins `ACCOUNTANT_DOMAINS`, so an accountant's session holds `bills:read` only: `GET /v1/bills`, `/v1/bills/{billId}`, `/v1/bill-payments`, `/v1/bill-payments/{billPaymentId}` and `/v1/summaries/payables` answer on a shared firm profile (409 on a profile that is not a firm, as for the owner), carry only that profile's rows, and every bills write stays 403 `ACCOUNTANT_READ_ONLY`.

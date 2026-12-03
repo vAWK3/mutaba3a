@@ -3,9 +3,9 @@ import type { BillRecord, ExpenseRecord, ReceivableRecord } from '../../reposito
 import { compareVatRows, pageVatRows, periodClosed, vatBlocks, vatRowsOf, type VatRow } from '../vat-summary.js';
 
 /** MUT-313 (D9, D11): the invoice basis, per currency; a paid bill's VAT counts once; nothing is summed across currencies. */
-const receivable = (over: Partial<ReceivableRecord>): ReceivableRecord => ({ id: 'r1', currency: 'ILS', postingDate: '2026-10-05', netMinor: 100000n, vatMinor: 17000n, customerId: 'c1', projectId: null, title: 'Fee', ...over }) as ReceivableRecord;
-const bill = (over: Partial<BillRecord>): BillRecord => ({ id: 'b1', currency: 'ILS', issueDate: '2026-10-10', netMinor: 100000n, vatMinor: 17000n, vatTreatment: 'STANDARD_RATED', vendor: 'Landlord', title: 'Rent', ...over }) as BillRecord;
-const expense = (over: Partial<ExpenseRecord>): ExpenseRecord => ({ id: 'e1', currency: 'ILS', occurredOn: '2026-10-12', netMinor: 5000n, vatMinor: 850n, vatTreatment: 'STANDARD_RATED', vendor: 'Shop', title: 'Paper', customerId: null, projectId: null, billPaymentId: null, ...over }) as ExpenseRecord;
+const receivable = (over: Partial<ReceivableRecord>): ReceivableRecord => ({ id: 'r1', currency: 'ILS', postingDate: '2026-10-05', netMinor: 100000n, vatMinor: 17000n, grossMinor: 117000n, customerId: 'c1', projectId: null, title: 'Fee', ...over }) as ReceivableRecord;
+const bill = (over: Partial<BillRecord>): BillRecord => ({ id: 'b1', currency: 'ILS', issueDate: '2026-10-10', netMinor: 100000n, vatMinor: 17000n, grossMinor: 117000n, vatTreatment: 'STANDARD_RATED', vendor: 'Landlord', title: 'Rent', ...over }) as BillRecord;
+const expense = (over: Partial<ExpenseRecord>): ExpenseRecord => ({ id: 'e1', currency: 'ILS', occurredOn: '2026-10-12', amountMinor: 5850n, netMinor: 5000n, vatMinor: 850n, vatTreatment: 'STANDARD_RATED', vendor: 'Shop', title: 'Paper', customerId: null, projectId: null, billPaymentId: null, ...over }) as ExpenseRecord;
 
 describe('vatRowsOf and vatBlocks', () => {
   it('counts sales VAT as output, bills and standalone expenses as input, and the difference per currency', () => {
@@ -38,7 +38,7 @@ describe('vatRowsOf and vatBlocks', () => {
 });
 
 describe('paging', () => {
-  const rows: VatRow[] = ['2026-10-01', '2026-10-03', '2026-10-03', '2026-10-09'].map((date, i) => ({ kind: 'bill', id: `id-${i}`, side: 'input', date, currency: 'ILS', netMinor: 1n, vatMinor: 1n, title: null, vendor: null, customerId: null, projectId: null }));
+  const rows: VatRow[] = ['2026-10-01', '2026-10-03', '2026-10-03', '2026-10-09'].map((date, i) => ({ kind: 'bill', id: `id-${i}`, side: 'input', date, currency: 'ILS', netMinor: 1n, vatMinor: 1n, grossMinor: 2n, title: null, vendor: null, customerId: null, projectId: null }));
   it('walks every row once, newest first, by an exact cursor', () => {
     const sorted = [...rows].sort(compareVatRows);
     const seen: string[] = [];

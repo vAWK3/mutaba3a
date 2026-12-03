@@ -52,7 +52,6 @@ async function person(h: Harness, organizationId: string, displayName: string) {
   const on = (extra: Record<string, string> = {}) => ({ ...base, 'x-mutaba3a-profile': organizationId, ...extra });
   return { userId: created.user.id as string, personalId: created.personalProfile.id as string, me: (extra: Record<string, string> = {}) => ({ ...base, ...extra }), on };
 }
-type Person = Awaited<ReturnType<typeof person>>;
 
 const putRole = (h: Harness, organizationId: string, userId: string, role: string) =>
   h.app.request(`/admin/v1/organizations/${organizationId}/members/${userId}/role`, json({ role }, admin, 'PUT'));

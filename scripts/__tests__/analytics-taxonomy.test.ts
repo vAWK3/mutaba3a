@@ -90,6 +90,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.31.0': 'b14cff0478d4e69a6a6d81a2e3efacf860302806a34c3aad0872c53eb465b5f0',
   // MUT-982/983/984: the accountant messages events (portal; the client ones also on the phone).
   '2.32.0': 'c89b2996586219ad05d201cc02c840829d160ceefe6f78de54db6590ef7e003f',
+  // MUT-313: vat_summary_opened (portal only).
+  '2.33.0': 'dd36570f2db7178717916a7e7b931c6c7d161881437730c614e06198cecf2aec',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

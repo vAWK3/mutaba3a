@@ -4136,6 +4136,12 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **DR10.** A close is refused while an expense in the months it takes is PENDING (409 CONFLICT `PENDING_EXPENSES`, ids ≤ 50), counted under the lock. `CLOSE_MOVED` when another close or a reopen landed between the read and the write.
 - **Routes.** `GET /v1/close`, `POST /v1/close`, `POST /v1/close/reopen`; `/v1/me` profiles carry `closedThroughMonth`. Role checks by role (`close` cell; reopen OWNER), not a `close:write` scope (as MUT-307).
 
+**MUT-313 amendment "VAT summary" (2026-12-05; `.claude/designs/mut-298/plan.md` §3, `ux.md` §3.5; D13 lifted 2026-12-03; Basel picked layout B: Firm › VAT)**:
+- **Basis (D9).** Per currency, never summed: on sales = the VAT of receivables posted in the period (`postingDate`); on purchases = the VAT of bills by `issueDate` plus APPROVED expenses with no `billPaymentId` (the expense a bill payment posts is the same money, so counting it too would count a paid bill's VAT twice); difference = sales minus purchases. A bill or an expense with no VAT recorded is counted apart (`unrecordedCount`), never in a figure. Deleted, reversed (a reversed payment deletes its posted expense), PENDING and REJECTED rows are left out. Receivable credits (MUT-480) are not netted yet.
+- **Routes.** `GET /v1/summaries/vat?from&to` and `GET /v1/summaries/vat/rows?from&to&currency&side` (keyset-paged, newest first), session only, a year at most. Amounts are decimal strings (`outputVat`, `inputVat`, `difference`, `gross`; ADR-004) rather than minor-unit integers. They read through the stores' own guarded reads (`receivables.list`, `bills.list`, `expenses.list` with the new `postedFrom/postedTo` and `issuedFrom/issuedTo` windows), so an accountant sees what they see elsewhere. The routes carry `summaries:read` and `bills:read`, so an accountant reads them once `bills` is an accountant domain (MUT-799).
+- **Period.** The portal opens on the profile's announced VAT period (`GET /v1/profiles/{id}/vat-periods/current`), else the last complete month, and steps by its kind. `closed` is whether the watermark reaches the period's last day (D11: "May still change", never "final").
+- **Copy guard.** The page's strings never say return, filing, compliant or final (brief §14).
+
 ---
 
 ## ADR-100: How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9)

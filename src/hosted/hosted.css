@@ -2516,6 +2516,12 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 }
 
 /* MUT-783: VAT period (Claude Design, 2026-11-28). Logical properties only, so Arabic mirrors itself. */
+/* MUT-313: Firm › VAT. The period bar, one column per currency, then the rows behind a side. */
+.hp-vat-nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-block: var(--space-3); }
+.hp-vat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-3); margin-block: var(--space-3); }
+.hp-vat-col { display: grid; grid-template-columns: 1fr; align-content: start; gap: var(--space-2); }
+.hp-vat-col .hp-strip-title { margin: 0; font-size: var(--text-body); }
+.hp-vat-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-block: var(--space-3); }
 .hp-vat-row { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
 .hp-vat-art { display: inline-flex; flex: none; align-items: center; justify-content: center; inline-size: 56px; block-size: 56px; color: var(--accent-text); }
 .hp-vat-text { flex: 1 1 auto; min-inline-size: 0; }

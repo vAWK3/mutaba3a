@@ -51943,6 +51943,8 @@ export interface components {
             net: string | null;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             vat: string | null;
+            /** @description The full amount of the item, VAT included */
+            gross: string;
             title: string | null;
             vendor: string | null;
             /** Format: uuid */
