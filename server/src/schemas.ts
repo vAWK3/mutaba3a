@@ -1,4 +1,5 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
+import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
@@ -1164,7 +1165,12 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
-export const UnsubscribeQuerySchema = z.object({ mail: z.enum(['offers', 'monthly-summary']), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema }).openapi('MailPrefs');
+export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
+export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
+export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
 export const UnsubscribedSchema = z.object({ unsubscribed: z.literal(true) }).openapi('Unsubscribed');
 
 export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummarySchema, rows: z.array(CardFailedMailRowSchema) }).openapi('CardFailedMailRun');
@@ -2311,6 +2317,12 @@ export const DeviceSignInCodeRequestSchema = z
      * else (ADR-374 §10). Additive since 1.239.0-partner.
      */
     partnerCode: z.string().min(1).max(32).optional(),
+    /**
+     * MUT-1045 (ADR-378 §9): Cloudflare Turnstile, action "device-signup", from the portal's /device-check page. Read
+     * only on a create ask and only while DEVICE_SIGNUP_CAPTCHA is on (then required: 403 CHECK_FAILED without a
+     * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
+     */
+    turnstileToken: z.string().min(1).max(2048).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2408,6 +2420,11 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /**
+     * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
+     * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
+     */
+    deviceSignupCaptcha: z.boolean(),
   })
   .openapi('SelfServiceDoors');
 
@@ -4777,10 +4794,14 @@ export const ExpenseVatSchema = z
   })
   .openapi('ExpenseVat');
 
+/** MUT-1059: the time of day a receipt printed, 24h `HH:MM` (00:00–23:59). */
+export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
     occurredOn: IsoDateSchema,
+    occurredTime: OccurredTimeSchema.nullable().openapi({ description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059." }),
     /** The original amount, in `currency`; never converted. */
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -4846,6 +4867,10 @@ export const ReceiptSuggestionSchema = z
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
     /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
     categoryId: suggestedField(uuid).optional(),
+    /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. Since 1.247.0-mut1059. */
+    time: suggestedField(OccurredTimeSchema).optional(),
+    /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
+    documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4879,6 +4904,7 @@ export const ExpenseReceiptSchema = z
     uploadedByUserId: uuid.nullable().openapi({ description: 'Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.' }),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
+    uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -4961,6 +4987,7 @@ export const CreateExpenseRequestSchema = z
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -4993,6 +5020,7 @@ export const UpdateExpenseRequestSchema = z
     notes: expenseNotes.nullable().optional(),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -5098,6 +5126,7 @@ export const ReceiptIdParamSchema = z.object({ receiptId: uuid });
 
 export const CreateLibraryReceiptUploadRequestSchema = CreateReceiptUploadRequestSchema.extend({
   suggested: ReceiptSuggestionSchema.optional().openapi({ description: 'What the device already read, when it read before uploading' }),
+  batchId: z.string().uuid().optional().openapi({ description: 'MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.' }),
   capture: ReceiptCaptureSchema.optional().openapi({ description: "MUT-441: 'scanned' from the phone's Scan (already cropped and cleaned, so the server's reader only normalises it); 'photo' (the default) for anything else. Since 1.84.0-mut441." }),
 })
   .strict()
@@ -6654,11 +6683,11 @@ export const ClientVatPeriodsResponseSchema = z
         profileId: z.string().uuid(),
         /** What the client files: the accountant's choice, else the business type's default, else NONE. */
         kind: VatPeriodKindSchema,
-        /** The stored choice (the accountant's, or since 1.243.0-mut603 the owner's); null follows the business type. */
+        /** The stored choice (the accountant's, or since 1.244.0-mut603 the owner's); null follows the business type. */
         chosenKind: VatPeriodKindSchema.nullable(),
-        /** MUT-603: who set it (null with no setting). OWNER_UNSURE is the owner's "Not sure" and reads as no choice. Additive since 1.243.0-mut603. */
+        /** MUT-603: who set it (null with no setting). OWNER_UNSURE is the owner's "Not sure" and reads as no choice. Additive since 1.244.0-mut603. */
         setBy: z.enum(['ACCOUNTANT', 'OWNER', 'OWNER_UNSURE']).nullable(),
-        /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.243.0-mut603. */
+        /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
         recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
       }),
@@ -6743,7 +6772,7 @@ export const ReminderDefaultsSchema = z
     /** The slot a phone starts on before it has learned one (MUT-606). */
     slot: z.enum(['morning', 'afternoon', 'evening']),
     caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
-    /** `dailyCheckin` since 1.245.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    /** `dailyCheckin` since 1.249.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
     flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
   })
   .openapi('ReminderDefaults');

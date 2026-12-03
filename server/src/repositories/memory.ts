@@ -50,6 +50,8 @@ import type {
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
+  FxDailyRateRecord,
+  FxDailyRateRepository,
   VatRhythm,
   ReminderRepository,
   DailyCheckinRepository,
@@ -339,7 +341,7 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 28;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 29;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -859,6 +861,15 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptAiStates.set(id, { ...state, backfilledAt: at });
       return true;
     },
+    setMailCategory: async (id, category, off, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      const mailPrefs = { ...u.mailPrefs };
+      if (off) mailPrefs[category] = 'OFF';
+      else delete mailPrefs[category];
+      Object.assign(u, { mailPrefs, updatedAt: at });
+      return { ...u };
+    },
     setOfferMail: async (id, choice, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -1162,6 +1173,19 @@ export class MemoryLedgerStore implements LedgerStore {
 
   private readonly planLimitRows: PlanLimitRow[] = [];
   private readonly planLimitsSeen = new Map<string, Date>();
+
+  private readonly fxDailyRows = new Map<string, FxDailyRateRecord>();
+
+  /** MUT-1093: past ECB rates. */
+  readonly fxDaily: FxDailyRateRepository = {
+    get: async (date, base, quote) => {
+      const row = this.fxDailyRows.get(`${date}|${base}|${quote}`);
+      return row ? { ...row } : null;
+    },
+    put: async (record) => {
+      this.fxDailyRows.set(`${record.date}|${record.base}|${record.quote}`, { ...record });
+    },
+  };
 
   /** MUT-950: plan-limit changes. */
   readonly planLimits: PlanLimitsRepository = {
@@ -4705,7 +4729,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const [i, planned] of plan.allocations.entries()) {
         const bill = this.billMap.get(planned.billId)!;
         const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId });
-        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, allocationNumber: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, allocationNumber: null, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
         assertExpenseVatColumns(expense);
         this.exps.set(expense.id, expense);
         const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
@@ -4765,7 +4789,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       // Like Postgres' foreign key: existence only. The routes resolve or check the vendor inside the profile.
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
-      const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
       assertAllocationNumberColumn(record.allocationNumber);
       this.exps.set(record.id, record);
@@ -5148,6 +5172,7 @@ export class MemoryLedgerStore implements LedgerStore {
         deletedAt: null,
         // MUT-441: server-only, so only when sent: a local-mode record keeps the local records format (MUT-436's pattern).
         ...(input.captureHint ? { captureHint: input.captureHint } : {}),
+        ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
       };
       this.expReceipts.set(record.id, record);
       return { ...record };
@@ -5196,6 +5221,22 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       if (r && r.readStatus === 'PENDING') r.readLeaseUntil = null;
     },
+    setContentHash: async (id, sha256) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.contentSha256) return false;
+      r.contentSha256 = sha256;
+      return true;
+    },
+    getForJob: async (id) => {
+      const r = this.expReceipts.get(id);
+      return r ? { ...r } : null;
+    },
+    listUnhashed: async (limit, afterId) =>
+      [...this.expReceipts.values()]
+        .filter((r) => !r.contentSha256 && r.status === 'READY' && !r.deletedAt && (!afterId || r.id > afterId))
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
     releaseMovedRead: async (id, claimedKey) => {
       const r = this.expReceipts.get(id);
       if (!r || r.readStatus !== 'PENDING' || r.storageKey === claimedKey) return false;
@@ -5605,7 +5646,11 @@ export class MemoryLedgerStore implements LedgerStore {
       const owned = field === 'counters'
         ? (key: string) => key.startsWith(`${organizationId}:`)
         : (_key: string, row: unknown) => (row as { organizationId: string }).organizationId === organizationId;
-      return pageOfMap(map, (key, row) => owned(key, row), afterKey, limit) as never;
+      const page = pageOfMap(map, (key, row) => owned(key, row), afterKey, limit);
+      // MUT-1059: the printed time stays on the server (and in the device's own snapshot); the records file never carried it,
+      // exactly as Prisma's export column list leaves it out.
+      if (field === 'exps') for (const [, row] of page.entries) delete (row as { occurredTime?: unknown }).occurredTime;
+      return page as never;
     },
     inboxPage: async (userId, afterKey, limit) => pageOfMap(this.inbox, (_key, row) => row.userId === userId, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {

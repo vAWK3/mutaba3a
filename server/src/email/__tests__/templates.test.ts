@@ -575,8 +575,8 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
   it('says how to turn it off, in the footer and the text part (AC3)', () => {
     expect(en.html).toContain('data-opt-out');
     expect(en.html).toContain('href="https://portal.example.test/mail-off#tok_ABC123def"');
-    expect(en.text).toContain("Don't want this monthly email? Turn it off. You can turn it back on in You › Account.");
-    expect(ar.text).toContain('لا تريد هذه الرسالة الشهرية؟ أوقفها. ويمكنك إعادتها من أنت › الحساب.');
+    expect(en.text).toContain("Don't want this monthly email? Turn it off. You can turn it back on in You › Notifications.");
+    expect(ar.text).toContain('لا تريد هذه الرسالة الشهرية؟ أوقفها. ويمكنك إعادتها من أنت › الإشعارات.');
   });
 
   it('counts entries in Arabic grammar', () => {

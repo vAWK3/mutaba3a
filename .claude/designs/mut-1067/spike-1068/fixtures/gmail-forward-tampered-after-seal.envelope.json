@@ -1,0 +1,5 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "alice+caf_=receipts=mtb3a.com@gmail.com",
+  "expect": "DROP"
+}

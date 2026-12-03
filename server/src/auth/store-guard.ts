@@ -99,6 +99,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
+    setMailCategory: { write: 'identity' },
     // MUT-762: the person's own phone, from You › Account.
     setPhone: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
@@ -409,6 +410,10 @@ export const STORE_ACCESS: StoreAccess = {
     // feature grant, on the unguarded store; no principal reaches them through a guard.
     claimRead: 'operator',
     releaseRead: 'operator',
+    // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
+    setContentHash: 'operator',
+    listUnhashed: 'operator',
+    getForJob: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -640,6 +645,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
+  // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
+  fxDaily: { get: 'operator', put: 'operator' },
   planLimits: {
     rows: 'read',
     apply: 'operator',

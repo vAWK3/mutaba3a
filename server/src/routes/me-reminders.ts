@@ -27,7 +27,7 @@ export function meReminderRoutes(options: { store: LedgerStore }): OpenAPIHono<A
       path: '/v1/me/reminders',
       tags: ['Reminders'],
       summary: 'Your reminder preferences (MUT-603)',
-      description: 'Defaults until changed: every kind on, best time learn, no days off. Additive since 1.243.0-mut603.',
+      description: 'Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The preferences', content: { 'application/json': { schema: ReminderPrefsSchema } } },
@@ -46,7 +46,7 @@ export function meReminderRoutes(options: { store: LedgerStore }): OpenAPIHono<A
       path: '/v1/me/reminders',
       tags: ['Reminders'],
       summary: 'Change your reminder preferences (MUT-603)',
-      description: 'Only the fields named change; a kind not named keeps its switch. Additive since 1.243.0-mut603.',
+      description: 'Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: UpdateReminderPrefsRequestSchema } } } },
       responses: {

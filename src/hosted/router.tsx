@@ -47,6 +47,7 @@ import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
+import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
@@ -175,6 +176,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  /** MUT-1045 (ADR-378 §9): the phone's Turnstile check for Create an account; public, hands the token back to the app. */
+  const deviceCheckRoute = createRoute({ getParentRoute: () => rootRoute, path: '/device-check', component: DeviceCheckPage });
 
   const authedRoute = createRoute({ getParentRoute: () => rootRoute, id: 'authed', component: AuthGate });
 
@@ -653,6 +656,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     shareLinkRoute,
     statementLinkRoute,
     mailOffRoute,
+    deviceCheckRoute,
     authedRoute.addChildren([
       rootRedirectRoute,
       captureRoute,

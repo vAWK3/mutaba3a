@@ -3,7 +3,11 @@
   "type": "qa",
   "cluster": "allocation",
   "status": "draft",
-  "languages": ["ar", "en", "he"],
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
   "title": {
     "ar": "لماذا لم يصدر رقم التخصيص لفاتورتي؟",
     "en": "Why was no allocation number issued?",
@@ -22,7 +26,11 @@
   "blocks": [],
   "qa": [
     {
-      "q": { "ar": "هل المستند بحاجة إلى رقم أصلًا؟", "en": "Does the document need a number at all?", "he": "האם המסמך זקוק למספר בכלל?" },
+      "q": {
+        "ar": "هل المستند بحاجة إلى رقم أصلًا؟",
+        "en": "Does the document need a number at all?",
+        "he": "האם המסמך זקוק למספר בכלל?"
+      },
       "a": {
         "ar": "قد لا يصدر الرقم لأن المستند لا يحتاجه: مثل مبلغ دون الحد، أو عميل بلا رقم مشتغل أو رقم شركة، أو نوع مستند لا يلزمه رقم. راجع «متى يلزم رقم التخصيص؟». إن ظهرت رسالة «لا يحتاج هذا المستند إلى رقم تخصيص»، امسح الرقم المُدخل وأصدِر من جديد.",
         "en": "No number may be issued because none is needed: the amount is under the threshold, the customer has no business or company number, or the document type doesn't need one. See \"When is an allocation number required?\" If MTB3A says \"This document no longer needs an allocation number\", clear the number you entered and issue again.",
@@ -30,7 +38,11 @@
       }
     },
     {
-      "q": { "ar": "هل ملفك مرتبط بسلطة الضرائب؟", "en": "Is your profile connected to the Tax Authority?", "he": "האם הפרופיל מחובר לרשות המסים?" },
+      "q": {
+        "ar": "هل ملفك مرتبط بسلطة الضرائب؟",
+        "en": "Is your profile connected to the Tax Authority?",
+        "he": "האם הפרופיל מחובר לרשות המסים?"
+      },
       "a": {
         "ar": "إن احتاجت الفاتورة رقمًا ولم يكن الملف مرتبطًا، يتعذّر الطلب التلقائي. اربط الملف، أو اطلب الرقم من موقع السلطة وأدخله.",
         "en": "If the invoice needs a number and the profile isn't connected, the automatic request can't run. Connect the profile, or request the number on the Authority's site and enter it.",
@@ -38,7 +50,11 @@
       }
     },
     {
-      "q": { "ar": "هل انتهى الربط؟", "en": "Has the connection ended?", "he": "האם החיבור הסתיים?" },
+      "q": {
+        "ar": "هل انتهى الربط؟",
+        "en": "Has the connection ended?",
+        "he": "האם החיבור הסתיים?"
+      },
       "a": {
         "ar": "يطلب «متابعة» إعادة الربط كل 90 يومًا. إن انتهى، اضغط «إعادة الربط».",
         "en": "MTB3A asks you to reconnect every 90 days. If it ended, press Connect again.",
@@ -46,7 +62,11 @@
       }
     },
     {
-      "q": { "ar": "هل تغيّر رقم الفاتورة؟", "en": "Did the invoice number change?", "he": "האם מספר החשבונית השתנה?" },
+      "q": {
+        "ar": "هل تغيّر رقم الفاتورة؟",
+        "en": "Did the invoice number change?",
+        "he": "האם מספר החשבונית השתנה?"
+      },
       "a": {
         "ar": "إن أصدرتَ فاتورة أخرى بعد أن طلبتَ الرقم يدويًا، قد يتغير رقم فاتورتك. اطلب الرقم من جديد لرقم الفاتورة الجديد وأدخله.",
         "en": "If another document was issued after you requested the number by hand, your invoice's number can change. Request it again for the new invoice number and enter it.",
@@ -54,21 +74,46 @@
       }
     },
     {
-      "q": { "ar": "هل الرقم من تسع خانات؟", "en": "Is the number nine digits?", "he": "האם המספר בן תשע ספרות?" },
+      "q": {
+        "ar": "هل الرقم من تسع خانات؟",
+        "en": "Is the number nine digits?",
+        "he": "האם המספר בן תשע ספרות?"
+      },
       "a": {
         "ar": "يقبل «متابعة» رقمًا من تسع خانات فقط. يمكن لصق الرقم مع فواصل أو مسافات.",
         "en": "MTB3A accepts a nine-digit number only. You can paste it with spaces or dashes.",
         "he": "MTB3A מקבלת מספר בן תשע ספרות בלבד. אפשר להדביק אותו עם רווחים או מקפים."
+      }
+    },
+    {
+      "q": {
+        "ar": "إن بقي السبب مجهولًا",
+        "en": "If the reason is still unclear",
+        "he": "אם הסיבה עדיין לא ברורה"
+      },
+      "a": {
+        "ar": "راسل info@mtb3a.com مع رقم الفاتورة.",
+        "en": "Write to info@mtb3a.com with the invoice number.",
+        "he": "יש לכתוב ל-info@mtb3a.com עם מספר החשבונית."
       }
     }
   ],
   "sources": [
     {
       "url": "https://www.gov.il/he/departments/israel_tax_authority",
-      "label": { "ar": "صفحة سلطة الضرائب", "en": "The Tax Authority's page", "he": "אתר רשות המסים" },
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
       "authority": "tax-authority"
     }
   ],
   "citesRule": true,
-  "related": ["allocation-number-when-required", "tax-authority", "which-document-when", "what-is-an-allocation-number"]
+  "related": [
+    "allocation-number-when-required",
+    "tax-authority",
+    "which-document-when",
+    "what-is-an-allocation-number"
+  ]
 }

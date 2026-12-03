@@ -3,7 +3,11 @@
   "type": "explainer",
   "cluster": "allocation",
   "status": "draft",
-  "languages": ["ar", "en", "he"],
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
   "title": {
     "ar": "متى يلزم رقم التخصيص؟",
     "en": "When is an allocation number required?",
@@ -20,7 +24,14 @@
     "he": "חשבונית מס זקוקה למספר הקצאה כשהסכום שלה לפני מע״מ עובר סף שרשות המסים קובעת, והסף משתנה לפי תאריך החשבונית."
   },
   "blocks": [
-    { "kind": "h2", "text": { "ar": "الحد", "en": "The threshold", "he": "הסף" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "الحد",
+        "en": "The threshold",
+        "he": "הסף"
+      }
+    },
     {
       "kind": "dated-rule",
       "text": {
@@ -39,7 +50,14 @@
         "he": "הסף חל על סכום החשבונית לפני מע״מ, לפי תאריך החשבונית. רשות המסים מפרסמת ומעדכנת את הספים, ולכן יש לבדוק באתרה את הסף שבתוקף."
       }
     },
-    { "kind": "h2", "text": { "ar": "لماذا يهم", "en": "Why it matters", "he": "למה זה חשוב" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "لماذا يهم",
+        "en": "Why it matters",
+        "he": "למה זה חשוב"
+      }
+    },
     {
       "kind": "p",
       "text": {
@@ -48,7 +66,14 @@
         "he": "הקונה זקוק למספר כדי לנכות את מס התשומות בגין החשבונית. בלעדיו ייתכן שלא יוכל לקזז את המע״מ, ולכן MTB3A מבקשת את המספר לפני הוצאת החשבונית."
       }
     },
-    { "kind": "h2", "text": { "ar": "ما الذي يحدد الحاجة إلى رقم في «متابعة»", "en": "What decides it in MTB3A", "he": "מה קובע ב-MTB3A" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما الذي يحدد الحاجة إلى رقم في «متابعة»",
+        "en": "What decides it in MTB3A",
+        "he": "מה קובע ב-MTB3A"
+      }
+    },
     {
       "kind": "list",
       "items": [
@@ -76,15 +101,39 @@
         "en": "If one of these doesn't hold, MTB3A requests no number, and that is expected. For other causes, read \"Why was no allocation number issued?\"",
         "he": "אם אחד התנאים אינו מתקיים, MTB3A אינה מבקשת מספר, וזה תקין. לסיבות אחרות ראו «למה לא התקבל מספר הקצאה לחשבונית?»."
       }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما أثر غيابه",
+        "en": "What its absence means",
+        "he": "משמעות היעדרו"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "بدون رقم التخصيص قد لا يستطيع المشتري خصم ضريبة المدخلات عن الفاتورة. يُنبِّه «متابعة» إلى ذلك عند تسجيل فاتورة مصروف تحتاج الرقم ولا تحمله.",
+        "en": "Without an allocation number the buyer may not be able to deduct the input VAT on the invoice. MTB3A warns you when you record an expense invoice that needs a number and has none.",
+        "he": "בלי מספר הקצאה ייתכן שהקונה לא יוכל לנכות את מס התשומות בגין החשבונית. MTB3A מתריעה כשרושמים חשבונית הוצאה שזקוקה למספר ואין בה אותו."
+      }
     }
   ],
   "sources": [
     {
       "url": "https://www.gov.il/he/departments/israel_tax_authority",
-      "label": { "ar": "صفحة سلطة الضرائب", "en": "The Tax Authority's page", "he": "אתר רשות המסים" },
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
       "authority": "tax-authority"
     }
   ],
   "citesRule": true,
-  "related": ["what-is-an-allocation-number", "which-document-when", "tax-authority"]
+  "related": [
+    "what-is-an-allocation-number",
+    "which-document-when",
+    "tax-authority"
+  ]
 }
