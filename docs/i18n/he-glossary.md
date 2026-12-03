@@ -19,7 +19,7 @@ Rules
 | באיחור | متأخر | Overdue | Owed past its due date. | פיגור |
 | התקבל | المستلَم | Received | Money arriving: the nav label, and the column that was "Paid" (ADR-426). Column "סה״כ שהתקבל", date "תאריך התשלום" (existing). | נגבה, הגיע |
 | כסף נכנס | الداخل | Money in | The title of the Received page (ADR-426). In-app only; official exports say "תקבולים". | הכנסות כספים |
-| נפרע | مسدّد | Settled | Status of an income fully received (was "שולם"). Also in exports. |  |
+| מסולק | مسدّد | Settled | Status of an income fully received (was "שולם"); already the Open/Settled tab on the Owed list. Also in exports. |  |
 | חויב | المفوتَر | Billed | The gross on an income row (was "סכום"). |  |
 | תשלום | دفعة | Payment |  | תשלומית |
 | החזר | استرداد | Refund | Existing (statement). | השבה |
@@ -106,4 +106,4 @@ Rules
 
 ## Two registers (ADR-426)
 
-In-app text, emails, push and the landing use the ordinary words above. Official exports (ledger card, statements, report PDFs, accountant exports) use accounting words: הכנסות (Revenue), חייבים (Accounts receivable), תקבולים (Cash receipts), נפרע (Settled), החלפת מטבע. The lint scans the app and email copy, not the export labels, so "חייבים" and "תקבולים" stay ruled out for the app only.
+In-app text, emails, push and the landing use the ordinary words above. Official exports (ledger card, statements, report PDFs, accountant exports) use accounting words: הכנסות (Revenue), חייבים (Accounts receivable), תקבולים (Cash receipts), מסולק (Settled), החלפת מטבע. The lint scans the app and email copy, not the export labels, so "חייבים" and "תקבולים" stay ruled out for the app only.

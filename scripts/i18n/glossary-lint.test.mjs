@@ -69,7 +69,7 @@ test('the glossary json and md agree and have no duplicate terms', () => {
 test('the business-seat vocabulary of ADR-426 is in the glossary (MUT-1205)', () => {
   const he = (term) => glossary.find((g) => g.term === term)?.he;
   assert.equal(he('Money in'), 'כסף נכנס');
-  assert.equal(he('Settled'), 'נפרע');
+  assert.equal(he('Settled'), 'מסולק');
   assert.equal(he('Billed'), 'חויב');
   assert.equal(he('Currency exchange'), 'החלפת מטבע');
   assert.equal(he('Received'), 'התקבל');
