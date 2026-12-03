@@ -553,6 +553,9 @@ model User {
   twoFactor              TwoFactor?
   twoFactorRecoveryCodes TwoFactorRecoveryCode[]
   twoFactorChallenges    TwoFactorChallenge[]
+  /// MUT-1151 (ADR-420): the person's security alerts and the devices they signed in from.
+  securityAlerts         SecurityAlert[]
+  signInDevices          SignInDevice[]
   /// MUT-580: the person's partner links (one active), and the referral that brought them / the ones they brought.
   partnerLinks           PartnerLink[]
   referral               Referral?                @relation("ReferralReferred")
@@ -3899,6 +3902,74 @@ model AccountantMessageMute {
 
   @@id([recipientUserId, accountantUserId])
   @@map("accountant_message_mutes")
+}
+
+/// MUT-1151 (ADR-420, SHAAM security appendix §20): one alert told to a person (mail and in-app). Unseen ones are in
+/// Me `securityAlerts`; seen ones go 90 days later.
+model SecurityAlert {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// locked_out | two_factor_failed | new_device | two_factor_off | two_factor_reset | tax_authority_connected |
+  /// tax_authority_disconnected | tax_authority_refresh_refused
+  kind      String    @db.VarChar(40)
+  /// The profile a Tax Authority alert is about (a plain id: the alert is the person's, deleted with them).
+  profileId String?   @db.Uuid
+  /// { device?, profileName? }: what the line shows. Never an address, code or token.
+  details   Json
+  createdAt DateTime
+  mailedAt  DateTime?
+  seenAt    DateTime?
+
+  @@index([userId, seenAt, createdAt])
+  @@index([userId, kind, mailedAt])
+  @@map("security_alerts")
+}
+
+/// MUT-1151 (ADR-420): the devices a person signed in from, as keyed digests of the session kind, browser and OS
+/// families. A sign-in from a digest the account hasn't used is a "new device" alert (not the very first one).
+model SignInDevice {
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceDigest String   @db.VarChar(64)
+  firstSeenAt  DateTime
+  lastSeenAt   DateTime
+
+  @@id([userId, deviceDigest])
+  @@index([lastSeenAt])
+  @@map("sign_in_devices")
+}
+
+/// MUT-1151 (ADR-420): failed sign-ins per 10-minute window, per IP digest and site-wide, counted across instances.
+/// Names no person. Pruned a day after the window.
+model AuthFailureWindow {
+  scope       String   @db.VarChar(8)
+  key         String   @db.VarChar(64)
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([scope, key, windowStart])
+  @@index([windowStart])
+  @@map("auth_failure_windows")
+}
+
+/// MUT-1151 (ADR-420, appendix §9–11): the incident register, opened automatically by the attack detector and closed by
+/// the operator. `dedupeKey` makes a repeat a no-op. The subject is a plain id, cleared when the person is deleted.
+model SecurityIncident {
+  id            String    @id @default(uuid()) @db.Uuid
+  kind          String    @db.VarChar(40)
+  /// low | medium | high
+  severity      String    @db.VarChar(8)
+  dedupeKey     String    @unique @db.VarChar(160)
+  subjectUserId String?   @db.Uuid
+  profileId     String?   @db.Uuid
+  details       Json
+  openedAt      DateTime
+  closedAt      DateTime?
+  closedNote    String?   @db.VarChar(500)
+
+  @@index([closedAt, openedAt])
+  @@map("security_incidents")
 }
 
 /// MUT-992 (ADR-396): a checklist item's state. Pending → Uploaded → Confirmed, or Not applicable.

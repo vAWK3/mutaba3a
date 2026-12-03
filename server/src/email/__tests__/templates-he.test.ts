@@ -46,6 +46,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'sign-in-code': { code: '123456', validMinutes: 10 },
   'two-factor-code': { code: '123456', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
+  'security-alert': { kind: 'new_device', device: 'Safari · macOS', profileName: null, link: 'https://portal.example.test/recover' },
   'monthly-summary': {
     month: { year: 2026, month: 11 }, asOf: { year: 2026, month: 12, day: 1 }, yearly: null, offLink: 'https://portal.example.test/off#t',
     profiles: [{ name: 'Sader Studio', link: 'https://portal.example.test/p/1', cameIn: [{ currency: 'ILS', amount: '12400' }], owed: [{ currency: 'ILS', amount: '3200' }], overdue: [{ currency: 'ILS', amount: '1100' }], overdueCount: 3, invoiceSplit: null }],

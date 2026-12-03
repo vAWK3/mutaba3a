@@ -8422,6 +8422,24 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Consequences.** Muting never hides a message in the app. Both sides of a mute go with either person's account.
 
+---
+
+## ADR-420: Attack Alerts Are Decided Where Each Event Happens, Counted in Postgres, and Open Incident Rows (MUT-1151, MUT-710 gaps 3–4; builds on ADR-274)
+
+**Date**: 2026-12-04 · **Status**: Accepted (plan on MUT-710, comment 14756; no UI choice: the alerts reuse the existing page-notice and top-strip patterns) · **Number**: reserved above in-flight ADRs; renumber at merge if needed.
+
+**Context.** The SHAAM security appendix §20 asks that customers are told in real time about an attack or impersonation attempt that could reach their Tax Authority connection; §9–11 ask for incident records and a written procedure. ADR-274 already writes every authentication event to the 12-month log.
+
+**Decision.**
+1. No log reader: `SecurityAlerts` is called, and awaited, by the code that logs the event (sign-in, the second step, two-step management, the operator reset, the Tax Authority routes and `accessTokenFor`). Cloud Run may throttle work after the response, so nothing is fire-and-forget. A failing step logs and never fails the request.
+2. Bursts are counted in Postgres (`auth_failure_windows`, one `INSERT … ON CONFLICT … RETURNING count` per failed sign-in) per keyed IP digest and site-wide, in 10-minute windows; the call that makes the count equal the threshold opens the incident and logs `security.attack_suspected`, so one per window and scope. Thresholds are config (30 / 200).
+3. A device is the session kind plus the browser and OS families, without versions, as a keyed digest; the first device an account ever uses stays quiet. An agent naming no OS (today's phone app) is its version-less string.
+4. The person is told by mail (`security-alert`, cap-exempt like the other takeover notices) and in Me; at most one mail per kind per hour, every alert recorded. Two-step off or reset is in-app only (ADR-274 already mails it).
+5. Incidents (`security_incidents`) are opened automatically with a dedupe key and closed only by the operator, with a note; the subject is a plain id cleared by an account purge. A refused Tax Authority refresh (`invalid_grant` or 400/401/403) is high, a credential-stuffing burst high, a second-step lockout medium, a lockout or operator reset low.
+6. The operator is paged by Cloud Monitoring log-match policies on the two lines (`monitoring.tf` `security`), tested by `security_alerts.tftest.hcl`.
+
+**Consequences.** One extra row write per failed sign-in and one upsert per successful one. A second phone with the same app build isn't a "new device" until the app names its platform in its User-Agent (tech debt filed). The register is the start of the procedure; Jira `security-incident` issues are opened by the operator for medium and high rows.
+
 ## ADR-395: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)
 
 **Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000. Drafted as ADR-392; renumbered ADR-395 by the MUT-992 builder (MUT-981 took ADR-392..394 on mac-main). Built for the server by MUT-992 (API 1.271.0-mut992).

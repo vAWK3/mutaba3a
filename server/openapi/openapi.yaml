@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.273.0-mut994
+  version: 1.280.0-mut710
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -429,6 +429,10 @@ components:
           $ref: "#/components/schemas/ReceiptAi"
         unreadAccountantMessages:
           type: integer
+        securityAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityAlert"
         consents:
           type: array
           items:
@@ -1001,6 +1005,36 @@ components:
         - available
         - offer
         - cap
+    SecurityAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          example: new_device
+          description: locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused
+        at:
+          type: string
+          format: date-time
+        device:
+          type: string
+          nullable: true
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+        profileName:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
+        - at
+        - device
+        - profileId
+        - profileName
     ConsentState:
       type: object
       properties:
@@ -14758,6 +14792,14 @@ components:
       required:
         - phone
       additionalProperties: false
+    SecurityAlertsSeenRequest:
+      type: object
+      properties:
+        through:
+          type: string
+          format: date-time
+      required:
+        - through
     RecordsFile:
       type: object
       properties:
@@ -19407,6 +19449,88 @@ components:
       required:
         - reset
         - revoked
+    SecurityIncidentList:
+      type: object
+      properties:
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityIncident"
+      required:
+        - incidents
+    SecurityIncident:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        severity:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+        subjectUserId:
+          type: string
+          nullable: true
+          format: uuid
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          nullable: true
+          format: date-time
+        closedNote:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
+        - severity
+        - subjectUserId
+        - profileId
+        - details
+        - openedAt
+        - closedAt
+        - closedNote
+    SecurityIncidentCloseRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - note
+    TwoFactorCoverage:
+      type: object
+      properties:
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              email:
+                type: string
+            required:
+              - userId
+              - email
+      required:
+        - people
     SignupReviewList:
       type: object
       properties:
@@ -40616,6 +40740,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/security-alerts/seen:
+    post:
+      tags:
+        - Sessions
+      summary: Mark your security alerts seen (MUT-1151)
+      description: "ADR-420: every unseen alert created at or before `through` (send the newest shown alert’s `at` from GET /v1/me `securityAlerts`) is marked seen and leaves Me. Idempotent, so no Idempotency-Key. Not open to a delegated token."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityAlertsSeenRequest"
+      responses:
+        "204":
+          description: Marked seen
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `through` is not a date-time"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/records-export:
     get:
       tags:
@@ -45838,6 +45998,103 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: CONFLICT reason TWO_FACTOR_OFF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/security-incidents:
+    get:
+      tags:
+        - Admin
+      summary: The security incident register, newest first (MUT-1151)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: open
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: Incidents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentList"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/security-incidents/{incidentId}/close:
+    post:
+      tags:
+        - Admin
+      summary: Close a security incident with what was done (MUT-1151)
+      description: Closing an already closed incident answers it as it stands. The note is what was found and done; it names no person.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: incidentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityIncidentCloseRequest"
+      responses:
+        "200":
+          description: Closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncident"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown incident
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/two-factor/coverage:
+    get:
+      tags:
+        - Admin
+      summary: Owners of issuing profiles who have two-step sign-in off (MUT-1151, MUT-710)
+      description: "Must be empty before TWO_FACTOR_ISSUING_GATE_ENABLED goes on: each one listed would get 403 TWO_FACTOR_SETUP_REQUIRED on their next issue."
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorCoverage"
+        "401":
+          description: Missing or invalid admin token
           content:
             application/json:
               schema:

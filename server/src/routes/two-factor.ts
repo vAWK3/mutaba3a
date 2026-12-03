@@ -262,6 +262,8 @@ export function twoFactorRoutes(options: TwoFactorRouteOptions): OpenAPIHono<App
       await store.twoFactor.disable(user.id, c.get('now')(), await auditRows(c, user, 'user.two_factor_disabled', { method: state.method }));
       twoFactor.log(c, 'two_factor.disabled', user.id, { method: state.method });
       await notify(c, user, { change: 'disabled', method: state.method });
+      // MUT-1151: also an in-app alert (the notice above is the mail).
+      await twoFactor.alerts?.twoFactorOff(c, user, 'person');
       return c.body(null, 204);
     },
   );

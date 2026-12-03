@@ -16,6 +16,7 @@ import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaConsents } from './prisma-consents.js';
+import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
@@ -2788,6 +2789,25 @@ export class PrismaLedgerStore implements LedgerStore {
       ]);
       return issuers + connections > 0;
     },
+    issuingOwnersWithoutTwoFactor: async () => {
+      // The issuing profiles (issuer details or a Tax Authority connection), then everyone connected to them, kept when
+      // they own one (ownsIssuingProfile's rule) and have two-step sign-in off. A few profiles issue: small sets.
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT "organizationId"::text AS id FROM "issuer_details" UNION SELECT "organizationId"::text AS id FROM "tax_authority_connections"`;
+      const ids = rows.map((r) => r.id);
+      if (ids.length === 0) return [];
+      const orgs = await this.prisma.organization.findMany({ where: { id: { in: ids } }, select: { ownerUserId: true, personalOwnerUserId: true, memberships: { select: { userId: true } } } });
+      const candidates = new Set<string>();
+      for (const o of orgs) {
+        if (o.ownerUserId) candidates.add(o.ownerUserId);
+        if (o.personalOwnerUserId) candidates.add(o.personalOwnerUserId);
+        for (const m of o.memberships) candidates.add(m.userId);
+      }
+      const people = await this.prisma.user.findMany({ where: { id: { in: [...candidates] }, twoFactor: { is: null } }, select: { id: true, email: true }, orderBy: { email: 'asc' } });
+      const out: Array<{ userId: string; email: string }> = [];
+      for (const p of people) if (await this.twoFactor.ownsIssuingProfile(p.id)) out.push({ userId: p.id, email: p.email });
+      return out;
+    },
   };
 
   readonly passkeys: PasskeyRepository = {
@@ -5211,6 +5231,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = prismaConsents(() => this.prisma);
+  /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
+  readonly security = prismaSecurity(() => this.prisma);
 
   // ---- MUT-780 (ADR-351): phone push tokens ----
   readonly pushDevices: PushDeviceRepository = {

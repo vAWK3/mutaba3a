@@ -29,6 +29,8 @@ export const AUTH_EVENT_KINDS = [
   'tax_authority.disconnected',
   'tax_authority.token_refreshed',
   'tax_authority.token_refresh_failed',
+  // MUT-1151 (ADR-420): failed sign-ins crossed a burst threshold (per IP or site-wide); the operator alert reads it.
+  'security.attack_suspected',
 ] as const;
 
 export type AuthEventKind = (typeof AUTH_EVENT_KINDS)[number];

@@ -76,6 +76,8 @@ export class TaxAuthorityError extends Error {
   constructor(
     message: string,
     readonly status: number | null,
+    /** MUT-1151: the OAuth `error` code of a refused token request (`invalid_grant`…), when it sent a plain one. */
+    readonly oauthError: string | null = null,
   ) {
     super(message);
   }
@@ -184,8 +186,12 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
       throw new TaxAuthorityError('The Tax Authority did not answer the token request', null);
     }
     // The answer is never logged or echoed: it holds the tokens.
-    const answer = (await response.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; consented_on?: unknown } | null;
-    if (!response.ok || typeof answer?.access_token !== 'string') throw new TaxAuthorityError('The Tax Authority refused the token request', response.status);
+    const answer = (await response.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; consented_on?: unknown; error?: unknown } | null;
+    if (!response.ok || typeof answer?.access_token !== 'string') {
+      // Only the OAuth error code is kept (a fixed vocabulary), never the rest of the answer.
+      const oauthError = typeof answer?.error === 'string' && /^[a-z_]{1,40}$/.test(answer.error) ? answer.error : null;
+      throw new TaxAuthorityError('The Tax Authority refused the token request', response.status, oauthError);
+    }
     const consented = typeof answer.consented_on === 'number' ? new Date(answer.consented_on * 1000) : typeof answer.consented_on === 'string' ? new Date(answer.consented_on) : null;
     return {
       accessToken: answer.access_token,

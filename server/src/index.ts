@@ -56,6 +56,7 @@ import { createFixtureDomainChecker } from './email/domains/fixture-checker.js';
 import { createRdapClient } from './email/domains/rdap.js';
 import { createReviewDigest, REVIEW_PAGE_PATH, scheduleReviewDigest } from './email/review-digest.js';
 import { webauthnConfigOf } from './auth/webauthn.js';
+import { pruneSecurity } from './security/attack-alerts.js';
 
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
@@ -327,6 +328,8 @@ const app = createApp({
   periodPackConcurrency: config.PERIOD_PACK_CONCURRENCY,
   billingGate: config.BILLING_GATE,
   twoFactorIssuingGate: config.TWO_FACTOR_ISSUING_GATE_ENABLED,
+  // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
+  attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
@@ -474,6 +477,8 @@ const mailPruneTimer = setInterval(() => {
   void store.signInCodes.prune(new Date(Date.now() - SIGN_IN_CODE_POLICY.pruneAfterExpiryHours * 3_600_000)).catch((err: unknown) => logger.error({ err }, 'sign-in code prune failed'));
   // MUT-710 (ADR-274 §3): two-step challenges live 10 minutes; rows go a day after they expire.
   void store.twoFactor.pruneChallenges(new Date(Date.now() - TWO_FACTOR_POLICY.pruneAfterExpiryHours * 3_600_000)).catch((err: unknown) => logger.error({ err }, 'two-step challenge prune failed'));
+  // MUT-1151 (ADR-420): failure windows, seen security alerts and long-unused sign-in devices.
+  void pruneSecurity(store, new Date()).catch((err: unknown) => logger.error({ err }, 'security alert prune failed'));
   // MUT-115 (D5): challenges live 5 minutes; anything expired is dead weight.
   void store.passkeys.pruneChallenges(new Date()).catch((err: unknown) => logger.error({ err }, 'passkey challenge prune failed'));
 }, MAIL_PRUNE_EVERY_MS);

@@ -132,6 +132,8 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
           await ta.store.audit.append({ organizationId: claim.profileId, actorType: 'USER', actorId: claim.userId, action: 'tax_authority.connected', entityType: 'issuer_details', entityId: claim.profileId, requestId: c.get('requestId') });
           logTaxAuthority(ta, 'tax_authority.connected', { userId: claim.userId, organizationId: claim.profileId, requestId: c.get('requestId') });
           outcome = 'connected';
+          // MUT-1151 (ADR-420): every owner of the profile hears of a new connection at once.
+          await ta.alerts?.taxAuthority(c, 'connected', claim.profileId);
         } catch (err) {
           // The reason is kept (never the code or a token); the browser just hears it failed.
           if (claim) {
@@ -163,6 +165,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       if (await deps.store.issuing.deleteTaxConnection(organization.id)) {
         await deps.audit(c, 'tax_authority.disconnected', 'issuer_details', organization.id);
         logTaxAuthority(ta, 'tax_authority.disconnected', { userId: c.get('identity')?.user.id ?? null, organizationId: organization.id, requestId: c.get('requestId') });
+        await ta.alerts?.taxAuthority(c, 'disconnected', organization.id);
       }
       return c.body(null, 204);
     },
