@@ -7,7 +7,7 @@ import { todayIn } from '../dates.js';
 import { channelPlanFor, channelsUsed, type ChannelPlan } from './channels.js';
 import { fill } from './fill.js';
 import { cadenceExclusion, dayWindow, nextSendableAt, weekWindow } from './rules.js';
-import { MESSAGE_LOCALES, valuesFor, vatPeriodFor, type MessageVariable, type VatFacts } from './variables.js';
+import { MESSAGE_LOCALES, MESSAGE_VARIABLES, valuesFor, vatPeriodFor, type MessageVariable, type VatFacts } from './variables.js';
 
 /**
  * MUT-981 (epic MUT-977, plan §Recipients): the one recipient resolver. The Check step's preview, the send (which compares
@@ -32,8 +32,9 @@ export interface OwnerMessage {
 export interface ResolvedBook {
   profileId: string;
   name: string;
-  /** The first owner's language and missing variables (what the Check step shows for the row). */
+  /** The first owner's language (what the Check step shows for the row). */
   locale: AccountantMessageLocale;
+  /** The variables any owner of the book has no value for: the book goes only when the accountant says send anyway. */
   missing: MessageVariable[];
   channels: ('app' | 'push' | 'email')[];
   excluded: ExclusionReason | null;
@@ -145,7 +146,8 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
       ownerMessage({ owner, organization, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false }),
     );
     const first = messages[0]!;
-    books.push({ profileId, name: organization.name, locale: first.locale, missing: first.missing, channels: channelsUsed(first.channels), excluded: cadenceExclusion(cadence.get(profileId)), owners: messages });
+    const missing = MESSAGE_VARIABLES.filter((v) => messages.some((m) => m.missing.includes(v)));
+    books.push({ profileId, name: organization.name, locale: first.locale, missing, channels: channelsUsed(first.channels), excluded: cadenceExclusion(cadence.get(profileId)), owners: messages });
   });
   return books;
 }

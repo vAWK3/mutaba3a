@@ -272,7 +272,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       const confirmed = new Set(input.confirmedIds);
       if (books.length !== confirmed.size || books.some((b) => !confirmed.has(b.profileId))) throw new ApiError('RECIPIENTS_CHANGED', 'The recipients changed; check again', { count: books.length });
       const anyway = new Set(input.sendAnyway);
-      const ids = books.filter((b) => b.owners.every((o) => o.missing.length === 0) || anyway.has(b.profileId)).map((b) => b.profileId);
+      const ids = books.filter((b) => b.missing.length === 0 || anyway.has(b.profileId)).map((b) => b.profileId);
       if (ids.length === 0) throw new ApiError('VALIDATION_FAILED', 'No client book to send to');
       const cap = await capOf(userId, sendAt, now);
       const cadence = { dayFrom: dayWindow(sendAt).from, dayTo: dayWindow(sendAt).to, weekFrom: weekWindow(sendAt).from, weekTo: weekWindow(sendAt).to };
