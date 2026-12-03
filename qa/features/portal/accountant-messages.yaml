@@ -13,6 +13,7 @@ paths:
   - src/hosted/pages/client-books/messages/MessagePreview.tsx
   - src/hosted/pages/client-books/messages/messageRules.ts
   - src/hosted/data/accountantMessageQueries.ts
+  - src/hosted/analytics/accountantMessageAnalytics.ts
 features:
   - id: templates-copy-edit
     title: Copy a ready-made template, add a variable chip, preview it for a client, and save a new version
