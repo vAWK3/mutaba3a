@@ -171,7 +171,7 @@ describe('helpers', () => {
   });
 
   it('puts the token in the link’s fragment', () => {
-    expect(ownerInviteUrl('https://app.mtb3a.com/', 'tok_ABC')).toBe('https://app.mtb3a.com/owner-invite#tok_ABC');
+    expect(ownerInviteUrl('https://app.example.test/', 'tok_ABC')).toBe('https://app.example.test/owner-invite#tok_ABC');
   });
 
   it('audits by invite id, never the address', () => {
