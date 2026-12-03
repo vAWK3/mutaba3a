@@ -354,6 +354,8 @@ export class ClientBooksApi {
       this.clients = this.clients.filter((c) => c.profileId !== id);
       return { status: 204, body: '' };
     }
+    // The phone reminders and mail groups on You › Notifications read these; this stub has none, so the group stays hidden (not an empty answer it would render).
+    if (['GET /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'GET /v1/me/mail-prefs', 'GET /v1/me/get-started'].includes(key)) return error(404, 'NOT_FOUND');
     const profile = headers['x-mutaba3a-profile'];
     if (profile && profile !== OFFICE_A) return this.clientRead(key, url, profile);
     // A share link's visitor
