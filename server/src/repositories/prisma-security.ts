@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient, type SecurityAlert, type SecurityIncident } from '@prisma/client';
+import type { Prisma, PrismaClient, SecurityAlert, SecurityIncident } from '@prisma/client';
 import type { JsonObject, SecurityAlertKind, SecurityAlertRecord, SecurityIncidentRecord, SecurityIncidentSeverity, SecurityRepository } from './ports.js';
 
 /**

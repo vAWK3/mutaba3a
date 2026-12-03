@@ -85,7 +85,23 @@ export function describeLedgerStoreSecurityContract(name: string, makeStore: () 
       expect(await store.security.closeIncident(randomUUID(), 'x', at(5))).toBeNull();
     });
 
-    it('prunes old windows, alerts seen long ago and devices unused for long', async () => {
+    it('lists owners of issuing profiles with two-step sign-in off (the coverage before the issuing gate)', async () => {
+      const store = await makeStore();
+      const off = await person(store);
+      const on = await person(store);
+      const plain = await person(store);
+      for (const user of [off, on]) {
+        const [m] = await store.memberships.listByUser(user.id);
+        await store.issuing.putTaxConnection({ organizationId: m!.organizationId, environment: 'sandbox', accessTokenSealed: 'x', accessExpiresAt: at(1), refreshTokenSealed: null, refreshExpiresAt: at(1), connectedByUserId: user.id, connectedAt: at(1) });
+      }
+      await store.twoFactor.enable({ userId: on.id, method: 'email', totpSecretSealed: null, lastUsedStep: null, recoveryDigests: [], at: at(2), keepSessionId: null, audit: [] });
+      const people = await store.twoFactor.issuingOwnersWithoutTwoFactor();
+      expect(people).toContainEqual({ userId: off.id, email: off.email });
+      expect(people.map((p) => p.userId)).not.toContain(on.id);
+      expect(people.map((p) => p.userId)).not.toContain(plain.id);
+    });
+
+        it('prunes old windows, alerts seen long ago and devices unused for long', async () => {
       const store = await makeStore();
       const user = await person(store);
       const key = `k-${unique()}`;

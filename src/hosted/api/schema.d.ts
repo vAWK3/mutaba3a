@@ -23170,6 +23170,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/security-alerts/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark your security alerts seen (MUT-1151)
+         * @description ADR-420: every unseen alert created at or before `through` (send the newest shown alert’s `at` from GET /v1/me `securityAlerts`) is marked seen and leaves Me. Idempotent, so no Idempotency-Key. Not open to a delegated token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertsSeenRequest"];
+                };
+            };
+            responses: {
+                /** @description Marked seen */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `through` is not a date-time */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records-export": {
         parameters: {
             query?: never;
@@ -31172,6 +31240,165 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/security-incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The security incident register, newest first (MUT-1151) */
+        get: {
+            parameters: {
+                query?: {
+                    open?: "true" | "false";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Incidents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecurityIncidentList"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/security-incidents/{incidentId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a security incident with what was done (MUT-1151)
+         * @description Closing an already closed incident answers it as it stands. The note is what was found and done; it names no person.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    incidentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentCloseRequest"];
+                };
+            };
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecurityIncident"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown incident */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/two-factor/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Owners of issuing profiles who have two-step sign-in off (MUT-1151, MUT-710)
+         * @description Must be empty before TWO_FACTOR_ISSUING_GATE_ENABLED goes on: each one listed would get 403 TWO_FACTOR_SETUP_REQUIRED on their next issue.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description People */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TwoFactorCoverage"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -40023,6 +40250,7 @@ export interface components {
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
             unreadAccountantMessages?: number;
+            securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
         };
         /** @enum {string} */
@@ -40219,6 +40447,21 @@ export interface components {
                  */
                 resetsOn: string;
             } | null;
+        };
+        SecurityAlert: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused
+             * @example new_device
+             */
+            kind: string;
+            /** Format: date-time */
+            at: string;
+            device: string | null;
+            /** Format: uuid */
+            profileId: string | null;
+            profileName: string | null;
         };
         ConsentState: {
             /** @example usage_analytics */
@@ -45499,6 +45742,10 @@ export interface components {
             /** @example +972 50 123 4567 */
             phone: string;
         };
+        SecurityAlertsSeenRequest: {
+            /** Format: date-time */
+            through: string;
+        };
         RecordsFile: {
             /** @enum {string} */
             kind: "mutaba3a-local-records";
@@ -47267,6 +47514,38 @@ export interface components {
             /** @enum {boolean} */
             reset: true;
             revoked: number;
+        };
+        SecurityIncidentList: {
+            incidents: components["schemas"]["SecurityIncident"][];
+        };
+        SecurityIncident: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high";
+            /** Format: uuid */
+            subjectUserId: string | null;
+            /** Format: uuid */
+            profileId: string | null;
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            closedNote: string | null;
+        };
+        SecurityIncidentCloseRequest: {
+            note: string;
+        };
+        TwoFactorCoverage: {
+            people: {
+                /** Format: uuid */
+                userId: string;
+                email: string;
+            }[];
         };
         SignupReviewList: {
             data: components["schemas"]["SignupReview"][];

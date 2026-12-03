@@ -5583,3 +5583,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | `server/src/repositories/__tests__/store-contract-account-closure.ts` | contract | sends and mutes go; what the person wrote stays with its reader without them; what they received goes |
 | `server/src/__tests__/routes-accountant-messages.test.ts` | route | dark flag 404 (11 routes, 2 public, the job); accountant-only; preview count equals the sent count for all, pick, VAT period, no receipts; RECIPIENTS_CHANGED (list, revoked grant); sendAnyway; cadence; scheduled within a minute; cancelled never goes; QUIET_HOURS/PAST; night send (app now, push/email 08:30); channel matrix with push deck line, email Reply-To and List-Unsubscribe, muted; mute page and one click; retry one only, suppressed not retryable; cap 409 PLAN_LIMIT; privacy (serializer keys pinned, another's message 404), unread on /v1/me; no text, name or address in logs |
 
+## MUT-1151 — attack alerts and the incident register (2026-12-04, run: memory + Postgres + terraform test)
+- `server/src/__tests__/routes-security-alerts.test.ts`: new device mailed and shown once (first and known quiet), one mail per kind an hour, lockout alert + low incident, 3 wrong second steps + second-step lockout (medium), operator reset in-app only + incident, seen-through never marks the future, IP and site bursts at the threshold (one log line, no raw IP in the record), new window counts again, admin list/close, two-step coverage.
+- `server/src/security/__tests__/device.test.ts`: families, labels, digest stability across versions.
+- `server/src/jurisdictions/il/tax-authority/__tests__/service-auth-log.test.ts`: one auth_event per refresh / refused refresh / connect / failure / disconnect, no token, audit rows (MUT-858), the refusal told to the owners, outage vs refusal.
+- `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
+- `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
+

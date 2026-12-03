@@ -1029,7 +1029,7 @@ const securityAlert: Copy<'security-alert'> = {
       intro: [[line.body]],
       ...(device ? { details: [{ label: 'מכשיר', value: device }] } : {}),
       action: isTaxAuthorityAlert(kind) ? { label: 'פתיחת החשבוניות', href: link } : { label: 'הגדרת סיסמה חדשה', href: link },
-      outro: [[isTaxAuthorityAlert(kind) ? 'לא אתם? השיבו להודעה זו.' : 'לא אתם? הגדירו סיסמה חדשה עכשיו, ואז השיבו להודעה זו.']],
+      outro: [[isTaxAuthorityAlert(kind) ? 'פעולה לא מוכרת? השיבו להודעה זו.' : 'פעולה לא מוכרת? הגדירו סיסמה חדשה עכשיו, ואז השיבו להודעה זו.']],
     };
   },
 };

@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-04 — Attack alerts to customers, the incident register, auth-log gaps (MUT-1151, MUT-858, MUT-710 gaps 2–4, API 1.280.0-mut710, ADR-420) — TESTED (server)
+**Why:** the SHAAM security appendix §20 (tell the customer at once about an attack or impersonation attempt) and §9–11 (incident records), before Narabnd signs it (MUT-638).
+- **Alerts:** `server/src/security/{attack-alerts,device}.ts`; hooks in `auth/sign-in.ts` (failure, session), `auth/two-factor-flow.ts` (wrong second step), `routes/two-factor.ts` (off), `routes/admin-users.ts` (reset), `routes/tax-authority.ts` (connect, disconnect), `jurisdictions/il/tax-authority/service.ts` (refused refresh). Mail `security-alert` (ar/en/he, cap-exempt). Me `securityAlerts` (additive), `POST /v1/me/security-alerts/seen`.
+- **Bursts and incidents:** `auth_failure_windows`, `security_incidents`; `ATTACK_IP_FAILURES` / `ATTACK_SITE_FAILURES` (30 / 200); `security.attack_suspected` auth_event; admin `GET /admin/v1/security-incidents`, `POST …/{id}/close`, `GET /admin/v1/two-factor/coverage`; CLI `security:incidents`, `users -- security-incident-close`, `users -- two-factor-coverage`.
+- **Auth log (MUT-710 a):** refused refreshes log the Tax Authority's OAuth error or status (`TaxAuthorityError.oauthError`); refreshes and refused refreshes are audited too (MUT-858); tests for every Tax Authority line; `auth_log.tftest.hcl` asserts the sink is enabled.
+- **Terraform:** `monitoring.tf` `google_monitoring_alert_policy.security` (attack, refused refresh), `tests/security_alerts.tftest.hcl`.
+- **Data:** migration `20261204100000_mut710_security_alerts` (additive: `security_alerts`, `sign_in_devices`, `auth_failure_windows`, `security_incidents`); purge catalog, store guard, memory store.
+- **Tests:** `__tests__/routes-security-alerts.test.ts`, `security/__tests__/device.test.ts`, `tax-authority/__tests__/service-auth-log.test.ts`, security store contract (memory + Postgres), template maps, store-guard and route-security lists, Terraform (22 runs).
+
 ## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.268.0-mut1075) — TESTED (server)
 **Why:** a Gmail filter that forwards a shop's mail files like a manual forward, and Gmail's "confirm forwarding" mail reaches the person who asked instead of dying at receipts@.
 - **Auto-forward:** on by default under `EMAIL_RECEIPTS` (`EMAIL_RECEIPTS_AUTO_FORWARD=false` turns it off). Rule unchanged from MUT-1073/ADR-390 (envelope `+caf_`, Cloudflare SPF, ARC by google.com, verified user); rows carry mode AUTO.

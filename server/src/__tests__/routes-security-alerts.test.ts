@@ -115,6 +115,7 @@ describe('security alerts to the person (MUT-1151, appendix §20)', () => {
     const p = await provision(h);
     const first = await cookieOf(await signIn(h, p.email, SAFARI_MAC));
     await cookieOf(await signIn(h, p.email, CHROME_WIN));
+    h.advance(1);
     await cookieOf(await signIn(h, p.email, CHROME_WIN.replace('Windows NT 10.0; Win64; x64', 'X11; Linux x86_64')));
     expect(securityMails(h, p.email)).toHaveLength(1);
     expect((await me(h, first)).securityAlerts.map((a: Loose) => a.device)).toEqual(['Chrome · Linux', 'Chrome · Windows']);
