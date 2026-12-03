@@ -49,6 +49,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/firm-invite#sample-token` },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/owner-invite#sample-token`, expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile` },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/owner-invite#sample-token`, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile` },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/setup#sample-token`, validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books/sample?from=2026-09&to=2026-10`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },

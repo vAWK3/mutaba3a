@@ -121,6 +121,25 @@ describe('users CLI (npm run provision:user and friends)', () => {
     expect(h.out).toEqual([`lina@studio.ps → ${created.organization.id}: already a co-owner`]);
   });
 
+  it('transfer-owner hands a co-owned profile over at once; refuses someone not a co-owner (MUT-834)', async () => {
+    const h = harness();
+    const { user: creator } = await h.store.users.create({ email: 'basel@studio.ps', displayName: 'Basel', passwordHash: null, locale: 'en', personal: { name: 'Personal', slug: 'personal-basel', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: new Date('2026-10-21T09:00:00Z') });
+    const created = await h.store.organizations.createOwned(creator.id, { name: 'Sader & Haddad', slug: 'p-sh', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: new Date('2026-10-21T09:00:00Z') }, 6, { actorId: creator.id, requestId: null });
+    if (created.kind !== 'created') throw new Error('cap');
+    await h.run(['create', '--email', 'lina@studio.ps', '--name', 'Lina', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem']);
+    await h.run(['create', '--email', 'omar@studio.ps', '--name', 'Omar', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem']);
+    expect(await h.run(['transfer-owner', '--organization-id', created.organization.id, '--to', 'lina@studio.ps'])).not.toBe(0);
+    await h.run(['grant', '--email', 'lina@studio.ps', '--organization-id', created.organization.id, '--role', 'owner']);
+    h.out.length = 0;
+
+    expect(await h.run(['transfer-owner', '--organization-id', created.organization.id, '--to', 'LINA@studio.ps'])).toBe(0);
+    const lina = (await h.store.users.findByEmail('lina@studio.ps'))!;
+    expect((await h.store.organizations.getById(created.organization.id))?.ownerUserId).toBe(lina.id);
+    expect(await h.store.memberships.find(creator.id, created.organization.id)).toMatchObject({ role: 'OWNER' });
+    expect(h.out).toEqual([`${created.organization.id}: lina@studio.ps is now the main owner (was ${creator.id}; they stay a co-owner and may leave)`]);
+    expect(await h.run(['transfer-owner', '--organization-id', created.organization.id, '--to', 'omar@studio.ps'])).not.toBe(0);
+  });
+
   it('grant refuses a --role other than owner', async () => {
     const h = harness();
     const o = await org(h.store, 'Firm');
