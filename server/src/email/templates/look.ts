@@ -114,6 +114,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'accountant-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1002: the existing calendar art only (no new header drawn).
+  'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

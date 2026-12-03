@@ -49,7 +49,11 @@ import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type {
   VatClientView,
+  FxDailyRateRepository,
+
   ReminderRepository,
+  DailyCheckinRepository,
+  DailyCheckinResult,
   PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
@@ -968,6 +972,18 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
   private readonly planLimitRows: CachedRows;
 
+  /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
+  readonly fxDaily: FxDailyRateRepository = {
+    get: async (date, base, quote) => {
+      const row = await this.prisma.fxDailyRate.findUnique({ where: { date_base_quote: { date, base, quote } } });
+      return row ? { date: row.date, base: row.base, quote: row.quote, rate: row.rate.toFixed(8), publishedOn: row.publishedOn, source: 'ECB', fetchedAt: row.fetchedAt } : null;
+    },
+    put: async (record) => {
+      const data = { rate: record.rate, publishedOn: record.publishedOn, source: record.source, fetchedAt: record.fetchedAt };
+      await this.prisma.fxDailyRate.upsert({ where: { date_base_quote: { date: record.date, base: record.base, quote: record.quote } }, create: { date: record.date, base: record.base, quote: record.quote, ...data }, update: data });
+    },
+  };
+
   /** MUT-950: plan-limit changes. The appended rows and the cancellations go in one transaction. */
   readonly planLimits: PlanLimitsRepository = {
     rows: (options) => this.planLimitRows(options),
@@ -1126,6 +1142,41 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-1002 (ADR-385): the daily check-in. Candidates are read with a JSON path filter (pilot scale; see the ADR). */
+  readonly dailyCheckin: DailyCheckinRepository = {
+    candidates: async ({ limit, after }) => {
+      const rows = await this.prisma.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          passwordHash: { not: null },
+          closeRequestedAt: null,
+          OR: [{ reminderPrefs: { path: ['dailyCheckin', 'push'], equals: true } }, { reminderPrefs: { path: ['dailyCheckin', 'email'], equals: true } }],
+          ...(after ? { id: { gt: after } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: limit,
+        select: { id: true, email: true, locale: true, reminderPrefs: true, personalProfile: { select: { timezone: true } } },
+      });
+      return rows.map((u) => ({ userId: u.id, email: u.email, locale: u.locale as UserLocale, reminderPrefs: u.reminderPrefs, fallbackTimezone: u.personalProfile?.timezone ?? 'Asia/Jerusalem' }));
+    },
+    fallbackTimezoneOf: async (userId) => (await this.prisma.organization.findFirst({ where: { personalOwnerUserId: userId }, select: { timezone: true } }))?.timezone ?? null,
+    loggedBetween: async (userId, from, to) => {
+      const range = { gte: from, lt: to };
+      const [expense, capture] = await Promise.all([
+        this.prisma.expense.findFirst({ where: { createdByUserId: userId, createdAt: range, organization: { memberships: { some: { userId } } } }, select: { id: true } }),
+        this.prisma.inboxEntry.findFirst({ where: { userId, kind: 'EXPENSE', createdAt: range }, select: { id: true } }),
+      ]);
+      return expense !== null || capture !== null;
+    },
+    claimSend: async ({ userId, localDate, channel, at }) =>
+      (await this.prisma.dailyCheckinSend.createMany({ data: [{ userId, localDate, channel, result: 'PENDING', createdAt: at }], skipDuplicates: true })).count === 1,
+    finishSend: async ({ userId, localDate, channel, result }) => {
+      await this.prisma.dailyCheckinSend.updateMany({ where: { userId, localDate, channel }, data: { result } });
+    },
+    sendsOf: async (userId) =>
+      (await this.prisma.dailyCheckinSend.findMany({ where: { userId }, orderBy: [{ localDate: 'desc' }, { channel: 'asc' }] })).map((r) => ({ localDate: r.localDate, channel: r.channel, result: r.result as DailyCheckinResult, createdAt: r.createdAt })),
+  };
+
   /** MUT-603 (ADR-382, ADR-383). The prompt and preference writes lock the row (FOR NO KEY UPDATE), as the passkey prompt does. */
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { prompts: true } }))?.prompts ?? null,
@@ -1150,6 +1201,14 @@ export class PrismaLedgerStore implements LedgerStore {
         return applied.state;
       }),
     prefsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { reminderPrefs: true } }))?.reminderPrefs ?? null,
+    updatePrefsRaw: ({ userId, apply }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ reminderPrefs: unknown }>>`SELECT "reminderPrefs" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        const next = apply(locked.reminderPrefs);
+        await tx.user.update({ where: { id: userId }, data: { reminderPrefs: next as Prisma.InputJsonValue } });
+        return next;
+      }),
     updatePrefs: ({ userId, patch }) =>
       this.prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Array<{ reminderPrefs: unknown }>>`SELECT "reminderPrefs" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
@@ -4351,6 +4410,7 @@ export class PrismaLedgerStore implements LedgerStore {
               filingStatus: input.expenseId ? 'FILED' : 'TO_REVIEW',
               suggested: input.suggested ? (input.suggested as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
               ...(input.captureHint ? { captureHint: input.captureHint } : {}),
+              ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
               storageKey: '',
               status: 'PENDING_UPLOAD',
               createdAt: at,
@@ -4396,6 +4456,19 @@ export class PrismaLedgerStore implements LedgerStore {
     releaseRead: async (id) => {
       await this.prisma.expenseReceipt.updateMany({ where: { id, readStatus: 'PENDING' }, data: { readLeaseUntil: null } });
     },
+    setContentHash: async (id, sha256) => {
+      const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, contentSha256: null }, data: { contentSha256: sha256 } });
+      return count === 1;
+    },
+    getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
+    listUnhashed: async (limit, afterId) =>
+      (
+        await this.prisma.expenseReceipt.findMany({
+          where: { contentSha256: null, status: 'READY', deletedAt: null, ...(afterId ? { id: { gt: afterId } } : {}) },
+          orderBy: { id: 'asc' },
+          take: limit,
+        })
+      ).map(toExpenseReceipt),
     releaseMovedRead: async (id, claimedKey) => {
       // One conditional UPDATE: only a receipt whose key moved on since the claim, still PENDING, gets its try back.
       const { count } = await this.prisma.expenseReceipt.updateMany({
@@ -5265,6 +5338,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.membership.deleteMany({ where: { userId } });
         // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
         await tx.pushDevice.deleteMany({ where: { userId } });
+        // MUT-1002 (ADR-188): the daily check-in send log (also ON DELETE CASCADE).
+        await tx.dailyCheckinSend.deleteMany({ where: { userId } });
         await tx.session.deleteMany({ where: { userId } });
         // MUT-115: the person's passkeys and any creation challenge of theirs (also ON DELETE CASCADE).
         await tx.passkey.deleteMany({ where: { userId } });

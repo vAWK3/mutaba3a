@@ -55,6 +55,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk' },
   'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
+  'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
 };
 
 describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {

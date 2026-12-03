@@ -5,9 +5,10 @@ import type { ReceiptSuggestion } from '../../repositories/ports.js';
 export const SUGGESTION_FIELDS = ['date', 'totalMinor', 'currency', 'vatMinor', 'vatRateBasisPoints', 'vendorName', 'registrationNo', 'phone', 'email'] as const;
 /**
  * Every field a `ReceiptSuggestion` can carry, besides its reader version. MUT-557 (D3): the allocation number is only
- * on Israeli tax invoices above the threshold, so it is not one every receipt must have.
+ * on Israeli tax invoices above the threshold, so it is not one every receipt must have. MUT-1059: nor are the printed
+ * time and the document number (many receipts print neither), so they never make a read "incomplete".
  */
-export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId'] as const;
+export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber'] as const;
 export type SuggestionField = (typeof READ_FIELDS)[number];
 
 /**

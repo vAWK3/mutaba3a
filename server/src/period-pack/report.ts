@@ -51,6 +51,7 @@ function expenseSheet(rows: PeriodRows): Sheet {
     receiptFiles: receipts.length ? receipts.map((r) => r.name).join('; ') : null,
     loggedBy: text(loggedBy),
     loggedAt: { serial: dateTimeSerial(e.createdAt, tz), fmt: 'datetime' },
+    receiptTime: text(e.occurredTime),
     id: e.id,
   }));
   return tableSheet(SHEET_NAMES.expenses[lang], rows, EXPENSE_COLUMNS, body);

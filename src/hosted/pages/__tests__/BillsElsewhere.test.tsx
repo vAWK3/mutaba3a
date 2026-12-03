@@ -55,6 +55,7 @@ function receipt(overrides: Partial<ExpenseReceipt> = {}): ExpenseReceipt {
     uploadedByUserId: null,
     createdAt: '',
     completedAt: '',
+    uploadBatchId: null,
     reading: null,
     ...overrides,
   } as unknown as ExpenseReceipt;

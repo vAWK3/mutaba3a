@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.247.0-mut612
+  version: 1.250.0-mut612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3008,8 +3008,11 @@ components:
           properties:
             reminders:
               type: boolean
+            dailyCheckin:
+              type: boolean
           required:
             - reminders
+            - dailyCheckin
       required:
         - slot
         - caps
@@ -3122,6 +3125,79 @@ components:
           maxItems: 7
       additionalProperties: false
       description: Only the fields named change; a kind not named keeps its switch.
+    DailyCheckinPrefs:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+        timezone:
+          type: string
+      required:
+        - push
+        - email
+        - time
+        - days
+        - timezone
+    UpdateDailyCheckinRequest:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+          maxItems: 7
+        timezone:
+          type: string
+          minLength: 1
+      additionalProperties: false
     IntegrationStatusResponse:
       type: object
       properties:
@@ -6618,6 +6694,12 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: Calendar date in the organization timezone, YYYY-MM-DD
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059."
         amount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -6695,6 +6777,7 @@ components:
       required:
         - id
         - occurredOn
+        - occurredTime
         - amount
         - currency
         - title
@@ -10052,6 +10135,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        uploadBatchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -10071,6 +10159,7 @@ components:
         - uploadedByUserId
         - createdAt
         - completedAt
+        - uploadBatchId
         - reading
     ReceiptFilingStatus:
       type: string
@@ -10356,6 +10445,52 @@ components:
             - value
             - source
             - confidence
+        time:
+          type: object
+          properties:
+            value:
+              type: string
+              pattern: ^([01]\d|2[0-3]):[0-5]\d$
+              example: 14:32
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+        documentNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
       required:
         - readerVersion
     ApprovedReceiptFields:
@@ -10457,6 +10592,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
       required:
         - occurredOn
         - amount
@@ -10526,6 +10667,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059."
       additionalProperties: false
     ExpenseMovePreview:
       type: object
@@ -15265,7 +15412,8 @@ components:
           enum:
             - ocr
             - ai
-          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
+            - hash
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read."
       required:
         - receiptId
     StatementRead:
@@ -16078,6 +16226,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
             - description: What the device already read, when it read before uploading
+        batchId:
+          type: string
+          format: uuid
+          description: "MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092."
         capture:
           $ref: "#/components/schemas/ReceiptCapture"
       required:
@@ -16264,6 +16416,12 @@ components:
           nullable: true
           maxLength: 40
           description: "MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557."
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+          description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
         suggested:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
@@ -18955,6 +19113,28 @@ components:
         - retried
         - failed
         - budgetSpent
+    DailyCheckinSweepSummary:
+      type: object
+      properties:
+        looked:
+          type: integer
+        due:
+          type: integer
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        incomplete:
+          type: boolean
+      required:
+        - looked
+        - due
+        - sent
+        - skipped
+        - failed
+        - incomplete
     VatPeriodSweepSummary:
       type: object
       properties:
@@ -24831,6 +25011,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/reminders/daily-checkin:
+    get:
+      tags:
+        - Reminders
+      summary: Your daily check-in (MUT-1002)
+      description: "Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Reminders
+      summary: Change your daily check-in (MUT-1002)
+      description: Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.249.0-mut1002.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDailyCheckinRequest"
+      responses:
+        "200":
+          description: The check-in now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
         "401":
           description: No valid session
           content:
@@ -42954,6 +43189,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/daily-checkin/sweep:
+    post:
+      tags:
+        - Reminders
+      summary: "Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)"
+      description: "For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.249.0-mut1002."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/vat-periods/sweep:
     post:
       tags:
@@ -44045,7 +44313,7 @@ paths:
       tags:
         - Sessions
       summary: Which reminder mail categories reach you (MUT-615)
-      description: "Since 1.245.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
+      description: "Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
       security:
         - session: []
         - deviceSession: []
@@ -44072,7 +44340,7 @@ paths:
       tags:
         - Sessions
       summary: Turn a reminder mail category on or off (MUT-615)
-      description: Since 1.245.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+      description: Since 1.248.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
       security:
         - session: []
         - deviceSession: []
@@ -44112,7 +44380,7 @@ paths:
       tags:
         - Sessions
       summary: Turn a reminder mail category off (or back on) from its link (MUT-615)
-      description: "Since 1.245.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
+      description: "Since 1.248.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404."
       security: []
       requestBody:
         required: true
