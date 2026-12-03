@@ -286,6 +286,7 @@ const app = createApp({
   bankStatements,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
+  ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,

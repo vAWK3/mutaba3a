@@ -8132,6 +8132,35 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Alternatives considered:** Vite SSR with `hydrateRoot` (every landing component SSR-safe first; real regression risk on the signup pages); static HTML for help pages only (leaves the Arabic home unrendered).
 
+## ADR-387: Co-Owner Invites — the Main Owner Invites Partners by Email; a Pending Invite Holds a Seat (MUT-1098, epic MUT-1097; amends ADR-163 D3)
+
+**Date:** 2026-12-03
+**Status:** Accepted (plan of epic MUT-1097, `.claude/designs/mut-1097/plan.md` T1–T10, T12–T13, taken as technical by the planner; Basel's product questions Q1–Q3 open, none blocking the server).
+**Number:** ADR-380 and ADR-381 are claimed by work in flight (feature/mut-1072-email-inbound, mut-1073 and the plans of MUT-1055/1067/1101/1110); 382 was the next number no branch, worktree or plan used on 2026-12-03.
+
+**Override log:**
+- **What changes:** ADR-163 D3 ("only the operator adds a co-owner", `grant:user --role owner`). A Business profile's main owner (its creator, `profileOwnerOf`) now invites partners by email themselves.
+- **Why:** most clients have partners (Basel, 2026-12-03); asking us for every partner doesn't scale.
+- **What replaces it:** the decisions below. The operator grant stays.
+- **Date / who:** 2026-12-03, Basel's epic MUT-1097, planner's technical plan.
+
+**Decisions:**
+1. **A table of its own, `owner_invites`** (kind `CO_OWNER`, `HANDOVER` reserved for MUT-834; status PENDING / ACCEPTED / DECLINED / CANCELLED; 14-day computed expiry, no sweep). Never a pending Membership (every membership reader would have to learn to skip it) and never an `AccountantGrant` (a read-only grant has another life and other refusals). The helpers are shared with MUT-559 instead: `publicInviteGuard` and `calendarDayOf` (`routes/invite-shared.ts`), `maskEmail`, `isRefusedInviteDomain`.
+2. **A pending invite holds a seat.** Owners plus PENDING, unexpired CO_OWNER invites never pass `ownerCapOf(organization)` (today `MAX_PROFILE_OWNERS` = 3; MUT-704 makes it per plan in that one function). The invite, the operator grant (`memberships.grantOwner`, which now counts held seats too, the grantee's own invite excepted) and the accept all run under the organization's row lock (`lockOrganization`). An accept counts the owners only: its invite already holds its seat, so an accept at a full table succeeds, and where a table is over-subscribed the first accept takes the last seat and the next is refused (409 OWNER_LIMIT). Declined, ended, cancelled and accepted invites hold no seat.
+3. **Exact address only** at accept (403 INVITE_EMAIL_MISMATCH with the masked address). No colleague-domain rule (ADR-245 D4 is for read-only accountants; ownership is stronger).
+4. **Routes** (`routes/owner-invites.ts`): `POST /v1/profiles/{id}/owner-invites`, `DELETE …/owner-invites/{inviteId}` (cancel a pending invite, dismiss a declined or ended one; answers `{result}` so an Idempotency-Key replay has a body), `POST /v1/owner-invites/check|accept|decline|signup` (the token in the body, link `/owner-invite#token`). Only the main owner invites, cancels or dismisses (403 READ_ONLY_PROFILE NOT_CREATOR); a Malafat-synced firm answers 403 READ_ONLY_PROFILE MANAGED_IN_MALAFAT, as the profile routes already do (the plan said 409). Decline needs no sign-in (the token proves the mail arrived). Signup is portal-only (Turnstile + terms, ACTIVE at once); the phone signs up with its own emailed code (ADR-378) and then calls accept. Session writes take an Idempotency-Key; the public pair has no identity to key by and its token is single-use. Never reachable by Malafat's delegated token.
+5. **A used link says why.** The token's digest is kept after the invite ends (the plan cleared it), so accept, decline and signup answer 404 with `details.reason` INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED, and check answers an expired invite as 200 `state: expired`. Only a PENDING, unexpired invite does anything.
+6. **Listing.** `ownerInvites` on `/v1/me` and the profile responses, for every owner (the main owner acts), with `state: pending | declined | ended`; declined and ended rows stay until dismissed; `ownerLimit` beside it. Null off a profile you own, on one that can't be co-owned, and while OWNER_INVITES is off. No list route.
+7. **Mail.** `owner-invite` to the invitee only (never a link the creator sees) and `owner-invite-accepted` to the main owner once, both in the inviter's app language at send time (en/ar/he, ux.md §8). ADR-159 §5 override: `owner-invite` names the last day the link works, a calendar day, never a money date. A failed send leaves the invite PENDING.
+8. **An accountant who becomes an owner** stops being the profile's accountant in the accept's transaction (grant LEFT, audit `accountant.left` reason `became_owner`).
+9. **Account closure** (MUT-333) cancels the person's pending invites in the closure's transaction. The purge deletes a deleted profile's invites (cascade) and nulls the person on surviving ones; a PENDING invite to a deleted person's address stays and expires.
+10. **Signup trial (MUT-1097 Q3, open with Basel).** Built as recommended: the same free trial as any new self-service account (none while Starter is on), behind `OWNER_INVITE_SIGNUP_TRIAL` in `co-owner-invites.ts`.
+11. **Dark launch.** `OWNER_INVITES` (default off; dev `.env.example` on; Terraform `owner_invites_enabled`, default false, set true at the release of MUT-1099/1100). Off, every new route answers 404 before authentication. The AASA lists `/owner-invite*` now; Apple's CDN caches it ~1 day, so the API deploys before the phone release that opens the link.
+12. **Audit.** `owner_invite.invited|accepted|declined|cancelled` (entity `owner_invite`, metadata `kind`, never the address or token), and `membership.granted` {role OWNER, via invite} with each accept.
+
+**Consequences:** API 1.253.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203160000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
+
+**Alternatives rejected:** a pending Membership row (every reader would need a status filter: the default-deny we keep for accountants); reusing `accountant_grants` (different life and refusals); a sweep job for expiry (computed is enough); a GET list route (`/v1/me` already carries it).
 ## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
 
 Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.

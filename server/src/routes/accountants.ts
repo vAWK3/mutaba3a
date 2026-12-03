@@ -16,16 +16,15 @@ import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
 import { generateSetupToken } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
-import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
+import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
-import { todayIn } from '../dates.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, planCovers, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { isListedDomain, loadDomainList } from '../email/domains/lists.js';
 import { onSameBusinessDomain } from '../email/domains/shared-domain.js';
 import { domainOf } from '../email/domains/screen.js';
-import type { CalendarDay, Mailer } from '../email/ports.js';
+import type { Mailer } from '../email/ports.js';
 import { accountantPlanRequired, ApiError } from '../errors.js';
 import { hasFeature } from '../features.js';
 import type { CurrentTerms } from '../legal.js';
@@ -51,6 +50,7 @@ import {
 } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { PERSON_OR_MALAFAT } from './security.js';
+import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { partnerLinkRefereesOf } from '../partners/view.js';
 
@@ -168,23 +168,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
     return client;
   }
 
-  /**
-   * The public routes: same origin only (the portal is the one browser caller), then the client address's budget.
-   * `nativeToo` (the check only, which changes nothing): a request carrying no browser fetch metadata (no Sec-Fetch-Site,
-   * no Origin) and no cookie is the phone app opening an invite link, and passes too. A browser on another site, or
-   * anything with a cookie, still needs the portal's origin.
-   */
-  async function publicGuard(c: Context<AppEnv>, nativeToo = false): Promise<Date> {
-    const native = nativeToo && !c.req.header('sec-fetch-site') && !c.req.header('origin') && !c.req.header('cookie');
-    if (!native && !isSamePortalOrigin(c.req, settings)) throw new ApiError('CROSS_SITE_REQUEST', 'Open the invite from the MTB3A portal itself');
-    const now = c.get('now')();
-    const ip = await ipLimiter.check(`accountant-invite:${requestClientIp((name) => c.req.header(name), settings)}`, now);
-    if (!ip.allowed) {
-      c.header('Retry-After', String(ip.retryAfterSeconds));
-      throw new ApiError('RATE_LIMITED', 'Too many attempts; try again in a few minutes', { retryAfterSeconds: ip.retryAfterSeconds });
-    }
-    return now;
-  }
+  /** The public routes' guard (routes/invite-shared.ts): `nativeToo` for the check only, which changes nothing. */
+  const publicGuard = (c: Context<AppEnv>, nativeToo = false): Promise<Date> => publicInviteGuard(c, { settings, ipLimiter, keyPrefix: 'accountant-invite', nativeToo });
 
   /** A PENDING grant for this token, unexpired at `now` unless `allowExpired`; anything else is the one 404. */
   async function pendingGrant(token: string, now: Date, allowExpired = false): Promise<AccountantGrantRecord> {
@@ -552,16 +537,4 @@ function inviteNotFound(): ApiError {
 
 function accountExists(): ApiError {
   return new ApiError('CONFLICT', 'This address already has an MTB3A account; sign in and accept the invite', { reason: 'ACCOUNT_EXISTS' });
-}
-
-/** The calendar day an instant falls on in the profile's zone (UTC if the zone is unknown). */
-function calendarDayOf(instant: Date, timeZone: string): CalendarDay {
-  let iso: string;
-  try {
-    iso = todayIn(timeZone, instant);
-  } catch {
-    iso = todayIn('UTC', instant);
-  }
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  return { year, month, day };
 }

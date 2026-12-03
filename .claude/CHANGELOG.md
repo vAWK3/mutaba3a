@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 — Co-owner invites, server (MUT-1098, epic MUT-1097, ADR-387, API 1.253.0-mut1098) — UNTESTED
+**Why (Basel, 2026-12-03):** most clients have partners; only the operator could add a co-owner (ADR-163 D3).
+- **Data:** table `owner_invites` (migration `20261203160000_mut1098_owner_invites`; kind CO_OWNER, HANDOVER reserved for MUT-834), purge catalog updated.
+- **Rules (`server/src/co-owner-invites.ts`):** a pending invite holds an owner seat; owners + held seats ≤ `ownerCapOf` (3) under the organization's row lock, for invites and the operator grant; an accept counts owners only; exact invited address only; 14-day computed expiry; `OWNER_INVITE_SIGNUP_TRIAL` (Q3).
+- **API (`routes/owner-invites.ts`, behind `OWNER_INVITES`):** `POST/DELETE /v1/profiles/{id}/owner-invites[/{inviteId}]`, `POST /v1/owner-invites/check|accept|decline|signup`; `ownerInvites` + `ownerLimit` on `/v1/me` and the profile responses. Accept ends the person's accountant grant on the profile; closure cancels their pending invites. Public invite guard shared with accountants (`routes/invite-shared.ts`).
+- **Mail:** `owner-invite`, `owner-invite-accepted` (ar/en/he). **AASA:** `/owner-invite*` (smoke checks it). **Terraform:** `owner_invites_enabled` (default false).
+- **Files.** `server/src/{co-owner-invites.ts,routes/{owner-invites,invite-shared,accountants,profiles,me,well-known}.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,middleware}.ts,serializers.ts,schemas.ts,app.ts,app-shell.ts,config.ts,index.ts,smoke.ts,billing/gate.ts,email/{ports.ts,templates/{copy,look}.ts},scripts/mail-preview.ts}`, `server/prisma/{schema.prisma,migrations/20261203160000_mut1098_owner_invites}`, Terraform.
+- **Tests (not run).** `co-owner-invites.test.ts`, `store-contract-owner-invites.ts` (memory + Postgres, concurrent on Postgres), `routes-owner-invites.test.ts`; updated route-security, no-self-registration, billing gate, well-known, smoke, mail templates, version pins.
 ## 2026-12-03 — Consent engine, server half: versioned consent catalog, answers kept with the account, anonymous counts (MUT-1112, epic MUT-1110, API 1.250.0-mut1112, ADR-386) — UNTESTED (no vitest run; pure-module checks only)
 **Why:** every consent ask was one-off text and its answer lived only on the device, so phone and portal asked separately, sign-out forgot it and the yes rate was unknowable. **Migration `20261203150000_mut1112_consent`** (additive: enum `ConsentChoice`, tables `consent_answers` and `consent_counts`). **Production deploy waits for MUT-1116** (privacy policy wording).
 - **Catalog:** `server/src/consent/catalog.json` (usage_analytics v2, history [1], person; notifications_desk v1, device), validated at boot (`catalog.ts`); sha256 pinned in `scripts/__tests__/consent-catalog.test.ts` with the shared re-ask case table. `docs/consent/README.md`.

@@ -40,6 +40,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
   },
   'accountant-invite': { ownerName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 } },
+  'owner-invite': { inviterName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-invite-accepted': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
   'sign-in-code': { code: '123456', validMinutes: 10 },
   'two-factor-code': { code: '123456', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
@@ -85,7 +87,8 @@ describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {
 
   it('has no empty Hebrew heading, intro or action label', () => {
     const body = (COPY[id] as Record<'he', (v: never) => { headline?: string; intro: unknown[][]; action?: { label: string } }>).he(vars);
-    expect(body.intro.length).toBeGreaterThan(0);
+    // A headline-only mail (owner-invite-accepted: the headline says it all) has an empty intro by design.
+    if (body.headline === undefined) expect(body.intro.length).toBeGreaterThan(0);
     for (const paragraph of body.intro) expect(paragraph.length).toBeGreaterThan(0);
     if (body.headline !== undefined) expect(body.headline).toMatch(HEBREW);
     if (body.action) expect(body.action.label).toMatch(HEBREW);
