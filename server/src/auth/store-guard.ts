@@ -713,6 +713,8 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },
+    // MUT-1197: the accountant's desk counts, read from his own session like entries.clientDeskCounts.
+    overdueCounts: 'sessionOnly',
     update: { write: 'bills' },
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },

@@ -60,7 +60,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
     expect((await setOwnPhone(h, owner, '+972 50 123 4567')).status).toBe(200);
     const acc = await shared(h, owner, profileId);
     const [row] = await clientsList(h, acc);
-    expect(row).toMatchObject({ profileId, ownerEmail: owner.email, ownerPhone: '+972 50 123 4567', contactPhone: null, lastFiled: null, invoicesSince: 0, receiptsSince: 0, receiptsCantClaim: 0 });
+    expect(row).toMatchObject({ profileId, ownerEmail: owner.email, ownerPhone: '+972 50 123 4567', contactPhone: null, lastFiled: null, invoicesSince: 0, receiptsSince: 0, receiptsCantClaim: 0, overdueBills: 0 });
   });
 
   it('counts receipts, invoices and the ones that cannot claim VAT since the last filed period, and a filing resets them', async () => {
@@ -88,6 +88,30 @@ describe('the client row: owner contact, last filed period, counts since (part A
 
     await fileWith(h, acc, profileId, '2026-B6');
     expect((await clientsList(h, acc))[0]).toMatchObject({ lastFiled: { firstMonth: 11, lastMonth: 12 }, receiptsSince: 0, receiptsCantClaim: 0, invoicesSince: 0 });
+  });
+
+  it('carries the overdue bills count: open bills past their due date, not paid, deleted or still due (MUT-1197)', async () => {
+    const h = harness();
+    const owner = await person(h);
+    const profileId = await firmProfile(h, owner);
+    const acc = await shared(h, owner, profileId);
+    const vendor = (await h.store.vendors.resolve({ organizationId: profileId, name: 'Supplier' }, h.now()))!;
+    const bill = async (dueDate: string) => {
+      const result = await h.store.bills.create(
+        { organizationId: profileId, vendorId: vendor.id, vendor: vendor.canonicalName, currency: 'ILS', grossMinor: 1000n, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, issueDate: '2020-01-01', dueDate, title: null, reference: null, notes: null, categoryId: null, createdByUserId: owner.userId, receiptId: null },
+        h.now(),
+        () => [],
+      );
+      if (result.kind !== 'created') throw new Error(result.kind);
+      return result.bill;
+    };
+    expect((await clientsList(h, acc))[0]).toMatchObject({ overdueBills: 0 });
+    await bill('2020-02-01');
+    await bill('2020-03-01');
+    await bill('2999-01-01');
+    const gone = await bill('2020-04-01');
+    await h.store.bills.softDelete(profileId, gone.id, h.now(), []);
+    expect((await clientsList(h, acc))[0]).toMatchObject({ overdueBills: 2 });
   });
 
   it('a payment that settles an owed is counted once, with the owed', async () => {
@@ -124,7 +148,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
     const [row] = (await me(h, acc)).clients;
-    for (const key of ['ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim']) expect(key in row).toBe(false);
+    for (const key of ['ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim', 'overdueBills']) expect(key in row).toBe(false);
   });
 });
 

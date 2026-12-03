@@ -4401,6 +4401,11 @@
         "YEARLY": "Annual"
       },
       "cantClaim": "{count} can't claim",
+      "overdueBills": {
+        "one": "{count} overdue bill",
+        "other": "{count} overdue bills",
+        "zero": "{count} overdue bills"
+      },
       "contact": {
         "title": "Contact",
         "email": "Email",
