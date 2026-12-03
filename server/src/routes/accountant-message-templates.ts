@@ -86,7 +86,7 @@ const view = (t: AccountantMessageTemplateRecord): Template => ({
  * What save accepts: blank languages are dropped, at least one body remains, only the fixed variables, no amount.
  * (Preview skips the amount check: the accountant is still typing.)
  */
-export function checkedBodies(input: AccountantMessageBodies, options: { amounts: boolean }): AccountantMessageBodies {
+export function checkedBodies(input: { [L in MessageLocale]?: string | undefined }, options: { amounts: boolean }): AccountantMessageBodies {
   const out: AccountantMessageBodies = {};
   for (const locale of MESSAGE_LOCALES) {
     const body = input[locale]?.trim();
