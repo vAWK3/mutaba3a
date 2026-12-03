@@ -74,6 +74,8 @@ export const PURGE_PROFILE_TABLES = [
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
   'bank_statement_row_keys',
+  // MUT-1135: the profile's statement Confirms (after expenses, which point at them; also ON DELETE CASCADE).
+  'bank_statement_confirms',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -223,4 +225,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'vat_period_settings.setByUserId',
   'vat_period_records.doneByUserId',
   'vat_period_records.reviewedByUserId',
+  // MUT-1135: who confirmed a statement; a plain id, no foreign key.
+  'bank_statement_confirms.confirmedByUserId',
 ] as const;

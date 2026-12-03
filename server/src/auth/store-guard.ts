@@ -325,6 +325,8 @@ export const STORE_ACCESS: StoreAccess = {
     correct: { write: 'payments' },
     findReplacedBy: 'read',
     findByClientRequestKey: 'read',
+    // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
+    statementIncomeWithoutInvoice: 'read',
     allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
@@ -356,6 +358,9 @@ export const STORE_ACCESS: StoreAccess = {
     countsByCategory: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
+    // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
+    needsReceipt: { read: 'expenses' },
+    setReceiptWaived: { write: 'expenses' },
   },
   // MUT-267 (ADR-094): groups are part of the expenses domain — same session-only scopes, nothing an API key may read.
   expenseGroups: {
@@ -849,6 +854,11 @@ export const STORE_ACCESS: StoreAccess = {
     priorRowKeys: { read: 'expenses' },
     recordRowKeys: { write: 'expenses' },
     accountTails: { read: 'expenses' },
+    // MUT-1135: Confirm and Undo write the books from a statement; an accountant reads, never confirms.
+    confirm: { write: 'expenses' },
+    confirmOf: { read: 'expenses' },
+    undoConfirm: { write: 'expenses' },
+    fileRemoved: { write: 'expenses' },
     claim: 'operator',
     saveWindow: 'operator',
     finish: 'operator',

@@ -164,6 +164,7 @@ import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
@@ -585,7 +586,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.264.0-mut980';
+export const API_VERSION = '1.265.0-mut1135';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -922,6 +923,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logoFailed: ({ organizationId, documentId, error }) => deps.logger.warn({ organizationId, documentId, err: error }, 'issued document printed without its logo'),
     },
   };
+  // MUT-1135 (BANK_STATEMENTS): Needs receipt, before the expenses routes so `needs-receipt` is never read as an expense id.
+  if (deps.bankStatements && deps.receiptReading && deps.attachments) app.route('/', needsReceiptRoutes(store));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
@@ -1065,7 +1068,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
     const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
-    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null }));
+    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger }));
   }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);

@@ -3453,6 +3453,13 @@ export const CONFLICT_REASONS = [
   'BILL_HAS_PAYMENTS',
   'POSTED_BY_BILL',
   'RECEIPT_NOT_READY',
+  // MUT-1135 (epic MUT-790): a statement's Confirm and Undo. STATEMENT_NOT_READY (also MUT-792's choices) while reading
+  // or failed; ALREADY_CONFIRMED by another request; STATEMENT_NOT_CONFIRMED for an Undo; UNDO_TOO_LATE once an entry
+  // it made was touched.
+  'STATEMENT_NOT_READY',
+  'ALREADY_CONFIRMED',
+  'STATEMENT_NOT_CONFIRMED',
+  'UNDO_TOO_LATE',
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -4348,8 +4355,9 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
  */
-export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat']).openapi('StoredCaptureSource');
+export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
 /** MUT-61: who put a payment on the ledger — Malafat's integration, or a person capturing money they were handed. */
 export const PaymentOriginSchema = z.enum(['integration', 'capture', 'issued_document']).openapi('PaymentOrigin');

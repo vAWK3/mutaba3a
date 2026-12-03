@@ -11,7 +11,7 @@ import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
 import type { RetainerTerms } from './retainers/terms.js';
-import type { CaptureSource, MadeIn, StoredCaptureSource } from './schemas.js';
+import type { MadeIn, StoredCaptureSource } from './schemas.js';
 import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
 import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.js';
 import { defaultPack } from './jurisdictions/index.js';
@@ -460,7 +460,7 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     projectId: p.projectId,
     origin: paymentOriginWire(p.origin),
     madeIn: madeInOf({ kind: 'payment', origin: p.origin, captureSource: p.captureSource ?? null }),
-    captureSource: p.captureSource as CaptureSource | null,
+    captureSource: p.captureSource as StoredCaptureSource | null,
     capturedBy,
     currency: p.currency as Currency,
     amount: amt(p.amountMinor, p.currency),
