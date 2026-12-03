@@ -33,6 +33,13 @@
 - **Files.** `server/src/{bank-statements/confirm.ts,routes/{bank-statements,needs-receipt}.ts,repositories/{ports,memory,prisma,prisma-purge-tables,prisma-records-export}.ts,auth/{store-guard,firm-roles}.ts,schemas.ts,serializers.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`.
 - **Tests:** `bank-statements/__tests__/confirm.test.ts`, `__tests__/routes-bank-statement-confirm.test.ts`, the confirm store contract (memory and Postgres: atomicity with a forced failure mid-way, link gone, two confirms at once, undo allowed and refused five ways, row keys kept, needs-receipt attached/waived/deleted/paged, sweep keeps the Confirm), route-security, firm roles, version pins, analytics pin.
 
+## 2026-12-03 — Partners per plan: a business's owner seats follow its creator's plan (MUT-704, epic MUT-701; ADR-163 amended) — behind `PAID_BUSINESS_CAPS`
+**Why:** `ownerCapOf()` returned a constant 3; the plan limits say Solo 0 partners, Business and Firm 2.
+- **Rule:** with `PAID_BUSINESS_CAPS` on, a new owner invite is checked against 1 + the creator's plan `partners` (limits as data, MUT-950): Starter and Solo 1, Business and Firm 3. Refusal 409 OWNER_LIMIT now adds `plan` and `nextPlan`. `ownerLimit` on `/v1/me` and the profile routes reports it for a profile the caller created. Flag off, legacy Freelancer, Malafat, no plan, owner-less firms: 3. Accept and the operator's grant keep 3, so existing owners and pending invites are never undone.
+- **Files.** `server/src/billing/owner-cap.ts` (new), `co-owner-invites.ts`, `routes/{owner-invites,me,profiles}.ts`, `serializers.ts`, `repositories/{ports,memory,prisma}.ts`, `schemas.ts` (description), `openapi/openapi.yaml`.
+- **No migration, no env, no API version bump** (behaviour behind the existing flag; the contract's shape is unchanged: the 409 only gains two fields).
+- **Tests:** `__tests__/routes-owner-caps.test.ts` (each plan at cap − 1, cap, cap + 1; flag off; Freelancer; operator change; existing over-cap profile and a pending invite after a cut).
+
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.

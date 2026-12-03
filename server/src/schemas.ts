@@ -1458,7 +1458,7 @@ export const HostedProfileSchema = z
      * off (hide Invite). Additive since 1.253.0-mut1098.
      */
     ownerInvites: z.array(OwnerInviteSchema).nullable(),
-    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
+    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). MUT-704: with PAID_BUSINESS_CAPS on, for a profile you created it follows your plan (Starter and Solo 1, Business and Firm 3); owners already there are never removed. */
     ownerLimit: z.number().int().min(1),
     /** MUT-182: PERSONAL or BUSINESS on an owned profile (it picks the expense categories); null on a profile you don't own. Unnamed, so the request-side ProfileType component stays non-null. */
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
