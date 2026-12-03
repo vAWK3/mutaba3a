@@ -16,6 +16,8 @@ import { useToast } from '../Toast';
 import { BillFields, type BillHintField } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
 import { billRefusal, endsAttempt } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 
 /**
  * A To-review receipt as a bill (MUT-309, S7, D1 A, AC1): the review page's Bill choice. The receipt's reading fills
@@ -34,6 +36,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
   const create = useCreateBill(profile.id);
   const attempt = useAttemptKey();
   const [banner, setBanner] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
 
   const [prefill] = useState(() => suggestionToFormValues(receipt.suggested, { currencies: HOSTED_CURRENCIES, firm: true }));
   const [initial] = useState<BillFormValues>(() => {
@@ -69,6 +72,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
 
   const onSubmit = async (values: BillFormValues) => {
     setBanner(null);
+    setClosedMonth(null);
     const body = createBillBody(values, receipt.id);
     const next = nextReceiptId(queue.data, receipt.id);
     try {
@@ -87,6 +91,11 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
         invalidateReceipts(queryClient, profile.id);
         return;
       }
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(error, 'bill');
       if (refusal.at === 'field' && refusal.field !== 'payAmount' && refusal.field !== 'paidOn') form.setError(refusal.field, { type: 'server', message: refusal.key });
       else setBanner(refusal.key);
@@ -96,6 +105,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
   const next = nextReceiptId(queue.data, receipt.id);
   return (
     <>
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <AlertIcon />

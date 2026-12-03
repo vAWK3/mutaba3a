@@ -90,12 +90,17 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/payables',
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-313: the VAT summary an owner hands the accountant (bills:read and summaries:read, both theirs).
+  'GET /v1/summaries/vat',
+  'GET /v1/summaries/vat/rows',
   'GET /v1/vendors',
 ].sort();
 
 /** The queries a route requires, so the call reaches it. */
 const QUERIES: Record<string, string> = {
   'GET /v1/summaries/period': '?from=2026-11-01&to=2026-11-30&currency=ILS',
+  'GET /v1/summaries/vat': '?from=2026-11-01&to=2026-11-30',
+  'GET /v1/summaries/vat/rows': '?from=2026-11-01&to=2026-11-30&currency=ILS&side=output',
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',

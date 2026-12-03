@@ -9,6 +9,8 @@ import { useToast } from '../Toast';
 import { BillFields } from '../billForm/BillFields';
 import { billValuesOf, updateBillBody, useBillForm, type BillFormValues } from '../billForm/billForm';
 import { billRefusal } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 
 /**
  * Edit a bill (MUT-309, S5), the bill drawer's pane `?billPane=edit`. Once anything is paid, vendor, money and the bill
@@ -24,10 +26,12 @@ export function BillEditPane({ profile, bill, onBack, onClose, onReread }: { pro
   const [initial] = useState(() => billValuesOf(bill));
   const form = useBillForm(initial);
   const [banner, setBanner] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const locked = !/^0+(\.0+)?$/.test(bill.paid);
 
   const onSubmit = async (values: BillFormValues) => {
     setBanner(null);
+    setClosedMonth(null);
     const body = updateBillBody(bill, values);
     if (Object.keys(body).length === 0) {
       onBack();
@@ -38,6 +42,11 @@ export function BillEditPane({ profile, bill, onBack, onClose, onReread }: { pro
       showToast(t('hosted.bills.saved'), { tone: 'info' });
       onBack();
     } catch (error) {
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(error, 'bill');
       if (refusal.at === 'field' && refusal.field !== 'payAmount' && refusal.field !== 'paidOn') form.setError(refusal.field, { type: 'server', message: refusal.key });
       else {
@@ -63,6 +72,7 @@ export function BillEditPane({ profile, bill, onBack, onClose, onReread }: { pro
         </div>
       }
     >
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <AlertIcon />

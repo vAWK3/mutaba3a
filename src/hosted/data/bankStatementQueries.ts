@@ -1,0 +1,206 @@
+import { useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead } from '../api/client';
+import { useLanguage } from '../../lib/i18n/core';
+import { profileKey } from '../session/me';
+import { useAttemptKey } from './attemptKey';
+import { invalidateExpenses } from './expenseQueries';
+import { uploadExpenseReceipt } from './receiptUpload';
+import { applyOptimistic } from './statementReview';
+
+/**
+ * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
+ * (and `needs-receipt`), so one invalidation refreshes a list. The list answering is how the portal learns the server
+ * has statements on (a 404 means BANK_STATEMENTS is off, a 403 that this role has none): the Statements tab and the Home
+ * links exist only then (ux.md F7). The portal ships in Arabic and English for this epic (Basel, 2026-12-03): the
+ * Hebrew UI doesn't show it.
+ */
+
+const LIST_STALE_MS = 15_000;
+/** The read is looked at this often while the server reads it (ux.md F2). */
+export const STATEMENT_POLL_MS = 2_000;
+/** After Confirm, Undo is offered this long; the server decides by the entries' state, never by the clock. */
+export const UNDO_WINDOW_MS = 30_000;
+
+export const statementsKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'bank-statements', ...rest);
+export const needsReceiptKey = (profileId: string) => profileKey(profileId, 'needs-receipt');
+
+const isOffError = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 503);
+
+export function useStatementList(profileId: string) {
+  return useQuery({
+    queryKey: statementsKey(profileId, 'list'),
+    queryFn: () => api.statements(profileId),
+    select: (data) => data.items,
+    staleTime: LIST_STALE_MS,
+    retry: (failures, error) => !isOffError(error) && failures < 2,
+    refetchInterval: (query) => (query.state.data?.items.some((item) => item.status === 'PENDING') ? STATEMENT_POLL_MS : false),
+  });
+}
+
+export type StatementsAvailability = 'checking' | 'on' | 'off';
+
+/** A read waiting for the person: read, with rows, not yet confirmed. */
+export function toReviewOf(items: readonly StatementListItem[]): StatementListItem[] {
+  return items.filter((item) => (item.status === 'DONE' || item.status === 'REVIEW') && (item.rows ?? 0) > 0);
+}
+
+export function useStatementsAvailability(profileId: string): { availability: StatementsAvailability; toReview: StatementListItem[] } {
+  const { language } = useLanguage();
+  const list = useStatementList(profileId);
+  if (language === 'he') return { availability: 'off', toReview: [] };
+  if (list.isError && isOffError(list.error)) return { availability: 'off', toReview: [] };
+  if (list.data) return { availability: 'on', toReview: toReviewOf(list.data) };
+  if (list.isError) return { availability: 'on', toReview: [] };
+  return { availability: 'checking', toReview: [] };
+}
+
+export function useStatement(profileId: string, readId: string) {
+  return useQuery({
+    queryKey: statementsKey(profileId, 'one', readId),
+    queryFn: () => api.statement(profileId, readId),
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 2,
+    refetchInterval: (query) => (query.state.data?.status === 'PENDING' && query.state.status !== 'error' ? STATEMENT_POLL_MS : false),
+  });
+}
+
+export function useUploadStatement(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => api.uploadStatement(profileId, file),
+    onSuccess: (read) => {
+      queryClient.setQueryData(statementsKey(profileId, 'one', read.id), read);
+      void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'list') });
+    },
+  });
+}
+
+/**
+ * The person's choices, saved row by row as they make them (AC4). Each change shows at once and goes to the server in
+ * order, one request at a time, each with the version the last answer gave. A 409 VERSION_MISMATCH (another device saved)
+ * reloads the read and sends the person's change again on top of it, so their last change is the one kept.
+ */
+export function useSaveChoices(profileId: string, readId: string) {
+  const queryClient = useQueryClient();
+  const key = statementsKey(profileId, 'one', readId);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
+  return useMutation({
+    mutationFn: (items: StatementChoicesRequest['choices']) => {
+      const current = queryClient.getQueryData<StatementRead>(key);
+      if (current) queryClient.setQueryData<StatementRead>(key, applyOptimistic(current, items, new Date().toISOString()));
+      waiting.current += 1;
+      const put = (version: number) => api.saveStatementChoices(profileId, readId, { choices: [...items] }, version);
+      const send = async () => {
+        const version = queryClient.getQueryData<StatementRead>(key)?.version ?? 0;
+        try {
+          return await put(version);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409 && apiErrorReason(error) === 'VERSION_MISMATCH') {
+            const fresh = await api.statement(profileId, readId);
+            return put(fresh.version);
+          }
+          throw error;
+        }
+      };
+      const run = chain.current.then(send, send);
+      chain.current = run.catch(() => undefined);
+      return run.finally(() => {
+        waiting.current -= 1;
+      });
+    },
+    onSuccess: (read) => {
+      // Later changes still waiting have only been shown: keep their rows, take the new version.
+      if (waiting.current > 0) {
+        queryClient.setQueryData<StatementRead>(key, (old) => (old ? { ...old, version: read.version, status: read.status } : read));
+      } else {
+        queryClient.setQueryData(key, read);
+        void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'list') });
+      }
+    },
+    onError: () => {
+      // Whatever was shown but refused: back to what the server holds.
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
+function invalidateAfterBooksChange(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
+  invalidateExpenses(queryClient, profileId);
+  void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'list') });
+  void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+  // Income made here shows in To issue and Received.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'documents-due') });
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'payments') });
+}
+
+export function useConfirmStatement(profileId: string, readId: string) {
+  const queryClient = useQueryClient();
+  const attempt = useAttemptKey();
+  return useMutation({
+    mutationFn: () => api.confirmStatement(profileId, readId, attempt.keyFor(readId)),
+    onSuccess: () => {
+      attempt.succeeded();
+      invalidateAfterBooksChange(queryClient, profileId);
+      void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'one', readId) });
+    },
+  });
+}
+
+export function useUndoStatement(profileId: string, readId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.undoStatement(profileId, readId),
+    onSuccess: (read) => {
+      queryClient.setQueryData(statementsKey(profileId, 'one', readId), read);
+      invalidateAfterBooksChange(queryClient, profileId);
+    },
+  });
+}
+
+export function useDeleteStatement(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (readId: string) => api.deleteStatement(profileId, readId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: statementsKey(profileId) }),
+  });
+}
+
+/** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice. */
+export function useNeedsReceipt(profileId: string, enabled = true) {
+  return useQuery({
+    queryKey: needsReceiptKey(profileId),
+    queryFn: () => api.needsReceipt(profileId),
+    enabled,
+    staleTime: LIST_STALE_MS,
+    retry: (failures, error) => !isOffError(error) && failures < 2,
+  });
+}
+
+/** How many entries wait for a receipt (or an invoice) on the first page: the Home group's and the tab's number. */
+export function needsCountOf(page: { groups: { items: unknown[] }[]; needsInvoice: unknown[] | null } | undefined): number {
+  if (!page) return 0;
+  return page.groups.reduce((n, g) => n + g.items.length, 0) + (page.needsInvoice?.length ?? 0);
+}
+
+/** Attach a file to the existing expense (MUT-436 path): it leaves the list because the server's query drops it, no new entry. */
+export function useAttachReceipt(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ expenseId, file }: { expenseId: string; file: File }) => uploadExpenseReceipt(profileId, expenseId, file),
+    onSuccess: () => {
+      invalidateExpenses(queryClient, profileId);
+      void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+    },
+  });
+}
+
+export function useWaiveReceipt(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ expenseId, waived }: { expenseId: string; waived: boolean }) => api.setReceiptWaived(profileId, expenseId, waived),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) }),
+  });
+}

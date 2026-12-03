@@ -4136,6 +4136,12 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **DR10.** A close is refused while an expense in the months it takes is PENDING (409 CONFLICT `PENDING_EXPENSES`, ids ≤ 50), counted under the lock. `CLOSE_MOVED` when another close or a reopen landed between the read and the write.
 - **Routes.** `GET /v1/close`, `POST /v1/close`, `POST /v1/close/reopen`; `/v1/me` profiles carry `closedThroughMonth`. Role checks by role (`close` cell; reopen OWNER), not a `close:write` scope (as MUT-307).
 
+**MUT-313 amendment "VAT summary" (2026-12-05; `.claude/designs/mut-298/plan.md` §3, `ux.md` §3.5; D13 lifted 2026-12-03; Basel picked layout B: Firm › VAT)**:
+- **Basis (D9).** Per currency, never summed: on sales = the VAT of receivables posted in the period (`postingDate`); on purchases = the VAT of bills by `issueDate` plus APPROVED expenses with no `billPaymentId` (the expense a bill payment posts is the same money, so counting it too would count a paid bill's VAT twice); difference = sales minus purchases. A bill or an expense with no VAT recorded is counted apart (`unrecordedCount`), never in a figure. Deleted, reversed (a reversed payment deletes its posted expense), PENDING and REJECTED rows are left out. Receivable credits (MUT-480) are not netted yet.
+- **Routes.** `GET /v1/summaries/vat?from&to` and `GET /v1/summaries/vat/rows?from&to&currency&side` (keyset-paged, newest first), session only, a year at most. Amounts are decimal strings (`outputVat`, `inputVat`, `difference`, `gross`; ADR-004) rather than minor-unit integers. They read through the stores' own guarded reads (`receivables.list`, `bills.list`, `expenses.list` with the new `postedFrom/postedTo` and `issuedFrom/issuedTo` windows), so an accountant sees what they see elsewhere. The routes carry `summaries:read` and `bills:read`, so an accountant reads them once `bills` is an accountant domain (MUT-799).
+- **Period.** The portal opens on the profile's announced VAT period (`GET /v1/profiles/{id}/vat-periods/current`), else the last complete month, and steps by its kind. `closed` is whether the watermark reaches the period's last day (D11: "May still change", never "final").
+- **Copy guard.** The page's strings never say return, filing, compliant or final (brief §14).
+
 ---
 
 ## ADR-100: How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9)
@@ -8591,3 +8597,23 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Provisional until the accountant answers (MUT-567):** account codes in 1405, the form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account against one per supplier, what 1419 carries for a customer with no tax number.
 
 **Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.283.0-mut1156 (description only; no schema change).
+
+## ADR-423: Templates the Accountant Writes Are Data, One Row per Version and Language (MUT-978, epic MUT-977; plan draft A; revisits ADR-174 decision 2 for this channel only)
+
+**Context.** ADR-174 d2 keeps mail templates as server-rendered code records. An accountant's message wording is theirs: they write it, change it and reuse it in ar, en and he.
+
+**Decision.** A template is a versioned row (`AccountantMessageTemplate`) with one body per version and language (`AccountantMessageTemplateBody`, tokens like `{{clientName}}`, at most 1000 characters). An edit adds a version; a send keeps the version it used. The six starters stay code data (`server/src/accountant-messages/starters.json`) and become a row when copied or used. The mail frame stays a code template (`accountant-message`) that wraps the filled text, escaped, with line breaks as the only markup: no HTML from the accountant. Bodies and filled text are never logged.
+
+**Consequences.** ADR-174 d2 still holds for every other mail. A template body is accountant-owned data that goes with the account in the purge catalog.
+
+## ADR-424: Accountant Messages Are One-Way; the Email's Reply-To Is the Accountant (MUT-978, epic MUT-977; plan draft B; uses ADR-174 decision 6)
+
+**Decision.** A client reads an accountant message and cannot answer it in the app: no reply box, no thread. The email's Reply-To is the accountant's own address (ADR-174 d6 allows it), so a reply goes to them as ordinary mail. A WhatsApp reply is not shown in MTB3A; STOP sets the mute (MUT-988). Inbound WhatsApp receipts belong to MUT-1081.
+
+**Consequences.** The product has no conversation state to moderate or retain. A later two-way channel needs its own ADR.
+
+## ADR-425: One WhatsApp Business Connection per Accountant, Shared With Inbound Receipts (MUT-978, epic MUT-977; plan draft F; MUT-987, MUT-1081)
+
+**Decision.** MUT-987 builds the Embedded Signup connection once per accountant (WABA id, phone number id, token encrypted on the CMEK pattern). MUT-1081's inbound receipts reuse it and add only the webhook subscription and the number-to-profile map. One Meta app, one signup, one webhook endpoint. The accountant pays Meta for their own messages. Behind `ACCOUNTANT_WHATSAPP`, off by default.
+
+**Consequences.** MUT-986's spike answers MUT-1081's coexistence question too. Neither ticket builds a second connection.

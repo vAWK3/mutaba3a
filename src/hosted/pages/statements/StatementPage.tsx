@@ -1,0 +1,552 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Badge } from '../../../components/ui/Badge';
+import { Button } from '../../../components/ui/Button';
+import { DateInput } from '../../../components/ui/DateInput';
+import { Select } from '../../../components/ui/Input';
+import { BrandLoader } from '../../../components/brand/BrandLoader';
+import { getLocale, useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
+import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
+import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { useToast } from '../../components/Toast';
+import { HostedTable, type Column } from '../../components/HostedTable';
+import { SectionTabs } from '../../components/SectionTabs';
+import {
+  UNDO_WINDOW_MS,
+  needsCountOf,
+  useConfirmStatement,
+  useNeedsReceipt,
+  useSaveChoices,
+  useStatement,
+  useUndoStatement,
+} from '../../data/bankStatementQueries';
+import { useCustomerDirectory } from '../../data/queries';
+import { useExpenseCategories } from '../../data/expenseQueries';
+import { isMalafatMoney } from '../../data/profileRules';
+import {
+  SECTION_ORDER,
+  countsOf,
+  effectiveCategory,
+  effectiveChoice,
+  effectiveClient,
+  effectiveLink,
+  failureKeyOf,
+  groupRows,
+  itemFor,
+  minorStringToDecimal,
+  optionsOf,
+  patchItem,
+  rowsOf,
+  totalMismatch,
+  waitsForDecision,
+  type ReviewRow,
+  type StatementChoiceKind,
+  type StatementSection,
+} from '../../data/statementReview';
+import { useOnline } from '../../data/useOnline';
+import { useStatementUpload } from '../../data/useStatementUpload';
+import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
+import { formatDay } from '../../format/dates';
+import { useProfile, useWriteGate } from '../../session/me';
+import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { PageHeader } from '../views/shared';
+import { canWriteStatements } from './rules';
+import './statements.css';
+
+/**
+ * One statement (MUT-793 F2-F5): reading while it is read, then the review table (layout A, Basel 2026-12-03: in Spent,
+ * one Confirm), then the summary with Undo. Choices save per row as they are made; nothing reaches the books until Confirm.
+ */
+
+export function StatementPage({ readId }: { readId: string }) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const tabs = useExpensesTabs();
+  const read = useStatement(profile.id, readId);
+  return (
+    <>
+      <PageHeader title={t('hosted.destinations.spent')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
+      <SectionTabs {...tabs} />
+      <QueryView
+        queries={[read]}
+        data={read.data}
+        loading={<Skeleton rows={3} />}
+        isEmpty={() => false}
+        empty={<></>}
+        notFound={<Empty title={t('hosted.statements.gone')} />}
+      >
+        {(data) => <StatementBody key={data.id} read={data} />}
+      </QueryView>
+    </>
+  );
+}
+
+function StatementBody({ read }: { read: StatementRead }) {
+  const [summary, setSummary] = useState<{ result: StatementConfirmResult; at: number } | null>(null);
+  if (summary) return <Summary read={read} result={summary.result} at={summary.at} onUndone={() => setSummary(null)} />;
+  if (read.status === 'PENDING') return <Reading read={read} />;
+  if (read.status === 'FAILED') return <Failure read={read} />;
+  if (read.status === 'CONFIRMED') return <ConfirmedView read={read} />;
+  return <Review read={read} onConfirmed={(result) => setSummary({ result, at: Date.now() })} />;
+}
+
+function titleOf(read: StatementRead, t: ReturnType<typeof useLanguage>['t']): string {
+  const kind = read.reading?.kind;
+  const tail = read.reading?.accountTail;
+  if (kind === 'card' && tail) return t('hosted.statements.kindCard', { last4: tail });
+  if (kind === 'bank' && tail) return t('hosted.statements.kindBank', { last4: tail });
+  return t('hosted.statements.untitled');
+}
+
+function Reading({ read }: { read: StatementRead }) {
+  const { t } = useLanguage();
+  return (
+    <div className="hp-stmt-state" role="status" aria-live="polite">
+      <BrandLoader size={24} delay={0} />
+      <strong>{t('hosted.statements.reading')}</strong>
+      {read.pagesTotal ? <span>{t('hosted.statements.pages', { done: read.pagesDone, total: read.pagesTotal })}</span> : null}
+    </div>
+  );
+}
+
+function Failure({ read }: { read: StatementRead }) {
+  const { t } = useLanguage();
+  const profile = useProfile();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const { onFiles, uploading } = useStatementUpload(profile.id);
+  return (
+    <Empty
+      title={t('hosted.statements.failure.title')}
+      body={t(`hosted.statements.failure.${failureKeyOf(read.failReason)}`)}
+      action={
+        <div className="hp-stmt-actions">
+          <Button variant="primary" size="sm" disabled={uploading} onClick={() => input.current?.click()}>
+            {t('hosted.statements.failure.anotherFile')}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void navigate({ to: `/p/${profile.id}/expenses`, search: { newExpense: '1' } } as never)}>
+            {t('hosted.statements.addByHand')}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept="application/pdf,.pdf"
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              if (files.length > 0) void onFiles(files);
+            }}
+          />
+        </div>
+      }
+    />
+  );
+}
+
+function ConfirmedView({ read }: { read: StatementRead }) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  return (
+    <div className="hp-stmt-state">
+      <strong>{titleOf(read, t)}</strong>
+      <Badge variant="success" size="sm">
+        {t('hosted.statements.confirmed')}
+      </Badge>
+      <NeedsReceiptLink profileId={profile.id} />
+    </div>
+  );
+}
+
+function NeedsReceiptLink({ profileId }: { profileId: string }) {
+  const tp = useTp();
+  const needs = useNeedsReceipt(profileId);
+  const count = needsCountOf(needs.data);
+  if (count === 0) return null;
+  return (
+    <Link to={`/p/${profileId}/expenses/needs-receipt`} className="hp-stmt-needs-link" data-testid="statement-needs-receipt">
+      {tp('hosted.statements.needsReceiptN', count)}
+    </Link>
+  );
+}
+
+function Summary({ read, result, at, onUndone }: { read: StatementRead; result: StatementConfirmResult; at: number; onUndone: () => void }) {
+  const { t } = useLanguage();
+  const profile = useProfile();
+  const showToast = useToast();
+  const undo = useUndoStatement(profile.id, read.id);
+  const [open, setOpen] = useState(() => Date.now() - at < UNDO_WINDOW_MS);
+  useEffect(() => {
+    const left = UNDO_WINDOW_MS - (Date.now() - at);
+    if (left <= 0) return undefined;
+    const timer = window.setTimeout(() => setOpen(false), left);
+    return () => window.clearTimeout(timer);
+  }, [at]);
+  const counts = result.counts;
+  const doUndo = () =>
+    undo.mutate(undefined, {
+      onSuccess: () => {
+        trackStatementEvent('statement_confirm_undone');
+        onUndone();
+      },
+      onError: (error) => {
+        setOpen(false);
+        if (error instanceof ApiError && apiErrorReason(error) === 'UNDO_TOO_LATE') showToast(t('hosted.statements.undoTooLate'));
+        else showToast(t('hosted.statements.confirmFailed'));
+      },
+    });
+  return (
+    <div className="hp-stmt-state" data-testid="statement-summary">
+      <strong>{t('hosted.statements.doneTitle')}</strong>
+      <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
+      <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>
+      <NeedsReceiptLink profileId={profile.id} />
+      <div className="hp-stmt-actions">
+        {open && (
+          <Button variant="secondary" size="sm" onClick={doUndo} disabled={undo.isPending} data-testid="statement-undo">
+            {t('hosted.statements.undo')}
+          </Button>
+        )}
+        <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
+          {t('hosted.statements.back')}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function monthName(yyyyMm: string, language: Parameters<typeof getLocale>[0]): string {
+  const [y, m] = yyyyMm.split('-').map(Number);
+  if (!y || !m) return yyyyMm;
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (result: StatementConfirmResult) => void }) {
+  const profile = useProfile();
+  const { t, language } = useLanguage();
+  const showToast = useToast();
+  const online = useOnline();
+  const { writable: gateOpen } = useWriteGate();
+  const canWrite = canWriteStatements(profile, gateOpen);
+  const editable = canWrite && online;
+  const save = useSaveChoices(profile.id, read.id);
+  const confirm = useConfirmStatement(profile.id, read.id);
+  const categories = useExpenseCategories(profile.id);
+  const customers = useCustomerDirectory(profile.id);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const rows = useMemo(() => rowsOf(read), [read]);
+  const groups = useMemo(() => groupRows(rows), [rows]);
+  const counts = useMemo(() => countsOf(rows), [rows]);
+  const mismatch = totalMismatch(read);
+  const unreadable = read.reading?.unreadable ?? [];
+  const hasIncome = !isMalafatMoney(profile);
+
+  const send = (items: ReturnType<typeof itemFor>[]) => {
+    if (items.length === 0 || !editable) return;
+    save.mutate(items, { onError: () => showToast(t('hosted.statements.confirmFailed')) });
+  };
+  const setChoice = (row: ReviewRow, choice: StatementChoiceKind) => send([itemFor(row, choice)]);
+
+  const doConfirm = () =>
+    confirm.mutate(undefined, {
+      onSuccess: (result) => {
+        trackStatementEvent('statement_confirmed', {
+          added_expense: result.counts.addedExpense,
+          added_income: result.counts.addedIncome,
+          linked: result.counts.linked,
+          skipped: result.counts.skipped,
+          duplicates: result.counts.duplicates,
+        });
+        onConfirmed(result);
+      },
+      onError: () => showToast(t('hosted.statements.confirmFailed')),
+    });
+
+  const toggle = (key: string) =>
+    setSelected((old) => {
+      const next = new Set(old);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const bulkChoice = (choice: StatementChoiceKind) => {
+    const items = rows.filter((r) => selected.has(r.rowKey) && optionsOf(r, hasIncome)[choice === 'EXPENSE' ? 'expense' : choice === 'INCOME' ? 'income' : choice === 'LINK' ? 'link' : 'skip']).map((r) => itemFor(r, choice));
+    send(items);
+    setSelected(new Set());
+  };
+  const bulkCategory = (categoryId: string) => {
+    const items = rows.filter((r) => selected.has(r.rowKey) && effectiveChoice(r) === 'EXPENSE').map((r) => patchItem(r, { categoryId }));
+    send(items);
+    setSelected(new Set());
+  };
+
+  // Keyboard on a row's checkbox: arrows move, E I L S set the choice (ux.md F3).
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const key = target.getAttribute('data-row-key');
+    if (!key || event.altKey || event.ctrlKey || event.metaKey) return;
+    const boxes = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>('input[data-row-key]'));
+    const at = boxes.findIndex((b) => b === target);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      boxes[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+      return;
+    }
+    const wanted: Record<string, StatementChoiceKind> = { e: 'EXPENSE', i: 'INCOME', l: 'LINK', s: 'SKIP' };
+    const choice = wanted[event.key.toLowerCase()];
+    const row = rows.find((r) => r.rowKey === key);
+    if (!choice || !row) return;
+    const allowed = optionsOf(row, hasIncome);
+    if ((choice === 'INCOME' && !allowed.income) || (choice === 'LINK' && !allowed.link)) return;
+    event.preventDefault();
+    setChoice(row, choice);
+  };
+
+  const sectionLabel = (section: StatementSection) => t(`hosted.statements.sections.${section}`);
+  const categoryOptions = categories.data ?? [];
+  const customerList = useMemo(() => [...(customers.data?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name, language)), [customers.data, language]);
+
+  const columns = (): Column<ReviewRow>[] => [
+    {
+      key: 'select',
+      header: '',
+      cell: (row) => (
+        <input
+          type="checkbox"
+          data-row-key={row.rowKey}
+          aria-label={t('hosted.statements.select.row')}
+          checked={selected.has(row.rowKey)}
+          disabled={!editable}
+          onChange={() => toggle(row.rowKey)}
+        />
+      ),
+    },
+    {
+      key: 'date',
+      header: t('hosted.statements.dateLabel'),
+      cell: (row) => {
+        const choice = effectiveChoice(row);
+        const editableRow = editable && (choice === 'EXPENSE' || choice === 'INCOME');
+        return editableRow ? (
+          <DateInput
+            className="input hp-stmt-date"
+            aria-label={t('hosted.statements.dateLabel')}
+            defaultValue={row.choice?.occurredOn ?? row.date}
+            onBlur={(e) => e.target.value && e.target.value !== (row.choice?.occurredOn ?? row.date) && send([patchItem(row, { occurredOn: e.target.value })])}
+          />
+        ) : (
+          <span>{formatDay(row.choice?.occurredOn ?? row.date, language)}</span>
+        );
+      },
+    },
+    {
+      key: 'description',
+      header: t('hosted.statements.descriptionLabel'),
+      cell: (row) => {
+        const choice = effectiveChoice(row);
+        const text = row.choice?.description ?? row.description;
+        return (
+          <div className="hp-stmt-desc">
+            {editable && (choice === 'EXPENSE' || choice === 'INCOME') ? (
+              <input
+                className="input"
+                dir="auto"
+                aria-label={t('hosted.statements.descriptionLabel')}
+                defaultValue={text}
+                maxLength={200}
+                onBlur={(e) => e.target.value.trim() && e.target.value !== text && send([patchItem(row, { description: e.target.value.trim() })])}
+              />
+            ) : (
+              <bdi dir="auto">{text}</bdi>
+            )}
+            <Why row={row} language={language} />
+          </div>
+        );
+      },
+    },
+    {
+      key: 'amount',
+      header: '',
+      numeric: true,
+      cell: (row) => {
+        const value = minorStringToDecimal(row.amountMinor, row.currency, row.moneyIn === false);
+        return (
+          <div className="hp-stmt-amount">
+            <DecimalAmount value={value} currency={row.currency} />
+            {row.original && (
+              <bdi className="hp-stmt-sub">
+                {formatDecimal(minorStringToDecimal(row.original.amountMinor, row.original.currency), row.original.currency, language)}
+              </bdi>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'choice',
+      header: t('hosted.statements.choice.label'),
+      cell: (row) => {
+        const allowed = optionsOf(row, hasIncome);
+        return (
+          <Select
+            aria-label={t('hosted.statements.choice.label')}
+            value={effectiveChoice(row)}
+            disabled={!editable}
+            onChange={(e) => setChoice(row, e.target.value as StatementChoiceKind)}
+          >
+            {allowed.expense && <option value="EXPENSE">{t('hosted.statements.choice.expense')}</option>}
+            {allowed.income && <option value="INCOME">{t('hosted.statements.choice.income')}</option>}
+            {allowed.link && <option value="LINK">{t('hosted.statements.choice.link')}</option>}
+            <option value="SKIP">{t('hosted.statements.choice.skip')}</option>
+          </Select>
+        );
+      },
+    },
+    {
+      key: 'detail',
+      header: '',
+      cell: (row) => {
+        const choice = effectiveChoice(row);
+        if (choice === 'EXPENSE') {
+          const value = effectiveCategory(row) ?? '';
+          return (
+            <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
+              {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
+              {categoryOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          );
+        }
+        if (choice === 'INCOME') {
+          const value = effectiveClient(row) ?? '';
+          return (
+            <Select aria-label={t('hosted.statements.clientLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { customerId: e.target.value })])}>
+              {!value && <option value="">{t('hosted.statements.noClient')}</option>}
+              {customerList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          );
+        }
+        if (choice === 'LINK') {
+          const value = effectiveLink(row) ?? '';
+          return (
+            <Select
+              aria-label={t('hosted.statements.entryLabel')}
+              value={value}
+              disabled={!editable}
+              onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}
+            >
+              {row.matches.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
+                </option>
+              ))}
+            </Select>
+          );
+        }
+        return null;
+      },
+    },
+  ];
+
+  const confirmLabel = online ? t('hosted.statements.confirm') : t('hosted.statements.offline');
+
+  return (
+    <div className="hp-stmt-review" onKeyDown={onKeyDown}>
+      <div className="hp-stmt-head">
+        <h2>
+          <bdi>{titleOf(read, t)}</bdi>
+        </h2>
+        <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>
+      </div>
+      {mismatch && (
+        <p className="hp-stmt-mismatch" role="note">
+          {t('hosted.statements.totalMismatch', {
+            read: formatDecimal(minorStringToDecimal(mismatch.read, read.reading?.currency ?? 'ILS'), read.reading?.currency ?? 'ILS', language),
+            printed: formatDecimal(minorStringToDecimal(mismatch.printed, read.reading?.currency ?? 'ILS'), read.reading?.currency ?? 'ILS', language),
+          })}
+        </p>
+      )}
+      {editable && selected.size > 0 && (
+        <div className="hp-stmt-bulk" role="group" aria-label={t('hosted.statements.select.count', { count: selected.size })}>
+          <span>{t('hosted.statements.select.count', { count: selected.size })}</span>
+          <Select aria-label={t('hosted.statements.bulk.choice')} value="" onChange={(e) => e.target.value && bulkChoice(e.target.value as StatementChoiceKind)}>
+            <option value="">{t('hosted.statements.bulk.choice')}</option>
+            <option value="EXPENSE">{t('hosted.statements.choice.expense')}</option>
+            {hasIncome && <option value="INCOME">{t('hosted.statements.choice.income')}</option>}
+            <option value="SKIP">{t('hosted.statements.choice.skip')}</option>
+          </Select>
+          <Select aria-label={t('hosted.statements.bulk.category')} value="" onChange={(e) => e.target.value && bulkCategory(e.target.value)}>
+            <option value="">{t('hosted.statements.bulk.category')}</option>
+            {categoryOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {SECTION_ORDER.map((section) =>
+        groups[section].length === 0 ? null : (
+          <section key={section} className="hp-stmt-section" aria-label={sectionLabel(section)} data-section={section}>
+            <h3>
+              {sectionLabel(section)} <span className="hp-stmt-count">{groups[section].length}</span>
+            </h3>
+            <HostedTable columns={columns()} rows={groups[section]} rowKey={(r) => r.rowKey} label={sectionLabel(section)} rowClassName={(r) => (waitsForDecision(r) ? 'hp-stmt-row-decide' : undefined)} />
+          </section>
+        ),
+      )}
+      {unreadable.length > 0 && (
+        <section className="hp-stmt-section" aria-label={t('hosted.statements.sections.unreadable')} data-section="unreadable">
+          <h3>
+            {t('hosted.statements.sections.unreadable')} <span className="hp-stmt-count">{unreadable.length}</span>
+          </h3>
+          <ul className="hp-stmt-unreadable">
+            {unreadable.map((u, i) => (
+              <li key={`${u.page}-${i}`}>
+                <bdi dir="auto">{u.text}</bdi>
+                {canWrite && (
+                  <Link to={`/p/${profile.id}/expenses`} search={{ newExpense: '1' } as never} className="hp-stmt-needs-link">
+                    {t('hosted.statements.addByHand')}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <footer className="hp-stmt-footer">
+        <span data-testid="statement-counts">{t('hosted.statements.counts', { e: counts.expenses, i: counts.income, l: counts.linked, s: counts.skipped })}</span>
+        {canWrite && (
+          <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending} aria-busy={confirm.isPending} data-testid="statement-confirm">
+            {confirmLabel}
+          </Button>
+        )}
+      </footer>
+    </div>
+  );
+}
+
+function Why({ row, language }: { row: ReviewRow; language: Parameters<typeof getLocale>[0] }) {
+  const { t } = useLanguage();
+  const reason = row.suggestion.reason;
+  if (!reason || reason === 'match') return null;
+  const text =
+    reason === 'dup'
+      ? t('hosted.statements.why.dup', { month: row.suggestion.statementMonth ? monthName(row.suggestion.statementMonth, language) : '' })
+      : t(`hosted.statements.why.${reason}`);
+  return (
+    <Badge variant={reason === 'sign' ? 'warning' : 'neutral'} size="sm">
+      {text}
+    </Badge>
+  );
+}

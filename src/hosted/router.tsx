@@ -35,6 +35,9 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
+import { StatementPage } from './pages/statements/StatementPage';
+import { StatementsPage } from './pages/statements/StatementsPage';
 import { BillsPage } from './pages/views/BillsList';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
@@ -53,6 +56,7 @@ import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MonthClosePage } from './pages/members/MonthClosePage';
+import { VatSummaryPage } from './pages/members/VatSummaryPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
@@ -431,6 +435,38 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** Spent › Statements and its statement page, and Spent › Needs receipt (MUT-793, MUT-794, epic MUT-790). */
+  const statementsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statements() {
+      return <StatementsPage />;
+    },
+  });
+
+  const statementRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements/$readId',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statement() {
+      const { readId } = statementRoute.useParams();
+      return <StatementPage key={readId} readId={readId} />;
+    },
+  });
+
+  const needsReceiptRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/needs-receipt',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function NeedsReceipt() {
+      return <NeedsReceiptPage />;
+    },
+  });
+
   const conversionsRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -597,6 +633,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/firm',
     component: function Firm() {
       return <MembersPage profile={useProfile()} />;
+    },
+  });
+
+  /** MUT-313 (ux §3.5, Basel's pick B): Firm › VAT, the VAT summary for the accountant, for an owner and a bookkeeper. */
+  const firmVatRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/vat',
+    component: function FirmVat() {
+      return <VatSummaryPage profile={useProfile()} />;
     },
   });
 
@@ -798,6 +844,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         receiptRoute,
         billsRoute,
+        statementsRoute,
+        statementRoute,
+        needsReceiptRoute,
         approvalRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
@@ -805,6 +854,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         employeesRoute,
         invoicingRoute,
         firmRoute,
+        firmVatRoute,
         firmCloseRoute,
       ]),
     ]),
