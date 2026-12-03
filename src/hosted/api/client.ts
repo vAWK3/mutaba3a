@@ -1498,6 +1498,14 @@ export const api = {
   payrollPayslips: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Schemas['PayslipList']>('GET', `${employeePath(door, employeeId)}/payslips`, { signal }),
   payrollPayslipDownload: (door: PayrollDoor, employeeId: string, payslipId: string) =>
     request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/download`),
+  /** MUT-996: the accountant's door only. Start answers `fileId` (= the payslip's id once completed); complete is for the month the upload started for. */
+  startPayslipUpload: (door: PayrollDoor, employeeId: string, body: { month: string; filename: string; sizeBytes: number }) =>
+    request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
+  completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
+    request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
+  withdrawPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}`),
+  /** MUT-996: the desk's read: per readable client, the employees active in the month and how many have a payslip. No `month` = the server's (previous month until the 15th). */
+  payrollMonthStatus: (month: string | undefined, signal?: AbortSignal) => request<PayrollMonthStatus>('GET', '/v1/clients/payroll/month-status', { query: { month }, signal }),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

@@ -183,3 +183,44 @@ export function monthLabel(month: string, language: Language): string {
   const [year, number] = month.split('-').map(Number);
   return new Intl.DateTimeFormat(getLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, number - 1, 1)));
 }
+
+// ---- MUT-996: the accountant's Payroll ---------------------------------------------------------------------------
+
+/**
+ * The payroll month the accountant works on (ux.md §2, the server's own rule for the desk): the previous calendar month
+ * until the 15th, then the current one, on Israel's calendar. `today` is `YYYY-MM-DD` in Asia/Jerusalem.
+ */
+export function payrollMonthOf(today: string): string {
+  return today.slice(8, 10) >= '15' ? today.slice(0, 7) : shiftMonth(today.slice(0, 7), -1);
+}
+
+export const isPayrollMonth = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
+/** Whether the employee was on the books on any day of `month` (the server's rule: started by its end, not ended before its start). */
+export function activeInMonth(employee: Pick<EmployeeSummary, 'startOn' | 'endOn'>, month: string): boolean {
+  const end = `${month}-31`;
+  return employee.startOn <= end && (employee.endOn === null || employee.endOn >= `${month}-01`);
+}
+
+/** The month a month-status row sums up as "3/5", or null where the client has no employee that month. */
+export function monthCount(row: { active: number; withPayslip: number } | undefined): { done: number; of: number } | null {
+  return row && row.active > 0 ? { done: row.withPayslip, of: row.active } : null;
+}
+
+/** The payslip of `month` among an employee's payslips, or undefined (a live one: the list holds live files only). */
+export function payslipOfMonth<T extends { month: string }>(payslips: readonly T[] | undefined, month: string): T | undefined {
+  return payslips?.find((p) => p.month === month);
+}
+
+/** A month field's next or previous month, for the month stepper. */
+export function shiftMonth(month: string, by: number): string {
+  const day = new Date(`${month}-01T00:00:00Z`);
+  day.setUTCMonth(day.getUTCMonth() + by);
+  return day.toISOString().slice(0, 7);
+}
+
+/** "November" for a payroll month, the desk column's short header. */
+export function monthName(month: string, language: Language): string {
+  const [year, number] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, number - 1, 1)));
+}
