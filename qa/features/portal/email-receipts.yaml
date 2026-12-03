@@ -10,6 +10,7 @@ paths:
   - src/hosted/components/ReceiptEmailDrawer.tsx
   - src/hosted/data/receiptEmail.ts
   - src/hosted/data/receiptEmailQueries.ts
+  - src/hosted/data/receiptEmailDoor.ts
   - src/hosted/pages/verify-sender/**
 features:
   - id: drawer
