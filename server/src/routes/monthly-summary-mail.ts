@@ -9,13 +9,13 @@ import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import type { PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { offerCatalogsOf } from '../billing/yearly-switch-line.js';
 import { verifyMailOffToken } from '../email/mail-off-token.js';
-import { verifyUnsubscribeToken } from '../email/unsubscribe.js';
+import { CATEGORY_OF, isCategoryMail, mailWanted, verifyUnsubscribeToken } from '../email/unsubscribe.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { LedgerStore, UserRecord } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, MailOffRequestSchema, MonthlySummaryMailChangeSchema, MonthlySummaryMailRunSchema, MonthlySummaryMailSchema, MonthlySummaryMailSummarySchema, OfferMailSchema, TrialMailRequestSchema, UnsubscribedSchema, UnsubscribeQuerySchema } from '../schemas.js';
+import type { LedgerStore, MailCategory, UserRecord } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema, MailCategoryOffRequestSchema, MailCategoryStateSchema, MailOffRequestSchema, MailPrefChangeSchema, MailPrefsSchema, MonthlySummaryMailChangeSchema, MonthlySummaryMailRunSchema, MonthlySummaryMailSchema, MonthlySummaryMailSummarySchema, OfferMailSchema, TrialMailRequestSchema, UnsubscribedSchema, UnsubscribeQuerySchema } from '../schemas.js';
 
 /**
  * MUT-535 (plan D6–D8, D12, D13; ADR-259): the monthly summary mail's doors.
@@ -25,11 +25,13 @@ import { ErrorEnvelopeSchema, MailOffRequestSchema, MonthlySummaryMailChangeSche
  *   GET|PATCH /v1/me/monthly-summary-mail          You › Account's switch (a session)
  *   POST /v1/mail-preferences/monthly-summary      the mail's opt-out page (public; the signed token is the credential)
  *   POST /v1/mail-preferences/offers               ADR-279: the same page for promotional mail (the come-back offer)
- *   POST /v1/mail-preferences/unsubscribe          ADR-279: a mail client's one-click unsubscribe (RFC 8058), either mail
+ *   POST /v1/mail-preferences/unsubscribe          ADR-279: a mail client's one-click unsubscribe (RFC 8058), any opt-out mail
+ *   GET|PUT /v1/me/mail-prefs                      MUT-615: You › Notifications' Email group (a session)
+ *   POST /v1/mail-preferences/category             MUT-615: the opt-out page of an accountant notice, a period notice or the check-in mail
  *
  * Without Stripe the run still mails, with no yearly line (D9).
  */
-export const MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail']);
+export const MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs']);
 
 export interface MonthlySummaryMailRouteOptions {
   /** The unguarded store: the job and the token door act for no session. */
@@ -255,6 +257,85 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     },
   );
 
+  /** MUT-615: the reminder mail categories. `off` is stored; the answer says what the person now gets. */
+  const setCategory = async (on: LedgerStore, userId: string, category: MailCategory, off: boolean, now: Date) => {
+    const user = await on.users.setMailCategory(userId, category, off, now);
+    if (!user) throw new ApiError('NOT_FOUND', 'No such person');
+    options.logger.info({ userId, category, mail: off ? 'OFF' : 'ON' }, 'mail category changed');
+    return { category, on: mailWanted(user.mailPrefs, category) };
+  };
+  const prefsView = (user: UserRecord) => ({
+    accountantNotices: { on: mailWanted(user.mailPrefs, 'accountantNotices') },
+    periodNotices: { on: mailWanted(user.mailPrefs, 'periodNotices') },
+    dailyCheckin: { on: mailWanted(user.mailPrefs, 'dailyCheckin') },
+  });
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/me/mail-prefs',
+      tags: ['Sessions'],
+      summary: 'Which reminder mail categories reach you (MUT-615)',
+      description: 'Since 1.244.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.',
+      security: SESSION,
+      responses: {
+        200: { description: 'The categories', content: { 'application/json': { schema: MailPrefsSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+      },
+    }),
+    async (c) => c.json(prefsView((await options.sessionStore.users.getById(c.get('identity').user.id)) ?? c.get('identity').user), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/me/mail-prefs',
+      tags: ['Sessions'],
+      summary: 'Turn a reminder mail category on or off (MUT-615)',
+      description: 'Since 1.244.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.',
+      security: SESSION,
+      request: { body: { required: true, content: { 'application/json': { schema: MailPrefChangeSchema } } } },
+      responses: {
+        200: { description: 'The category now', content: { 'application/json': { schema: MailCategoryStateSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+        422: errorResponse('Invalid body'),
+      },
+    }),
+    async (c) => {
+      const { category, on } = c.req.valid('json');
+      return c.json(await setCategory(options.sessionStore, c.get('identity').user.id, category, !on, c.get('now')()), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/mail-preferences/category',
+      tags: ['Sessions'],
+      summary: 'Turn a reminder mail category off (or back on) from its link (MUT-615)',
+      description:
+        'Since 1.244.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment ' +
+        '(the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. ' +
+        'The page asks for a press first. An unknown or voided token answers 404.',
+      security: [],
+      request: { body: { required: true, content: { 'application/json': { schema: MailCategoryOffRequestSchema } } } },
+      responses: {
+        200: { description: 'The category now', content: { 'application/json': { schema: MailCategoryStateSchema } } },
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: errorResponse('NOT_FOUND: the link no longer works'),
+        422: errorResponse('Validation failed'),
+        429: errorResponse('Too many attempts from this address'),
+      },
+    }),
+    async (c) => {
+      const now = await publicGuard(c);
+      const { token, category, on } = c.req.valid('json');
+      return c.json(await setCategory(store, (await personOf(token)).id, category, !on, now), 200);
+    },
+  );
+
   app.openapi(
     createRoute({
       method: 'post',
@@ -287,6 +368,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       const person = userId ? await store.users.getById(userId) : null;
       if (!person || person.status !== 'ACTIVE') throw new ApiError('NOT_FOUND', 'This link no longer works');
       if (mail === 'offers') await setOffers(person.id, false, now);
+      else if (isCategoryMail(mail)) await setCategory(store, person.id, CATEGORY_OF[mail], true, now);
       else await setSwitch(store, person.id, false, now);
       return c.json({ unsubscribed: true as const }, 200);
     },

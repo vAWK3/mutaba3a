@@ -8149,3 +8149,16 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 
 **Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
 
+
+## ADR-384: Mail Categories and One-Click Unsubscribe for the Reminder Mail: Three Categories on `User.mailPrefs`, the Existing Opt-Out Machinery Extended (MUT-615, epic MUT-601; extends ADR-279)
+
+**Status:** Accepted (2026-12-03; planner's technical decision TD-9, taken by the builder per RULES §3).
+
+**Decision:**
+1. `User.mailPrefs Json?` holds the categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`; absent = on. Three categories because the accountant notices (accepted, period ready, receipts requested) are transactional-class and stop only with their own switch (the plan's D-16): turning off period notices or the check-in never stops them. The monthly summary (MUT-535 `monthlySummaryMail`) and promotional mail (ADR-279 `offerMail`) keep their own columns and routes; You › Notifications shows the monthly summary's existing switch beside the three. Account, security and billing mail are in no category and carry no unsubscribe.
+2. ADR-279's machinery is extended, not replaced: `OPT_OUT_MAILS` gains `accountant-notices`, `period-notices`, `daily-checkin`, each with its own per-mail HMAC token for the one-click `List-Unsubscribe` URL (`POST /v1/mail-preferences/unsubscribe?mail=…&token=…`, RFC 8058; the token can only turn that mail off). The mail-off page takes the person-level mail-off token and one new door, `POST /v1/mail-preferences/category` `{ token, category, on }`, same-origin and rate-limited like the others; `/mail-off?mail=<mail>` asks first (a link scanner changes nothing), confirms what was turned off and offers to turn it back on.
+3. A sender checks `mailWanted(user.mailPrefs, category)` before it sends and passes `unsubscribeHeaders(origin, MAIL_OF[category], pepper, userId)` and the visible footer `categoryOptOut(locale, href)` (deck line «لا أريد هذه الرسائل» / "Stop these emails"). The accountant-notice, period and check-in mails (MUT-612, 613, 614, 1002) use these; nothing sends one yet.
+4. `GET|PUT /v1/me/mail-prefs` (a session, organization-independent) back You › Notifications' Email group on the portal. No audit row (a preference, like the monthly summary's).
+5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
+
+**Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.

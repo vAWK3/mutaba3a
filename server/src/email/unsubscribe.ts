@@ -1,4 +1,5 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
+import type { MailCategory, MailPrefs } from '../repositories/ports.js';
 
 /**
  * ADR-279 (the legal pages rewrite): the mails a person can opt out of, and the one-click unsubscribe headers
@@ -7,8 +8,24 @@ import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
  * the URL, so it carries its own token, narrower than the mail-off page's: HMAC over `mail-unsubscribe:v1:<mail>:<user>`
  * with its own derived key, so a URL that lands in a request log can only ever turn that one mail off.
  */
-export const OPT_OUT_MAILS = ['offers', 'monthly-summary'] as const;
+export const OPT_OUT_MAILS = ['offers', 'monthly-summary', 'accountant-notices', 'period-notices', 'daily-checkin'] as const;
 export type OptOutMail = (typeof OPT_OUT_MAILS)[number];
+
+/**
+ * MUT-615 (ADR-382, epic MUT-601): the reminder mail categories, by the name their unsubscribe URL carries. Account, security
+ * and billing mail are in no category, so they never carry an unsubscribe and can't be switched off. A mail sender checks
+ * `mailWanted(user.mailPrefs, category)` before sending and passes `unsubscribeHeaders(origin, MAIL_OF[category], …)` with it.
+ */
+export const CATEGORY_OF = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin' } as const;
+export type CategoryMail = keyof typeof CATEGORY_OF;
+export const MAIL_OF = { accountantNotices: 'accountant-notices', periodNotices: 'period-notices', dailyCheckin: 'daily-checkin' } as const satisfies Record<MailCategory, CategoryMail>;
+export function isCategoryMail(mail: OptOutMail): mail is CategoryMail {
+  return mail in CATEGORY_OF;
+}
+/** Whether a mail of `category` may be sent to a person with these preferences. */
+export function mailWanted(prefs: MailPrefs | undefined, category: MailCategory): boolean {
+  return prefs?.[category] !== 'OFF';
+}
 
 /** The only headers a mail may add (the Resend transport drops any other), so no tracking header can ride along. */
 export const ALLOWED_MAIL_HEADERS = ['List-Unsubscribe', 'List-Unsubscribe-Post'] as const;

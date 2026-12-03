@@ -99,6 +99,7 @@ export const STORE_ACCESS: StoreAccess = {
     recordSignupChoice: { write: 'identity' },
     // ADR-279: the promotional-mail opt-out; only the signed links write it (unguarded store), listed for completeness.
     setOfferMail: { write: 'identity' },
+    setMailCategory: { write: 'identity' },
     // MUT-762: the person's own phone, from You › Account.
     setPhone: { write: 'identity' },
     // MUT-237: a person's own password, same identity-row write as updateMalafatSuggestions above.
