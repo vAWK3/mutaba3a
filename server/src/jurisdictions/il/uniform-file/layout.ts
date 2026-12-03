@@ -1,7 +1,7 @@
 import { alpha, amount, FieldOverflowError, numeric, quantity } from './format.js';
 
 /**
- * MUT-569 (ADR-272): the uniform file's records as the spec 1.31 tables give them (§3.1–3.2, §4.1–4.5): field number,
+ * MUT-569 (ADR-272): the uniform file's records as the spec 1.31 tables give them (§3.1–3.2, §4.1–4.5, §4.7–4.8): field number,
  * kind and width, in order, so a position is the sum of the widths before it. Cancelled fields (width 0) are left out.
  *
  * Kinds: X alphanumeric; N numeric (dates YYYYMMDD and times HHMM too); A signed amount, two implied decimals
@@ -52,9 +52,23 @@ const D120: FieldSpec[] = [
   f(1323, 'N', 7), f(1324, 'X', 60),
 ];
 
+const B110: FieldSpec[] = [
+  f(1400, 'X', 4), f(1401, 'N', 9), f(1402, 'N', 9), f(1403, 'X', 15), f(1404, 'X', 50), f(1405, 'X', 15),
+  f(1406, 'X', 30), f(1407, 'X', 50), f(1408, 'X', 10), f(1409, 'X', 30), f(1410, 'X', 8), f(1411, 'X', 30),
+  f(1412, 'X', 2), f(1413, 'X', 15), f(1414, 'A', 15), f(1415, 'A', 15), f(1416, 'A', 15), f(1417, 'N', 4),
+  f(1419, 'N', 9), f(1421, 'X', 7), f(1422, 'A', 15), f(1423, 'X', 3), f(1424, 'X', 16),
+];
+
+/** 1460–1462 are quantities with two implied decimals (X9(9)v99), so they are 'A' fields holding hundredths. */
+const M100: FieldSpec[] = [
+  f(1450, 'X', 4), f(1451, 'N', 9), f(1452, 'N', 9), f(1453, 'X', 20), f(1454, 'X', 20), f(1455, 'X', 20),
+  f(1456, 'X', 50), f(1457, 'X', 10), f(1458, 'X', 30), f(1459, 'X', 20), f(1460, 'A', 12), f(1461, 'A', 12),
+  f(1462, 'A', 12), f(1463, 'N', 10), f(1464, 'N', 10), f(1465, 'X', 50),
+];
+
 const Z900: FieldSpec[] = [f(1150, 'X', 4), f(1151, 'N', 9), f(1152, 'N', 9), f(1153, 'N', 15), f(1154, 'X', 8), f(1155, 'N', 15), f(1156, 'X', 50)];
 
-export const LAYOUTS = { A000, INI_SUMMARY, A100, C100, D110, D120, Z900 } as const;
+export const LAYOUTS = { A000, INI_SUMMARY, A100, C100, D110, D120, B110, M100, Z900 } as const;
 export type RecordCode = keyof typeof LAYOUTS;
 
 export type FieldValue = string | number | bigint | null | undefined;

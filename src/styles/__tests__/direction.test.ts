@@ -54,6 +54,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientReceiptPane.tsx': { auto: 1 }, // the expense's title (D)
   'src/hosted/pages/share-link/ShareLinkView.tsx': { auto: 4 }, // owner, profile and entry names (D)
   'src/hosted/pages/you/YouProfiles.tsx': { auto: 2 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name
+  'src/hosted/components/ReceiptEmailDrawer.tsx': { ltr: 2 }, // MUT-1075: the receipts address and the added email (always left to right)
   'src/hosted/components/ProfilesManageDrawer.tsx': { ltr: 1, auto: 1 }, // currency code; the profile name (D)
   'src/hosted/components/MoveToProfileDrawer.tsx': { auto: 1 }, // MUT-503/589: each profile's name in the Move drawer (D)
   'src/hosted/components/MoveExpenseDrawer.tsx': { auto: 2 }, // MUT-589: the expense's title or vendor, and a change's value (D)

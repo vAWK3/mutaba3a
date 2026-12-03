@@ -118,6 +118,32 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   });
 });
 
+test('The first emailed receipt a person approves says so, the second just says Filed', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [
+      libraryReceipt(1, { filename: 'order-1.pdf', mimeType: 'application/pdf', suggested: phoneRead, source: 'email' }),
+      libraryReceipt(2, { filename: 'order-2.pdf', mimeType: 'application/pdf', suggested: phoneRead, source: 'email' }),
+    ],
+  });
+  const toast = page.getByTestId('toast-live');
+
+  await step('Approve the first emailed receipt: the toast says it came from the email', async () => {
+    await api.open(page, `${BASE}/receipts/${libraryReceipt(1).id}`);
+    await page.getByLabel('Category').selectOption(groceries.id);
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
+    await expect(toast).toHaveText('Forwarded from your email');
+  });
+
+  await step('Approve the second: the toast just says Filed', async () => {
+    await page.getByLabel('Category').selectOption(groceries.id);
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(toast).toHaveText('Filed');
+  });
+});
+
 test('Review a receipt beside the prefilled form, use the vendor typeahead, and Approve to file it and move on', { tag: '@portal.receipts.review-approve' }, async ({ page, step }) => {
   const api = world();
   const first = libraryReceipt(1).id;
