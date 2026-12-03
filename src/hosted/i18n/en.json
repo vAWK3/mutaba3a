@@ -2358,7 +2358,36 @@
         "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
-        "partners": "Partners"
+        "partners": "Partners",
+        "pilotEnding": "Pilot ending"
+      },
+      "pilotEnding": {
+        "listLabel": "Pilots ending",
+        "empty": "No pilots end in the next 30 days",
+        "daysLeft": "{count} days left",
+        "graceLeft": "Grace · {count} days left",
+        "paid": "Paid",
+        "mail": "Mailed: {stage}",
+        "pending": {
+          "capped": "mail waits",
+          "failed": "mail failed"
+        },
+        "plan": {
+          "solo": "Solo",
+          "business": "Business",
+          "firm": "Firm"
+        },
+        "transactions": "transactions",
+        "allocations": "allocation numbers",
+        "hours": "about {count} hours",
+        "minutes": "about {count} minutes",
+        "noRecap": "Nothing recorded",
+        "lastSignIn": "Last sign-in {time}",
+        "neverSignedIn": "Never signed in",
+        "coOwners": "Co-owners",
+        "whatsapp": "WhatsApp",
+        "copy": "Copy message",
+        "copied": "Copied"
       },
       "signups": {
         "listLabel": "Signups waiting for review",
@@ -3167,7 +3196,8 @@
       "sees": "Sees this profile’s expenses, income and receipts",
       "download": "Can download them for a period",
       "cannotChange": "Can’t add, change or delete anything",
-      "cannotSeeOther": "Doesn’t see your other profiles or your account"
+      "cannotSeeOther": "Doesn’t see your other profiles or your account",
+      "payroll": "Employees and payslips"
     },
     "sharing": {
       "title": "Sharing {profile}",
@@ -5219,7 +5249,8 @@
         "accountantNotices": "Accountant notices",
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
-        "dailyCheckin": "Daily check-in"
+        "dailyCheckin": "Daily check-in",
+        "pilotEnd": "Pilot ending"
       },
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
@@ -5386,6 +5417,91 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "employees": {
+      "title": "Employees",
+      "add": "Add employee",
+      "empty": "No employees yet",
+      "close": "Close",
+      "back": "Profiles",
+      "columns": {
+        "name": "Name",
+        "position": "Position",
+        "documents": "Documents",
+        "status": "Status"
+      },
+      "progress": "{n} of {total}",
+      "status": {
+        "active": "Active",
+        "left": "Left"
+      },
+      "newTitle": "New employee",
+      "parts": {
+        "label": "Employee parts",
+        "documents": "Documents",
+        "payslips": "Payslips",
+        "details": "Details"
+      },
+      "field": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "idNumber": "ID or passport number",
+        "position": "Position",
+        "startOn": "Start date",
+        "endOn": "End date"
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "errors": {
+        "required": "Required",
+        "date": "Not a valid date",
+        "endBeforeStart": "Before the start date",
+        "idInvalid": "Not a valid number",
+        "idTaken": "Already used by another employee",
+        "unreachable": "Could not connect. Try again",
+        "refused": "Not saved",
+        "limit": "Employee limit reached",
+        "fileType": "PDF, JPG, PNG or HEIC only",
+        "fileSize": "File over 15 MB"
+      },
+      "group": {
+        "start": "Start of job",
+        "leaving": "Leaving"
+      },
+      "item": {
+        "pending": "Missing",
+        "uploaded": "Received",
+        "confirmed": "Confirmed",
+        "na": "Not needed",
+        "checking": "Checking file",
+        "refused": "File refused",
+        "required": "Required"
+      },
+      "action": {
+        "upload": "Upload",
+        "replace": "Replace",
+        "view": "View",
+        "confirm": "Confirm",
+        "notNeeded": "Not needed",
+        "reopen": "Reopen"
+      },
+      "by": "Added by {name}",
+      "byAccountant": "Added by your accountant",
+      "link": {
+        "send": "Send upload link",
+        "new": "New link",
+        "field": "Upload link",
+        "share": "Share",
+        "live": "Link active until {date}",
+        "expired": "Link expired",
+        "revoke": "Revoke link",
+        "revoked": "Link revoked"
+      },
+      "payslips": {
+        "empty": "No payslips yet",
+        "download": "Download",
+        "checking": "Checking file"
+      }
     },
     "ownerInvite": {
       "checking": "Opening the invitation…",

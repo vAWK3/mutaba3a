@@ -13030,6 +13030,582 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/books-check/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An upload batch’s check: N matched · M need you (MUT-1061)
+         * @description Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The batch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckBatch"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply one finding’s fix (MUT-1094)
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckApplied"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a finding (MUT-1094)
+         * @description Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckDismissed"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo one applied fix (MUT-1094)
+         * @description Reverses the fix while its records are unchanged since; `undone: false` with a reason otherwise. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFindingUndo"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/runs/{runId}/fix-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix all sure findings of a run (MUT-1094)
+         * @description Applies the run’s open EXACT copies (R1), pairs (R2) and matches (R5), each on its own; a stale one is skipped, never forced. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFixAll"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/fix-alls/{fixAllId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a Fix all (MUT-1094)
+         * @description Reverses every item whose records are unchanged since; the rest come back in `notUndone` with a reason. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    fixAllId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckFixAllUndo"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -26833,6 +27409,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/books-check/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an upload batch's books-check run (Cloud Tasks) (MUT-1061)
+         * @description Runs the engine for a RUNNING batch run and stores its report. A run already DONE or FAILED answers `none`. Google OIDC only. 404 while BOOKS_CHECK is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckJobRequest"];
+                };
+            };
+            responses: {
+                /** @description Checked, or nothing to do */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BOOKS_CHECK is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/email/inbound": {
         parameters: {
             query?: never;
@@ -34308,6 +34963,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/pilot-ending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pilot testers whose pilot ends within 30 days or is in its grace (MUT-1108)
+         * @description Each tester: days left (or grace days left), the stage the mail series reached, whether they pay, the recap’s headline, last sign-in, co-owners, and a wa.me link with a short message in their language when their phone is international. Soonest end first; paid testers last. Empty (not 404) with PILOT_END off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPilotEnding"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/consents": {
         parameters: {
             query?: never;
@@ -36844,6 +37556,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily pilot-end mails (Cloud Scheduler)
+         * @description Mails each person told about a pilot that is ending (the creator and the owners of their businesses) the mail for the stage the pilot is in: 30, 14, 7 and 1 days before the end, on the last day, and when the 7-day grace runs out. Each stage once per person; a second run sends nothing new. Nothing after the creator pays or the pilot is revoked. Inside its own budget and headroom of the daily mail cap. Answers counts only; with PILOT_END off it mails nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the pilot-end mails now, or see who they would mail
+         * @description The same run as the daily job, for the operator, with one row per person: their stage, and whether they are mailed or why not (paid, revoked, covered, not-in-stage, already-sent, one-per-day, topic-off, suppressed, budget, headroom). `dryRun` mails and records nothing. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrialMailRequest"];
+                };
+            };
+            responses: {
+                /** @description The run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailRun"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LINK_ORIGIN_LOOPBACK */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/billing/renewal-mail": {
         parameters: {
             query?: never;
@@ -37854,7 +38693,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end";
                     token: string;
                 };
                 header?: never;
@@ -46686,6 +47525,11 @@ export interface components {
              * @description The day the finding is about.
              */
             subjectOn: string | null;
+            /**
+             * @description MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094.
+             * @enum {string}
+             */
+            status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
         };
         /**
          * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
@@ -46709,6 +47553,61 @@ export interface components {
             month: string;
             run: components["schemas"]["BooksCheckRun"] & unknown;
             counts: components["schemas"]["BooksCheckCountsByRule"];
+        };
+        BooksCheckBatch: {
+            /**
+             * @description `reading`: a receipt is still being read or the check is running; `none`: fewer than 3 receipts, not checked by itself.
+             * @enum {string}
+             */
+            state: "reading" | "done" | "none";
+            total: number;
+            /** @description Receipts the check matched to an expense or to another document of one payment (sure or suggested). */
+            matched: number;
+            /** @description The rest: copies, receipts nothing matched, read failures. */
+            needYou: number;
+        };
+        BooksCheckApplied: {
+            finding: components["schemas"]["BooksCheckFinding"];
+            affected: components["schemas"]["BooksCheckAffected"];
+        };
+        /** @description The receipts and expenses the fix changed, to refresh. */
+        BooksCheckAffected: {
+            receipts: string[];
+            expenses: string[];
+        };
+        BooksCheckDismissed: {
+            finding: components["schemas"]["BooksCheckFinding"];
+        };
+        BooksCheckFindingUndo: {
+            undone: boolean;
+            /** @description Why not: CHANGED (a record moved since), GONE (deleted, or its kept file purged), NOT_APPLIED. */
+            reason?: string;
+        };
+        BooksCheckFixAll: {
+            fixAll: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                runId: string;
+                /** Format: date-time */
+                appliedAt: string;
+                findingIds: string[];
+            };
+            applied: components["schemas"]["BooksCheckApplied"][];
+            /** @description STALE (its records changed since the check) or the refusal of its write (TOO_MANY_RECEIPTS, POSTED_BY_BILL…). Never forced. */
+            skipped: {
+                /** Format: uuid */
+                findingId: string;
+                reason: string;
+            }[];
+        };
+        BooksCheckFixAllUndo: {
+            undone: string[];
+            notUndone: {
+                /** Format: uuid */
+                findingId: string;
+                reason: string;
+            }[];
         };
         Customer: {
             /** Format: uuid */
@@ -49952,6 +50851,14 @@ export interface components {
              */
             phase?: "ocr" | "ai" | "hash";
         };
+        BooksCheckJobResult: {
+            /** @enum {string} */
+            status: "done" | "none";
+        };
+        BooksCheckJobRequest: {
+            /** Format: uuid */
+            runId: string;
+        };
         InboundEmailAccepted: {
             /** @enum {boolean} */
             accepted: true;
@@ -51322,6 +52229,59 @@ export interface components {
             /** Format: date-time */
             stepUpUntil: string | null;
         };
+        OperatorPilotEnding: {
+            items: components["schemas"]["OperatorPilotEndingRow"][];
+        };
+        OperatorPilotEndingRow: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            cohort: string;
+            /** @enum {string} */
+            plan: "solo" | "business" | "firm";
+            /** @enum {string} */
+            state: "running" | "grace";
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            graceEndsAt: string;
+            /** @description Running: local days to the last day (0 on it). Grace: grace days left, counting today. */
+            daysLeft: number;
+            /** @description d30, d14, d7, d1, end or grace */
+            stage: string;
+            /**
+             * @description The latest stage mailed to them
+             * @enum {string|null}
+             */
+            mailReached: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /**
+             * @description The mail for the current stage did not go and waits for the next run
+             * @enum {string|null}
+             */
+            mailPending: "capped" | "failed" | null;
+            paid: boolean;
+            recap: {
+                transactions: number;
+                allocationNumbers: number;
+                minutesSaved: number;
+            } | null;
+            /** Format: date-time */
+            lastSignInAt: string | null;
+            coOwners: {
+                /** Format: uuid */
+                userId: string;
+                displayName: string;
+                email: string;
+            }[];
+            phone: string | null;
+            /** @description wa.me link with the message, only when the phone is international */
+            whatsapp: string | null;
+            /** @description The short message in the tester’s language */
+            message: string;
+        };
         OperatorConsents: {
             minShown: number;
             rows: {
@@ -51549,6 +52509,7 @@ export interface components {
                 sends: number;
                 deliveries: number;
             };
+            booksCheckReceiptFiles?: number;
         };
         UnclaimedSweepSummary: {
             looked: number;
@@ -51938,6 +52899,58 @@ export interface components {
         TrialMailRequest: {
             dryRun: boolean;
         };
+        PilotEndMailSummary: {
+            dryRun: boolean;
+            /** @description Creators with a pilot ending in the window */
+            checked: number;
+            /** @description Mailed, or in a dry run would be */
+            due: number;
+            sent: number;
+            duplicate: number;
+            /** @description Due but not sent: capped, provider failure, refused or suppressed */
+            notSent: number;
+            skipped: {
+                /** @description PILOT_END is off: the run mails nothing */
+                "flag-off": number;
+                paid: number;
+                revoked: number;
+                covered: number;
+                "not-in-stage": number;
+                "already-sent": number;
+                "one-per-day": number;
+                "topic-off": number;
+                suppressed: number;
+                /** @description Over the run’s own budget (PILOT_END_MAIL_DAILY_BUDGET): tomorrow */
+                budget: number;
+                /** @description The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow */
+                headroom: number;
+            };
+            incomplete: boolean;
+        };
+        PilotEndMailRun: {
+            summary: components["schemas"]["PilotEndMailSummary"];
+            rows: components["schemas"]["PilotEndMailRow"][];
+        };
+        PilotEndMailRow: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            creatorUserId: string;
+            email: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            /** @enum {string} */
+            role: "creator" | "co-owner";
+            grantId: string;
+            /** @enum {string|null} */
+            stage: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /** @enum {string} */
+            action: "send" | "skip";
+            /** @enum {string|null} */
+            skip: "flag-off" | "paid" | "revoked" | "covered" | "not-in-stage" | "already-sent" | "one-per-day" | "topic-off" | "suppressed" | "budget" | "headroom" | null;
+            /** @enum {string|null} */
+            outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
+        };
         RenewalMailSummary: {
             dryRun: boolean;
             /** @description Launch-offer subscriptions renewing within 30 days */
@@ -52153,21 +53166,22 @@ export interface components {
             accountantNotices: components["schemas"]["OfferMail"];
             periodNotices: components["schemas"]["OfferMail"];
             dailyCheckin: components["schemas"]["OfferMail"];
+            pilotEnd: components["schemas"]["OfferMail"];
         };
         MailCategoryState: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailPrefChange: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         Unsubscribed: {

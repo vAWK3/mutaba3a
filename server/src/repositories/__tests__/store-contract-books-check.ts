@@ -137,6 +137,94 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(after?.findings.map((f) => f.subjectKey)).toEqual(['R5:c']);
     });
 
+    it('MUT-1061: a batch: its receipts and pending reads, its run (which never waits for another), and the settled batches with no run', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const batch = '7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+      const make = async () => {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId: null, filename: 'b.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2032-01-05', uploadedByUserId: userId, requestId: null, uploadBatchId: batch }, T0);
+        return (await store.expenseReceipts.complete(organizationId, r.id, T0, 'PENDING'))!;
+      };
+      const [a, b, c] = [await make(), await make(), await make()];
+      expect(await store.booksCheck.batchReceipts(organizationId, batch)).toEqual({ receiptIds: [a.id, b.id, c.id].sort(), pending: 3, failed: 0 });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 10)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      await store.expenseReceipts.finishRead(a.id, a.version, { status: 'DONE' });
+      await store.expenseReceipts.finishRead(b.id, b.version, { status: 'FAILED', failReason: 'unreadable' });
+      await store.expenseReceipts.finishRead(c.id, c.version, { status: 'SKIPPED' });
+      expect(await store.booksCheck.batchReceipts(organizationId, batch)).toEqual({ receiptIds: [a.id, b.id, c.id].sort(), pending: 0, failed: 1 });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 1000)).toContainEqual({ organizationId, uploadBatchId: batch });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 4, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(60), 3, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+
+      const going = await start(store, organizationId, T0);
+      const batchRun = await start(store, organizationId, plus(1), batch);
+      expect(batchRun.created).toBe(true);
+      expect(batchRun.run.id).not.toBe(going.run.id);
+      expect(await store.booksCheck.runForBatch(organizationId, batch)).toEqual(batchRun.run);
+      expect(await store.booksCheck.getRun(batchRun.run.id)).toEqual(batchRun.run);
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      await store.booksCheck.finishRun(batchRun.run.id, [finding('R5:z', [a.id])], counts, plus(2));
+      // A later run stales its findings; the batch's run still has them.
+      await store.booksCheck.finishRun(going.run.id, [], counts, plus(3));
+      expect((await store.booksCheck.findingsOfRun(organizationId, batchRun.run.id)).map((f) => [f.subjectKey, f.status])).toEqual([['R5:z', 'STALE']]);
+      expect(await store.booksCheck.getRun('00000000-0000-4000-8000-000000000000')).toBeNull();
+    });
+
+    it('MUT-1094: guarded deletes, restores and unfiles go by version; an extra expense takes its receipts back To review and Undo relinks them', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const expense = await store.expenses.create(expenseInput(organizationId, userId), T0);
+      const onIt = await readyReceipt(store, organizationId, userId, expense.id, T0);
+      const loose = await readyReceipt(store, organizationId, userId, null, T0);
+
+      expect(await store.booksCheck.versionsOf(organizationId, [loose.id, onIt.id], [expense.id])).toEqual(expect.arrayContaining([{ id: loose.id, version: loose.version }, { id: expense.id, version: expense.version }]));
+      expect(await store.booksCheck.deleteReceipt(organizationId, loose.id, loose.version + 5, plus(1), plus(100))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.deleteReceipt(organizationId, loose.id, loose.version, plus(1), plus(100))).toEqual({ kind: 'done', version: loose.version + 1 });
+      expect(await store.booksCheck.versionsOf(organizationId, [loose.id], [])).toEqual([]);
+      expect(await store.booksCheck.receiptsDuePurge(plus(50), 10)).not.toContainEqual(expect.objectContaining({ id: loose.id }));
+      expect(await store.booksCheck.receiptsDuePurge(plus(100), 1000)).toContainEqual({ id: loose.id, storageKey: loose.storageKey });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version + 1, plus(200))).toEqual({ kind: 'gone' });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version, plus(2))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version + 1, plus(2))).toEqual({ kind: 'done', version: loose.version + 2 });
+      expect((await store.expenseReceipts.getById(organizationId, loose.id))?.deletedAt).toBeNull();
+
+      const removed = await store.booksCheck.deleteExpense(organizationId, expense.id, expense.version, plus(3));
+      expect(removed).toEqual({ kind: 'done', version: expense.version + 1, receipts: [{ id: onIt.id, version: onIt.version + 1 }] });
+      expect(await store.expenses.getById(organizationId, expense.id)).toBeNull();
+      expect(await store.expenseReceipts.getById(organizationId, onIt.id)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
+      expect(await store.booksCheck.restoreExpense(organizationId, expense.id, expense.version, [], plus(4))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.restoreExpense(organizationId, expense.id, expense.version + 1, [{ id: onIt.id, version: onIt.version + 1 }], plus(4))).toEqual({ kind: 'done', version: expense.version + 2 });
+      expect(await store.expenseReceipts.getById(organizationId, onIt.id)).toMatchObject({ filingStatus: 'FILED', expenseId: expense.id, version: onIt.version + 2 });
+
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version)).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version + 2)).toEqual({ kind: 'done', version: onIt.version + 3 });
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version + 3)).toEqual({ kind: 'not_found' });
+    });
+
+    it('MUT-1094: applied findings keep their undo steps; a Fix all names its findings; dismissals upsert', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const run = await start(store, organizationId, T0);
+      await store.booksCheck.finishRun(run.run.id, [finding('R5:a', ['ra']), finding('R5:b', ['rb'])], counts, plus(1));
+      const [a, b] = (await store.booksCheck.latest(organizationId))!.findings;
+      const steps = [{ op: 'unfile' as const, receiptId: 'ra', expenseId: 'ea', version: 3 }];
+      expect(await store.booksCheck.markApplied(a!.id, { at: plus(2), userId, inverse: steps })).toBe(true);
+      expect(await store.booksCheck.markApplied(a!.id, { at: plus(2), userId, inverse: steps })).toBe(false);
+      expect(await store.booksCheck.inverseOf(a!.id)).toEqual(steps);
+      expect(await store.booksCheck.getFinding(organizationId, a!.id)).toMatchObject({ status: 'APPLIED', appliedByUserId: userId, appliedAt: plus(2) });
+      const fix = await store.booksCheck.createFixAll({ runId: run.run.id, organizationId, userId, at: plus(3), findingIds: [a!.id] });
+      expect(await store.booksCheck.getFixAll(organizationId, fix.id)).toEqual(fix);
+      expect((await store.booksCheck.getFinding(organizationId, a!.id))?.fixAllId).toBe(fix.id);
+      expect(await store.booksCheck.markFixAllUndone(fix.id, plus(4))).toBe(true);
+      expect(await store.booksCheck.markFixAllUndone(fix.id, plus(5))).toBe(false);
+      expect(await store.booksCheck.setFindingStatus(a!.id, 'APPLIED', 'UNDONE')).toBe(true);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'APPLIED', 'UNDONE')).toBe(false);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'OPEN', 'DISMISSED')).toBe(true);
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'a'.repeat(64), userId, plus(6));
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'b'.repeat(64), userId, plus(7));
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([{ subjectKey: 'R5:b', dataFingerprint: 'b'.repeat(64) }]);
+    });
+
     it("a receipt's open findings come from the newest DONE run only", async () => {
       const store = await makeStore();
       const { organizationId } = await profile(store);

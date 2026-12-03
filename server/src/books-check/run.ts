@@ -24,31 +24,44 @@ export interface StartRunInput {
 }
 
 /**
- * MUT-1060 (plan D5): run the books check on one profile, now, and store its report. One run at a time per profile: a
- * run already going is returned as it is (`created: false`, the route's 202). The engine is pure; this is the I/O around
- * it. Logs carry ids, rule codes and counts only, never amounts, vendors, document numbers or hashes (plan D15).
+ * MUT-1060 (plan D5): insert the run row. One at a time per profile: a run already going is returned as it is
+ * (`created: false`); a batch's run (MUT-1061) is one per batch and never waits for another.
  */
-export async function startRun(deps: BooksCheckRunDeps, organization: Organization, input: StartRunInput): Promise<{ run: BooksCheckRunRecord; created: boolean }> {
+export function beginRun(deps: BooksCheckRunDeps, organization: Organization, input: StartRunInput): Promise<{ run: BooksCheckRunRecord; created: boolean }> {
   const startedAt = deps.now();
-  const begun = await deps.store.booksCheck.startRun(
+  return deps.store.booksCheck.startRun(
     { organizationId: organization.id, trigger: input.trigger, uploadBatchId: input.batchId ?? null, engineVersion: ENGINE_VERSION, requestedByUserId: input.userId ?? null, startedAt },
     new Date(startedAt.getTime() - RUN_STALE_AFTER_MS),
   );
-  if (!begun.created) return begun;
-  const { run } = begun;
+}
+
+/**
+ * Check the profile now for a RUNNING run and store its report (DONE); a failure leaves it FAILED and rethrows. The
+ * engine is pure; this is the I/O around it. Logs carry ids, rule codes and counts only, never amounts, vendors,
+ * document numbers or hashes (plan D15). Returns the run as stored, or as given when it was no longer RUNNING.
+ */
+export async function executeRun(deps: BooksCheckRunDeps, organization: Organization, run: BooksCheckRunRecord): Promise<BooksCheckRunRecord> {
+  const started = deps.now();
   try {
-    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, startedAt, deps.fx);
+    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx);
     const { findings, suppressed } = runBooksCheck(snapshot);
     const counts = countsOf(findings, fxSkipped);
     const finished = await deps.store.booksCheck.finishRun(run.id, findings, counts, deps.now());
     deps.logger.info(
-      { code: 'books_check_run', runId: run.id, organizationId: organization.id, trigger: input.trigger, byRule: counts.byRule, exact: counts.exact, suggested: counts.suggested, fxSkipped, suppressed, durationMs: deps.now().getTime() - startedAt.getTime() },
+      { code: 'books_check_run', runId: run.id, organizationId: organization.id, trigger: run.trigger, byRule: counts.byRule, exact: counts.exact, suggested: counts.suggested, fxSkipped, suppressed, durationMs: deps.now().getTime() - started.getTime() },
       'books check ran',
     );
-    return { run: finished ?? run, created: true };
+    return finished ?? run;
   } catch (err) {
     await deps.store.booksCheck.failRun(run.id, deps.now()).catch(() => undefined);
     deps.logger.error({ code: 'books_check_failed', runId: run.id, organizationId: organization.id, err: err instanceof Error ? err.name : 'error' }, 'books check failed');
     throw err;
   }
+}
+
+/** An on-demand run: begin it and check now (the route's 201), or hand back the one already going (202). */
+export async function startRun(deps: BooksCheckRunDeps, organization: Organization, input: StartRunInput): Promise<{ run: BooksCheckRunRecord; created: boolean }> {
+  const begun = await beginRun(deps, organization, input);
+  if (!begun.created) return begun;
+  return { run: await executeRun(deps, organization, begun.run), created: true };
 }

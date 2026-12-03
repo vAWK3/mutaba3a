@@ -138,6 +138,13 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
+  'pilot-end-d30': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d14': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d7': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-d1': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-end': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'pilot-end-grace-over': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

@@ -268,6 +268,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     accountantNotices: { on: mailWanted(user.mailPrefs, 'accountantNotices') },
     periodNotices: { on: mailWanted(user.mailPrefs, 'periodNotices') },
     dailyCheckin: { on: mailWanted(user.mailPrefs, 'dailyCheckin') },
+    pilotEnd: { on: mailWanted(user.mailPrefs, 'pilotEnd') },
   });
 
   app.openapi(

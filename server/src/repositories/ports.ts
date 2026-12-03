@@ -1982,9 +1982,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -2976,6 +2976,18 @@ export interface PilotEndNoticeInput {
   at: Date;
 }
 
+/**
+ * MUT-1104 (epic MUT-1101, ADR-388): a creator with a pilot grant that ends in the pilot-end window, with all their
+ * pilot grants (a cohort, not ACCOUNTANT; revoked and ended ones included) so the job can tell an extension from a revoke.
+ */
+export interface PilotEndCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  displayName: string;
+  grants: EntitlementGrantRecord[];
+}
+
 /** MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial's two dates. */
 export interface PaidTrialRecord {
   offeredAt: Date | null;
@@ -3239,6 +3251,11 @@ export interface BillingRepository {
    * ForeignKeyViolation on an unknown user or grant.
    */
   recordPilotEndNotice(input: PilotEndNoticeInput): Promise<{ notice: PilotEndNoticeRecord; changed: boolean }>;
+  /**
+   * MUT-1104: ACTIVE people (not closing their account) with a pilot grant whose expiry is in (endsAfter, endsUpTo], each with
+   * all their pilot grants, oldest expiry first. The pilot-end job's and the operator list's candidates.
+   */
+  pilotEndCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<PilotEndCandidate[]>;
   /** MUT-1102: every notice to these people, oldest first (the jobs' "already sent", the operator's "stage reached"). */
   pilotEndNoticesOf(userIds: readonly string[]): Promise<PilotEndNoticeRecord[]>;
   /**
@@ -3415,6 +3432,8 @@ export interface EmailRepository {
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
   pruneDeliveries(before: Date): Promise<number>;
+  /** MUT-1104: send-log rows created in [since, until] other than FAILED, the count the global cap uses (the pilot-end job's headroom). */
+  countDeliveries(window: { since: Date; until: Date }): Promise<number>;
 }
 
 // ---- MUT-333: the hard delete of a closed account (ADR-188) ----------------------------------------------------
@@ -5756,6 +5775,8 @@ export interface ReceiptReadState {
   source?: ReceiptSource;
   /** MUT-1073: the forwarded email it was filed from; null for an upload. */
   inboundEmailId?: string | null;
+  /** MUT-1094: deleted by the books check; its file is kept until then (Undo). Never on the wire. */
+  purgeAfter?: Date | null;
 }
 
 /** MUT-1073 (epic MUT-1067): how a receipt arrived. */
@@ -7877,6 +7898,26 @@ export interface BooksCheckFindingRecord {
   fixAllId: string | null;
 }
 
+/** MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step). */
+export type BooksCheckUndoStep =
+  | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
+  | { op: 'restoreReceipt'; receiptId: string; version: number }
+  | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
+  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> };
+
+export interface BooksCheckFixAllRecord {
+  id: string;
+  runId: string;
+  organizationId: string;
+  appliedByUserId: string | null;
+  appliedAt: Date;
+  undoneAt: Date | null;
+  findingIds: string[];
+}
+
+/** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
+export type CheckWrite<T = { version: number }> = ({ kind: 'done' } & T) | { kind: 'stale' } | { kind: 'not_found' };
+
 export interface StartBooksCheckRunInput {
   organizationId: string;
   trigger: RunTrigger;
@@ -7910,6 +7951,57 @@ export interface BooksCheckRepository {
   newestRun(organizationId: string): Promise<BooksCheckRunRecord | null>;
   /** OPEN findings of the newest DONE run that name any of these receipts (the receipts' `checks`). */
   openFindingsForReceipts(organizationId: string, receiptIds: readonly string[]): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: one run by id, on any profile (the job acts for no principal). */
+  getRun(runId: string): Promise<BooksCheckRunRecord | null>;
+  /** MUT-1061: every finding a run stored, whatever its status since (a batch's summary). */
+  findingsOfRun(organizationId: string, runId: string): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: the run an upload batch has, if any. */
+  runForBatch(organizationId: string, uploadBatchId: string): Promise<BooksCheckRunRecord | null>;
+  /**
+   * MUT-1061: an upload batch's live READY receipts and how many are still being read (`readStatus` or `aiReadStatus`
+   * PENDING) or ended FAILED. Ids sorted.
+   */
+  batchReceipts(organizationId: string, uploadBatchId: string): Promise<{ receiptIds: string[]; pending: number; failed: number }>;
+  /**
+   * MUT-1061: batches whose reads have all ended and that have no run yet: at least `minSize` live READY receipts with
+   * the same upload batch, the newest created at or after `since`, none PENDING. At most `limit`, oldest first. The
+   * sweep's way to close a batch a missed trigger left open.
+   */
+  settledBatchesWithoutRun(since: Date, minSize: number, limit: number): Promise<Array<{ organizationId: string; uploadBatchId: string }>>;
+
+  // ---- MUT-1094: apply, dismiss, Fix all, Undo ----
+  getFinding(organizationId: string, id: string): Promise<BooksCheckFindingRecord | null>;
+  /** The current versions of these live receipts and expenses (a deleted or missing one is absent), for the fingerprint. */
+  versionsOf(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[]): Promise<Array<{ id: string; version: number }>>;
+  /** OPEN → APPLIED with its undo steps (and its Fix all); false when it was no longer OPEN. */
+  markApplied(id: string, change: { at: Date; userId: string; inverse: BooksCheckUndoStep[]; fixAllId?: string | null }): Promise<boolean>;
+  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE. False when the finding was not in `from`. */
+  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED', to: 'STALE' | 'DISMISSED' | 'UNDONE'): Promise<boolean>;
+  /** Upsert the profile's dismissal of a subject at this fingerprint. */
+  dismiss(organizationId: string, subjectKey: string, dataFingerprint: string, userId: string, at: Date): Promise<void>;
+  /** The undo steps an applied finding stored (null before an apply). */
+  inverseOf(id: string): Promise<BooksCheckUndoStep[] | null>;
+  createFixAll(input: { runId: string; organizationId: string; userId: string; at: Date; findingIds: string[] }): Promise<BooksCheckFixAllRecord>;
+  getFixAll(organizationId: string, id: string): Promise<BooksCheckFixAllRecord | null>;
+  /** Sets `undoneAt` once; false when already undone. */
+  markFixAllUndone(id: string, at: Date): Promise<boolean>;
+  /** A receipt deleted by the books check: `deletedAt`, `purgeAfter` and version + 1, only at `expectedVersion`. */
+  deleteReceipt(organizationId: string, receiptId: string, expectedVersion: number, at: Date, purgeAfter: Date): Promise<CheckWrite>;
+  /** Undo of that: a deleted receipt whose file is still kept (`purgeAfter > at`) comes back, version + 1. */
+  restoreReceipt(organizationId: string, receiptId: string, expectedVersion: number, at: Date): Promise<CheckWrite | { kind: 'gone' }>;
+  /** Undo of a file: a FILED receipt on `expenseId` goes back To review, version + 1. */
+  unfileReceipt(organizationId: string, receiptId: string, expenseId: string, expectedVersion: number): Promise<CheckWrite>;
+  /**
+   * An extra expense the books check deleted: soft-deleted, version + 1, and its READY receipts back To review (each
+   * version + 1), only at `expectedVersion` and never one a bill posted (`posted`).
+   */
+  deleteExpense(organizationId: string, expenseId: string, expectedVersion: number, at: Date): Promise<CheckWrite<{ version: number; receipts: Array<{ id: string; version: number }> }> | { kind: 'posted' }>;
+  /** Undo of that: the expense comes back (version + 1) and the receipts it lost file onto it again while unchanged. */
+  restoreExpense(organizationId: string, expenseId: string, expectedVersion: number, receipts: ReadonlyArray<{ id: string; version: number }>, at: Date): Promise<CheckWrite>;
+  /** The daily prune: receipts whose kept file may go now. */
+  receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
+  /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */
+  markReceiptPurged(id: string): Promise<void>;
 }
 
 // ---- MUT-1073 (epic MUT-1067, ADR-390): receipts by email, the intake ----

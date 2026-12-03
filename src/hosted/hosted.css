@@ -2891,6 +2891,24 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-email-strip-close:hover { color: var(--text); }
 .hp-email-strip-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
+/* MUT-995 (epic MUT-989): Employees, the employee drawer and its checklist. Tokens only; logical properties for right to left. */
+.hp-emp-parts { margin-block-end: var(--space-4); }
+.hp-emp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hp-emp-group { margin-block-end: var(--space-5); }
+.hp-emp-group h3 { font-size: var(--text-label); font-weight: var(--weight-semibold); margin: 0 0 var(--space-2); }
+.hp-emp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-emp-item { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); display: grid; gap: var(--space-1); }
+.hp-emp-item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-emp-item-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-emp-by { color: var(--muted); }
+.hp-emp-chip { flex: none; font-size: var(--text-micro); font-weight: var(--weight-medium); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); }
+.hp-emp-chip--pending { color: var(--warning); }
+.hp-emp-chip--uploaded, .hp-emp-chip--confirmed { background: var(--success-subtle, var(--accent-subtle)); color: var(--success, var(--accent-text)); }
+.hp-emp-chip--refused { color: var(--error); }
+.hp-emp-link { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-5); }
+.hp-emp-link-state { margin: 0; color: var(--muted); }
+.hp-emp-empty { color: var(--muted); }
+
 /* MUT-1099: the Owners section's invitation form, closed rows and the receiver's take-over card (layout A, in place). */
 .hp-owner-invite { display: grid; gap: var(--space-2); }
 .hp-owner-row-actions { display: flex; gap: var(--space-1); flex: none; }

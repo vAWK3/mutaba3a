@@ -13,6 +13,7 @@ import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
 import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
 import { INBOUND_JOB_PATH, InlineInboundDispatcher, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
@@ -300,7 +301,16 @@ const app = createApp({
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
-  booksCheck: config.BOOKS_CHECK ? { fx: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS } } : null,
+  // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
+  booksCheck: config.BOOKS_CHECK
+    ? {
+        fx: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: BOOKS_CHECK_JOB_PATH, idField: 'runId' })
+            : null,
+      }
+    : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
@@ -341,6 +351,7 @@ const app = createApp({
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },
+  pilotEndMail: { mailCap: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE }, budget: config.PILOT_END_MAIL_DAILY_BUDGET, headroom: config.PILOT_END_MAIL_HEADROOM },
   retryWindowDays: config.BILLING_RETRY_WINDOW_DAYS,
   monthlySummaryDailySends: config.MONTHLY_SUMMARY_DAILY_SENDS,
   passwordHasher: createArgon2Hasher({

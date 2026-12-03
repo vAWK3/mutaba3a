@@ -1,5 +1,5 @@
 {
-  "version": "2.27.0",
+  "version": "2.29.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -426,6 +426,52 @@
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." }
       }
     },
+    "pilot_end_mail_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1109 (epic MUT-1101, ADR-388): the portal opened from a pilot-end mail or the operator's WhatsApp link (`?pilot_mail=<stage>`). The server sends no events (ADR-090), so mails sent are counted from the notices the job writes, shown in Operator › Pilot ending. Once per page view. `cohort` is the operator-set slug, never personal.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_recap_viewed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1109: the pilot recap (transactions, allocation numbers, time saved) came into view while GET /v1/billing returns `pilot` or `pilotEnded`. Once per opening.",
+      "properties": {
+        "place": { "type": "enum", "values": ["banner", "panel", "phone"], "description": "Where: the Home line, the Billing panel, or the phone." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_checkout_started": {
+      "emitters": ["portal"],
+      "description": "MUT-1109: a pilot tester pressed Continue to payment in Billing's Subscribe step. Never amounts. The plain `billing_checkout_started` still fires with it.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "Which plan the Checkout is for." },
+        "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
+        "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_converted": {
+      "emitters": ["portal"],
+      "description": "MUT-1109: the Checkout's return confirmed the tester's plan is active. Once per account, on the portal that sees the confirmation.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan now active." },
+        "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
+        "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "pilot_dropped_to_starter": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1109: the first client open after the pilot's grace ended without a paid plan. Once per account across devices (the server keeps the first-seen instant). Carries only the cohort.",
+      "properties": {
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
     "guide_opened": {
       "emitters": ["portal"],
       "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). Once per opening; a re-render is not an opening.",
@@ -590,6 +636,48 @@
     "receipt_email_onboarding_dismissed": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077: the first-run card was dismissed with its close."
+    },
+    "payroll_employee_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999 (epic MUT-989): an employee was added (the server answered 201). Never the name, the ID number or the profile."
+    },
+    "payroll_employee_ended": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an employee was given an end date (the server answered 200). Never the name, the date or the profile."
+    },
+    "payroll_document_uploaded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: a checklist document was uploaded and completed (the server answered 200). Never the item, the file name or the employee.",
+      "properties": {
+        "by": { "type": "enum", "values": ["owner", "accountant", "link"], "description": "Who uploaded it: the owner, the accountant, or the employee through their upload link." }
+      }
+    },
+    "payroll_link_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was made for an employee (the server answered 201). Never the link or the employee."
+    },
+    "payroll_link_revoked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-995 / MUT-999: an upload link was revoked (the server answered 204). Never the employee."
+    },
+    "payroll_payslip_uploaded": {
+      "emitters": ["portal"],
+      "description": "MUT-996 / MUT-997: the accountant filed a payslip (the server answered 200). Never the month, the employee or the file.",
+      "properties": {
+        "mode": { "type": "enum", "values": ["single", "bulk"], "description": "One file chosen for one employee, or one of a bulk upload." }
+      }
+    },
+    "payroll_bulk_confirmed": {
+      "emitters": ["portal"],
+      "description": "MUT-997: a bulk payslip upload was saved. Buckets only, never a count, an ID number or a file.",
+      "properties": {
+        "files_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "twenty_one_plus"], "description": "How many files were saved." },
+        "unmatched_bucket": { "type": "enum", "values": ["none", "one_to_five", "six_plus"], "description": "How many files were left unmatched." }
+      }
+    },
+    "payroll_payslip_shared": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-999: the owner shared a payslip file from the phone's share sheet. Never the month, the employee or the file."
     },
     "books_check_run": {
       "emitters": ["portal", "ios", "android"],
