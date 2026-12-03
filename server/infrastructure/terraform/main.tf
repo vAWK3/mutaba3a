@@ -63,6 +63,8 @@ locals {
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
+  # MUT-1104 (ADR-388): the daily pilot-end mails need mail, Stripe (the per-tester offer and the Subscribe step) and PILOT_END.
+  pilot_end_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.pilot_end
   # MUT-525: the launch-offer renewal notices need mail and Stripe; they announce a price, not the lapse gate.
   renewal_mail_enabled = var.mailer == "resend" && var.stripe_enabled
   # MUT-533: the hourly failed-card mails need mail and Stripe (its open invoices decide who is mailed).
@@ -1326,6 +1328,39 @@ resource "google_cloud_scheduler_job" "trial_mail" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/trial-mail"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1104 (ADR-388, plan T9): the daily pilot-end mails (30, 14, 7 and 1 days before the end, the last day, and when the
+# 7-day grace runs out). At 09:30 Jerusalem time, before the 10:00 jobs, so it takes its share of the daily mail cap first
+# (its own budget and headroom, PILOT_END_MAIL_*). Only with mail, Stripe and PILOT_END on. Each stage is mailed once per
+# person (pilot_end_notices), so retries and a missed day are safe; the run stops itself at about 200 s.
+resource "google_cloud_scheduler_job" "pilot_end" {
+  count = local.pilot_end_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-pilot-end${local.suffix}"
+  region           = var.region
+  description      = "Daily pilot-end mails (MUT-1104)."
+  schedule         = "30 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  # MUT-487 (R2, D3): paused in the new project until the cutover, and on the old one once it forwards.
+  paused = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/pilot-end"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

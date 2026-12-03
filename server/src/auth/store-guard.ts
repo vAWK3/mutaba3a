@@ -602,6 +602,7 @@ export const STORE_ACCESS: StoreAccess = {
     // (MUT-1108), all on the unguarded store.
     recordPilotEndNotice: 'operator',
     pilotEndNoticesOf: 'operator',
+    pilotEndCandidates: 'operator',
     // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
     pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
@@ -627,7 +628,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's

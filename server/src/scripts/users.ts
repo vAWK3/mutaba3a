@@ -60,7 +60,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
+const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -99,6 +99,7 @@ const USAGE = [
   '  billing-status   --email <email> | --user-id <uuid>   (their Stripe mirror, and each profile with and without grants)',
   '  billing-uncovered  (MUT-361: profiles the lapse gate holds read-only or locked, with their active people; run before turning BILLING_GATE on)',
   '  billing-trial-mail [--dry-run]   (MUT-419: npm run billing:trial-mail; the daily job does the same)',
+  '  billing-pilot-end-mail [--dry-run]   (MUT-1104: npm run billing:pilot-end-mail; the daily job does the same)',
   '  billing-renewal-mail [--dry-run] (MUT-525: npm run billing:renewal-mail; the daily job does the same)',
   '  billing-card-failed-mail [--dry-run] (MUT-533: npm run billing:card-failed-mail; the hourly job does the same)',
   '  billing-comeback-mail [--dry-run] (MUT-534: npm run billing:comeback-mail; the daily job does the same)',
@@ -496,6 +497,17 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
     for (const r of rows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  ${r.stage}  ${r.email}`);
     const k = s.skipped;
     const skipped = `skipped ${k.paying} paying, ${k.covered} covered, ${k.otherProfiles} with other profiles, ${k.suppressed} suppressed, ${k.gateOff} gate off.`;
+    if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
+    out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
+  },
+  // MUT-1104: today's pilot-end mails, or (--dry-run) who they would mail and why the others are skipped.
+  'billing-pilot-end-mail': async ({ client, flag, out }) => {
+    const dryRun = flag('dry-run');
+    type Row = { email: string; role: string; stage: string | null; action: 'send' | 'skip'; skip: string | null; outcome: string | null };
+    type Summary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: Record<string, number> };
+    const { summary: s, rows } = await client.call<{ summary: Summary; rows: Row[] }>('POST', '/admin/v1/billing/pilot-end', { dryRun });
+    for (const r of rows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  ${r.stage ?? '-'}  ${r.role}  ${r.email}`);
+    const skipped = `skipped ${Object.entries(s.skipped).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}.`;
     if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
     out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
   },

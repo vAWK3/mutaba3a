@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-04 — Operator › Pilot ending (MUT-1108, ADR-388 §25) and the pilot-end funnel contract (MUT-1109, contract 2.26.0, ADR-388 §26-27) — TESTED (unit; QA spec written, not run)
+- MUT-1108: `GET /v1/operator/pilot-ending`, `billing/pilot-ending.ts`, portal `/operator/pilot-ending` (tab, `OperatorPilotEndingPage`, ar/en), QA `portal-selfservice.operator.pilot-ending` (the QA API now runs with `PILOT_END=true`).
+- MUT-1109: `docs/analytics/events.json` 2.26.0 (five events, closed `cohort` list), taxonomy test pinned, `PilotEndEvent` and `pilotCohortOf` in `portalAnalytics.ts`. Fire sites: MUT-1106/1107. PostHog funnel: after the first events.
+- Tests: `routes-operator-pilot-ending.test.ts`, `OperatorPilotEndingPage.test.tsx`, `analytics-taxonomy.test.ts`, `pilotCohort.test.ts`.
+
+## 2026-12-04 — Pilot-end mail series (MUT-1104, MUT-837, API 1.282.0-mut1104, ADR-388 §19-24) — TESTED (server; dark behind PILOT_END)
+**Why:** a pilot grant ended silently; testers and their co-owners hear at 30, 14, 7 and 1 days, on the last day and when the 7-day grace ends (epic MUT-1101).
+- Server: `billing/pilot-end-job.ts` (`runPilotEnd`), `routes/pilot-end-mail.ts` (`POST /jobs/v1/billing/pilot-end`, `POST /admin/v1/billing/pilot-end {dryRun}`), `npm run billing:pilot-end-mail [-- --dry-run]`; templates `pilot-end-d30|d14|d7|d1|end|grace-over` (ar/en/he, `email/templates/pilot-end-copy.ts`, cap-exempt, look entries); mail category `pilotEnd` (`pilot-end` List-Unsubscribe and mail-off page; stops only this series); store `billing.pilotEndCandidates`, `email.countDeliveries`; config `PILOT_END_MAIL_DAILY_BUDGET` (30), `PILOT_END_MAIL_HEADROOM` (20).
+- Infra: Terraform `google_cloud_scheduler_job.pilot_end` (09:30 Asia/Jerusalem; mail + Stripe + `pilot_end`), `tests/pilot_end_mail.tftest.hcl`; DEPLOYMENT §6f, before-release item, pilot-runbook §1.13.
+- Portal: `/mail-off?mail=pilot-end` (MailOffPage, `hosted.mailPrefs.kind.pilotEnd` ar/en; Hebrew follows MUT-1033).
+- Tests: `billing/__tests__/pilot-end-job.test.ts`, `email/__tests__/pilot-end-templates.test.ts`, templates/mailer/he suites, `MailOffPage.test.tsx`.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.

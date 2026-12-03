@@ -179,6 +179,14 @@ const envSchema = z.object({
    */
   PILOT_END: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1104 (ADR-388, plan T9): the pilot-end mail run's own budget inside MAIL_DAILY_CAP, which every mail shares: at most this
+   * many mails per run, and the run stops early when the global window's room (daily cap less the security reserve less what
+   * was sent in the last 24 hours) falls under PILOT_END_MAIL_HEADROOM, so sign-up and recovery mail keep room. Unsent
+   * mails go the next day (the latest stage due is what a person gets).
+   */
+  PILOT_END_MAIL_DAILY_BUDGET: z.coerce.number().int().min(1).max(10_000).default(30),
+  PILOT_END_MAIL_HEADROOM: z.coerce.number().int().min(0).max(10_000).default(20),
+  /**
    * MUT-737 (ADR-289): open sign-up. Only exactly "true" turns it on: every verified self-service sign-up the domain
    * screen lets through opens ACTIVE on Starter (no operator review, no review digest); the domain class is kept as a
    * risk signal on the `user.signed_up` audit entry. Refused without STARTER_PLAN (a free 14-day trial for any webmail

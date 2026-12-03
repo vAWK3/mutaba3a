@@ -42,7 +42,25 @@ function harness(overrides: Partial<MailerOptions> = {}) {
 }
 
 const LINK = 'https://portal.example.test/setup#tok';
+const PILOT_END_VARS = {
+  role: 'creator' as const,
+  managerName: null,
+  plan: 'business' as const,
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://portal.example.test/?billing=true&pilot_mail=d7',
+  offLink: 'https://portal.example.test/mail-off?mail=pilot-end#tok',
+};
 const vars = {
+  'pilot-end-d30': PILOT_END_VARS,
+  'pilot-end-d14': PILOT_END_VARS,
+  'pilot-end-d7': PILOT_END_VARS,
+  'pilot-end-d1': PILOT_END_VARS,
+  'pilot-end-end': PILOT_END_VARS,
+  'pilot-end-grace-over': PILOT_END_VARS,
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
   'reset-password': { link: LINK, validHours: 1 },

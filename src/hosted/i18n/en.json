@@ -2288,7 +2288,36 @@
         "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
-        "partners": "Partners"
+        "partners": "Partners",
+        "pilotEnding": "Pilot ending"
+      },
+      "pilotEnding": {
+        "listLabel": "Pilots ending",
+        "empty": "No pilots end in the next 30 days",
+        "daysLeft": "{count} days left",
+        "graceLeft": "Grace · {count} days left",
+        "paid": "Paid",
+        "mail": "Mailed: {stage}",
+        "pending": {
+          "capped": "mail waits",
+          "failed": "mail failed"
+        },
+        "plan": {
+          "solo": "Solo",
+          "business": "Business",
+          "firm": "Firm"
+        },
+        "transactions": "transactions",
+        "allocations": "allocation numbers",
+        "hours": "about {count} hours",
+        "minutes": "about {count} minutes",
+        "noRecap": "Nothing recorded",
+        "lastSignIn": "Last sign-in {time}",
+        "neverSignedIn": "Never signed in",
+        "coOwners": "Co-owners",
+        "whatsapp": "WhatsApp",
+        "copy": "Copy message",
+        "copied": "Copied"
       },
       "signups": {
         "listLabel": "Signups waiting for review",
@@ -5126,7 +5155,8 @@
         "accountantNotices": "Accountant notices",
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
-        "dailyCheckin": "Daily check-in"
+        "dailyCheckin": "Daily check-in",
+        "pilotEnd": "Pilot ending"
       },
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",

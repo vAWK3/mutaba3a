@@ -70,6 +70,7 @@
     "billing:status": "tsx src/scripts/users.ts billing-status",
     "billing:uncovered": "tsx src/scripts/users.ts billing-uncovered",
     "billing:trial-mail": "tsx src/scripts/users.ts billing-trial-mail",
+    "billing:pilot-end-mail": "tsx src/scripts/users.ts billing-pilot-end-mail",
     "billing:renewal-mail": "tsx src/scripts/users.ts billing-renewal-mail",
     "billing:card-failed-mail": "tsx src/scripts/users.ts billing-card-failed-mail",
     "billing:comeback-mail": "tsx src/scripts/users.ts billing-comeback-mail",

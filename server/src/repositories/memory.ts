@@ -6249,6 +6249,7 @@ export class MemoryLedgerStore implements LedgerStore {
     finishDelivery: async (id, outcome) => {
       for (const row of this.emailDeliveries.values()) if (row.id === id) row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
     },
+    countDeliveries: async ({ since, until }) => [...this.emailDeliveries.values()].filter((row) => row.status !== 'FAILED' && row.createdAt >= since && row.createdAt <= until).length,
     pruneDeliveries: async (before) => {
       let removed = 0;
       for (const [key, row] of this.emailDeliveries) {
@@ -6835,6 +6836,18 @@ export class MemoryLedgerStore implements LedgerStore {
           return person && person.status === 'ACTIVE' && !person.closure && inWindow ? [{ userId, email: person.email, locale: person.locale, trialStartedAt }] : [];
         })
         .sort((a, b) => a.trialStartedAt.getTime() - b.trialStartedAt.getTime() || a.userId.localeCompare(b.userId)),
+    pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
+      const pilotGrants = (userId: string) => [...this.grants.values()].filter((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT');
+      const userIds = new Set([...this.grants.values()].filter((g) => g.userId !== null && g.cohort !== null && g.tier !== 'ACCOUNTANT' && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo).map((g) => g.userId!));
+      return [...userIds]
+        .flatMap((userId) => {
+          const person = this.people.get(userId);
+          return person && person.status === 'ACTIVE' && !person.closure
+            ? [{ userId, email: person.email, locale: person.locale, displayName: person.displayName, grants: pilotGrants(userId).map((g) => ({ ...g })) }]
+            : [];
+        })
+        .sort((a, b) => Math.min(...a.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) - Math.min(...b.grants.map((g) => g.expiresAt?.getTime() ?? Infinity)) || a.userId.localeCompare(b.userId));
+    },
     offerRenewalCandidates: async ({ endsAfter, endsUpTo }) =>
       [...this.billingSubs.values()]
         .flatMap((sub) => {

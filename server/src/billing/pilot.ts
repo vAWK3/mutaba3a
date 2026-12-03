@@ -111,7 +111,7 @@ function endOf(g: Pick<GrantFact, 'expiresAt' | 'revokedAt'>): Date | null {
 }
 
 /** A profile-plan subscription that covers now (active, trialing or past due, not stale, not paused). */
-function payingNow(subscriptions: readonly SubscriptionFact[], now: Date): boolean {
+export function payingNow(subscriptions: readonly SubscriptionFact[], now: Date): boolean {
   return profilePlanSubscriptions(subscriptions).some((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now));
 }
 

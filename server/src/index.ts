@@ -339,6 +339,7 @@ const app = createApp({
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },
+  pilotEndMail: { mailCap: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE }, budget: config.PILOT_END_MAIL_DAILY_BUDGET, headroom: config.PILOT_END_MAIL_HEADROOM },
   retryWindowDays: config.BILLING_RETRY_WINDOW_DAYS,
   monthlySummaryDailySends: config.MONTHLY_SUMMARY_DAILY_SENDS,
   passwordHasher: createArgon2Hasher({

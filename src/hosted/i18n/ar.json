@@ -2444,7 +2444,36 @@
         "firmsCount": "المكاتب · {count}",
         "you": "إعداداتك",
         "usage": "الاستخدام",
-        "partners": "الشركاء"
+        "partners": "الشركاء",
+        "pilotEnding": "تجارب تنتهي"
+      },
+      "pilotEnding": {
+        "listLabel": "تجارب تنتهي",
+        "empty": "لا تجارب تنتهي خلال 30 يومًا",
+        "daysLeft": "بقي {count} أيام",
+        "graceLeft": "فترة السماح · بقي {count} أيام",
+        "paid": "مدفوع",
+        "mail": "أُرسل: {stage}",
+        "pending": {
+          "capped": "الرسالة بانتظار الإرسال",
+          "failed": "فشل إرسال الرسالة"
+        },
+        "plan": {
+          "solo": "مستقل",
+          "business": "تجاري",
+          "firm": "مؤسسة"
+        },
+        "transactions": "حركة",
+        "allocations": "رقم تخصيص",
+        "hours": "نحو {count} ساعة",
+        "minutes": "نحو {count} دقيقة",
+        "noRecap": "لا شيء مسجّل",
+        "lastSignIn": "آخر دخول {time}",
+        "neverSignedIn": "لم يدخل بعد",
+        "coOwners": "الشركاء",
+        "whatsapp": "واتساب",
+        "copy": "نسخ الرسالة",
+        "copied": "نُسخت"
       },
       "signups": {
         "listLabel": "طلبات تسجيل بانتظار المراجعة",
@@ -5563,7 +5592,8 @@
         "accountantNotices": "إشعارات المحاسب",
         "periodNotices": "الفترات",
         "monthlySummary": "الملخّص الشهري",
-        "dailyCheckin": "سؤال آخر اليوم"
+        "dailyCheckin": "سؤال آخر اليوم",
+        "pilotEnd": "نهاية التجربة"
       },
       "unsubscribed": "أُلغي من البريد",
       "turnBackOn": "أعِد تشغيله",

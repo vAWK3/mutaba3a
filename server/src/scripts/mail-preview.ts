@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isPlainAddress, isUnownedDomain, TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../email/ports.js';
+import { isPlainAddress, isUnownedDomain, TEMPLATE_IDS, type MailTemplateId, type PilotEndMailVars, type TemplateVars } from '../email/ports.js';
 import { BRAND_NAME, renderMail } from '../email/templates/index.js';
 import { MAIL_ART_PATH } from '../email/templates/look.js';
 import { createResendTransport } from '../email/transports/resend.js';
@@ -25,6 +25,19 @@ import type { UserLocale } from '../repositories/ports.js';
 const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 const SAMPLE_LINK = 'https://app.example.com/setup#sample-token';
 const SAMPLE_SIGN_IN = 'https://app.example.com/sign-in';
+const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMailVars => ({
+  role: 'creator',
+  managerName: null,
+  plan: 'business',
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://app.example.com/?billing=true&pilot_mail=d7&step=subscribe',
+  offLink: 'https://app.example.com/mail-off?mail=pilot-end#sample',
+  ...overrides,
+});
 const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: SAMPLE_LINK, validHours: 24 },
   'account-exists': { signInLink: SAMPLE_SIGN_IN, recoverLink: 'https://app.example.com/recover' },
@@ -58,6 +71,12 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/verify-sender#t=sample`, hours: 72 },
+  'pilot-end-d30': PILOT_END_SAMPLE({ offer: null }),
+  'pilot-end-d14': PILOT_END_SAMPLE({ offer: null }),
+  'pilot-end-d7': PILOT_END_SAMPLE(),
+  'pilot-end-d1': PILOT_END_SAMPLE(),
+  'pilot-end-end': PILOT_END_SAMPLE(),
+  'pilot-end-grace-over': PILOT_END_SAMPLE({ offer: null }),
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },

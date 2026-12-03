@@ -1083,6 +1083,51 @@ export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, ro
 
 export const TrialMailRequestSchema = z.object({ dryRun: z.boolean() }).strict().openapi('TrialMailRequest');
 
+// ---- MUT-1104: the pilot-end mail series' run ----------------------------------
+
+const PilotEndSkipEnum = z.enum(['flag-off', 'paid', 'revoked', 'covered', 'not-in-stage', 'already-sent', 'one-per-day', 'topic-off', 'suppressed', 'budget', 'headroom']);
+export const PilotEndMailSummarySchema = z
+  .object({
+    dryRun: z.boolean(),
+    checked: z.number().int().openapi({ description: 'Creators with a pilot ending in the window' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int(),
+    notSent: z.number().int().openapi({ description: 'Due but not sent: capped, provider failure, refused or suppressed' }),
+    skipped: z.object({
+      'flag-off': z.number().int().openapi({ description: 'PILOT_END is off: the run mails nothing' }),
+      paid: z.number().int(),
+      revoked: z.number().int(),
+      covered: z.number().int(),
+      'not-in-stage': z.number().int(),
+      'already-sent': z.number().int(),
+      'one-per-day': z.number().int(),
+      'topic-off': z.number().int(),
+      suppressed: z.number().int(),
+      budget: z.number().int().openapi({ description: 'Over the run’s own budget (PILOT_END_MAIL_DAILY_BUDGET): tomorrow' }),
+      headroom: z.number().int().openapi({ description: 'The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow' }),
+    }),
+    incomplete: z.boolean(),
+  })
+  .openapi('PilotEndMailSummary');
+
+export const PilotEndMailRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    creatorUserId: z.string().uuid(),
+    email: z.string(),
+    locale: z.enum(['en', 'ar', 'he']),
+    role: z.enum(['creator', 'co-owner']),
+    grantId: z.string(),
+    stage: z.enum(['d30', 'd14', 'd7', 'd1', 'end', 'grace_over']).nullable(),
+    action: z.enum(['send', 'skip']),
+    skip: PilotEndSkipEnum.nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable(),
+  })
+  .openapi('PilotEndMailRow');
+
+export const PilotEndMailRunSchema = z.object({ summary: PilotEndMailSummarySchema, rows: z.array(PilotEndMailRowSchema) }).openapi('PilotEndMailRun');
+
 /** MUT-525 (DD8): the daily launch-offer renewal notice's counts. */
 export const RenewalMailSummarySchema = z
   .object({
@@ -1250,8 +1295,8 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin']);
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
@@ -6890,6 +6935,34 @@ const UsageDayQuery = (name: string) =>
     .openapi({ param: { name, in: 'query' }, description: 'YYYY-MM-DD, an Asia/Jerusalem day; both ends inclusive. Default: the last 7 days.' });
 
 export const OperatorUsageRoutesQuerySchema = z.object({ from: UsageDayQuery('from'), to: UsageDayQuery('to') });
+
+// ---- MUT-1108: Operator › Pilot ending ----------------------------------------------
+
+export const OperatorPilotEndingRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    email: z.string(),
+    displayName: z.string(),
+    locale: z.enum(['en', 'ar', 'he']),
+    cohort: z.string(),
+    plan: z.enum(['solo', 'business', 'firm']),
+    state: z.enum(['running', 'grace']),
+    endsAt: z.string().datetime(),
+    graceEndsAt: z.string().datetime(),
+    daysLeft: z.number().int().openapi({ description: 'Running: local days to the last day (0 on it). Grace: grace days left, counting today.' }),
+    stage: z.string().openapi({ description: 'd30, d14, d7, d1, end or grace' }),
+    mailReached: z.enum(['d30', 'd14', 'd7', 'd1', 'end', 'grace_over']).nullable().openapi({ description: 'The latest stage mailed to them' }),
+    mailPending: z.enum(['capped', 'failed']).nullable().openapi({ description: 'The mail for the current stage did not go and waits for the next run' }),
+    paid: z.boolean(),
+    recap: z.object({ transactions: z.number().int(), allocationNumbers: z.number().int(), minutesSaved: z.number().int() }).nullable(),
+    lastSignInAt: z.string().datetime().nullable(),
+    coOwners: z.array(z.object({ userId: z.string().uuid(), displayName: z.string(), email: z.string() })),
+    phone: z.string().nullable(),
+    whatsapp: z.string().nullable().openapi({ description: 'wa.me link with the message, only when the phone is international' }),
+    message: z.string().openapi({ description: 'The short message in the tester’s language' }),
+  })
+  .openapi('OperatorPilotEndingRow');
+export const OperatorPilotEndingSchema = z.object({ items: z.array(OperatorPilotEndingRowSchema) }).openapi('OperatorPilotEnding');
 
 export const OperatorUsageRoutesSchema = z
   .object({

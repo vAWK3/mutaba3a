@@ -73,6 +73,7 @@ import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
+import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -663,6 +664,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
   });
 
+  /** MUT-1108 (epic MUT-1101): the testers whose pilot ends within 30 days or is in its grace, with the recap and a WhatsApp draft. */
+  const operatorPilotEndingRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/pilot-ending',
+    component: () => <OperatorPage>{() => <OperatorPilotEndingPage />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -691,6 +700,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
+      operatorPilotEndingRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

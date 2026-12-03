@@ -160,6 +160,8 @@ async function main() {
       // Every test sends its own X-Forwarded-For (qa.config.mjs clientIpHeader), so the per-IP budgets don't add up.
       TRUSTED_PROXY_HOPS: '1',
       MAILER: 'memory',
+      // MUT-1104/MUT-1108 (ADR-388): the pilot's end (grace, stages, the mail series, Operator › Pilot ending). A revoke still ends a pilot at once, so the pilot flows' end scenario is unchanged.
+      PILOT_END: 'true',
       SELF_SIGNUP_ENABLED: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       SIGNUP_RESPONSE_FLOOR_MS: '100',
