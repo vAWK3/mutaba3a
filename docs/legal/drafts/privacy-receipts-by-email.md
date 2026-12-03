@@ -1,6 +1,6 @@
-# Privacy policy: receipts by email (DRAFT, needs Basel's approval)
+# Privacy policy: receipts by email (APPROVED by Basel 2026-12-03, Cloudflare named)
 
-MUT-1079, epic MUT-1067. Drafted for Basel's approval and legal review together with the other privacy drafts. **Not approved, not in force and not in the live policy.** It must be approved and live before stage 2 of the launch (MUT-1080). Review the Arabic and Hebrew with the English; the policy's own translation files stay the source of truth once it is accepted.
+MUT-1079, epic MUT-1067. Drafted for Basel's approval and legal review together with the other privacy drafts. **Approved. English and Arabic are in the live policy (`landing.privacyPolicy.receiptsByEmail`, MUT-1079). The Hebrew below waits for legal Hebrew text support (MUT-686 D10: Hebrew readers get the English policy).** It must be approved and live before stage 2 of the launch (MUT-1080). Review the Arabic and Hebrew with the English; the policy's own translation files stay the source of truth once it is accepted.
 
 Where it goes: the policy's section on what we collect and keep, after the paragraph on receipts you upload, and the list of service providers.
 
