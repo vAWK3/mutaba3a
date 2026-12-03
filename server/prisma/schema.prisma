@@ -3970,6 +3970,8 @@ model SecurityIncident {
 
   @@index([closedAt, openedAt])
   @@map("security_incidents")
+}
+
 /// MUT-992 (ADR-396): a checklist item's state. Pending → Uploaded → Confirmed, or Not applicable.
 enum EmployeeDocumentStatus {
   PENDING
