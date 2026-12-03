@@ -972,6 +972,16 @@ export const api = {
   userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
   /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
   answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
+  /** MUT-604 (MUT-603): the profile's rhythm, current and previous period, counts, accountant state and soft asks. */
+  periodStatus: (profileId: string, signal?: AbortSignal) => request<Schemas['PeriodStatusResponse']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/period-status`, { signal }),
+  /** MUT-604: the owner says how often the accountant wants the records; 409 SET_BY_ACCOUNTANT when the accountant chose it. */
+  setReportingRhythm: (profileId: string, body: Schemas['SetReportingRhythmRequest']) => request<Schemas['ReportingRhythm']>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/reporting-rhythm`, { body }),
+  /** MUT-604: a profile's soft ask (`rhythm`, `inviteAccountant`): Later hides it 30 days (at most 3), Save/Not sure end it. */
+  answerProfilePrompt: (profileId: string, key: 'rhythm' | 'inviteAccountant', answer: 'later' | 'accept' | 'stop') =>
+    request<Schemas['PromptState']>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/prompts/${key}/answer`, { body: { answer } }),
+  /** MUT-604: the person's reminder kinds, best time and days off (mirrors the phone). */
+  reminderPrefs: (signal?: AbortSignal) => request<Schemas['ReminderPrefs']>('GET', '/v1/me/reminders', { signal }),
+  updateReminderPrefs: (body: Schemas['UpdateReminderPrefsRequest']) => request<Schemas['ReminderPrefs']>('PUT', '/v1/me/reminders', { body }),
   /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
   mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
