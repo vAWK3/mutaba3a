@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-03 — Help content: the invoice documents cluster (MUT-696, epic MUT-690) — UNTESTED in a browser
+- **What:** six explainers in `src/content/help/pages/` (ar/en/he): `which-document-when`, `tax-invoice`, `tax-invoice-receipt`, `receipt`, `credit-note`, `payment-request`. Only documents the issuing code offers (TAX_INVOICE, TAX_INVOICE_RECEIPT, RECEIPT, CREDIT_NOTE, PAYMENT_REQUEST); behaviour taken from the portal's own strings (exempt dealers issue receipts and payment requests only; credit notes cap at the original and request no number; a receipt can't exceed what is owed). Arabic credit note is إشعار دائن (MUT-694 §2). The how-to is the published guide `issue-first-invoice` (MUT-678), reached from the topic list and `tax-invoice`.
+- **Status:** all `draft` (no recorded review); citesRule true so they cannot publish without one. No amount appears on these pages.
+- **QA:** `web-built.help.documents-cluster` + spec; checks: `node --test scripts/prerender/__tests__/help.test.mjs`, `release-qa lint`.
+
 ## 2026-12-03 — Help content: the allocation number cluster (MUT-695, epic MUT-690) — UNTESTED in a browser
 - **What:** `src/content/help/pages/allocation-number-when-required.json` (ar/en/he; the 5,000 threshold only in a dated-rule block, "as of 2026-12-03, per the Tax Authority"); `related` of the three allocation pages points at the published guide `tax-authority` (the old slug `connect-tax-authority` did not exist); Hebrew company number is ח״פ (glossary rule), not חברה. The how-to is the published guide `tax-authority` (MUT-678).
 - **Status:** all pages stay `draft` (no recorded review in `reviews.json`; the accountant review is MUT-698's process). They are built only in the QA build (`VITE_HELP_DRAFTS=1`).

@@ -272,7 +272,7 @@ test('the documents cluster: which document, a document page, the how-to, Englis
   await step('Open the how-to for the first invoice from the topic list', async () => {
     await page.locator('.help-rail a[href$="/help/issue-first-invoice"]').click();
     await expect(page).toHaveURL(/\/help\/issue-first-invoice$/);
-    await expect(page.locator('[data-part="help-howto"] ol li').first()).toBeVisible();
+    await expect(page.locator('[data-part="help-howto"] .help-steps li').first()).toBeVisible();
     await page.goBack();
   });
   await step('Switch the credit note page to English, then to Hebrew', async () => {
