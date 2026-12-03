@@ -128,6 +128,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/operator/provisioned-accounts': 'open',
   // MUT-735 (ADR-281): Operator › Usage, the same rule.
   'GET /v1/operator/usage/overview': 'open',
+  // MUT-1108: Operator › Pilot ending, a read behind the operator gate.
+  'GET /v1/operator/pilot-ending': 'open',
   'GET /v1/operator/usage/people': 'open',
   'GET /v1/operator/accounts/:userId/usage': 'open',
   'GET /v1/operator/usage/routes': 'open',

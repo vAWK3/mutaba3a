@@ -237,6 +237,25 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotEndNoticesOf([])).toEqual([]);
     });
 
+    it('MUT-1104: pilotEndCandidates lists active people with a pilot grant ending in the window, with all their pilot grants', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: later } = await store.users.create(userInput());
+      const { user: accountant } = await store.users.create(userInput());
+      const base = { organizationId: null, tier: 'BUSINESS' as const, reason: 'pilot', grantedBy: 'admin', at: at(1), audit: [] };
+      const ending = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, expiresAt: at(20), cohort: 'dec-2026' });
+      const older = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, expiresAt: at(5), cohort: 'dec-2026' });
+      await store.billing.revokeGrant(older.id, at(2), []);
+      await store.billing.createGrant({ id: randomUUID(), userId: later.id, ...base, expiresAt: at(90), cohort: 'dec-2026' });
+      await store.billing.createGrant({ id: randomUUID(), userId: accountant.id, ...base, tier: 'ACCOUNTANT', expiresAt: at(20) });
+      const found = (await store.billing.pilotEndCandidates({ endsAfter: at(10), endsUpTo: at(30) })).filter((c) => [user.id, later.id, accountant.id].includes(c.userId));
+      expect(found.map((c) => c.userId)).toEqual([user.id]);
+      expect(found[0]).toMatchObject({ email: user.email, locale: user.locale, displayName: user.displayName });
+      expect(found[0]!.grants.map((g) => g.id).sort()).toEqual([ending.id, older.id].sort());
+      await store.users.setStatus(user.id, 'DISABLED', at(3));
+      expect((await store.billing.pilotEndCandidates({ endsAfter: at(10), endsUpTo: at(30) })).some((c) => c.userId === user.id)).toBe(false);
+    });
+
     it('MUT-1102: a notice for an unknown person or grant is refused', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

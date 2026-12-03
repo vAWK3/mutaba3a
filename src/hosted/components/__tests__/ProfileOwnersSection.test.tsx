@@ -52,14 +52,14 @@ afterEach(() => {
 });
 
 describe('Owners section (MUT-373)', () => {
-  it('lists owners creator-first with You and Created, then firm features below it (DR1, DR9)', async () => {
+  it('lists owners main-owner-first with You and Main owner, then firm features below it (DR1, DR9)', async () => {
     portal([created, builtIn]);
     const dialog = await screen.findByRole('dialog', { name: 'Sader & Haddad' });
     const section = within(dialog).getByRole('region', { name: 'Owners' });
     const rows = within(section).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Nour Haddad');
     expect(rows[0]).toHaveTextContent('You');
-    expect(rows[0]).toHaveTextContent('Created this profile');
+    expect(rows[0]).toHaveTextContent('Main owner');
     expect(rows[1]).toHaveTextContent('Lina Saleh');
     const firm = within(dialog).getByRole('region', { name: 'Use this profile for a firm' });
     expect(section.compareDocumentPosition(firm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -208,7 +208,7 @@ describe('Owners section (MUT-373)', () => {
 
   it.each([
     ['the network fails', () => Promise.reject(new TypeError('network down')), /Can't reach MTB3A/],
-    ['the creator tries to leave', () => fail(409, 'CONFLICT', { reason: 'CREATOR_CANNOT_LEAVE' }), /can't leave a profile you created/],
+    ['the creator tries to leave', () => fail(409, 'CONFLICT', { reason: 'CREATOR_CANNOT_LEAVE' }), /main owner. Hand it over to a co-owner first/],
   ] as const)('keeps the leave confirm open with a banner, Save still hidden, when %s', async (_label, answer, banner) => {
     const { user, router } = portal([coOwned, builtIn], { [`DELETE /v1/profiles/${STUDIO}/owners/${ME}`]: answer as Handler }, `/p/${STUDIO}?editProfile=${STUDIO}`);
     const dialog = await screen.findByRole('dialog', { name: 'Sader & Haddad' });
@@ -312,5 +312,153 @@ describe('Lost access (MUT-373 DR3)', () => {
     portal([builtIn], {}, `/p/${STUDIO}`);
     expect(await screen.findByText("This profile isn't available")).toBeInTheDocument();
     expect(screen.queryByText(/You no longer have access/)).toBeNull();
+  });
+});
+
+/**
+ * MUT-1099 (layout A, MUT-1098, MUT-834 Q2 = B): with OWNER_INVITES on (`ownerInvites` an array), the main owner invites
+ * in place, cancels and dismisses, and hands over; the receiver takes over from a card at the top.
+ */
+const OMAR = 'e1111111-1111-4111-8111-111111111111';
+const INVITE = 'f1111111-1111-4111-8111-111111111111';
+const HANDOVER = 'a2222222-2222-4222-8222-222222222222';
+const ENDS = '2026-12-17T09:00:00.000Z';
+const pendingInvite = { id: INVITE, email: 'reem@studio.ps', kind: 'CO_OWNER' as const, state: 'pending' as const, invitedAt: '2026-12-03T09:00:00.000Z', expiresAt: ENDS, targetUserId: null };
+const withInvites = (p: HostedProfile, ownerInvites: HostedProfile['ownerInvites'], ownerLimit = 3): HostedProfile => ({ ...p, ownerInvites, ownerLimit });
+const posts = (calls: { method: string; url: URL }[], path: string) => calls.filter((c) => c.method === 'POST' && c.url.pathname === path);
+
+describe('Owners section with invitations (MUT-1099)', () => {
+  it('shows Invite a partner to the main owner, sends it, and the pending row appears (AC1, AC2)', async () => {
+    let current = withInvites(created, []);
+    const { user, api, setProfiles } = portal([current, builtIn], {
+      [`POST /v1/profiles/${STUDIO}/owner-invites`]: () => {
+        current = withInvites(created, [pendingInvite]);
+        setProfiles([current, builtIn]);
+        return ok(pendingInvite, 201);
+      },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Sader & Haddad' });
+    const section = within(dialog).getByRole('region', { name: 'Owners' });
+    expect(within(section).queryByRole('link', { name: 'write to us' })).toBeNull();
+    await user.click(within(section).getByRole('button', { name: 'Invite a partner' }));
+    const field = within(section).getByLabelText("Partner's email");
+    expect(within(section).getByRole('button', { name: 'Send invitation' })).toBeDisabled();
+    await user.type(field, 'reem@studio.ps');
+    await user.click(within(section).getByRole('button', { name: 'Send invitation' }));
+    await waitFor(() => expect(posts(api.calls, `/v1/profiles/${STUDIO}/owner-invites`)).toHaveLength(1));
+    expect(await screen.findByText('Invitation sent to reem@studio.ps')).toBeInTheDocument();
+    const row = await within(section).findByText('reem@studio.ps');
+    expect(row.closest('li')).toHaveTextContent('Pending · ends December 17');
+  });
+
+  it('shows the refusal under the field (ALREADY_INVITED) and keeps the address', async () => {
+    const { user } = portal([withInvites(created, []), builtIn], {
+      [`POST /v1/profiles/${STUDIO}/owner-invites`]: () => fail(409, 'CONFLICT', { reason: 'ALREADY_INVITED' }),
+    });
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    await user.click(within(section).getByRole('button', { name: 'Invite a partner' }));
+    await user.type(within(section).getByLabelText("Partner's email"), 'reem@studio.ps');
+    await user.click(within(section).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(section).findByRole('alert')).toHaveTextContent('This address already has an invitation.');
+    expect(within(section).getByLabelText("Partner's email")).toHaveValue('reem@studio.ps');
+  });
+
+  it('shows "3 of 3 owners" instead of Invite when the seats are taken, pending ones included (AC1)', async () => {
+    portal([withInvites(created, [pendingInvite]), builtIn]);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    expect(within(section).getByText('3 of 3 owners')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Invite a partner' })).toBeNull();
+  });
+
+  it('cancels a pending invitation after an in-place confirm (AC3)', async () => {
+    const { user, api } = portal([withInvites(created, [pendingInvite]), builtIn], {
+      [`DELETE /v1/profiles/${STUDIO}/owner-invites/${INVITE}`]: () => ok({ result: 'cancelled' }),
+    });
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    await user.click(within(section).getByRole('button', { name: 'Cancel the invitation to reem@studio.ps' }));
+    const confirm = within(section).getByRole('group', { name: 'Cancel the invitation to reem@studio.ps?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel invitation' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.method === 'DELETE' && c.url.pathname.endsWith(INVITE))).toHaveLength(1));
+    expect(await screen.findByText('Invitation cancelled')).toBeInTheDocument();
+  });
+
+  it('shows declined and ended rows muted with Invite again and Dismiss, to the main owner only (AC3)', async () => {
+    const declined = { ...pendingInvite, state: 'declined' as const };
+    const ended = { ...pendingInvite, id: OMAR, email: 'omar@studio.ps', state: 'ended' as const };
+    portal([withInvites(created, [declined, ended]), builtIn]);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    expect(within(section).getByText('Declined')).toBeInTheDocument();
+    expect(within(section).getByText('Ended December 17')).toBeInTheDocument();
+    expect(within(section).getAllByRole('button', { name: 'Invite again' })).toHaveLength(2);
+    expect(within(section).getByRole('button', { name: 'Dismiss reem@studio.ps' })).toBeInTheDocument();
+  });
+
+  it('shows pending rows read-only to a co-owner, and no Invite or Hand over (AC1, AC3)', async () => {
+    portal([withInvites(coOwned, [pendingInvite, { ...pendingInvite, id: OMAR, state: 'declined' as const }]), builtIn]);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    expect(within(section).getByText('reem@studio.ps')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /Cancel the invitation/ })).toBeNull();
+    expect(within(section).queryByText('Declined')).toBeNull();
+    expect(within(section).queryByRole('button', { name: 'Invite a partner' })).toBeNull();
+    expect(within(section).queryByRole('button', { name: 'Hand over' })).toBeNull();
+    expect(within(section).getByRole('button', { name: 'Leave Sader & Haddad' })).toBeInTheDocument();
+  });
+
+  it('hands over to the only co-owner: named directly, two facts, then the waiting row with Cancel request (AC6, Q2 = B)', async () => {
+    const waiting = { id: HANDOVER, email: `${LINA.slice(0, 4)}@studio.ps`, kind: 'HANDOVER' as const, state: 'pending' as const, invitedAt: pendingInvite.invitedAt, expiresAt: ENDS, targetUserId: LINA };
+    const { user, api, setProfiles } = portal([withInvites(created, []), builtIn], {
+      [`POST /v1/profiles/${STUDIO}/handover`]: () => {
+        setProfiles([withInvites(created, [waiting]), builtIn]);
+        return ok(waiting, 201);
+      },
+    });
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    await user.click(within(section).getByRole('button', { name: 'Hand over' }));
+    const confirm = within(section).getByRole('group', { name: 'Hand over Sader & Haddad to Lina Saleh?' });
+    expect(confirm).toHaveTextContent('Lina Saleh becomes the main owner. Billing moves to Lina Saleh.');
+    await user.click(within(confirm).getByRole('button', { name: 'Hand over to Lina Saleh' }));
+    await waitFor(() => expect(posts(api.calls, `/v1/profiles/${STUDIO}/handover`)).toHaveLength(1));
+    expect(posts(api.calls, `/v1/profiles/${STUDIO}/handover`)[0]!.body).toEqual({ toUserId: LINA });
+    expect(await within(section).findByText('Handover to Lina Saleh · Waiting · ends December 17')).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Hand over' })).toBeNull();
+  });
+
+  it('asks whom first with two co-owners (AC6)', async () => {
+    const three = withInvites(profile({ ...base, owners: [owner(ME, 'Nour Haddad', true), owner(LINA, 'Lina Saleh', false), owner(OMAR, 'Omar Khalil', false)] }), []);
+    const { user } = portal([three, builtIn]);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    await user.click(within(section).getByRole('button', { name: 'Hand over' }));
+    const choose = within(section).getByRole('group', { name: 'To whom?' });
+    await user.click(within(choose).getByRole('button', { name: 'Omar Khalil' }));
+    expect(within(section).getByRole('group', { name: 'Hand over Sader & Haddad to Omar Khalil?' })).toBeInTheDocument();
+  });
+
+  it('shows the receiver a Take over card; PLAN_LIMIT keeps it with the plan line and Plans (AC6)', async () => {
+    const asked = withInvites(coOwned, [{ id: HANDOVER, email: 'nour@firm.ps', kind: 'HANDOVER' as const, state: 'pending' as const, invitedAt: pendingInvite.invitedAt, expiresAt: ENDS, targetUserId: ME }]);
+    const current = [asked, builtIn];
+    const api = stubApi({
+      'GET /v1/me': () => ok({ ...me(current), handoverOffers: [{ inviteId: HANDOVER, profileId: STUDIO, profileName: 'Sader & Haddad', fromName: 'Basel Sader', fromEmail: 'basel@studio.ps', expiresAt: ENDS }] }),
+      ...emptyProfileRoutes(),
+      'GET /v1/expense-categories': () => ok([]),
+      'GET /v1/expenses': () => ok({ items: [], nextCursor: null }),
+      [`POST /v1/owner-invites/${HANDOVER}/accept-handover`]: () => fail(409, 'PLAN_LIMIT', { limit: 'businesses', plan: 'starter', nextPlan: 'solo', cap: 1, used: 1 }),
+    });
+    const { user } = renderPortal(`/p/${ORG_B}?editProfile=${STUDIO}`);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    const card = within(section).getByRole('group', { name: 'Basel Sader asks you to take over Sader & Haddad' });
+    expect(card).toHaveTextContent('Billing moves to you.');
+    await user.click(within(card).getByRole('button', { name: 'Take over' }));
+    await waitFor(() => expect(posts(api.calls, `/v1/owner-invites/${HANDOVER}/accept-handover`)).toHaveLength(1));
+    expect(await within(card).findByText(/Your plan has room for 1 businesses\./)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Plans' })).toBeInTheDocument();
+  });
+
+  it('shows nothing new while the server has invitations off (AC10): the write-to-us line stays', async () => {
+    portal([created, builtIn]);
+    const section = within(await screen.findByRole('dialog', { name: 'Sader & Haddad' })).getByRole('region', { name: 'Owners' });
+    expect(within(section).queryByRole('button', { name: 'Invite a partner' })).toBeNull();
+    expect(within(section).queryByRole('button', { name: 'Hand over' })).toBeNull();
+    expect(within(section).getByRole('link', { name: 'write to us' })).toBeInTheDocument();
   });
 });

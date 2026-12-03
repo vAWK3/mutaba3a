@@ -15,6 +15,7 @@ import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
+import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -1402,6 +1403,9 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
   private readonly planLimitRows: CachedRows;
 
+  /** MUT-1060 (ADR-432): books-check runs, findings and dismissals. */
+  readonly booksCheck = prismaBooksCheck(() => this.prisma);
+
   /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
   readonly fxDaily: FxDailyRateRepository = {
     get: async (date, base, quote) => {
@@ -2216,6 +2220,7 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.issuedDocumentOriginal.createMany({ data: [{ documentId, organizationId, copyIndex: pdf.copyIndex, bytes: Buffer.from(pdf.bytes), sha256: pdf.sha256, createdAt: at }], skipDuplicates: true });
       return this.issuing.getOriginalPdf(organizationId, documentId);
     },
+    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
     inRange: async (organizationId, from, to) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, documentDate: { gte: from, lte: to } },
@@ -5688,6 +5693,21 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return people.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, trialStartedAt: p.trialStartedAt! }));
     },
+    pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
+      const ending = await this.prisma.entitlementGrant.findMany({
+        where: { cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, userId: { not: null }, expiresAt: { gt: endsAfter, lte: endsUpTo }, user: { is: { status: 'ACTIVE', deleteAfter: null } } },
+        select: { userId: true },
+        distinct: ['userId'],
+      });
+      if (ending.length === 0) return [];
+      const people = await this.prisma.user.findMany({
+        where: { id: { in: ending.map((g) => g.userId!) } },
+        select: { id: true, email: true, locale: true, displayName: true, entitlementGrants: { where: { cohort: { not: null }, tier: { not: 'ACCOUNTANT' } }, orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }] } },
+      });
+      return people
+        .map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, displayName: p.displayName, grants: p.entitlementGrants }))
+        .sort((a, b) => (a.grants[0]?.expiresAt?.getTime() ?? 0) - (b.grants[0]?.expiresAt?.getTime() ?? 0) || a.userId.localeCompare(b.userId));
+    },
     offerRenewalCandidates: async ({ endsAfter, endsUpTo }) => {
       const subs = await this.prisma.billingSubscription.findMany({
         where: {
@@ -6261,6 +6281,7 @@ export class PrismaLedgerStore implements LedgerStore {
             : { status: outcome.uncertain ? 'UNCERTAIN' : 'FAILED', error: outcome.error.slice(0, 200), finishedAt: outcome.at },
       });
     },
+    countDeliveries: async ({ since, until }) => this.prisma.emailDelivery.count({ where: { createdAt: { gte: since, lte: until }, status: { not: 'FAILED' } } }),
     pruneDeliveries: async (before) => (await this.prisma.emailDelivery.deleteMany({ where: { createdAt: { lt: before } } })).count,
   };
 

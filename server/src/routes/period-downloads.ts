@@ -3,10 +3,14 @@ import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import type { Context } from 'hono';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { requireScope, sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
+import { hasScope } from '../auth/scopes.js';
+import { profileWriterOf } from '../auth/writability.js';
 import { periodDownloadStoreGuard } from '../auth/store-guard.js';
 import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { pullStream } from '../http/pull-stream.js';
+import { invoicingOn } from '../issuing/invoicing-on.js';
+import { documentNumberLabel } from '../issuing/labels.js';
 import type { Logger } from '../logger.js';
 import {
   PERIOD_DOWNLOAD_POLICY,
@@ -15,7 +19,9 @@ import {
   XLSX_MIME,
   ZIP_MIME,
   buildReport,
+  collectIssued,
   collectRows,
+  documentsZip,
   contentDisposition,
   downloadFilename,
   downloadUnavailable,
@@ -28,11 +34,14 @@ import {
   safeReturnTo,
   verifyTicket,
   type DownloadLimits,
+  type IssuedLine,
+  type IssuedPdfFile,
   type TicketClaims,
 } from '../period-pack/index.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { LedgerStore, Organization } from '../repositories/ports.js';
+import type { IssuedDocumentRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PeriodDownloadStreamRequestSchema, PeriodDownloadTicketQuerySchema, PeriodDownloadTicketSchema } from '../schemas.js';
+import { issuingProfileOf, renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 
 /**
@@ -42,7 +51,8 @@ import { PERSON_OR_MALAFAT } from './security.js';
  *                                      the estimate, the cap checked up front, and a 120-second ticket
  *   POST /v1/share-links/download-ticket  the same for a share link's visitor (routes/share-links.ts)
  *   POST /v1/period-downloads/stream   public: the ticket (and a link's viewer token) in a JSON or form body; access
- *                                      checked again, then the Excel report (Content-Length) or the receipts zip (chunked)
+ *                                      checked again, then the Excel report (Content-Length) or a zip (chunked):
+ *                                      the receipts, or (MUT-1170) the documents: receipts plus issued documents
  *
  * The stream runs under a read-only store guard for every kind (D13 of MUT-559's layers); its audit row goes through
  * the base store. A download is a read: it never lazy-posts (D15). Tokens travel in bodies only.
@@ -77,6 +87,8 @@ export interface PeriodDownloadRouteOptions {
   /** MUT-565 (ACCOUNTANT_PLAN): the stream re-check applies the plan's client-books cap. Absent = off. */
   accountantPlan?: AccountantPlanConfig;
   shareLinks: boolean;
+  /** MUT-1170: the issued documents' renderer and signer (hosted only); null where there is none (no copies then). */
+  issuedPdf?: IssuedPdf | null;
   logger: Pick<Logger, 'error' | 'info'>;
 }
 
@@ -103,7 +115,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       path: '/v1/period-downloads/ticket',
       tags: ['Your data'],
       summary: 'Start a period download: its size, and a ticket for the stream',
-      description: `MUT-314 (ADR-248). Whole calendar months (\`from\`…\`to\`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. \`type=report\` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); \`type=receipts\` the receipt files, named by Ref, with index.csv. Over ${PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour} starts an hour: 429. Over the report's row cap or the zip's byte cap: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.`,
+      description: `MUT-314 (ADR-248). Whole calendar months (\`from\`…\`to\`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. \`type=report\` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); \`type=receipts\` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) \`type=documents\`: one zip with \`receipts/\` (what the receipts zip holds), \`issued/\` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; \`issued/\` only for someone who can read the profile's issued documents, and \`estimate.issued\` counts them (0 otherwise). Over ${PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour} starts an hour: 429. Over the row cap, the zip's byte cap or (documents) ${PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments} issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read'), requireScope('payments:read'), requireScope('attachments:read')] as const,
       request: { query: PeriodDownloadTicketQuerySchema },
@@ -134,6 +146,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         lang: query.lang ?? auth.user.locale,
         now,
         limits: services.limits,
+        issuedReadable: await issuedReadable(c),
       });
       return c.json(minted, 200);
     },
@@ -185,6 +198,67 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     },
   );
 
+  /**
+   * MUT-1170: whether this session may read the profile's issued documents: the issuing routes' own gate (issuing on
+   * for the profile, not Malafat's, not delegated) and the issuing:read scope they require.
+   */
+  async function issuedReadable(c: Context<AppEnv>): Promise<boolean> {
+    if (!hasScope(sessionAuth(c).scopes, 'issuing:read')) return false;
+    try {
+      await issuingProfileOf(store, c, false);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'NOT_FOUND') return false;
+      throw error;
+    }
+  }
+
+  /**
+   * MUT-1170: at stream time the issued documents are read again only for a ticket whose minter could read them, minted by
+   * a session (never a link or a delegated grant), on a profile that still issues and that Malafat doesn't write.
+   */
+  async function issuedStillReadable(c: Context<AppEnv>, claims: TicketClaims, organization: Organization): Promise<boolean> {
+    if (claims.type !== 'documents' || claims.iss !== true || claims.kind === 'link' || claims.gid) return false;
+    if (!(await invoicingOn(baseStore, organization, c.get('invoicingForAll')))) return false;
+    return (await profileWriterOf(baseStore, organization.id)) !== 'MALAFAT';
+  }
+
+  /**
+   * MUT-1170 (ADR-277's archive rule): the signed original as kept, else a copy (העתק) rendered and signed for the zip,
+   * one at a time. After one signing failure no more are tried (an outage would stall every document): the rest without
+   * an original are listed missing. Without a signer, the same.
+   */
+  function issuedFiles(c: Context<AppEnv>, organization: Organization, issued: readonly IssuedLine[]): (line: IssuedLine) => Promise<IssuedPdfFile | null> {
+    const byId = new Map(issued.map((l) => [l.document.id, l.document]));
+    let signing = Boolean(options.issuedPdf?.sign);
+    let cancellations: Promise<Map<string, number | null>> | null = null;
+    const cancelledAs = async (doc: IssuedDocumentRecord): Promise<number | null> => {
+      if (doc.docType !== 'PAYMENT_REQUEST') return null;
+      cancellations ??= store.issuing
+        .paymentRequestFacts(
+          organization.id,
+          issued.filter((l) => l.document.docType === 'PAYMENT_REQUEST').map((l) => l.document.id),
+        )
+        .then((facts) => new Map([...facts].map(([id, f]) => [id, f.cancellation?.number ?? null] as const)));
+      return (await cancellations).get(doc.id) ?? null;
+    };
+    return async ({ document: doc }) => {
+      const original = await store.issuing.getOriginalPdf(organization.id, doc.id);
+      if (original) return { bytes: original.bytes, print: 'original' };
+      const pdf = options.issuedPdf;
+      if (!signing || !pdf?.sign) return null;
+      const credited = doc.originalId ? (byId.get(doc.originalId) ?? (await store.issuing.getById(organization.id, doc.originalId))) : null;
+      const rendered = await renderIssuedWithLogo(store, pdf, pdf.render, doc, { mark: 'COPY', originalNumber: credited ? documentNumberLabel(credited.docType, credited.number) : null, cancelledAs: await cancelledAs(doc) });
+      try {
+        return { bytes: await pdf.sign(doc, rendered, c.get('now')()), print: 'copy' };
+      } catch (error) {
+        signing = false;
+        pdf.signingFailed?.({ organizationId: organization.id, documentId: doc.id, error });
+        return null;
+      }
+    };
+  }
+
   async function stream(c: Context<AppEnv>, body: { ticket: string; viewerToken?: string | undefined }): Promise<Response> {
     const now = c.get('now')();
     const claims = verifyTicket(settings.pepper, body.ticket, now);
@@ -193,7 +267,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     // Before any read: nothing below may write, whoever asked.
     c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
     const { organization, shareLinkId } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
-    if (claims.type === 'receipts' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+    if (claims.type !== 'report' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
     const release = services.slots.tryAcquire();
     if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
     try {
@@ -206,7 +280,8 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
 
   async function respond(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, shareLinkId: string | null, release: () => void): Promise<Response> {
     const range = { from: claims.from, to: claims.to };
-    const rows = await collectRows(store, organization, range, new Date(claims.asOf), claims.lang, { scope: claims.type === 'report' ? 'report' : 'receipts', forLink: claims.kind === 'link', invoicingForAll: c.get('invoicingForAll') });
+    const rows = await collectRows(store, organization, range, new Date(claims.asOf), claims.lang, { scope: claims.type, forLink: claims.kind === 'link', invoicingForAll: c.get('invoicingForAll') });
+    const issued = (await issuedStillReadable(c, claims, organization)) ? await collectIssued(store, organization.id, range, new Date(claims.asOf), claims.lang) : [];
     const requestId = c.get('requestId');
     const receiptFiles = rows.expenses.reduce((n, line) => n + line.receipts.length, 0);
     await baseStore.audit.append({
@@ -222,7 +297,8 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         from: claims.from,
         to: claims.to,
         rows: rows.expenses.length + rows.income.length,
-        ...(claims.type === 'receipts' && { receiptFiles }),
+        ...(claims.type !== 'report' && { receiptFiles }),
+        ...(claims.type === 'documents' && { issuedFiles: issued.length }),
         ...(shareLinkId && { shareLinkId }),
       },
       requestId,
@@ -236,11 +312,19 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       c.header('Content-Length', String(bytes.byteLength));
       return c.body(bytes as Uint8Array<ArrayBuffer>, 200);
     }
-    const zip = receiptsZip(rows, {
-      storage: options.storage!,
-      scanning: options.scanning !== false,
-      onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'period download: receipts missing from the bucket'),
-    });
+    const zip =
+      claims.type === 'documents'
+        ? documentsZip(rows, issued, {
+            storage: options.storage!,
+            scanning: options.scanning !== false,
+            issuedPdf: issuedFiles(c, organization, issued),
+            onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing: missing.receipts, missingIssued: missing.issued }, 'period download: files missing from the documents zip'),
+          })
+        : receiptsZip(rows, {
+            storage: options.storage!,
+            scanning: options.scanning !== false,
+            onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'period download: receipts missing from the bucket'),
+          });
     const stream = pullStream(zip, {
       onError: (error) => logger.error({ err: error, requestId }, 'period download failed mid-stream'),
       onCancel: () => logger.info({ requestId }, 'period download cancelled'),

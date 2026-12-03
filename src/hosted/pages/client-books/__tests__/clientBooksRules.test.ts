@@ -134,3 +134,13 @@ describe('the list', () => {
     expect(periodLabel('2026-10', '2026-10', 'ar')).toMatch(/2026/);
   });
 });
+
+describe('the Payroll part\'s search (MUT-996)', () => {
+  it('keeps the month and the employee only inside the payroll view, each checked', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(parseClientBookSearch({ view: 'payroll', month: '2026-11', employee: id })).toEqual({ view: 'payroll', month: '2026-11', employee: id });
+    expect(parseClientBookSearch({ view: 'payroll', employee: 'new' })).toEqual({ view: 'payroll', employee: 'new' });
+    expect(parseClientBookSearch({ view: 'payroll', month: '2026-13', employee: '../x' })).toEqual({ view: 'payroll' });
+    expect(parseClientBookSearch({ month: '2026-11', employee: id })).toEqual({});
+  });
+});

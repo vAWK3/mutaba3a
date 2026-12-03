@@ -74,6 +74,13 @@ export interface ReceiptReaderOptions {
   now: () => Date;
   /** MUT-1009: the AI fallback's phase (RECEIPT_AI). Absent or null: no AI read. */
   ai?: ReceiptAiReader | null;
+  /**
+   * MUT-1061 (BOOKS_CHECK): called once a receipt's read has ended (done, failed or skipped, the AI phase too, or no read
+   * was needed), so its upload batch's books check can start. Must not throw.
+   */
+  settled?: ((receiptId: string) => Promise<void>) | null;
+  /** MUT-1061: the sweep's last step (batches a missed trigger left open). Must not throw. */
+  afterSweep?: (() => Promise<unknown>) | null;
 }
 
 /**
@@ -114,6 +121,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   const { store, storage, ocr, dispatcher, logger, now } = options;
   const ai = options.ai ?? null;
   const receipts = store.expenseReceipts;
+  /** MUT-1061: a read that ended; `busy`, `none` and `retry` didn't. */
+  async function settle(receiptId: string, status: ReadJobStatus): Promise<void> {
+    if (options.settled && (status === 'done' || status === 'failed' || status === 'skipped')) await options.settled(receiptId);
+  }
 
   /** F5: a receipt whose uploader is gone never reads. MUT-659: every other uploader's does (no per-person grant). */
   async function decide(receipt: ExpenseReceiptRecord): Promise<ReceiptReadRequest | null> {
@@ -136,11 +147,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     // MUT-1009: nothing left for OCR to read (the phone's suggestion was complete) may still be the AI's: a phone OCR
     // total under the re-check threshold. The AI phase asks only for an opted-in uploader.
     if (receipt.readStatus === 'SKIPPED' && ai) {
-      await hashIfNeeded(receipt);
-      await ai.afterOcr(receipt);
+      const hashing = await hashIfNeeded(receipt);
+      // MUT-1061: no AI read asked for either: nothing more will be read of it (the hash job settles it when one runs).
+      if (!(await ai.afterOcr(receipt)) && !hashing) await settle(receipt.id, 'skipped');
       return;
     }
-    if (receipt.readStatus !== 'PENDING') await hashIfNeeded(receipt);
+    if (receipt.readStatus !== 'PENDING') {
+      // MUT-1061: no read is coming for it (SKIPPED at upload); the hash job settles it when one was asked for.
+      if (!(await hashIfNeeded(receipt))) await settle(receipt.id, 'skipped');
+    }
     if (receipt.readStatus !== 'PENDING' || (receipt.readLeaseUntil && receipt.readLeaseUntil >= at)) return;
     await enqueue(receipt.id, receipt.readAttempts ?? 0);
   }
@@ -150,12 +165,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * its content hash, in a job of its own; a receipt that will be read gets it from that read's one download. Best
    * effort and idempotent (the task name dedupes; a hash is stored once), so a failed ask only leaves the backfill.
    */
-  async function hashIfNeeded(receipt: ExpenseReceiptRecord): Promise<void> {
-    if (receipt.contentSha256 || receipt.deletedAt || receipt.status !== 'READY') return;
+  /** True when a hash job was asked for (it settles the receipt for its batch, MUT-1061). */
+  async function hashIfNeeded(receipt: ExpenseReceiptRecord): Promise<boolean> {
+    if (receipt.contentSha256 || receipt.deletedAt || receipt.status !== 'READY') return false;
     try {
       await dispatcher.enqueue(receipt.id, 0, 'hash');
+      return true;
     } catch {
       logger.warn({ receiptId: receipt.id, code: 'hash_enqueue_failed' }, 'receipt hash not queued; the backfill will');
+      return false;
     }
   }
 
@@ -276,8 +294,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * Part B of R10 #3: whatever escapes a read (the claim, a terminal write, the release) leaves as
    * `OcrReadError('store_failed')`, so the route's error handler logs and reports a fixed message with no `cause`.
    */
-  function readOne(receiptId: string): Promise<ReadJobStatus> {
-    return scrubbed('store_failed', () => readOneUnscrubbed(receiptId));
+  async function readOne(receiptId: string): Promise<ReadJobStatus> {
+    const status = await scrubbed('store_failed', () => readOneUnscrubbed(receiptId));
+    await settle(receiptId, status);
+    return status;
   }
 
   async function readOneUnscrubbed(receiptId: string): Promise<ReadJobStatus> {
@@ -333,15 +353,19 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       else summary.enqueueErrors += 1;
     }
     logger.info({ ...summary }, 'receipt read sweep');
-    if (!ai) return summary;
     // MUT-1009: the AI phase's waiting reads, in the same sweep.
-    const aiSummary = await ai.sweep();
+    const aiSummary = ai ? await ai.sweep() : { enqueued: 0, failed: 0, enqueueErrors: 0 };
+    // MUT-1061: then the batches whose reads have all ended (a give-up above may have closed one).
+    await options.afterSweep?.();
     return { enqueued: summary.enqueued + aiSummary.enqueued, failed: summary.failed + aiSummary.failed, enqueueErrors: summary.enqueueErrors + aiSummary.enqueueErrors };
   }
 
   /** MUT-1009: the AI phase; a leftover AI task where the fallback is off finds nothing to do. */
   async function readAi(receiptId: string): Promise<ReadJobStatus> {
-    return ai ? ai.readAi(receiptId) : 'none';
+    if (!ai) return 'none';
+    const status = await ai.readAi(receiptId);
+    await settle(receiptId, status);
+    return status;
   }
 
   /** MUT-1092: the hash-only job; any state of the receipt may be hashed (a filed one too), a gone one has nothing to hash. */
@@ -353,6 +377,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       if (!body) return 'none';
       await receipts.setContentHash(receipt.id, sha256Of(await bytesOf(body)));
       logger.info({ receiptId, status: 'done' }, 'receipt hashed');
+      // MUT-1061: a receipt no read was coming for is hashed here; its batch's copies check needs the hash.
+      await settle(receiptId, 'done');
       return 'done';
     });
   }

@@ -1,0 +1,38 @@
+app: portal
+area: payroll-guest
+title: "The employee's upload page (epic MUT-989)"
+tier: secondary
+# MUT-998 (epic MUT-989, pick A, 2026-12-03): the page an employee opens from their upload link, `/u#token`. Public, no
+# sign-in, Arabic by default. In-memory API (qa/support/guestUploadApi.ts).
+paths:
+  - src/hosted/pages/upload-link/**
+  - src/hosted/api/client.ts
+  - src/hosted/session/SessionBridge.tsx
+  - src/hosted/router.tsx
+  - server/src/payroll/guest.ts
+  - server/src/routes/upload-links.ts
+features:
+  - id: upload
+    title: An employee uploads every required item from a phone, one at a time, and sees Sent
+    tier: secondary
+    tickets: [MUT-998]
+    steps:
+      - Open the upload link at 375 px (opens in Arabic)
+      - Choose a file for the first item
+      - Take a photo for the next item
+      - Press Next on the optional item
+    expect:
+      - The page greets the first name and shows one item name at a time, required items first, items already done left out
+      - The fragment is stripped from the address at once and the token only goes in request bodies
+      - Each upload goes to the signed address and completes, then the next item follows
+      - After the last item the page says Sent
+      - Arabic is right to left with no horizontal overflow at 375 px
+  - id: dead-link
+    title: An expired, revoked or unknown link is one line
+    tier: secondary
+    tickets: [MUT-998]
+    steps:
+      - Open a link that no longer works in Arabic at 375 px, then in English
+    expect:
+      - One line says the link has expired, with nothing else on the page and no buttons
+      - No horizontal overflow at 375 px

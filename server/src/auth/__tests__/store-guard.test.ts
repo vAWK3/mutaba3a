@@ -137,6 +137,7 @@ describe('STORE_ACCESS', () => {
       'billing.offerRenewalCandidates',
       'billing.pastDueCandidates',
       // MUT-1102: the pilot-end notice log (the sweep, unguarded).
+      'billing.pilotEndCandidates',
       'billing.pilotEndNoticesOf',
       'billing.pruneStripeEvents',
       'billing.recordPilotEndNotice',
@@ -151,6 +152,10 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
+      // MUT-1061: the read sweep acts for no principal. MUT-1094: the daily prune of the files of deleted receipts.
+      'booksCheck.markReceiptPurged',
+      'booksCheck.receiptsDuePurge',
+      'booksCheck.settledBatchesWithoutRun',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
@@ -161,6 +166,7 @@ describe('STORE_ACCESS', () => {
       'dailyCheckin.sendsOf',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
+      'email.countDeliveries',
       'email.finishDelivery',
       'email.isSuppressed',
       'email.pruneDeliveries',

@@ -125,6 +125,17 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
 /** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, vendors; categories are open to every role since MUT-964) and moves out of the firm. */
 export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenses.moveToProfile',
+  // MUT-1094: the books check's fixes act on the firm's whole books (the routes refuse a submitter first).
+  'booksCheck.markApplied',
+  'booksCheck.setFindingStatus',
+  'booksCheck.dismiss',
+  'booksCheck.createFixAll',
+  'booksCheck.markFixAllUndone',
+  'booksCheck.deleteReceipt',
+  'booksCheck.restoreReceipt',
+  'booksCheck.unfileReceipt',
+  'booksCheck.deleteExpense',
+  'booksCheck.restoreExpense',
   'expenseGroups.create',
   'expenseGroups.update',
   'expenseGroups.softDelete',

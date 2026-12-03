@@ -994,7 +994,64 @@
         "removed": "הגישה של {name} ל-{profile} בוטלה",
         "left": "עזיבת {profile} בוצעה",
         "creatorCannotLeave": "לא ניתן לצאת מפרופיל שנוצר. לשם העברה, כתבו לנו.",
-        "notCreator": "הסרת בעלים אפשרית רק ליוצר הפרופיל."
+        "notCreator": "הסרת בעלים אפשרית רק ליוצר הפרופיל.",
+        "solo": "הפרופיל הזה בבעלותכם בלבד.",
+        "invite": "הזמנה לשותפות",
+        "emailLabel": "כתובת האימייל של השותף",
+        "send": "שליחת ההזמנה",
+        "sending": "שולח…",
+        "sent": "ההזמנה נשלחה אל {email}",
+        "pending": "ממתין לאישור · מסתיים {date}",
+        "seats": "{n} מתוך {limit} בעלים",
+        "cancel": "ביטול ההזמנה",
+        "cancelAria": "ביטול ההזמנה שנשלחה אל {email}",
+        "cancelTitle": "ביטול ההזמנה שנשלחה אל {email}?",
+        "keep": "השארה",
+        "cancelling": "הביטול מתבצע…",
+        "cancelled": "ההזמנה בוטלה",
+        "declinedRow": "ההזמנה נדחתה",
+        "endedRow": "הסתיימה ב-{date}",
+        "inviteAgain": "הזמנה חוזרת",
+        "dismiss": "הסתרה",
+        "dismissAria": "הסתרת {email}",
+        "errors": {
+          "email": "יש להזין אימייל תקין.",
+          "self": "זוהי הכתובת של החשבון הנוכחי.",
+          "addressRefused": "יש להזין את הכתובת האישית של השותף.",
+          "alreadyOwner": "{email} כבר בין בעלי הפרופיל.",
+          "alreadyInvited": "לכתובת הזו כבר יש הזמנה.",
+          "otherRole": "לאדם הזה כבר יש תפקיד אחר בפרופיל הזה.",
+          "disabled": "החשבון הזה מושבת.",
+          "seatTaken": "בפרופיל הזה כבר יש המספר המרבי של בעלים.",
+          "notMainOwner": "הפעולה זמינה לבעלים הראשי בלבד.",
+          "rateLimited": "יותר מדי ניסיונות. יש לנסות שוב מאוחר יותר.",
+          "generic": "משהו השתבש. יש לנסות שוב."
+        },
+        "handover": {
+          "action": "העברת בעלות",
+          "choose": "למי?",
+          "title": "להעביר את הבעלות על {profile} אל {name}?",
+          "fact1": "{name} יהיו הבעלים הראשיים.",
+          "fact2": "החיוב יועבר אל {name}.",
+          "confirm": "העברה אל {name}",
+          "waiting": "העברה אל {name} · ממתין לאישור · מסתיים {date}",
+          "cancel": "ביטול הבקשה",
+          "cancelTitle": "ביטול בקשת ההעברה?",
+          "cancelled": "הבקשה בוטלה",
+          "declined": "{name} דחו את העברת הבעלות",
+          "endsOnRemove": "בקשת ההעברה תסתיים."
+        },
+        "takeover": {
+          "title": "{name} מבקשים להעביר אליך את הבעלות על {profile}",
+          "fact": "החיוב יועבר אליך.",
+          "accept": "קבלת הבעלות",
+          "accepting": "הבעלות מתקבלת…",
+          "decline": "דחייה",
+          "done": "הבעלים הראשיים של {profile} הם עכשיו החשבון שלך",
+          "planLimit": "המסלול שלך מאפשר {n} עסקים.",
+          "plans": "מסלולים",
+          "profileLimit": "כבר בבעלותך המספר המרבי של פרופילים לאדם אחד."
+        }
       },
       "shared": "משותף עם {names}"
     },
@@ -1005,7 +1062,7 @@
       "included": "כלול",
       "neverIncluded": "לעולם לא כלול",
       "usage": {
-        "title": "לשתף נתוני שימוש?",
+        "title": "שיתוף נתוני שימוש?",
         "taken1": "כשאתם שומרים רשומה",
         "taken2": "מטבע הרשומה",
         "taken3": "גרסת היישום והשפה",
@@ -1013,9 +1070,9 @@
         "notTaken1": "כל מה שאתם מקלידים",
         "notTaken2": "סכומים, שמות, אנשי קשר",
         "notTaken3": "המיקום שלכם",
-        "notTaken4": "מי אתם",
+        "notTaken4": "זהותכם",
         "accept": "שיתוף",
-        "decline": "לא לשתף"
+        "decline": "ללא שיתוף"
       }
     },
     "receiptAi": {
@@ -2340,7 +2397,36 @@
         "firmsCount": "עסקים · {count}",
         "you": "ההגדרות שלי",
         "usage": "שימוש",
-        "partners": "שותפים"
+        "partners": "שותפים",
+        "pilotEnding": "פיילוטים שמסתיימים"
+      },
+      "pilotEnding": {
+        "listLabel": "פיילוטים שמסתיימים",
+        "empty": "אין פיילוטים שמסתיימים ב-30 הימים הקרובים",
+        "daysLeft": "נותרו {count} ימים",
+        "graceLeft": "תקופת חסד · נותרו {count} ימים",
+        "paid": "שולם",
+        "mail": "נשלח: {stage}",
+        "pending": {
+          "capped": "המייל ממתין",
+          "failed": "שליחת המייל נכשלה"
+        },
+        "plan": {
+          "solo": "עצמאי",
+          "business": "עסקי",
+          "firm": "עסק"
+        },
+        "transactions": "תנועות",
+        "allocations": "מספרי הקצאה",
+        "hours": "כ-{count} שעות",
+        "minutes": "כ-{count} דקות",
+        "noRecap": "לא נרשם דבר",
+        "lastSignIn": "התחברות אחרונה {time}",
+        "neverSignedIn": "טרם נכנס",
+        "coOwners": "שותפים",
+        "whatsapp": "וואטסאפ",
+        "copy": "העתקת ההודעה",
+        "copied": "הועתק"
       },
       "signups": {
         "listLabel": "הרשמות הממתינות לבדיקה",
@@ -2991,7 +3077,8 @@
       "views": {
         "label": "הצגה",
         "entries": "רשומות",
-        "invoices": "חשבוניות"
+        "invoices": "חשבוניות",
+        "payroll": "שכר"
       },
       "tabs": {
         "clients": "לקוחות",
@@ -3159,7 +3246,8 @@
       "sees": "רואה הוצאות, הכנסות וקבלות של הפרופיל הזה",
       "download": "יכול להוריד אותם לתקופה",
       "cannotChange": "לא יכול להוסיף, לשנות או למחוק דבר",
-      "cannotSeeOther": "לא רואה את הפרופילים האחרים שלכם ואת החשבון שלכם"
+      "cannotSeeOther": "לא רואה את הפרופילים האחרים שלכם ואת החשבון שלכם",
+      "payroll": "עובדים ותלושי שכר"
     },
     "sharing": {
       "title": "שיתוף «{profile}»",
@@ -3420,6 +3508,24 @@
       "notNow": "לא עכשיו",
       "signInAgain": "היכנסו שוב דרך Malafat, ואז הוסיפו את מפתח הגישה.",
       "signInAgainPassword": "היכנסו שוב דרך Malafat, ואז הגדירו את הסיסמה."
+    },
+    "guestUpload": {
+      "hello": "שלום {firstName}",
+      "progress": "{n} מתוך {total}",
+      "takePhoto": "צילום",
+      "chooseFile": "בחירת קובץ",
+      "next": "הבא",
+      "sending": "שולח",
+      "done": "נשלח",
+      "dead": "פג תוקף הקישור",
+      "loading": "טוען",
+      "retry": "נסו שוב",
+      "unreachable": "אין חיבור",
+      "errors": {
+        "type": "PDF, JPG, PNG או HEIC בלבד",
+        "size": "הקובץ גדול מ־15MB",
+        "failed": "לא נשלח"
+      }
     },
     "signInCode": {
       "link": "שליחת קוד התחברות בדוא״ל",
@@ -4316,7 +4422,8 @@
         "invoices": "חשבוניות",
         "status": "סטטוס",
         "contact": "איש קשר",
-        "lastFiled": "תיוק אחרון"
+        "lastFiled": "תיוק אחרון",
+        "payslips": "תלושים {month}"
       },
       "next": {
         "newCode": "קוד חדש",
@@ -4437,7 +4544,8 @@
         "sent": "נשלח הכול",
         "filed": "הוגש"
       },
-      "viaLink": "דרך הקישור שלכם"
+      "viaLink": "דרך הקישור שלכם",
+      "payslipsLine": "תלושים {month}: {n} מתוך {total}"
     },
     "accountantChannel": {
       "code": {
@@ -5274,7 +5382,8 @@
         "accountantNotices": "הודעות מרואה החשבון",
         "periodNotices": "תקופות",
         "monthlySummary": "סיכום חודשי",
-        "dailyCheckin": "שאלה יומית"
+        "dailyCheckin": "שאלה יומית",
+        "pilotEnd": "סיום הפיילוט"
       },
       "unsubscribed": "הוסר מהרשימה",
       "turnBackOn": "הפעלה מחדש",
@@ -5442,6 +5551,143 @@
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
+    },
+    "employees": {
+      "title": "עובדים",
+      "add": "הוספת עובד",
+      "empty": "אין עובדים עדיין",
+      "close": "סגירה",
+      "back": "פרופילים",
+      "columns": {
+        "name": "שם",
+        "position": "תפקיד",
+        "documents": "מסמכים",
+        "status": "סטטוס"
+      },
+      "progress": "{n} מתוך {total}",
+      "status": {
+        "active": "פעיל",
+        "left": "עזב"
+      },
+      "newTitle": "עובד חדש",
+      "parts": {
+        "label": "חלקי העובד",
+        "documents": "מסמכים",
+        "payslips": "תלושי שכר",
+        "details": "פרטים"
+      },
+      "field": {
+        "firstName": "שם פרטי",
+        "lastName": "שם משפחה",
+        "idNumber": "מספר זהות או דרכון",
+        "position": "תפקיד",
+        "startOn": "תאריך תחילה",
+        "endOn": "תאריך עזיבה"
+      },
+      "save": "שמירה",
+      "saved": "נשמר",
+      "errors": {
+        "required": "שדה חובה",
+        "date": "תאריך לא תקין",
+        "endBeforeStart": "לפני תאריך התחילה",
+        "idInvalid": "מספר לא תקין",
+        "idTaken": "כבר קיים אצל עובד אחר",
+        "unreachable": "אין חיבור. נסו שוב",
+        "refused": "לא נשמר",
+        "limit": "הגעתם למגבלת העובדים",
+        "fileType": "PDF, JPG, PNG או HEIC בלבד",
+        "fileSize": "הקובץ גדול מ־15MB",
+        "payslipType": "PDF בלבד",
+        "payslipSize": "הקובץ גדול מ־5MB",
+        "payslipMonth": "החודש לא התקבל"
+      },
+      "group": {
+        "start": "תחילת עבודה",
+        "leaving": "סיום עבודה"
+      },
+      "item": {
+        "pending": "חסר",
+        "uploaded": "התקבל",
+        "confirmed": "אושר",
+        "na": "לא נדרש",
+        "checking": "בודק את הקובץ",
+        "refused": "הקובץ נדחה",
+        "required": "חובה"
+      },
+      "action": {
+        "upload": "העלאה",
+        "replace": "החלפה",
+        "view": "צפייה",
+        "confirm": "אישור",
+        "notNeeded": "לא נדרש",
+        "reopen": "פתיחה מחדש"
+      },
+      "by": "נוסף ע\"י {name}",
+      "byAccountant": "נוסף ע\"י רואה החשבון",
+      "link": {
+        "send": "שליחת קישור להעלאה",
+        "new": "קישור חדש",
+        "field": "קישור להעלאה",
+        "share": "שיתוף",
+        "live": "הקישור פעיל עד {date}",
+        "expired": "פג תוקף הקישור",
+        "revoke": "ביטול הקישור",
+        "revoked": "הקישור בוטל"
+      },
+      "payslips": {
+        "empty": "אין תלושים עדיין",
+        "download": "הורדה",
+        "checking": "בודק את הקובץ",
+        "upload": "העלאת תלוש",
+        "withdraw": "משיכה",
+        "month": "חודש"
+      },
+      "payroll": {
+        "tab": "שכר",
+        "month": "חודש",
+        "monthPrev": "החודש הקודם",
+        "monthNext": "החודש הבא",
+        "count": "{n} מתוך {total}",
+        "filed": "הוגש",
+        "missing": "חסר",
+        "notActive": "לא מועסק",
+        "empty": "אין עובדים עדיין"
+      }
+    },
+    "ownerInvite": {
+      "checking": "ההזמנה נפתחת…",
+      "invited": "{inviter} הזמינו אותך אל {profile}",
+      "handoverInvited": "{inviter} מבקשים להעביר אליך את הבעלות על {profile}",
+      "forAddress": "עבור {masked} · מסתיים {date}",
+      "signIn": "התחברות לאישור",
+      "create": "יצירת חשבון",
+      "createJoin": "יצירת חשבון והצטרפות",
+      "nameLabel": "שם",
+      "passwordLabel": "סיסמה",
+      "title": "להצטרף אל {profile}?",
+      "handoverTitle": "לקבל את הבעלות על {profile}?",
+      "handoverFact": "החיוב יועבר אליך.",
+      "signedInAs": "החשבון המחובר: {email}.",
+      "accept": "אישור",
+      "takeOver": "קבלת הבעלות",
+      "decline": "דחייה",
+      "accepting": "באישור…",
+      "declined": "ההזמנה נדחתה",
+      "mismatchTitle": "ההזמנה נשלחה לכתובת אחרת",
+      "mismatchBody": "נשלחה אל {masked}. החשבון המחובר: {email}.",
+      "signOut": "התנתקות והתחברות עם חשבון אחר",
+      "back": "חזרה ל-MTB3A",
+      "alreadyTitle": "{profile} כבר בבעלותך",
+      "endedTitle": "תוקף ההזמנה הסתיים",
+      "goneTitle": "ההזמנה כבר לא זמינה",
+      "askAgain": "אפשר לבקש הזמנה חדשה מ-{inviter}.",
+      "askAgainNoName": "אפשר לבקש הזמנה חדשה.",
+      "failed": "לא ניתן לפתוח את ההזמנה.",
+      "retry": "ניסיון נוסף",
+      "exists": "לכתובת הזו כבר יש חשבון. יש להתחבר כדי לאשר.",
+      "planLimit": "המסלול שלך מאפשר {n} עסקים.",
+      "plans": "מסלולים",
+      "profileLimit": "כבר בבעלותך המספר המרבי של פרופילים לאדם אחד."
     }
   }
 }

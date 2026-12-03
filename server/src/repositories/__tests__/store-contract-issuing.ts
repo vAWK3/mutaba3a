@@ -376,6 +376,19 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.inRange(w.b.id, '2026-01-01', '2026-12-31')).toEqual([]);
     });
 
+    it('MUT-1170: counts the documents dated in a range, both ends inclusive, issued by a moment', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const first = await w.issued(store, w.issue({ documentDate: '2026-11-01' }), 1);
+      await w.issued(store, w.issue({ documentDate: '2026-11-10' }), 2);
+      await w.issued(store, w.issue({ documentDate: '2026-12-01' }), 3);
+      const late = new Date('2999-01-01T00:00:00Z');
+      expect(await store.issuing.countInRange(w.a.id, '2026-11-01', '2026-11-30', late)).toBe(2);
+      expect(await store.issuing.countInRange(w.a.id, '2026-11-02', '2026-12-01', late)).toBe(2);
+      expect(await store.issuing.countInRange(w.a.id, '2026-11-01', '2026-11-30', new Date(first.issuedAt.getTime() - 1))).toBe(0);
+      expect(await store.issuing.countInRange(w.b.id, '2026-01-01', '2026-12-31', late)).toBe(0);
+    });
+
     it('keeps issuer details with If-Match versions', async () => {
       const store = await makeStore();
       const w = await world(store);
