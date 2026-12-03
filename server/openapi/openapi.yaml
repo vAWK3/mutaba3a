@@ -17427,6 +17427,73 @@ components:
         - suggestion
         - matches
         - choice
+    StatementList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementListItem"
+      required:
+        - items
+    StatementListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - DONE
+            - FAILED
+            - REVIEW
+            - CONFIRMED
+        failReason:
+          type: string
+          nullable: true
+        pagesTotal:
+          type: integer
+          nullable: true
+        pagesDone:
+          type: integer
+        kind:
+          type: string
+          nullable: true
+          enum:
+            - card
+            - bank
+            - unknown
+            - null
+        accountTail:
+          type: string
+          nullable: true
+        statementDate:
+          type: string
+          nullable: true
+        rows:
+          type: integer
+          nullable: true
+          description: Rows to review (read and undecided), once the read is DONE.
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - status
+        - failReason
+        - pagesTotal
+        - pagesDone
+        - kind
+        - accountTail
+        - statementDate
+        - rows
+        - expiresAt
+        - createdAt
     StatementChoicesRequest:
       type: object
       properties:
@@ -42959,6 +43026,39 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Bank statements
+      summary: The profile’s stored statement reads, newest first (MUT-793)
+      description: At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The reads
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:

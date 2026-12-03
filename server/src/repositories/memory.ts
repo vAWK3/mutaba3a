@@ -6202,6 +6202,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort(compareByCreatedAtThenId)
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
+    listFor: async (organizationId, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId)
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
         .filter((r) => r.expiresAt <= at)
