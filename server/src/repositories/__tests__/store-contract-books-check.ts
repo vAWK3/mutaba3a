@@ -137,6 +137,39 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(after?.findings.map((f) => f.subjectKey)).toEqual(['R5:c']);
     });
 
+    it('MUT-1061: a batch: its receipts and pending reads, its run (which never waits for another), and the settled batches with no run', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const batch = '7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+      const make = async () => {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId: null, filename: 'b.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2032-01-05', uploadedByUserId: userId, requestId: null, uploadBatchId: batch }, T0);
+        return (await store.expenseReceipts.complete(organizationId, r.id, T0, 'PENDING'))!;
+      };
+      const [a, b, c] = [await make(), await make(), await make()];
+      expect(await store.booksCheck.batchReceipts(organizationId, batch)).toEqual({ receiptIds: [a.id, b.id, c.id].sort(), pending: 3, failed: 0 });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 10)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      await store.expenseReceipts.finishRead(a.id, a.version, { status: 'DONE' });
+      await store.expenseReceipts.finishRead(b.id, b.version, { status: 'FAILED', failReason: 'unreadable' });
+      await store.expenseReceipts.finishRead(c.id, c.version, { status: 'SKIPPED' });
+      expect(await store.booksCheck.batchReceipts(organizationId, batch)).toEqual({ receiptIds: [a.id, b.id, c.id].sort(), pending: 0, failed: 1 });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 1000)).toContainEqual({ organizationId, uploadBatchId: batch });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 4, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(60), 3, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+
+      const going = await start(store, organizationId, T0);
+      const batchRun = await start(store, organizationId, plus(1), batch);
+      expect(batchRun.created).toBe(true);
+      expect(batchRun.run.id).not.toBe(going.run.id);
+      expect(await store.booksCheck.runForBatch(organizationId, batch)).toEqual(batchRun.run);
+      expect(await store.booksCheck.getRun(batchRun.run.id)).toEqual(batchRun.run);
+      expect(await store.booksCheck.settledBatchesWithoutRun(plus(-60), 3, 1000)).not.toContainEqual({ organizationId, uploadBatchId: batch });
+      await store.booksCheck.finishRun(batchRun.run.id, [finding('R5:z', [a.id])], counts, plus(2));
+      // A later run stales its findings; the batch's run still has them.
+      await store.booksCheck.finishRun(going.run.id, [], counts, plus(3));
+      expect((await store.booksCheck.findingsOfRun(organizationId, batchRun.run.id)).map((f) => [f.subjectKey, f.status])).toEqual([['R5:z', 'STALE']]);
+      expect(await store.booksCheck.getRun('00000000-0000-4000-8000-000000000000')).toBeNull();
+    });
+
     it("a receipt's open findings come from the newest DONE run only", async () => {
       const store = await makeStore();
       const { organizationId } = await profile(store);

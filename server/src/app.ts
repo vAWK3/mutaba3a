@@ -176,6 +176,8 @@ import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
+import { booksCheckJobRoutes } from './routes/books-check-job.js';
+import { afterReceiptSettled, BOOKS_CHECK_JOB_PATH, runBatchJob, sweepBatches, type BooksCheckBatchDeps } from './books-check/batch.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
@@ -426,7 +428,11 @@ export interface AppDependencies {
    * MUT-1060 (BOOKS_CHECK, epic MUT-1055, ADR-432): the books check. Absent = off: its routes answer 404, /v1/me has no
    * `booksCheck` and receipts carry no `checks`. `fx` is the historical-rate provider (FX_RATES_URL); null = no FX matches.
    */
-  booksCheck?: { fx: { url: string; timeoutMs: number } | null } | null;
+  booksCheck?: {
+    fx: { url: string; timeoutMs: number } | null;
+    /** MUT-1061: asks for a batch's books-check job (Cloud Tasks on the read queue); absent = an inline dispatcher. */
+    dispatcher?: ReadDispatcher | null;
+  } | null;
   /** MUT-993: upload-link requests per client address per hour. Defaults to UPLOAD_LINK_POLICY.perIpPerHour. */
   uploadLinkIpLimiter?: RateLimiter;
   /** MUT-993: upload-link requests per link per hour. Defaults to UPLOAD_LINK_POLICY.perLinkPerHour. */
@@ -620,7 +626,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.286.0-mut1060';
+export const API_VERSION = '1.287.0-mut1061';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -779,7 +785,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
   // MUT-1073: the inbound email task is a Cloud Task too (Google OIDC on its own route).
-  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH ? next() : sharedJobAuth(c, next)));
+  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH || c.req.path === BOOKS_CHECK_JOB_PATH ? next() : sharedJobAuth(c, next)));
 
   // MUT-61: register CaptureSource as itself before any route references it. The generator otherwise takes the first
   // use it meets as the component; Payment's nullable response field made the shared component nullable, and every
@@ -1088,12 +1094,30 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           ...(deps.receiptAiEvents ? { events: deps.receiptAiEvents } : {}),
         })
       : null;
+  // MUT-1061 (BOOKS_CHECK): a batch's books check runs once its reads have ended, in its own job, beneath the guard.
+  const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
+  const booksCheckBatch: BooksCheckBatchDeps | null =
+    deps.booksCheck && booksCheckDispatcher
+      ? { store: deps.store, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      : null;
+  if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const receiptReader =
     deps.receiptReading && deps.attachments
-      ? createReceiptReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.receiptReading.dispatcher, logger: deps.logger, now, ai: receiptAiReader })
+      ? createReceiptReader({
+          store: deps.store,
+          storage: deps.attachments,
+          ocr: deps.receiptReading.ocr,
+          dispatcher: deps.receiptReading.dispatcher,
+          logger: deps.logger,
+          now,
+          ai: receiptAiReader,
+          ...(booksCheckBatch ? { settled: (receiptId: string) => afterReceiptSettled(booksCheckBatch, receiptId), afterSweep: () => sweepBatches(booksCheckBatch).catch(() => 0) } : {}),
+        })
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : phase === 'hash' ? receiptReader.readHash(id) : receiptReader.readOne(id)));
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  // MUT-1061: the batch job, on the read queue's OIDC (404 while BOOKS_CHECK is off: the dark-launch table).
+  app.route('/', booksCheckJobRoutes({ batch: booksCheckBatch, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.com's intake, on the unguarded store (a job acts for no principal).
   // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
   const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };

@@ -846,6 +846,12 @@ export const STORE_ACCESS: StoreAccess = {
     latest: { read: 'expenses' },
     newestRun: { read: 'expenses' },
     openFindingsForReceipts: { read: 'expenses' },
+    // MUT-1061: the batch job and the sweep run beneath the guard; a person reads their own batch's summary.
+    getRun: 'operator',
+    findingsOfRun: { read: 'expenses' },
+    runForBatch: { read: 'expenses' },
+    batchReceipts: { read: 'expenses' },
+    settledBatchesWithoutRun: 'operator',
   },
   planLimits: {
     rows: 'read',
