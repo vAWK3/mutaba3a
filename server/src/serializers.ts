@@ -712,6 +712,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     uploadedByUserId: r.uploadedByUserId,
     createdAt: r.createdAt.toISOString(),
     completedAt: iso(r.completedAt),
+    uploadBatchId: r.uploadBatchId ?? null,
     reading: readingOf(r.readStatus, r.aiReadStatus),
   };
 }

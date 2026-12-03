@@ -409,6 +409,10 @@ export const STORE_ACCESS: StoreAccess = {
     // feature grant, on the unguarded store; no principal reaches them through a guard.
     claimRead: 'operator',
     releaseRead: 'operator',
+    // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
+    setContentHash: 'operator',
+    listUnhashed: 'operator',
+    getForJob: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
