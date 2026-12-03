@@ -30,7 +30,7 @@ export interface ReceiptReadRouteOptions {
 const ReadJobRequestSchema = z
   .object({
     receiptId: z.string().uuid(),
-    phase: z.enum(['ocr', 'ai']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read." }),
+    phase: z.enum(['ocr', 'ai', 'hash']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read." }),
   })
   .openapi('ReceiptReadJobRequest');
 const ReadJobResultSchema = z
@@ -47,7 +47,7 @@ const ReadJobResultSchema = z
   })
   .openapi('ReceiptReadJobResult');
 
-const BODY_RULE = 'The body must be {"receiptId": "<uuid>", "phase"?: "ocr" | "ai"} or empty';
+const BODY_RULE = 'The body must be {"receiptId": "<uuid>", "phase"?: "ocr" | "ai" | "hash"} or empty';
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -95,7 +95,7 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
       }
       const body = ReadJobRequestSchema.safeParse(parsed);
       if (!body.success) throw new ApiError('VALIDATION_FAILED', BODY_RULE);
-      const status = body.data.phase === 'ai' ? await options.reader.readAi(body.data.receiptId) : await options.reader.readOne(body.data.receiptId);
+      const status = body.data.phase === 'ai' ? await options.reader.readAi(body.data.receiptId) : body.data.phase === 'hash' ? await options.reader.readHash(body.data.receiptId) : await options.reader.readOne(body.data.receiptId);
       return status === 'retry' ? c.json({ status }, 503) : c.json({ status }, 200);
     },
   );

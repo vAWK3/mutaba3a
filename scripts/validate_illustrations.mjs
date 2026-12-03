@@ -67,6 +67,8 @@ export const MOMENTS = [
   { name: 'landing-invoices', pair: false, tier: 'minimal', rtl: true },
   { name: 'landing-accountant-share', pair: false, tier: 'minimal', rtl: true },
   { name: 'landing-soon', pair: false, tier: 'minimal', rtl: true },
+  // MUT-583 (Partner tab): the empty state before anyone joined; the path runs to the door's side, so it has a -rtl drawing.
+  { name: 'partner-empty', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

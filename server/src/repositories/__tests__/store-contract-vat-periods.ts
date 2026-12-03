@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRACE_MS } from '../../accounts/closure.js';
 import type { AuditEventInput, CreateUserInput, LedgerStore } from '../ports.js';
+import { promptPolicy } from '../../prompts/policy.js';
 
 /**
  * MUT-782 storage contract (ADR-343): a client's chosen VAT period, each period announced exactly once, the client's
@@ -46,6 +47,56 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect(await store.vatPeriods.settingOf(organizationId)).toBe('NONE');
     });
 
+    it('MUT-603: an existing accountant row reads setBy ACCOUNTANT; the owner may not overwrite it, the accountant keeps the owner\'s day', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      expect(await store.vatPeriods.rhythmOf(organizationId)).toBeNull();
+      expect(await store.vatPeriods.setOwnerRhythm({ organizationId, kind: 'BIMONTHLY', setBy: 'OWNER', recordsDueDay: 20, userId: ownerId, at: at(3), audit: audit(organizationId, 'vat_period.rhythm_set') })).toBe('ok');
+      expect(await store.vatPeriods.rhythmOf(organizationId)).toMatchObject({ kind: 'BIMONTHLY', setBy: 'OWNER', recordsDueDay: 20 });
+      expect(await store.vatPeriods.setOwnerRhythm({ organizationId, kind: 'NONE', setBy: 'OWNER_UNSURE', recordsDueDay: 20, userId: ownerId, at: at(4) })).toBe('ok');
+      expect((await store.vatPeriods.viewsOf([organizationId])).get(organizationId)).toMatchObject({ chosenKind: null, setBy: 'OWNER_UNSURE', recordsDueDay: 20 });
+      await store.vatPeriods.setKind({ organizationId, kind: 'MONTHLY', userId: ownerId, at: at(5) });
+      expect(await store.vatPeriods.rhythmOf(organizationId)).toMatchObject({ kind: 'MONTHLY', setBy: 'ACCOUNTANT', recordsDueDay: 20 });
+      expect(await store.vatPeriods.setOwnerRhythm({ organizationId, kind: 'YEARLY', setBy: 'OWNER', recordsDueDay: null, userId: ownerId, at: at(6) })).toBe('set_by_accountant');
+      expect(await store.vatPeriods.rhythmOf(organizationId)).toMatchObject({ kind: 'MONTHLY', setBy: 'ACCOUNTANT' });
+    });
+
+    it('MUT-603: the sweep walks owner-set profiles without an accountant (accountants empty), not "Not sure" ones', async () => {
+      const store = await makeStore();
+      const solo = await client(store);
+      const unsure = await client(store);
+      await store.vatPeriods.setOwnerRhythm({ organizationId: solo.organizationId, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: solo.ownerId, at: at(3) });
+      await store.vatPeriods.setOwnerRhythm({ organizationId: unsure.organizationId, kind: 'NONE', setBy: 'OWNER_UNSURE', recordsDueDay: null, userId: unsure.ownerId, at: at(3) });
+      const targets = await store.vatPeriods.sweepTargets({ limit: 1000 });
+      expect(targets.find((t) => t.organizationId === solo.organizationId)).toMatchObject({ chosenKind: 'MONTHLY', accountants: [] });
+      expect(targets.find((t) => t.organizationId === unsure.organizationId)).toBeUndefined();
+    });
+
+    it('MUT-603: prompts and reminder preferences round-trip on the person and the profile; racing answers spend one show', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      const notifications = promptPolicy('notifications')!;
+      const raced = await Promise.all([1, 2, 3].map(() => store.reminders.answerUserPrompt({ userId: ownerId, key: 'notifications', policy: notifications, answer: 'later', at: at(3) })));
+      expect(raced.every((r) => r?.timesShown === 1)).toBe(true);
+      expect(await store.reminders.userPromptsOf(ownerId)).toMatchObject({ notifications: { timesShown: 1, lastAnswer: 'later' } });
+      const invite = await store.reminders.answerProfilePrompt({ organizationId, key: 'inviteAccountant', policy: promptPolicy('inviteAccountant')!, answer: 'stop', at: at(4), audit: audit(organizationId, 'prompt.answered') });
+      expect(invite).toMatchObject({ timesShown: 1, stoppedAt: at(4).toISOString() });
+      expect(await store.reminders.profilePromptsOf(organizationId)).toMatchObject({ inviteAccountant: { lastAnswer: 'stop' } });
+      expect(await store.reminders.prefsOf(ownerId)).toBeNull();
+      expect(await store.reminders.updatePrefs({ userId: ownerId, patch: { kinds: { owed: false }, daysOff: ['sat'] }, at: at(5) })).toMatchObject({ kinds: { owed: false, period: true }, bestTime: 'learn', daysOff: ['sat'] });
+      expect(await store.reminders.updatePrefs({ userId: ownerId, patch: { bestTime: 'evening' }, at: at(6) })).toMatchObject({ kinds: { owed: false }, bestTime: 'evening', daysOff: ['sat'] });
+      expect(await store.reminders.answerUserPrompt({ userId: '00000000-0000-4000-8000-000000000000', key: 'notifications', policy: notifications, answer: 'later', at: at(7) })).toBeNull();
+    });
+
+    it('MUT-603: period counts, unsorted, overdue clients and the newest phone session, without amounts', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      expect(await store.reminders.periodCounts(organizationId, [{ startDate: '2026-11-01', endDate: '2026-11-30' }])).toEqual([{ expenses: 0, withReceipt: 0 }]);
+      expect(await store.reminders.unsortedCount(ownerId)).toBe(0);
+      expect(await store.reminders.overdueCustomerCount(organizationId, '2026-11-28')).toBe(0);
+      expect(await store.reminders.latestDeviceSessionId(ownerId, at(3))).toBeNull();
+    });
+
     it('announces a period once: the second call inserts nothing, even raced', async () => {
       const store = await makeStore();
       const { organizationId } = await client(store);
@@ -79,7 +130,7 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       await store.vatPeriods.announce({ organizationId: a.organizationId, periodKey: '2026-Y', at: at(5), followUpDueAt: at(100) });
       const views = await store.vatPeriods.viewsOf([a.organizationId, b.organizationId]);
       expect(views.get(a.organizationId)).toMatchObject({ chosenKind: 'YEARLY', dealerType: null, country: null, latest: { periodKey: '2026-Y', state: 'OPEN' } });
-      expect(views.get(b.organizationId)).toEqual({ chosenKind: null, dealerType: null, country: null, latest: null });
+      expect(views.get(b.organizationId)).toEqual({ chosenKind: null, setBy: null, recordsDueDay: null, dealerType: null, country: null, latest: null });
       expect((await store.vatPeriods.viewsOf([])).size).toBe(0);
     });
 
