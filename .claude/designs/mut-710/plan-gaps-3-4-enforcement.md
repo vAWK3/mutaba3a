@@ -129,10 +129,10 @@ the channels and that nothing is created with alerting off.
 
 | # | Repo | Ticket | Branch | Build | Depends |
 |---|---|---|---|---|---|
-| T1 | mini-crm | Server: attack detection, customer alerts, incident records, auth-log gaps, operator alert | `feature/mut-710-attack-alerts` (from `plan/mut-710`) | opus (auth) | — |
-| T2 | mini-crm | Portal: security alert notice | `feature/mut-710-portal-alerts` (stacked on T1) | sonnet | T1 |
-| T3 | flutter | Phone: security alert notice | `feature/mut-710-phone-alerts` | sonnet | T1 (API) |
-| T4 | mini-crm | Docs: incident procedure | `feature/mut-710-incident-procedure` (stacked on T1) | sonnet | T1 |
+| T1 MUT-1151 | mini-crm | Server: attack detection, customer alerts, incident records, auth-log gaps, operator alert | `feature/mut-1151-attack-alerts` (from `plan/mut-710`) | opus (auth) | — |
+| T2 MUT-1152 | mini-crm | Portal: security alert notice | `feature/mut-1152-portal-alerts` (stacked on T1) | sonnet | T1 |
+| T3 MUT-1153 | flutter | Phone: security alert notice | `feature/mut-1153-phone-alerts` | sonnet | T1 (API) |
+| T4 MUT-1154 | mini-crm | Docs: incident procedure | `feature/mut-1154-incident-procedure` (stacked on T1) | sonnet | T1 |
 | MUT-858 | mini-crm | Audit TA refreshes | in T1 | — | — |
 | MUT-835 | mini-crm | Malafat link after the second step | `feature/mut-835-malafat-link-2fa` | opus (auth) | — |
 | MUT-854 | flutter | Hide password field without own password | `feature/mut-854-two-factor-password-field` | sonnet | — |
