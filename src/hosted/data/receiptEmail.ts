@@ -31,7 +31,8 @@ export function stripViewOf(data: ReceiptEmail, arrivals: readonly ReceiptEmailA
   if (data.gmailConfirmations.length > 0) return { kind: 'gmail', ...base };
   if (held > 0) return { kind: 'held', ...base };
   if (cap > 0 && used >= cap) return { kind: 'cap', ...base };
-  if (data.lastReceivedAt === null) return { kind: 'card', ...base };
+  // The card is the onboarding: until the first email arrives or the person dismisses it (on any device).
+  if (data.lastReceivedAt === null && !data.introSeen) return { kind: 'card', ...base };
   if (cap > 0 && used >= cap * NEAR_CAP_SHARE) return { kind: 'near', ...base };
   return { kind: 'line', ...base };
 }

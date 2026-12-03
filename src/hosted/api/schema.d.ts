@@ -36455,6 +36455,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-email/intro-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receipts by email: the first-run card was dismissed (MUT-1077)
+         * @description Records, once per person, that the card was dismissed; every device then shows the one-line strip instead (`introSeen` on GET /v1/receipt-email). Idempotent: later calls change nothing. 404 where receipts by email is off for you. Additive since 1.267.0-mut1077.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailIntroSeen"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipt-email/arrivals": {
         parameters: {
             query?: never;
@@ -47351,6 +47417,7 @@ export interface components {
                 cap: number;
                 resetsOn: string;
             };
+            introSeen: boolean;
             /** Format: date-time */
             lastReceivedAt: string | null;
             gmailConfirmations: {
@@ -47379,6 +47446,10 @@ export interface components {
             addedBy: {
                 name: string;
             } | null;
+        };
+        ReceiptEmailIntroSeen: {
+            /** @enum {boolean} */
+            introSeen: true;
         };
         ReceiptEmailArrivals: {
             arrivals: components["schemas"]["ReceiptEmailArrival"][];

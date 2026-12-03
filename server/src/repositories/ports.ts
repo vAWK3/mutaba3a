@@ -7574,6 +7574,10 @@ export type VerifyReceiptEmailSenderResult =
   | { kind: 'taken'; sender: ReceiptEmailSenderRecord };
 
 export interface ReceiptEmailSenderRepository {
+  /** MUT-1077: when the person dismissed the first-run card (users.receiptEmailIntroSeenAt); null = not yet. Never an error for an unknown user. */
+  introSeenOf(userId: string): Promise<Date | null>;
+  /** MUT-1077: records the dismissal (first time only; later calls keep the first date). */
+  markIntroSeen(userId: string, at: Date): Promise<Date | null>;
   /** The account's senders, every status, oldest first. */
   listForUser(userId: string): Promise<ReceiptEmailSenderRecord[]>;
   /** Live senders of other accounts pointing to these profiles (an accountant's, on a client's books), oldest first. */

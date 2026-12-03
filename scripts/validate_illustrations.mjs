@@ -69,6 +69,8 @@ export const MOMENTS = [
   { name: 'landing-soon', pair: false, tier: 'minimal', rtl: true },
   // MUT-583 (Partner tab): the empty state before anyone joined; the path runs to the door's side, so it has a -rtl drawing.
   { name: 'partner-empty', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1077 (epic MUT-1067): the receipts-by-email first-run card on Receipts (D1, portal crop 160x140); the envelope arrives from the reading-start side, so it has a -rtl drawing.
+  { name: 'email-in', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

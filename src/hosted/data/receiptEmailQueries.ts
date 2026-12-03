@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api } from '../api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, api, type ReceiptEmail } from '../api/client';
 
 /**
  * Receipts by email (MUT-1075): the address, the senders and this month's count, and Recent emails. The server answers
@@ -42,4 +42,16 @@ export function useReceiptEmailArrivals(enabled = true) {
 export function useInvalidateReceiptEmail(): () => Promise<void> {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: RECEIPT_EMAIL_KEY });
+}
+
+/** MUT-1077: dismissing the first-run card is the server's, so every device collapses it to the line; the cached state flips at once. */
+export function useDismissEmailIntro() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.receiptEmailIntroSeen(),
+    onMutate: () => {
+      queryClient.setQueriesData<ReceiptEmail>({ queryKey: [...RECEIPT_EMAIL_KEY, 'state'] }, (old) => (old ? { ...old, introSeen: true } : old));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RECEIPT_EMAIL_KEY }),
+  });
 }

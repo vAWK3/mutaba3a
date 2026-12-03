@@ -7596,6 +7596,8 @@ export const ReceiptEmailSenderSchema = z
   })
   .openapi('ReceiptEmailSender');
 
+export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true) }).openapi('ReceiptEmailIntroSeen');
+
 export const ReceiptEmailSchema = z
   .object({
     /** Where to forward: receipts@mtb3a.com. */
@@ -7608,6 +7610,8 @@ export const ReceiptEmailSchema = z
     available: z.boolean(),
     /** Emailed receipts this Asia/Jerusalem month for the payer of the profile shown, against their plan's cap (0 on Starter). */
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
+    /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
+    introSeen: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
     /** Gmail's forwarding confirmations waiting for you (MUT-1088); empty until then. */

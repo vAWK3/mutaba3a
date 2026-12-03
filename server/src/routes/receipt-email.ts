@@ -31,6 +31,7 @@ import {
   PatchReceiptEmailSenderRequestSchema,
   ReceiptEmailArrivalsQuerySchema,
   ReceiptEmailArrivalsSchema,
+  ReceiptEmailIntroSeenSchema,
   ReceiptEmailQuerySchema,
   ReceiptEmailSchema,
   ReceiptEmailSenderParamSchema,
@@ -73,6 +74,8 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/receipt-email/verify',
   // MUT-1073: Recent emails.
   'GET /v1/receipt-email/arrivals',
+  // MUT-1077: the first-run card dismissed.
+  'POST /v1/receipt-email/intro-seen',
 ]);
 export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/receipt-email',
@@ -81,6 +84,7 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'PATCH /v1/receipt-email/senders/:senderId',
   'DELETE /v1/receipt-email/senders/:senderId',
   'GET /v1/receipt-email/arrivals',
+  'POST /v1/receipt-email/intro-seen',
 ]);
 
 /** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
@@ -316,11 +320,37 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
           month: { used: facts.used, cap: facts.cap, resetsOn: resetsOn(usageMonthOf(now)) },
           // MUT-1073 fills these from the inbound emails; MUT-1088 the Gmail confirmations.
           // MUT-1073: the person's newest forwarded email.
+          introSeen: (await store.receiptEmailSenders.introSeenOf(user.id)) !== null,
           lastReceivedAt: (await store.inboundEmails.listForUser(user.id, 1))[0]?.receivedAt.toISOString() ?? null,
           gmailConfirmations: [],
         },
         200,
       );
+    },
+  );
+
+  // ---- First-run card (MUT-1077) ------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipt-email/intro-seen',
+      tags: ['Receipts'],
+      summary: 'Receipts by email: the first-run card was dismissed (MUT-1077)',
+      description: 'Records, once per person, that the card was dismissed; every device then shows the one-line strip instead (`introSeen` on GET /v1/receipt-email). Idempotent: later calls change nothing. 404 where receipts by email is off for you. Additive since 1.267.0-mut1077.',
+      security: PERSON,
+      responses: {
+        200: { description: 'Dismissed', content: { 'application/json': { schema: ReceiptEmailIntroSeenSchema } } },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('Receipts by email is off for you'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      await requireDoor(user);
+      await store.receiptEmailSenders.markIntroSeen(user.id, c.get('now')());
+      return c.json({ introSeen: true as const }, 200);
     },
   );
 

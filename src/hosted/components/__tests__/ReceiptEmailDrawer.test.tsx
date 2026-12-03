@@ -45,6 +45,7 @@ const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
   month: { used: 12, cap: 50, resetsOn: '2027-01-01' },
   lastReceivedAt: '2026-12-02T10:00:00.000Z',
   gmailConfirmations: [],
+  introSeen: false,
   ...over,
 });
 const sender = (over: Partial<ReceiptEmailSender> = {}): ReceiptEmailSender => ({

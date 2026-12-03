@@ -5248,7 +5248,8 @@
         "failed": "Couldn’t confirm.",
         "open": "Open MTB3A",
         "retry": "Try again"
-      }
+      },
+      "cardClose": "Close"
     }
   }
 }

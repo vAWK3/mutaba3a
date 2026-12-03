@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: first-run card, empty-state address, events (MUT-1077, epic MUT-1067)
+**Why:** onboarding for the feature (portal half); the phone half is its own branch in mutaba3a-flutter.
+- **Server (API 1.267.0-mut1077).** `users.receiptEmailIntroSeenAt` (migration), `introSeen` on GET /v1/receipt-email, `POST /v1/receipt-email/intro-seen` (once per person, every device).
+- **Portal.** The strip's card carries the D1 art (scene `email-in`, drawn from Claude Design's Scene source at 160×140, with its `-rtl` drawing) and a close that dismisses it on every device; after a dismissal or the first email it is the one line. Under "Nothing to review" a paid person sees the address with Copy.
+- **Analytics 2.25.0.** `receipt_email_sheet_opened {from}`, `receipt_email_address_copied`, `receipt_email_sender_added {verified}`, `receipt_email_onboarding_seen`, `receipt_email_onboarding_dismissed`; the portal sends them.
+- **Not here.** The welcome and upgrade-confirmed emails (no such templates exist yet), the D3 email band, the D7 icon, the first-approved-email moment (a phone moment, needs a flag in the approve answer).
+- **Files.** `server/src/routes/receipt-email.ts`, `server/prisma/migrations/20261203230000_mut1077_receipt_email_intro`, `src/hosted/components/ReceiptEmail*.tsx`, `assets/illustrations/source/email-in*.svg`, `docs/analytics/events.json`.
+
+---
+
 ## 2026-12-03 — Receipts by email in the portal (MUT-1075, epic MUT-1067)
 **Why:** the server side (senders MUT-1072, intake MUT-1073) is on main behind `EMAIL_RECEIPTS`; people need a place to see the address, add their own addresses and see what arrived.
 - **Strip, drawer, row.** A strip on Expenses › Receipts (card until the first email, then one line, butter near and at the cap and while mail is held, lavender when Gmail asks to confirm); the drawer (`?emailReceipts=true`, also from You › Account) with the address and Copy, Your addresses (add, Resend, move to another profile, remove with Undo, paused states) and Recent emails. Starter: no strip, one row "On paid plans" with See plans. A 404 from the server (feature off for the person) hides all of it.

@@ -46,6 +46,13 @@ const verifiedHolder = (tx: Tx | PrismaClient, emailKey: string, exceptId: strin
 
 export function prismaReceiptEmailSenders(client: () => PrismaClient): ReceiptEmailSenderRepository {
   return {
+    introSeenOf: async (userId) => (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailIntroSeenAt: true } }))?.receiptEmailIntroSeenAt ?? null,
+    markIntroSeen: async (userId, at) => {
+      // Conditional: two devices dismissing at once keep the first instant.
+      await client().user.updateMany({ where: { id: userId, receiptEmailIntroSeenAt: null }, data: { receiptEmailIntroSeenAt: at } });
+      return (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailIntroSeenAt: true } }))?.receiptEmailIntroSeenAt ?? null;
+    },
+
     listForUser: async (userId) => (await client().receiptEmailSender.findMany({ where: { userId }, orderBy: ORDER })).map(toReceiptEmailSender),
 
     listOthersForOrganizations: async (userId, organizationIds) => {

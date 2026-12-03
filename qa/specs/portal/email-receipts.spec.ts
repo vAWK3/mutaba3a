@@ -52,6 +52,41 @@ test('A paid person sees the strip on Receipts and opens the drawer with the add
   });
 });
 
+test('Before the first email Receipts shows the card with its art; dismissing it collapses it to the line on every device', { tag: '@portal.email-receipts.intro-card' }, async ({ page, step }) => {
+  const api = new ReceiptEmailApi({ lastReceivedAt: null, used: 0 });
+
+  await step('Open Receipts: the card says what it is and where mail lands, with its art', async () => {
+    await api.open(page, RECEIPTS);
+    await expect(page.locator('[data-strip="card"]')).toBeVisible();
+    await expect(page.getByText('Just forward.')).toBeVisible();
+    await expect(page.getByText('Lands in To review.')).toBeVisible();
+    await expect(page.locator('[data-strip="card"] [data-scene="email-in"]')).toBeVisible();
+  });
+
+  await step('Press the close: the server is told and the card becomes the one line', async () => {
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('0 of 50 this month')).toBeVisible();
+    await expect(page.locator('[data-strip="card"]')).toHaveCount(0);
+    expect(api.calls('POST', '/v1/receipt-email/intro-seen')).toHaveLength(1);
+  });
+
+  await step('Open it again, as from another device: the card stays gone', async () => {
+    await page.goto('about:blank');
+    await api.open(page, RECEIPTS);
+    await expect(page.getByText('0 of 50 this month')).toBeVisible();
+    await expect(page.locator('[data-strip="card"]')).toHaveCount(0);
+  });
+});
+
+test('With nothing to review a paid person sees their receipts address under the empty line', { tag: '@portal.email-receipts.empty-address' }, async ({ page, step }) => {
+  const api = new ReceiptEmailApi({ emptyList: true });
+  await step('Open Receipts with nothing to review', async () => {
+    await api.open(page, RECEIPTS);
+    await expect(page.getByText('Nothing to review')).toBeVisible();
+    await expect(page.getByLabel('Receipts address').last()).toHaveValue(ADDRESS);
+  });
+});
+
 test('Adding an address sends a link and shows it waiting; an address on another account is refused without naming it', { tag: '@portal.email-receipts.add-sender' }, async ({ page, step }) => {
   const api = new ReceiptEmailApi({ taken: ['taken@example.com'] });
   const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
