@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "entries": {
+    "usage_v2": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "once" } },
+    "device_v1": { "version": 1, "history": [], "reask": { "accepted": "never", "declinedOlderVersion": "never" } },
+    "never_v2": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "never" } }
+  },
+  "cases": [
+    { "name": "no answer: ask", "entry": "usage_v2", "answer": null, "ask": true },
+    { "name": "yes at v1 from the prompt: never again", "entry": "usage_v2", "answer": { "version": 1, "choice": "yes", "source": "prompt" }, "ask": false },
+    { "name": "yes at v1 from Settings: never again", "entry": "usage_v2", "answer": { "version": 1, "choice": "yes", "source": "settings" }, "ask": false },
+    { "name": "legacy yes at v1: never again", "entry": "usage_v2", "answer": { "version": 1, "choice": "yes", "source": "legacy" }, "ask": false },
+    { "name": "no at v1 from the prompt: asked once at v2", "entry": "usage_v2", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": true },
+    { "name": "no at v1 from Settings: final", "entry": "usage_v2", "answer": { "version": 1, "choice": "no", "source": "settings" }, "ask": false },
+    { "name": "legacy no at v1: asked once at v2", "entry": "usage_v2", "answer": { "version": 1, "choice": "no", "source": "legacy" }, "ask": true },
+    { "name": "no at v2 from the prompt: final", "entry": "usage_v2", "answer": { "version": 2, "choice": "no", "source": "prompt" }, "ask": false },
+    { "name": "yes at v2: never again", "entry": "usage_v2", "answer": { "version": 2, "choice": "yes", "source": "prompt" }, "ask": false },
+    { "name": "Settings off at v2: final", "entry": "usage_v2", "answer": { "version": 2, "choice": "no", "source": "settings" }, "ask": false },
+    { "name": "no under a version the entry doesn't know: don't ask", "entry": "usage_v2", "answer": { "version": 3, "choice": "no", "source": "prompt" }, "ask": false },
+    { "name": "no under a version outside history: don't ask", "entry": "usage_v2", "answer": { "version": 0, "choice": "no", "source": "prompt" }, "ask": false },
+    { "name": "device ask, no answer: ask", "entry": "device_v1", "answer": null, "ask": true },
+    { "name": "device ask, no at v1: final", "entry": "device_v1", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": false },
+    { "name": "declinedOlderVersion never: an older prompt no is final", "entry": "never_v2", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": false }
+  ]
+}

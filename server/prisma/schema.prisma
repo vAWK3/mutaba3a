@@ -510,6 +510,8 @@ model User {
   partnerTerms           PartnerTermsAcceptance[]
   /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
   billingInvoices        BillingInvoice[]
+  /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
+  consentAnswers         ConsentAnswer[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -3350,4 +3352,40 @@ model FxDailyRate {
 
   @@id([date, base, quote])
   @@map("fx_daily_rates")
+}
+
+/// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
+/// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
+/// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// Deleted with the person (cascade, and the purge).
+model ConsentAnswer {
+  userId     String        @db.Uuid
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId  String        @db.VarChar(48)
+  version    Int
+  choice     ConsentChoice
+  source     String        @db.VarChar(16)
+  surface    String        @db.VarChar(16)
+  answeredAt DateTime
+
+  @@id([userId, consentId])
+  @@map("consent_answers")
+}
+
+/// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
+/// once per new or changed answer (person scope) or per Idempotency-Key (device scope). Kept when an account closes.
+model ConsentCount {
+  consentId String        @db.VarChar(48)
+  version   Int
+  surface   String        @db.VarChar(16)
+  choice    ConsentChoice
+  count     Int           @default(0)
+
+  @@id([consentId, version, surface, choice])
+  @@map("consent_counts")
+}
+
+enum ConsentChoice {
+  YES
+  NO
 }

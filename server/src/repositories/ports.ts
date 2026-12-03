@@ -1,4 +1,6 @@
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
+import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
+import type { ConsentSurface } from '../consent/catalog.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -3396,6 +3398,8 @@ export interface LedgerStore {
   partners: PartnerRepository;
   /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
   billingInvoices: BillingInvoiceRepository;
+  /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
+  consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4137,6 +4141,45 @@ export interface PartnerRepository {
    * account with no referral at all (the organic baseline). One read each, no per-person queries.
    */
   reportFacts(range: { from: Date; to: Date }): Promise<{ referrals: ReferralFact[]; organic: PaymentFacts[] }>;
+}
+
+/**
+ * MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent). One row
+ * per (person, consent); the answer's version, choice, where it came from and on which surface, at the server's time.
+ */
+export interface ConsentAnswerRecord {
+  userId: string;
+  consentId: string;
+  version: number;
+  choice: ConsentChoice;
+  source: ConsentSource;
+  surface: ConsentSurface;
+  answeredAt: Date;
+}
+
+/** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
+export interface ConsentCountRecord {
+  consentId: string;
+  version: number;
+  surface: ConsentSurface;
+  choice: ConsentChoice;
+  count: number;
+}
+
+export interface ConsentRepository {
+  /** The person's answers, one per consent they answered. */
+  answersOf(userId: string): Promise<ConsentAnswerRecord[]>;
+  /**
+   * One transaction. A `legacy` answer is stored only when the person has none for that consent (else nothing
+   * changes). Any other answer replaces the row unless it carries the same version, choice and source (a retry:
+   * nothing changes). When `source` is `prompt` and the row was created or its version or choice changed, the
+   * matching counter goes up by one in the same transaction (`counted`). `answeredAt` is kept on an unchanged row.
+   */
+  recordAnswer(answer: ConsentAnswerRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean; counted: boolean }>;
+  /** A device-scope prompt answer: the counter only, no person (the route's Idempotency-Key keeps a retry from counting twice). */
+  countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
+  /** Every counter (the operator's read). */
+  counts(): Promise<ConsentCountRecord[]>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
