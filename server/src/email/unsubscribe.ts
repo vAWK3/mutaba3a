@@ -12,7 +12,7 @@ export const OPT_OUT_MAILS = ['offers', 'monthly-summary', 'accountant-notices',
 export type OptOutMail = (typeof OPT_OUT_MAILS)[number];
 
 /**
- * MUT-615 (ADR-382, epic MUT-601): the reminder mail categories, by the name their unsubscribe URL carries. Account, security
+ * MUT-615 (ADR-384, epic MUT-601): the reminder mail categories, by the name their unsubscribe URL carries. Account, security
  * and billing mail are in no category, so they never carry an unsubscribe and can't be switched off. A mail sender checks
  * `mailWanted(user.mailPrefs, category)` before sending and passes `unsubscribeHeaders(origin, MAIL_OF[category], …)` with it.
  */
