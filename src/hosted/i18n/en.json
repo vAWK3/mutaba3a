@@ -3371,6 +3371,24 @@
       "signInAgain": "Sign in with Malafat again, then add your passkey.",
       "signInAgainPassword": "Sign in with Malafat again, then set your password."
     },
+    "guestUpload": {
+      "hello": "Hi {firstName}",
+      "progress": "{n} of {total}",
+      "takePhoto": "Take a photo",
+      "chooseFile": "Choose a file",
+      "next": "Next",
+      "sending": "Sending",
+      "done": "Sent",
+      "dead": "This link has expired",
+      "loading": "Loading",
+      "retry": "Try again",
+      "unreachable": "Could not connect",
+      "errors": {
+        "type": "PDF, JPG, PNG or HEIC only",
+        "size": "File over 15 MB",
+        "failed": "Not sent"
+      }
+    },
     "signInCode": {
       "link": "Email me a sign-in code",
       "title": "Check your email",
