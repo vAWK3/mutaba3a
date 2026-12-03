@@ -4,6 +4,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { SHARE_LINK_SUMMARY_POLICY } from '../share-links/links.js';
 import { ADMIN, DAY, businessOf, idem, json, person, read, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 import { entriesOf, linkOn, listLinks, publicPost, receiptsOf, revokeLink as revokeLinkAt, shareLinkHarness, summaryOf, unlock, viewerOf } from './helpers/share-links.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-560 review follow-up (ADR-247 as amended): a stale re-unlock never takes a slot; receipt URLs live at most a
@@ -28,6 +29,7 @@ async function withReceipt(h: AccountantHarness, storage: MemoryAttachmentStorag
   const started = await read(await h.app.request(`/v1/expenses/${expense.id}/receipts`, json({ filename: 'cafe.jpg', mimeType: 'image/jpeg', sizeBytes: 2048 }, p.on(profileId))));
   storage.put(new URL(started.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, ''), { sizeBytes: 2048, contentType: 'image/jpeg' });
   expect((await h.app.request(`/v1/expenses/${expense.id}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: p.on(profileId) })).status).toBe(200);
+  await scanAll(h.store, storage);
   return expense;
 }
 

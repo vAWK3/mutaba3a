@@ -53,7 +53,7 @@ export interface PortalRouteDependencies {
   ocr?: OcrClient | null;
   /** MUT-569: the uniform file's software fields (config); absent = the placeholders. */
   uniformFileSoftware?: UniformFileHouse | null;
-  attachments: { storage: AttachmentStorage | null; urlTtlSeconds: number };
+  attachments: { storage: AttachmentStorage | null; urlTtlSeconds: number; /** MUT-56: false only in the signed-out portal (no scanner; files never leave the device). */ scanning?: boolean };
   fxRates: CachedFxRates | null;
   /** MUT-324: the terms /v1/me reports; null where none apply (the portal's signed-out mode). */
   terms: CurrentTerms | null;
@@ -86,7 +86,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false),
   (deps) => fxRateRoutes(deps.fxRates),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).

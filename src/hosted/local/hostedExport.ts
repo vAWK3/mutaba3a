@@ -55,10 +55,14 @@ export const exportHostedRecords: ExportHostedRecords = async (options) => {
   const files: Array<{ key: string; bytes: ArrayBuffer }> = [];
   let done = 0;
   let missingReceipts = 0;
+  let uncheckedReceipts = 0;
+  let blockedReceipts = 0;
   onProgress?.({ phase: 'receipts', done, total: receipts.length });
   await eachConcurrently(receipts, concurrency, async (receipt) => {
-    const bytes = await fetchReceipt(receipt, transport, waitingOutLimits, signal);
-    if (bytes) files.push({ key: receipt.storageKey, bytes });
+    const fetched = await fetchReceipt(receipt, transport, waitingOutLimits, signal);
+    if (fetched === 'unchecked') uncheckedReceipts += 1;
+    else if (fetched === 'blocked') blockedReceipts += 1;
+    else if (fetched) files.push({ key: receipt.storageKey, bytes: fetched });
     else missingReceipts += 1;
     done += 1;
     onProgress?.({ phase: 'receipts', done, total: receipts.length });
@@ -66,17 +70,22 @@ export const exportHostedRecords: ExportHostedRecords = async (options) => {
 
   signal?.throwIfAborted();
   const recordsJson = encodeRecordsFile({ formatVersion: LOCAL_FORMAT_VERSION, stateVersion: 0, savedAt: now(), maps: merged }, HOSTED_EXPORT_ORIGIN);
-  return { blob: await zipRecordsArchive({ recordsJson, files }), missingReceipts };
+  return { blob: await zipRecordsArchive({ recordsJson, files }), missingReceipts, uncheckedReceipts, blockedReceipts };
 };
 
-/** The receipt's bytes, or null when it can't be had: two failed tries, or not the size its receipt says. */
-async function fetchReceipt(receipt: ExpenseReceiptRecord, transport: RecordsExportTransport, waitingOutLimits: <T>(run: () => Promise<T>) => Promise<T>, signal?: AbortSignal): Promise<ArrayBuffer | null> {
+/**
+ * The receipt's bytes; null when they can't be had (two failed tries, or not the size its receipt says); 'unchecked' or
+ * 'blocked' when the server refuses the file for its malware scan (MUT-56): still being checked, or harmful/uncheckable.
+ */
+async function fetchReceipt(receipt: ExpenseReceiptRecord, transport: RecordsExportTransport, waitingOutLimits: <T>(run: () => Promise<T>) => Promise<T>, signal?: AbortSignal): Promise<ArrayBuffer | 'unchecked' | 'blocked' | null> {
   for (let attempt = 1; attempt <= RECEIPT_ATTEMPTS; attempt++) {
     try {
       const bytes = await waitingOutLimits(async () => (await transport.receipt(receipt.organizationId, receipt.id, signal)).arrayBuffer());
       return bytes.byteLength === receipt.sizeBytes ? bytes : null;
     } catch (error) {
       if (isAbort(error, signal)) throw error;
+      const refused = scanRefusal(error);
+      if (refused) return refused;
     }
   }
   return null;
@@ -102,6 +111,15 @@ function rateLimited(error: unknown): number | undefined | null {
   const e = error as { code?: unknown; retryAfterSeconds?: unknown } | null;
   if (e?.code !== 'RATE_LIMITED') return null;
   return typeof e.retryAfterSeconds === 'number' ? e.retryAfterSeconds : undefined;
+}
+
+/** A 422 ATTACHMENT_NOT_READY with details.scanStatus, read by shape: PENDING is 'unchecked', INFECTED and FAILED are 'blocked'. */
+function scanRefusal(error: unknown): 'unchecked' | 'blocked' | null {
+  const e = error as { code?: unknown; details?: { scanStatus?: unknown } | null } | null;
+  if (e?.code !== 'VALIDATION_FAILED' && e?.code !== 'ATTACHMENT_NOT_READY') return null;
+  const status = e.details?.scanStatus;
+  if (status === 'PENDING') return 'unchecked';
+  return status === 'INFECTED' || status === 'FAILED' ? 'blocked' : null;
 }
 
 function isAbort(error: unknown, signal?: AbortSignal): boolean {

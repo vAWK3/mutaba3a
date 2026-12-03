@@ -173,6 +173,40 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 });
 
+test('An expense\'s receipts read Checking, Blocked or Couldn\'t check instead of Download until each is scanned clean', { tag: '@portal.expenses.receipt-scan-states' }, async ({ page, step }) => {
+  const taxi = expense(1, { amount: '45.00', title: 'Taxi to court', categoryId: travel.id });
+  const receipt = (n: number, filename: string, scanStatus: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED') => ({
+    id: `00000000-0000-4000-8000-0000000000${n}0`,
+    expenseId: taxi.id,
+    filename,
+    mimeType: 'application/pdf',
+    sizeBytes: 2048,
+    status: 'READY' as const,
+    scanStatus,
+    uploadedByUserId: '00000000-0000-4000-8000-000000000001',
+    createdAt: '2026-10-03T10:00:00.000Z',
+    completedAt: '2026-10-03T10:00:01.000Z',
+  });
+  taxi.receipts.push(receipt(1, 'clean.pdf', 'CLEAN'), receipt(2, 'waiting.pdf', 'PENDING'), receipt(3, 'bad.pdf', 'INFECTED'), receipt(4, 'odd.pdf', 'FAILED'));
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, categories: [office_, travel], expenses: [taxi] });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+
+  await step('Open the expense', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('table', { name: 'Expenses' }).getByRole('button', { name: /Oct 3, 2026/ }).click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Only the clean receipt has Download; the others say why not', async () => {
+    const row = (name: string) => drawer.getByRole('listitem').filter({ hasText: name });
+    await expect(row('clean.pdf').getByRole('button', { name: 'Download' })).toBeVisible();
+    await expect(row('waiting.pdf')).toContainText('Checking this file…');
+    await expect(row('bad.pdf')).toContainText('Blocked: this file may be harmful');
+    await expect(row('odd.pdf')).toContainText("We couldn't check this file");
+    for (const name of ['waiting.pdf', 'bad.pdf', 'odd.pdf']) await expect(row(name).getByRole('button', { name: 'Download' })).toHaveCount(0);
+  });
+});
+
 test('Edit an expense: attach a receipt, download and remove it, and save a change at the version read', { tag: '@portal.expenses.edit-receipts' }, async ({ page, step }) => {
   const taxi = expense(1, { amount: '45.00', title: 'Taxi to court', categoryId: travel.id });
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, categories: [office_, travel], expenses: [taxi] });

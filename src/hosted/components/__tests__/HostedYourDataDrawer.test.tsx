@@ -6,7 +6,7 @@ import type { ExportHostedRecordsOptions } from '../../session/recordsExportCont
 
 /** MUT-325: Your data, signed in — the account menu's drawer, Download my records with progress and Cancel. */
 
-const exportHostedRecords = vi.fn<(options: ExportHostedRecordsOptions) => Promise<{ blob: Blob; missingReceipts: number }>>();
+const exportHostedRecords = vi.fn<(options: ExportHostedRecordsOptions) => Promise<{ blob: Blob; missingReceipts: number; uncheckedReceipts: number; blockedReceipts: number }>>();
 const saveBlobAs = vi.fn();
 vi.mock('@mut/records-export', () => ({ exportHostedRecords: (options: ExportHostedRecordsOptions) => exportHostedRecords(options) }));
 vi.mock('../../data/download', async (importOriginal) => ({ ...(await importOriginal<object>()), saveBlobAs: (...args: unknown[]) => saveBlobAs(...args) }));
@@ -40,7 +40,7 @@ describe('Your data, signed in (MUT-325)', () => {
   });
 
   it('downloads the ticked profiles as one dated export file, showing progress on the way', async () => {
-    let finish: (value: { blob: Blob; missingReceipts: number }) => void = () => {};
+    let finish: (value: { blob: Blob; missingReceipts: number; uncheckedReceipts: number; blockedReceipts: number }) => void = () => {};
     exportHostedRecords.mockImplementation((options) => {
       options.onProgress?.({ phase: 'receipts', done: 37, total: 200 });
       return new Promise((resolve) => (finish = resolve));
@@ -59,7 +59,7 @@ describe('Your data, signed in (MUT-325)', () => {
     expect(within(dialog).getByRole('button', { name: 'Download my records' })).toBeDisabled();
 
     const blob = new Blob(['zip']);
-    finish({ blob, missingReceipts: 0 });
+    finish({ blob, missingReceipts: 0, uncheckedReceipts: 0, blockedReceipts: 0 });
     await screen.findByText('Records downloaded.');
     expect(saveBlobAs).toHaveBeenCalledWith(blob, expect.stringMatching(/^mtb3a-export-\d{4}-\d{2}-\d{2}\.zip$/));
   });
@@ -79,7 +79,7 @@ describe('Your data, signed in (MUT-325)', () => {
   });
 
   it('says how many receipt files are missing from the file', async () => {
-    exportHostedRecords.mockResolvedValue({ blob: new Blob(['zip']), missingReceipts: 2 });
+    exportHostedRecords.mockResolvedValue({ blob: new Blob(['zip']), missingReceipts: 2, uncheckedReceipts: 0, blockedReceipts: 0 });
     const { user } = portal(`/p/${ORG_A}?yourData=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Your data' });
 
@@ -87,6 +87,18 @@ describe('Your data, signed in (MUT-325)', () => {
 
     expect(await within(dialog).findByText(/2 receipt files couldn't be downloaded/)).toBeInTheDocument();
     expect(saveBlobAs).toHaveBeenCalled();
+  });
+
+  it('says receipts still being checked or blocked by the malware scan apart from missing files (MUT-56)', async () => {
+    exportHostedRecords.mockResolvedValue({ blob: new Blob(['zip']), missingReceipts: 0, uncheckedReceipts: 1, blockedReceipts: 2 });
+    const { user } = portal(`/p/${ORG_A}?yourData=true`);
+    const dialog = await screen.findByRole('dialog', { name: 'Your data' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Download my records' }));
+
+    expect(await within(dialog).findByText(/2 receipts were blocked/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 receipt is still being checked/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/couldn't be downloaded/)).toBeNull();
   });
 
   it('asks for a reload when the server writes a newer format, and says nothing was saved on any other failure', async () => {

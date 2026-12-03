@@ -26,7 +26,7 @@
       "a": {
         "ar": "قد لا يصدر الرقم لأن المستند لا يحتاجه: مثل مبلغ دون الحد، أو عميل بلا رقم مشتغل أو رقم شركة، أو نوع مستند لا يلزمه رقم. راجع «متى يلزم رقم التخصيص؟». إن ظهرت رسالة «لا يحتاج هذا المستند إلى رقم تخصيص»، امسح الرقم المُدخل وأصدِر من جديد.",
         "en": "No number may be issued because none is needed: the amount is under the threshold, the customer has no business or company number, or the document type doesn't need one. See \"When is an allocation number required?\" If MTB3A says \"This document no longer needs an allocation number\", clear the number you entered and issue again.",
-        "he": "ייתכן שלא התקבל מספר כי המסמך אינו זקוק לו: הסכום מתחת לסף, ללקוח אין מספר עוסק או מספר חברה, או שסוג המסמך אינו דורש מספר. ראו «מתי נדרש מספר הקצאה?». אם MTB3A מציגה שהמסמך אינו זקוק עוד למספר הקצאה, מנקים את המספר שהוזן ומוציאים מחדש."
+        "he": "ייתכן שלא התקבל מספר כי המסמך אינו זקוק לו: הסכום מתחת לסף, ללקוח אין מספר עוסק או ח״פ, או שסוג המסמך אינו דורש מספר. ראו «מתי נדרש מספר הקצאה?». אם MTB3A מציגה שהמסמך אינו זקוק עוד למספר הקצאה, מנקים את המספר שהוזן ומוציאים מחדש."
       }
     },
     {
@@ -70,5 +70,5 @@
     }
   ],
   "citesRule": true,
-  "related": ["allocation-number-when-required", "connect-tax-authority", "which-document-when", "what-is-an-allocation-number"]
+  "related": ["allocation-number-when-required", "tax-authority", "which-document-when", "what-is-an-allocation-number"]
 }

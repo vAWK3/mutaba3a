@@ -23,7 +23,9 @@ import {
   monthRange,
   receiptsZip,
   recheckAccess,
+  refusalFragment,
   resolveAsOf,
+  safeReturnTo,
   verifyTicket,
   type DownloadLimits,
   type TicketClaims,
@@ -69,6 +71,8 @@ export interface PeriodDownloadRouteOptions {
   settings: SessionSettings;
   services: PeriodDownloadServices;
   storage: AttachmentStorage | null;
+  /** MUT-56: false while ATTACHMENT_SCAN is off. */
+  scanning?: boolean;
   accountantAccess: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the stream re-check applies the plan's client-books cap. Absent = off. */
   accountantPlan?: AccountantPlanConfig;
@@ -155,6 +159,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
           description: 'The file, as an attachment',
           content: { [XLSX_MIME]: { schema: { type: 'string', format: 'binary' } }, [ZIP_MIME]: { schema: { type: 'string', format: 'binary' } } },
         },
+        303: { description: 'A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578)' },
         404: errorResponse('NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE'),
         422: errorResponse('Validation failed'),
         429: errorResponse('RATE_LIMITED: this server is serving its most downloads; retry shortly'),
@@ -166,24 +171,38 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       const parsed = PeriodDownloadStreamRequestSchema.safeParse(form ? c.req.valid('form') : c.req.valid('json'));
       if (!parsed.success) throw new ApiError('VALIDATION_FAILED', 'Send the ticket in a JSON or form body', { field: 'ticket' });
       const body = parsed.data;
-      const now = c.get('now')();
-      const claims = verifyTicket(settings.pepper, body.ticket, now);
-      if (!claims || (claims.kind === 'link' && !options.shareLinks)) throw downloadUnavailable();
-      if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
-      // Before any read: nothing below may write, whoever asked.
-      c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
-      const { organization, shareLinkId } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
-      if (claims.type === 'receipts' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
-      const release = services.slots.tryAcquire();
-      if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
+      // MUT-578: a form post that is refused goes back to the portal page it came from; JSON callers keep the error.
+      const back = form ? safeReturnTo(body.returnTo) : null;
       try {
-        return await respond(c, claims, organization, shareLinkId, release);
+        return await stream(c, body);
       } catch (error) {
-        release();
+        if (back && error instanceof ApiError) {
+          c.header('Cache-Control', 'no-store');
+          return c.redirect(`${back}#${refusalFragment(error)}`, 303);
+        }
         throw error;
       }
     },
   );
+
+  async function stream(c: Context<AppEnv>, body: { ticket: string; viewerToken?: string | undefined }): Promise<Response> {
+    const now = c.get('now')();
+    const claims = verifyTicket(settings.pepper, body.ticket, now);
+    if (!claims || (claims.kind === 'link' && !options.shareLinks)) throw downloadUnavailable();
+    if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
+    // Before any read: nothing below may write, whoever asked.
+    c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
+    const { organization, shareLinkId } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    if (claims.type === 'receipts' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+    const release = services.slots.tryAcquire();
+    if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
+    try {
+      return await respond(c, claims, organization, shareLinkId, release);
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
 
   async function respond(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, shareLinkId: string | null, release: () => void): Promise<Response> {
     const range = { from: claims.from, to: claims.to };
@@ -219,6 +238,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     }
     const zip = receiptsZip(rows, {
       storage: options.storage!,
+      scanning: options.scanning !== false,
       onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'period download: receipts missing from the bucket'),
     });
     const stream = pullStream(zip, {
