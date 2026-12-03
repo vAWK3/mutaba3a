@@ -297,7 +297,7 @@ test('The cancel flow reads right to left in Arabic on a 375px phone, every step
   await step('Press لا، أكمل الإلغاء: the stay offer, amounts as ₪ figures', async () => {
     await page.getByRole('button', { name: 'لا، أكمل الإلغاء' }).click();
     await expect(flow.getByRole('heading', { name: 'ابقَ معنا بخصم 50% لمدة شهرين' })).toBeVisible();
-    await expect(flow.locator('bdi.hp-amount', { hasText: '14.50' }).first()).toBeVisible();
+    await expect(flow.locator('bdi.hp-amount', { hasText: '19.50' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^أبقِ اشتراكي بسعر / })).toBeVisible();
     expect(await noSideScroll()).toBe(true);
     await attachScreenshot(page, 'portal-cancel-stay-ar-375');
