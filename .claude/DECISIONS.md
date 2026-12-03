@@ -8149,3 +8149,28 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 
 **Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
 
+
+## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601's reminders need to know when a person's accountant wants their records. MUT-603's first AC asked for a new `reportingCadence` column on the profile, but MUT-782 (ADR-343) already stores a period kind per profile (`vat_period_settings`), written by the accountant. Two columns would disagree.
+
+**Decision.**
+1. One rhythm per profile, on `vat_period_settings`: `setBy` (`ACCOUNTANT | OWNER | OWNER_UNSURE`, existing rows backfilled `ACCOUNTANT` by the column default) and `recordsDueDay` (1..28, null = 15; CHECK). "Not sure" is `kind NONE, setBy OWNER_UNSURE`, read everywhere as no choice (the dealer type's default still applies).
+2. `PUT /v1/profiles/{id}/reporting-rhythm` (owners and co-owners of a Business profile). **The accountant wins:** while `setBy = ACCOUNTANT` the owner's route answers 409 CONFLICT `SET_BY_ACCOUNTANT` (the guarded upsert is one statement, so a racing accountant write is never overwritten); the accountant's route sets `setBy = ACCOUNTANT` and keeps the owner's records day.
+3. The MUT-782 sweep walks profiles with an ACTIVE accountant **or** `setBy = OWNER`. Without an accountant it records the period (idempotent, as before) and mails nothing: no announcement, follow-up or digest. The apps carry it from `period-status`. Profiles with an accountant are mailed exactly as before.
+4. The owner's due date is `recordsDueDay` of the month after the period, in the profile's zone; a yearly period has none (no tax-law claims, Basel 2026-11-14). The VAT filing day in the accountant's mail stays the pack's (`vatFilingDueDate`).
+5. `GET /v1/profiles/{id}/period-status` is the apps' one read: rhythm, current and previous period with counts (never an amount), accountant state, profile prompts, `schedulesReminders` (true only on the person's most recently **signed-in** live phone session; last-seen would always be the caller) and the operator's `reminderDefaults` (`REMINDERS_ENABLED`, `REMINDER_DEFAULT_SLOT`, `REMINDER_CAP_PER_DAY/WEEK`).
+
+**Consequences.** Owner-only records need `VAT_PERIOD_REMINDERS` on (the sweep's switch). The desk list (`GET /v1/clients/vat-periods`) also reports `setBy` and `recordsDueDay`. API 1.243.0-mut603, additive migration `20261203120000_mut603_reporting_rhythm`.
+
+## ADR-383: One Prompt-State Helper for Every Soft Ask (MUT-603, epic MUT-601; generalises ADR-191's passkey prompt)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 adds several soft asks (the rhythm, invite your accountant, the notifications ask, the daily check-in offer, the back-off line, feature prompts). Each needs limits that hold across the phone and the portal, as MUT-370's passkey prompt does with its own column.
+
+**Decision.** One JSON shape, `{ [key]: { timesShown, hiddenUntil, lastAnswer, stoppedAt } }`, on the person (`users.prompts`: `notifications`, `dailyCheckin`, `backoff.<kind>`, `feature.<id>`) or the profile (`organizations.prompts`: `rhythm`, `inviteAccountant`), and one policy table (`server/src/prompts/policy.ts`): each key's scope, its `later` days, its maximum answers and the answers that end it (rhythm 30 d × 3; inviteAccountant 30 d × 3, "I don't have an accountant" stops it for good; notifications and dailyCheckin 14 d × 3; feature 30 d × 3; back-off records every Keep / Fewer / Turn off). Answers go through `POST /v1/me/prompts/{key}/answer` and `POST /v1/profiles/{id}/prompts/{key}/answer` under a row lock; an answer to an ask that isn't due changes nothing (two devices spend one show). One ask per session is the client's rule. The passkey prompt keeps its own column (no migration of a shipped contract).
+
+**Consequences.** New asks add a policy row, not a column. Reminder preferences (`users.reminderPrefs`, `GET/PUT /v1/me/reminders`) sit beside them on the person; open rates and the learned slot stay on the phone (MUT-606).
