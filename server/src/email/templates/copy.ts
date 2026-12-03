@@ -1698,6 +1698,7 @@ const receiptSenderVerify: Copy<'receipt-sender-verify'> = {
   }),
 };
 
+/**
  * MUT-1002 (copy deck MUT-602, `checkin.mail.*`): the opt-in daily check-in. No amount, no client, no count: one
  * question and the way to log. Hebrew follows the deck's meaning (the deck is ar/en; the portal speaks Hebrew too).
  */
