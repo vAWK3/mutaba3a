@@ -2860,8 +2860,8 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .drawer-title-icon { display: inline-flex; vertical-align: middle; margin-inline-end: var(--space-2); color: var(--muted); }
 .hp-you-row-icon { display: inline-flex; flex: none; color: var(--muted); }
 .hp-email-strip-card { position: relative; }
-.hp-email-strip-card .hp-email-strip-button { flex-direction: row; align-items: center; gap: var(--space-4); padding-inline-end: var(--space-10, 48px); }
+.hp-email-strip-card .hp-email-strip-button { flex-direction: row; align-items: center; gap: var(--space-4); padding-inline-end: var(--space-12); }
 .hp-email-strip-card-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.hp-email-strip-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; border-radius: var(--radius-md); }
+.hp-email-strip-close { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); font-size: var(--text-headline); line-height: 1; cursor: pointer; border-radius: var(--radius-md); }
 .hp-email-strip-close:hover { color: var(--text); }
 .hp-email-strip-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
