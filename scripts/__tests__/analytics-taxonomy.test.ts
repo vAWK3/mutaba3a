@@ -78,8 +78,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
   // MUT-1099: co_owner_* and handover_* (portal, ios, android), profile_handed_over (mode).
   '2.26.0': '75e15b9b1374f8c36af0fff5bb5939994d6ca3f40872836c6fab868b2de680e0',
+  // MUT-1060 (epic MUT-1055): books_check_* (run asked, report opened, fixes, dismissals, teaser, return), before any code sends them.
+  '2.27.0': '5e59cf21427b70120c563808a3dc2fb7b757775cfffa52bf2459881d7a2cda27',
   // MUT-995 (epic MUT-989): payroll_* (employee added and ended, document uploaded, upload link made and revoked, payslip uploaded and bulk confirmed, payslip shared), before any code sends them.
-  '2.27.0': '494de27d10ad9b3e8f243961d97f1921ae6c4e0a39aefe5e29ad7b9c27deee53',
+  '2.28.0': '62bbdb12f5b784df065528698cf833641fa15a5138ce23a49dc40c3a6dba50ad',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -366,6 +368,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       partner_signup_attributed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
+      // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
+      ...Object.fromEntries(
+        ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
+      ),
     });
   });
 

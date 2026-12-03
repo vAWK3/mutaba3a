@@ -64,7 +64,7 @@ export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
 /**
- * MUT-995 (epic MUT-989, contract 2.27.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
+ * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
  * month or an amount. `payroll_document_uploaded` carries `by` (owner | accountant), `payroll_payslip_uploaded` carries
  * `mode` (single | bulk).
  */

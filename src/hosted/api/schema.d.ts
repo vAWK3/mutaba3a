@@ -12811,6 +12811,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/books-check/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the books check on this profile now (MUT-1060)
+         * @description Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ran */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckRunResponse"];
+                    };
+                };
+                /** @description A run is already going */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckRunResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest books-check report (MUT-1060)
+         * @description `full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckLatest"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One month’s open books-check findings per rule (MUT-1060, for MUT-971)
+         * @description Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description YYYY-MM */
+                    month: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckMonthCounts"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -23723,13 +23942,13 @@ export interface paths {
         };
         /**
          * Start a period download: its size, and a ticket for the stream
-         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Over 30 starts an hour: 429. Over the report's row cap or the zip's byte cap: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
+         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
          */
         get: {
             parameters: {
                 query: {
-                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. */
-                    type: "report" | "receipts";
+                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know. */
+                    type: "report" | "receipts" | "documents";
                     /** @description First month, YYYY-MM (inclusive). */
                     from: string;
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
@@ -43323,6 +43542,10 @@ export interface components {
                 soloTrialOffer: boolean;
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
+            booksCheck?: {
+                /** @enum {string} */
+                access: "full" | "counts";
+            };
             unreadAccountantMessages?: number;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
@@ -46398,6 +46621,95 @@ export interface components {
         ReceiptWaivedRequest: {
             waived: boolean;
         };
+        BooksCheckRunResponse: {
+            run: components["schemas"]["BooksCheckRun"];
+        };
+        BooksCheckRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            trigger: "BATCH" | "ON_DEMAND" | "MONTH_CLOSE";
+            /** @enum {string} */
+            status: "RUNNING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            counts: {
+                byRule: components["schemas"]["BooksCheckCountsByRule"];
+                exact: number;
+                suggested: number;
+            } | null;
+        };
+        BooksCheckCountsByRule: {
+            R1: number;
+            R2: number;
+            R3: number;
+            R4: number;
+            R5: number;
+            R6: number;
+            R7: number;
+        };
+        BooksCheckLatest: {
+            /** @enum {string} */
+            access: "full" | "counts";
+            /**
+             * @description The plan that opens findings and fixes; null with full access.
+             * @enum {string|null}
+             */
+            nextPlan: "solo" | "business" | "firm" | null;
+            run: components["schemas"]["BooksCheckRun"] & unknown;
+            /** @description A run is going now. */
+            running: boolean;
+            /** @description Open findings, by rule; only with full access. */
+            findings?: components["schemas"]["BooksCheckFinding"][];
+        };
+        BooksCheckFinding: {
+            /** Format: uuid */
+            id: string;
+            rule: components["schemas"]["BooksCheckRule"];
+            /**
+             * @description Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).
+             * @enum {string}
+             */
+            confidence: "EXACT" | "SUGGESTED";
+            action: components["schemas"]["BooksCheckAction"];
+            /** @description Ids and field values the action needs. */
+            actionArgs: {
+                [key: string]: string | number | string[] | unknown;
+            };
+            receiptIds: string[];
+            expenseIds: string[];
+            candidates: components["schemas"]["BooksCheckCandidate"][];
+            /**
+             * Format: date
+             * @description The day the finding is about.
+             */
+            subjectOn: string | null;
+        };
+        /**
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+         * @enum {string}
+         */
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
+        /** @enum {string} */
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE";
+        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. */
+        BooksCheckCandidate: {
+            /** Format: uuid */
+            expenseId: string;
+            score: number;
+            /** @enum {string} */
+            amountMatch: "exact" | "conversion" | "notes" | "slip" | "fx";
+        };
+        /** @description Open findings of the latest run about that month, per rule. Zero everywhere before the first run. */
+        BooksCheckMonthCounts: {
+            /** @enum {string} */
+            access: "full" | "counts";
+            month: string;
+            run: components["schemas"]["BooksCheckRun"] & unknown;
+            counts: components["schemas"]["BooksCheckCountsByRule"];
+        };
         Customer: {
             /** Format: uuid */
             id: string;
@@ -48866,10 +49178,10 @@ export interface components {
         };
         PeriodDownloadTicket: {
             /**
-             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.
+             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know.
              * @enum {string}
              */
-            type: "report" | "receipts";
+            type: "report" | "receipts" | "documents";
             /** @description POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL. */
             ticket: string;
             /** Format: date-time */
@@ -48883,6 +49195,8 @@ export interface components {
                 receipts: number;
                 /** @description The receipts zip is about this size. */
                 receiptBytes: number;
+                /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
+                issued: number;
             };
         };
         PeriodDownloadStreamRequest: {
@@ -50119,7 +50433,19 @@ export interface components {
             nextCursor: string | null;
         };
         ReceiptListItem: components["schemas"]["ExpenseReceipt"] & {
+            /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
+            checks?: components["schemas"]["ReceiptCheck"][];
             expense: components["schemas"]["LinkedExpenseSummary"];
+        };
+        /** @description MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only. */
+        ReceiptCheck: {
+            rule: components["schemas"]["BooksCheckRule"];
+            /** Format: uuid */
+            findingId?: string;
+            /** @enum {string} */
+            confidence?: "EXACT" | "SUGGESTED";
+            action?: components["schemas"]["BooksCheckAction"];
+            candidates?: components["schemas"]["BooksCheckCandidate"][];
         };
         /** @description MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted */
         LinkedExpenseSummary: {
@@ -50139,6 +50465,8 @@ export interface components {
             filed: number;
         };
         ReceiptDetail: components["schemas"]["ExpenseReceipt"] & {
+            /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
+            checks?: components["schemas"]["ReceiptCheck"][];
             vendorDefaults: components["schemas"]["ReceiptVendorDefaults"];
             /** @description MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557. */
             allocationNumberExpected: boolean;

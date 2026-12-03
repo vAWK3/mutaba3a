@@ -719,6 +719,9 @@ mini-crm/
 - Failed sign-ins are counted in Postgres per IP digest and site-wide in 10-minute windows (`auth_failure_windows`); at `ATTACK_IP_FAILURES` / `ATTACK_SITE_FAILURES` the API logs `security.attack_suspected` (Cloud Monitoring policy `security`, `monitoring.tf`) and opens a `security_incidents` row. Lockouts, second-step lockouts, operator resets and refused refreshes open rows too. The operator: `npm run security:incidents`, `security:incident-close`, `two-factor:coverage`.
 - Procedure: `docs/operations/incident-procedure.md` (MUT-1154).
 
+## MUT-1060 — Books check (2026-12-03, ADR-432, epic MUT-1055)
+A deterministic server engine (`server/src/books-check/`) checks one profile and stores a report: copies (R1), one payment's two documents (R2), unfiled receipts (R3), expenses without a receipt (R4, business profiles), receipt ↔ expense matches (R5), duplicate expenses (R6), data quality (R7). EXACT vs SUGGESTED; only EXACT R1/R2/R5 are Fix-all candidates (MUT-1094). Routes `/v1/books-check/{runs,latest,counts}`, `checks` on receipts, `Me.booksCheck`; full access on paid plans, counts on Starter and trial, none for a firm's SUBMITTER. Behind `BOOKS_CHECK`.
+
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).
