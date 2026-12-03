@@ -3600,7 +3600,7 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | Portal (review) | `ProfileOwnersSection.test.tsx`, `endSession.test.ts`, `RedateDrawer.test.tsx`, `incomeAffordances.test.ts` | focus to next Remove (fails on the old code), cancel, NOT_CREATOR, close while pending, leave errors/404/not-open, lost-access dismiss/deep link/sign-out reset, partner's Owed entry not re-datable |
 | Release-QA | `portal.profiles.co-owner-write|remove|leave|removed|full-rights` | recorded flows |
 
-## MUT-1098 — Co-owner invites, server (2026-12-03, ADR-382) — written, not yet run
+## MUT-1098 — Co-owner invites, server (2026-12-03, ADR-387) — written, not yet run
 
 | Layer | Where | Covers |
 |---|---|---|
@@ -5528,4 +5528,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Unit: `src/components/ui/__tests__/DateInput.test.tsx` — face via `formatDay` in ar/he/en, empty day, controlled and uncontrolled values, native `type="date"` + `YYYY-MM-DD` value kept, face `aria-hidden`, `showPicker` on click (not when disabled, survives a refusal), ref forwarding, `<Input type="date">` routes to DateInput with its error wiring.
 - Lint: `<input type="date">` outside DateInput fails (`DATE_LOCALE_SYNTAX`); `direction.test.ts` DIR_SITES drop the three date `dir="ltr"` sites.
 - QA: `@portal.direction.date-fields` (expense date in Arabic reads 24/11/2026 with the icon on the left; in English Nov 24, 2026 with the icon on the right; native text never visible).
+
+## MUT-578: a refused download form post returns to the page
+- Server unit: `period-pack/__tests__/return-to.test.ts` (allow-list, every open-redirect shape, 512 limit, 404/429/other fragments). Route: `routes-period-downloads.test.ts` group "MUT-578" (303 per cause, no slot leak, bad or no `returnTo` and JSON callers unchanged, success unchanged, OpenAPI).
+- Portal: `periodDownload.test.ts` (returnTo, `readDownloadError`, `takeRefusedDownload`), ClientBooks / ShareLinkPage / DownloadPeriodRow tests (message in the pressed slot, fragment stripped, never a link token, open link not PIN, locked wins).
+- QA: `@portal.client-books.download-refused`, `@portal.share-link.download-refused`.
 

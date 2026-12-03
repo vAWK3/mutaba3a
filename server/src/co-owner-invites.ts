@@ -4,7 +4,7 @@ import { profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { AuditEventInput, MembershipRole, Organization, OwnerInviteRecord, UserStatus } from './repositories/ports.js';
 
 /**
- * MUT-1098 (ADR-382, epic MUT-1097): the co-owner invite rules both stores share, so the memory store and Postgres
+ * MUT-1098 (ADR-387, epic MUT-1097): the co-owner invite rules both stores share, so the memory store and Postgres
  * refuse, count seats and audit identically (the co-owners.ts / firm.ts pattern).
  *
  *   invite ──► PENDING ──accept──► ACCEPTED   (an OWNER membership, under the organization's row lock)

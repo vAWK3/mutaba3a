@@ -3,7 +3,10 @@
   "type": "explainer",
   "cluster": "receipts",
   "status": "draft",
-  "languages": ["ar", "en"],
+  "languages": [
+    "ar",
+    "en"
+  ],
   "title": {
     "ar": "كيف أحفظ الإيصالات لمحاسبي دون فوضى آخر الفصل؟",
     "en": "How do I keep receipts for my accountant?"
@@ -17,7 +20,13 @@
     "en": "The quarter-end scramble happens because the receipt stays in a pocket or a drawer. The fix is to save each receipt when you get it."
   },
   "blocks": [
-    { "kind": "h2", "text": { "ar": "ثلاث عادات", "en": "Three habits" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ثلاث عادات",
+        "en": "Three habits"
+      }
+    },
     {
       "kind": "list",
       "ordered": true,
@@ -36,16 +45,40 @@
         }
       ]
     },
-    { "kind": "h2", "text": { "ar": "ما يراه المحاسب", "en": "What the accountant sees" } },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما يراه المحاسب",
+        "en": "What the accountant sees"
+      }
+    },
     {
       "kind": "p",
       "text": {
         "ar": "يرى مصاريف ملفك ودخله وإيصالاته، ولا يستطيع إضافة شيء أو تعديله أو حذفه. لا يرى ملفاتك الأخرى ولا حسابك.",
         "en": "They see your profile's expenses, income and receipts. They can't add, change or delete anything, and they don't see your other profiles or your account."
       }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "لفاتورة المورّد",
+        "en": "For a supplier's invoice"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "إن كانت الفاتورة فاتورة ضريبية فقد تحتاج رقم تخصيص ليخصم المشتري ضريبة المدخلات. راجع «ضريبة القيمة المضافة على المصروفات».",
+        "en": "If it is a tax invoice, it may need an allocation number for the buyer to deduct input VAT. See \"VAT on expenses: what proves it?\""
+      }
     }
   ],
   "sources": [],
   "citesRule": false,
-  "related": ["scan-a-receipt", "share-period-with-accountant", "vat-on-expenses"]
+  "related": [
+    "scan-a-receipt",
+    "accountant-access",
+    "vat-on-expenses"
+  ]
 }

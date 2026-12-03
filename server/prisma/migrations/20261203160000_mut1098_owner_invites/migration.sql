@@ -1,4 +1,4 @@
--- MUT-1098 (ADR-382, epic MUT-1097): invites to own a Business profile. A table of its own, never a pending Membership
+-- MUT-1098 (ADR-387, epic MUT-1097): invites to own a Business profile. A table of its own, never a pending Membership
 -- or an accountant grant. Additive: two new enums, one table and its indexes only.
 --
 -- To revert, ship a new migration: DROP TABLE "owner_invites"; DROP TYPE "OwnerInviteStatus"; DROP TYPE "OwnerInviteKind";

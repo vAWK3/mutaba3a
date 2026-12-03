@@ -48,7 +48,7 @@ import { PERSON } from './security.js';
 import { IdempotencyHeaderSchema } from './shared.js';
 
 /**
- * MUT-1098 (ADR-382, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
+ * MUT-1098 (ADR-387, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
  *
  *   Main owner (session; owns the profile, else 404/403 NOT_OWNER; a co-owner gets 403 NOT_CREATOR):
  *     POST   /v1/profiles/{profileId}/owner-invites             invite (mails the invitee, only them)
@@ -210,8 +210,8 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Profiles'],
       summary: 'Invite a partner to own this Business profile with you',
       description:
-        'MUT-1098 (ADR-382). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. ' +
-        'Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.248.0-mut1098.',
+        'MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. ' +
+        'Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.251.0-mut1098.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.invite')] as const,
       request: { params: ProfileIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(InviteOwnerRequestSchema) },
@@ -264,7 +264,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Profiles'],
       summary: 'Cancel a pending owner invite, or dismiss a declined or ended one',
       description:
-        'MUT-1098 (ADR-382). The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). Answers `result: cancelled` or `dismissed`. A pending invite is cancelled (its seat frees and its link stops working); a declined or ended one leaves the Owners section. 404 for an invite that is neither (accepted, cancelled, dismissed, or on another profile).',
+        'MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). Answers `result: cancelled` or `dismissed`. A pending invite is cancelled (its seat frees and its link stops working); a declined or ended one leaves the Owners section. 404 for an invite that is neither (accepted, cancelled, dismissed, or on another profile).',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.end')] as const,
       request: { params: OwnerInviteParamSchema, headers: IdempotencyHeaderSchema },
@@ -294,7 +294,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'What an owner invite is for, before signing in or up',
       description:
-        'MUT-1098 (ADR-382): the token from the link’s fragment, in the body. An expired invite answers 200 with `state: expired`; one that can’t be used answers 404 with details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (the token is the secret, so naming its state tells nothing new). The phone app may call it without a browser origin.',
+        'MUT-1098 (ADR-387): the token from the link’s fragment, in the body. An expired invite answers 200 with `state: expired`; one that can’t be used answers 404 with details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (the token is the secret, so naming its state tells nothing new). The phone app may call it without a browser origin.',
       security: [],
       request: { body: jsonBody(OwnerInviteTokenRequestSchema) },
       responses: {
@@ -334,7 +334,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'Accept an owner invite as the signed-in person',
       description:
-        'MUT-1098 (ADR-382). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
+        'MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.accept')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(OwnerInviteTokenRequestSchema) },
@@ -369,7 +369,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'Decline an owner invite, signed in or not',
       description:
-        'MUT-1098 (ADR-382). The token proves the mail arrived, so no sign-in is needed. The main owner sees the invite as declined until they dismiss it; its seat frees. A link that can’t be used answers 404 with its details.reason. The phone app may call it without a browser origin.',
+        'MUT-1098 (ADR-387). The token proves the mail arrived, so no sign-in is needed. The main owner sees the invite as declined until they dismiss it; its seat frees. A link that can’t be used answers 404 with its details.reason. The phone app may call it without a browser origin.',
       security: [],
       request: { body: jsonBody(OwnerInviteTokenRequestSchema) },
       responses: {
@@ -395,7 +395,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'Create an account from an owner invite, and accept it',
       description:
-        'MUT-1098 (ADR-382). The account takes the invited address, which the link proves: ACTIVE at once (no signup review), with its own personal profile (the shared profile’s currency and timezone unless given), the same free trial as any new account (none while Starter is on), and an owner of the shared profile, which needs no plan of theirs. Issues no session: sign in through POST /v1/sessions with the email and password. 409 CONFLICT ACCOUNT_EXISTS when the address already has an account (sign in and accept instead). The Turnstile check is the signup one (403 CHECK_FAILED). The phone signs up with its own emailed code and then calls accept.',
+        'MUT-1098 (ADR-387). The account takes the invited address, which the link proves: ACTIVE at once (no signup review), with its own personal profile (the shared profile’s currency and timezone unless given), the same free trial as any new account (none while Starter is on), and an owner of the shared profile, which needs no plan of theirs. Issues no session: sign in through POST /v1/sessions with the email and password. 409 CONFLICT ACCOUNT_EXISTS when the address already has an account (sign in and accept instead). The Turnstile check is the signup one (403 CHECK_FAILED). The phone signs up with its own emailed code and then calls accept.',
       security: [],
       request: { body: jsonBody(OwnerInviteSignupRequestSchema) },
       responses: {

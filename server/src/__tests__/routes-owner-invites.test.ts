@@ -4,7 +4,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { accountantHarness, businessOf, DAY, idem, json, person, read, SAME_ORIGIN, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
- * MUT-1098 (ADR-382): co-owner invites over HTTP. The accountant harness (memory store and mailer, movable clock, phone
+ * MUT-1098 (ADR-387): co-owner invites over HTTP. The accountant harness (memory store and mailer, movable clock, phone
  * sessions) with OWNER_INVITES on; `off()` builds one with it off.
  */
 

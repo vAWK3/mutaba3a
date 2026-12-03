@@ -93,7 +93,7 @@ export class LocalAttachmentStorage implements AttachmentStorage {
 
   async head(key: string): Promise<StoredObject | null> {
     const info = await stat(this.pathOf(key)).catch(() => null);
-    return info?.isFile() ? { sizeBytes: info.size, contentType: null } : null;
+    return info?.isFile() ? { sizeBytes: info.size, contentType: null, generation: String(Math.trunc(info.mtimeMs)) } : null;
   }
 
   async remove(key: string): Promise<void> {
@@ -108,6 +108,15 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     const target = this.pathOf(to);
     await mkdir(dirname(target), { recursive: true });
     await copyFile(this.pathOf(from), target);
+  }
+
+  /** MUT-56: dev only; the object moves to `<dir>/.quarantine/`, out of every key's reach (pathOf refuses dot segments). */
+  async quarantine(key: string): Promise<void> {
+    const from = this.pathOf(key);
+    if (!(await this.head(key))) return;
+    const target = join(this.dir, '.quarantine', key.split('/').join('_'));
+    await mkdir(dirname(target), { recursive: true });
+    await rename(from, target);
   }
 
   async write(key: string, bytes: Uint8Array): Promise<void> {

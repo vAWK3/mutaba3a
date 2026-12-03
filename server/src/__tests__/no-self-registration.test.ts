@@ -35,7 +35,7 @@ const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/accountant-invites/accept',
   '/v1/accountant-invites/signup',
   '/v1/me/signup-choice',
-  // MUT-1098 (ADR-382), deliberately: a profile's main owner invites a partner (session), and the partner checks,
+  // MUT-1098 (ADR-387), deliberately: a profile's main owner invites a partner (session), and the partner checks,
   // accepts, declines or signs up from the mailed link. The signup creates an account only from a valid invite's token
   // (the address the main owner typed, proved by the mailbox), with Turnstile and the terms, like the accountant's.
   '/v1/profiles/:profileId/owner-invites',
@@ -147,12 +147,14 @@ describe('no self-registration route exists (MUT-37)', () => {
       // the code that creates it; budgets, the sign-up domain screen and a server-wide mail cap stand in for Turnstile.
       'POST /v1/device-sign-in-codes',
       'POST /v1/email/resend/webhook',
+      // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
+      'POST /v1/mail-preferences/category',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
       'POST /v1/mail-preferences/monthly-summary',
       // ADR-279: promotional mail's opt-out page and the one-click unsubscribe. They only switch mail; no account.
       'POST /v1/mail-preferences/offers',
       'POST /v1/mail-preferences/unsubscribe',
-      // MUT-1098 (ADR-382): a co-owner invite's check, decline and signup (the token in the body). Signup creates an
+      // MUT-1098 (ADR-387): a co-owner invite's check, decline and signup (the token in the body). Signup creates an
       // account only for the invited address a main owner typed, with Turnstile and the terms.
       'POST /v1/owner-invites/check',
       'POST /v1/owner-invites/decline',

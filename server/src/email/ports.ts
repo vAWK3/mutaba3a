@@ -11,7 +11,7 @@ import type { UserLocale } from '../repositories/ports.js';
  * mails may name the launch offer's percent and last day, and `offer-renewing-soon` names the subscription's own
  * yearly price and renewal day, because a renewal notice must state them. MUT-534 (ADR-243 override log):
  * `comeback-offer` names the come-back prices. MUT-559 (ADR-245 override log): `accountant-invite` names the last day
- * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-382 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
+ * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-387 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
  * person's own amounts, per profile and per currency (what came in last month, what is still owed and overdue) and the
  * yearly saving; never a client's name or a single entry. Money records still never appear in any other mail.
  */
@@ -48,6 +48,7 @@ export const TEMPLATE_IDS = [
   'accountant-unclaimed-digest',
   'vat-period-client',
   'vat-period-accountant-digest',
+  'daily-checkin',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -95,6 +96,9 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'tax-authority-reconnect',
   // MUT-734: one per scheduled change, which only the signed-in person asks for.
   'plan-change-scheduled',
+  // MUT-1002: only the 15-minute sweep sends it, at most one a day per person (its own send log), and only to a person
+  // who turned it on; a stranger asking for signup links to the address must not cap it away.
+  'daily-checkin',
 ]);
 
 export interface TemplateVars {
@@ -184,9 +188,9 @@ export interface TemplateVars {
    */
   'accountant-invite': { ownerName: string; profileName: string; link: string; expiresOn: CalendarDay };
   /**
-   * MUT-1098 (ADR-382): a profile's main owner invites a partner to own it with them. `link` is
+   * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. `link` is
    * `{portal}/owner-invite#{token}` (the token in the fragment); `expiresOn` is the last day it works (14 days, in the
-   * profile's zone; ADR-382 override log: a calendar day, never a money date). Only ever sent to the invitee; not exempt
+   * profile's zone; ADR-387 override log: a calendar day, never a money date). Only ever sent to the invitee; not exempt
    * from the per-recipient cap.
    */
   'owner-invite': { inviterName: string; profileName: string; link: string; expiresOn: CalendarDay };
@@ -212,6 +216,8 @@ export interface TemplateVars {
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };
+  /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
+  'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

@@ -36,7 +36,7 @@
 | ADR-025 | Hosted Financial API (Money v1 Option B): Organization-Scoped Ledger Service, Malafat as API-Key Client | Active | 2026-10 |
 | ADR-026 | Hosted API Deployment: Terraform Owns the Stack Including the Image Tag, One Local Script Rolls It (Local Build, Local Migrations), One Instance Until TD-017 | Active | 2026-10 |
 | ADR-027 | Fee Approval Creates the Agreement (Override of M7 Brief Decisions 2 and 3) | Active | 2026-10 |
-| ADR-028 | Attachments Are Download-Only for the Pilot; No Malware Scanner Gates It | Active | 2026-10 |
+| ADR-028 | Attachments Are Download-Only for the Pilot; No Malware Scanner Gates It | Active (item 4 superseded by ADR-381) | 2026-10 |
 | ADR-029 | Removing a Feature's UI Never Removes Its Tables (overridden by ADR-053 for the eight sync tables only) | Active | 2026-10 |
 | ADR-030 | Overpayment Is Rejected; Locked Transactions Still Accept Payments | Active | 2026-10 |
 | ADR-031 | The Updater Signing Key BEDF931CA1D6C777 Is Canonical; a Rotation Ships the New Public Key Before Signing Switches | Superseded by ADR-203 (2026-10-26) | 2026-10 |
@@ -1073,6 +1073,9 @@ scanner gate the pilot?
    on the attachment row, with a `QUARANTINED` outcome the UI must render) is a
    **post-pilot follow-up**, to be ticketed before general availability. Until
    then no code path may add inline rendering or a preview.
+
+**Override log**
+- 2026-12-03, MUT-56, ADR-381: item 4 is built. Every stored file is scanned before it can be served. Items 1 and 2's "scanned before READY" wording is replaced by `scanStatus`; item 3 ("uploads are Partner-only") never held for the bucket as a whole (expense receipts are uploaded by every hosted user), so the scan covers every object in it. The rule that no code path may add inline rendering or a preview stands.
 
 **Alternatives Considered**: gate the pilot on a scanner (rejected: weeks of
 infrastructure for a pilot whose only uploaders are the firm's Partners); drop
@@ -6510,6 +6513,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Alternatives rejected:** clients build the files (shape B: two writers, two column lists, a whole zip in browser memory, the same egress); one zip with CSV + XLSX + receipts (rev 1, replaced by Basel's two downloads, 13236); a CSV report (D23); a ticket stored server-side (state for no gain); `exceljs` or SheetJS at runtime (heavy, or licence-encumbered, for a few hundred lines of XML).
 
+**MUT-578 (2026-12-03):** a refused *form* post to the stream with a valid same-origin `returnTo` (portal pages `/share`, `/client-books`, `/p/` only) answers 303 to it with `#download-error=UNAVAILABLE|BUSY&retry=<min>|FAILED`; JSON callers keep the error envelope.
+
 ## ADR-249: An Accountant's Client Books Are Computed From Grants; a Client's Feed Is Profile-Scoped; a Closing Owner Ends Access (MUT-575, Epic MUT-558)
 
 **Status:** Accepted (2026-11-06; plan and eng review CLEARED, auto-decided E1–E13: `.claude/designs/MUT-575-client-books-server.md`; Basel's answers in Jira MUT-575 comment 13247). Built 2026-11-06. Numbered 249 at build (MUT-314 holds 248); re-check at merge.
@@ -8086,6 +8091,7 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 6. **Later.** ADR-256 D4 now mails a `DEVICE_CODE` account although its password wasn't chosen (`codeIsOwnWayIn`); Me says `ownSignIn` true and `ownPassword` false (Change password sets a first one within the step-up window, MUT-596's path). Sign in with Malafat's accounts are unchanged.
 7. **App attestation: not now.** App Attest doesn't run on the Simulator (a QA bypass would be the hole), Play Integrity needs a Google Cloud project and server verification, and both need native phone work. The controls above, plus the mailbox proof before any row exists, are the documented equivalent; `sign_in_code.requested` (with `create`, `creates`), `device_signup.created`, `device_signup.mail_cap_reached` and `device_signup.create_limited` are the evidence to revisit on. Follow-up ticket for App Attest + Play Integrity.
 8. **Purge and closure.** An ordinary account (ADR-188); its referral follows ADR-374 §9. Unredeemed create links go with `pruneSignupLinks`, code rows a day after expiry. A closed account still holding the address blocks creation.
+9. **Captcha on the create ask (MUT-1045, Basel 2026-12-02; amends §7 and the "stand in for Turnstile" of the title).** Basel asked for a captcha on phone sign-up. Turnstile has no native SDK, so the phone opens the portal's `/device-check` page in its auth session (`flutter_web_auth_2`), which renders the portal's Turnstile widget with action `device-signup` and hands the token back on `mutaba3a://auth/captcha?token=…` (the callback scheme and host Sign in with Malafat already registers, MUT-597; a fixed address, so the page is no redirector; a "Back to the app" button repeats it for browsers that block a navigation no tap started). Universal links were not used: an app link to the portal would open the app outside the auth session, and the portal's associated paths would need a new entry. The phone sends it as `turnstileToken` on the create ask. The server verifies it as `POST /v1/signups` does (the same verifier and secret, a server-chosen idempotency key, the action checked, fail closed), before the address budget, 403 CHECK_FAILED. Enforced only behind `DEVICE_SIGNUP_CAPTCHA` (Terraform `device_signup_captcha`, default off), which the API refuses without `DEVICE_SIGNUP` and an explicitly set `TURNSTILE_SECRET`; production still refuses test secrets. Off, the token is ignored, so phone 0.5.0 (no token) keeps working; turn it on once the minimum supported phone build sends it. A sign-in ask never reads the token, so existing accounts are unaffected; an existing address's create ask needs the check like any other, so the refusal says nothing about the account. App Attest / Play Integrity remain §7's follow-up (the second part of MUT-1045). API 1.243.0-mut1045, no migration. **Follow-up (same version):** the phone opens `/device-check` only when the public `GET /v1/self-service` answers `deviceSignupCaptcha: true` (DEVICE_SIGNUP and DEVICE_SIGNUP_CAPTCHA both on; absent on an older server = no captcha), so no phone shows a page the server will not ask for. The 429 on a create ask says which budget refused: this network's 5 create asks a day (and its 3 account creations a day) answers `details.reason: "CREATE_LIMIT"` beside `retryAfterSeconds`; the per-address wait and every other budget keep the plain RATE_LIMITED with no reason. The phone maps the network limit from the reason and keeps its wait-time guess only for servers that predate it.
 
 **Consequences:** API 1.239.0-partner; migration `20261202160000_mut1044_device_signup` (one nullable column). The no-self-registration test pins the default (off: no account from the phone). A stranger can still cancel a person's open web SIGNUP link with a create ask, as a second web ask can (5 a day).
 
@@ -8126,7 +8132,7 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Alternatives considered:** Vite SSR with `hydrateRoot` (every landing component SSR-safe first; real regression risk on the signup pages); static HTML for help pages only (leaves the Arabic home unrendered).
 
-## ADR-382: Co-Owner Invites — the Main Owner Invites Partners by Email; a Pending Invite Holds a Seat (MUT-1098, epic MUT-1097; amends ADR-163 D3)
+## ADR-387: Co-Owner Invites — the Main Owner Invites Partners by Email; a Pending Invite Holds a Seat (MUT-1098, epic MUT-1097; amends ADR-163 D3)
 
 **Date:** 2026-12-03
 **Status:** Accepted (plan of epic MUT-1097, `.claude/designs/mut-1097/plan.md` T1–T10, T12–T13, taken as technical by the planner; Basel's product questions Q1–Q3 open, none blocking the server).
@@ -8152,6 +8158,104 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 11. **Dark launch.** `OWNER_INVITES` (default off; dev `.env.example` on; Terraform `owner_invites_enabled`, default false, set true at the release of MUT-1099/1100). Off, every new route answers 404 before authentication. The AASA lists `/owner-invite*` now; Apple's CDN caches it ~1 day, so the API deploys before the phone release that opens the link.
 12. **Audit.** `owner_invite.invited|accepted|declined|cancelled` (entity `owner_invite`, metadata `kind`, never the address or token), and `membership.granted` {role OWNER, via invite} with each accept.
 
-**Consequences:** API 1.248.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203130000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
+**Consequences:** API 1.251.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203160000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
 
 **Alternatives rejected:** a pending Membership row (every reader would need a status filter: the default-deny we keep for accountants); reusing `accountant_grants` (different life and refusals); a sweep job for expiry (computed is enough); a GET list route (`/v1/me` already carries it).
+## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
+
+Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.
+
+1. **Scope is the bucket.** Both tables that keep files in the attachments bucket, `attachments` (Malafat documents) and `expense_receipts` (uploaded by every hosted user), carry the scan. ADR-028 item 3 ("Partner-only uploads") never covered the second.
+2. **Scanner (D1).** ClamAV in a scale-to-zero Cloud Run service in the project's region (`mutaba3a-scanner`, `server/scanner`), official signatures only, PUA off, `AlertExceedsMax` and `AlertEncrypted` on. A SaaS scanner is rejected: it sends firm documents out of the region (ADR-024/232). Signatures come from a private bucket mirror refreshed every 2 hours by `cvdupdate` (Cloud Scheduler to `/update-mirror`).
+3. **One trigger (D2).** `POST /jobs/v1/attachments/scan-sweep` every minute (Cloud Scheduler, `X-Job-Token`). Eventarc's object-finalize is rejected: it fires on the PUT, before `complete`, so a verdict could race the row. The sweep scans new uploads, retries errors and backfills files from before the scanner. A new upload reads "Checking" for up to about 2 minutes.
+4. **Separate state (D3).** `scanStatus` PENDING / CLEAN / INFECTED / FAILED on both tables; `status` keeps its meaning (READY = uploaded and verified), because more than 15 queries rely on it. A file is served only when READY **and** CLEAN (`isDownloadable`, one rule in `attachments/rules.ts`). INFECTED is the ticket's QUARANTINED. The contract change is additive; an older client's Download answers 422.
+5. **Every byte-serving path goes through the rule:** the three download routes, the records export (422 with `details.scanStatus`, so the export names unchecked and blocked receipts apart from missing ones), and three paths the plan did not list: the share-link receipt URLs, the period pack's receipts zip, and the attached-invoice file route.
+6. **Pinned to the scanned bytes (D5).** `complete` stores the object's generation in the same conditional UPDATE as the flip. The scan reads that generation; signed download URLs carry it (`generation=`), and the export reads it. An upload link stays valid 15 minutes after `complete`, so a replaced object answers 404 on a pinned link and the sweep fails it (`replaced`), never CLEAN. A legacy row's generation is pinned by the sweep with the verdict. A moved receipt (a copied object) is scanned again.
+7. **Fail closed, one row at a time (D7).** The sweep claims one row with a lease (`FOR UPDATE SKIP LOCKED`, 5 minutes), so overlapping sweeps never scan a file twice. An error or timeout leaves it PENDING (the lease spaces the retries); 5 attempts or 30 minutes from `scanQueuedAt` (set by the migration, `complete` and `rescan`, never from `createdAt`) make it FAILED, shown to the person and alerted. `npm run attachments:rescan` puts it back. Nothing but a real CLEAN verdict for the generation that was read sets CLEAN.
+8. **Quarantine (D6).** An infected object is copied (`ifGenerationMatch: 0`; a 412 means already copied) to the quarantine bucket (30 days, the API may create but not read), then deleted from the serving bucket, so even an earlier signed URL answers 404. Release tooling is out of scope.
+9. **Scanner access (D4).** Cloud Run ingress ALL, IAM is the only gate: `run.invoker` for the API's service account and a `scheduler-invoker` account only, never `allUsers` (asserted by `tests/scanner.tftest.hcl`). The API has no VPC egress, so an internal-only service would refuse every scan. The API streams bytes to the scanner with a Cloud Run ID token (`google-auth-library`; a new pattern, PATTERNS.md), so the scanner has no database, key or bucket access except the mirror.
+10. **Behind a flag, default off.** `ATTACHMENT_SCAN` (Terraform `attachment_scan_enabled`): off, files are served as before, `scanStatus` is never reported, the sweep route answers 404, no boot check; the code and migration can release before the scanner exists. Turning it on is a step after terraform apply and the mirror fill. **On, fail-safe:** `SCANNER_URL` and `QUARANTINE_BUCKET` are required with `ATTACHMENTS_BUCKET` on production and staging, or the API refuses to start. The scan clock (`scanQueuedAt`) starts at a row's first claim, never at the migration. Dev and local QA run the same sweep in-process with a fake scanner (EICAR is INFECTED). The signed-out portal scans nothing (`scanning: false`; files never leave the device).
+11. **Backfill (D8).** The migration starts every live row PENDING with its scan clock at now(); the sweep drains them. `npm run attachments:scan-report` is the proof.
+
+**Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
+
+## ADR-386: One Consent Engine, a Versioned Catalog, Answers Kept With the Account (MUT-1112, epic MUT-1110)
+
+Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per person across phone and portal) is pending Basel, built as recommended (A). Plan: `.claude/designs/mut-1110/plan.md`, draft `adr-draft.md`. Numbered 382: ADR-380 is claimed by four branches (MUT-1072, plan/mut-1055, plan/mut-1101, plan/mut-1110's draft) and ADR-381 by MUT-56 (merged) and MUT-1073/MUT-1102 in flight.
+
+**Context.** Every consent or permission ask was one-off text (MUT-155 portal banner, MUT-157 phone sheet, MUT-780 notifications sheet). New users didn't understand «مجهولة». Answers lived on the device only: the phone forgot them at sign-out, phone and portal asked separately, and a decline sent nothing, so the yes rate was unknowable. AI receipt reading (MUT-1013) already keeps a versioned consent on the person.
+
+1. **One catalog** `server/src/consent/catalog.json`: each ask's id, integer version, version history, scope (`person` | `device`), surfaces, illustration and motif keys, string ids for a title, 3–4 "taken" and 3–4 "never taken" items, accept and decline, and a re-ask rule. Validated at boot. The portal imports it; Flutter keeps a byte-identical copy pinned by sha256 (`scripts/__tests__/consent-catalog.test.ts`, the events.json pattern). How to add or change an ask: `docs/consent/README.md`.
+2. **One engine per client** renders any entry: illustration, title, ✓ list, ✗ list, two buttons of equal weight; only an answer closes a blocking ask. Consent screens are the one exception to the minimal-copy rule: lists of up to 4 words, never paragraphs (Basel 2026-12-03).
+3. **Person-scope answers are kept on the server** (`consent_answers`, the latest answer per person and consent: version, choice, source, surface, server time). The devices cache it; a device decides whether to ask only from the server's copy (`/v1/me` `consents`). Sign-out still resets the analytics install ID (ADR-090 rule 3); it no longer forgets the answer. No answer history is kept: the latest answer with its version and time is the consent record. Rows go with the person (cascade and the purge).
+4. **Anonymous counts** (`consent_counts`: consent, version, surface, choice, count; no person, no time), incremented in the same transaction as a prompt answer, and only when the person's answer is new or changed; device-scope answers count once per `Idempotency-Key`. Operator › Consents (`GET /v1/operator/consents`) reads the yes rate per version and surface; a count under 5 is hidden, and so is the rate whenever either count is. No PostHog event is added; the ask's own view is never counted.
+5. **Re-ask rules** (`shouldAsk`, `server/src/consent/rules.ts`, pure; its Dart twin is held to the same case table `__tests__/fixtures/reask-cases.json`): a yes is never asked again; a no under the current version is final; a no from Settings or You is final under any version; a no from the prompt, or a legacy device answer, under a version in `history` is asked once more when `declinedOlderVersion: once`.
+6. **Device-scope asks** (OS permissions: notifications) keep their answer on the device; the server stores nothing about the person and only counts prompt answers.
+7. **Legacy**: a v1 answer found on a device is uploaded once as `source: legacy`; stored only when the person has none, never counted. A v1 Keychain value can't tell Settings from the prompt, so a legacy "no" is treated as a prompt decline (asked once at v2).
+8. **API** (additive, 1.250.0-mut1112): `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}` (200 with the consent's state for person scope; 202 `{id, counted}` for device scope; 404 unknown id; 422 version not current nor in history, surface not listed, legacy on a device ask), and `consents` on `GET /v1/me` (absent under a delegated token). PERSON security only: never Malafat's delegated token, an API key or an MCP agent. The billing lapse gate never blocks them (a consent is never a paid feature).
+
+**Consequences.**
+- The privacy policy must say the answer is kept with the account (MUT-1116) before this API deploys to production (`docs/operations/before-release.md`).
+- Deploy order: the server before any client that sends v2; a client keeps an answer in its outbox on a 422 and retries next launch.
+- An old app (pre-engine) never answers the server; until its legacy upload runs, the portal may ask a phone-yes person once.
+- The person's data download: the portal adds their answers (`GET /v1/me/consents`) beside the records file in its zip (MUT-1115); the records file itself is a per-profile restore format and does not change.
+- Later asks (MUT-1003, MUT-606, pilot sessions, receipt AI) become catalog entries.
+- The v1 yes rate has no denominator; the baseline proxy is PostHog first-run `analytics_opted_in` (23 in production, 2026-11-03..12-02) over new accounts in the same window (Operator › Usage).
+
+**Alternatives rejected.** A catalog fetched from the server (the phone must ask offline on first run); counting the screen's view in PostHog (breaks "nothing before a yes"); an answer history table (adds data without a use).
+
+## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601's reminders need to know when a person's accountant wants their records. MUT-603's first AC asked for a new `reportingCadence` column on the profile, but MUT-782 (ADR-343) already stores a period kind per profile (`vat_period_settings`), written by the accountant. Two columns would disagree.
+
+**Decision.**
+1. One rhythm per profile, on `vat_period_settings`: `setBy` (`ACCOUNTANT | OWNER | OWNER_UNSURE`, existing rows backfilled `ACCOUNTANT` by the column default) and `recordsDueDay` (1..28, null = 15; CHECK). "Not sure" is `kind NONE, setBy OWNER_UNSURE`, read everywhere as no choice (the dealer type's default still applies).
+2. `PUT /v1/profiles/{id}/reporting-rhythm` (owners and co-owners of a Business profile). **The accountant wins:** while `setBy = ACCOUNTANT` the owner's route answers 409 CONFLICT `SET_BY_ACCOUNTANT` (the guarded upsert is one statement, so a racing accountant write is never overwritten); the accountant's route sets `setBy = ACCOUNTANT` and keeps the owner's records day.
+3. The MUT-782 sweep walks profiles with an ACTIVE accountant **or** `setBy = OWNER`. Without an accountant it records the period (idempotent, as before) and mails nothing: no announcement, follow-up or digest. The apps carry it from `period-status`. Profiles with an accountant are mailed exactly as before.
+4. The owner's due date is `recordsDueDay` of the month after the period, in the profile's zone; a yearly period has none (no tax-law claims, Basel 2026-11-14). The VAT filing day in the accountant's mail stays the pack's (`vatFilingDueDate`).
+5. `GET /v1/profiles/{id}/period-status` is the apps' one read: rhythm, current and previous period with counts (never an amount), accountant state, profile prompts, `schedulesReminders` (true only on the person's most recently **signed-in** live phone session; last-seen would always be the caller) and the operator's `reminderDefaults` (`REMINDERS_ENABLED`, `REMINDER_DEFAULT_SLOT`, `REMINDER_CAP_PER_DAY/WEEK`).
+
+**Consequences.** Owner-only records need `VAT_PERIOD_REMINDERS` on (the sweep's switch). The desk list (`GET /v1/clients/vat-periods`) also reports `setBy` and `recordsDueDay`. API 1.244.0-mut603, additive migration `20261203120000_mut603_reporting_rhythm`.
+
+## ADR-383: One Prompt-State Helper for Every Soft Ask (MUT-603, epic MUT-601; generalises ADR-191's passkey prompt)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 adds several soft asks (the rhythm, invite your accountant, the notifications ask, the daily check-in offer, the back-off line, feature prompts). Each needs limits that hold across the phone and the portal, as MUT-370's passkey prompt does with its own column.
+
+**Decision.** One JSON shape, `{ [key]: { timesShown, hiddenUntil, lastAnswer, stoppedAt } }`, on the person (`users.prompts`: `notifications`, `dailyCheckin`, `backoff.<kind>`, `feature.<id>`) or the profile (`organizations.prompts`: `rhythm`, `inviteAccountant`), and one policy table (`server/src/prompts/policy.ts`): each key's scope, its `later` days, its maximum answers and the answers that end it (rhythm 30 d × 3; inviteAccountant 30 d × 3, "I don't have an accountant" stops it for good; notifications and dailyCheckin 14 d × 3; feature 30 d × 3; back-off records every Keep / Fewer / Turn off). Answers go through `POST /v1/me/prompts/{key}/answer` and `POST /v1/profiles/{id}/prompts/{key}/answer` under a row lock; an answer to an ask that isn't due changes nothing (two devices spend one show). One ask per session is the client's rule. The passkey prompt keeps its own column (no migration of a shipped contract).
+
+**Consequences.** New asks add a policy row, not a column. Reminder preferences (`users.reminderPrefs`, `GET/PUT /v1/me/reminders`) sit beside them on the person; open rates and the learned slot stay on the phone (MUT-606).
+
+## ADR-384: Mail Categories and One-Click Unsubscribe for the Reminder Mail: Three Categories on `User.mailPrefs`, the Existing Opt-Out Machinery Extended (MUT-615, epic MUT-601; extends ADR-279)
+
+**Status:** Accepted (2026-12-03; planner's technical decision TD-9, taken by the builder per RULES §3).
+
+**Decision:**
+1. `User.mailPrefs Json?` holds the categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`; absent = on. Three categories because the accountant notices (accepted, period ready, receipts requested) are transactional-class and stop only with their own switch (the plan's D-16): turning off period notices or the check-in never stops them. The monthly summary (MUT-535 `monthlySummaryMail`) and promotional mail (ADR-279 `offerMail`) keep their own columns and routes; You › Notifications shows the monthly summary's existing switch beside the three. Account, security and billing mail are in no category and carry no unsubscribe.
+2. ADR-279's machinery is extended, not replaced: `OPT_OUT_MAILS` gains `accountant-notices`, `period-notices`, `daily-checkin`, each with its own per-mail HMAC token for the one-click `List-Unsubscribe` URL (`POST /v1/mail-preferences/unsubscribe?mail=…&token=…`, RFC 8058; the token can only turn that mail off). The mail-off page takes the person-level mail-off token and one new door, `POST /v1/mail-preferences/category` `{ token, category, on }`, same-origin and rate-limited like the others; `/mail-off?mail=<mail>` asks first (a link scanner changes nothing), confirms what was turned off and offers to turn it back on.
+3. A sender checks `mailWanted(user.mailPrefs, category)` before it sends and passes `unsubscribeHeaders(origin, MAIL_OF[category], pepper, userId)` and the visible footer `categoryOptOut(locale, href)` (deck line «لا أريد هذه الرسائل» / "Stop these emails"). The accountant-notice, period and check-in mails (MUT-612, 613, 614, 1002) use these; nothing sends one yet.
+4. `GET|PUT /v1/me/mail-prefs` (a session, organization-independent) back You › Notifications' Email group on the portal. No audit row (a preference, like the monthly summary's).
+5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
+
+**Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.
+
+## ADR-385: Opt-In Reminders Sit Outside the MUT-601 Cap; the Daily Check-In Is a Server Sweep Every 15 Minutes (MUT-1002, epic MUT-601)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 caps system reminders at 1 a day and 2 a week per person (Basel). On 2026-12-02 Basel added a daily expense check-in ("Anything to log from today?") that the person turns on themselves, by push and, separately, by email.
+
+**Decision.**
+1. **Opt-in reminders sit outside the cap.** A reminder the person asked for (today: the daily check-in) is not counted by the phone's planner (MUT-606 never counts `daily_checkin`) and doesn't take a system reminder's slot. The quiet hours (21:00–08:30, `docs/reminders/quiet-hours-vectors.json`) and "no amounts, no client names" still apply.
+2. Settings in `users.reminderPrefs.dailyCheckin` (`push`, `email`, `time` 17:00–20:30 on the half hour, `days`, `timezone`), both channels off by default; `GET/PUT /v1/me/reminders/daily-checkin`. The offer is the `dailyCheckin` prompt of ADR-383 (14 days, at most 3).
+3. `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (ADR-184 job pattern). A person is due when their time is in (now − 15 min, now] of their zone on one of their days; a late run never sends a missed slot. One message per person and channel, however many profiles. Skipped when the person logged an expense that local day (an expense they created on any profile, or an expense capture in their inbox).
+4. Idempotency is the send log `daily_checkin_sends (userId, localDate, channel)` unique: only the insert that wins sends. No body, no address; it cascades with the person (ADR-188). Results: SENT, FAILED, NO_DEVICE, LOGGED_TODAY, MAIL_UNAVAILABLE.
+5. Push goes to every live `PushDevice` (Basel's AC; ux.md D-9 "most recent phone only" is dropped), payload `{kind: 'daily_checkin'}`, wording from the MUT-602 deck (three wordings take turns by day). Tokens FCM reports gone are deleted by the push service.
+6. Mail is a port (`DailyCheckinMail`): the mailer-backed channel needs MUT-615's unsubscribe (page link + RFC 8058 headers). Until `dailyCheckinUnsubscribe` is wired, the mail channel records MAIL_UNAVAILABLE and sends nothing.
+7. The server sends no analytics (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are structured log lines, and the dashboard's send counts come from the send log.
+8. `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`, default off until MUT-616) turns the job on and sets period-status `reminderDefaults.flags.dailyCheckin`.
+
+**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.249.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.

@@ -16,7 +16,7 @@ import {
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
 import type { OwnerInviteRecord } from '../repositories/ports.js';
 
-/** MUT-1098 (ADR-382): the pure owner-invite rules both stores share. */
+/** MUT-1098 (ADR-387): the pure owner-invite rules both stores share. */
 
 const AT = new Date('2026-12-03T09:00:00Z');
 const CREATOR = '00000000-0000-4000-8000-000000000001';

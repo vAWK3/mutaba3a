@@ -1,4 +1,5 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
+import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
@@ -1164,7 +1165,12 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
-export const UnsubscribeQuerySchema = z.object({ mail: z.enum(['offers', 'monthly-summary']), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema }).openapi('MailPrefs');
+export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
+export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
+export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
 export const UnsubscribedSchema = z.object({ unsubscribed: z.literal(true) }).openapi('Unsubscribed');
 
 export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummarySchema, rows: z.array(CardFailedMailRowSchema) }).openapi('CardFailedMailRun');
@@ -1315,7 +1321,7 @@ const AccessSchema = z.enum(['read-write', 'read', 'none']);
 /** MUT-182: an owned profile's kind. It only picks the expense categories; BUSINESS is not a firm or a Malafat tenant. */
 export const ProfileTypeSchema = z.enum(['PERSONAL', 'BUSINESS']).openapi('ProfileType');
 
-/** MUT-1098 (ADR-382): one owner invite as the profile responses list it. */
+/** MUT-1098 (ADR-387): one owner invite as the profile responses list it. */
 export const OwnerInviteSchema = z
   .object({
     id: z.string().uuid(),
@@ -1367,10 +1373,10 @@ export const HostedProfileSchema = z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
     /**
-     * MUT-1098 (ADR-382): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
+     * MUT-1098 (ADR-387): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
      * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until
      * dismissed. Null on a profile you don't own, one that can't be co-owned, and while the server's OWNER_INVITES is
-     * off (hide Invite). Additive since 1.248.0-mut1098.
+     * off (hide Invite). Additive since 1.251.0-mut1098.
      */
     ownerInvites: z.array(OwnerInviteSchema).nullable(),
     /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
@@ -1660,6 +1666,64 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
  * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
  * cap; null without a paid plan of their own.
  */
+/**
+ * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
+ * is the catalog's current version; `answer` the person's latest (any version), null when never answered; `ask` whether
+ * a client asks it now (the re-ask rules: a yes is never asked again; a prompt "no" under an older version is asked
+ * once more; a no from Settings or You, or under the current version, is final).
+ */
+export const ConsentStateSchema = z
+  .object({
+    id: z.string().openapi({ example: 'usage_analytics' }),
+    version: z.number().int().positive(),
+    answer: z
+      .object({
+        version: z.number().int().positive(),
+        choice: z.enum(['yes', 'no']),
+        answeredAt: z.string().datetime(),
+      })
+      .nullable(),
+    ask: z.boolean(),
+  })
+  .openapi('ConsentState');
+
+export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
+
+/** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
+export const ConsentCountedSchema = z.object({ id: z.string(), counted: z.boolean() }).openapi('ConsentCounted');
+
+/** MUT-1112: one answer to a consent ask. `legacy` is a version-1 answer a device kept from before the engine, sent once. */
+export const AnswerConsentRequestSchema = z
+  .object({
+    version: z.number().int().positive(),
+    choice: z.enum(['yes', 'no']),
+    source: z.enum(['prompt', 'settings', 'legacy']),
+    surface: z.enum(['ios', 'android', 'portal']),
+  })
+  .strict()
+  .openapi('AnswerConsentRequest');
+
+/**
+ * MUT-1112: Operator › Consents. Cumulative prompt answers per consent, version and surface. A count under 5 is null
+ * (shown as "<5"), and so is `yesRate` whenever either count is hidden, so no small group can be told apart.
+ */
+export const OperatorConsentsSchema = z
+  .object({
+    minShown: z.number().int().positive(),
+    rows: z.array(
+      z.object({
+        consentId: z.string(),
+        version: z.number().int().positive(),
+        current: z.boolean(),
+        surface: z.enum(['ios', 'android', 'portal']),
+        yes: z.number().int().nonnegative().nullable(),
+        no: z.number().int().nonnegative().nullable(),
+        yesRate: z.number().min(0).max(1).nullable(),
+      }),
+    ),
+  })
+  .openapi('OperatorConsents');
+
 export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
@@ -1792,6 +1856,12 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
+     * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
+     * since 1.250.0-mut1112.
+     */
+    consents: z.array(ConsentStateSchema).optional(),
   })
   .openapi('Me');
 
@@ -2256,7 +2326,7 @@ export const AccountantInviteSignupResponseSchema = z
   .object({ email: z.string(), status: z.literal('ACTIVE'), client: AccountantClientSchema })
   .openapi('AccountantInviteSignup');
 
-// ---- MUT-1098 (ADR-382): owner invites ------------------------------------------------------------------------------
+// ---- MUT-1098 (ADR-387): owner invites ------------------------------------------------------------------------------
 
 export const InviteOwnerRequestSchema = z
   .object({
@@ -2394,6 +2464,12 @@ export const DeviceSignInCodeRequestSchema = z
      * else (ADR-374 §10). Additive since 1.239.0-partner.
      */
     partnerCode: z.string().min(1).max(32).optional(),
+    /**
+     * MUT-1045 (ADR-378 §9): Cloudflare Turnstile, action "device-signup", from the portal's /device-check page. Read
+     * only on a create ask and only while DEVICE_SIGNUP_CAPTCHA is on (then required: 403 CHECK_FAILED without a
+     * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
+     */
+    turnstileToken: z.string().min(1).max(2048).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2491,6 +2567,11 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /**
+     * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
+     * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
+     */
+    deviceSignupCaptcha: z.boolean(),
   })
   .openapi('SelfServiceDoors');
 
@@ -4761,6 +4842,11 @@ export const AttachmentKindSchema = z.enum(['INVOICE', 'RECEIPT', 'OTHER']).open
 export const AttachmentStatusSchema = z.enum(['PENDING_UPLOAD', 'READY']).openapi('AttachmentStatus');
 export const AttachmentMimeTypeSchema = z.enum(['application/pdf', 'image/jpeg', 'image/png']).openapi('AttachmentMimeType');
 
+/** MUT-56: the malware scan, apart from `status`. A file is downloadable only when status is READY and scanStatus is CLEAN; INFECTED is the ticket's QUARANTINED. */
+export const ScanStatusSchema = z.enum(['PENDING', 'CLEAN', 'INFECTED', 'FAILED']).openapi('ScanStatus', {
+  description: 'MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.',
+});
+
 export const AttachmentSchema = z
   .object({
     id: uuid,
@@ -4777,6 +4863,7 @@ export const AttachmentSchema = z
     uploadedByKeyId: z.string().nullable(),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
+    scanStatus: ScanStatusSchema.optional(),
   })
   .openapi('Attachment');
 
@@ -4854,10 +4941,14 @@ export const ExpenseVatSchema = z
   })
   .openapi('ExpenseVat');
 
+/** MUT-1059: the time of day a receipt printed, 24h `HH:MM` (00:00–23:59). */
+export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
     occurredOn: IsoDateSchema,
+    occurredTime: OccurredTimeSchema.nullable().openapi({ description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059." }),
     /** The original amount, in `currency`; never converted. */
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -4923,6 +5014,10 @@ export const ReceiptSuggestionSchema = z
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
     /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
     categoryId: suggestedField(uuid).optional(),
+    /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. Since 1.247.0-mut1059. */
+    time: suggestedField(OccurredTimeSchema).optional(),
+    /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
+    documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4946,6 +5041,7 @@ export const ExpenseReceiptSchema = z
     mimeType: AttachmentMimeTypeSchema,
     sizeBytes: z.number().int(),
     status: AttachmentStatusSchema,
+    scanStatus: ScanStatusSchema.optional(),
     filingStatus: ReceiptFilingStatusSchema,
     receivedOn: IsoDateSchema,
     suggested: ReceiptSuggestionSchema.nullable(),
@@ -4955,6 +5051,7 @@ export const ExpenseReceiptSchema = z
     uploadedByUserId: uuid.nullable().openapi({ description: 'Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.' }),
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
+    uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -5037,6 +5134,7 @@ export const CreateExpenseRequestSchema = z
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -5069,6 +5167,7 @@ export const UpdateExpenseRequestSchema = z
     notes: expenseNotes.nullable().optional(),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -5174,6 +5273,7 @@ export const ReceiptIdParamSchema = z.object({ receiptId: uuid });
 
 export const CreateLibraryReceiptUploadRequestSchema = CreateReceiptUploadRequestSchema.extend({
   suggested: ReceiptSuggestionSchema.optional().openapi({ description: 'What the device already read, when it read before uploading' }),
+  batchId: z.string().uuid().optional().openapi({ description: 'MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.' }),
   capture: ReceiptCaptureSchema.optional().openapi({ description: "MUT-441: 'scanned' from the phone's Scan (already cropped and cleaned, so the server's reader only normalises it); 'photo' (the default) for anything else. Since 1.84.0-mut441." }),
 })
   .strict()
@@ -6040,6 +6140,7 @@ export const PeriodDownloadStreamRequestSchema = z
   .object({
     ticket: z.string().max(2048),
     viewerToken: z.string().max(256).optional().openapi({ description: 'A share link’s download: the viewer token its ticket was minted with.' }),
+    returnTo: z.string().max(512).optional().openapi({ description: 'Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path.' }),
   })
   .openapi('PeriodDownloadStreamRequest');
 
@@ -6729,13 +6830,164 @@ export const ClientVatPeriodsResponseSchema = z
         profileId: z.string().uuid(),
         /** What the client files: the accountant's choice, else the business type's default, else NONE. */
         kind: VatPeriodKindSchema,
-        /** The accountant's own choice; null follows the business type. */
+        /** The stored choice (the accountant's, or since 1.244.0-mut603 the owner's); null follows the business type. */
         chosenKind: VatPeriodKindSchema.nullable(),
+        /** MUT-603: who set it (null with no setting). OWNER_UNSURE is the owner's "Not sure" and reads as no choice. Additive since 1.244.0-mut603. */
+        setBy: z.enum(['ACCOUNTANT', 'OWNER', 'OWNER_UNSURE']).nullable(),
+        /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
+        recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
       }),
     ),
   })
   .openapi('ClientVatPeriodsResponse');
+
+// ---- MUT-603 (ADR-382, ADR-383): reporting rhythm, period status, soft asks, reminder preferences --------------------
+
+export const ReportingRhythmKindSchema = z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY', 'UNSURE']).openapi('ReportingRhythmKind');
+export const VatPeriodSetBySchema = z.enum(['ACCOUNTANT', 'OWNER', 'OWNER_UNSURE']).openapi('VatPeriodSetBy');
+
+export const SetReportingRhythmRequestSchema = z
+  .object({
+    kind: ReportingRhythmKindSchema,
+    /** The day of the month after a period when the records are due (1..28); absent keeps the stored day (15 when none). */
+    recordsDueDay: z.number().int().min(1).max(28).optional(),
+  })
+  .openapi('SetReportingRhythmRequest');
+
+export const ReportingRhythmSchema = z
+  .object({
+    /** As the owner says it: null when nobody set one; UNSURE for "Not sure". An accountant's NONE reads as null. */
+    kind: ReportingRhythmKindSchema.nullable(),
+    setBy: VatPeriodSetBySchema.nullable(),
+    /** 1..28; the default 15 when none was chosen. */
+    recordsDueDay: z.number().int().min(1).max(28),
+    /** What the reminders follow: the stored choice, else the business type's default, else NONE. */
+    effectiveKind: VatPeriodKindSchema,
+    /** False while the accountant's choice stands (the owner's PUT answers 409 SET_BY_ACCOUNTANT). */
+    editable: z.boolean(),
+  })
+  .openapi('ReportingRhythm');
+
+export const PromptStateSchema = z
+  .object({
+    timesShown: z.number().int(),
+    hiddenUntil: z.string().datetime().nullable(),
+    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']).nullable(),
+    stoppedAt: z.string().datetime().nullable(),
+    /** Show it now: not stopped, a show left, and not hidden. */
+    due: z.boolean(),
+  })
+  .openapi('PromptState');
+
+export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
+export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
+export const AnswerPromptRequestSchema = z
+  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']) })
+  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line.' });
+
+const PeriodCountsSchema = z.object({
+  expenses: z.number().int(),
+  withReceipt: z.number().int(),
+  /** Expenses of the period without a receipt, plus receipts read but not checked, plus unsorted captures (ux.md "To file"). */
+  toFile: z.number().int(),
+});
+
+export const PeriodStatusPeriodSchema = z
+  .object({
+    key: z.string().openapi({ example: '2026-B5' }),
+    kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']),
+    year: z.number().int(),
+    firstMonth: z.number().int().min(1).max(12),
+    lastMonth: z.number().int().min(1).max(12),
+    start: z.string().openapi({ example: '2026-09-01' }),
+    end: z.string().openapi({ example: '2026-10-31' }),
+    /** The owner's records day after the period, in the profile's zone; null for a yearly period. */
+    dueDate: z.string().nullable(),
+    /** Null until the daily sweep records the period (the day after it ends); the current period is always null. */
+    state: VatPeriodStateSchema.nullable(),
+    /** The accountant's note on Ask for more. */
+    note: z.string().nullable(),
+    /** How many times the accountant asked for more on this period (MUT-614 counts each ask; until then 1 while MORE_NEEDED). */
+    askedCount: z.number().int(),
+    counts: PeriodCountsSchema,
+  })
+  .openapi('PeriodStatusPeriod');
+
+export const ReminderDefaultsSchema = z
+  .object({
+    /** The slot a phone starts on before it has learned one (MUT-606). */
+    slot: z.enum(['morning', 'afternoon', 'evening']),
+    caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
+    /** `dailyCheckin` since 1.249.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
+  })
+  .openapi('ReminderDefaults');
+
+export const PeriodStatusResponseSchema = z
+  .object({
+    profileId: z.string().uuid(),
+    /** Null on a Personal profile, which has no rhythm and no period block. */
+    rhythm: ReportingRhythmSchema.nullable(),
+    /** Null on a Personal profile or while the rhythm is NONE / UNSURE with no business-type default. */
+    period: z.object({ current: PeriodStatusPeriodSchema.nullable(), previous: PeriodStatusPeriodSchema.nullable() }).nullable(),
+    /** Counts only, never an amount. */
+    counts: z.object({ unsorted: z.number().int(), receiptsToReview: z.number().int(), overdueClients: z.number().int() }),
+    countsAsOf: z.string().datetime(),
+    accountant: z.object({ state: z.enum(['none', 'pending', 'active']) }),
+    prompts: z.object({ rhythm: PromptStateSchema, inviteAccountant: PromptStateSchema }),
+    /** True only for the person's most recently signed-in live phone session: one phone plans the system reminders (cap per person). */
+    schedulesReminders: z.boolean(),
+    reminderDefaults: ReminderDefaultsSchema,
+  })
+  .openapi('PeriodStatusResponse');
+
+export const ReminderPrefsSchema = z
+  .object({
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
+    bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
+    daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
+  })
+  .openapi('ReminderPrefs');
+
+export const UpdateReminderPrefsRequestSchema = z
+  .object({
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
+    bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
+    daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
+  })
+  .strict()
+  .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
+
+// ---- MUT-1002 (ADR-385): the daily check-in ---------------------------------------------------------------------------
+
+const CheckinTimeSchema = z.enum(['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
+const WeekdaySchema = z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+
+export const DailyCheckinPrefsSchema = z
+  .object({
+    push: z.boolean(),
+    email: z.boolean(),
+    time: CheckinTimeSchema,
+    days: z.array(WeekdaySchema),
+    timezone: z.string(),
+  })
+  .openapi('DailyCheckinPrefs');
+
+export const UpdateDailyCheckinRequestSchema = z
+  .object({
+    push: z.boolean().optional(),
+    email: z.boolean().optional(),
+    time: CheckinTimeSchema.optional(),
+    days: z.array(WeekdaySchema).max(7).optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .strict()
+  .openapi('UpdateDailyCheckinRequest');
+
+export const DailyCheckinSweepSummarySchema = z
+  .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
+  .openapi('DailyCheckinSweepSummary');
 
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })

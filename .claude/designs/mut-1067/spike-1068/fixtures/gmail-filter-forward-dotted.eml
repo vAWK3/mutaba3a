@@ -1,0 +1,18 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass
+ARC-Seal: i=1; a=rsa-sha256; t=1764633600; cv=none; d=google.com; s=arc-20160816; b=lLKFiSfbkIi2ouxhiBgQOS8WBRbRlc8oA+1OHtrJ/iAgpAU1KnlUxwcYxNiWi9VVhgLIj7mXH+4rtqjI2Pz64wfKj39dqcmPWjU2yCXYX8+RwHfJfiGGT9Vc3TX5roUhox2rNTlg9mELR0ds4g2dLS9aJWkBpgkcRN9/i5eYpoXCc07I7G9Fem7bTe+/3/TlihEeKMfetUVaIPylnm5z62hkXcAD5rgfhSdZsd1hORZT/g1OjnVuJyCstkiBdJ4Kfzn5JmpNApmpw66EnoV/Q7WM/X85ck1D2Kutnv+kJhzcB4iroaPV00qEi/Y7WpSESIY5UPHhjjn9CO4y3/S28w==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20160816; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=SiqRtBPjZY2cuhSdBpBFrpFAdXvKeFPHzu65ohvsmYtDpmWE1TRM98R4fdSAfXHfQfsouW2IZp+ptj9JIy821bEDGrvvsP48+Y8yLyiWp0XsjkT9GTf1pO9iH6PhZifaSYyPGeRHqirVZmLAqtC46muNwkACk7Toox6NYjjlgP7pESmFmRki4RrYUkLh0oPSUyi0eV9KdJ2rNOE7HpZ4ntWJB59rPmYQBhEe0ld7lTG4FLOHw3AiG7aFXvqGfO9cKNUod3PfwQFh+Ptbrhk4U5wOb2Fh5EcLyW/EprzbkqQxjEHFdGxjateSi7LccThUau2SSLc11futeIs4HCCItA==
+ARC-Authentication-Results: i=1; mx.google.com; dkim=pass header.i=@shop.example; spf=pass smtp.mailfrom=shop.example; dmarc=pass header.from=shop.example
+X-Forwarded-To: receipts@mtb3a.com
+X-Forwarded-For: a.lice@gmail.com receipts@mtb3a.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=UwwWSsfQDEvdfxSL7ecXmA8MQ1l9Ub3wiPnnf5dXfR1nYhDc/LnbvDK1ocuPl72PGDUhNQAFaI6vQ9nWRB9IdFm58Neojje+AZQkwPGVJWv1M9qre2C6ZZOA40Xd+/7l6U1qR7s/5M1+S6AE93GXcLo7cefuOeP4nc3uhDsjd9sDI9ILt6S6RdmKLDWihgBXLqZniaFQovS93mrsPNml5V/XbtaLrjCkB9bxIMcsy/7pc7R7toAwdZUo5Cjs5rir9G4eSymOkNWoatt8LSRTR//gwSNExH95uZVa1MtSh0jwQPNsQdOVxXsf547x6kqmGDDgZRMSRKH/g8jzmokFRQ==
+From: Shop <orders@shop.example>
+To: alice@gmail.com
+Subject: Your order #A1234 is confirmed
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <4db7c60f-ff97-4ad8-906e-7ffc722c8ac0@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Order A1234
+Total: 129.90 ILS
+

@@ -37,6 +37,8 @@ if (!url) {
     'sign_in_codes',
     // MUT-780: a person's phone push tokens go with them (PURGE_USER_COLUMNS).
     'push_devices',
+    // MUT-1002: the daily check-in send log, the person's own (PURGE_USER_COLUMNS).
+    'daily_checkin_sends',
     // MUT-710: a person's two-step sign-in, recovery codes and challenges go with them (PURGE_USER_COLUMNS).
     'two_factor', 'two_factor_recovery_codes', 'two_factor_challenges',
     // MUT-735 (ADR-281): a payer's counters go by subjectKey in the purge; route statistics name no person.
@@ -45,6 +47,8 @@ if (!url) {
     'billing_retention_events',
     // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).
     'billing_plan_changes',
+    // MUT-1093: ECB rates by day are public reference data (no profile, no person).
+    'fx_daily_rates',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
     'share_link_viewers',
     // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.
@@ -56,7 +60,9 @@ if (!url) {
     // MUT-1065: the partner terms' status changes are product-wide; they name no profile (createdBy is a label, as plan_limit_changes).
     'partner_terms_status_changes',
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
-    'billing_invoices']);
+    'billing_invoices',
+    // MUT-1112: a person's consent answers go with them (PURGE_USER_COLUMNS); the counters name no person and no time.
+    'consent_answers', 'consent_counts']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {

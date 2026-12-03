@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, type MailCategory } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
 import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
 type Stage = 'ask' | 'off' | 'on' | 'broken';
-type Mail = 'monthlySummary' | 'offerMail';
+type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+/** MUT-615: the `?mail=` of a reminder mail's link, by category. */
+const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin' };
 
 /**
  * `/mail-off#<token>` (MUT-535, D8): where the monthly summary's "Turn it off" link lands. Public, signed in or not:
@@ -21,8 +23,13 @@ export function MailOffPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => tokenFromHash(location.hash));
-  const [mail] = useState<Mail>(() => ((location.search as Record<string, unknown> | undefined)?.mail === 'offers' ? 'offerMail' : 'monthlySummary'));
-  const copy = (key: string) => t(`hosted.${mail}.${key}`);
+  const [mail] = useState<Mail>(() => {
+    const asked = (location.search as Record<string, unknown> | undefined)?.mail;
+    if (asked === 'offers') return 'offerMail';
+    return typeof asked === 'string' && asked in CATEGORY_OF_QUERY ? CATEGORY_OF_QUERY[asked]! : 'monthlySummary';
+  });
+  const category = mail in { accountantNotices: 1, periodNotices: 1, dailyCheckin: 1 } ? (mail as MailCategory) : null;
+  const copy = (key: string) => (category ? t(`hosted.mailCategory.${key}`, { kind: t(`hosted.mailPrefs.kind.${category}`) }) : t(`hosted.${mail}.${key}`));
   const [stage, setStage] = useState<Stage>(token ? 'ask' : 'broken');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -36,7 +43,7 @@ export function MailOffPage() {
     setBusy(true);
     setFailed(false);
     try {
-      const answer = mail === 'offerMail' ? await api.offerMailPreference(token, on) : await api.mailPreference(token, on);
+      const answer = category ? await api.categoryMailPreference(token, category, on) : mail === 'offerMail' ? await api.offerMailPreference(token, on) : await api.mailPreference(token, on);
       setStage(answer.on ? 'on' : 'off');
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setStage('broken');

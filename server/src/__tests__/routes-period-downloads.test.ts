@@ -20,6 +20,7 @@ import {
   type DownloadHarness,
 } from './helpers/period-downloads.js';
 import { linkOn, viewerOf } from './helpers/share-links.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-314 (ADR-248): download a period as an Excel report or a receipts zip, through the real app: mint a ticket
@@ -594,6 +595,7 @@ describe('14. performance (MUT-314, AC4)', () => {
       await h.store.expenseReceipts.complete(profileId, r.id, at);
       h.storage.put(key, { sizeBytes: bytes.byteLength, contentType: 'image/png' }, bytes);
     }
+    await scanAll(h.store, h.storage);
 
     let started = performance.now();
     const report = await download(h, p, profileId);
@@ -663,7 +665,7 @@ describe('review fixes (MUT-314)', () => {
     const viewer = await viewerOf(h, link.token);
     const report = await read(await linkMint(h, { viewerToken: viewer, type: 'report', lang: 'en' }));
     const wb = await workbookOf(await streamRequest(h, { ticket: report.ticket, viewerToken: viewer }));
-    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at']);
+    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at', 'Receipt time']);
     expect(rowsOf(wb.getWorksheet('Income')!)[0]).toEqual(['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged at']);
     const bytes = new Uint8Array(await (await streamRequest(h, { ticket: (await read(await linkMint(h, { viewerToken: viewer, type: 'report' }))).ticket, viewerToken: viewer })).arrayBuffer());
     expect(new TextDecoder().decode(bytes)).not.toContain(a.id);
@@ -750,3 +752,102 @@ describe('MUT-565: the Accountant plan at stream time', () => {
   });
 });
 
+
+describe('MUT-578: a refused form post returns to the page', () => {
+  const RETURN_TO = '/client-books/p_1';
+  const form = (h: DownloadHarness, ticket: string, extra: Record<string, string> = {}) => streamRequest(h, { ticket, returnTo: RETURN_TO, ...extra }, true);
+  const location = (res: Response) => res.headers.get('location');
+
+  it('a refused ticket (used, 404) is a 303 to the page with #download-error=UNAVAILABLE', async () => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    expect((await form(h, ticket)).status).toBe(200);
+    const again = await form(h, ticket);
+    expect(again.status).toBe(303);
+    expect(location(again)).toBe(`${RETURN_TO}#download-error=UNAVAILABLE`);
+    expect(again.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('a revoked access in that second is the same 303', async () => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    expect((await h.app.request('/v1/device-sessions/current', { method: 'DELETE', headers: p.auth })).status).toBe(204);
+    const res = await form(h, ticket);
+    expect(res.status).toBe(303);
+    expect(location(res)).toBe(`${RETURN_TO}#download-error=UNAVAILABLE`);
+  });
+
+  it('a busy server is a 303 with #download-error=BUSY&retry=1, and the slot is not leaked', async () => {
+    const h = downloadHarness({ periodPackConcurrency: 1 });
+    const { p, profileId } = await owner(h);
+    const a = await expenseOn(h, p, profileId, { title: 'A' });
+    await receiptOn(h, p, profileId, a.id, PNG);
+    const held = await download(h, p, profileId, { type: 'receipts' });
+    const { ticket } = await mintOk(h, p, profileId);
+    const busy = await form(h, ticket);
+    expect(busy.status).toBe(303);
+    expect(location(busy)).toBe(`${RETURN_TO}#download-error=BUSY&retry=1`);
+    await held.arrayBuffer();
+    expect((await download(h, p, profileId)).status).toBe(200);
+  });
+
+  it('receipts without attachments storage (503) is #download-error=FAILED', async () => {
+    const h = downloadHarness({ attachments: null });
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId, { type: 'receipts' });
+    const res = await form(h, ticket);
+    expect(res.status).toBe(303);
+    expect(location(res)).toBe(`${RETURN_TO}#download-error=FAILED`);
+  });
+
+  it.each(['//evil.com', 'https://evil.com/share', '/\\evil.com', '/settings', '/share#x'])('a bad returnTo %s keeps today’s JSON error', async (returnTo) => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    await streamRequest(h, { ticket }, true);
+    const res = await streamRequest(h, { ticket, returnTo }, true);
+    expect(res.status).toBe(404);
+    expect(location(res)).toBeNull();
+    expect((await errorOf(res)).details).toEqual({ reason: 'DOWNLOAD_UNAVAILABLE' });
+  });
+
+  it('no returnTo keeps today’s JSON error for a form post', async () => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    await streamRequest(h, { ticket }, true);
+    const res = await streamRequest(h, { ticket }, true);
+    expect(res.status).toBe(404);
+    expect(location(res)).toBeNull();
+  });
+
+  it('a JSON caller with a returnTo gets exactly the JSON error', async () => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    expect((await streamRequest(h, { ticket })).status).toBe(200);
+    const res = await streamRequest(h, { ticket, returnTo: RETURN_TO });
+    expect(res.status).toBe(404);
+    expect(location(res)).toBeNull();
+    expect((await errorOf(res)).details).toEqual({ reason: 'DOWNLOAD_UNAVAILABLE' });
+  });
+
+  it('a successful form post with a returnTo is still the file', async () => {
+    const h = downloadHarness();
+    const { p, profileId } = await owner(h);
+    const { ticket } = await mintOk(h, p, profileId);
+    const res = await form(h, ticket);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe(XLSX);
+  });
+
+  it('OpenAPI lists returnTo and the 303', async () => {
+    const h = downloadHarness();
+    const doc = await read(await h.app.request('/openapi.json'));
+    const op = doc.paths['/v1/period-downloads/stream'].post;
+    expect(op.responses['303']).toBeDefined();
+    expect(doc.components.schemas.PeriodDownloadStreamRequest.properties.returnTo).toBeDefined();
+  });
+});

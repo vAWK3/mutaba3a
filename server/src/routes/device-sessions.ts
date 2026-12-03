@@ -201,7 +201,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       if (!budget.allowed) {
         c.header('Retry-After', String(budget.retryAfterSeconds));
         signup.logger.warn({ limit: budget.limit }, 'device_signup.create_limited');
-        throw new ApiError('RATE_LIMITED', 'Too many new accounts from this network today; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+        throw new ApiError('RATE_LIMITED', 'Too many new accounts from this network today; try again later', { retryAfterSeconds: budget.retryAfterSeconds, reason: 'CREATE_LIMIT' });
       }
       // config refuses DEVICE_SIGNUP without OPEN_SIGNUP, so this is always ACTIVE; a review path is never opened here.
       const outcome = signupAccountOutcome(link, now, { starter: store.billing.starterPlan, openSignup: true });

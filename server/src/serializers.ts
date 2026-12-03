@@ -20,6 +20,7 @@ import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
+import { scanReporting } from './attachments/scan/flag.js';
 import type {
   OwnerInviteRecord,
   IssuedDocumentLineRecord,
@@ -544,6 +545,7 @@ export function serializeAttachment(a: AttachmentRecord) {
     uploadedByKeyId: a.uploadedByKeyId,
     createdAt: a.createdAt.toISOString(),
     completedAt: iso(a.completedAt),
+    ...(a.scanStatus && scanReporting() ? { scanStatus: a.scanStatus } : {}),
   };
 }
 
@@ -652,6 +654,7 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
   return {
     id: e.id,
     occurredOn: e.occurredOn,
+    occurredTime: e.occurredTime ?? null,
     amount: formatMoney({ minor: e.amountMinor, currency: e.currency as Currency }),
     currency: e.currency as Currency,
     title: e.title,
@@ -708,6 +711,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     mimeType: r.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png',
     sizeBytes: r.sizeBytes,
     status: r.status,
+    ...(r.scanStatus && scanReporting() ? { scanStatus: r.scanStatus } : {}),
     filingStatus: r.filingStatus,
     receivedOn: r.receivedOn,
     suggested: r.suggested,
@@ -717,6 +721,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     uploadedByUserId: r.uploadedByUserId,
     createdAt: r.createdAt.toISOString(),
     completedAt: iso(r.completedAt),
+    uploadBatchId: r.uploadBatchId ?? null,
     reading: readingOf(r.readStatus, r.aiReadStatus),
   };
 }

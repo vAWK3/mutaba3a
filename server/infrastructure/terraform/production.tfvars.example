@@ -54,7 +54,7 @@ live_label          = false
 # share_links_enabled       = true
 # period_downloads_enabled  = true
 # accountant_plan_enabled   = false   # only with live Accountant prices and stripe_enabled (pilot runbook §1.12)
-# MUT-1098 (ADR-382): co-owner invites, on with the release that ships MUT-1099/1100.
+# MUT-1098 (ADR-387): co-owner invites, on with the release that ships MUT-1099/1100.
 # owner_invites_enabled     = true
 # Switch rollout (Basel, 2026-11-27; docs/operations/before-release.md): off until that section's stage says so.
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)

@@ -219,3 +219,19 @@ test('A client\'s issued invoices are read in an Invoices part, read-only', { ta
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
+
+test('A refused download comes back to the client book with the message', { tag: '@portal.client-books.download-refused' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ refuseStream: true });
+
+  await step('Open Download on a client book and press Excel report while the stream refuses the post', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await page.getByRole('button', { name: 'Download' }).click();
+    await expect(page.getByText('12 entries')).toBeVisible();
+    await page.getByRole('button', { name: 'Excel report' }).click();
+    await expect.poll(() => api.streamed.length).toBe(1);
+    expect(api.streamed[0]!.returnTo).toBe(`/client-books/${STUDIO}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: "Downloads aren't available right now." })).toBeVisible();
+    expect(page.url()).not.toContain('download-error');
+  });
+});

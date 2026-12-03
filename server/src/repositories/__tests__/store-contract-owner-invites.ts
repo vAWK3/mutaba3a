@@ -3,7 +3,7 @@ import { OWNER_INVITE_TTL_MS, ownerInviteAudit } from '../../co-owner-invites.js
 import type { AuditEventInput, CreateUserInput, LedgerStore, UserRecord } from '../ports.js';
 
 /**
- * MUT-1098 (ADR-382) storage contract: owner invites. Every seat change runs under the organization's row lock, so a
+ * MUT-1098 (ADR-387) storage contract: owner invites. Every seat change runs under the organization's row lock, so a
  * pending invite holds its seat against other invites, accepts and the operator grant; only the exact address accepts;
  * a used link says why. `concurrent` runs the races (Postgres only: the memory store is single-threaded).
  */

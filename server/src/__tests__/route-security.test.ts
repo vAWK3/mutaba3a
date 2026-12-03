@@ -173,7 +173,7 @@ const INBOX_OPERATIONS = [
 
 /** MUT-182: a person's own standalone profiles — session-only, naming no X-Mutaba3a-Profile (like /v1/me). MUT-300: the owner's firm request. */
 // MUT-373: a co-owner leaves, or the creator removes one, from their session.
-// MUT-1098 (ADR-382): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
+// MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
 const PROFILE_OPERATIONS = [
   'POST /v1/profiles',
   'PATCH /v1/profiles/{profileId}',
@@ -209,6 +209,17 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
+  // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
+  'PUT /v1/profiles/{profileId}/reporting-rhythm',
+  'GET /v1/profiles/{profileId}/period-status',
+  'GET /v1/me/prompts',
+  'POST /v1/me/prompts/{key}/answer',
+  'POST /v1/profiles/{profileId}/prompts/{key}/answer',
+  'GET /v1/me/reminders',
+  'PUT /v1/me/reminders',
+  // MUT-1002 (ADR-385): the daily check-in's settings.
+  'GET /v1/me/reminders/daily-checkin',
+  'PUT /v1/me/reminders/daily-checkin',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -313,6 +324,8 @@ const OPERATOR_OPERATIONS = [
   // MUT-1065: the partner terms' status (make final, back to draft).
   'GET /v1/operator/partner-terms',
   'PUT /v1/operator/partner-terms/status',
+  // MUT-1112: the anonymous consent answer counts.
+  'GET /v1/operator/consents',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
@@ -334,6 +347,8 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/me/malafat-suggestions',
   '/v1/me/trial-prompt',
   '/v1/me/receipt-ai',
+  // MUT-1112: a person's consents are their own act, never an agent's or Malafat's.
+  '/v1/me/consents',
   '/v1/passkeys',
   '/v1/sessions',
   '/v1/device-sessions',
@@ -421,6 +436,9 @@ const SESSION_OPERATIONS = [
   // MUT-535: the person's monthly summary switch (organization-independent, like GET /v1/me)
   'GET /v1/me/monthly-summary-mail',
   'PATCH /v1/me/monthly-summary-mail',
+  // MUT-615: the person's reminder mail categories (organization-independent)
+  'GET /v1/me/mail-prefs',
+  'PUT /v1/me/mail-prefs',
   'GET /v1/me/get-started',
   'POST /v1/me/get-started/dismiss',
   // MUT-787: the person's business role switch (organization-independent, like GET /v1/me)
@@ -430,6 +448,9 @@ const SESSION_OPERATIONS = [
   // MUT-1013: the person's own AI receipt reading opt-in and its offer answer (a person's consent, never an agent's or Malafat's).
   'PUT /v1/me/receipt-ai',
   'POST /v1/me/receipt-ai/offer-dismissed',
+  // MUT-1112: the person's own consents and answers (organization-independent, like GET /v1/me).
+  'GET /v1/me/consents',
+  'PUT /v1/me/consents/{consentId}',
   // MUT-580: a partner's own link and counts (organization-independent, like GET /v1/me).
   'GET /v1/partner',
   // MUT-585: a partner accepting the partner terms himself.
@@ -486,7 +507,7 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
   'POST /v1/mail-preferences/monthly-summary',
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
-  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe',
+  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category',
   // MUT-580: whether a /join code opens; answers {valid} only.
   'GET /v1/join/{code}',
   // MUT-1065: whether the partner terms are in force (the website's /partner-terms reads it).
@@ -495,9 +516,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;

@@ -234,13 +234,15 @@ export async function completeExpenseReceipt(deps: ReceiptDeps, actor: ReceiptAc
   if (!receipt || receipt.expenseId !== expenseId) throw new ApiError('NOT_FOUND', 'No such receipt');
   if (receipt.status === 'READY') return receipt;
   // Storage first, outside any transaction: no network I/O under a database lock.
-  await verifyUploadedObject(storage, receipt);
+  const { generation } = await verifyUploadedObject(storage, receipt);
   const usage = actor.usage ? await actor.usage() : null;
-  const result = await atScanCap(usage, actor, () => deps.store.expenseReceipts.completeOnExpense({ organizationId: organization.id, expenseId, receiptId: receipt.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE, usage }, actor.now));
+  const result = await atScanCap(usage, actor, () => deps.store.expenseReceipts.completeOnExpense({ organizationId: organization.id, expenseId, receiptId: receipt.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE, usage, generation }, actor.now));
   if (result.kind === 'expense_not_found') throw new ApiError('NOT_FOUND', 'No such expense');
   if (result.kind === 'receipt_not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
   if (result.kind === 'too_many_receipts') throw tooManyReceipts();
   if (result.kind === 'completed') await actor.audit('expense_receipt.added', 'expense_receipt', result.receipt.id, { expenseId, filename: result.receipt.filename, sizeBytes: result.receipt.sizeBytes, ...auditMetadata });
+  // MUT-1092: an expense's receipt is never read, but it still gets its content hash (a job of its own).
+  if (result.kind === 'completed') await deps.reading?.requested(result.receipt, actor.now);
   return result.receipt;
 }
 
@@ -252,7 +254,7 @@ const CAPTURE_HINT: Record<ReceiptCapture, ReceiptCaptureHint> = { scanned: 'SCA
 export async function startLibraryReceipt(
   deps: ReceiptDeps & { uploadLimiter: RateLimiter },
   actor: ReceiptActor,
-  file: ReceiptFile & { suggested?: ReceiptSuggestion | null | undefined; capture?: ReceiptCapture | undefined },
+  file: ReceiptFile & { suggested?: ReceiptSuggestion | null | undefined; capture?: ReceiptCapture | undefined; batchId?: string | undefined },
 ): Promise<{ receipt: ExpenseReceiptRecord; upload: SignedReceiptUpload }> {
   requireStorage(deps);
   assertFile(file);
@@ -272,6 +274,7 @@ export async function startLibraryReceipt(
       uploadedByUserId: actor.userId,
       requestId: actor.requestId,
       ...(file.capture ? { captureHint: CAPTURE_HINT[file.capture] } : {}),
+      ...(file.batchId ? { uploadBatchId: file.batchId } : {}),
     },
     now,
   );
@@ -290,11 +293,11 @@ export async function completeLibraryReceipt(deps: ReceiptDeps, actor: ReceiptAc
     await deps.reading?.requested(receipt, actor.now);
     return receipt;
   }
-  await verifyUploadedObject(storage, receipt);
+  const { generation } = await verifyUploadedObject(storage, receipt);
   // MUT-441 (R10 #5): whether the server reads it is decided first and saved in the same UPDATE as READY.
   const read = deps.reading ? await deps.reading.decide(receipt) : null;
   const usage = actor.usage ? await actor.usage() : null;
-  const ready = await atScanCap(usage, actor, () => deps.store.expenseReceipts.complete(organization.id, receipt.id, actor.now, read ?? undefined, usage));
+  const ready = await atScanCap(usage, actor, () => deps.store.expenseReceipts.complete(organization.id, receipt.id, actor.now, read ?? undefined, usage, generation));
   if (!ready) throw new ApiError('NOT_FOUND', 'No such receipt');
   await actor.audit('expense_receipt.added', 'expense_receipt', ready.id, { expenseId: ready.expenseId, filename: ready.filename, sizeBytes: ready.sizeBytes, ...auditMetadata });
   await deps.reading?.requested(ready, actor.now);

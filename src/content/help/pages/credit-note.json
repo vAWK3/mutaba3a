@@ -1,0 +1,103 @@
+{
+  "slug": "credit-note",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هو إشعار الدائن ومتى أصدره؟",
+    "en": "What is a credit note and when do I issue one?",
+    "he": "מהי חשבונית זיכוי ומתי מוציאים אותה?"
+  },
+  "description": {
+    "ar": "إشعار الدائن يصحّح أو يلغي فاتورة ضريبية صدرت. متى تصدره وما حدوده وماذا يحدث إن دفع العميل.",
+    "en": "A credit note corrects or cancels an issued tax invoice. When to issue it, its limits and what happens if the client paid.",
+    "he": "חשבונית זיכוי מתקנת או מבטלת חשבונית מס שהופקה. מתי מוציאים אותה, מהן מגבלותיה ומה קורה אם הלקוח שילם."
+  },
+  "lead": {
+    "ar": "إشعار الدائن، ويُعرف أيضًا بإشعار الائتمان، مستند تصحّح به فاتورة ضريبية صدرت أو تلغيها.",
+    "en": "A credit note is a document you use to correct or cancel a tax invoice you issued.",
+    "he": "חשבונית זיכוי היא מסמך שבאמצעותו מתקנים או מבטלים חשבונית מס שהופקה."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى تصدره",
+        "en": "When to issue one",
+        "he": "מתי מוציאים"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "حين تكون الفاتورة خاطئة، أو أُلغيت الصفقة، أو منحتَ العميل خصمًا بعد الإصدار. لا تُعدَّل الفاتورة الصادرة، بل يصدر لها إشعار دائن.",
+        "en": "When the invoice is wrong, the deal was cancelled, or you gave the client a reduction after issuing. An issued invoice is never edited; it gets a credit note.",
+        "he": "כשהחשבונית שגויה, העסקה בוטלה, או ניתן ללקוח זיכוי אחרי ההוצאה. חשבונית שהופקה אינה נערכת, אלא מוצאת לה חשבונית זיכוי."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "حدوده في «متابعة»",
+        "en": "Its limits in MTB3A",
+        "he": "מגבלותיה ב-MTB3A"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "لا يزيد مجموع إشعارات الدائن على مبلغ الفاتورة.",
+          "en": "The credit notes on a document can't add up to more than it.",
+          "he": "סך חשבוניות הזיכוי על מסמך אינו עולה על סכומו."
+        },
+        {
+          "ar": "لا يؤرَّخ إشعار الدائن قبل تاريخ فاتورته.",
+          "en": "A credit note can't be dated before its tax invoice.",
+          "he": "אי אפשר לתארך חשבונית זיכוי לפני החשבונית שלה."
+        },
+        {
+          "ar": "إن كان العميل قد دفع جزءًا، تختار هل أُعيد له المال أم بقي رصيدًا له.",
+          "en": "If the client already paid part of it, you choose whether the money was refunded or kept as their credit.",
+          "he": "אם הלקוח כבר שילם חלק, בוחרים אם הכסף הוחזר או נשאר כזיכוי שלו."
+        },
+        {
+          "ar": "لا يطلب إشعار الدائن رقم تخصيص.",
+          "en": "A credit note requests no allocation number.",
+          "he": "חשבונית זיכוי אינה מבקשת מספר הקצאה."
+        },
+        {
+          "ar": "لا يُرد مبلغ قبل تاريخ الإشعار الذي يخصه.",
+          "en": "A refund can't be dated before its credit note.",
+          "he": "אי אפשר לתארך החזר לפני חשבונית הזיכוי שלו."
+        },
+        {
+          "ar": "إن كان عن دفعة صدر عنها إيصال، فأصدر إشعار الدائن قبل إلغاء الدفعة.",
+          "en": "If a payment already has a receipt, issue the credit note before reversing the payment.",
+          "he": "אם לתשלום כבר הוצאה קבלה, מוציאים חשבונית זיכוי לפני ביטול התשלום."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "tax-invoice",
+    "which-document-when"
+  ]
+}

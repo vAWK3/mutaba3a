@@ -23,6 +23,7 @@ import type {
   ProfileExportRecords,
   ProjectRecord,
   ReceiptReadState,
+  ScanState,
   ReceivableRecord,
   RecordsExportRepository,
   RetainerChargeRecord,
@@ -90,8 +91,9 @@ const FEE_PROPOSAL = cols<FeeProposalRecord>()({
   agreementType: true, draft: true,
 });
 // MUT-436 (ADR-201): captureSource stays on the server; the local records format (MUT-325) is unchanged.
+// MUT-1059: so does the printed time.
 // MUT-308 (B308-16): a bill payment's link stays on the server too (bills are firm-only; the local records format is unchanged).
-const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId'>>()({
+const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime'>>()({
   id: true, organizationId: true, amountMinor: true, currency: true, occurredOn: true, title: true, vendor: true, notes: true, categoryId: true, customerId: true,
   projectId: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true,
   // MUT-254
@@ -102,8 +104,9 @@ const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'bi
   allocationNumber: true,
 });
 const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationId: true, name: true, color: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
+// MUT-56: the scan state stays on the server too.
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | 'billId'>>()({
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -211,7 +214,7 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     },
     inboxPage: (userId, afterKey, limit) => idPage(client().inboxEntry as unknown as IdKeyedDelegate, INBOX_ENTRY, { userId }, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {
-      const row = await client().expenseReceipt.findFirst({ where: { id, organizationId, status: 'READY', deletedAt: null }, select: { storageKey: true, mimeType: true, sizeBytes: true } });
+      const row = await client().expenseReceipt.findFirst({ where: { id, organizationId, status: 'READY', deletedAt: null }, select: { storageKey: true, mimeType: true, sizeBytes: true, objectGeneration: true, scanStatus: true } });
       return row && row.storageKey ? row : null;
     },
   };

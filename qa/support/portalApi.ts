@@ -188,7 +188,7 @@ export function payment(
 }
 export type StubPayment = ReturnType<typeof payment>;
 
-export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number }) {
+export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
   return {
     id: uid(0xe, n),
     kind: a.kind ?? 'INVOICE',
@@ -204,6 +204,8 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
     uploadedByKeyId: null,
     createdAt: STAMP,
     completedAt: a.ready === false ? null : STAMP,
+    // MUT-56: absent = the fixtures from before the scan, which the portal treats as downloadable.
+    ...(a.scanStatus ? { scanStatus: a.scanStatus } : {}),
   };
 }
 
@@ -222,6 +224,8 @@ interface StubReceipt {
   mimeType: string;
   sizeBytes: number;
   status: 'PENDING_UPLOAD' | 'READY';
+  /** MUT-56: the malware scan; absent = not scanned (the portal offers Download). */
+  scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED';
   uploadedByUserId: string;
   createdAt: string;
   completedAt: string | null;
@@ -593,6 +597,8 @@ export interface FakeApiSeed {
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
    */
   receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
+  /** MUT-615: GET|PUT /v1/me/mail-prefs and the monthly summary switch; absent = a server without them (the Email group stays hidden). */
+  mailPrefs?: { accountantNotices?: boolean; periodNotices?: boolean; dailyCheckin?: boolean; monthlySummary?: boolean };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1017,6 +1023,7 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
@@ -1100,6 +1107,7 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
@@ -1581,6 +1589,15 @@ export class FakeApi {
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
+    // MUT-615: a reminder mail's mail-off page.
+    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      if (change.token === 'dead.token') return notFound();
+      this.mailPrefs[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    // MUT-615: the reminder mail categories and the monthly summary switch (You › Notifications' Email group).
+    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -2009,6 +2026,21 @@ export class FakeApi {
   }
 
   /** MUT-646: the invoicing setup's routes, the way the server answers them (the gate's own rules: details and numbering). */
+  private mailPrefsAnswer(id: string, method: string, body: unknown) {
+    const state = this.mailPrefs;
+    if (!state) return notFound();
+    if (id === 'monthly-summary-mail') {
+      if (method === 'PATCH') state.monthlySummary = Boolean((body as { on?: boolean } | undefined)?.on);
+      return json({ on: state.monthlySummary });
+    }
+    if (method === 'PUT') {
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      state[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin } });
+  }
+
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
   private getStartedAnswer(method: string, sub: string | undefined) {
     const state = this.getStarted;
