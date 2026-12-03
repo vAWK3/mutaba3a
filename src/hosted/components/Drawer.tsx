@@ -12,6 +12,8 @@ import { LockIcon } from './Icons';
  */
 export interface DrawerProps {
   title: string;
+  /** An icon before the title. */
+  icon?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;

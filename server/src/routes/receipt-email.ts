@@ -33,6 +33,9 @@ import {
   ReceiptEmailArrivalsQuerySchema,
   ReceiptEmailArrivalsSchema,
   ReceiptEmailGmailConfirmationParamSchema,
+  ReceiptEmailEnabledRequestSchema,
+  ReceiptEmailEnabledSchema,
+  ReceiptEmailIntroSeenSchema,
   ReceiptEmailQuerySchema,
   ReceiptEmailSchema,
   ReceiptEmailSenderParamSchema,
@@ -58,6 +61,7 @@ import { PERSON } from './security.js';
  *   POST   /v1/receipt-email/verify                   public: the link's token (from its #fragment), confirms in one tap
  *   GET    /v1/receipt-email/arrivals                 MUT-1073: Recent emails, what each forward added
  *   DELETE /v1/receipt-email/gmail-confirmations/{id} MUT-1088: dismiss Gmail's forwarding confirmation after the tap
+ *   PUT    /v1/receipt-email/enabled                  MUT-1141: turn receipts by email off or on for the account
  *
  * EMAIL_RECEIPTS off: every route answers 404 (the dark-launch table). On: a person needs the operator's
  * `email_receipts` feature (stage 2) unless EMAIL_RECEIPTS_ALL_PAID (stage 3), else 404. Adding needs a paid plan on
@@ -78,6 +82,10 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'GET /v1/receipt-email/arrivals',
   // MUT-1088: Gmail's forwarding confirmation.
   'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
+  // MUT-1077: the first-run card dismissed.
+  'POST /v1/receipt-email/intro-seen',
+  // MUT-1141: the account's switch.
+  'PUT /v1/receipt-email/enabled',
 ]);
 export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/receipt-email',
@@ -87,6 +95,8 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'DELETE /v1/receipt-email/senders/:senderId',
   'GET /v1/receipt-email/arrivals',
   'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
+  'POST /v1/receipt-email/intro-seen',
+  'PUT /v1/receipt-email/enabled',
 ]);
 
 /** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
@@ -323,6 +333,8 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
           available: EMAIL_RECEIPT_PLANS.has(facts.plan),
           month: { used: facts.used, cap: facts.cap, resetsOn: resetsOn(usageMonthOf(now)) },
           // MUT-1073: the person's newest forwarded email.
+          introSeen: (await store.receiptEmailSenders.introSeenOf(user.id)) !== null,
+          enabled: await store.receiptEmailSenders.enabledOf(user.id),
           lastReceivedAt: (await store.inboundEmails.listForUser(user.id, 1))[0]?.receivedAt.toISOString() ?? null,
           // MUT-1088: only for the caller's own verified addresses among those shown.
           gmailConfirmations: gmailConfirmationViews(
@@ -333,6 +345,61 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         },
         200,
       );
+    },
+  );
+
+  // ---- First-run card (MUT-1077) ------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipt-email/intro-seen',
+      tags: ['Receipts'],
+      summary: 'Receipts by email: the first-run card was dismissed (MUT-1077)',
+      description: 'Records, once per person, that the card was dismissed; every device then shows the one-line strip instead (`introSeen` on GET /v1/receipt-email). Idempotent: later calls change nothing. 404 where receipts by email is off for you. Additive since 1.267.0-mut1077.',
+      security: PERSON,
+      responses: {
+        200: { description: 'Dismissed', content: { 'application/json': { schema: ReceiptEmailIntroSeenSchema } } },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('Receipts by email is off for you'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      await requireDoor(user);
+      await store.receiptEmailSenders.markIntroSeen(user.id, c.get('now')());
+      return c.json({ introSeen: true as const }, 200);
+    },
+  );
+
+  // ---- The account's switch (MUT-1141) ------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/receipt-email/enabled',
+      tags: ['Receipts'],
+      summary: 'Receipts by email: turn it off or on for your account (MUT-1141)',
+      description:
+        'Off: mail to receipts@mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. ' +
+        'On is the default. Idempotent: the answer is the state after the call. Needs no paid plan, so a lapsed account can always switch it off. 404 where receipts by email is off for you. Additive since 1.268.0-mut1141.',
+      security: PERSON,
+      request: { body: jsonBody(ReceiptEmailEnabledRequestSchema) },
+      responses: {
+        200: { description: 'The switch now', content: { 'application/json': { schema: ReceiptEmailEnabledSchema } } },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('Receipts by email is off for you'),
+        422: errorResponse('VALIDATION_ERROR'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      await requireDoor(user);
+      const enabled = await store.receiptEmailSenders.setEnabled(user.id, c.req.valid('json').enabled, c.get('now')());
+      logger.info({ event: 'receipt_email_switched', enabled }, 'receipt_email_switched');
+      return c.json({ enabled }, 200);
     },
   );
 

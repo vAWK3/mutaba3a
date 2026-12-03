@@ -108,6 +108,19 @@ describe('issuing routes (MUT-568)', () => {
     expect(await reason(invoiceBody(w.customerId, { documentDate: '2026-11-04' }))).toBe('DATE_BEFORE_LAST_DOCUMENT');
   });
 
+  it('no document of any type issues, or previews, without a line (Basel 2026-12-03)', async () => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    for (const docType of ['PAYMENT_REQUEST', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT']) {
+      const body = invoiceBody(w.customerId, { docType, lines: [], discount: undefined });
+      const res = await issue(h, w.on, body);
+      expect(res.status, docType).toBe(422);
+      expect((await read(res)).error.code, docType).toBe('VALIDATION_FAILED');
+      expect((await h.app.request('/v1/issued-documents/preview', json(body, w.on))).status, docType).toBe(422);
+    }
+    expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toEqual([]);
+  });
+
   it('a credit note credits its invoice up to what is owed; beyond is ORIGINAL_PAID (AC3)', async () => {
     const h = issuingHarness();
     const w = await invoicing(h);
