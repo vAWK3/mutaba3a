@@ -69,11 +69,16 @@ export function useSetClientVatPeriod() {
   });
 }
 
+/** MUT-614: the default count of Ask for missing receipts, read when its pane opens (a client's period). */
+export function useMissingReceipts(profileId: string, periodKey: string | null, enabled: boolean) {
+  return useQuery({ queryKey: ['vat-missing-receipts', profileId, periodKey], queryFn: ({ signal }) => api.missingReceipts(profileId, periodKey!, signal), enabled: enabled && periodKey !== null, retry: false });
+}
+
 export function useReviewVatPeriod() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ profileId, periodKey, decision, note }: { profileId: string; periodKey: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note?: string }) =>
-      api.reviewVatPeriod(profileId, periodKey, { decision, ...(note ? { note } : {}) }),
+    mutationFn: ({ profileId, periodKey, decision, note, missingCount }: { profileId: string; periodKey: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note?: string; missingCount?: number }) =>
+      api.reviewVatPeriod(profileId, periodKey, { decision, ...(note ? { note } : {}), ...(missingCount !== undefined ? { missingCount } : {}) }),
     // The answer is the period as it now stands: put it in the list at once (the footer must not offer Confirm again for
     // the old state), then re-read. 409 means it was already confirmed: re-read too.
     onSuccess: async (period, { profileId }) => {

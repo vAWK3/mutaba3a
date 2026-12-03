@@ -696,6 +696,66 @@ const periodReady: Copy<'period-ready'> = {
 };
 
 /**
+ * MUT-614 (epic MUT-601, ADR-384): the owner hears from their accountant, by name, how many receipts are missing on a period.
+ * The accountant's own note is quoted; the copy is theirs, not MTB3A's. Counts only, never an amount. Deck: `mailPrefs.asks.*`.
+ * Arabic counts are an object noun phrase (dual, plural and singular forms), so no verb has to agree with the number.
+ */
+function arReceipts(n: number): string {
+  if (n === 1) return 'إيصالًا واحدًا';
+  if (n === 2) return 'إيصالين';
+  return n >= 3 && n <= 10 ? `${n} إيصالات` : `${n} إيصالًا`;
+}
+const receiptsRequested: Copy<'receipts-requested'> = {
+  ar: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'ar');
+    return {
+      subject: `${accountantName} يطلب ${arReceipts(count)} لـ${label}`,
+      preheader: 'أضف صورة لكل مصروف بلا إيصال وسيراها.',
+      headline: `${accountantName} يطلب إيصالات`,
+      intro: [[`يطلب ${accountantName} ${arReceipts(count)} لفترة ${label} في ملف «${profileName}».`], ...(note ? [[`«${note}»`]] : []), ['أضف صورة لكل مصروف بلا إيصال وسيراها.']],
+      details: [
+        { label: 'الفترة', value: label },
+        { label: 'المطلوب', value: String(count) },
+      ],
+      action: { label: 'افتح الإيصالات', href: link },
+      optOut: categoryOptOut('ar', offLink),
+    };
+  },
+  en: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'en');
+    const receipts = count === 1 ? '1 receipt' : `${count} receipts`;
+    return {
+      subject: `${accountantName} asks for ${receipts} for ${label}`,
+      preheader: 'Add a photo to each expense without a receipt and they’ll see it.',
+      headline: `${accountantName} asks for receipts`,
+      intro: [[`${accountantName} asks for ${receipts} for ${label} on “${profileName}”.`], ...(note ? [[`“${note}”`]] : []), ['Add a photo to each expense without a receipt and they’ll see it.']],
+      details: [
+        { label: 'Period', value: label },
+        { label: 'Asked for', value: String(count) },
+      ],
+      action: { label: 'Open the receipts', href: link },
+      optOut: categoryOptOut('en', offLink),
+    };
+  },
+  he: ({ accountantName, profileName, period, count, note, link, offLink }) => {
+    const label = vatPeriodLabel(period, 'he');
+    const receipts = count === 1 ? 'קבלה אחת' : `${count} קבלות`;
+    return {
+      subject: `${accountantName} מבקש ${receipts} עבור ${label}`,
+      preheader: 'ניתן להוסיף תמונה לכל הוצאה ללא קבלה.',
+      headline: `${accountantName} מבקש קבלות`,
+      intro: [[`${accountantName} מבקש ${receipts} עבור ${label} בפרופיל «${profileName}».`], ...(note ? [[`«${note}»`]] : []), ['ניתן להוסיף תמונה לכל הוצאה ללא קבלה.']],
+      details: [
+        { label: 'תקופה', value: label },
+        { label: 'מבוקשות', value: String(count) },
+      ],
+      action: { label: 'פתיחת הקבלות', href: link },
+      optOut: categoryOptOut('he', offLink),
+    };
+  },
+};
+
+/**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
  */
@@ -1538,5 +1598,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
   'period-ready': periodReady,
+  'receipts-requested': receiptsRequested,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
 };

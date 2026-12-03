@@ -47,6 +47,7 @@ export const TEMPLATE_IDS = [
   'vat-period-client',
   'vat-period-accountant-digest',
   'period-ready',
+  'receipts-requested',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -205,6 +206,12 @@ export interface TemplateVars {
    * Excel report and receipts download. No amounts. `offLink` is the accountant-notices category's mail-off page.
    */
   'period-ready': { profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; expenses: number; withReceipt: number; link: string; offLink: string };
+  /**
+   * MUT-614 (MUT-601, ADR-384): to an owner when their accountant asks for missing receipts on a period. From the accountant's
+   * name, not MTB3A's: the count, the period, the accountant's note (if any) and one link to the profile's receipts. No amounts.
+   * `offLink` is the accountant-notices category's mail-off page.
+   */
+  'receipts-requested': { accountantName: string; profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; count: number; note: string | null; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };

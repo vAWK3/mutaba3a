@@ -189,6 +189,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        askedCount:
+          type: integer
+        missingCount:
+          type: integer
+          nullable: true
       required:
         - periodKey
         - kind
@@ -2744,6 +2749,13 @@ components:
           $ref: "#/components/schemas/VatPeriodKind"
       required:
         - kind
+    MissingReceipts:
+      type: object
+      properties:
+        count:
+          type: integer
+      required:
+        - count
     ReviewVatPeriodRequest:
       type: object
       properties:
@@ -2755,6 +2767,10 @@ components:
         note:
           type: string
           maxLength: 200
+        missingCount:
+          type: integer
+          minimum: 0
+          maximum: 9999
       required:
         - decision
     ReportingRhythm:
@@ -2919,6 +2935,9 @@ components:
           nullable: true
         askedCount:
           type: integer
+        missingCount:
+          type: integer
+          nullable: true
         counts:
           type: object
           properties:
@@ -2944,6 +2963,7 @@ components:
         - state
         - note
         - askedCount
+        - missingCount
         - counts
     PromptState:
       type: object
@@ -24525,12 +24545,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts:
+    get:
+      tags:
+        - VAT periods
+      summary: How many of this client’s expenses in the period lack a receipt
+      description: "MUT-614 (since 1.249.0): the number Ask for missing receipts starts from, so the desk can preview exactly what the owner will receive. A count, never an expense or an amount. An ACTIVE grant on the profile, else 404."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 16
+            example: 2026-B5
+          required: true
+          name: periodKey
+          in: path
+      responses:
+        "200":
+          description: The count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissingReceipts"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, no such period, or VAT period reminders are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}/vat-periods/{periodKey}/review:
     post:
       tags:
         - VAT periods
       summary: Confirm that the receipts are all in, or ask the client for more
-      description: MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. Additive since 1.215.0-mut782.
+      description: "MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. MUT-614 (since 1.249.0): Ask for more is \"Ask for missing receipts\": `missingCount` names how many (default: the period's expenses without a receipt), at most two asks per period (409 CONFLICT, details.reason ASK_LIMIT on the third), and every owner of the profile gets one mail from the accountant's name (counts only, no amounts) unless they turned accountant notices off. Additive since 1.215.0-mut782."
       security:
         - session: []
         - deviceSession: []
@@ -24575,7 +24638,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "VAT_PERIOD_STATE: the period is already confirmed"
+          description: "VAT_PERIOD_STATE: the period is already confirmed; or CONFLICT with details.reason ASK_LIMIT (MUT-614)"
           content:
             application/json:
               schema:

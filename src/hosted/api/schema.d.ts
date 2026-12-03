@@ -4789,6 +4789,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many of this client’s expenses in the period lack a receipt
+         * @description MUT-614 (since 1.249.0): the number Ask for missing receipts starts from, so the desk can preview exactly what the owner will receive. A count, never an expense or an amount. An ACTIVE grant on the profile, else 404.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    periodKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissingReceipts"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such period, or VAT period reminders are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/vat-periods/{periodKey}/review": {
         parameters: {
             query?: never;
@@ -4800,7 +4860,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm that the receipts are all in, or ask the client for more
-         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. MUT-614 (since 1.249.0): Ask for more is "Ask for missing receipts": `missingCount` names how many (default: the period's expenses without a receipt), at most two asks per period (409 CONFLICT, details.reason ASK_LIMIT on the third), and every owner of the profile gets one mail from the accountant's name (counts only, no amounts) unless they turned accountant notices off. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -4845,7 +4905,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VAT_PERIOD_STATE: the period is already confirmed */
+                /** @description VAT_PERIOD_STATE: the period is already confirmed; or CONFLICT with details.reason ASK_LIMIT (MUT-614) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -35725,6 +35785,8 @@ export interface components {
             announcedAt: string;
             /** Format: date-time */
             doneAt: string | null;
+            askedCount?: number;
+            missingCount?: number | null;
         };
         /** @enum {string} */
         VatPeriodState: "OPEN" | "CLIENT_DONE" | "CONFIRMED" | "MORE_NEEDED";
@@ -36679,10 +36741,14 @@ export interface components {
         SetVatPeriodKindRequest: {
             kind: components["schemas"]["VatPeriodKind"];
         };
+        MissingReceipts: {
+            count: number;
+        };
         ReviewVatPeriodRequest: {
             /** @enum {string} */
             decision: "CONFIRMED" | "MORE_NEEDED";
             note?: string;
+            missingCount?: number;
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -36741,6 +36807,7 @@ export interface components {
             state: components["schemas"]["VatPeriodState"] & unknown;
             note: string | null;
             askedCount: number;
+            missingCount: number | null;
             counts: {
                 expenses: number;
                 withReceipt: number;

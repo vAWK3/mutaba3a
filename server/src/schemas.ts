@@ -6647,6 +6647,9 @@ export const VatPeriodViewSchema = z
     note: z.string().nullable(),
     announcedAt: z.string().datetime(),
     doneAt: z.string().datetime().nullable(),
+    /** MUT-614 (since 1.249.0): asks made on this period (at most 2), and how many receipts the last one named. */
+    askedCount: z.number().int().optional(),
+    missingCount: z.number().int().nullable().optional(),
   })
   .openapi('VatPeriodView');
 
@@ -6663,8 +6666,13 @@ export const ReviewVatPeriodRequestSchema = z
     decision: z.enum(['CONFIRMED', 'MORE_NEEDED']),
     /** Only read with MORE_NEEDED. */
     note: z.string().trim().max(VAT_PERIOD_NOTE_MAX).optional(),
+    /** MUT-614: the receipts the ask names; absent = the period's expenses without a receipt. Only read with MORE_NEEDED. */
+    missingCount: z.number().int().min(0).max(9999).optional(),
   })
   .openapi('ReviewVatPeriodRequest');
+
+/** MUT-614: how many of a client's expenses in a period lack a receipt: the default of Ask for missing receipts. */
+export const MissingReceiptsSchema = z.object({ count: z.number().int() }).openapi('MissingReceipts');
 
 export const ClientVatPeriodsResponseSchema = z
   .object({
@@ -6751,8 +6759,10 @@ export const PeriodStatusPeriodSchema = z
     state: VatPeriodStateSchema.nullable(),
     /** The accountant's note on Ask for more. */
     note: z.string().nullable(),
-    /** How many times the accountant asked for more on this period (MUT-614 counts each ask; until then 1 while MORE_NEEDED). */
+    /** How many times the accountant asked for more on this period (MUT-614: each ask counts, at most 2). */
     askedCount: z.number().int(),
+    /** MUT-614: how many receipts the last ask named; null before any ask. */
+    missingCount: z.number().int().nullable(),
     counts: PeriodCountsSchema,
   })
   .openapi('PeriodStatusPeriod');

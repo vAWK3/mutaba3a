@@ -282,7 +282,7 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
@@ -1240,7 +1240,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_records.organizationId');
       const id = `${organizationId}|${periodKey}`;
       if (this.vatRecords.has(id)) return false;
-      this.vatRecords.set(id, { organizationId, periodKey, state: 'OPEN', announcedAt: at, followUpDueAt, followUpSentAt: null, doneAt: null, doneByUserId: null, reviewedAt: null, reviewedByUserId: null, note: null });
+      this.vatRecords.set(id, { organizationId, periodKey, state: 'OPEN', announcedAt: at, followUpDueAt, followUpSentAt: null, doneAt: null, doneByUserId: null, reviewedAt: null, reviewedByUserId: null, note: null, askedCount: 0, missingCount: null });
       this.pushEvents(audit ?? [], at);
       return true;
     },
@@ -1283,11 +1283,13 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit ?? [], at);
       return 'done';
     },
-    review: async ({ organizationId, periodKey, userId, decision, note, at, followUpDueAt, audit }) => {
+    review: async ({ organizationId, periodKey, userId, decision, note, missingCount, at, followUpDueAt, audit }) => {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       if (!r) return 'not_found';
       if (r.state === 'CONFIRMED') return 'state';
-      Object.assign(r, { state: decision, reviewedAt: at, reviewedByUserId: userId, note: decision === 'MORE_NEEDED' ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null });
+      const asking = decision === 'MORE_NEEDED';
+      if (asking && r.askedCount >= VAT_ASKS_PER_PERIOD) return 'limit';
+      Object.assign(r, { state: decision, reviewedAt: at, reviewedByUserId: userId, note: asking ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null, ...(asking ? { askedCount: r.askedCount + 1, missingCount: missingCount ?? null } : {}) });
       this.pushEvents(audit ?? [], at);
       return 'ok';
     },

@@ -199,6 +199,7 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
+  'GET /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',

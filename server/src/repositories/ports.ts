@@ -6386,6 +6386,9 @@ export interface VatPeriodRecord {
   reviewedByUserId: string | null;
   /** The accountant's note on Ask for more, at most 200 characters. */
   note: string | null;
+  /** MUT-614: asks made on this period (at most 2), and the receipts the last one named. */
+  askedCount: number;
+  missingCount: number | null;
 }
 
 /** A person the sweep writes to: an owner of the client profile, or an accountant who reads it. */
@@ -6440,7 +6443,9 @@ export interface VatRhythm {
 export type SetOwnerRhythmResult = 'ok' | 'set_by_accountant';
 
 export type VatDoneResult = 'done' | 'unchanged' | 'not_found' | 'state';
-export type VatReviewResult = 'ok' | 'not_found' | 'state';
+/** MUT-614: the most times an accountant may ask one client for more on one period. */
+export const VAT_ASKS_PER_PERIOD = 2;
+export type VatReviewResult = 'ok' | 'not_found' | 'state' | 'limit';
 
 export interface VatPeriodRepository {
   /** The accountant's chosen period kind for this profile; null when none was chosen. */
@@ -6468,7 +6473,7 @@ export interface VatPeriodRepository {
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
   markDone(input: { organizationId: string; periodKey: string; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<VatDoneResult>;
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
-  review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
+  review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; missingCount?: number | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
 }
 
