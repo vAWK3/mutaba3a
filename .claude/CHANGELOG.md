@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-04 — Portal: statements review, one Confirm, Undo; Needs receipt list and Home groups (MUT-793, MUT-794, epic MUT-790) — NOT YET QA'd
+**Why:** layout A of the epic ("Review table in Spent, one Confirm"), Basel 2026-12-03: income may have no client, portal Arabic and English, full review on the phone.
+- Server (small, additive): `GET /v1/bank-statements/reads` lists the profile's stored reads (status, kind, tail, row count; at most 50). The portal reads it as the feature switch: 404 (BANK_STATEMENTS off) or 403 (a firm's submitter) hides every statement entry point. No migration, no `/v1/me` change.
+- Portal: Spent › Statements (`/p/:id/expenses/statements`: PDF drop zone, list with status and deletion day), the statement page (`…/statements/:readId`: reading, failure, review table with To decide · To add · Already in your books · Skipped · Couldn't read, per-row choice and category/client/entry, bulk set, keyboard ↑↓ E I L S, sticky counts and Confirm, summary with Undo), Spent › Needs receipt (`…/needs-receipt`: Attach to the existing expense, No receipt with Undo, income needing an invoice), Home: Add statement link, Statement to review and Needs receipt groups (no amounts).
+- Choices save per row through `PUT …/choices` (If-Match; on VERSION_MISMATCH the read reloads and the person's change is sent again). Offline disables choices and Confirm.
+- Events sent: `statement_confirmed` (counts), `statement_confirm_undone`, `needs_receipt_waived`. `statement_uploaded` and `statement_review_opened` are not in the analytics contract (2.24.0) and are not sent.
+- Hebrew: the Hebrew UI does not show statements (Basel: ar + en); `he.json` carries the drafted strings only because the parity test needs the keys.
+- Tests: `Statements.test.tsx`, `statementReview.test.ts`, the list in `routes-bank-statements.test.ts`; QA: `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
+
 ## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
 - Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.

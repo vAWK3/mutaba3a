@@ -5380,6 +5380,122 @@
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
+    },
+    "statements": {
+      "tab": "דפי חשבון",
+      "title": "דפי חשבון",
+      "add": "הוספת דף חשבון",
+      "listLabel": "דפי חשבון",
+      "drop": "שחררו כאן דף חשבון",
+      "dropHint": "PDF, עד 20 עמודים",
+      "chooseFile": "בחירת קובץ",
+      "uploading": "מעלה…",
+      "reading": "קורא…",
+      "pages": "{done} מתוך {total} עמודים",
+      "kindCard": "כרטיס ••{last4}",
+      "kindBank": "חשבון ••{last4}",
+      "untitled": "דף חשבון",
+      "deletesOn": "יימחק ב-{date}",
+      "rowsToReview": {
+        "one": "שורה {count} לבדיקה",
+        "two": "{count} שורות לבדיקה",
+        "other": "{count} שורות לבדיקה"
+      },
+      "confirmed": "אושר",
+      "failed": "לא נקרא",
+      "offline": "לא מחובר",
+      "errors": {
+        "type": "{name} אינו PDF",
+        "size": "{name} גדול מ-10 MB",
+        "upload": "לא ניתן להעלות את {name}"
+      },
+      "sections": {
+        "decide": "להחלטה",
+        "add": "להוספה",
+        "inBooks": "כבר בספרים",
+        "skipped": "מדולגות",
+        "unreadable": "לא נקראו"
+      },
+      "choice": {
+        "label": "בחירה",
+        "expense": "הוצאה",
+        "income": "הכנסה",
+        "link": "קישור לרשומה קיימת",
+        "skip": "דילוג"
+      },
+      "why": {
+        "sign": "נכנס או יצא?",
+        "own": "בין החשבונות שלך",
+        "cardTotal": "סך הכרטיס",
+        "dup": "נוסף מדף {month}",
+        "refund": "זיכוי",
+        "malafat": "ההכנסה מגיעה מ-Malafat",
+        "match": "אותה קנייה"
+      },
+      "noClient": "ללא לקוח",
+      "clientLabel": "לקוח",
+      "categoryLabel": "קטגוריה",
+      "noCategory": "ללא קטגוריה",
+      "entryLabel": "רשומה",
+      "descriptionLabel": "תיאור",
+      "dateLabel": "תאריך",
+      "moneyIn": "נכנס",
+      "moneyOut": "יצא",
+      "addByHand": "הוספה ידנית",
+      "reviewLabel": "שורות הדף",
+      "totalMismatch": "שורות שנקראו: {read} · בדף: {printed}",
+      "counts": "{e} הוצאות · {i} הכנסות · {l} מקושרות · {s} מדולגות",
+      "confirm": "אישור",
+      "confirmFailed": "לא נוסף דבר. נסו שוב.",
+      "doneTitle": "בוצע",
+      "fileDeleted": "קובץ הדף נמחק.",
+      "undo": "ביטול",
+      "undoTooLate": "אי אפשר לבטל עכשיו",
+      "back": "חזרה לדפי החשבון",
+      "needsReceiptN": {
+        "one": "חסרה קבלה אחת",
+        "two": "חסרות {count} קבלות",
+        "other": "חסרות {count} קבלות"
+      },
+      "select": {
+        "all": "בחירת הכול",
+        "row": "בחירת שורה",
+        "count": "{count} נבחרו"
+      },
+      "bulk": {
+        "choice": "קביעת בחירה",
+        "category": "קביעת קטגוריה"
+      },
+      "failure": {
+        "title": "לא ניתן לקרוא את הדף",
+        "unreadable": "הקובץ לא ברור",
+        "too_large": "יותר מ-20 עמודים",
+        "too_many_rows": "יותר מ-2,000 שורות",
+        "generic": "לא ניתן לקרוא את הקובץ",
+        "anotherFile": "קובץ אחר"
+      },
+      "gone": "הדף לא נמצא",
+      "homeToReview": {
+        "one": "דף לבדיקה · שורה אחת",
+        "two": "דף לבדיקה · {count} שורות",
+        "other": "דף לבדיקה · {count} שורות"
+      },
+      "needs": {
+        "tab": "חסרה קבלה",
+        "tabCount": "חסרה קבלה · {count}",
+        "title": "חסרה קבלה",
+        "empty": "אין מה להשלים.",
+        "invoiceTitle": "חסרה חשבונית",
+        "attach": "צירוף",
+        "noReceipt": "אין קבלה",
+        "attached": "הקבלה צורפה",
+        "waived": "סומן «אין קבלה»",
+        "attachFailed": "לא ניתן לצרף את {name}",
+        "listLabel": "רשומות מדפי חשבון",
+        "fromStatement": "מדף החשבון",
+        "homeGroup": "חסרה קבלה · {count}",
+        "toReceived": "פתיחת התקבולים"
+      }
     }
   }
 }

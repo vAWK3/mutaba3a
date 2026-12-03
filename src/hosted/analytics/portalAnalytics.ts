@@ -22,7 +22,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | MemberEvent | ReceiptEmailEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | MemberEvent | ReceiptEmailEvent | StatementEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -58,6 +58,8 @@ export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
+/** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
 export type MemberEvent = 'member_invited' | 'invite_accepted';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
@@ -407,6 +409,11 @@ export function trackPrompt(event: 'prompt_answered', id: string, answer: 'show_
 export function trackPrompt(event: PromptEvent, id: string, answer?: 'show_me' | 'not_now'): void {
   const contractId = id.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   void trackPortal(event, answer ? { tip: contractId, answer } : { tip: contractId });
+}
+
+/** MUT-793/794: counts a statement event (anonymous, opt-in); a statement's rows, amounts and names never go with it. */
+export function trackStatementEvent(event: StatementEvent, properties: Record<string, number> = {}): void {
+  void trackPortal(event, properties);
 }
 
 /** The offer/place pairs already counted on this page: `billing_offer_shown` is once per page view per place (D10). */

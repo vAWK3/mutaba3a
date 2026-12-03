@@ -5710,6 +5710,131 @@
       "unnamedProfile": "عملك",
       "changePassword": "تغيير كلمة المرور",
       "itWasMe": "كنت أنا"
+    },
+    "statements": {
+      "tab": "كشوفات الحساب",
+      "title": "كشوفات الحساب",
+      "add": "إضافة كشف",
+      "listLabel": "كشوفات الحساب",
+      "drop": "أفلت كشف الحساب هنا",
+      "dropHint": "PDF، حتى 20 صفحة",
+      "chooseFile": "اختيار ملف",
+      "uploading": "جارٍ الرفع…",
+      "reading": "جارٍ القراءة…",
+      "pages": "{done} من {total} صفحات",
+      "kindCard": "بطاقة ••{last4}",
+      "kindBank": "حساب ••{last4}",
+      "untitled": "كشف حساب",
+      "deletesOn": "يُحذف في {date}",
+      "rowsToReview": {
+        "zero": "لا أسطر للمراجعة",
+        "one": "سطر واحد للمراجعة",
+        "two": "سطران للمراجعة",
+        "few": "{count} أسطر للمراجعة",
+        "many": "{count} سطرًا للمراجعة",
+        "other": "{count} سطر للمراجعة"
+      },
+      "confirmed": "مؤكَّد",
+      "failed": "تعذّرت قراءته",
+      "offline": "غير متصل",
+      "errors": {
+        "type": "{name} ليس PDF",
+        "size": "{name} أكبر من 10 ميغابايت",
+        "upload": "تعذّر رفع {name}"
+      },
+      "sections": {
+        "decide": "لتقرّر",
+        "add": "للإضافة",
+        "inBooks": "موجودة في دفاترك",
+        "skipped": "متروكة",
+        "unreadable": "تعذّرت قراءتها"
+      },
+      "choice": {
+        "label": "الاختيار",
+        "expense": "مصروف",
+        "income": "دخل",
+        "link": "ربط بقيد موجود",
+        "skip": "تخطٍّ"
+      },
+      "why": {
+        "sign": "داخل أم خارج؟",
+        "own": "بين حساباتك",
+        "cardTotal": "مجموع البطاقة",
+        "dup": "أُضيف من كشف {month}",
+        "refund": "استرجاع",
+        "malafat": "الدخل يأتي من ملفات",
+        "match": "المشتريات نفسها"
+      },
+      "noClient": "بلا عميل",
+      "clientLabel": "العميل",
+      "categoryLabel": "الفئة",
+      "noCategory": "بلا فئة",
+      "entryLabel": "القيد",
+      "descriptionLabel": "الوصف",
+      "dateLabel": "التاريخ",
+      "moneyIn": "داخل",
+      "moneyOut": "خارج",
+      "addByHand": "إضافة يدويًا",
+      "reviewLabel": "أسطر الكشف",
+      "totalMismatch": "الأسطر المقروءة: {read} · في الكشف: {printed}",
+      "counts": "{e} مصاريف · {i} دخل · {l} مربوطة · {s} متروكة",
+      "confirm": "تأكيد",
+      "confirmFailed": "لم يُضف شيء. حاول مجددًا.",
+      "doneTitle": "تمّ",
+      "fileDeleted": "حُذف ملف الكشف.",
+      "undo": "تراجع",
+      "undoTooLate": "لا يمكن التراجع الآن",
+      "back": "العودة إلى الكشوفات",
+      "needsReceiptN": {
+        "zero": "لا شيء ينقصه إيصال",
+        "one": "ينقص إيصال واحد",
+        "two": "ينقص إيصالان",
+        "few": "تنقص {count} إيصالات",
+        "many": "ينقص {count} إيصالًا",
+        "other": "ينقص {count} إيصال"
+      },
+      "select": {
+        "all": "تحديد الكل",
+        "row": "تحديد السطر",
+        "count": "{count} محدد"
+      },
+      "bulk": {
+        "choice": "تعيين الاختيار",
+        "category": "تعيين الفئة"
+      },
+      "failure": {
+        "title": "تعذّرت قراءة هذا الكشف",
+        "unreadable": "الملف غير واضح",
+        "too_large": "أكثر من 20 صفحة",
+        "too_many_rows": "أكثر من 2000 سطر",
+        "generic": "تعذّرت قراءة الملف",
+        "anotherFile": "ملف آخر"
+      },
+      "gone": "الكشف غير موجود",
+      "homeToReview": {
+        "zero": "لا أسطر للمراجعة",
+        "one": "كشف للمراجعة · سطر واحد",
+        "two": "كشف للمراجعة · سطران",
+        "few": "كشف للمراجعة · {count} أسطر",
+        "many": "كشف للمراجعة · {count} سطرًا",
+        "other": "كشف للمراجعة · {count} سطر"
+      },
+      "needs": {
+        "tab": "ينقصها إيصال",
+        "tabCount": "ينقصها إيصال · {count}",
+        "title": "ينقصها إيصال",
+        "empty": "لا شيء ينقصه إيصال.",
+        "invoiceTitle": "ينقصها فاتورة",
+        "attach": "إرفاق",
+        "noReceipt": "لا إيصال لها",
+        "attached": "أُرفق الإيصال",
+        "waived": "وُسم «لا إيصال لها»",
+        "attachFailed": "تعذّر إرفاق {name}",
+        "listLabel": "قيود من الكشوفات",
+        "fromStatement": "من الكشف",
+        "homeGroup": "ينقصها إيصال · {count}",
+        "toReceived": "فتح المقبوضات"
+      }
     }
   }
 }

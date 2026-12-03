@@ -1,0 +1,61 @@
+app: portal
+area: statements
+title: Bank and card statements in the portal (Spent › Statements, Needs receipt) (MUT-790)
+tier: secondary
+paths:
+  - src/hosted/pages/statements/StatementsPage.tsx
+  - src/hosted/pages/statements/StatementPage.tsx
+  - src/hosted/pages/statements/NeedsReceiptPage.tsx
+  - src/hosted/pages/statements/rules.ts
+  - src/hosted/pages/home/StatementGroups.tsx
+  - src/hosted/data/bankStatementQueries.ts
+  - src/hosted/data/statementReview.ts
+  - src/hosted/data/useStatementUpload.ts
+  - src/hosted/data/useOnline.ts
+features:
+  - id: review-confirm
+    title: Review a statement's rows in one table, decide the unsure row, Confirm once, see the counts, Undo, Confirm again (MUT-793)
+    tier: secondary
+    tickets: [MUT-793]
+    steps:
+      - Open Spent › Statements and open the statement waiting for review
+      - Look at the sections and the footer counts
+      - Choose Income for the row in To decide, and change a category
+      - Press Confirm, then Undo, then Confirm again
+    expect:
+      - The sections read To decide, To add, Already in your books, Skipped and Couldn't read, each with its count, and the footer counts what will be written
+      - Each change is saved on its row (PUT choices with the read's version); nothing is written before Confirm
+      - Confirm answers once (with an Idempotency-Key) and the summary shows the counts only, the file-deleted line and Undo
+      - Undo returns the review with the choices kept, and Confirm works again
+  - id: upload
+    title: Upload a statement PDF; a non-PDF is refused by name; the same file opens the same read (MUT-793)
+    tier: secondary
+    tickets: [MUT-793]
+    steps:
+      - Open Spent › Statements and choose a JPEG, then a PDF
+      - Watch the reading, then the review open
+      - Upload the same PDF again
+    expect:
+      - The JPEG is refused with its name and nothing is sent
+      - The PDF is read ("Reading…", pages) and the review opens when it is done
+      - The same file again opens the same statement
+  - id: needs-receipt
+    title: Entries from a statement that still need a receipt are listed; No receipt takes one off with Undo; Home shows the group without amounts (MUT-794)
+    tier: secondary
+    tickets: [MUT-794]
+    steps:
+      - Open Home on a profile with entries from a statement and no receipts
+      - Open Needs receipt from the Home group
+      - Press No receipt on one entry, then Undo
+    expect:
+      - Home lists Needs receipt with its count and the entries' names and days, never an amount
+      - The list shows each entry with Attach and No receipt, newest statement month first
+      - No receipt removes the entry and Undo brings it back
+  - id: off
+    title: Where the server has statements off there is no Statements tab (MUT-793)
+    tier: secondary
+    tickets: [MUT-793]
+    steps:
+      - Open Spent on a server with statements off
+    expect:
+      - Spent shows Expenses only; no Statements or Needs receipt tab

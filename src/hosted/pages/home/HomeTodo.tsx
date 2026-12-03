@@ -8,6 +8,7 @@ import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/ho
 import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
 import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/receiptQueries';
 import { useWriteGate } from '../../session/me';
+import { canWriteStatements } from '../statements/rules';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
 import { CheckinOfferCard } from './CheckinOfferCard';
@@ -16,6 +17,8 @@ import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
 import { ToIssueGroup } from './ToIssueGroup';
+import { NeedsReceiptGroup, StatementToReviewGroup } from './StatementGroups';
+import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useDocumentsDueCount } from '../../data/documentsDueQueries';
 import { useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
@@ -32,6 +35,7 @@ import { todayInZone } from '../../format/dates';
  */
 export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedProfile; onAddIncome: (() => void) | undefined; heading?: RefObject<HTMLHeadingElement | null> }) {
   const { availability, toReview } = useReceiptsAvailability(profile.id);
+  const statements = useStatementsAvailability(profile.id).availability === 'on';
   return (
     <>
       {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
@@ -39,14 +43,14 @@ export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedPro
       {/* MUT-1004: the daily check-in's one calm offer, when the server says it is due */}
       <CheckinOfferCard />
       <div className="hp-home-lanes">
-        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
+        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} statements={statements} />
         <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
       </div>
     </>
   );
 }
 
-function AddLane({ profile, availability, onAddIncome }: { profile: HostedProfile; availability: ReceiptsAvailability; onAddIncome: (() => void) | undefined }) {
+function AddLane({ profile, availability, onAddIncome, statements }: { profile: HostedProfile; availability: ReceiptsAvailability; onAddIncome: (() => void) | undefined; statements: boolean }) {
   const { t } = useLanguage();
   const id = useId();
   const { writable } = useWriteGate();
@@ -59,6 +63,14 @@ function AddLane({ profile, availability, onAddIncome }: { profile: HostedProfil
         {t('hosted.home.add.title')}
       </h2>
       {receipts && <ReceiptDropZone profileId={profile.id} />}
+      {/* MUT-793: Add statement under Add receipt, where the server has statements on */}
+      {receipts && statements && canWriteStatements(profile, writable) && (
+        <div className="hp-home-add-row">
+          <Link to={`/p/${profile.id}/expenses/statements`} className="hp-link-button" data-testid="home-add-statement">
+            {t('hosted.statements.add')}
+          </Link>
+        </div>
+      )}
       {availability === 'off' && (
         <>
           <ReceiptsUnavailable />
@@ -98,15 +110,23 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const today = todayInZone(profile.timezone);
   const billsDue = useBillsDue(profile.id, today, billsVisible(profile, local)).data ?? [];
   const billsShown = homeBillsDue(billsDue, today, billsDue.length).length > 0;
+  // MUT-794: a statement waiting for Confirm, and entries from statements with no receipt; hidden at 0 and where statements are off.
+  const statements = useStatementsAvailability(profile.id);
+  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
+  const needsCount = needsCountOf(needs.data);
+  const needsItems = needs.data?.groups.flatMap((g) => g.items) ?? [];
+  const statementsShown = statements.toReview.length > 0 || needsCount > 0;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && !statementsShown) body = <CalmLine />;
   else
     body = (
       <>
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
+        {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
+        {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} count={needsCount} items={needsItems} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}

@@ -5269,6 +5269,119 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "statements": {
+      "tab": "Statements",
+      "title": "Statements",
+      "add": "Add statement",
+      "listLabel": "Statements",
+      "drop": "Drop a statement here",
+      "dropHint": "PDF · 20 pages max",
+      "chooseFile": "Choose file",
+      "uploading": "Uploading…",
+      "reading": "Reading…",
+      "pages": "{done} of {total} pages",
+      "kindCard": "Card ••{last4}",
+      "kindBank": "Account ••{last4}",
+      "untitled": "Statement",
+      "deletesOn": "Deleted on {date}",
+      "rowsToReview": {
+        "one": "{count} row to review",
+        "other": "{count} rows to review"
+      },
+      "confirmed": "Confirmed",
+      "failed": "Couldn't read",
+      "offline": "Offline",
+      "errors": {
+        "type": "{name} isn't a PDF",
+        "size": "{name} is over 10 MB",
+        "upload": "Couldn't upload {name}"
+      },
+      "sections": {
+        "decide": "To decide",
+        "add": "To add",
+        "inBooks": "Already in your books",
+        "skipped": "Skipped",
+        "unreadable": "Couldn't read"
+      },
+      "choice": {
+        "label": "Choice",
+        "expense": "Expense",
+        "income": "Income",
+        "link": "Link to existing",
+        "skip": "Skip"
+      },
+      "why": {
+        "sign": "In or out?",
+        "own": "Between your accounts",
+        "cardTotal": "Card total",
+        "dup": "Added from {month}'s statement",
+        "refund": "Refund",
+        "malafat": "Income comes from Malafat",
+        "match": "Same purchase"
+      },
+      "noClient": "No client",
+      "clientLabel": "Client",
+      "categoryLabel": "Category",
+      "noCategory": "No category",
+      "entryLabel": "Entry",
+      "descriptionLabel": "Description",
+      "dateLabel": "Date",
+      "moneyIn": "In",
+      "moneyOut": "Out",
+      "addByHand": "Add by hand",
+      "reviewLabel": "Statement rows",
+      "totalMismatch": "Rows read: {read} · Statement says {printed}",
+      "counts": "{e} expenses · {i} income · {l} linked · {s} skipped",
+      "confirm": "Confirm",
+      "confirmFailed": "Nothing was added. Try again.",
+      "doneTitle": "Done",
+      "fileDeleted": "The statement file is deleted.",
+      "undo": "Undo",
+      "undoTooLate": "Can't undo now",
+      "back": "Back to Statements",
+      "needsReceiptN": {
+        "one": "{count} needs a receipt",
+        "other": "{count} need a receipt"
+      },
+      "select": {
+        "all": "Select all",
+        "row": "Select row",
+        "count": "{count} selected"
+      },
+      "bulk": {
+        "choice": "Set choice",
+        "category": "Set category"
+      },
+      "failure": {
+        "title": "Couldn't read this statement",
+        "unreadable": "The file isn't clear",
+        "too_large": "More than 20 pages",
+        "too_many_rows": "More than 2,000 rows",
+        "generic": "Couldn't read the file",
+        "anotherFile": "Another file"
+      },
+      "gone": "Statement not found",
+      "homeToReview": {
+        "one": "Statement · {count} row to review",
+        "other": "Statement · {count} rows to review"
+      },
+      "needs": {
+        "tab": "Needs receipt",
+        "tabCount": "Needs receipt · {count}",
+        "title": "Needs receipt",
+        "empty": "Nothing needs a receipt.",
+        "invoiceTitle": "Needs invoice",
+        "attach": "Attach",
+        "noReceipt": "No receipt",
+        "attached": "Receipt attached",
+        "waived": "Marked No receipt",
+        "attachFailed": "Couldn't attach {name}",
+        "listLabel": "Entries from statements",
+        "fromStatement": "From statement",
+        "homeGroup": "Needs receipt · {count}",
+        "toReceived": "Open Received"
+      }
     }
   }
 }

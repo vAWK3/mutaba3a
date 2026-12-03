@@ -35,6 +35,9 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
+import { StatementPage } from './pages/statements/StatementPage';
+import { StatementsPage } from './pages/statements/StatementsPage';
 import { BillsPage } from './pages/views/BillsList';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
@@ -409,6 +412,38 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** Spent › Statements and its statement page, and Spent › Needs receipt (MUT-793, MUT-794, epic MUT-790). */
+  const statementsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statements() {
+      return <StatementsPage />;
+    },
+  });
+
+  const statementRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements/$readId',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statement() {
+      const { readId } = statementRoute.useParams();
+      return <StatementPage key={readId} readId={readId} />;
+    },
+  });
+
+  const needsReceiptRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/needs-receipt',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function NeedsReceipt() {
+      return <NeedsReceiptPage />;
+    },
+  });
+
   const conversionsRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -715,6 +750,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         receiptRoute,
         billsRoute,
+        statementsRoute,
+        statementRoute,
+        needsReceiptRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,
